@@ -47,7 +47,6 @@ import {
   renderJourneyReportPdf, renderJourneyReportMarkdown,
 } from '../integrations/poschi/journeys/journeyPdf.js'
 import type { DocMarkdownResult } from '../integrations/poschi/reports/findingsMarkdown.js'
-import { technicalScore } from '../integrations/poschi/score/score.js'
 import {
   renderComplianceReportPdf, renderComplianceReportMarkdown,
 } from '../integrations/poschi/compliance/compliancePdf.js'
@@ -1155,22 +1154,7 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     if (!requireAuth(req, reply)) return
     // Null rather than an empty analysis: nobody has looked, which is not the
     // same as a product with nothing in it.
-    const stored = readStoredAnalyses(deps.configDir ?? '')
-    if (!stored) return { analysed: false, defaultRoot: DEFAULT_ROOT }
-
-    // Computed on read rather than stored, so the score always reflects the
-    // triage state now — the checklist moves between analysis runs, and a
-    // stored score would go stale the moment somebody closed an error.
-    const score = technicalScore({
-      analyses: stored,
-      checklist: readChecklist(deps.configDir ?? ''),
-      provenance: {
-        verified: false,
-        detail: `Read from ${stored.root}, a folder with no commit and no branch. Nothing proves `
-          + 'it is the deployed product, so this scores the files that were read.',
-      },
-    })
-    return { ...stored, score }
+    return readStoredAnalyses(deps.configDir ?? '') ?? { analysed: false, defaultRoot: DEFAULT_ROOT }
   })
 
   // One PDF route for the three, because they differ only in which renderer

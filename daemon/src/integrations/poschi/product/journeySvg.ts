@@ -23,7 +23,7 @@ const esc = (s: string) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 /** How a step is drawn. Shape and label carry the meaning; colour repeats it. */
 const STEP = {
-  visible: { fill: '#E8F0E4', stroke: '#7CAF6C', label: 'emits' },
+  visible: { fill: '#E8F0E4', stroke: '#8A9E7A', label: 'emits' },
   blind: { fill: '#FFFFFF', stroke: '#C88A8A', label: 'no event' },
   blocked: { fill: '#F4F4F4', stroke: '#B0B0B0', label: 'no feature' },
 }
@@ -77,7 +77,7 @@ export function journeySvg(f: FunnelFinding, opts: JourneySvgOptions = {}): stri
       const cx = x - gap
       parts.push(measurable
         ? `<line x1="${cx}" y1="${top + boxH / 2}" x2="${x}" y2="${top + boxH / 2}" `
-          + `stroke="#7CAF6C" stroke-width="1.2" />`
+          + `stroke="#8A9E7A" stroke-width="1.2" />`
         : `<line x1="${cx}" y1="${top + boxH / 2}" x2="${x}" y2="${top + boxH / 2}" `
           + `stroke="#C4C4C4" stroke-width="1.2" stroke-dasharray="2 2" />`)
     }

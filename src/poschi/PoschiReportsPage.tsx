@@ -90,22 +90,13 @@ interface VentureRun {
   researched: number
 }
 
-interface ScoreDimension {
-  id: string
-  label: string
-  score: number | null
-  basis: string
-  facts: Array<{ k: string; v: string; good?: boolean }>
-  missing?: string
-}
-
-interface TechnicalScore {
-  dimensions: ScoreDimension[]
-  composite: number | null
-  covered: number
-  total: number
-  verdict: string
-  provenance: { verified: boolean; detail: string }
+/** What moved since the last reading of this checkout, in a few words. A first
+ *  run says so rather than reporting zero, which would claim the code is stable
+ *  when nobody has looked twice. */
+function changeLine(c: CodeChanges): string {
+  if (c.comparedTo === null) return 'first reading'
+  if (c.total === 0) return `no file changed since ${c.comparedTo.slice(0, 10)}`
+  return `${c.total} file${c.total === 1 ? '' : 's'} moved since ${c.comparedTo.slice(0, 10)}`
 }
 
 interface CodeChanges {
@@ -120,7 +111,6 @@ interface CodeChanges {
 interface Analyses {
   analysed?: false
   defaultRoot?: string
-  score?: TechnicalScore
   changes?: CodeChanges
   root: string
   analysedAt: string
@@ -230,161 +220,6 @@ function CopyPrompt({ text }: { text: string }) {
   )
 }
 
-/**
- * The technical score, and what moved since the last reading.
- *
- * The composite is printed small and the five dimensions large, which is the
- * opposite of the usual arrangement and deliberate: the number is the
- * convenience, the dimensions are the finding. A dimension with nothing to
- * score shows a dash and its reason, because a zero there would say the
- * product failed at something nobody has looked at.
- */
-function ScoreCard({ score, changes }: { score: TechnicalScore; changes?: CodeChanges }) {
-  const [open, setOpen] = useState(false)
-  const tone = (n: number | null) => (n === null ? 'text-white/30'
-    : n >= 70 ? 'text-teal-300' : n >= 40 ? 'text-amber-300' : 'text-rose-300')
-
-  return (
-    <div className="glass-panel mb-5 rounded-lg p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div className="flex items-baseline gap-2.5">
-          <span className="text-[11px] uppercase tracking-wide text-white/35">Technical score</span>
-          <span className={`text-2xl font-semibold tabular-nums ${tone(score.composite)}`}>
-            {score.composite ?? '—'}
-          </span>
-          <span className="text-[11px] text-white/30">
-            / 100 · {score.covered} of {score.total} readings
-          </span>
-        </div>
-        {changes && (
-          <span className="text-[11px] text-white/40">
-            {changes.comparedTo === null
-              ? 'first reading of this checkout'
-              : changes.total === 0
-                ? `no file changed since ${changes.comparedTo.slice(0, 10)}`
-                : `${changes.total} file${changes.total === 1 ? '' : 's'} moved since `
-                  + `${changes.comparedTo.slice(0, 10)}`}
-          </span>
-        )}
-      </div>
-
-      <div className="mt-3 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
-        {score.dimensions.map((d) => (
-          <div key={d.id} className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2.5"
-            title={d.score === null ? d.missing : d.basis}>
-            <div className="text-[10px] uppercase tracking-wide text-white/35">{d.label}</div>
-            <div className={`mt-0.5 text-lg font-semibold tabular-nums ${tone(d.score)}`}>
-              {d.score ?? '—'}
-            </div>
-            {d.score === null && (
-              <div className="mt-0.5 text-[10px] leading-snug text-white/30">nothing to score</div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="mt-2.5 text-[11px] text-white/35 transition-colors hover:text-white/70"
-      >
-        {open ? 'Less' : 'What each number is, and what it does not cover'}
-      </button>
-
-      {open && (
-        <div className="mt-2.5 space-y-2.5 border-t border-white/10 pt-2.5">
-          <p className="text-[12px] leading-relaxed text-white/50">{score.verdict}</p>
-          {!score.provenance.verified && (
-            <p className="text-[11.5px] leading-relaxed text-amber-200/70">
-              {score.provenance.detail}
-            </p>
-          )}
-          {score.dimensions.map((d) => (
-            <div key={d.id}>
-              <div className="text-[11px] font-medium text-white/70">{d.label}</div>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/45">
-                {d.score === null ? d.missing : d.basis}
-              </p>
-              {d.facts.length > 0 && (
-                <div className="mt-1 flex flex-wrap gap-1.5">
-                  {d.facts.map((f) => (
-                    <span key={f.k}
-                      className={`rounded border px-1.5 py-0.5 text-[10px] ${f.good === undefined
-                        ? 'border-white/15 text-white/40'
-                        : f.good ? 'border-teal-400/40 text-teal-300' : 'border-rose-400/40 text-rose-300'}`}>
-                      {f.k}: {f.v}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-          {changes && changes.total > 0 && (
-            <p className="text-[11.5px] leading-relaxed text-white/45">
-              Since {changes.comparedTo?.slice(0, 10)}: {changes.changed.length} changed,{' '}
-              {changes.added.length} added, {changes.removed.length} removed, {changes.unchanged}{' '}
-              untouched. Whether any of it fixed a finding is not something a hash can say.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-/**
- * One competitive gap.
- *
- * The competitor names lead, because that is the question this report was
- * asked — who has it — and the evidence grade rides beside them, because the
- * answer was recalled rather than researched and a name without that
- * qualification reads as a sourced claim.
- */
-function GapCard({ g }: { g: CapabilityGapView }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="glass-panel rounded-lg p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] uppercase
-          tracking-wide text-white/50">{g.competitors.join(' · ')}</span>
-        <span className="rounded border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-semibold
-          uppercase tracking-wide text-amber-300">{g.evidence}</span>
-        <span className="text-[10px] uppercase tracking-wide text-white/35">
-          wanted by {g.side === 'both' ? 'both sides' : g.side}
-        </span>
-      </div>
-      <div className="mt-1.5 text-sm font-medium text-white/90">{g.capability}</div>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">{g.why}</p>
-
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="mt-2 text-[11px] text-white/35 transition-colors hover:text-white/70"
-      >
-        {open ? 'Less' : 'The intent, what to do, and the prompt'}
-      </button>
-
-      {open && (
-        <div className="mt-2.5 space-y-2 border-t border-white/10 pt-2.5 text-[12px] leading-relaxed">
-          <p className="text-white/55"><span className="text-white/35">Intent. </span>{g.intent}</p>
-          <p className="text-white/55">
-            <span className="text-white/35">Recommendation. </span>{g.recommendation}
-          </p>
-          <p className="text-white/45"><span className="text-white/35">Next. </span>{g.next}</p>
-          <div className="rounded-lg border border-white/[0.08] bg-black p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase tracking-wide text-white/35">
-                Claude Code prompt
-              </span>
-              <CopyPrompt text={g.prompt} />
-            </div>
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
-              leading-relaxed text-white/70">{g.prompt}</pre>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function FindingCard({ f }: { f: Finding }) {
   const [open, setOpen] = useState(false)
   return (
@@ -484,11 +319,21 @@ export default function PoschiReportsPage() {
   const [venture, setVenture] = useState<VentureRun | null>(null)
   const [runningVenture, setRunningVenture] = useState(false)
 
+  // ── The folder is a setting, not a default nobody can see ──
+  //
+  // It was read from one hard-coded path, which is right until it is not: the
+  // day a clone exists, repointing the analysis has to be possible without a
+  // rebuild. Seeded from whatever the daemon last read, so the field always
+  // shows where the findings on screen actually came from rather than a guess.
+  const [root, setRoot] = useState('')
+  const [editingRoot, setEditingRoot] = useState(false)
+
   const load = useCallback(async () => {
     const r = await call('/os/poschi/analyses')
     if (!r || !r.ok) { setData(null); return }
     const body = await r.json()
     setData(body?.product ? body : null)
+    setRoot(String(body?.root ?? body?.defaultRoot ?? ''))
   }, [])
 
   const loadVenture = useCallback(async () => {
@@ -518,7 +363,12 @@ export default function PoschiReportsPage() {
     setRunning(true)
     setError(null)
     try {
-      const r = await call('/os/poschi/analyses/run', { method: 'POST', body: '{}' })
+      const r = await call('/os/poschi/analyses/run', {
+        method: 'POST',
+        // The folder is sent explicitly rather than left to the daemon's
+        // default, so what was read is what the page says was read.
+        body: JSON.stringify({ root: root.trim() || undefined }),
+      })
       if (!r) { setError('The daemon is not answering, so nothing could be analysed.'); return }
       const body = await r.json().catch(() => ({}))
       if (!r.ok) { setError(String(body?.detail ?? body?.error ?? `Failed (${r.status}).`)); return }
@@ -586,7 +436,7 @@ export default function PoschiReportsPage() {
   return (
     <div className="p-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
             <FileText size={20} className="text-[color:var(--color-creator)]" />
             POSCHI Reports
@@ -653,22 +503,40 @@ export default function PoschiReportsPage() {
                 {venture.ranAt.slice(0, 10)}
               </span>
             ) : analysed && (
-              <span className="text-[11px] text-white/35">
-                {(data as Analyses).root} · {(data as Analyses).filesScanned} of{' '}
-                {(data as Analyses).filesTotal} files · {(data as Analyses).analysedAt.slice(0, 10)}
+              <span className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1
+                text-[11px] text-white/35">
+                {editingRoot ? (
+                  <input
+                    autoFocus
+                    value={root}
+                    onChange={(e) => setRoot(e.target.value)}
+                    onBlur={() => setEditingRoot(false)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setEditingRoot(false) }}
+                    spellCheck={false}
+                    className="w-[22rem] max-w-full rounded border border-white/20 bg-white/[0.04]
+                      px-2 py-1 font-mono text-[11px] text-white/75 outline-none
+                      focus:border-white/40"
+                  />
+                ) : (
+                  <button
+                    onClick={() => setEditingRoot(true)}
+                    title="The folder these readings come from. Click to point it somewhere else."
+                    className="font-mono text-white/45 underline decoration-white/15
+                      underline-offset-2 transition-colors hover:text-white/75"
+                  >
+                    {root || (data as Analyses).root}
+                  </button>
+                )}
+                <span>
+                  · {(data as Analyses).filesScanned} of {(data as Analyses).filesTotal} files ·{' '}
+                  {(data as Analyses).analysedAt.slice(0, 10)}
+                  {(data as Analyses).changes && <> · {changeLine((data as Analyses).changes!)}</>}
+                </span>
               </span>
             )}
           </div>
         )}
       </div>
-
-      {/* ── The score, above the tabs ────────────────────────────────────────
-          Five readings collapsed into one number, with the five kept beside it.
-          The composite is the convenience; the dimensions are the artefact, and
-          a dimension nobody has data for shows a dash rather than a zero. */}
-      {analysed && (data as Analyses).score && (
-        <ScoreCard score={(data as Analyses).score!} changes={(data as Analyses).changes} />
-      )}
 
       {/* ── Tabs, down the left ───────────────────────────────────────────────
           Nine readings wrapped onto two rows as a strip and the second row read

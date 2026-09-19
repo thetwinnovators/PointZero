@@ -70,7 +70,7 @@ function loopSvg(report: MarketplaceReport): string {
       const y = top + j * (rowH + gap)
       const state = stateOf(p)
       const fill = state === 'built' ? '#E8F0E4' : state === 'unreached' ? '#FBF3E2' : '#FFFFFF'
-      const stroke = state === 'built' ? '#7CAF6C' : state === 'unreached' ? '#C8A85A' : '#C88A8A'
+      const stroke = state === 'built' ? '#8A9E7A' : state === 'unreached' ? '#C8A85A' : '#C88A8A'
       const words = p.name.length > 40 ? `${p.name.slice(0, 39)}…` : p.name
       return `<rect x="${x}" y="${y}" width="${colW}" height="${rowH}" rx="3" fill="${fill}" `
         + `stroke="${stroke}" stroke-width="0.9"${state === 'absent' ? ' stroke-dasharray="3 2"' : ''} />`

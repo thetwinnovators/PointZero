@@ -37,6 +37,7 @@ import type { MetricDecision } from '../decisions/decide.js'
 import {
   POSCHI_GREEN, POSCHI_GREEN_ON_DARK, COVER_INK, INK, SURFACE_DARK,
   BORDER_DARK, BORDER_LIGHT, MUTED, boltSvg, poschiFontFace,
+  DISPLAY_STACK, BODY_STACK, RADIUS,
 } from './brand.js'
 import { chartSvg, CHART_CSS } from './chartSvg.js'
 import { funnelSvg, surfaceSvg, deltaSvg, USABILITY_CSS, type DeltaPair } from './usabilitySvg.js'
@@ -302,12 +303,20 @@ html, body { margin: 0; padding: 0; }
   .sheet { margin: 0; box-shadow: none; }
 }
 
-/* Poschi's own stack: Inter for everything, Nanum Myeongjo for display.
-   Square and flat throughout — their Admin cards carry a 1px border, no
-   radius and no shadow, and copying that is what makes this look like their
-   product rather than like a template with their colour in it. */
-body { font-family: 'Inter', system-ui, sans-serif; color: ${INK}; font-size: 9.5pt; line-height: 1.7; }
-h1, h2, .display { font-family: 'Nanum Myeongjo', Georgia, serif; font-weight: 700; }
+/* Poschi's own stack: Inter for everything, League Spartan for display.
+   Square and flat throughout — their --radius token is literally 0 and their
+   cards carry a 1px hairline, no radius and no shadow, and copying that is what
+   makes this look like their product rather than like a template with their
+   colour in it.
+
+   No letter-spacing here, though Poschi track their wordmark wherever they draw
+   it: tracking a heading makes the print engine emit one glyph per text run, so
+   "PRODUCT INTELLIGENCE" comes out of a text layer as "P R O D U C T" and stops
+   matching a search. The mark below can afford that and a section heading
+   cannot. */
+body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.5pt; line-height: 1.7; }
+h1, h2, .display { font-family: ${DISPLAY_STACK}; font-weight: 700; }
+* { border-radius: ${RADIUS} !important; }
 
 /* A fixed height with overflow hidden silently threw away anything that did
    not fit. A handoff prompt runs to several pages, so the section rendered,
@@ -329,7 +338,7 @@ h1, h2, .display { font-family: 'Nanum Myeongjo', Georgia, serif; font-weight: 7
 
 /* ── Cover ── */
 .cover { background: ${COVER_INK}; color: #fff; padding: 17mm; }
-.cover .mark { font-family: 'League Spartan', sans-serif; font-weight: 700;
+.cover .mark { font-family: ${DISPLAY_STACK}; font-weight: 700;
   letter-spacing: .12em; font-size: 13pt; color: ${POSCHI_GREEN_ON_DARK}; }
 .cover .mark-rule { height: 1px; background: ${BORDER_DARK}; margin: 6mm 0 0; }
 .cover .kicker { font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase;
@@ -381,14 +390,14 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .tiles { display: grid; gap: 0; }
 .tiles > .card { margin-right: -1px; }
 .tile .k { font-size: 6.5pt; letter-spacing: .16em; text-transform: uppercase; color: ${MUTED}; font-weight: 600; }
-.tile .v { font-family: 'Nanum Myeongjo', Georgia, serif; font-size: 24pt; font-weight: 700;
+.tile .v { font-family: ${DISPLAY_STACK}; font-size: 24pt; font-weight: 700;
   margin: 2.5mm 0 1mm; color: ${INK}; line-height: 1; }
 .tile .n { font-size: 8pt; color: ${MUTED}; }
 
 .finding { display: flex; gap: 4.5mm; margin-bottom: 7mm; }
-.finding .num { font-family: 'Nanum Myeongjo', serif; color: ${POSCHI_GREEN}; font-weight: 700;
+.finding .num { font-family: ${DISPLAY_STACK}; color: ${POSCHI_GREEN}; font-weight: 700;
   font-size: 11pt; padding-top: .5mm; }
-.finding h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1.5mm; font-size: 11.5pt; font-weight: 700; }
+.finding h3 { font-family: ${DISPLAY_STACK}; margin: 0 0 1.5mm; font-size: 11.5pt; font-weight: 700; }
 .finding p { margin: 0; font-size: 9.5pt; color: #2C313B; line-height: 1.7; max-width: 200mm; }
 .sev { display:inline-flex; align-items:center; gap:1mm; font-size: 6.5pt; letter-spacing: 0; font-weight: 700; margin-left: 3mm;
   border: 1px solid currentColor; padding: .4mm 1.6mm; vertical-align: middle; }
@@ -413,7 +422,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 .rows .r { display: flex; gap: 4.5mm; margin-bottom: 6.5mm; }
 .rows .when { display:flex; align-items:center; gap:1.4mm; font-size: 7pt; letter-spacing: .16em; font-weight: 700; color: ${POSCHI_GREEN};
   white-space: nowrap; padding-top: 1mm; min-width: 21mm; }
-.rows h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1mm; font-size: 10.5pt; font-weight: 700; }
+.rows h3 { font-family: ${DISPLAY_STACK}; margin: 0 0 1mm; font-size: 10.5pt; font-weight: 700; }
 .rows p { margin: 0; font-size: 9.5pt; color: #2C313B; line-height: 1.7; max-width: 195mm; }
 .rows .owner { font-size: 7.5pt; color: ${MUTED}; margin-top: 1mm; }
 
@@ -460,7 +469,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
   letter-spacing: 0; padding: 1mm 2mm; border: 1px solid currentColor; white-space: nowrap;
   height: fit-content; min-width: 13mm; justify-content: center; }
 .rank-P0 { color: #B8352E; } .rank-P1 { color: #B87A1F; } .rank-P2 { color: ${MUTED}; }
-.prios h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 1.5mm; font-size: 11pt; font-weight: 700; }
+.prios h3 { font-family: ${DISPLAY_STACK}; margin: 0 0 1.5mm; font-size: 11pt; font-weight: 700; }
 .prios p { margin: 0 0 1.8mm; font-size: 9.5pt; line-height: 1.7; color: #2C313B; }
 .prios .out { color: ${POSCHI_GREEN}; }
 .prios .why { color: ${MUTED}; font-size: 9pt; }
@@ -469,7 +478,7 @@ h2 { font-size: 21pt; line-height: 1.16; margin: 5mm 0 2.5mm; letter-spacing: -.
 /* The thirty days. */
 .phase .when { display: flex; align-items: center; gap: 1.4mm; font-size: 7pt; letter-spacing: .16em;
   font-weight: 700; color: ${POSCHI_GREEN}; margin-bottom: 2mm; }
-.phase h3 { font-family: 'Nanum Myeongjo', serif; margin: 0 0 3mm; font-size: 12pt; font-weight: 700;
+.phase h3 { font-family: ${DISPLAY_STACK}; margin: 0 0 3mm; font-size: 12pt; font-weight: 700;
   padding-bottom: 2mm; border-bottom: 1px solid ${BORDER_LIGHT}; }
 .phase ul { margin: 0 0 3mm; padding-left: 4mm; }
 .phase li { font-size: 9pt; line-height: 1.7; color: #2C313B; margin-bottom: 2.5mm; }

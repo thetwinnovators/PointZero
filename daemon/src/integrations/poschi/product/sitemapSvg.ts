@@ -35,7 +35,7 @@ export interface SiteCell {
 /** Role → colour, and the words the legend prints. Kept together so the two
  *  cannot describe different things. */
 const ROLE_STYLE: Record<string, { fill: string; stroke: string; label: string }> = {
-  anonymous: { fill: '#E8F0E4', stroke: '#7CAF6C', label: 'Anyone' },
+  anonymous: { fill: '#E8F0E4', stroke: '#8A9E7A', label: 'Anyone' },
   client: { fill: '#E6EEF6', stroke: '#6E93B8', label: 'Client' },
   stylist: { fill: '#F2ECE2', stroke: '#B99B6B', label: 'Stylist' },
   provider: { fill: '#F2ECE2', stroke: '#B99B6B', label: 'Provider' },

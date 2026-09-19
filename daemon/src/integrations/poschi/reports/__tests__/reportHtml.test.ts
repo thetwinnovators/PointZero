@@ -105,15 +105,29 @@ describe('escaping', () => {
 })
 
 describe('brand', () => {
-  // Read from Poschi's own repository, not chosen to look right: theme.css
-  // sets Nanum Myeongjo for headings and Inter for body, and their components
-  // pair #5A6E4A with #7CAF6C on dark.
+  // Read from Poschi's own repository, not chosen to look right: index.css
+  // sets Inter on body, their wordmark is League Spartan everywhere they draw
+  // it, and their components pair #5A6E4A with #8A9E7A on dark.
   it('uses Poschi\'s own typefaces and accents', () => {
     const h = html()
-    expect(h).toContain('Nanum Myeongjo')
+    expect(h).toContain('League Spartan')
     expect(h).toContain('Inter')
     expect(h).toContain(POSCHI_GREEN)
     expect(h).toContain(POSCHI_GREEN_ON_DARK)
+  })
+
+  // Nanum Myeongjo was set here as the heading face for months. It is not
+  // theirs: it reaches their tree only through loadBrandFonts.ts, the
+  // catalogue a *provider* picks their own microsite fonts from. Asserting its
+  // absence is what stops a provider's option being read as the brand again.
+  it('does not set a face Poschi never chose', () => {
+    expect(html()).not.toContain('Nanum')
+  })
+
+  // --radius is 0 in their tokens. A rounded card is the most visible way a
+  // document stops looking like it came from them.
+  it('keeps their square corners', () => {
+    expect(html()).toContain('border-radius: 0')
   })
 
   it('embeds the faces rather than linking them', () => {

@@ -39,10 +39,10 @@ function chainSvg(j: RoleJourney, width = 690): string {
   const parts = j.steps.map((s, i) => {
     const x = PAD + i * (boxW + gap)
     const fill = s.missing ? '#FFFFFF' : '#E8F0E4'
-    const stroke = s.missing ? '#C88A8A' : '#7CAF6C'
+    const stroke = s.missing ? '#C88A8A' : '#8A9E7A'
     const link = i > 0
       ? `<line x1="${x - gap}" y1="${top + boxH / 2}" x2="${x}" y2="${top + boxH / 2}" `
-        + `stroke="${s.missing || j.steps[i - 1]!.missing ? '#C4C4C4' : '#7CAF6C'}" stroke-width="1"`
+        + `stroke="${s.missing || j.steps[i - 1]!.missing ? '#C4C4C4' : '#8A9E7A'}" stroke-width="1"`
         + `${s.missing || j.steps[i - 1]!.missing ? ' stroke-dasharray="2 2"' : ''} />`
       : ''
     return link
