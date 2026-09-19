@@ -212,17 +212,14 @@ describe('the monetization inventory', () => {
   }, 180_000)
 })
 
-// ── The product report, and the one sheet that still does not fit ────────────
+// ── The product report, including the sitemap ────────────────────────────────
 //
-// At the scale of the real product — 34 screens across four audiences — the
-// sitemap runs 166px past its page and 92px under its own footer, at the
-// smallest size the fitter will scale to. It is not a findings problem: the
-// diagram's height grows a row at a time with the number of screens and nothing
-// bounds it, so it is a fix to `siteMapSvg` rather than to how sheets are
-// packed.
-//
-// It is pinned here rather than left out, so the guard covers the other 21
-// sheets and so that fixing the map makes this test fail and ask to be updated.
+// The map used to be the one sheet that could not fit: at 34 screens it ran
+// 166px past its page and 92px under its own footer, at the smallest size the
+// fitter will scale to, so the report printed 23 pages for 22 sheets and the
+// extra one carried no header and no handling footer. `siteMapSvg` now picks
+// the roomiest of several layouts that fits a measured height budget, so the
+// fixture below is deliberately at that scale.
 describe('the product report', () => {
   const ROUTER = `export const router = createBrowserRouter([
     { element: <Root />, children: [
@@ -251,16 +248,21 @@ describe('the product report', () => {
     return buildProductReportHtml(a, opps, buildRoadmap(opps)).html
   }
 
-  it('hides nothing except the sitemap, which is a known defect in the diagram', async () => {
+  it('hides nothing, sitemap included', async () => {
     const sheets = await measure(full())
     expect(sheets.length).toBeGreaterThan(8)
-
-    const bad = sheets.filter((s) => s.hiddenBy > 1 || s.pageOverflow > 2)
-    expect(
-      bad.map((s) => s.name),
-      `only the sitemap may overflow; got:\n${JSON.stringify(bad, null, 1)}`,
-    ).toEqual(['02/ The product today'])
+    await expectFits(full(), 8)
   }, 240_000)
+
+  // The map must still carry every screen. A diagram that fits by drawing fewer
+  // of them is the one outcome worse than a diagram that does not fit.
+  it('draws every screen the router declared', async () => {
+    const a = ANALYSIS()
+    const html = full()
+    const boxes = (html.match(/<rect /g) ?? []).length
+    expect(a.map.sitemap.length).toBe(34)
+    expect(boxes).toBeGreaterThanOrEqual(34)
+  }, 120_000)
 
   it('fits every opportunity sheet, which is what packing them decides', async () => {
     const sheets = await measure(full())

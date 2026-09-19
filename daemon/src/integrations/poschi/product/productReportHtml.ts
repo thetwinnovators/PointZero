@@ -23,7 +23,7 @@
 import { CSS, esc, dateLabel } from '../reports/reportHtml.js'
 import { poschiFontFace, boltSvg } from '../reports/brand.js'
 import { icon, type IconName } from '../reports/icons.js'
-import { siteMapSvg, cellsFrom, type SiteCell } from './sitemapSvg.js'
+import { siteMapPages, cellsFrom, type SiteCell } from './sitemapSvg.js'
 import { journeySvg } from './journeySvg.js'
 import { phaseLabel, phaseRationale, type Roadmap, type Phase } from './roadmap.js'
 import { packFindings } from '../reports/findingsDoc.js'
@@ -216,16 +216,30 @@ export function buildProductReportHtml(
   const byRole = new Map<string, number>()
   for (const c of cells) byRole.set(c.role, (byRole.get(c.role) ?? 0) + 1)
 
-  pages.push(sheet({
-    n: secNo(), name: 'The product today',
-    h2: `${screens} screens, and no route-level access control.`,
-    deck: 'Grouped by who can reach each screen rather than by path, because that is the question.',
-    body: siteMapSvg(cells, { source }),
-    band: { k: 'What the shape says', i: 'compass',
-      v: `${[...byRole.entries()].map(([r, n]) => `${n} ${r}`).join(' · ')}. The router is flat: `
-        + 'every screen is a direct child of one provider wrapper, with no guard around the client, '
-        + 'stylist or admin areas.' },
-  }))
+  // One sheet per map page. A product with more audiences than fit above one
+  // band gets its lanes split across sheets rather than its labels cut to
+  // prefixes — see `siteMapPages`.
+  const mapPages = siteMapPages(cells, { source })
+  for (const [i, svg] of mapPages.entries()) {
+    pages.push(sheet({
+      n: secNo(),
+      name: i === 0 ? 'The product today' : 'The product today, continued',
+      h2: i === 0
+        ? `${screens} screens, and no route-level access control.`
+        : 'The rest of the map.',
+      deck: i === 0
+        ? 'Grouped by who can reach each screen rather than by path, because that is the question.'
+        : 'Same grouping, continued. The heading on each sheet says which audiences it holds.',
+      body: svg,
+      // The band reads the whole map, so it belongs on the sheet that opens it.
+      band: i === 0
+        ? { k: 'What the shape says', i: 'compass',
+          v: `${[...byRole.entries()].map(([r, n]) => `${n} ${r}`).join(' · ')}. The router is flat: `
+            + 'every screen is a direct child of one provider wrapper, with no guard around the '
+            + 'client, stylist or admin areas.' }
+        : undefined,
+    }))
+  }
 
   // ── Journeys ──
   for (const f of analysis.audit.funnels) {
