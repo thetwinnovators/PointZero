@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle, CircleAlert, Info, EyeOff, Check, Copy, ChevronDown, ChevronRight, Bug,
-  RefreshCw, CircleSlash,
+  RefreshCw, CircleSlash, Power, Unplug,
 } from 'lucide-react'
 import { useErrorChecklist, type ErrorRow, type ChecklistState } from './useErrorChecklist.js'
+import { announceConnectionsChanged } from '../lib/connectionsSync.js'
 
 /**
  * The errors, as a list you work through.
@@ -276,6 +277,184 @@ function Row({ row, onSet }: {
 }
 
 /**
+ * The kill switch.
+ *
+ * ── What "stopped" has to mean ───────────────────────────────────────────────
+ *
+ * Turning off the 30-minute timer and leaving the Pull button working is not a
+ * kill switch, it is a preference. Stopped here means the daemon runs no
+ * schedule, the key may not claim or resolve anything in Poschi's database, and
+ * the manual pull is disabled with it — one position, no exceptions to explain.
+ *
+ * ── Two levels, because they are not the same decision ───────────────────────
+ *
+ * Stopping is reversible in a click: the key stays where it is and Resume puts
+ * it back to work. Disconnecting blanks the key, and the key is printed once by
+ * the mint script — Poschi keeps only its sha256 — so it cannot be read back
+ * and the only way out is to paste a new one. A control that cannot be undone
+ * sits behind a confirm and says so in the words of what is lost.
+ *
+ * ── What neither of them does ────────────────────────────────────────────────
+ *
+ * Neither revokes the credential. Poschi holds the hash and the value stays
+ * valid there until somebody revokes it on their side, so the copy says so
+ * rather than letting "Disconnected" be read as "the key is now useless".
+ * Nothing already pulled is deleted either: the worklist below is a local
+ * record of work and stopping the feed is not a reason to lose it.
+ */
+function FeedKillSwitch({ onStopped }: { onStopped: (stopped: boolean) => void }) {
+  const [state, setState] = useState<'loading' | 'absent' | 'live' | 'stopped'>('loading')
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/connections')
+      const d = r.ok ? await r.json() : {}
+      const e = d?.poschi_agent_feed
+      // No key is a different fact from a key that has been switched off, and
+      // the two must not render alike: one is "set this up", the other is
+      // "somebody turned this off on purpose".
+      const next = !e?.key ? 'absent' : e.scheduledPull === false ? 'stopped' : 'live'
+      setState(next)
+      onStopped(next !== 'live')
+    } catch {
+      setError('The credential store could not be read, so the feed’s state is unknown.')
+      setState('absent')
+      onStopped(true)
+    }
+  }, [onStopped])
+
+  useEffect(() => { void load() }, [load])
+
+  async function write(patch: Record<string, unknown>, failed: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      const r = await fetch('/api/connections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ poschi_agent_feed: patch }),
+      })
+      if (!r.ok) { setError(`${failed} (${r.status}).`); return }
+      announceConnectionsChanged()
+      setConfirming(false)
+      await load()
+    } catch (e) {
+      setError(`${failed}: ${(e as Error)?.message ?? e}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Write access goes off with the schedule and does NOT come back on with it.
+  // It was a separate decision when it was granted and it stays one.
+  const stop = () => write({ scheduledPull: false, allowWrite: false }, 'The feed could not be stopped')
+  const resume = () => write({ scheduledPull: true }, 'The feed could not be resumed')
+
+  // Guarded on the confirm flag as well as on which button is rendered.
+  //
+  // This destroyed a live key once, during the change that added it: the
+  // intention was to open the confirm and the key went anyway. Whether that was
+  // a stray click or a re-render, the lesson is the same — "the dangerous
+  // button is not on screen yet" is not a safety property, because buttons come
+  // and go with state. The only irreversible action in this component now
+  // refuses unless the flag it depends on is set at the moment it runs.
+  function disconnect() {
+    if (!confirming) { setError('Nothing was cleared — the confirmation had not been given.'); return }
+    return write(
+      { key: '', agent: '', url: '', allowWrite: false, scheduledPull: false },
+      'The key could not be cleared',
+    )
+  }
+
+  if (state === 'loading') return null
+
+  if (state === 'absent') {
+    return (
+      <p className="text-[11px] text-white/30">
+        No feed key is stored, so nothing is being pulled.
+      </p>
+    )
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex items-center gap-2">
+        {state === 'live' ? (
+          <button
+            onClick={stop}
+            disabled={busy}
+            title="Stops the schedule, the manual pull and any claim or resolve. Reversible."
+            className="inline-flex items-center gap-2 rounded-lg border border-rose-400/35
+              bg-rose-500/10 px-3 py-2 text-[12px] font-medium text-rose-200 transition-colors
+              hover:bg-rose-500/20 disabled:opacity-50"
+          >
+            <Power size={13} />
+            {busy ? 'Stopping…' : 'Stop the feed'}
+          </button>
+        ) : (
+          <>
+            <button
+              onClick={resume}
+              disabled={busy}
+              className="inline-flex items-center gap-2 rounded-lg border border-teal-400/35
+                bg-teal-500/10 px-3 py-2 text-[12px] font-medium text-teal-200 transition-colors
+                hover:bg-teal-500/20 disabled:opacity-50"
+            >
+              <Power size={13} />
+              {busy ? 'Resuming…' : 'Resume the feed'}
+            </button>
+            {confirming ? (
+              <button
+                onClick={disconnect}
+                disabled={busy}
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-400/50
+                  bg-rose-500/20 px-3 py-2 text-[12px] font-semibold text-rose-200
+                  transition-colors hover:bg-rose-500/30 disabled:opacity-50"
+              >
+                <Unplug size={13} />
+                {busy ? 'Clearing…' : 'Yes, clear the key'}
+              </button>
+            ) : (
+              <button
+                onClick={() => setConfirming(true)}
+                disabled={busy}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                  text-[12px] text-white/55 transition-colors hover:border-white/30 hover:text-white
+                  disabled:opacity-50"
+              >
+                <Unplug size={13} />
+                Disconnect
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
+      {error && <p className="max-w-xs text-right text-[11px] text-rose-300/80">{error}</p>}
+
+      {confirming && !error && (
+        <p className="max-w-xs text-right text-[11px] leading-relaxed text-amber-200/70">
+          The key is printed once when it is minted and Poschi stores only its hash, so clearing it
+          here cannot be undone — you would have to paste a new one.
+        </p>
+      )}
+
+      {!confirming && !error && (
+        <p className="max-w-xs text-right text-[11px] leading-relaxed text-white/30">
+          {state === 'live'
+            ? 'Stops the schedule, the manual pull and any claim or resolve.'
+            : 'Stopped. Nothing below is deleted, and the key is still valid on Poschi’s side '
+              + 'until it is revoked there.'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
  * @param embedded - true when this renders inside the POSCHI Reports tabs,
  *   which already carry the page heading. A second title under the first reads
  *   as a second page rather than as the same one.
@@ -285,6 +464,10 @@ export default function ErrorChecklistPage({ embedded = false }: { embedded?: bo
     useErrorChecklist()
   const [showDone, setShowDone] = useState(false)
   const [pulled, setPulled] = useState<string | null>(null)
+  // Starts true so the pull cannot fire in the moment before the switch has
+  // read its own state. Defaulting the other way makes the first render of a
+  // stopped feed a live one.
+  const [stopped, setStopped] = useState(true)
 
   async function refresh() {
     const r = await pull()
@@ -324,25 +507,34 @@ export default function ErrorChecklistPage({ embedded = false }: { embedded?: bo
           </p>
         </div>
 
-        <div className="flex flex-col items-end gap-1.5">
-          <button
-            onClick={refresh}
-            disabled={pulling}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
-              text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
-              disabled:opacity-50"
-          >
-            <RefreshCw size={13} className={pulling ? 'animate-spin' : ''} />
-            {pulling ? 'Pulling…' : 'Pull the feed'}
-          </button>
+        <div className="flex flex-wrap items-start justify-end gap-x-3 gap-y-2">
+          <div className="flex flex-col items-end gap-1.5">
+            <button
+              onClick={refresh}
+              disabled={pulling || stopped}
+              title={stopped ? 'The feed is stopped. Resume it to pull.' : undefined}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+                disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={pulling ? 'animate-spin' : ''} />
+              {pulling ? 'Pulling…' : 'Pull the feed'}
+            </button>
 
-          {/* Freshness beside the button. Without it, pressing it is the only
-              way to find out whether it needed pressing. */}
-          <span className="text-[11px] text-white/35">
-            {feed.configured
-              ? `Feed ${ago(feed.pulledAt)}${feed.pulledBy === 'schedule' ? ' · on schedule' : ''}`
-              : 'Feed not connected'}
-          </span>
+            {/* Freshness beside the button. Without it, pressing it is the only
+                way to find out whether it needed pressing. A stopped feed says
+                when it last ran rather than how long ago — "42 min ago" on a
+                switched-off feed reads as a feed that is still running. */}
+            <span className="text-[11px] text-white/35">
+              {!feed.configured
+                ? 'Feed not connected'
+                : stopped
+                  ? `Stopped · last read ${ago(feed.pulledAt)}`
+                  : `Feed ${ago(feed.pulledAt)}${feed.pulledBy === 'schedule' ? ' · on schedule' : ''}`}
+            </span>
+          </div>
+
+          <FeedKillSwitch onStopped={setStopped} />
         </div>
       </div>
 
