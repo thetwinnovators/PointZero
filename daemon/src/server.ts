@@ -3,7 +3,8 @@ import cors from '@fastify/cors'
 import { randomBytes } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadOrCreateConfig, saveActualPort, CONFIG_DIR } from './config.js'
 import { uiMode, portConflictMessage, portToBind, isPinnedPortConflict } from './ui/uiConfig.js'
 import { FlowTradeModule } from './flow-trade/index.js'
@@ -65,6 +66,10 @@ import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
 import { LiveSkyService } from './live-sky/service.js'
 import { registerLiveSkyRoutes } from './live-sky/routes.js'
 import { AIRPORT_COORDS } from './live-sky/airportCoords.js'
+
+// The daemon lives at <repo>/daemon/src/server.ts, so the built app is two
+// directories up.
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 export interface ServerOptions {
   token: string
@@ -1157,6 +1162,14 @@ export async function startServer(): Promise<void> {
   // see daemon/src/ui/uiConfig.ts. Otherwise the daemon keeps its sticky port
   // from daemon.json exactly as before.
   const mode = uiMode(process.env)
+
+  // Only in UI mode. In development Vite serves the app and this must not
+  // register, or the two disagree about what `/` means.
+  if (mode.serveUi) {
+    const { registerUi } = await import('./ui/serveUi.js')
+    await registerUi(app, { dist: join(REPO_ROOT, 'dist') })
+  }
+
   let address: string
   try {
     address = await app.listen({ port: portToBind(mode, cfg.port), host: '127.0.0.1' })
