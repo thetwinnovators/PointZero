@@ -1319,6 +1319,59 @@ git commit -m "docs(daemon): say why lifecycle control stays outside the daemon"
 
 ## Task 10: Start at logon in UI mode
 
+> **Found during Task 2 review, and it must be handled here.** `saveActualPort`
+> (`daemon/src/config.ts:42-48`) unconditionally writes whatever port was bound
+> into `daemon.json`. Once UI mode runs, that file records 5273. The next plain
+> (non-UI) daemon run then reads 5273 as its own sticky `cfg.port` and tries to
+> bind it — turning a daemon-vs-Vite conflict into a daemon-vs-itself one, and
+> the failure would look exactly like the port conflict this project exists to
+> avoid. The pinned port is *declared*, not discovered, so it must not be
+> persisted. Step 0 below fixes that before the flag is ever set.
+
+- [ ] **Step 0: Stop UI mode from poisoning the sticky port**
+
+Write the failing test first, in `daemon/src/ui/__tests__/uiConfig.test.ts`:
+
+```typescript
+describe('the pinned port is declared, not discovered', () => {
+  // saveActualPort records the port the daemon actually bound, so that a plain
+  // restart comes back on the same one. In UI mode the port is fixed by
+  // uiConfig, so recording it would make the NEXT plain run inherit 5273 and
+  // collide with a UI-mode daemon or with Vite.
+  it('does not persist the port when it was pinned rather than discovered', () => {
+    expect(shouldPersistPort(uiMode({ FLOWAGENT_SERVE_UI: '1' }))).toBe(false)
+    expect(shouldPersistPort(uiMode({}))).toBe(true)
+  })
+})
+```
+
+Add to `daemon/src/ui/uiConfig.ts`:
+
+```typescript
+/**
+ * Whether the bound port is worth remembering.
+ *
+ * `saveActualPort` exists so a plain restart returns to the port it had. A
+ * pinned port needs no remembering — it is in the source — and writing it to
+ * daemon.json would make the next NON-UI run inherit 5273 and fight whatever
+ * holds it.
+ */
+export function shouldPersistPort(mode: UiMode): boolean {
+  return !mode.serveUi
+}
+```
+
+Then in `daemon/src/server.ts`, guard the existing call:
+
+```typescript
+  const port = (app.server.address() as any).port
+  if (shouldPersistPort(mode)) saveActualPort(CONFIG_DIR, port)
+```
+
+Run: `cd daemon && npx vitest run src/ui/__tests__/uiConfig.test.ts`
+Expected: PASS.
+
+
 **Files:**
 - Modify: `daemon/scripts/start-daemon.ps1`
 
