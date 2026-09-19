@@ -47,6 +47,11 @@ import {
   renderJourneyReportPdf, renderJourneyReportMarkdown,
 } from '../integrations/poschi/journeys/journeyPdf.js'
 import type { DocMarkdownResult } from '../integrations/poschi/reports/findingsMarkdown.js'
+import { runVentureLoop } from '../integrations/poschi/venture/analyse.js'
+import { readStoredVenture, writeStoredVenture } from '../integrations/poschi/venture/store.js'
+import {
+  renderVentureReportPdf, renderVentureReportMarkdown,
+} from '../integrations/poschi/venture/venturePdf.js'
 import { renderProductReportMarkdown } from '../integrations/poschi/product/productMarkdown.js'
 import { renderQualityReportMarkdown } from '../integrations/poschi/quality/qualityMarkdown.js'
 import { renderMoneyReportMarkdown } from '../integrations/poschi/monetization/moneyMarkdown.js'
@@ -1147,6 +1152,33 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
   app.get<{ Params: { kind: string } }>('/os/poschi/analyses/:kind/pdf', async (req, reply) => {
     if (!requireAuth(req, reply)) return
 
+    const kind = String(req.params.kind)
+
+    // The venture report comes from its own store: it is the state of an
+    // accumulating signal set rather than a reading of a checkout, so it can be
+    // produced when no analysis has ever been run.
+    if (kind === 'venture') {
+      const v = readStoredVenture(deps.configDir ?? '')
+      if (!v) {
+        reply.code(404)
+        return {
+          error: 'the venture loop has not been run',
+          detail: 'Run it first. An empty venture report would read as a product nobody has a '
+            + 'signal about, which is a different thing from one nobody has looked at.',
+        }
+      }
+      const r = await renderVentureReportPdf(v, { root: v.root, analysedAt: v.ranAt })
+      if (!r.ok) {
+        reply.code(422)
+        return { error: 'the document was refused', rejections: r.rejections }
+      }
+      reply.header('Content-Type', 'application/pdf')
+      reply.header('Content-Disposition',
+        `inline; filename="poschi-venture-${v.ranAt.slice(0, 10)}.pdf"`)
+      reply.header('X-Document-Sha256', r.sha256)
+      return reply.send(r.bytes)
+    }
+
     const stored = readStoredAnalyses(deps.configDir ?? '')
     if (!stored) {
       reply.code(404)
@@ -1157,7 +1189,6 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       }
     }
 
-    const kind = String(req.params.kind)
     const meta = { root: stored.root, analysedAt: stored.analysedAt }
 
     // ── A launch failure is not a report failure, and must not read as one ──
@@ -1230,6 +1261,65 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     return reply.send(rendered.bytes)
   })
 
+  // ── The venture loop, on request only ──────────────────────────────────────
+  //
+  // Manual because a loop that runs itself accumulates signals nobody looked
+  // at, and then presents a candidate list whose evidence was gathered under
+  // conditions nobody remembers. Somebody presses this, and the report says
+  // what it read.
+  app.post('/os/poschi/venture/run', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const configDir = deps.configDir ?? ''
+    const analyses = readStoredAnalyses(configDir)
+
+    // ── The gate that decides whether derived findings may be evidence ──
+    //
+    // Findings from the checkout enter this loop as observations about the
+    // product. `analyseLocal` reads a FOLDER — its result carries a path and a
+    // newest-file date and no commit — so nothing it produces can be verified
+    // as being about the deployed product. Corroborating those findings with
+    // live errors would manufacture a validated pain point out of one source
+    // that was never checked, which is exactly how a set of reports about a
+    // Figma export came to read as findings about POSCHI.
+    //
+    // So this is false by construction today, and it becomes a real decision
+    // the moment the analysis reads a clone and can state a revision.
+    const trustCheckout = false
+    const provenanceDetail = analyses
+      ? `The analysis read ${analyses.root}, a folder with no commit and no branch. Nothing `
+        + 'proves it is the deployed product, so its findings were not admitted as evidence here.'
+      : 'No analysis has been run, so there were no derived findings to consider.'
+
+    const report = runVentureLoop({
+      configDir,
+      trustCheckout,
+      provenanceDetail,
+      analyses,
+      now: new Date(),
+    })
+
+    const stored = { ...report, root: analyses?.root ?? DEFAULT_ROOT }
+    writeStoredVenture(configDir, stored)
+
+    return {
+      ok: true,
+      ranAt: report.ranAt,
+      candidates: report.candidates.length,
+      ingested: report.ingested.accepted,
+      ceiling: report.ceiling.rung,
+      familiesPresent: report.familiesPresent,
+      trustedCheckout: trustCheckout,
+    }
+  })
+
+  app.get('/os/poschi/venture', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    // Null rather than an empty run: nobody has pressed it, which is not the
+    // same as a product no signal has ever been recorded about.
+    return readStoredVenture(deps.configDir ?? '') ?? { run: false }
+  })
+
   // ── The same six reports, as text ──────────────────────────────────────────
   //
   // A separate route rather than a query parameter on the one above, because
@@ -1239,6 +1329,30 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
   // fallback when the renderer will not start.
   app.get<{ Params: { kind: string } }>('/os/poschi/analyses/:kind/markdown', async (req, reply) => {
     if (!requireAuth(req, reply)) return
+
+    const kind = String(req.params.kind)
+
+    if (kind === 'venture') {
+      const v = readStoredVenture(deps.configDir ?? '')
+      if (!v) {
+        reply.code(404)
+        return {
+          error: 'the venture loop has not been run',
+          detail: 'Run it first. An empty venture report would read as a product nobody has a '
+            + 'signal about, which is a different thing from one nobody has looked at.',
+        }
+      }
+      const r = renderVentureReportMarkdown(v, { root: v.root, analysedAt: v.ranAt })
+      if (!r.ok) {
+        reply.code(422)
+        return { error: 'the document was refused', rejections: r.rejections }
+      }
+      reply.header('Content-Type', 'text/markdown; charset=utf-8')
+      reply.header('Content-Disposition',
+        `attachment; filename="poschi-venture-${v.ranAt.slice(0, 10)}.md"`)
+      reply.header('X-Document-Sha256', r.sha256)
+      return reply.send(r.markdown)
+    }
 
     const stored = readStoredAnalyses(deps.configDir ?? '')
     if (!stored) {
@@ -1250,7 +1364,6 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       }
     }
 
-    const kind = String(req.params.kind)
     const meta = { root: stored.root, analysedAt: stored.analysedAt }
 
     const renderers: Record<string, () => DocMarkdownResult> = {

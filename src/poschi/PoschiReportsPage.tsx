@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
-  Network, Route as RouteIcon,
+  Network, Route as RouteIcon, Compass,
   Copy, Check,
 } from 'lucide-react'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
@@ -27,7 +27,7 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  * refresh rather than being folded into the analysis.
  */
 
-type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
+type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys' | 'venture'
 
 /** Tab id -> the report kind the daemon renders. They differ where a tab is
  *  named for what a reader calls it and the report for what it analyses. */
@@ -44,6 +44,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'seo', label: 'SEO & link previews', icon: Share2 },
   { id: 'market', label: 'Marketplace health', icon: Network },
   { id: 'journeys', label: 'Role journeys', icon: RouteIcon },
+  { id: 'venture', label: 'Venture loop', icon: Compass },
 ]
 
 interface Finding {
@@ -63,6 +64,37 @@ interface Finding {
   files: string[]
   isAbsence?: boolean
   prompt?: string | null
+}
+
+/** A rung's name as a reader says it. The ladder's own ids are snake_case. */
+const RUNG_LABEL: Record<string, string> = {
+  single_observation: 'Single observation',
+  recurring_signal: 'Recurring',
+  validated_pain_point: 'Validated',
+  high_confidence_problem: 'High confidence',
+  confirmed_opportunity: 'Confirmed opportunity',
+}
+
+interface VentureCandidateView {
+  clusterId: string
+  label: string
+  maturity: string
+  signalCount: number
+  distinctDays: number
+  sourceFamilies: string[]
+  confidence: { level: string; explanation: string }
+  opportunityScore: number
+  next: string | null
+  missing: string[]
+}
+
+interface VentureRun {
+  ranAt: string
+  ingested: { accepted: number; dropped: number; bySource: Record<string, number> }
+  familiesPresent: string[]
+  familiesMissing: Array<{ family: string; from: string; why: string }>
+  ceiling: { rung: string; because: string }
+  candidates: VentureCandidateView[]
 }
 
 interface Analyses {
@@ -268,6 +300,12 @@ export default function PoschiReportsPage() {
   const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // The venture loop keeps its own state and its own run, because it reads an
+  // accumulating signal store rather than the checkout. Sharing the analyses
+  // state would make a venture report look as old as the last code analysis.
+  const [venture, setVenture] = useState<VentureRun | null>(null)
+  const [runningVenture, setRunningVenture] = useState(false)
+
   const load = useCallback(async () => {
     const r = await call('/os/poschi/analyses')
     if (!r || !r.ok) { setData(null); return }
@@ -275,7 +313,28 @@ export default function PoschiReportsPage() {
     setData(body?.product ? body : null)
   }, [])
 
-  useEffect(() => { void load() }, [load])
+  const loadVenture = useCallback(async () => {
+    const r = await call('/os/poschi/venture')
+    if (!r || !r.ok) { setVenture(null); return }
+    const body = await r.json()
+    setVenture(body?.ranAt ? body : null)
+  }, [])
+
+  useEffect(() => { void load(); void loadVenture() }, [load, loadVenture])
+
+  async function runVenture() {
+    setRunningVenture(true)
+    setError(null)
+    try {
+      const r = await call('/os/poschi/venture/run', { method: 'POST', body: '{}' })
+      if (!r) { setError('The daemon is not answering, so the loop could not run.'); return }
+      const body = await r.json().catch(() => ({}))
+      if (!r.ok) { setError(String(body?.detail ?? body?.error ?? `Failed (${r.status}).`)); return }
+      await loadVenture()
+    } finally {
+      setRunningVenture(false)
+    }
+  }
 
   async function run() {
     setRunning(true)
@@ -363,20 +422,25 @@ export default function PoschiReportsPage() {
           <div className="flex flex-col items-end gap-1.5">
             <div className="flex gap-2">
               <button
-                onClick={run}
-                disabled={running}
+                onClick={tab === 'venture' ? runVenture : run}
+                disabled={tab === 'venture' ? runningVenture : running}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
                   text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
                   disabled:opacity-50"
               >
-                <RefreshCw size={13} className={running ? 'animate-spin' : ''} />
-                {running ? 'Reading the checkout…' : analysed ? 'Re-run' : 'Run the analysis'}
+                <RefreshCw
+                  size={13}
+                  className={(tab === 'venture' ? runningVenture : running) ? 'animate-spin' : ''}
+                />
+                {tab === 'venture'
+                  ? runningVenture ? 'Reading the signals…' : venture ? 'Re-run the loop' : 'Run the loop'
+                  : running ? 'Reading the checkout…' : analysed ? 'Re-run' : 'Run the analysis'}
               </button>
               {/* Two formats, two buttons. A single button with a dropdown
                   hides that Markdown is the one that still works when the PDF
                   renderer will not start — and that is exactly when somebody
                   needs to find it. */}
-              {analysed && ([
+              {(tab === 'venture' ? !!venture : analysed) && ([
                 { format: 'pdf' as const, label: 'PDF', busy: 'Rendering…', icon: Download },
                 { format: 'markdown' as const, label: 'Markdown', busy: 'Writing…', icon: FileDown },
               ]).map(({ format, label, busy, icon: ButtonIcon }) => {
@@ -402,8 +466,14 @@ export default function PoschiReportsPage() {
               })}
             </div>
             {/* The provenance line, on every tab that has one. Four readings of
-                one moment are only comparable if that moment is stated. */}
-            {analysed && (
+                one moment are only comparable if that moment is stated. The
+                venture loop states a different moment, because it is one. */}
+            {tab === 'venture' ? venture && (
+              <span className="text-[11px] text-white/35">
+                {venture.ingested.accepted} signals · {venture.candidates.length} candidates ·{' '}
+                {venture.ranAt.slice(0, 10)}
+              </span>
+            ) : analysed && (
               <span className="text-[11px] text-white/35">
                 {(data as Analyses).root} · {(data as Analyses).filesScanned} of{' '}
                 {(data as Analyses).filesTotal} files · {(data as Analyses).analysedAt.slice(0, 10)}
@@ -438,7 +508,10 @@ export default function PoschiReportsPage() {
 
       {/* The checkout being behind is said once, above every derived tab,
           because it changes how every absence below should be read. */}
-      {tab !== 'errors' && analysed && (data as Analyses).stale && (
+      {/* Not on the venture tab: that loop excludes the checkout entirely, so
+          a caveat about the checkout's age would be describing something it
+          did not read. */}
+      {tab !== 'errors' && tab !== 'venture' && analysed && (data as Analyses).stale && (
         <div className="mb-4 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2.5">
           <p className="flex items-center gap-1.5 text-[12px] text-amber-200/85">
             <AlertTriangle size={12} /> This checkout is behind the deployed product.
@@ -459,7 +532,84 @@ export default function PoschiReportsPage() {
         </div>
       )}
 
-      {tab !== 'errors' && !analysed && <Empty what={TABS.find((t) => t.id === tab)!.label} />}
+      {tab !== 'errors' && tab !== 'venture' && !analysed
+        && <Empty what={TABS.find((t) => t.id === tab)!.label} />}
+
+      {tab === 'venture' && !venture && (
+        <div className="glass-panel rounded-lg p-6 text-center">
+          <p className="text-[13px] text-white/60">The venture loop has not been run.</p>
+          <p className="mx-auto mt-1 max-w-xl text-[12px] leading-relaxed text-white/40">
+            It clusters what FlowAgent knows about POSCHI and climbs a maturity ladder — a signal is
+            not a problem until the same subject is seen again, over more days, from sources that are
+            independent of each other. It runs when you press it, never on its own.
+          </p>
+        </div>
+      )}
+
+      {tab === 'venture' && venture && (
+        <div className="space-y-2.5">
+          {/* The ceiling before the candidates. A thin list reads as a quiet
+              week unless the reason is stated first, and the reason is almost
+              always that one kind of source is connected. */}
+          <div className="glass-panel mb-1 rounded-lg p-4">
+            <div className="mb-1.5 text-[11px] uppercase tracking-wide text-white/35">
+              Ceiling — the highest rung anything can reach
+            </div>
+            <div className="text-sm font-medium text-white/90">
+              {RUNG_LABEL[venture.ceiling.rung] ?? venture.ceiling.rung}
+            </div>
+            <p className="mt-1 text-[12px] leading-relaxed text-white/50">
+              {venture.ceiling.because}
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {venture.familiesPresent.map((f) => (
+                <span key={f} className="rounded border border-teal-400/40 px-1.5 py-0.5
+                  text-[10px] uppercase tracking-wide text-teal-300">{f}</span>
+              ))}
+              {venture.familiesMissing.map((f) => (
+                <span key={f.family} title={f.why}
+                  className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] uppercase
+                    tracking-wide text-white/35">{f.family} — nothing feeds it</span>
+              ))}
+            </div>
+          </div>
+
+          {venture.candidates.length === 0 && (
+            <div className="glass-panel rounded-lg p-4">
+              <p className="text-[12.5px] text-white/55">
+                No candidate cleared the first rung. That is a statement about how much signal has
+                been collected, not a finding that nothing is wrong.
+              </p>
+            </div>
+          )}
+
+          {venture.candidates.map((c) => (
+            <div key={c.clusterId} className="glass-panel rounded-lg p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Chip value={c.confidence.level.replace(/_/g, ' ')} scale="confidence" />
+                <span className="text-[10px] uppercase tracking-wide text-white/35">
+                  {RUNG_LABEL[c.maturity] ?? c.maturity}
+                </span>
+                <span className="text-[10px] uppercase tracking-wide text-white/35">
+                  score {c.opportunityScore}
+                </span>
+              </div>
+              <div className="mt-1.5 text-sm font-medium text-white/90">{c.label}</div>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
+                {c.signalCount} signal{c.signalCount === 1 ? '' : 's'} over {c.distinctDays}{' '}
+                day{c.distinctDays === 1 ? '' : 's'}, from{' '}
+                {c.sourceFamilies.length || 'no'} independent source
+                {c.sourceFamilies.length === 1 ? '' : 's'}.
+              </p>
+              {c.next && (
+                <p className="mt-1 text-[12px] leading-relaxed text-white/40">
+                  To reach {RUNG_LABEL[c.next] ?? c.next}: {c.missing.join('; ')}.
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {tab === 'product' && analysed && (
         <div className="space-y-2.5">
