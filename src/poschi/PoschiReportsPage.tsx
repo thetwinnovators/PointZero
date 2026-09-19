@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
-  Network, Route as RouteIcon, Compass, Scale,
+  Network, Route as RouteIcon, Compass, Scale, ShieldAlert,
   Copy, Check,
 } from 'lucide-react'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
@@ -28,7 +28,7 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  */
 
 type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
-  | 'venture' | 'compliance'
+  | 'venture' | 'compliance' | 'security'
 
 /** Tab id -> the report kind the daemon renders. They differ where a tab is
  *  named for what a reader calls it and the report for what it analyses. */
@@ -47,6 +47,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'journeys', label: 'Role journeys', icon: RouteIcon },
   { id: 'venture', label: 'Competitive gaps', icon: Compass },
   { id: 'compliance', label: 'Compliance', icon: Scale },
+  { id: 'security', label: 'Security QA', icon: ShieldAlert },
 ]
 
 interface Finding {
@@ -66,6 +67,38 @@ interface Finding {
   files: string[]
   isAbsence?: boolean
   prompt?: string | null
+}
+
+
+interface SecurityFindingView {
+  id: string
+  title: string
+  category: string
+  severity: string
+  confidence: string
+  cwe: string | null
+  asvs: string | null
+  components: string[]
+  preconditions: string
+  impact: string
+  evidence: string[]
+  whyItMatters: string
+  remediation: string
+  verification: string
+  mitigating: string | null
+  prompt: string | null
+  resolution: string | null
+  needsApproval: boolean
+}
+
+interface SecurityReportView {
+  ranAt: string
+  findings: SecurityFindingView[]
+  positives: Array<{ title: string; evidence: string }>
+  counts: Record<string, number>
+  scanned: number
+  extraRead: string[]
+  limitations: string[]
 }
 
 interface CapabilityGapView {
@@ -129,6 +162,7 @@ interface Analyses {
     primitives: Array<{ id: string; side: string; name: string; inApi: boolean; hasRoute: boolean | null }>
   }
   compliance: { findings: Finding[]; caveat: string }
+  security: SecurityReportView
   journeys: {
     findings: Finding[]
     journeys: Array<{ role: string; steps: Array<{ stage: string; name: string; routes: string[]; missing: boolean }> }>
@@ -174,7 +208,12 @@ async function call(path: string, init: RequestInit = {}): Promise<Response | nu
  * value on the other. The words still carry the meaning; the colour only has to
  * avoid lying about which scale you are reading.
  */
+const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const
+
 const SEVERITY_TONE: Record<string, string> = {
+  // Critical exists only on the security pass. It has to outrank high at a
+  // glance or the two read as one band.
+  critical: 'border-rose-300/70 bg-rose-500/15 text-rose-200',
   high: 'border-rose-400/40 text-rose-300',
   medium: 'border-fuchsia-400/40 text-fuchsia-300',
   low: 'border-fuchsia-400/25 text-fuchsia-200/60',
@@ -268,6 +307,96 @@ function GapCard({ g }: { g: CapabilityGapView }) {
             <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
               leading-relaxed text-white/70">{g.prompt}</pre>
           </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+
+/**
+ * One security finding.
+ *
+ * Severity and confidence lead as two separate badges, because "high severity,
+ * low confidence" is a different instruction from "high severity, confirmed",
+ * and one blended score hides which of the two you are reading.
+ *
+ * The mitigating fact sits on the card rather than behind the disclosure. A
+ * reader who discovers later that the alarming finding needed an unguessable
+ * value stops believing the rest of the register, so it is never the reward for
+ * expanding a section.
+ */
+function SecurityCard({ f }: { f: SecurityFindingView }) {
+  const [open, setOpen] = useState(false)
+  const detail = f.prompt ?? f.resolution
+  return (
+    <div className="glass-panel rounded-lg p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip value={f.severity} scale="severity" />
+        <Chip value={f.confidence} scale="confidence" />
+        <span className="font-mono text-[10px] uppercase tracking-wide text-white/35">{f.id}</span>
+        <span className="text-[10px] uppercase tracking-wide text-white/35">{f.category}</span>
+        {f.cwe && (
+          <span className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] text-white/45">
+            {f.cwe}
+          </span>
+        )}
+        {f.needsApproval && (
+          <span className="text-[10px] uppercase tracking-wide text-amber-300/70">
+            approval required
+          </span>
+        )}
+      </div>
+      <div className="mt-1.5 text-sm font-medium text-white/90">{f.title}</div>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">{f.impact}</p>
+
+      {f.mitigating && (
+        <p className="mt-1.5 text-[12px] leading-relaxed text-teal-200/70">
+          <span className="text-white/35">What argues it down. </span>{f.mitigating}
+        </p>
+      )}
+
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="mt-2 text-[11px] text-white/35 transition-colors hover:text-white/70"
+      >
+        {open ? 'Less' : 'Evidence, remediation and the prompt'}
+      </button>
+
+      {open && (
+        <div className="mt-2.5 space-y-2 border-t border-white/10 pt-2.5 text-[12px] leading-relaxed">
+          <div>
+            <span className="text-white/35">Evidence.</span>
+            <ul className="mt-1 space-y-1">
+              {f.evidence.map((e, i) => (
+                <li key={i} className="text-white/55">{e}</li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-white/55">
+            <span className="text-white/35">Preconditions. </span>{f.preconditions}
+          </p>
+          <p className="text-white/55">
+            <span className="text-white/35">Why it matters. </span>{f.whyItMatters}
+          </p>
+          <p className="text-white/55">
+            <span className="text-white/35">Remediation. </span>{f.remediation}
+          </p>
+          <p className="text-white/45">
+            <span className="text-white/35">Verification. </span>{f.verification}
+          </p>
+          {detail && (
+            <div className="rounded-lg border border-white/[0.08] bg-black p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[10px] uppercase tracking-wide text-white/35">
+                  {f.prompt ? 'Claude Code prompt' : 'Resolution instructions, not a coding task'}
+                </span>
+                <CopyPrompt text={detail} />
+              </div>
+              <pre className="max-h-72 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
+                leading-relaxed text-white/70">{detail}</pre>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -485,6 +614,9 @@ export default function PoschiReportsPage() {
   }
 
   const analysed = data && !('analysed' in data && data.analysed === false)
+  // Bound rather than reached through `data` at every use: `security` is also a
+  // DOM global, so an unbound reference typechecks and renders nothing.
+  const security = analysed ? (data as Analyses).security : null
   const Icon = TABS.find((t) => t.id === tab)!.icon
 
   return (
@@ -681,6 +813,60 @@ export default function PoschiReportsPage() {
           </div>
 
           {venture.gaps.map((g) => <GapCard key={g.id} g={g} />)}
+        </div>
+      )}
+
+      {tab === 'security' && analysed && security && (
+        <div className="space-y-2.5">
+          <div className="glass-panel mb-1 rounded-lg border-white/15 p-4">
+            <p className="flex items-center gap-1.5 text-[12px] text-white/70">
+              <ShieldAlert size={12} /> Static review only. Internal and confidential.
+            </p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-white/50">
+              Derived from the files on every run: no request was made to any host, no exploit was
+              attempted and no credential was tested. A candidate secret is reported by location and
+              a truncated hash, never by value. What a static read cannot establish is at the bottom
+              of this tab.
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/45">
+              {SEVERITIES.map((s) => (
+                <span key={s}>
+                  <span className="text-white/80">{security.counts[s] ?? 0}</span> {s}
+                </span>
+              ))}
+              <span className="text-white/30">{security.scanned} files read</span>
+            </p>
+          </div>
+
+          {security.findings.map((f) => <SecurityCard key={f.id} f={f} />)}
+
+          {security.positives.length > 0 && (
+            <div className="glass-panel rounded-lg p-4">
+              <div className="text-[11px] uppercase tracking-wide text-teal-300/70">
+                Controls that are present
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {security.positives.map((p, i) => (
+                  <li key={i} className="text-[12px] leading-relaxed text-white/55">
+                    <span className="text-white/80">{p.title}.</span> {p.evidence}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* On the page, not only in the export. A reader who never downloads
+              the PDF still has to see what this cannot tell them. */}
+          <div className="glass-panel rounded-lg border-white/10 p-4">
+            <div className="text-[11px] uppercase tracking-wide text-white/35">
+              What this cannot establish
+            </div>
+            <ul className="mt-2 space-y-1.5">
+              {security.limitations.map((l, i) => (
+                <li key={i} className="text-[12px] leading-relaxed text-white/45">{l}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
 

@@ -30,6 +30,7 @@ import {
   fingerprintOf, diffFingerprints, type Fingerprint, type CodeChanges,
 } from '../score/fingerprint.js'
 import { analyseCompliance, type ComplianceReport } from '../compliance/analyse.js'
+import { analyseSecurity, type SecurityReport } from '../security/analyse.js'
 import { analyseQuality, type QualityReport } from '../quality/analyse.js'
 import { analyseMonetization, type MonetizationReport } from '../monetization/analyse.js'
 import { analyseSeo, type SeoReport } from '../seo/analyse.js'
@@ -77,6 +78,7 @@ export interface StoredAnalyses {
   marketplace: MarketplaceReport
   journeys: JourneyReport
   compliance: ComplianceReport
+  security: SecurityReport
   /** Path -> content hash, so the next run can say what moved. */
   fingerprint: Fingerprint
   /** What moved since the previous run. Empty lists with `comparedTo: null` on
@@ -178,6 +180,10 @@ export function runAnalyses(
         collectsPayment: monetization.surfaces.processors.length > 0
           || monetization.surfaces.chargeSites.length > 0,
       }),
+      // Given the root as well as the files: the shared loader keeps source
+      // extensions only, and the security pass needs supabase/config.toml plus the
+      // docs and scripts a pasted key actually lands in.
+      security: analyseSecurity(src.files, { root }),
       fingerprint,
       changes: diffFingerprints(previous?.fingerprint ?? null, fingerprint, previous?.at ?? null),
     },

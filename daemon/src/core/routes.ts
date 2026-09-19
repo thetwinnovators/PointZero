@@ -50,6 +50,25 @@ import type { DocMarkdownResult } from '../integrations/poschi/reports/findingsM
 import {
   renderComplianceReportPdf, renderComplianceReportMarkdown,
 } from '../integrations/poschi/compliance/compliancePdf.js'
+import { buildSecurityMarkdown } from '../integrations/poschi/security/securityMarkdown.js'
+import { renderSecurityPdf } from '../integrations/poschi/security/securityPdf.js'
+
+/**
+ * Cover facts for the security assessment.
+ *
+ * `revision` is null deliberately: the Poschi checkout carries no `.git`, and a
+ * report that invented a revision would be claiming a precision it does not
+ * have. The renderer prints the absence in words instead.
+ */
+function securityMeta(stored: { root: string; analysedAt: string; security: { scanned: number } }) {
+  return {
+    root: stored.root,
+    revision: null,
+    filesPresent: stored.security.scanned,
+    date: stored.analysedAt.slice(0, 10),
+  }
+}
+
 import { readLocalSource } from '../integrations/poschi/product/localRepo.js'
 import { runVentureLoop } from '../integrations/poschi/venture/analyse.js'
 import { readStoredVenture, writeStoredVenture } from '../integrations/poschi/venture/store.js'
@@ -1231,6 +1250,14 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
         marketplace: () => renderMarketReportPdf(stored.marketplace, meta),
         journeys: () => renderJourneyReportPdf(stored.journeys, meta),
         compliance: () => renderComplianceReportPdf(stored.compliance, meta),
+        security: async () => {
+          const md = buildSecurityMarkdown(stored.security, securityMeta(stored))
+          if (!md.ok) return md
+          const out = await renderSecurityPdf(md.markdown, { stamp: new Date(stored.analysedAt) })
+          return out.ok
+            ? { ok: true as const, bytes: out.bytes, sha256: md.sha256 }
+            : { ok: false as const, rejections: out.rejections }
+        },
       }
       rendered = renderers[kind] ? await renderers[kind]!() : null
     } catch (err: any) {
@@ -1395,6 +1422,7 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       marketplace: () => renderMarketReportMarkdown(stored.marketplace, meta),
       journeys: () => renderJourneyReportMarkdown(stored.journeys, meta),
       compliance: () => renderComplianceReportMarkdown(stored.compliance, meta),
+      security: () => buildSecurityMarkdown(stored.security, securityMeta(stored)),
     }
 
     const rendered = renderers[kind] ? renderers[kind]!() : null
