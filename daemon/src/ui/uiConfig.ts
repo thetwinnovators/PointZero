@@ -37,6 +37,21 @@ export function uiMode(env: Record<string, string | undefined>): UiMode {
 }
 
 /**
+ * The port to actually bind: the pinned (or overridden) UI port when serving
+ * the UI, otherwise the daemon's own configured port — falling back to 0,
+ * meaning "let the OS choose," exactly as before this module existed.
+ *
+ * This is the one place that decides which of `mode.port` and
+ * `configuredPort` wins. It exists as its own pure function, rather than
+ * inlined at the call site, so that precedence is a tested decision: nothing
+ * else about server.ts's startup path needs a running server to verify.
+ */
+export function portToBind(mode: UiMode, configuredPort: number): number {
+  if (mode.serveUi) return mode.port ?? UI_PORT
+  return configuredPort ?? 0
+}
+
+/**
  * What to say when the port is taken.
  *
  * Falling back to another port would automate the exact data loss this module
@@ -58,4 +73,16 @@ export function portConflictMessage(port: number): string {
     'Otherwise find what is holding it:',
     `  Get-NetTCPConnection -LocalPort ${port} | Select-Object OwningProcess`,
   ].join('\n')
+}
+
+/**
+ * Whether a listen() failure is the one conflict this module exists to
+ * report: the pinned UI port already being taken. EADDRINUSE while NOT
+ * serving the UI is the daemon's ordinary port behaviour and none of this
+ * module's business — it must propagate unchanged, which is why `serveUi`
+ * gates this before the error code is even looked at.
+ */
+export function isPinnedPortConflict(mode: UiMode, err: unknown): boolean {
+  if (!mode.serveUi) return false
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'EADDRINUSE'
 }

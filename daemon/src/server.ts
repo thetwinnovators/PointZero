@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadOrCreateConfig, saveActualPort, CONFIG_DIR } from './config.js'
-import { uiMode, portConflictMessage, UI_PORT } from './ui/uiConfig.js'
+import { uiMode, portConflictMessage, portToBind, isPinnedPortConflict } from './ui/uiConfig.js'
 import { FlowTradeModule } from './flow-trade/index.js'
 import { verifyAuthHeader } from './auth.js'
 import { buildRegistry, ToolRegistry } from './tools/registry.js'
@@ -1159,10 +1159,15 @@ export async function startServer(): Promise<void> {
   const mode = uiMode(process.env)
   let address: string
   try {
-    address = await app.listen({ port: mode.port ?? cfg.port ?? 0, host: '127.0.0.1' })
-  } catch (err: any) {
-    if (mode.serveUi && err?.code === 'EADDRINUSE') {
-      console.error(portConflictMessage(mode.port ?? UI_PORT))
+    address = await app.listen({ port: portToBind(mode, cfg.port), host: '127.0.0.1' })
+  } catch (err) {
+    if (isPinnedPortConflict(mode, err)) {
+      console.error(portConflictMessage(portToBind(mode, cfg.port)))
+      // buildServer() already started live resources — Docker MCP containers,
+      // schedulers, the flow-trade module — and the onClose hook above is the
+      // only thing that stops them. Exiting without closing first would leak
+      // `docker run --rm -i` containers instead of stopping them.
+      await app.close().catch(() => {})
       process.exit(1)
     }
     throw err
