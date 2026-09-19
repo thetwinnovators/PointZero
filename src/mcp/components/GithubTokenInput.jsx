@@ -107,12 +107,23 @@ export function GithubTokenInput({ onSaved }) {
     setBusy(true)
     setResult(null)
     try {
+      // ── A blank box means "keep the current one", and used to mean "erase it"
+      //
+      // The store merges what it is sent over what it holds, so sending an
+      // empty token overwrote a working credential with nothing — while the
+      // placeholder promised the opposite. The re-check then failed, and the
+      // message read as "the token you just made was refused" when what had
+      // happened was that the good one had just been deleted.
+      //
+      // So the key is omitted entirely when the box is empty. Omission is the
+      // only thing a merge treats as "leave it alone".
+      const typed = token.trim()
       const w = await fetch('/api/connections', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           github: {
-            token: token.trim(),
+            ...(typed ? { token: typed } : {}),
             repos: repos.split(',').map((r) => r.trim()).filter(Boolean),
             // A real boolean rather than an omission, so turning it back off
             // actually turns it off.
@@ -145,7 +156,17 @@ export function GithubTokenInput({ onSaved }) {
         return
       }
 
-      setResult({ ok: gh.state === 'connected', message: gh.detail })
+      // Say WHICH token was checked. A refusal after a blank submit is a
+      // verdict on the stored credential, and reading it as a verdict on one
+      // just created sends somebody to regenerate a token that was never the
+      // problem.
+      setResult({
+        ok: gh.state === 'connected',
+        message: gh.state === 'connected' || typed
+          ? gh.detail
+          : `${gh.detail} This checked the token already stored — the box was empty, so nothing `
+            + 'new was saved. Paste the new one to replace it.',
+      })
       // Only a working token closes the modal. Closing over a refusal is how
       // the refusal went unread.
       if (gh.state === 'connected') setTimeout(() => onSaved?.(), 2200)

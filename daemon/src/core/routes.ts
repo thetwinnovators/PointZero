@@ -47,6 +47,11 @@ import {
   renderJourneyReportPdf, renderJourneyReportMarkdown,
 } from '../integrations/poschi/journeys/journeyPdf.js'
 import type { DocMarkdownResult } from '../integrations/poschi/reports/findingsMarkdown.js'
+import { technicalScore } from '../integrations/poschi/score/score.js'
+import {
+  renderComplianceReportPdf, renderComplianceReportMarkdown,
+} from '../integrations/poschi/compliance/compliancePdf.js'
+import { readLocalSource } from '../integrations/poschi/product/localRepo.js'
 import { runVentureLoop } from '../integrations/poschi/venture/analyse.js'
 import { readStoredVenture, writeStoredVenture } from '../integrations/poschi/venture/store.js'
 import {
@@ -74,7 +79,7 @@ import {
   reportsDir, storedPdfName,
   type DocumentStore,
 } from '../integrations/poschi/reports/fileToDocuments.js'
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** History returned to the activity and learning feeds. Matches the page's
@@ -1118,8 +1123,14 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
   app.post<{ Body: { root?: string } }>('/os/poschi/analyses/run', async (req, reply) => {
     if (!requireAuth(req, reply)) return
 
-    const root = String(req.body?.root ?? readStoredAnalyses(deps.configDir ?? '')?.root ?? DEFAULT_ROOT)
-    const r = runAnalyses(root)
+    const prior = readStoredAnalyses(deps.configDir ?? '')
+    const root = String(req.body?.root ?? prior?.root ?? DEFAULT_ROOT)
+    // Only compare against a run of the SAME checkout. Diffing two folders
+    // would report every file as changed and call it a week's work.
+    const previous = prior && prior.root === root && prior.fingerprint
+      ? { fingerprint: prior.fingerprint, at: prior.analysedAt }
+      : null
+    const r = runAnalyses(root, new Date(), previous)
     if (!r.ok) {
       reply.code(400)
       return { error: 'the checkout could not be analysed', detail: r.reason, root }
@@ -1144,7 +1155,22 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     if (!requireAuth(req, reply)) return
     // Null rather than an empty analysis: nobody has looked, which is not the
     // same as a product with nothing in it.
-    return readStoredAnalyses(deps.configDir ?? '') ?? { analysed: false, defaultRoot: DEFAULT_ROOT }
+    const stored = readStoredAnalyses(deps.configDir ?? '')
+    if (!stored) return { analysed: false, defaultRoot: DEFAULT_ROOT }
+
+    // Computed on read rather than stored, so the score always reflects the
+    // triage state now — the checklist moves between analysis runs, and a
+    // stored score would go stale the moment somebody closed an error.
+    const score = technicalScore({
+      analyses: stored,
+      checklist: readChecklist(deps.configDir ?? ''),
+      provenance: {
+        verified: false,
+        detail: `Read from ${stored.root}, a folder with no commit and no branch. Nothing proves `
+          + 'it is the deployed product, so this scores the files that were read.',
+      },
+    })
+    return { ...stored, score }
   })
 
   // One PDF route for the three, because they differ only in which renderer
@@ -1220,6 +1246,7 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
         seo: () => renderSeoReportPdf(stored.seo, meta),
         marketplace: () => renderMarketReportPdf(stored.marketplace, meta),
         journeys: () => renderJourneyReportPdf(stored.journeys, meta),
+        compliance: () => renderComplianceReportPdf(stored.compliance, meta),
       }
       rendered = renderers[kind] ? await renderers[kind]!() : null
     } catch (err: any) {
@@ -1285,31 +1312,37 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     //
     // So this is false by construction today, and it becomes a real decision
     // the moment the analysis reads a clone and can state a revision.
-    const trustCheckout = false
-    const provenanceDetail = analyses
-      ? `The analysis read ${analyses.root}, a folder with no commit and no branch. Nothing `
-        + 'proves it is the deployed product, so its findings were not admitted as evidence here.'
-      : 'No analysis has been run, so there were no derived findings to consider.'
+    const root = analyses?.root ?? DEFAULT_ROOT
+    if (!existsSync(root)) {
+      reply.code(400)
+      return {
+        error: 'the checkout could not be read',
+        detail: `Nothing at ${root}. The gap analysis tests each capability against the source, `
+          + 'and without it every capability would read as missing.',
+      }
+    }
 
+    // Read fresh rather than from the stored analysis: the store keeps findings,
+    // not file contents, and a detector run against paths alone would miss
+    // everything and report the whole catalogue as a gap.
+    const src = readLocalSource(root)
     const report = runVentureLoop({
-      configDir,
-      trustCheckout,
-      provenanceDetail,
-      analyses,
+      files: src.files,
+      trustCheckout: false,
+      provenanceDetail: `Tested against ${root}, a folder with no commit and no branch. Every `
+        + 'absence below means "not in the files read".',
       now: new Date(),
     })
 
-    const stored = { ...report, root: analyses?.root ?? DEFAULT_ROOT }
-    writeStoredVenture(configDir, stored)
+    writeStoredVenture(configDir, { ...report, root })
 
     return {
       ok: true,
       ranAt: report.ranAt,
-      candidates: report.candidates.length,
-      ingested: report.ingested.accepted,
-      ceiling: report.ceiling.rung,
-      familiesPresent: report.familiesPresent,
-      trustedCheckout: trustCheckout,
+      gaps: report.gaps.length,
+      present: report.present.length,
+      considered: report.considered,
+      researched: report.researched,
     }
   })
 
@@ -1377,6 +1410,7 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
       seo: () => renderSeoReportMarkdown(stored.seo, meta),
       marketplace: () => renderMarketReportMarkdown(stored.marketplace, meta),
       journeys: () => renderJourneyReportMarkdown(stored.journeys, meta),
+      compliance: () => renderComplianceReportMarkdown(stored.compliance, meta),
     }
 
     const rendered = renderers[kind] ? renderers[kind]!() : null

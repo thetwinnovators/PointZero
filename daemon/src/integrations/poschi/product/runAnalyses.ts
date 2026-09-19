@@ -26,6 +26,10 @@ import { analyseLocal, type LocalAnalysis } from './fromLocal.js'
 import { opportunitiesFrom, sortOpportunities, type Opportunity } from './opportunities.js'
 import { structuralOpportunities } from './structural.js'
 import { buildRoadmap, type Roadmap } from './roadmap.js'
+import {
+  fingerprintOf, diffFingerprints, type Fingerprint, type CodeChanges,
+} from '../score/fingerprint.js'
+import { analyseCompliance, type ComplianceReport } from '../compliance/analyse.js'
 import { analyseQuality, type QualityReport } from '../quality/analyse.js'
 import { analyseMonetization, type MonetizationReport } from '../monetization/analyse.js'
 import { analyseSeo, type SeoReport } from '../seo/analyse.js'
@@ -72,13 +76,24 @@ export interface StoredAnalyses {
   seo: SeoReport
   marketplace: MarketplaceReport
   journeys: JourneyReport
+  compliance: ComplianceReport
+  /** Path -> content hash, so the next run can say what moved. */
+  fingerprint: Fingerprint
+  /** What moved since the previous run. Empty lists with `comparedTo: null` on
+   *  a first run, which is not the same as nothing having changed. */
+  changes: CodeChanges
 }
 
 export type RunResult =
   | { ok: true; stored: StoredAnalyses }
   | { ok: false; reason: string }
 
-export function runAnalyses(root: string, now: Date = new Date()): RunResult {
+export function runAnalyses(
+  root: string,
+  now: Date = new Date(),
+  /** The previous run, so this one can report what moved. Null on the first. */
+  previous: { fingerprint: Fingerprint; at: string } | null = null,
+): RunResult {
   if (!existsSync(root)) {
     return {
       ok: false,
@@ -96,6 +111,10 @@ export function runAnalyses(root: string, now: Date = new Date()): RunResult {
   const pkg = existsSync(pkgPath)
     ? JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>
     : null
+
+  // Taken from the same read every analyser sees, so "what changed" and "what
+  // was found" can never describe two different sets of files.
+  const fingerprint = fingerprintOf(src.files)
 
   const product = analyseLocal(root, { now, source: src })
   const quality = analyseQuality(src.files, {
@@ -149,6 +168,18 @@ export function runAnalyses(root: string, now: Date = new Date()): RunResult {
       seo,
       marketplace,
       journeys,
+      // Reads the same files as everything else, and takes the images and the
+      // guard verdict from the passes that already established them — so the
+      // accessibility finding and the SEO report cannot disagree about one set
+      // of images.
+      compliance: analyseCompliance(src.files, {
+        images: seo.facts.images,
+        routeGuards: product.map.guardsFound,
+        collectsPayment: monetization.surfaces.processors.length > 0
+          || monetization.surfaces.chargeSites.length > 0,
+      }),
+      fingerprint,
+      changes: diffFingerprints(previous?.fingerprint ?? null, fingerprint, previous?.at ?? null),
     },
   }
 }

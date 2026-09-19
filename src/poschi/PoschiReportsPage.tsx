@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
-  Network, Route as RouteIcon, Compass,
+  Network, Route as RouteIcon, Compass, Scale,
   Copy, Check,
 } from 'lucide-react'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
@@ -27,7 +27,8 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  * refresh rather than being folded into the analysis.
  */
 
-type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys' | 'venture'
+type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
+  | 'venture' | 'compliance'
 
 /** Tab id -> the report kind the daemon renders. They differ where a tab is
  *  named for what a reader calls it and the report for what it analyses. */
@@ -44,7 +45,8 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'seo', label: 'SEO & link previews', icon: Share2 },
   { id: 'market', label: 'Marketplace health', icon: Network },
   { id: 'journeys', label: 'Role journeys', icon: RouteIcon },
-  { id: 'venture', label: 'Venture loop', icon: Compass },
+  { id: 'venture', label: 'Competitive gaps', icon: Compass },
+  { id: 'compliance', label: 'Compliance', icon: Scale },
 ]
 
 interface Finding {
@@ -66,40 +68,60 @@ interface Finding {
   prompt?: string | null
 }
 
-/** A rung's name as a reader says it. The ladder's own ids are snake_case. */
-const RUNG_LABEL: Record<string, string> = {
-  single_observation: 'Single observation',
-  recurring_signal: 'Recurring',
-  validated_pain_point: 'Validated',
-  high_confidence_problem: 'High confidence',
-  confirmed_opportunity: 'Confirmed opportunity',
-}
-
-interface VentureCandidateView {
-  clusterId: string
-  label: string
-  maturity: string
-  signalCount: number
-  distinctDays: number
-  sourceFamilies: string[]
-  confidence: { level: string; explanation: string }
-  opportunityScore: number
-  next: string | null
-  missing: string[]
+interface CapabilityGapView {
+  id: string
+  capability: string
+  competitors: string[]
+  intent: string
+  why: string
+  side: 'client' | 'provider' | 'both'
+  evidence: string
+  recommendation: string
+  next: string
+  prompt: string
 }
 
 interface VentureRun {
   ranAt: string
-  ingested: { accepted: number; dropped: number; bySource: Record<string, number> }
-  familiesPresent: string[]
-  familiesMissing: Array<{ family: string; from: string; why: string }>
-  ceiling: { rung: string; because: string }
-  candidates: VentureCandidateView[]
+  gaps: CapabilityGapView[]
+  present: Array<{ id: string; capability: string; files: string[] }>
+  unknown: Array<{ id: string; capability: string }>
+  considered: number
+  researched: number
+}
+
+interface ScoreDimension {
+  id: string
+  label: string
+  score: number | null
+  basis: string
+  facts: Array<{ k: string; v: string; good?: boolean }>
+  missing?: string
+}
+
+interface TechnicalScore {
+  dimensions: ScoreDimension[]
+  composite: number | null
+  covered: number
+  total: number
+  verdict: string
+  provenance: { verified: boolean; detail: string }
+}
+
+interface CodeChanges {
+  comparedTo: string | null
+  added: string[]
+  changed: string[]
+  removed: string[]
+  unchanged: number
+  total: number
 }
 
 interface Analyses {
   analysed?: false
   defaultRoot?: string
+  score?: TechnicalScore
+  changes?: CodeChanges
   root: string
   analysedAt: string
   newest: string | null
@@ -116,6 +138,7 @@ interface Analyses {
     findings: Finding[]
     primitives: Array<{ id: string; side: string; name: string; inApi: boolean; hasRoute: boolean | null }>
   }
+  compliance: { findings: Finding[]; caveat: string }
   journeys: {
     findings: Finding[]
     journeys: Array<{ role: string; steps: Array<{ stage: string; name: string; routes: string[]; missing: boolean }> }>
@@ -204,6 +227,161 @@ function CopyPrompt({ text }: { text: string }) {
       {done ? <Check size={11} /> : <Copy size={11} />}
       {done ? 'Copied' : 'Copy prompt'}
     </button>
+  )
+}
+
+/**
+ * The technical score, and what moved since the last reading.
+ *
+ * The composite is printed small and the five dimensions large, which is the
+ * opposite of the usual arrangement and deliberate: the number is the
+ * convenience, the dimensions are the finding. A dimension with nothing to
+ * score shows a dash and its reason, because a zero there would say the
+ * product failed at something nobody has looked at.
+ */
+function ScoreCard({ score, changes }: { score: TechnicalScore; changes?: CodeChanges }) {
+  const [open, setOpen] = useState(false)
+  const tone = (n: number | null) => (n === null ? 'text-white/30'
+    : n >= 70 ? 'text-teal-300' : n >= 40 ? 'text-amber-300' : 'text-rose-300')
+
+  return (
+    <div className="glass-panel mb-5 rounded-lg p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="flex items-baseline gap-2.5">
+          <span className="text-[11px] uppercase tracking-wide text-white/35">Technical score</span>
+          <span className={`text-2xl font-semibold tabular-nums ${tone(score.composite)}`}>
+            {score.composite ?? '—'}
+          </span>
+          <span className="text-[11px] text-white/30">
+            / 100 · {score.covered} of {score.total} readings
+          </span>
+        </div>
+        {changes && (
+          <span className="text-[11px] text-white/40">
+            {changes.comparedTo === null
+              ? 'first reading of this checkout'
+              : changes.total === 0
+                ? `no file changed since ${changes.comparedTo.slice(0, 10)}`
+                : `${changes.total} file${changes.total === 1 ? '' : 's'} moved since `
+                  + `${changes.comparedTo.slice(0, 10)}`}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))]">
+        {score.dimensions.map((d) => (
+          <div key={d.id} className="rounded-lg border border-white/[0.08] bg-white/[0.02] p-2.5"
+            title={d.score === null ? d.missing : d.basis}>
+            <div className="text-[10px] uppercase tracking-wide text-white/35">{d.label}</div>
+            <div className={`mt-0.5 text-lg font-semibold tabular-nums ${tone(d.score)}`}>
+              {d.score ?? '—'}
+            </div>
+            {d.score === null && (
+              <div className="mt-0.5 text-[10px] leading-snug text-white/30">nothing to score</div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="mt-2.5 text-[11px] text-white/35 transition-colors hover:text-white/70"
+      >
+        {open ? 'Less' : 'What each number is, and what it does not cover'}
+      </button>
+
+      {open && (
+        <div className="mt-2.5 space-y-2.5 border-t border-white/10 pt-2.5">
+          <p className="text-[12px] leading-relaxed text-white/50">{score.verdict}</p>
+          {!score.provenance.verified && (
+            <p className="text-[11.5px] leading-relaxed text-amber-200/70">
+              {score.provenance.detail}
+            </p>
+          )}
+          {score.dimensions.map((d) => (
+            <div key={d.id}>
+              <div className="text-[11px] font-medium text-white/70">{d.label}</div>
+              <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/45">
+                {d.score === null ? d.missing : d.basis}
+              </p>
+              {d.facts.length > 0 && (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {d.facts.map((f) => (
+                    <span key={f.k}
+                      className={`rounded border px-1.5 py-0.5 text-[10px] ${f.good === undefined
+                        ? 'border-white/15 text-white/40'
+                        : f.good ? 'border-teal-400/40 text-teal-300' : 'border-rose-400/40 text-rose-300'}`}>
+                      {f.k}: {f.v}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {changes && changes.total > 0 && (
+            <p className="text-[11.5px] leading-relaxed text-white/45">
+              Since {changes.comparedTo?.slice(0, 10)}: {changes.changed.length} changed,{' '}
+              {changes.added.length} added, {changes.removed.length} removed, {changes.unchanged}{' '}
+              untouched. Whether any of it fixed a finding is not something a hash can say.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * One competitive gap.
+ *
+ * The competitor names lead, because that is the question this report was
+ * asked — who has it — and the evidence grade rides beside them, because the
+ * answer was recalled rather than researched and a name without that
+ * qualification reads as a sourced claim.
+ */
+function GapCard({ g }: { g: CapabilityGapView }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="glass-panel rounded-lg p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] uppercase
+          tracking-wide text-white/50">{g.competitors.join(' · ')}</span>
+        <span className="rounded border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-semibold
+          uppercase tracking-wide text-amber-300">{g.evidence}</span>
+        <span className="text-[10px] uppercase tracking-wide text-white/35">
+          wanted by {g.side === 'both' ? 'both sides' : g.side}
+        </span>
+      </div>
+      <div className="mt-1.5 text-sm font-medium text-white/90">{g.capability}</div>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">{g.why}</p>
+
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="mt-2 text-[11px] text-white/35 transition-colors hover:text-white/70"
+      >
+        {open ? 'Less' : 'The intent, what to do, and the prompt'}
+      </button>
+
+      {open && (
+        <div className="mt-2.5 space-y-2 border-t border-white/10 pt-2.5 text-[12px] leading-relaxed">
+          <p className="text-white/55"><span className="text-white/35">Intent. </span>{g.intent}</p>
+          <p className="text-white/55">
+            <span className="text-white/35">Recommendation. </span>{g.recommendation}
+          </p>
+          <p className="text-white/45"><span className="text-white/35">Next. </span>{g.next}</p>
+          <div className="rounded-lg border border-white/[0.08] bg-black p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-wide text-white/35">
+                Claude Code prompt
+              </span>
+              <CopyPrompt text={g.prompt} />
+            </div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
+              leading-relaxed text-white/70">{g.prompt}</pre>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -414,7 +592,8 @@ export default function PoschiReportsPage() {
             POSCHI Reports
           </h1>
           <p className="mt-1 text-[13px] text-white/45">
-            Four readings of one product. Three are derived from the codebase; the error log is live.
+            Eight readings of one product. Six are derived from the codebase, the error log is live,
+            and the venture loop reads signals rather than files.
           </p>
         </div>
 
@@ -470,7 +649,7 @@ export default function PoschiReportsPage() {
                 venture loop states a different moment, because it is one. */}
             {tab === 'venture' ? venture && (
               <span className="text-[11px] text-white/35">
-                {venture.ingested.accepted} signals · {venture.candidates.length} candidates ·{' '}
+                {venture.gaps.length} gaps · {venture.considered} considered ·{' '}
                 {venture.ranAt.slice(0, 10)}
               </span>
             ) : analysed && (
@@ -483,21 +662,37 @@ export default function PoschiReportsPage() {
         )}
       </div>
 
-      {/* ── Tabs ─────────────────────────────────────────────────────────── */}
-      <div className="mb-5 flex flex-wrap gap-1 border-b border-white/10">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-[12px]
-              font-medium uppercase tracking-wide transition-colors ${tab === t.id
-                ? 'border-[color:var(--color-creator)] text-white'
-                : 'border-transparent text-white/40 hover:text-white/70'}`}
-          >
-            <t.icon size={13} /> {t.label}
-          </button>
-        ))}
-      </div>
+      {/* ── The score, above the tabs ────────────────────────────────────────
+          Five readings collapsed into one number, with the five kept beside it.
+          The composite is the convenience; the dimensions are the artefact, and
+          a dimension nobody has data for shows a dash rather than a zero. */}
+      {analysed && (data as Analyses).score && (
+        <ScoreCard score={(data as Analyses).score!} changes={(data as Analyses).changes} />
+      )}
+
+      {/* ── Tabs, down the left ───────────────────────────────────────────────
+          Nine readings wrapped onto two rows as a strip and the second row read
+          as a different kind of thing. Down the side they are one list, each
+          label on one line, and the list has room to grow. */}
+      <div className="flex items-start gap-5">
+        <nav className="sticky top-4 w-52 shrink-0 space-y-0.5">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex w-full items-center gap-2.5 rounded-lg border-l-2 px-3 py-2
+                text-left text-[12px] font-medium transition-colors ${tab === t.id
+                  ? 'border-[color:var(--color-creator)] bg-white/[0.04] text-white'
+                  : 'border-transparent text-white/40 hover:bg-white/[0.02] hover:text-white/70'}`}
+            >
+              <t.icon size={13} className="shrink-0" />
+              <span className="min-w-0 truncate">{t.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        {/* min-w-0 so a wide table inside a tab cannot push the nav off-screen. */}
+        <div className="min-w-0 flex-1">
 
       {error && (
         <div className="mb-4 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2.5">
@@ -537,80 +732,51 @@ export default function PoschiReportsPage() {
 
       {tab === 'venture' && !venture && (
         <div className="glass-panel rounded-lg p-6 text-center">
-          <p className="text-[13px] text-white/60">The venture loop has not been run.</p>
-          <p className="mx-auto mt-1 max-w-xl text-[12px] leading-relaxed text-white/40">
-            It clusters what FlowAgent knows about POSCHI and climbs a maturity ladder — a signal is
-            not a problem until the same subject is seen again, over more days, from sources that are
-            independent of each other. It runs when you press it, never on its own.
+          <p className="text-[13px] text-white/60">The gap analysis has not been run.</p>
+          <p className="mx-auto mt-1 max-w-2xl text-[12px] leading-relaxed text-white/40">
+            It checks a catalogue of capabilities competitors offer against this product's source,
+            and reports the ones it cannot find — with the competitors that have them, the user
+            intent behind each, and a prompt. It excludes anything the other reports already cover.
           </p>
         </div>
       )}
 
       {tab === 'venture' && venture && (
         <div className="space-y-2.5">
-          {/* The ceiling before the candidates. A thin list reads as a quiet
-              week unless the reason is stated first, and the reason is almost
-              always that one kind of source is connected. */}
           <div className="glass-panel mb-1 rounded-lg p-4">
-            <div className="mb-1.5 text-[11px] uppercase tracking-wide text-white/35">
-              Ceiling — the highest rung anything can reach
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-white/45">
+              <span><span className="text-white/80">{venture.gaps.length}</span> gaps</span>
+              <span><span className="text-white/80">{venture.present.length}</span> already present</span>
+              <span><span className="text-white/80">{venture.considered}</span> considered</span>
+              <span className="text-amber-300/70">
+                {venture.researched} of {venture.considered} competitor claims researched
+              </span>
             </div>
-            <div className="text-sm font-medium text-white/90">
-              {RUNG_LABEL[venture.ceiling.rung] ?? venture.ceiling.rung}
-            </div>
-            <p className="mt-1 text-[12px] leading-relaxed text-white/50">
-              {venture.ceiling.because}
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/35">
+              The services named are real and nothing was fetched from any of them. Each row is a
+              starting point for research, and absence means "not in the files read".
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {venture.familiesPresent.map((f) => (
-                <span key={f} className="rounded border border-teal-400/40 px-1.5 py-0.5
-                  text-[10px] uppercase tracking-wide text-teal-300">{f}</span>
-              ))}
-              {venture.familiesMissing.map((f) => (
-                <span key={f.family} title={f.why}
-                  className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] uppercase
-                    tracking-wide text-white/35">{f.family} — nothing feeds it</span>
-              ))}
-            </div>
           </div>
 
-          {venture.candidates.length === 0 && (
-            <div className="glass-panel rounded-lg p-4">
-              <p className="text-[12.5px] text-white/55">
-                No candidate cleared the first rung. That is a statement about how much signal has
-                been collected, not a finding that nothing is wrong.
-              </p>
-            </div>
-          )}
-
-          {venture.candidates.map((c) => (
-            <div key={c.clusterId} className="glass-panel rounded-lg p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Chip value={c.confidence.level.replace(/_/g, ' ')} scale="confidence" />
-                <span className="text-[10px] uppercase tracking-wide text-white/35">
-                  {RUNG_LABEL[c.maturity] ?? c.maturity}
-                </span>
-                <span className="text-[10px] uppercase tracking-wide text-white/35">
-                  score {c.opportunityScore}
-                </span>
-              </div>
-              <div className="mt-1.5 text-sm font-medium text-white/90">{c.label}</div>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">
-                {c.signalCount} signal{c.signalCount === 1 ? '' : 's'} over {c.distinctDays}{' '}
-                day{c.distinctDays === 1 ? '' : 's'}, from{' '}
-                {c.sourceFamilies.length || 'no'} independent source
-                {c.sourceFamilies.length === 1 ? '' : 's'}.
-              </p>
-              {c.next && (
-                <p className="mt-1 text-[12px] leading-relaxed text-white/40">
-                  To reach {RUNG_LABEL[c.next] ?? c.next}: {c.missing.join('; ')}.
-                </p>
-              )}
-            </div>
-          ))}
+          {venture.gaps.map((g) => <GapCard key={g.id} g={g} />)}
         </div>
       )}
 
+      {tab === 'compliance' && analysed && (
+        <div className="space-y-2.5">
+          <div className="glass-panel mb-1 rounded-lg border-amber-400/25 p-4">
+            <p className="flex items-center gap-1.5 text-[12px] text-amber-200/85">
+              <AlertTriangle size={12} /> Not legal advice.
+            </p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-white/50">
+              This finds the shapes in the code that attract a federal rule and says what the code
+              would need to show. Whether POSCHI complies depends on how the business actually runs,
+              and several findings turn on facts no repository holds.
+            </p>
+          </div>
+          {(data as Analyses).compliance.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+        </div>
+      )}
       {tab === 'product' && analysed && (
         <div className="space-y-2.5">
           <div className="glass-panel mb-1 rounded-lg p-4">
@@ -729,6 +895,9 @@ export default function PoschiReportsPage() {
           {(data as Analyses).monetization.findings.map((f) => <FindingCard key={f.id} f={f} />)}
         </div>
       )}
+
+        </div>
+      </div>
     </div>
   )
 }
