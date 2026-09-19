@@ -220,6 +220,60 @@ function CopyPrompt({ text }: { text: string }) {
   )
 }
 
+/**
+ * One competitive gap.
+ *
+ * The competitor names lead, because that is the question this report was
+ * asked — who has it — and the evidence grade rides beside them, because the
+ * answer was recalled rather than researched and a name without that
+ * qualification reads as a sourced claim.
+ */
+function GapCard({ g }: { g: CapabilityGapView }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="glass-panel rounded-lg p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] uppercase
+          tracking-wide text-white/50">{g.competitors.join(' · ')}</span>
+        <span className="rounded border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-semibold
+          uppercase tracking-wide text-amber-300">{g.evidence}</span>
+        <span className="text-[10px] uppercase tracking-wide text-white/35">
+          wanted by {g.side === 'both' ? 'both sides' : g.side}
+        </span>
+      </div>
+      <div className="mt-1.5 text-sm font-medium text-white/90">{g.capability}</div>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">{g.why}</p>
+
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="mt-2 text-[11px] text-white/35 transition-colors hover:text-white/70"
+      >
+        {open ? 'Less' : 'The intent, what to do, and the prompt'}
+      </button>
+
+      {open && (
+        <div className="mt-2.5 space-y-2 border-t border-white/10 pt-2.5 text-[12px] leading-relaxed">
+          <p className="text-white/55"><span className="text-white/35">Intent. </span>{g.intent}</p>
+          <p className="text-white/55">
+            <span className="text-white/35">Recommendation. </span>{g.recommendation}
+          </p>
+          <p className="text-white/45"><span className="text-white/35">Next. </span>{g.next}</p>
+          <div className="rounded-lg border border-white/[0.08] bg-black p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-wide text-white/35">
+                Claude Code prompt
+              </span>
+              <CopyPrompt text={g.prompt} />
+            </div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[10.5px]
+              leading-relaxed text-white/70">{g.prompt}</pre>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function FindingCard({ f }: { f: Finding }) {
   const [open, setOpen] = useState(false)
   return (
