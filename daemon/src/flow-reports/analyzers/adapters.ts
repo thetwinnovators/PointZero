@@ -35,6 +35,7 @@ import { sectionScore } from '../report/summarize.js'
 import {
   marketplaceApplicability, type Applicability, type PrimitiveState,
 } from './applicability.js'
+import { dualRoleFindings, readAccountShape } from './dualRole.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
 import type { Finding, ReportCategory, ReportSectionResult, Severity } from '../types.js'
 import {
@@ -135,9 +136,79 @@ export const monetizationAnalyzer = (): SectionAnalyzer =>
   commonAdapter('monetization', (ctx) =>
     analyseMonetization(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
 
-export const roleJourneysAnalyzer = (): SectionAnalyzer =>
-  commonAdapter('role_journeys', (ctx) =>
-    analyseJourneys(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
+/**
+ * Each audience's path through the product, and whether one person can be on
+ * more than one of those paths.
+ *
+ * ── Why this is not a `commonAdapter` ────────────────────────────────────────
+ *
+ * The journey analyser needs a route-to-role map, and calling it without one
+ * returns a report with no roles in it — no journeys, no gaps, no findings.
+ * That is what this adapter did, and the whole section came back empty for
+ * every repository that had ever been analysed: twelve stored runs, ten
+ * categories, and the one that exists to describe who uses the product said
+ * "No findings were produced for this section" every time. Nothing errored,
+ * which is why it survived.
+ *
+ * The map is derived here from the router in the scanned files, the same way
+ * the product intel section derives its sitemap.
+ */
+export const roleJourneysAnalyzer = (): SectionAnalyzer => ({
+  category: 'role_journeys',
+  async run(ctx): Promise<ReportSectionResult> {
+    const local = analyseLocal(ctx.repositoryDisplayName, {
+      source: {
+        root: ctx.repositoryDisplayName,
+        files: ctx.files,
+        total: ctx.files.length + ctx.scan.skipped.length,
+        newest: null,
+      },
+    })
+    const roles = local.map.roles
+    const routed = Object.keys(roles).length
+
+    const raw = analyseJourneys(ctx.files, { roles }) as unknown as {
+      findings: PoschiCommonFinding[]
+    }
+
+    // Whether one account can be on two sides at once is only a question for a
+    // product that HAS two sides. On a single-audience product, one role per
+    // account is the correct shape and reporting it would be noise.
+    const shape = readAccountShape(ctx.files, roles)
+    const isMarket = isMarketplace(ctx)
+    const dual = isMarket ? dualRoleFindings(shape) : []
+    const withheld = !isMarket && dualRoleFindings(shape).length > 0
+
+    const findings = collate(
+      [...raw.findings, ...dual].map((f) => normalizeCommonFinding(f, 'role_journeys')),
+    )
+
+    return {
+      category: 'role_journeys',
+      status: routed === 0 ? 'completed_with_warnings' : 'completed',
+      score: scoreFrom(findings, routed > 0),
+      summary: routed > 0
+        ? `${routed} routes were read across ${new Set(Object.values(roles).map((r) => r.role)).size} `
+          + `audiences. ${summarise('role_journeys', findings)}`
+        : 'No router was recognised, so no journey could be walked.',
+      findings,
+      limitations: [
+        ...(routed === 0
+          ? ['No route declarations were recognised in this repository, so the journeys could not '
+            + 'be built. Routes generated at runtime or declared in a dialect this does not parse '
+            + 'are invisible to it, and an empty section here is not evidence of a simple product.']
+          : ['Roles are read from the router: the roles a guard names in its props, then the names '
+            + 'of the components wrapping a route, then the path. A permission checked inside a '
+            + 'component rather than at the route is not visible to this.']),
+        ...(withheld
+          ? ['An observation about one person holding two roles was not made, because this project '
+            + 'was not assessed as a two-sided product. See the Marketplace health section.']
+          : []),
+        ...(ctx.scan.truncated ? ['The file scan was truncated; this section saw part of the repository.'] : []),
+      ],
+    }
+  },
+})
 
 /**
  * Obligations that only exist because a project is a marketplace.
