@@ -24,9 +24,10 @@ import type { FastifyInstance } from 'fastify'
 import { openRepository } from './scanner/boundary.js'
 import { readArtifact } from './report/artifacts.js'
 import { allAnalyzers } from './analyzers/adapters.js'
+import { describePlainly, isGenericReading, actionSteps } from './report/plainLanguage.js'
 import type { AnalysisJobManager } from './jobManager.js'
 import type { FlowReportStore } from './store.js'
-import { DEFAULT_SETTINGS, type AnalysisSettings } from './types.js'
+import { DEFAULT_SETTINGS, type AnalysisSettings, type FlowReportRun } from './types.js'
 
 /** Directories nobody is choosing as a repository, and that cost seconds to
  *  stat on Windows. Hidden by default rather than refused. */
@@ -75,6 +76,36 @@ function browse(target: string): {
   entries.sort((a, b) => a.name.localeCompare(b.name))
   const up = dirname(here)
   return { path: here, parent: up === here ? null : up, entries }
+}
+
+/**
+ * Add the derived parts of a finding on the way out.
+ *
+ * ── Derived here rather than in the browser ──────────────────────────────────
+ *
+ * The plain-language reading and the ordered steps are not stored: they are
+ * functions of the finding, and storing them would mean a run analysed last
+ * month keeps last month's wording. Computing them in the browser instead would
+ * mean two implementations of "what does this finding mean", which is the drift
+ * this codebase keeps paying for — the screen and the PDF would eventually say
+ * different things about the same finding, and nothing would flag it.
+ *
+ * So the same functions the Markdown renderer uses run here, once, and both
+ * consumers read the result.
+ */
+function enrich(run: FlowReportRun): FlowReportRun {
+  return {
+    ...run,
+    sections: run.sections.map((s) => ({
+      ...s,
+      findings: s.findings.map((f) => ({
+        ...f,
+        plain: describePlainly(f),
+        genericReading: isGenericReading(f),
+        steps: actionSteps(f),
+      })),
+    })),
+  }
 }
 
 function cleanSettings(raw: unknown): AnalysisSettings {
@@ -217,7 +248,7 @@ export function registerFlowReportRoutes(
     if (!requireAuth(req, reply)) return
     const run = store.getRun((req.params as any).id)
     if (!run) return reply.code(404).send({ error: 'not found' })
-    return { run, running: manager.isRunning(run.id) }
+    return { run: enrich(run), running: manager.isRunning(run.id) }
   })
 
   app.post('/flow-reports/runs/:id/cancel', async (req, reply) => {

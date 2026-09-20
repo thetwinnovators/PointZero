@@ -1,0 +1,443 @@
+// src/flow-reports/api.ts
+//
+// The browser's half of Flow Reports.
+//
+// ── The repository path never comes back ─────────────────────────────────────
+//
+// A project is created with a folder path and identified afterwards by its id.
+// No response type below has a `repositoryPath` field, because no endpoint
+// returns one: the daemon holds it, the analyser reads through it, and nothing
+// that reaches a screen or an export knows where on disk the folder is. The
+// display name is what a person sees.
+//
+// ── SSE goes through fetch, not EventSource ──────────────────────────────────
+//
+// EventSource cannot set an Authorization header — it is not in the spec — and
+// the daemon requires one. So the stream is read off a ReadableStream the way
+// every other live view in this app does it.
+
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+export type Confidence = 'high' | 'medium' | 'low'
+
+export interface Evidence {
+  kind: string
+  path?: string
+  lineStart?: number
+  lineEnd?: number
+  description: string
+}
+
+export interface ClaudeCodePrompt {
+  title: string
+  prompt: string
+  intendedOutcome: string
+}
+
+/** The plain reading of a finding, for somebody who will not be fixing it. */
+export interface PlainLanguage {
+  what: string
+  soWhat: string
+  ifIgnored: string
+}
+
+export interface Finding {
+  id: string
+  category: string
+  title: string
+  summary: string
+  severity: Severity
+  confidence: Confidence
+  status: string
+  impact: string
+  recommendation: string
+  rationale: string
+  evidence: Evidence[]
+  claudeCodePrompts: ClaudeCodePrompt[]
+  limitations?: string[]
+  requiresManualValidation?: boolean
+
+  // ── Derived by the daemon, not stored ──
+  //
+  // These are functions of the finding, computed once on the way out by the
+  // same code the Markdown renderer uses. Recomputing them here would be a
+  // second implementation of "what does this mean", and the screen and the PDF
+  // would eventually disagree with nothing to flag it. Optional because an
+  // older daemon will not send them.
+  plain?: PlainLanguage
+  /** True when `plain` is the section's general reading rather than one written
+   *  for this finding, so the UI can say so instead of passing off a template
+   *  as bespoke. */
+  genericReading?: boolean
+  steps?: string[]
+}
+
+export interface ReportSection {
+  category: string
+  status: string
+  /** Null is a real answer: "insufficient evidence", never rendered as 0. */
+  score: number | null
+  summary: string
+  findings: Finding[]
+  limitations: string[]
+  reason?: string | null
+  startedAt?: string | null
+  completedAt?: string | null
+}
+
+export interface ReportSummary {
+  overallScore: number | null
+  scoreExplanation: string
+  narrative: string
+  severityCounts: Record<Severity, number>
+  priorities: string[]
+  quickWins: string[]
+  longerTerm: string[]
+  couldNotVerify: string[]
+  filesScanned: number
+  filesSkipped: number
+}
+
+export interface ReportArtifact {
+  format: 'markdown' | 'pdf'
+  filename: string
+  storageReference: string
+  bytes: number
+  sha256: string
+  createdAt: string
+}
+
+export interface FlowReportRun {
+  id: string
+  projectId: string
+  status: string
+  progress: number
+  currentStage: string | null
+  startedAt: string | null
+  completedAt: string | null
+  durationMs: number | null
+  analysisVersion: string
+  summary: ReportSummary | null
+  sections: ReportSection[]
+  warnings: Array<{ stage: string; message: string; category?: string }>
+  errors: Array<{ stage: string; message: string; category?: string }>
+  artifacts: ReportArtifact[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AnalysisSettings {
+  depth: 'quick' | 'standard' | 'deep'
+  includeTests: boolean
+  includeDocs: boolean
+  includeDependencyManifests: boolean
+  excludeGenerated: boolean
+  customIgnore: string[]
+  networkResearch: boolean
+}
+
+export interface FlowReportProject {
+  id: string
+  name: string
+  repositoryDisplayName: string
+  settings: AnalysisSettings
+  latestRunId: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BrowseEntry {
+  name: string
+  path: string
+  looksLikeRepository: boolean
+}
+
+export interface ProgressEvent {
+  runId: string
+  projectId: string
+  status?: string
+  progress?: number
+  currentStage?: string
+  section?: { category: string; status: string }
+}
+
+export interface RunLogEvent {
+  id: number
+  runId: string
+  level: 'info' | 'warn' | 'error'
+  stage: string | null
+  message: string
+  createdAt: string
+}
+
+// ── Transport ────────────────────────────────────────────────────────────────
+
+let cached: { port: number; token: string } | null = null
+
+async function info(): Promise<{ port: number; token: string } | null> {
+  if (cached) return cached
+  try {
+    const r = await fetch('/api/daemon/info')
+    if (!r.ok) return null
+    cached = await r.json()
+    return cached
+  } catch {
+    return null
+  }
+}
+
+/** A daemon error carries the daemon's own sentence. Those sentences are
+ *  written to be read by a person — replacing them with "Request failed" is
+ *  throwing away the only useful part of the response. */
+export class DaemonError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'DaemonError'
+    this.status = status
+  }
+}
+
+async function call(path: string, init: RequestInit = {}): Promise<Response> {
+  const i = await info()
+  if (!i) {
+    throw new DaemonError(0,
+      'The FlowAgent daemon is not reachable. Flow Reports runs inside it, so nothing here '
+      + 'can work until it is running.')
+  }
+  const r = await fetch(`/api/daemon-proxy${path}`, {
+    ...init,
+    headers: {
+      ...(init.headers as Record<string, string> | undefined ?? {}),
+      Authorization: `Bearer ${i.token}`,
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+  })
+  if (!r.ok) {
+    let message = `The daemon returned ${r.status}.`
+    try {
+      const body = await r.json()
+      if (typeof body?.error === 'string') message = body.error
+    } catch { /* not JSON; keep the status */ }
+    throw new DaemonError(r.status, message)
+  }
+  return r
+}
+
+const json = async <T>(path: string, init?: RequestInit): Promise<T> =>
+  (await call(path, init)).json() as Promise<T>
+
+// ── Choosing a folder ────────────────────────────────────────────────────────
+
+export const listRoots = () =>
+  json<{ roots: Array<{ name: string; path: string }> }>('/flow-reports/roots')
+
+export const browse = (path?: string) =>
+  json<{ path: string; parent: string | null; entries: BrowseEntry[] }>(
+    `/flow-reports/browse${path ? `?path=${encodeURIComponent(path)}` : ''}`)
+
+// ── Projects ─────────────────────────────────────────────────────────────────
+
+export const listProjects = async (): Promise<FlowReportProject[]> =>
+  (await json<{ projects: FlowReportProject[] }>('/flow-reports/projects')).projects
+
+export const createProject = async (input: {
+  name?: string
+  repositoryPath: string
+  settings?: Partial<AnalysisSettings>
+}): Promise<FlowReportProject> =>
+  (await json<{ project: FlowReportProject }>('/flow-reports/projects', {
+    method: 'POST', body: JSON.stringify(input),
+  })).project
+
+export const updateProject = (id: string, patch: {
+  name?: string
+  settings?: AnalysisSettings
+}) => json<{ ok: true }>(`/flow-reports/projects/${id}`, {
+  method: 'PATCH', body: JSON.stringify(patch),
+})
+
+export const deleteProject = (id: string) =>
+  json<{ ok: true }>(`/flow-reports/projects/${id}`, { method: 'DELETE' })
+
+// ── Runs ─────────────────────────────────────────────────────────────────────
+
+export const listRuns = async (projectId: string): Promise<FlowReportRun[]> =>
+  (await json<{ runs: FlowReportRun[] }>(`/flow-reports/projects/${projectId}/runs`)).runs
+
+export const startRun = async (
+  projectId: string, settings?: AnalysisSettings,
+): Promise<FlowReportRun> =>
+  (await json<{ run: FlowReportRun }>(`/flow-reports/projects/${projectId}/runs`, {
+    method: 'POST', body: JSON.stringify(settings ? { settings } : {}),
+  })).run
+
+export const getRun = (runId: string) =>
+  json<{ run: FlowReportRun; running: boolean }>(`/flow-reports/runs/${runId}`)
+
+export const cancelRun = (runId: string) =>
+  json<{ ok: true }>(`/flow-reports/runs/${runId}/cancel`, { method: 'POST' })
+
+export const runLog = async (runId: string): Promise<RunLogEvent[]> =>
+  (await json<{ events: RunLogEvent[] }>(`/flow-reports/runs/${runId}/log`)).events
+
+/**
+ * Follow a run's progress.
+ *
+ * Resolves to a function that closes the stream. The caller gets every event,
+ * including the first one describing the run's state at the moment of
+ * connecting — so a page opened halfway through a run is not staring at an
+ * empty bar.
+ */
+export async function subscribeRun(
+  runId: string,
+  onEvent: (e: ProgressEvent) => void,
+): Promise<() => void> {
+  const i = await info()
+  if (!i) return () => {}
+
+  const ctrl = new AbortController()
+
+  void (async () => {
+    try {
+      const res = await fetch(`/api/daemon-proxy/flow-reports/runs/${runId}/events`, {
+        headers: { Authorization: `Bearer ${i.token}`, Accept: 'text/event-stream' },
+        signal: ctrl.signal,
+      })
+      if (!res.ok || !res.body) return
+
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let buf = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buf += decoder.decode(value, { stream: true })
+        const chunks = buf.split('\n\n')
+        buf = chunks.pop() ?? ''
+        for (const chunk of chunks) {
+          if (!chunk.startsWith('data: ')) continue
+          try { onEvent(JSON.parse(chunk.slice(6))) } catch { /* malformed frame */ }
+        }
+      }
+    } catch { /* aborted, or the daemon went away; the poller covers it */ }
+  })()
+
+  return () => ctrl.abort()
+}
+
+/**
+ * Fetch an artifact and hand it to the browser as a download.
+ *
+ * The blob URL is revoked on a delay rather than immediately: revoking it in
+ * the same tick races the download in some browsers and produces an empty file.
+ */
+export async function downloadArtifact(
+  runId: string, format: 'markdown' | 'pdf', filename: string,
+): Promise<void> {
+  const res = await call(`/flow-reports/runs/${runId}/download/${format}`)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+// ── Shared vocabulary ────────────────────────────────────────────────────────
+
+export const CATEGORY_LABEL: Record<string, string> = {
+  error_log: 'Error log & reports',
+  product_intel: 'Product intel',
+  engineering_quality: 'Engineering quality',
+  monetization: 'Monetization',
+  seo: 'SEO & link previews',
+  marketplace_health: 'Marketplace health',
+  role_journeys: 'Role journeys',
+  competitive_gaps: 'Competitive gaps',
+  compliance: 'Compliance',
+  security_qa: 'Security QA',
+}
+
+export const REPORT_CATEGORIES = Object.keys(CATEGORY_LABEL)
+
+export const STATUS_LABEL: Record<string, string> = {
+  queued: 'Queued',
+  preparing: 'Preparing',
+  scanning: 'Scanning',
+  analyzing: 'Analyzing',
+  generating: 'Generating',
+  completed: 'Completed',
+  completed_with_warnings: 'Completed with warnings',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  pending: 'Pending',
+  in_progress: 'Running',
+  not_applicable: 'Not applicable',
+  skipped: 'Skipped',
+}
+
+export const TERMINAL = new Set(
+  ['completed', 'completed_with_warnings', 'failed', 'cancelled'])
+
+// ── Two hues, and steps within them ──────────────────────────────────────────
+//
+// Magenta for everything that wants attention, teal for everything that is
+// fine, and steps within each for degree. The version before this gave every
+// section its own hue and severity a second scale of rose, red, amber and
+// indigo — four or five unrelated colours on every screen, which made a page
+// about security findings look like a colour chart and left none of the colours
+// meaning anything. Two hues is few enough that the rule is learned in a
+// glance and never has to be explained.
+//
+// These match `daemon/src/flow-reports/brand.ts` step for step, so a finding is
+// the same colour on screen as it is in the exported PDF.
+
+const MAGENTA = { 400: '#e879f9', 500: '#d946ef', 600: '#c026d3', 700: '#a21caf' }
+
+/** One accent for every section. What tells them apart is the icon, the number
+ *  and the name — the colour is free to mean something instead. */
+export const SECTION_ACCENT = 'var(--color-accent)'
+
+/**
+ * Severity: one hue, monotonic in lightness, so comparing two findings is
+ * comparing two intensities rather than interpreting two colours.
+ *
+ * Informational sits outside the ramp in slate, because it is not a lesser
+ * degree of the same thing — it is a note, and giving it the brand colour at
+ * any intensity would make observations look like problems.
+ *
+ * Never shared with confidence: a reader who sees two colour scales cannot
+ * tell which one means urgent, so confidence is set in words alone.
+ */
+export const SEVERITY_COLOUR: Record<Severity, string> = {
+  critical: MAGENTA[400],
+  high: MAGENTA[500],
+  medium: MAGENTA[600],
+  low: MAGENTA[700],
+  info: 'var(--color-concept)',
+}
+
+export const SEVERITY_LABEL: Record<Severity, string> = {
+  critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Informational',
+}
+
+export const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+
+/**
+ * Score bands. Words as well as colour, because a colour alone is not a reading
+ * anyone can quote.
+ *
+ * Teal at the top, then nothing, then two steps of magenta. The middle band is
+ * deliberately colourless: "workable" is neither good news nor a problem, and
+ * giving it a colour would put a third claim on a scale with two things to say.
+ */
+export function scoreBand(score: number | null): { word: string; colour: string } {
+  if (score === null) return { word: 'Insufficient evidence', colour: 'var(--color-text-tertiary)' }
+  if (score >= 80) return { word: 'Healthy', colour: 'var(--color-success)' }
+  if (score >= 60) return { word: 'Workable', colour: 'var(--color-text-secondary)' }
+  if (score >= 40) return { word: 'Needs work', colour: MAGENTA[500] }
+  return { word: 'Poor', colour: MAGENTA[400] }
+}

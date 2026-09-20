@@ -1,0 +1,623 @@
+// src/flow-reports/FlowReportProjectPage.tsx
+//
+// One repository: its settings, its runs, and the report from whichever run is
+// selected.
+//
+// ── Progress is followed, and also polled ────────────────────────────────────
+//
+// The SSE stream is the fast path. A poll runs alongside it at a low rate,
+// because a stream that dies silently — a proxy timing out, the daemon
+// restarting — leaves a progress bar frozen at 40% with no way to tell whether
+// the run is still going. The poll is what makes the difference between "still
+// working" and "stopped and nobody said so".
+//
+// ── A cancelled run is never shown as a report ───────────────────────────────
+//
+// It keeps whatever finished and says what it is. Somebody downloading a
+// report of a third of their repository, believing it covers all of it, is the
+// worst outcome this page can produce.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import {
+  AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileDown, Info,
+  Loader2, Play, Settings2, Square, Terminal,
+} from 'lucide-react'
+import ReportView from './ReportView.js'
+import {
+  cancelRun, downloadArtifact, getRun, listProjects, listRuns, runLog, startRun,
+  subscribeRun, updateProject,
+  CATEGORY_LABEL, REPORT_CATEGORIES, STATUS_LABEL, TERMINAL,
+  type AnalysisSettings, type FlowReportProject, type FlowReportRun, type RunLogEvent,
+} from './api.js'
+
+export default function FlowReportProjectPage() {
+  const { projectId = '' } = useParams()
+  const [project, setProject] = useState<FlowReportProject | null>(null)
+  const [runs, setRuns] = useState<FlowReportRun[]>([])
+  const [run, setRun] = useState<FlowReportRun | null>(null)
+  const [running, setRunning] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [showSettings, setShowSettings] = useState(false)
+  const [log, setLog] = useState<RunLogEvent[] | null>(null)
+
+  // Held in a ref so the poller and the stream can both see the current run id
+  // without either becoming a dependency of the other's effect.
+  const runIdRef = useRef<string | null>(null)
+  runIdRef.current = run?.id ?? null
+
+  const loadProject = useCallback(async () => {
+    try {
+      const all = await listProjects()
+      const p = all.find((x) => x.id === projectId) ?? null
+      setProject(p)
+      setNotFound(p === null)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [projectId])
+
+  const loadRuns = useCallback(async (select?: string) => {
+    try {
+      const list = await listRuns(projectId)
+      setRuns(list)
+      const chosen = (select && list.find((r) => r.id === select)) ?? list[0] ?? null
+      if (chosen) {
+        const full = await getRun(chosen.id)
+        setRun(full.run)
+        setRunning(full.running)
+      } else {
+        setRun(null)
+        setRunning(false)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }, [projectId])
+
+  useEffect(() => { void loadProject(); void loadRuns() }, [loadProject, loadRuns])
+
+  // ── The live view ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!run || TERMINAL.has(run.status)) return
+    let closed = false
+    let close: (() => void) | undefined
+
+    void subscribeRun(run.id, (e) => {
+      if (closed) return
+      setRun((prev) => (prev && prev.id === e.runId
+        ? {
+          ...prev,
+          status: e.status ?? prev.status,
+          progress: e.progress ?? prev.progress,
+          currentStage: e.currentStage ?? prev.currentStage,
+          sections: e.section
+            ? prev.sections.map((s) => (s.category === e.section!.category
+              ? { ...s, status: e.section!.status } : s))
+            : prev.sections,
+        }
+        : prev))
+      // The run's own record is the truth about what it produced; the stream
+      // only says where it got to. On a terminal event the whole thing is
+      // re-read rather than assembled from events.
+      if (e.status && TERMINAL.has(e.status)) void loadRuns(e.runId)
+    }).then((fn) => { close = fn; if (closed) fn() })
+
+    // The stream can die without saying so. This is what notices.
+    const poll = window.setInterval(() => {
+      const id = runIdRef.current
+      if (!id) return
+      void getRun(id).then(({ run: fresh, running: live }) => {
+        setRun((prev) => (prev && prev.id === fresh.id ? fresh : prev))
+        setRunning(live)
+        if (TERMINAL.has(fresh.status)) void loadRuns(fresh.id)
+      }).catch(() => { /* the next tick tries again */ })
+    }, 4000)
+
+    return () => {
+      closed = true
+      close?.()
+      window.clearInterval(poll)
+    }
+  }, [run?.id, run?.status, loadRuns])
+
+  const start = async () => {
+    setBusy('run')
+    setError(null)
+    try {
+      const started = await startRun(projectId)
+      setRunning(true)
+      await loadRuns(started.id)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const stop = async () => {
+    if (!run) return
+    setBusy('cancel')
+    try { await cancelRun(run.id) } catch (e) { setError((e as Error).message) }
+    finally { setBusy(null) }
+  }
+
+  const download = async (format: 'markdown' | 'pdf') => {
+    const artifact = run?.artifacts.find((a) => a.format === format)
+    if (!run || !artifact) return
+    setBusy(format)
+    setError(null)
+    try {
+      await downloadArtifact(run.id, format, artifact.filename)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const saveSettings = async (settings: AnalysisSettings) => {
+    setBusy('settings')
+    try {
+      await updateProject(projectId, { settings })
+      await loadProject()
+      setShowSettings(false)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (notFound) {
+    return (
+      <div className="p-6">
+        <BackLink />
+        <p className="mt-6 text-[13px] text-white/50">
+          That report project no longer exists. It may have been deleted.
+        </p>
+      </div>
+    )
+  }
+
+  const live = run !== null && !TERMINAL.has(run.status)
+  const cancelled = run?.status === 'cancelled'
+
+  return (
+    <div className="p-6">
+      <BackLink />
+
+      <div className="mb-5 mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-semibold tracking-tight">
+            {project?.name ?? 'Loading…'}
+          </h1>
+          <p className="mt-1 text-[12.5px] text-white/40">
+            {project
+              ? <>Reading <span className="text-white/60">
+                {project.repositoryDisplayName}</span> · {project.settings.depth} analysis
+                {project.settings.networkResearch
+                  ? ' · external research on'
+                  : ' · nothing leaves this machine'}</>
+              : ' '}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setShowSettings((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+              text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white"
+          >
+            <Settings2 size={13} />
+            Settings
+          </button>
+
+          {live ? (
+            <button
+              onClick={() => void stop()}
+              disabled={busy === 'cancel'}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+                disabled:opacity-50"
+            >
+              <Square size={12} />
+              {busy === 'cancel' ? 'Stopping…' : 'Stop'}
+            </button>
+          ) : (
+            <button
+              onClick={() => void start()}
+              disabled={busy === 'run'}
+              className="btn-magenta inline-flex items-center gap-2 rounded-lg px-3.5 py-2
+                text-[12px] disabled:opacity-50"
+            >
+              {busy === 'run' ? <Loader2 size={13} className="animate-spin" /> : <Play size={12} />}
+              {busy === 'run' ? 'Starting…' : runs.length > 0 ? 'Re-run' : 'Run the analysis'}
+            </button>
+          )}
+
+          {/* Two formats, two buttons. A single button with a dropdown hides
+              that Markdown is the one that still works when the PDF renderer
+              will not start — and that is exactly when somebody needs it. */}
+          {(['pdf', 'markdown'] as const).map((format) => {
+            const artifact = run?.artifacts.find((a) => a.format === format)
+            if (!artifact) return null
+            const Icon = format === 'pdf' ? Download : FileDown
+            return (
+              <button
+                key={format}
+                onClick={() => void download(format)}
+                disabled={busy !== null}
+                title={`${artifact.filename} · ${(artifact.bytes / 1024).toFixed(0)} KB`}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/15
+                  px-3 py-2 text-[12px] text-white/70 transition-colors hover:border-white/30
+                  hover:text-white disabled:opacity-50"
+              >
+                <Icon size={13} className={busy === format ? 'animate-pulse' : ''} />
+                {busy === format ? 'Saving…' : format === 'pdf' ? 'PDF' : 'Markdown'}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {showSettings && project && (
+        <SettingsPanel
+          settings={project.settings}
+          busy={busy === 'settings'}
+          onCancel={() => setShowSettings(false)}
+          onSave={(s) => void saveSettings(s)}
+        />
+      )}
+
+      {error && (
+        <div className="mb-4 flex items-start gap-2.5 rounded-lg border
+          border-[color:var(--color-danger-border)] bg-[color:var(--color-danger-bg)] px-4 py-3">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0 text-[color:var(--color-danger)]" />
+          <p className="text-[12.5px] text-white/80">{error}</p>
+        </div>
+      )}
+
+      {runs.length > 1 && (
+        <RunPicker
+          runs={runs}
+          selected={run?.id ?? null}
+          onSelect={(id) => void loadRuns(id)}
+        />
+      )}
+
+      {run === null && (
+        <div className="rounded-xl border border-dashed border-white/12 px-8 py-12 text-center">
+          <h2 className="text-[15px] font-semibold">Nothing has been read yet</h2>
+          <p className="mx-auto mt-1.5 max-w-md text-[12.5px] text-white/45">
+            Run the analysis and FlowAgent will read the files in this folder, produce ten sections,
+            and write a Markdown and a PDF report you can download.
+          </p>
+        </div>
+      )}
+
+      {live && run && <LiveRun run={run} running={running} />}
+
+      {cancelled && (
+        <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-white/12
+          bg-white/4 px-4 py-3">
+          <Info size={14} className="mt-0.5 shrink-0 text-white/40" />
+          <p className="text-[12.5px] leading-relaxed text-white/60">
+            This run was cancelled. What is below is whatever finished before it stopped — sections
+            not listed were never started, and this is not a reading of the whole repository.
+          </p>
+        </div>
+      )}
+
+      {run && (run.warnings.length > 0 || run.errors.length > 0) && (
+        <Notices run={run} />
+      )}
+
+      {run && !live && <ReportView run={run} />}
+
+      {run && (
+        <DiagnosticLog
+          runId={run.id}
+          events={log}
+          onOpen={() => void runLog(run.id).then(setLog).catch(() => setLog([]))}
+        />
+      )}
+    </div>
+  )
+}
+
+const BackLink = () => (
+  <Link
+    to="/flow-reports"
+    className="inline-flex items-center gap-1.5 text-[12px] text-white/40
+      transition-colors hover:text-white"
+  >
+    <ArrowLeft size={13} />
+    All report projects
+  </Link>
+)
+
+/**
+ * The run as it happens.
+ *
+ * ── The bar is arithmetic over finished work ───────────────────────────────
+ *
+ * The number comes from the daemon, where it is derived from units that have
+ * actually completed. Nothing here interpolates against a clock: a bar that
+ * advances on a timer reaches 100% while work remains, and somebody who
+ * believes it closes the window on a half-finished run.
+ */
+function LiveRun({ run, running }: { run: FlowReportRun; running: boolean }) {
+  const pct = Math.round((run.progress ?? 0) * 100)
+  const byCategory = new Map(run.sections.map((s) => [s.category, s]))
+
+  return (
+    <div className="mb-5 rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)] p-5">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Loader2 size={15} className="shrink-0 animate-spin text-[color:var(--color-accent)]" />
+          <span className="truncate text-[13px] text-white/80">
+            {run.currentStage ?? STATUS_LABEL[run.status] ?? run.status}
+          </span>
+        </div>
+        <span className="shrink-0 text-[13px] tabular-nums text-white/50">{pct}%</span>
+      </div>
+
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/8">
+        <div
+          className="h-full rounded-full bg-[color:var(--color-accent)] transition-[width]
+            duration-500"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+
+      {!running && (
+        <p className="mt-2.5 text-[11.5px] text-[color:var(--color-warning)]">
+          The daemon is no longer reporting this run as active. It may have finished, or it may
+          have stopped without saying so — this page will keep checking.
+        </p>
+      )}
+
+      <div className="mt-4 grid gap-1.5 sm:grid-cols-2">
+        {REPORT_CATEGORIES.map((c) => {
+          const s = byCategory.get(c)
+          const state = s?.status ?? 'pending'
+          const done = state === 'completed' || state === 'completed_with_warnings'
+          const active = state === 'in_progress'
+          return (
+            <div key={c} className="flex items-center gap-2 text-[11.5px]">
+              {done
+                ? <Check size={12} className="shrink-0 text-[color:var(--color-success)]" />
+                : active
+                  ? <Loader2 size={12}
+                    className="shrink-0 animate-spin text-[color:var(--color-accent)]" />
+                  : state === 'failed'
+                    ? <AlertTriangle size={12}
+                      className="shrink-0 text-[color:var(--color-danger)]" />
+                    : <span className="h-3 w-3 shrink-0 rounded-full border border-white/15" />}
+              <span className={done || active ? 'text-white/70' : 'text-white/30'}>
+                {CATEGORY_LABEL[c]}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** Warnings and errors, printed rather than folded away. A run that completed
+ *  with warnings and shows no warnings is a run that lied. */
+function Notices({ run }: { run: FlowReportRun }) {
+  return (
+    <div className="mb-5 space-y-2">
+      {run.errors.map((e, i) => (
+        <div key={`e${i}`} className="flex items-start gap-2.5 rounded-lg border
+          border-[color:var(--color-danger-border)] bg-[color:var(--color-danger-bg)] px-4 py-2.5">
+          <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[color:var(--color-danger)]" />
+          <p className="text-[12px] leading-relaxed text-white/75">
+            <span className="text-white/45">{e.stage}</span> — {e.message}
+          </p>
+        </div>
+      ))}
+      {run.warnings.map((w, i) => (
+        <div key={`w${i}`} className="flex items-start gap-2.5 rounded-lg border
+          border-[color:var(--color-warning-border)] bg-[color:var(--color-warning-bg)]
+          px-4 py-2.5">
+          <Info size={13} className="mt-0.5 shrink-0 text-[color:var(--color-warning)]" />
+          <p className="text-[12px] leading-relaxed text-white/75">
+            <span className="text-white/45">{w.stage}</span> — {w.message}
+          </p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function RunPicker({ runs, selected, onSelect }: {
+  runs: FlowReportRun[]
+  selected: string | null
+  onSelect: (id: string) => void
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap gap-1.5">
+      {runs.slice(0, 12).map((r) => {
+        const on = r.id === selected
+        const when = r.completedAt ?? r.startedAt ?? r.createdAt
+        return (
+          <button
+            key={r.id}
+            onClick={() => onSelect(r.id)}
+            className={`rounded-md border px-2.5 py-1.5 text-[11px] transition-colors ${
+              on
+                ? 'border-[color:var(--color-accent)] text-white'
+                : 'border-white/12 text-white/45 hover:border-white/25 hover:text-white/80'}`}
+          >
+            {new Date(when).toLocaleString(undefined,
+              { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            <span className="ml-1.5 text-white/30">
+              {r.summary?.overallScore ?? (TERMINAL.has(r.status) ? '—' : '…')}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function SettingsPanel({ settings, busy, onCancel, onSave }: {
+  settings: AnalysisSettings
+  busy: boolean
+  onCancel: () => void
+  onSave: (s: AnalysisSettings) => void
+}) {
+  const [draft, setDraft] = useState<AnalysisSettings>(settings)
+  const toggles: Array<[keyof AnalysisSettings, string, string]> = [
+    ['includeTests', 'Read test files', 'Tests say what the project believes about itself.'],
+    ['includeDocs', 'Read documentation', 'Docs often describe what was intended rather than built.'],
+    ['includeDependencyManifests', 'Read dependency manifests',
+      'package.json and its equivalents, for what the project depends on.'],
+    ['excludeGenerated', 'Skip generated files',
+      'Bundles, lockfiles and minified output. Nobody edits these, and findings in them are noise.'],
+  ]
+
+  return (
+    <div className="mb-5 rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)] p-5">
+      <h3 className="text-[13px] font-semibold">Analysis settings</h3>
+      <p className="mt-0.5 text-[11.5px] text-white/40">
+        These apply to the next run. Existing reports keep the settings they were produced with.
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-[11.5px] text-white/50">Depth</span>
+        {(['quick', 'standard', 'deep'] as const).map((d) => (
+          <button
+            key={d}
+            onClick={() => setDraft({ ...draft, depth: d })}
+            className={`rounded-md border px-2.5 py-1 text-[11.5px] capitalize transition-colors ${
+              draft.depth === d
+                ? 'border-[color:var(--color-accent)] text-white'
+                : 'border-white/12 text-white/45 hover:border-white/25'}`}
+          >
+            {d}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+        {toggles.map(([key, label, hint]) => (
+          <label key={key} className="flex cursor-pointer items-start gap-2.5">
+            <input
+              type="checkbox"
+              checked={Boolean(draft[key])}
+              onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })}
+              className="mt-0.5 accent-[color:var(--color-accent)]"
+            />
+            <span>
+              <span className="block text-[12px] text-white/75">{label}</span>
+              <span className="block text-[11px] text-white/35">{hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+
+      {/* ── Off by default, and it says what turning it on means ──
+          The brief is explicit that competitive research is opt-in and that
+          what leaves the machine has to be disclosed where the choice is made,
+          not in a policy page nobody opens. */}
+      <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border
+        border-white/10 bg-black/20 px-3.5 py-3">
+        <input
+          type="checkbox"
+          checked={draft.networkResearch}
+          onChange={(e) => setDraft({ ...draft, networkResearch: e.target.checked })}
+          className="mt-0.5 accent-[color:var(--color-accent)]"
+        />
+        <span>
+          <span className="block text-[12px] text-white/75">
+            Allow external research for competitive gaps
+          </span>
+          <span className="block text-[11px] leading-relaxed text-white/40">
+            Off by default. With it off, nothing about this repository leaves the machine and the
+            competitive section compares against capabilities products of this kind commonly have,
+            naming no competitor. Turning it on means search queries derived from the project go
+            to an external service.
+          </span>
+        </span>
+      </label>
+
+      <div className="mt-4 flex justify-end gap-2">
+        <button
+          onClick={onCancel}
+          className="rounded-lg px-3 py-2 text-[12px] text-white/50 hover:text-white"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={() => onSave(draft)}
+          disabled={busy}
+          className="btn-magenta rounded-lg px-3.5 py-2 text-[12px] disabled:opacity-50"
+        >
+          {busy ? 'Saving…' : 'Save settings'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** What the run actually did, in order. Collapsed by default — it is for the
+ *  moment somebody needs to know why a section behaved the way it did. */
+function DiagnosticLog({ runId, events, onOpen }: {
+  runId: string
+  events: RunLogEvent[] | null
+  onOpen: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const LEVEL: Record<string, string> = {
+    info: 'text-white/40',
+    warn: 'text-[color:var(--color-warning)]',
+    error: 'text-[color:var(--color-danger)]',
+  }
+
+  return (
+    <div className="mt-5 rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)]">
+      <button
+        onClick={() => { setOpen((v) => !v); if (!open && events === null) onOpen() }}
+        className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition-colors
+          hover:bg-white/4"
+      >
+        <Terminal size={13} className="shrink-0 text-white/35" />
+        <span className="flex-1 text-[12.5px] text-white/60">What this run did, step by step</span>
+        <ChevronDown size={14}
+          className={`shrink-0 text-white/30 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="max-h-80 overflow-y-auto border-t border-white/8 px-4 py-3">
+          {events === null && (
+            <p className="text-[12px] text-white/35">Loading…</p>
+          )}
+          {events?.length === 0 && (
+            <p className="text-[12px] text-white/35">No entries were recorded for this run.</p>
+          )}
+          {events?.map((e) => (
+            <div key={e.id} className="flex gap-2.5 py-0.5 font-mono text-[11px]">
+              <span className="shrink-0 text-white/20">
+                {new Date(e.createdAt).toLocaleTimeString()}
+              </span>
+              <span className={`w-20 shrink-0 ${LEVEL[e.level] ?? 'text-white/40'}`}>
+                {e.stage ?? e.level}
+              </span>
+              <span className="min-w-0 flex-1 break-words text-white/55">{e.message}</span>
+            </div>
+          ))}
+          <p className="mt-2 border-t border-white/8 pt-2 text-[10.5px] text-white/25">
+            Run {runId}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

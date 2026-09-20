@@ -57,7 +57,7 @@ import {
   INK, INK_SECONDARY, INK_TERTIARY,
   BORDER_DARK, BORDER_LIGHT, WASH,
   HEADING_STACK, BODY_STACK, MONO_STACK,
-  SEVERITY_COLOUR, SECTION_ACCENT, accentFor,
+  SEVERITY_COLOUR, accentFor,
 } from '../brand.js'
 import {
   overallGauge, severityDistribution, sectionRankingChart,
@@ -164,13 +164,13 @@ function statStrip(metrics: Metric[]): string {
     + `<div class="l">${esc(m.label)}</div></div>`).join('')}</div>`
 }
 
-/** A section's title page. Light, so the document stays printable, and in the
- *  section's own accent so a reader opening the document in the middle knows
- *  where they are before reading a word. */
+/** A section's title page. Light, so the document stays printable. What tells
+ *  one section from another is the number, the icon and the name — not a
+ *  colour; see the note on the duotone in `brand.ts`. */
 function dividerPage(s: PdfSection, index: number): string {
   const label = CATEGORY_LABEL[s.category]
-  const a = accentFor(s.category).light
-  return `<div class="divider sec-${s.category}">
+  const a = accentFor().light
+  return `<div class="divider sec">
   <div class="d-num">${String(index).padStart(2, '0')}</div>
   <div class="d-head">
     <div class="d-icon">${icon(s.category, 9, a)}</div>
@@ -227,9 +227,8 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
     && !frontMatter.includes(p))
 
   const contentsRows = meta.sections.map((s, i) => `<tr>
-    <td class="n" style="color:${accentFor(s.category).light}">${
-      String(i + 1).padStart(2, '0')}</td>
-    <td class="ic">${icon(s.category, 4.2, accentFor(s.category).light)}</td>
+    <td class="n">${String(i + 1).padStart(2, '0')}</td>
+    <td class="ic">${icon(s.category, 4.2, ACCENT_ON_LIGHT)}</td>
     <td class="t">${esc(CATEGORY_LABEL[s.category])}</td>
     <td class="st">${esc(s.status)}</td>
     <td class="sc" style="color:${scoreColour(s.score)}">${
@@ -332,7 +331,7 @@ h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt
 table.toc { border-collapse: collapse; width: 100%; font-size: 10pt; }
 table.toc td { padding: 2.6mm 2mm; border-bottom: 1px solid ${BORDER_LIGHT};
   vertical-align: middle; }
-table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${INK_TERTIARY};
+table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${ACCENT_ON_LIGHT};
   width: 12mm; font-size: 11pt; }
 table.toc td.ic { width: 8mm; }
 table.toc td.t { font-weight: 600; }
@@ -456,25 +455,13 @@ ${SEVERITY_ORDER.map((s) => `h4.sev-${s} { color: ${SEVERITY_COLOUR[s].light}; }
 h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 2.4mm;
   background: ${SEVERITY_COLOUR[s].light}; margin-right: 2.2mm; vertical-align: middle; }`).join('\n')}
 
-/* ── Each section in its own accent ──────────────────────────────────────────
-   Carried from the divider through every page of the section, so a reader who
-   opens the document in the middle knows where they are before reading a word.
-   Severity is deliberately NOT part of this: it keeps the ramp above, because
-   a reader who sees two colour systems cannot tell which one means urgent. */
-${Object.keys(SECTION_ACCENT).map((c) => {
-  const a = accentFor(c).light
-  return `.sec-${c} h5 { color: ${a}; }
-.sec-${c} h3 { color: ${a}; }
-.sec-${c} blockquote { border-left-color: ${a}; }
-.sec-${c} pre.prompt { border-left-color: ${a}; }
-.sec-${c} code { color: ${a}; }
-.sec-${c} .stat .v { color: ${a}; }
-.sec-${c} .d-kicker { color: ${a}; }
-.sec-${c} h2.d-title { border-bottom-color: ${a}; }
-.sec-${c} .d-icon { border-color: ${a}; }
-.sec-${c} .d-num { color: ${a}; opacity: .10; }
-.sec-${c} .d-row .k { color: ${a}; }`
-}).join('\n')}
+/* ── One accent, not ten ─────────────────────────────────────────────────────
+   Each section used to carry its own hue from FlowAgent's node-type accents.
+   Seven hues on a page, plus a five-colour severity scale, made a document
+   about security findings look like a colour chart — and with that many colours
+   in play none of them meant anything. Sections are told apart by their number,
+   their icon and their name; the colour is free to mean something instead. */
+.sec h5, .sec h3 { color: ${ACCENT_ON_LIGHT}; }
 </style></head><body>
 
 <div class="cover">
@@ -566,8 +553,7 @@ ${meta.sections.map((s, i) => {
     // finding numbers take the section's accent — the colour set on the
     // divider continues through the pages it introduces.
     return dividerPage(s, i + 1)
-      + `\n<div class="body sec-${s.category}">${
-        part ? decorate(markdownToHtml(part.body)) : ''}</div>`
+      + `\n<div class="body sec">${part ? decorate(markdownToHtml(part.body)) : ''}</div>`
   }).join('\n')}
 
 ${unclaimed.map((p) => `<div class="page-break"><h2>${esc(p.title)}</h2>

@@ -1,0 +1,450 @@
+// src/flow-reports/ReportView.tsx
+//
+// A finished run, on screen.
+//
+// ── All ten sections, always ─────────────────────────────────────────────────
+//
+// A section that found nothing, failed, or does not apply still gets a row and
+// still says which of those three it is. Hiding the empty ones would make a
+// failed analyser indistinguishable from a clean result, which is the single
+// thing this feature exists to prevent.
+//
+// ── Severity and confidence are never the same colour ────────────────────────
+//
+// They answer different questions: how much it would matter, and how sure we
+// are. Severity gets the colour ramp; confidence is set in words. A reader who
+// sees two colour scales cannot tell which one means urgent.
+//
+// ── The prompt is a block you copy, not a paragraph you read ─────────────────
+//
+// It is the one part of a finding meant to leave the page, so it gets a copy
+// button and monospace, and it is never wrapped in a disclosure that hides
+// whether there is one.
+
+import { useState } from 'react'
+import {
+  AlertCircle, Check, ChevronDown, ChevronRight, Copy, FileWarning, Terminal,
+} from 'lucide-react'
+import {
+  CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
+  STATUS_LABEL, scoreBand,
+  type Finding, type FlowReportRun, type ReportSection, type Severity,
+} from './api.js'
+
+export default function ReportView({ run }: { run: FlowReportRun }) {
+  const [open, setOpen] = useState<string | null>(
+    // The worst-scoring section with findings, opened by default — the page
+    // should answer "where is the problem" before anybody clicks.
+    [...run.sections]
+      .filter((s) => s.findings.length > 0)
+      .sort((a, b) => (a.score ?? 101) - (b.score ?? 101))[0]?.category ?? null)
+
+  return (
+    <div className="space-y-5">
+      {run.summary && <Summary run={run} />}
+
+      <div className="space-y-2">
+        {run.sections.map((s) => (
+          <SectionBlock
+            key={s.category}
+            section={s}
+            expanded={open === s.category}
+            onToggle={() => setOpen(open === s.category ? null : s.category)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Summary({ run }: { run: FlowReportRun }) {
+  const s = run.summary!
+  const band = scoreBand(s.overallScore)
+  const lists: Array<[string, string[]]> = [
+    ['Priority actions', s.priorities],
+    ['Quick wins', s.quickWins],
+    ['Longer-term', s.longerTerm],
+  ]
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)] p-5">
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="shrink-0">
+          <div className="text-[11px] uppercase tracking-wider text-white/35">Overall health</div>
+          <div className="mt-1 flex items-baseline gap-2">
+            <span className="text-[34px] font-semibold leading-none" style={{ color: band.colour }}>
+              {s.overallScore ?? '—'}
+            </span>
+            {s.overallScore !== null && <span className="text-[13px] text-white/30">/ 100</span>}
+          </div>
+          <div className="mt-1 text-[12px]" style={{ color: band.colour }}>{band.word}</div>
+        </div>
+
+        <div className="min-w-[240px] flex-1">
+          <p className="text-[13px] leading-relaxed text-white/75">{s.narrative}</p>
+          <p className="mt-2 text-[11.5px] leading-relaxed text-white/35">
+            <span className="text-white/50">How this score was calculated.</span>{' '}
+            {s.scoreExplanation}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 gap-4">
+          {SEVERITY_ORDER.map((sev) => {
+            const n = s.severityCounts?.[sev] ?? 0
+            return (
+              <div key={sev} className="text-center">
+                <div className="text-[20px] font-semibold leading-none"
+                  style={{ color: n > 0 ? SEVERITY_COLOUR[sev] : 'rgba(255,255,255,.2)' }}>
+                  {n}
+                </div>
+                <div className="mt-1.5 text-[9.5px] uppercase tracking-wider text-white/30">
+                  {SEVERITY_LABEL[sev]}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 border-t border-white/8 pt-4 md:grid-cols-3">
+        {lists.map(([label, items]) => (
+          <div key={label}>
+            <h4 className="text-[11px] uppercase tracking-wider text-white/35">{label}</h4>
+            {items.length === 0
+              ? <p className="mt-1.5 text-[12px] text-white/25">None recorded.</p>
+              : (
+                <ul className="mt-1.5 space-y-1">
+                  {items.map((t, i) => (
+                    <li key={i} className="text-[12px] leading-snug text-white/65">· {t}</li>
+                  ))}
+                </ul>
+              )}
+          </div>
+        ))}
+      </div>
+
+      {s.couldNotVerify.length > 0 && (
+        <details className="mt-4 border-t border-white/8 pt-3">
+          <summary className="cursor-pointer text-[11.5px] text-white/40 hover:text-white/70">
+            What could not be verified ({s.couldNotVerify.length})
+          </summary>
+          <ul className="mt-2 space-y-1">
+            {s.couldNotVerify.map((t, i) => (
+              <li key={i} className="text-[11.5px] leading-snug text-white/45">· {t}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function SectionBlock({ section, expanded, onToggle }: {
+  section: ReportSection
+  expanded: boolean
+  onToggle: () => void
+}) {
+  const accent = SECTION_ACCENT
+  const band = scoreBand(section.score)
+  const failed = section.status === 'failed'
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-white/10
+      bg-[color:var(--color-bg-glass)]">
+      <button
+        onClick={onToggle}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors
+          hover:bg-white/4"
+      >
+        <span className="h-7 w-[3px] shrink-0 rounded-full" style={{ background: accent }} />
+        {expanded
+          ? <ChevronDown size={14} className="shrink-0 text-white/35" />
+          : <ChevronRight size={14} className="shrink-0 text-white/35" />}
+
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] font-medium">
+            {CATEGORY_LABEL[section.category] ?? section.category}
+          </span>
+          <span className="block truncate text-[11.5px] text-white/35">
+            {STATUS_LABEL[section.status] ?? section.status}
+            {section.findings.length > 0 && ` · ${section.findings.length} finding${
+              section.findings.length === 1 ? '' : 's'}`}
+          </span>
+        </span>
+
+        {/* Counts per severity, so the row says what kind of trouble it is
+            rather than only how much. */}
+        <span className="hidden shrink-0 gap-2 sm:flex">
+          {SEVERITY_ORDER.map((sev) => {
+            const n = section.findings.filter((f) => f.severity === sev).length
+            if (n === 0) return null
+            return (
+              <span key={sev}
+                className="rounded px-1.5 py-0.5 text-[10.5px] font-medium"
+                style={{ background: `color-mix(in srgb, ${SEVERITY_COLOUR[sev]} 16%, transparent)`,
+                  color: SEVERITY_COLOUR[sev] }}>
+                {n} {SEVERITY_LABEL[sev].toLowerCase()}
+              </span>
+            )
+          })}
+        </span>
+
+        <span className="w-20 shrink-0 text-right">
+          <span className="text-[15px] font-semibold" style={{ color: band.colour }}>
+            {section.score ?? '—'}
+          </span>
+          {section.score !== null && <span className="text-[10.5px] text-white/25"> / 100</span>}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="border-t border-white/8 px-4 py-4">
+          {/* Why a section is empty or partial is the useful part of it being
+              empty. Printed before anything else. */}
+          {section.reason && (
+            <p className="mb-3 border-l-2 pl-3 text-[12.5px] leading-relaxed text-white/55"
+              style={{ borderColor: accent }}>
+              {section.reason}
+            </p>
+          )}
+
+          <p className="text-[12.5px] leading-relaxed text-white/65">
+            {section.summary || 'No summary was produced for this section.'}
+          </p>
+
+          {section.findings.length === 0 && (
+            <div className="mt-3 flex items-start gap-2 rounded-lg bg-white/4 px-3.5 py-3">
+              {failed
+                ? <AlertCircle size={14} className="mt-0.5 shrink-0 text-[color:var(--color-danger)]" />
+                : <FileWarning size={14} className="mt-0.5 shrink-0 text-white/30" />}
+              <p className="text-[12px] leading-relaxed text-white/50">
+                {section.status === 'not_applicable'
+                  ? 'This section does not apply to this repository.'
+                  : failed
+                    ? 'This section failed and produced no findings. Its absence here is not a '
+                      + 'clean result.'
+                    : 'No findings were produced. That is a statement about this analyser and '
+                      + 'these files, not a guarantee that nothing is wrong.'}
+              </p>
+            </div>
+          )}
+
+          {section.findings.length > 0 && (
+            <div className="mt-4 space-y-3">
+              {section.findings.map((f, i) => (
+                <FindingBlock key={f.id} finding={f} index={i + 1} accent={accent} />
+              ))}
+            </div>
+          )}
+
+          {section.limitations.length > 0 && (
+            <div className="mt-4 border-t border-white/8 pt-3">
+              <h4 className="text-[10.5px] uppercase tracking-wider text-white/30">Limitations</h4>
+              <ul className="mt-1.5 space-y-1">
+                {section.limitations.map((t, i) => (
+                  <li key={i} className="text-[11.5px] leading-snug text-white/40">· {t}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A step arrives as `**Open the file** and confirm…`, with exactly one bold
+ * lead-in at the front.
+ *
+ * Split on that one pattern rather than run through a Markdown parser: the
+ * shape is produced by one function in the daemon and is not user content, and
+ * a parser here would be a third implementation of Markdown in this codebase.
+ * Anything that does not match is rendered as it is, which is the honest
+ * failure — the text is still readable, just not emphasised.
+ */
+function renderLeadIn(text: string) {
+  const m = text.match(/^\*\*(.+?)\*\*\s*(.*)$/s)
+  if (!m) return text
+  return <><span className="text-white/90">{m[1]}</span> {m[2]}</>
+}
+
+/** One labelled part of a finding. Always rendered, even when its content is an
+ *  absence — a heading that is missing is indistinguishable from a renderer
+ *  that dropped it. */
+function Part({ label, accent, children }: {
+  label: string
+  accent: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="mt-3.5 first:mt-0">
+      <h5 className="border-b border-white/8 pb-1 text-[10px] font-semibold uppercase
+        tracking-[0.14em]" style={{ color: accent }}>
+        {label}
+      </h5>
+      <div className="mt-1.5 space-y-1.5 text-[12.5px] leading-relaxed text-white/70">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function FindingBlock({ finding: f, index, accent }: {
+  finding: Finding
+  index: number
+  accent: string
+}) {
+  const [copied, setCopied] = useState<number | null>(null)
+  const located = f.evidence.filter((e) => e.path)
+  const unlocated = f.evidence.filter((e) => !e.path)
+  const shared = new Set(located.map((e) => e.description.trim()))
+  const collapse = shared.size === 1 && located.length > 1
+
+  const copy = async (text: string, i: number) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(i)
+      setTimeout(() => setCopied(null), 1800)
+    } catch { /* clipboard denied; the text is selectable either way */ }
+  }
+
+  return (
+    <div className="rounded-lg border border-white/8 bg-black/20 p-4">
+      <div className="flex items-start gap-2.5">
+        <span className="mt-[5px] h-2 w-2 shrink-0 rounded-sm"
+          style={{ background: SEVERITY_COLOUR[f.severity] }} />
+        <div className="min-w-0 flex-1">
+          <h4 className="text-[13px] font-medium leading-snug"
+            style={{ color: SEVERITY_COLOUR[f.severity] }}>
+            {index}. {f.title}
+          </h4>
+          {/* Severity has the colour; confidence has words. */}
+          <p className="mt-0.5 text-[11.5px] text-white/40">
+            {SEVERITY_LABEL[f.severity]} · Confidence: {f.confidence}
+            {f.requiresManualValidation && ' · Requires manual validation'}
+          </p>
+        </div>
+      </div>
+
+      {/* The plain reading first. Somebody who is not going to fix this needs
+          to know whether to care before being asked to parse a sentence about
+          catch blocks; the technical statement follows unchanged, so the
+          reader who wants the precise claim loses nothing. */}
+      <Part label="What was found" accent={accent}>
+        {f.plain && <p>{f.plain.what}</p>}
+        {f.genericReading && (
+          <p className="border-l-2 border-white/15 pl-2.5 text-[11.5px] text-white/35">
+            That paragraph is the general reading for this section rather than one written for
+            this finding. The precise statement is the technical detail below.
+          </p>
+        )}
+        <p>
+          <span className="text-white/45">Technical detail. </span>{f.summary}
+        </p>
+        {f.impact && f.impact.trim() !== f.summary.trim() && <p>{f.impact}</p>}
+      </Part>
+
+      <Part label="Where it was found" accent={accent}>
+        {located.length === 0 && unlocated.length === 0 && (
+          <p className="text-white/40">
+            No location. This finding is about something that was looked for and not found, so
+            there is no file to point at.
+          </p>
+        )}
+        {collapse && <p className="text-white/55">{[...shared][0]} Found in:</p>}
+        {located.length > 0 && (
+          <ul className="space-y-1">
+            {located.map((e, i) => (
+              <li key={i} className="break-all">
+                <code className="rounded bg-white/6 px-1.5 py-0.5 text-[11.5px]"
+                  style={{ color: accent }}>
+                  {e.path}{e.lineStart ? `:${e.lineStart}${e.lineEnd ? `-${e.lineEnd}` : ''}` : ''}
+                </code>
+                {!collapse && <span className="text-white/55"> — {e.description}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {unlocated.length > 0 && (
+          <ul className="space-y-1 text-white/55">
+            {unlocated.map((e, i) => <li key={i}>· {e.description}</li>)}
+          </ul>
+        )}
+        <p className="text-[11px] text-white/30">All paths are relative to the repository root.</p>
+      </Part>
+
+      <Part label="Why it matters" accent={accent}>
+        {f.plain && <p>{f.plain.soWhat}</p>}
+        {f.plain && (
+          <p><span className="text-white/45">If nothing is done. </span>{f.plain.ifIgnored}</p>
+        )}
+        <p><span className="text-white/45">Rationale. </span>{f.rationale}</p>
+      </Part>
+
+      <Part label="Recommendations" accent={accent}>
+        <p>{f.recommendation}</p>
+      </Part>
+
+      <Part label="What to do" accent={accent}>
+        {f.steps && f.steps.length > 0
+          ? (
+            <ol className="space-y-1.5">
+              {f.steps.map((t, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="shrink-0 tabular-nums text-white/30">{i + 1}.</span>
+                  {/* The steps come as Markdown with a bold lead-in. Only the
+                      lead-in is emphasised, so it is split rather than parsed
+                      — a Markdown renderer here would be a third one. */}
+                  <span>{renderLeadIn(t)}</span>
+                </li>
+              ))}
+            </ol>
+          )
+          : <p className="text-white/40">No steps were derived for this finding.</p>}
+        {f.limitations && f.limitations.length > 0 && (
+          <div className="mt-2">
+            <span className="text-white/45">Before acting, note</span>
+            <ul className="mt-1 space-y-0.5 text-[11.5px] text-white/40">
+              {f.limitations.map((t, i) => <li key={i}>· {t}</li>)}
+            </ul>
+          </div>
+        )}
+      </Part>
+
+      <Part label="Claude Code prompt" accent={accent}>
+        {f.claudeCodePrompts.length === 0 && (
+          <p className="text-white/40">
+            No prompt was generated for this finding. It needs a decision or a look at something
+            outside the repository before any change is the right one.
+          </p>
+        )}
+        {f.claudeCodePrompts.map((p, i) => (
+          <div key={i} className="rounded-lg border border-white/8 bg-black/40">
+            <div className="flex items-center justify-between gap-3 border-b border-white/8
+              px-3 py-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[11.5px] text-white/55">
+                <Terminal size={11} className="shrink-0" style={{ color: accent }} />
+                <span className="truncate">{p.title}</span>
+              </span>
+              <button
+                onClick={() => void copy(p.prompt, i)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border
+                  border-white/12 px-2 py-1 text-[11px] text-white/55 transition-colors
+                  hover:border-white/25 hover:text-white"
+              >
+                {copied === i ? <Check size={11} /> : <Copy size={11} />}
+                {copied === i ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap px-3 py-2.5 font-mono
+              text-[11px] leading-relaxed text-white/70">{p.prompt}</pre>
+            <p className="border-t border-white/8 px-3 py-1.5 text-[11px] text-white/35">
+              Intended outcome: {p.intendedOutcome}
+            </p>
+          </div>
+        ))}
+      </Part>
+    </div>
+  )
+}

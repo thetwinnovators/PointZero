@@ -64,74 +64,77 @@ export const BORDER_LIGHT = 'rgba(13,16,24,0.10)'
 export const WASH = '#f5f5f8'
 
 /**
- * The severity ramp, at both polarities.
+ * Two hues, and steps within them.
  *
- * ── Five real tokens, not an invented ramp ───────────────────────────────────
+ * ── Why a duotone rather than a palette ──────────────────────────────────────
  *
- * The first version of this picked five reds and ambers that looked right and
- * belonged to nothing. Every step below is one of FlowAgent's own tokens from
- * `src/index.css`, so a severity in a report is the same colour the application
- * would use for it:
+ * The version before this gave every section its own hue from FlowAgent's
+ * node-type accents — cyan, blue, green, violet, indigo, purple, pink — and set
+ * severity on a second scale of rose, red, amber and indigo. Every page carried
+ * four or five unrelated colours, and a document about security findings that
+ * looks like a colour chart is a document nobody takes seriously. Worse, with
+ * that many hues in play none of them meant anything: a reader cannot learn
+ * seven colours across eighty pages.
  *
- *   critical  --color-signal    #f43f5e   rose
- *   high      --color-danger    #f87171   red
- *   medium    --color-warning   #fbbf24   amber
- *   low       --color-info      #a5b4fc   indigo
- *   info      --color-concept   #94a3b8   slate
+ * So: magenta for everything that wants attention, teal for everything that is
+ * fine, and steps within each for degree. Two hues is few enough that a reader
+ * picks up the rule in a page and never has to be told it.
  *
- * The `light` value of each is that same hue taken several steps darker, which
- * is what the hue needs to hold at 9pt on white. It is the same colour, not a
- * different one: red-400 becomes red-600, amber-400 becomes amber-700. A ramp
- * tuned for #05070f fails on paper — #f87171 on white is a pink smear.
+ * `--color-accent` (#d946ef) and `--color-success` (#2dd4bf) are the middles of
+ * these two ramps and are FlowAgent's own; the steps either side are the same
+ * hues lighter and darker.
  */
-export const SEVERITY_COLOUR: Record<Severity, { dark: string; light: string }> = {
-  critical: { dark: '#f43f5e', light: '#be123c' },
-  high: { dark: '#f87171', light: '#dc2626' },
-  medium: { dark: '#fbbf24', light: '#b45309' },
-  low: { dark: '#a5b4fc', light: '#4f46e5' },
-  info: { dark: '#94a3b8', light: '#475569' },
+const MAGENTA = {
+  300: '#f0abfc', 400: '#e879f9', 500: '#d946ef',
+  600: '#c026d3', 700: '#a21caf', 800: '#86198f',
 }
-
-/** `--color-success`, teal, and its on-paper sibling. */
-export const SUCCESS = { dark: '#2dd4bf', light: '#0d9488' }
+const TEAL = {
+  300: '#5eead4', 400: '#2dd4bf', 500: '#14b8a6', 600: '#0d9488', 700: '#0f766e',
+}
+/** The one neutral, for the step that means "noted, not a problem". */
+const SLATE = { dark: '#94a3b8', light: '#475569' }
 
 /**
- * A colour per section, from FlowAgent's node-type accents.
+ * The severity ramp, at both polarities.
  *
- * ── Why a section has a colour at all ────────────────────────────────────────
+ * ── Monotonic in lightness, one hue ──────────────────────────────────────────
  *
- * This document runs to eighty-odd pages. A reader who opens it in the middle
- * needs to know which section they are in before they read a word, and a colour
- * carried by the divider, the contents row and every field label inside the
- * section does that without another line of chrome.
+ * On paper the ramp runs dark to light, on screen light to dark, so in both
+ * cases the graver a finding is the more it stands off the page. There is no
+ * second hue to interpret: a reader comparing two findings is comparing two
+ * intensities of the same colour, which is a comparison the eye can make.
  *
- * The values are `--color-topic`, `--color-tool`, `--color-company` and the
- * rest — the accents the application already uses to distinguish one kind of
- * thing from another. Reusing them means the report and the product agree, and
- * that nobody has to invent a tenth colour that sits oddly beside the nine.
- *
- * These never carry severity. Severity has the ramp above, and a reader who
- * sees two colour systems cannot tell which one means "urgent".
+ * Informational sits outside the ramp in slate, because it is not a lesser
+ * degree of the same thing — it is a note, and giving it the brand colour at
+ * any intensity would make observations look like problems.
  */
-export const SECTION_ACCENT: Record<string, { dark: string; light: string }> = {
-  error_log: { dark: '#f43f5e', light: '#be123c' }, // signal
-  product_intel: { dark: '#d946ef', light: '#a21caf' }, // topic
-  engineering_quality: { dark: '#06b6d4', light: '#0e7490' }, // tool
-  monetization: { dark: '#10b981', light: '#047857' }, // learning
-  seo: { dark: '#3b82f6', light: '#1d4ed8' }, // company
-  marketplace_health: { dark: '#14b8a6', light: '#0f766e' }, // creator
-  role_journeys: { dark: '#8b5cf6', light: '#6d28d9' }, // social post
-  competitive_gaps: { dark: '#6366f1', light: '#4338ca' }, // article
-  compliance: { dark: '#a855f7', light: '#7e22ce' }, // memory
-  security_qa: { dark: '#ec4899', light: '#be185d' }, // video
+export const SEVERITY_COLOUR: Record<Severity, { dark: string; light: string }> = {
+  critical: { dark: MAGENTA[300], light: MAGENTA[800] },
+  high: { dark: MAGENTA[400], light: MAGENTA[700] },
+  medium: { dark: MAGENTA[500], light: MAGENTA[600] },
+  low: { dark: MAGENTA[600], light: MAGENTA[500] },
+  info: SLATE,
 }
 
-/** The fallback for a category with no accent, so an interpolation never
- *  produces `undefined` in a stylesheet. */
-export const SECTION_ACCENT_FALLBACK = { dark: '#d946ef', light: '#b81fd1' }
+/** `--color-success`, and its on-paper sibling. The only thing teal is used
+ *  for: a score in the top band, and a section with nothing wrong in it. */
+export const SUCCESS = { dark: TEAL[400], light: TEAL[600] }
+export const SUCCESS_SOFT = { dark: TEAL[300], light: TEAL[700] }
 
-export const accentFor = (category: string): { dark: string; light: string } =>
-  SECTION_ACCENT[category] ?? SECTION_ACCENT_FALLBACK
+/**
+ * The accent for a section.
+ *
+ * There used to be ten of these, one per section. They are one now — see the
+ * note on the duotone above. A section is told apart by its number, its icon
+ * and its name, which is how every other numbered document does it, and the
+ * colour is free to mean something instead.
+ *
+ * Kept as a function rather than inlined so the call sites still read as
+ * "the accent for this section", and so a future decision to differentiate
+ * again has one place to do it.
+ */
+export const accentFor = (_category?: string): { dark: string; light: string } =>
+  ({ dark: ACCENT, light: ACCENT_ON_LIGHT })
 
 /**
  * The type stacks.

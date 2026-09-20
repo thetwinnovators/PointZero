@@ -68,12 +68,19 @@ function render(option: Record<string, unknown>, widthMm: number, heightMm: numb
   }
 }
 
-/** Where a score sits. Bands, not a gradient: nobody can distinguish 61 from 64
- *  by hue, and should not be asked to. */
+/**
+ * Where a score sits. Bands, not a gradient: nobody can distinguish 61 from 64
+ * by hue, and should not be asked to.
+ *
+ * Teal at the top, then the ink neutral, then two steps of the brand magenta.
+ * The middle band is deliberately colourless — "workable" is neither good news
+ * nor a problem, and giving it a colour would put a third claim on a scale that
+ * only has two things to say.
+ */
 export function scoreColour(score: number | null): string {
   if (score === null) return INK_TERTIARY
   if (score >= 80) return SUCCESS.light
-  if (score >= 60) return SEVERITY_COLOUR.medium.light
+  if (score >= 60) return INK_SECONDARY
   if (score >= 40) return SEVERITY_COLOUR.high.light
   return SEVERITY_COLOUR.critical.light
 }

@@ -253,15 +253,10 @@ describe('the pdf', () => {
         .toContain(`<h2 class="d-title">${label}</h2>`)
       expect(html).toContain(`<div class="d-num">${String(i + 1).padStart(2, '0')}</div>`)
     }
-    expect((html.match(/class="divider sec-/g) ?? []).length)
+    expect((html.match(/class="divider sec"/g) ?? []).length)
       .toBe(REPORT_CATEGORIES.length)
-
-    // Each section carries its own accent from the divider through its pages,
-    // so a reader opening the document in the middle knows where they are.
-    for (const c of REPORT_CATEGORIES) {
-      expect(html, `${c} body should carry its accent`).toContain(`class="body sec-${c}"`)
-      expect(html, `${c} needs accent rules`).toContain(`.sec-${c} h5 { color:`)
-    }
+    expect((html.match(/class="body sec"/g) ?? []).length)
+      .toBe(REPORT_CATEGORIES.length)
 
     // Two columns for prose, one for the things you look at rather than read.
     expect(html).toMatch(/\.body \{[^}]*column-count: 2/)
@@ -307,6 +302,42 @@ describe('the pdf', () => {
     // A figure in a grid has to be told the width of its cell, not the page.
     // The exec grid is 60mm + a 10mm gap + the rest of 257mm.
     expect(html).toMatch(/width="187mm"/)
+  })
+
+  // ── The rainbow this replaced ──────────────────────────────────────────────
+  //
+  // Each section once carried its own hue from FlowAgent's node-type accents —
+  // cyan, blue, green, violet, indigo, purple, pink — over a severity scale of
+  // rose, red, amber and indigo. Four or five unrelated colours on every page
+  // made a document about security findings look like a colour chart, and with
+  // that many hues in play none of them meant anything. Magenta means "wants
+  // attention", teal means "fine", and nothing else is a hue.
+  it('keeps to the magenta and teal duotone', async () => {
+    const { buildReportHtml } = await import('../pdf.js')
+    const { html } = buildReportHtml(markdown, metaFor())
+    const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'))
+
+    const BANISHED = [
+      '#06b6d4', '#0e7490', // tool cyan
+      '#3b82f6', '#1d4ed8', // company blue
+      '#10b981', '#047857', // learning green
+      '#8b5cf6', '#6d28d9', // social violet
+      '#6366f1', '#4338ca', // article indigo
+      '#a855f7', '#7e22ce', // memory purple
+      '#ec4899', '#be185d', // video pink
+      '#f43f5e', '#be123c', // rose
+      '#f87171', '#dc2626', // red
+      '#fbbf24', '#b45309', // amber
+      '#a5b4fc', '#4f46e5', // indigo
+    ]
+    for (const hex of BANISHED) {
+      expect(style.toLowerCase(), `${hex} is outside the duotone`).not.toContain(hex)
+    }
+
+    // And the two that remain are both present, so this cannot pass by the
+    // stylesheet having lost its colour entirely.
+    expect(style.toLowerCase()).toContain('#c026d3') // magenta, mid ramp
+    expect(style.toLowerCase()).toContain('#05070f') // the canvas, on the cover
   })
 
   it('sets prompts on a light background, so the report can be printed', async () => {

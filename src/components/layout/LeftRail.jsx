@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
-  Wallet, Radar, Bug,
+  Wallet, Radar, Bug, FileSearch,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -40,6 +40,9 @@ const NAV_GROUPS = [
   ],
   [
     { to: '/agent-watch',   label: 'Agent Watch',    icon: Radar    },
+    // Any repository on this machine, as opposed to POSCHI Reports below,
+    // which is one product FlowAgent already knows about.
+    { to: '/flow-reports',  label: 'Flow Reports',   icon: FileSearch },
     { to: '/poschi/reports', label: 'POSCHI Reports', icon: FileText,
       // The badge still counts open ERRORS rather than reports. The count is
       // the point of a worklist — a page you have to open to find out whether
