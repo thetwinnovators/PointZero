@@ -101,35 +101,47 @@ export function scoreWord(score: number | null): string {
  * reads as an absence, which is what it is.
  */
 export function overallGauge(score: number | null, widthMm = 58): string {
+  // ── Matched to the health ring the application already draws ───────────────
+  //
+  // `MoneyFinancePlan` shows a score as a near-complete ring: one even stroke
+  // width, square ends, the label above the number and the word beneath, and
+  // no tick marks. This was a three-quarter arc with rounded caps, which is a
+  // different object doing the same job — two dials in one product that do not
+  // look alike is one of them being wrong.
+  //
+  // The gap at the foot is what makes it read as a scale rather than a pie.
   return render({
     series: [{
       type: 'gauge',
-      startAngle: 210, endAngle: -30,
-      min: 0, max: 100, radius: '96%', center: ['50%', '62%'],
+      startAngle: 268, endAngle: -88,
+      min: 0, max: 100, radius: '92%', center: ['50%', '50%'],
       progress: {
-        show: score !== null, width: 14, roundCap: true,
+        show: score !== null, width: 13, roundCap: false,
         itemStyle: { color: scoreColour(score) },
       },
-      axisLine: { roundCap: true, lineStyle: { width: 14, color: [[1, WASH]] } },
+      axisLine: {
+        roundCap: false,
+        lineStyle: { width: 13, color: [[1, score === null ? WASH : `${scoreColour(score)}22`]] },
+      },
       pointer: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
       axisLabel: { show: false },
       anchor: { show: false },
       title: {
-        offsetCenter: [0, '32%'], fontSize: 11, color: INK_TERTIARY,
+        offsetCenter: [0, '-30%'], fontSize: 10, color: INK_TERTIARY,
         fontFamily: BODY_STACK,
       },
       detail: {
-        offsetCenter: [0, '-4%'],
-        fontSize: score === null ? 15 : 40, fontWeight: 600,
+        offsetCenter: [0, '2%'],
+        fontSize: score === null ? 14 : 36, fontWeight: 600,
         color: score === null ? INK_TERTIARY : INK,
         fontFamily: BODY_STACK,
         formatter: () => (score === null ? 'No score' : String(score)),
       },
-      data: [{ value: score ?? 0, name: score === null ? '' : 'out of 100' }],
+      data: [{ value: score ?? 0, name: score === null ? '' : 'Score' }],
     }],
-  }, widthMm, widthMm * 0.68)
+  }, widthMm, widthMm)
 }
 
 /**

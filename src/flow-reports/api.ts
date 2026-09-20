@@ -421,12 +421,57 @@ export const SECTION_ACCENT = 'var(--color-accent)'
  * Never shared with confidence: a reader who sees two colour scales cannot
  * tell which one means urgent, so confidence is set in words alone.
  */
+/**
+ * Severity, as a short spectrum from red to teal.
+ *
+ * ── Two failed attempts, and what each taught ────────────────────────────────
+ *
+ * Five steps down one magenta ramp meant "high" and "medium" were told apart
+ * only by the word beside them — one hue carries about three steps at chip
+ * size, not five. Widening the ramp put critical (#f5d0fe) and medium (#f0abfc)
+ * a shade apart, which was the same failure with different numbers.
+ *
+ * So the ramp spans two hues instead of living inside one: rose at the top
+ * where urgency belongs, through pink and magenta, to teal at the bottom where
+ * the duotone already means "this is fine". Slate for informational, which is a
+ * note rather than a lesser problem. Five steps nobody has to squint at, and
+ * still no cyan, blue, green, violet or amber anywhere.
+ *
+ * Every value is light: on a near-black surface, rank cannot be carried by
+ * darkness, because a dark foreground is simply unreadable. Prominence comes
+ * from the fill behind the text — see `SEVERITY_CHIP`.
+ */
 export const SEVERITY_COLOUR: Record<Severity, string> = {
-  critical: '#f5d0fe',
-  high: '#e879f9',
-  medium: '#c026d3',
-  low: 'var(--color-success)',
+  critical: '#fb7185',
+  high: '#f472b6',
+  medium: '#e879f9',
+  low: '#5eead4',
   info: 'var(--color-concept)',
+}
+
+/**
+ * The chip a severity is set in.
+ *
+ * ── Darkness cannot carry rank on a dark interface ───────────────────────────
+ *
+ * The ramp ran light to dark, which is right on paper and backwards here: the
+ * gravest severity came out brightest and the middle of the scale — #c026d3 as
+ * text on a near-black row — was the hardest thing on the page to read. Rank
+ * has to be carried by weight rather than by darkness, because every
+ * foreground on a dark surface has to be light to be legible at all.
+ *
+ * So all five foregrounds are light, and prominence comes from the fill behind
+ * them: critical is solid and reverses out, high and medium are washes of
+ * decreasing strength, low and informational sit on a neutral. The ladder is
+ * visible at a glance and every chip is readable.
+ */
+export const SEVERITY_CHIP: Record<Severity, { bg: string; fg: string; ring?: string }> = {
+  critical: { bg: '#fb7185', fg: '#3b0713' },
+  high: { bg: 'color-mix(in srgb, #f472b6 26%, transparent)', fg: '#fbcfe8',
+    ring: 'color-mix(in srgb, #f472b6 50%, transparent)' },
+  medium: { bg: 'color-mix(in srgb, #e879f9 15%, transparent)', fg: '#f0abfc' },
+  low: { bg: 'color-mix(in srgb, #5eead4 15%, transparent)', fg: '#5eead4' },
+  info: { bg: 'rgba(255,255,255,0.07)', fg: 'rgba(255,255,255,0.58)' },
 }
 
 export const SEVERITY_LABEL: Record<Severity, string> = {
@@ -443,10 +488,22 @@ export const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 
  * deliberately colourless: "workable" is neither good news nor a problem, and
  * giving it a colour would put a third claim on a scale with two things to say.
  */
-export function scoreBand(score: number | null): { word: string; colour: string } {
-  if (score === null) return { word: 'Insufficient evidence', colour: 'var(--color-text-tertiary)' }
-  if (score >= 80) return { word: 'Healthy', colour: 'var(--color-success)' }
-  if (score >= 60) return { word: 'Workable', colour: 'var(--color-text-secondary)' }
-  if (score >= 40) return { word: 'Needs work', colour: SEVERITY_COLOUR.medium }
-  return { word: 'Poor', colour: SEVERITY_COLOUR.high }
+export function scoreBand(score: number | null): {
+  word: string
+  colour: string
+  /** A `FlowRing` palette name, so the score ring is the same component the
+   *  rest of the app draws rather than a second dial doing the same job. */
+  ring: 'teal' | 'magenta' | 'lavender' | 'rose'
+} {
+  if (score === null) {
+    return { word: 'Insufficient evidence', colour: 'var(--color-text-tertiary)', ring: 'lavender' }
+  }
+  if (score >= 80) return { word: 'Healthy', colour: 'var(--color-success)', ring: 'teal' }
+  if (score >= 60) {
+    return { word: 'Workable', colour: 'var(--color-text-secondary)', ring: 'teal' }
+  }
+  if (score >= 40) {
+    return { word: 'Needs work', colour: SEVERITY_COLOUR.medium, ring: 'magenta' }
+  }
+  return { word: 'Poor', colour: SEVERITY_COLOUR.high, ring: 'rose' }
 }

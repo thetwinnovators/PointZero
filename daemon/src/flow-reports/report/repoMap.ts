@@ -27,7 +27,7 @@
 
 import type { Finding, Severity } from '../types.js'
 import {
-  ACCENT_ON_LIGHT, INK, INK_SECONDARY, INK_TERTIARY, WASH, BORDER_LIGHT,
+  TEAL_ON_LIGHT, INK, INK_SECONDARY, INK_TERTIARY, WASH, BORDER_LIGHT,
   SEVERITY_COLOUR, BODY_STACK,
 } from '../brand.js'
 
@@ -189,7 +189,7 @@ export function renderFlowDiagram(map: RepoMap, widthMm = 255): string {
   // interface lane while keeping six folders with none. A diagram whose purpose
   // is "where are the problems" must not hide a box because its folder is
   // small, and must not hide anything silently.
-  const PER_LANE = 7
+  const PER_LANE = 6
   const lanes = LANE_ORDER
     .map((lane) => {
       const all = map.areas
@@ -219,9 +219,9 @@ export function renderFlowDiagram(map: RepoMap, widthMm = 255): string {
   const W = widthMm
   const COL = W / lanes.length
   const BOX_W = COL - 5
-  const BOX_H = 13
-  const GAP = 3.5
-  const TOP = 12
+  const BOX_H = 11.5
+  const GAP = 2.8
+  const TOP = 11
   const rowsMax = Math.max(...lanes.map((l) => l.areas.length + (l.hidden.length > 0 ? 1 : 0)))
   const height = TOP + rowsMax * (BOX_H + GAP) + 2
 
@@ -238,7 +238,7 @@ export function renderFlowDiagram(map: RepoMap, widthMm = 255): string {
   lanes.forEach((l, li) => {
     const x = li * COL + 2.5
     parts.push(`<text x="${x.toFixed(2)}" y="5" font-size="3" font-weight="600"`
-      + ` fill="${ACCENT_ON_LIGHT}" letter-spacing="0.5">`
+      + ` fill="${TEAL_ON_LIGHT}" letter-spacing="0.5">`
       + `${esc(LANE_LABEL[l.lane].toUpperCase())}</text>`)
     parts.push(`<line x1="${x.toFixed(2)}" y1="7.4" x2="${(x + BOX_W).toFixed(2)}" y2="7.4"`
       + ` stroke="${BORDER_LIGHT}" stroke-width="0.4"/>`)

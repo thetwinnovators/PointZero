@@ -29,6 +29,9 @@
 // Collapsing them lets a reader mistake "we are sure this is minor" for "this
 // might be serious", which is the one confusion this report exists to prevent.
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
 import type { Severity } from './types.js'
 
 /** The mark. Violet, from `public/favicon.svg`. */
@@ -114,17 +117,33 @@ const SLATE = { dark: '#94a3b8', light: '#475569' }
  * its background: light on the dark cover, dark on the printed page.
  */
 export const SEVERITY_COLOUR: Record<Severity, { dark: string; light: string }> = {
-  critical: { dark: '#f5d0fe', light: MAGENTA[800] },
-  high: { dark: MAGENTA[400], light: MAGENTA[700] },
-  medium: { dark: MAGENTA[600], light: MAGENTA[500] },
-  low: { dark: TEAL[400], light: TEAL[600] },
+  critical: { dark: '#fb7185', light: '#be123c' }, // rose
+  high: { dark: '#f472b6', light: '#be185d' }, // pink
+  medium: { dark: MAGENTA[400], light: MAGENTA[700] }, // magenta
+  low: { dark: TEAL[300], light: TEAL[600] }, // teal
   info: SLATE,
 }
 
-/** `--color-success`, and its on-paper sibling. The only thing teal is used
- *  for: a score in the top band, and a section with nothing wrong in it. */
+/** `--color-success`, and its on-paper sibling. */
 export const SUCCESS = { dark: TEAL[400], light: TEAL[600] }
 export const SUCCESS_SOFT = { dark: TEAL[300], light: TEAL[700] }
+
+/**
+ * The accent that touches type on the printed page.
+ *
+ * ── Why teal rather than the brand magenta ───────────────────────────────────
+ *
+ * Magenta is FlowAgent's interface accent and it stays on the cover, but in the
+ * body of a report it collided with severity: a page where the field labels,
+ * the section rules and half the severities were all magenta had no way to tell
+ * a heading from a warning. Teal carries the structure — kicker numbers, metric
+ * figures, the bar beside a quote — and magenta is left to mean something.
+ *
+ * It is also what the other reports this daemon produces do, with sage in place
+ * of teal: one accent on type, everything else in ink.
+ */
+export const TEAL_ON_LIGHT = TEAL[600]
+export const TEAL_ON_DARK = TEAL[400]
 
 /**
  * The accent for a section.
@@ -142,39 +161,63 @@ export const accentFor = (_category?: string): { dark: string; light: string } =
   ({ dark: ACCENT, light: ACCENT_ON_LIGHT })
 
 /**
- * The type stacks.
+ * The type, which is the repository's own embedded faces.
  *
- * ── Why not the application's own faces ──────────────────────────────────────
+ * ── Not the application's, and not the system's ──────────────────────────────
  *
- * `src/index.css` asks for Plus Jakarta Sans and Manrope, which the browser
- * fetches from Google Fonts. A PDF renderer cannot: it loads the page with no
- * network, so a face has to be on disk and embedded, and neither of those is.
- * Every export carried a warning saying it had been set in something else.
+ * `src/index.css` asks for Plus Jakarta Sans and Manrope from Google Fonts. A
+ * PDF renderer cannot fetch them: it loads the page with no network, so a face
+ * has to be on disk. For a while this fell back to Aptos and Helvetica, which
+ * renders but makes a FlowAgent report look like a word processor document.
  *
- * Aptos ships with current Windows and Office; Helvetica is one of the fourteen
- * faces every PDF reader is required to have, and Chromium resolves it to Arial
- * or Liberation Sans where it is not installed. Between them there is no
- * machine that falls through to a serif, which is the failure worth avoiding —
- * a report set in Times looks like it came from somewhere else entirely.
- *
- * One stack for headings and body, differentiated by weight and size rather
- * than by family. A display face the reader does not have is worse than no
- * display face.
+ * League Spartan and Inter are bundled — they are what every other report this
+ * daemon produces is set in, and matching them is the point: a reader who has
+ * both open should not be able to tell they came from different generators.
  */
-export const HEADING_STACK = `Aptos, Helvetica, Arial, 'Liberation Sans', sans-serif`
-export const BODY_STACK = `Aptos, Helvetica, Arial, 'Liberation Sans', sans-serif`
-export const MONO_STACK = `'Aptos Mono', Consolas, 'Courier New', monospace`
+export const HEADING_STACK = `'League Spartan', 'Manrope', system-ui, sans-serif`
+export const BODY_STACK = `'Inter', system-ui, sans-serif`
+export const MONO_STACK = `Consolas, 'Courier New', monospace`
+
+const FACES: Array<{ family: string; weight: number; file: string; fmt: string }> = [
+  { family: 'Inter', weight: 400, file: 'Inter-400.woff2', fmt: 'woff2' },
+  { family: 'Inter', weight: 600, file: 'Inter-600.woff2', fmt: 'woff2' },
+  { family: 'Inter', weight: 700, file: 'Inter-700.woff2', fmt: 'woff2' },
+  { family: 'League Spartan', weight: 700, file: 'LeagueSpartan-Bold.ttf', fmt: 'truetype' },
+]
+
+const FONT_DIR = join(
+  dirname(fileURLToPath(import.meta.url)), '..', 'integrations', 'poschi', 'reports', 'fonts')
+
+let cached: { css: string; missing: string[] } | null = null
 
 /**
- * The `@font-face` rules to inline. There are none.
+ * The faces as inline `@font-face` rules, base64 in the document.
  *
- * Kept as a function rather than deleted so the exporter still has one place to
- * ask, and so `missing` stays part of the contract: if a brand face is ever
- * bundled, this is where it goes, and the caller already knows how to report
- * one that is absent.
+ * Inline because the renderer must not make a network request: a report that
+ * claims nothing left the machine cannot fetch a font while saying so.
+ *
+ * `missing` names any face that was not on disk, so a caller can record it as a
+ * limitation. A report set in the wrong typeface still says everything true and
+ * still looks like it came from somewhere else; that is worth stating and not
+ * worth failing an export over.
  */
 export function flowAgentFontFace(): { css: string; missing: string[] } {
-  return { css: '', missing: [] }
+  if (cached) return cached
+  const parts: string[] = []
+  const missing: string[] = []
+  for (const f of FACES) {
+    try {
+      const b64 = readFileSync(join(FONT_DIR, f.file)).toString('base64')
+      const mime = f.fmt === 'woff2' ? 'font/woff2' : 'font/ttf'
+      parts.push(`@font-face{font-family:'${f.family}';font-weight:${f.weight};`
+        + `font-style:normal;font-display:block;`
+        + `src:url(data:${mime};base64,${b64}) format('${f.fmt}');}`)
+    } catch {
+      missing.push(`${f.family} ${f.weight}`)
+    }
+  }
+  cached = { css: parts.join(''), missing }
+  return cached
 }
 
 /** The bolt, at a given height, in the brand violet with its cyan highlight

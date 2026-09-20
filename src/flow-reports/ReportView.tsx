@@ -26,10 +26,11 @@ import {
   AlertCircle, Check, ChevronDown, ChevronRight, Copy, FileWarning, Terminal,
 } from 'lucide-react'
 import {
-  CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
+  CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
   STATUS_LABEL, scoreBand,
   type Finding, type FlowReportRun, type ReportSection, type Severity,
 } from './api.js'
+import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 
 export default function ReportView({ run }: { run: FlowReportRun }) {
   const [open, setOpen] = useState<string | null>(
@@ -69,15 +70,32 @@ function Summary({ run }: { run: FlowReportRun }) {
   return (
     <div className="rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)] p-5">
       <div className="flex flex-wrap items-start gap-6">
-        <div className="shrink-0">
-          <div className="text-[11px] uppercase tracking-wider text-white/35">Overall health</div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-[34px] font-semibold leading-none" style={{ color: band.colour }}>
+        {/* The app's own ring, not a second one drawn here. Money Flow and
+            Venture Flow both show a score this way, and a third dial that did
+            the same job differently would be the odd one out rather than a
+            distinct idea. A null score draws an empty track and says so — the
+            ring is never shown at zero for "we could not tell". */}
+        <div className="relative shrink-0" style={{ width: 140, height: 140 }}>
+          <FlowRing
+            value={s.overallScore ?? 0}
+            size="lg"
+            variant="full"
+            color={band.ring}
+            ariaLabel={s.overallScore === null
+              ? 'Overall health: insufficient evidence'
+              : `Overall health ${s.overallScore} of 100`}
+          />
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-[11px] uppercase tracking-wider text-white/35">
+              Overall health
+            </span>
+            <span className="mt-1 text-4xl font-semibold leading-none text-white">
               {s.overallScore ?? '—'}
             </span>
-            {s.overallScore !== null && <span className="text-[13px] text-white/30">/ 100</span>}
+            <span className="mt-1.5 text-[12px] font-medium" style={{ color: band.colour }}>
+              {band.word}
+            </span>
           </div>
-          <div className="mt-1 text-[12px]" style={{ color: band.colour }}>{band.word}</div>
         </div>
 
         <div className="min-w-[240px] flex-1">
@@ -178,11 +196,15 @@ function SectionBlock({ section, expanded, onToggle }: {
           {SEVERITY_ORDER.map((sev) => {
             const n = section.findings.filter((f) => f.severity === sev).length
             if (n === 0) return null
+            const chip = SEVERITY_CHIP[sev]
             return (
               <span key={sev}
-                className="rounded px-1.5 py-0.5 text-[10.5px] font-medium"
-                style={{ background: `color-mix(in srgb, ${SEVERITY_COLOUR[sev]} 16%, transparent)`,
-                  color: SEVERITY_COLOUR[sev] }}>
+                className="rounded px-2 py-0.5 text-[11px] font-medium"
+                style={{
+                  background: chip.bg,
+                  color: chip.fg,
+                  ...(chip.ring ? { boxShadow: `inset 0 0 0 1px ${chip.ring}` } : {}),
+                }}>
                 {n} {SEVERITY_LABEL[sev].toLowerCase()}
               </span>
             )
@@ -282,11 +304,14 @@ function Part({ label, accent, children }: {
       {/* White and larger than the body, so the six parts are the structure a
           reader navigates by. They were set in the accent at 10px, which made
           them quieter than the prose underneath and put a third use on a colour
-          that already carries severity and section identity. The accent stays
-          as the rule beneath, where it marks the part without competing with
-          the words. */}
-      <h5 className="border-b pb-1.5 text-[12.5px] font-semibold uppercase tracking-[0.1em]
-        text-white/90" style={{ borderColor: `color-mix(in srgb, ${accent} 45%, transparent)` }}>
+          that already carries severity and section identity.
+
+          The rule beneath is a neutral for the same reason: magenta on six
+          headings per finding, on top of magenta severities and a magenta
+          section mark, turned the accent into the page's background noise. A
+          divider is structure, not emphasis. */}
+      <h5 className="border-b border-white/12 pb-1.5 text-[12.5px] font-semibold uppercase
+        tracking-[0.1em] text-white/90">
         {label}
       </h5>
       <div className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-white/70">

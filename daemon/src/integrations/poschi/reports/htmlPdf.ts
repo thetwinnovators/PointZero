@@ -88,6 +88,29 @@ export interface HtmlPdfOptions {
   stamp: Date
   title: string
   subject?: string
+  /**
+   * A running header and footer, for documents that FLOW rather than being
+   * authored one sheet per page.
+   *
+   * ── Why this is opt-in ───────────────────────────────────────────────────
+   *
+   * The sheet-based reports draw their own header and footer inside each
+   * sheet, so they must not have a second one imposed on top. They also must
+   * not have Chromium's DEFAULT templates, which stamp a clock — the note at
+   * the top of this file is about exactly that, and it stays true: what is
+   * refused is the default, not the feature.
+   *
+   * Supply both templates or neither. Chromium reserves `margin` for them, so
+   * a caller that turns these on has to state the margins it wants; the CSS
+   * `@page` margin no longer applies once this is set.
+   */
+  running?: {
+    /** HTML. Chromium's `.pageNumber` and `.totalPages` classes work inside. */
+    header: string
+    footer: string
+    /** CSS lengths, e.g. '22mm'. The header and footer are drawn INSIDE these. */
+    margin: { top: string; right: string; bottom: string; left: string }
+  }
 }
 
 /**
@@ -336,8 +359,17 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
       height: '210mm',
       printBackground: true,
       preferCSSPageSize: true,
-      displayHeaderFooter: false,
-      margin: { top: '0', right: '0', bottom: '0', left: '0' },
+      ...(o.running
+        ? {
+          displayHeaderFooter: true,
+          headerTemplate: o.running.header,
+          footerTemplate: o.running.footer,
+          margin: o.running.margin,
+        }
+        : {
+          displayHeaderFooter: false,
+          margin: { top: '0', right: '0', bottom: '0', left: '0' },
+        }),
     })
 
     // Restamp so the bytes do not change between two renders of one version.

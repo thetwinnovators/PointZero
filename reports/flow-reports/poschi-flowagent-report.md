@@ -88,6 +88,7 @@
 ### What could not be verified
 
 - Product intel: Product intent is inferred from structure and documentation. Anything about users, demand or value is a question for discovery, not something a repository can answer.
+- Marketplace health: Assessed as a marketplace because 10 primitives were found: A provider can describe themselves (supply), A provider can list what they offer (supply), A provider can publish when they are free (supply), A customer can find a provider (demand), A provider can bring their own customers (matching), The pairing is recorded (matching), A booking can be confirmed (transaction), The outcome is recorded, including a no-show (transaction), A customer can book the same provider again (repeat), There is a reason to return between bookings (repeat). If that reading is wrong, everything in this section is.
 - Competitive gaps: This section compares the repository against capabilities that products of its kind commonly have. It is not a comparison against any named product.
 - Competitive gaps: No external research was performed. Nothing left this machine, and no claim here is about a competitor.
 - Compliance: This assessment is a product and engineering triage, not legal advice or a compliance certification.
@@ -1442,7 +1443,7 @@ The primitives above are the ceiling; usage data is the only thing that says how
 
 ### Limitations
 
-*None recorded.*
+- Assessed as a marketplace because 10 primitives were found: A provider can describe themselves (supply), A provider can list what they offer (supply), A provider can publish when they are free (supply), A customer can find a provider (demand), A provider can bring their own customers (matching), The pairing is recorded (matching), A booking can be confirmed (transaction), The outcome is recorded, including a no-show (transaction), A customer can book the same provider again (repeat), There is a reason to return between bookings (repeat). If that reading is wrong, everything in this section is.
 
 ## Role journeys
 
@@ -2317,4 +2318,4 @@ change should be made from this finding alone.
 | Low | High | Security QA | A service-role key is compared with ordinary string equality |
 | Informational | Medium | Security QA | Tables with row-level security enabled and no policy in the migration set |
 
-*Report content hash (sha256, first 16): 719db93a42322c2d*
+*Report content hash (sha256, first 16): bc99be83b10508ef*

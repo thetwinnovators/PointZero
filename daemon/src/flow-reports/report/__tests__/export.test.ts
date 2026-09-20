@@ -317,6 +317,11 @@ describe('the pdf', () => {
     const { html } = buildReportHtml(markdown, metaFor())
     const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'))
 
+    // Severity spans rose → pink → magenta → teal, because five steps inside
+    // one hue could not be told apart at chip size. What stays banished is the
+    // rest of the rainbow: the seven node-type accents that gave every section
+    // its own colour, and the amber and indigo that made severity a four-hue
+    // scale of its own.
     const BANISHED = [
       '#06b6d4', '#0e7490', // tool cyan
       '#3b82f6', '#1d4ed8', // company blue
@@ -324,8 +329,6 @@ describe('the pdf', () => {
       '#8b5cf6', '#6d28d9', // social violet
       '#6366f1', '#4338ca', // article indigo
       '#a855f7', '#7e22ce', // memory purple
-      '#ec4899', '#be185d', // video pink
-      '#f43f5e', '#be123c', // rose
       '#f87171', '#dc2626', // red
       '#fbbf24', '#b45309', // amber
       '#a5b4fc', '#4f46e5', // indigo

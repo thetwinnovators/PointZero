@@ -52,7 +52,7 @@ import { markdownToHtml } from '../../integrations/poschi/security/securityPdf.j
 import { htmlToPdf } from '../../integrations/poschi/reports/htmlPdf.js'
 import {
   flowAgentFontFace, boltMark,
-  ACCENT, ACCENT_ON_LIGHT, BOLT_VIOLET, CANVAS,
+  ACCENT, ACCENT_ON_LIGHT, TEAL_ON_LIGHT, BOLT_VIOLET, CANVAS,
   TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY,
   INK, INK_SECONDARY, INK_TERTIARY,
   BORDER_DARK, BORDER_LIGHT, WASH,
@@ -228,7 +228,7 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
 
   const contentsRows = meta.sections.map((s, i) => `<tr>
     <td class="n">${String(i + 1).padStart(2, '0')}</td>
-    <td class="ic">${icon(s.category, 4.2, ACCENT_ON_LIGHT)}</td>
+    <td class="ic">${icon(s.category, 4.2, TEAL_ON_LIGHT)}</td>
     <td class="t">${esc(CATEGORY_LABEL[s.category])}</td>
     <td class="st">${esc(s.status)}</td>
     <td class="sc" style="color:${scoreColour(s.score)}">${
@@ -331,7 +331,7 @@ h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt
 table.toc { border-collapse: collapse; width: 100%; font-size: 10pt; }
 table.toc td { padding: 2.6mm 2mm; border-bottom: 1px solid ${BORDER_LIGHT};
   vertical-align: middle; }
-table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${ACCENT_ON_LIGHT};
+table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${TEAL_ON_LIGHT};
   width: 12mm; font-size: 11pt; }
 table.toc td.ic { width: 8mm; }
 table.toc td.t { font-weight: 600; }
@@ -353,7 +353,7 @@ table.toc thead th.r { text-align: right; }
 .d-icon { width: 16mm; height: 16mm; border: 1px solid ${BORDER_LIGHT};
   display: flex; align-items: center; justify-content: center; flex: none; }
 .d-kicker { font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase;
-  color: ${ACCENT_ON_LIGHT}; font-weight: 600; }
+  color: ${TEAL_ON_LIGHT}; font-weight: 600; }
 h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
   letter-spacing: -.025em; margin: 1.5mm 0 0; border: 0; padding: 0; }
 /* A fixed measure rather than 1fr. Stretched across the full 257mm the
@@ -369,22 +369,22 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
 .d-row .k { font-size: 8.1pt; letter-spacing: .14em; text-transform: uppercase;
   color: ${INK_TERTIARY}; font-weight: 600; }
 .d-row .v { font-weight: 600; }
-.d-reason { background: ${WASH}; border-left: 3pt solid ${ACCENT_ON_LIGHT};
+.d-reason { background: ${WASH}; border-left: 3pt solid ${TEAL_ON_LIGHT};
   padding: 3mm 4mm; margin: 4mm 0 0; color: ${INK_SECONDARY}; }
 
 /* ── Callout figures ─────────────────────────────────────────────────────── */
-.stats { display: flex; gap: 0; margin: 6mm 0; border-top: 2px solid ${INK}; }
-.stat { flex: 1; padding: 4mm 4mm 4mm 0; border-right: 1px solid ${BORDER_LIGHT}; }
-.stat:last-child { border-right: 0; }
+.stats { display: flex; gap: 7mm; margin: 6mm 0; }
+.stat { flex: 1; padding: 0; }
+
 .stat .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 20pt;
-  letter-spacing: -.02em; color: ${ACCENT_ON_LIGHT}; line-height: 1.05; }
+  letter-spacing: -.02em; color: ${TEAL_ON_LIGHT}; line-height: 1.05; }
 .stat .l { font-size: 8.1pt; letter-spacing: .1em; text-transform: uppercase;
   color: ${INK_TERTIARY}; font-weight: 600; margin-top: 1mm; }
 /* A figure, its title and its caption are one object. Without these the
    ranking chart broke to the next page and left "Section health, worst first"
    alone at the foot of the previous one, under half a page of white. The
    headings get this from their element; a div has to be told. */
-.fig { margin: 4mm 0 3mm; break-inside: avoid; break-before: avoid; }
+.fig { margin: 4mm 0 3mm; break-inside: avoid; }
 .fig svg { display: block; max-width: 100%; }
 .fig-empty { background: ${WASH}; padding: 4mm; color: ${INK_SECONDARY}; margin: 4mm 0;
   break-before: avoid; }
@@ -405,7 +405,7 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
 
 h2 { font-family: ${HEADING_STACK}; font-size: 17pt; font-weight: 600;
   letter-spacing: -.02em; margin: 0 0 3mm; padding-bottom: 2.5mm;
-  border-bottom: 2px solid ${ACCENT_ON_LIGHT}; break-after: avoid; }
+  border-bottom: 1px solid ${BORDER_LIGHT}; break-after: avoid; }
 h3 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt; margin: 6mm 0 2mm;
   letter-spacing: -.01em; border-bottom: 1px solid ${BORDER_LIGHT}; padding-bottom: 1.5mm;
   break-after: avoid; }
@@ -414,19 +414,19 @@ h4 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11pt; margin: 6
 /* The six parts of a finding. Set as labels rather than headings so the
    finding reads as one block with six named fields, which is what it is. */
 h5 { font-size: 8.1pt; letter-spacing: .16em; text-transform: uppercase; font-weight: 600;
-  color: ${ACCENT_ON_LIGHT}; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm;
+  color: ${INK}; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm;
   border-bottom: 1px solid ${BORDER_LIGHT}; break-after: avoid; }
 p { margin: 0 0 2.6mm; }
 strong { font-weight: 600; }
 em { font-style: normal; color: ${INK_SECONDARY}; }
 
 blockquote { margin: 0 0 3.5mm; padding: 2.6mm 4mm; background: ${WASH};
-  border-left: 2.5pt solid ${ACCENT_ON_LIGHT}; color: ${INK_SECONDARY};
+  border-left: 2.5pt solid ${TEAL_ON_LIGHT}; color: ${INK_SECONDARY};
   break-inside: avoid; font-size: 9.4pt; }
 blockquote p:last-child { margin-bottom: 0; }
 
 code { font-family: ${MONO_STACK}; font-size: 8.8pt; background: ${WASH};
-  padding: .3mm 1.2mm; color: ${INK}; word-break: break-all; }
+  padding: .3mm 1.2mm; color: ${INK_SECONDARY}; word-break: break-all; }
 hr { border: 0; border-top: 1px solid ${BORDER_LIGHT}; margin: 7mm 0; }
 ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
 li { margin-bottom: 1.4mm; }
@@ -444,7 +444,7 @@ tr:nth-child(even) td { background: ${WASH}; }
    full-width black panel on every third page is what stops that happening. */
 pre.prompt { background: ${WASH}; color: ${INK}; padding: 4mm 5mm;
   font-family: ${MONO_STACK}; font-size: 8.4pt; line-height: 1.5;
-  white-space: pre-wrap; margin: 0 0 4mm; border-left: 3pt solid ${ACCENT_ON_LIGHT};
+  white-space: pre-wrap; margin: 0 0 4mm; border-left: 3pt solid ${TEAL_ON_LIGHT};
   border-top: 1px solid ${BORDER_LIGHT}; border-right: 1px solid ${BORDER_LIGHT};
   border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
 
@@ -461,7 +461,7 @@ h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 
    about security findings look like a colour chart — and with that many colours
    in play none of them meant anything. Sections are told apart by their number,
    their icon and their name; the colour is free to mean something instead. */
-.sec h5, .sec h3 { color: ${ACCENT_ON_LIGHT}; }
+.sec h5, .sec h3 { color: ${INK}; }
 </style></head><body>
 
 <div class="cover">
@@ -577,17 +577,59 @@ ${appendix ? `<div class="divider" style="height:auto;break-after:auto;padding-b
  * bytes, which is what makes recording a hash against the artifact mean
  * anything.
  */
+/**
+ * The running header and footer, in the vocabulary the other reports use.
+ *
+ * ── Drawn by Chromium, not by the document ───────────────────────────────────
+ *
+ * The sheet-based reports put a header inside every sheet, which works because
+ * a sheet is a page. This document flows, so there is no element that maps to
+ * a page and nothing to attach a header to — `page.pdf`'s own running templates
+ * are the only mechanism that repeats on a page boundary.
+ *
+ * They render in an isolated context with no access to the document's styles,
+ * so every rule here is inline and the type is a system stack: the embedded
+ * faces are not available to them, and asking for League Spartan would silently
+ * give whatever the machine had.
+ */
+function runningChrome(meta: PdfMeta): { header: string; footer: string } {
+  const bar = 'font-family:-apple-system,Segoe UI,Roboto,sans-serif;width:100%;'
+    + 'padding:0 20mm;box-sizing:border-box;display:flex;justify-content:space-between;'
+  const caps = `font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#8b90a0;`
+
+  return {
+    header: `<div style="${bar}align-items:flex-end;height:11mm;">
+      <span style="${caps}">${esc(meta.repositoryDisplayName)} / FlowAgent repository report</span>
+      <span style="${caps}">Internal · derived from source · nothing executed</span>
+    </div>`,
+    footer: `<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#8b90a0;">
+      <span>Prepared by FlowAgent · ${esc(meta.generatedAt)}</span>
+      <span>internal · derived from source · page <span class="pageNumber"></span>
+        of <span class="totalPages"></span></span>
+    </div>`,
+  }
+}
+
 export async function renderReportPdf(
   markdown: string,
   meta: PdfMeta,
   o: { stamp: Date },
 ): Promise<RenderedPdf> {
   const { html, missingFonts } = buildReportHtml(markdown, meta)
+  const chrome = runningChrome(meta)
 
   const bytes = await htmlToPdf(html, {
     stamp: o.stamp,
     title: `${meta.projectName} — FlowAgent Report`,
     subject: 'Repository analysis — internal',
+    running: {
+      ...chrome,
+      // Chromium draws the templates INSIDE these margins, so the top and
+      // bottom have to hold the chrome and the space beneath it. Once this is
+      // set the CSS `@page` margin no longer applies, which is why the numbers
+      // live here rather than in the stylesheet.
+      margin: { top: '18mm', right: '20mm', bottom: '15mm', left: '20mm' },
+    },
   })
 
   return { bytes, sha256: createHash('sha256').update(bytes).digest('hex'), missingFonts }
