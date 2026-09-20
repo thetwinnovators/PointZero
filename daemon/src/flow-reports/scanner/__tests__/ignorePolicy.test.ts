@@ -37,6 +37,52 @@ describe('the defaults', () => {
     expect(p.directory('lib', 'app/lib').skip).toBe(false)
   })
 
+  // ── A repository checked out inside itself ────────────────────────────────
+  //
+  // Agent tooling puts branch checkouts under `.claude/worktrees/<name>/`, so
+  // the whole project appears again, once per branch, below its own root.
+  // Reading them means every analyser sees the same file two or three times.
+  //
+  // Usually .gitignore already covers it and this changes nothing. It is here
+  // for the repository that commits `.claude/` — a reasonable thing to do, and
+  // how a team shares skills and settings — where nothing else would.
+  describe('a working copy checked out inside the repository', () => {
+    it('skips it, and says what it is', () => {
+      const v = policy().directory('worktrees', '.claude/worktrees')
+      expect(v.skip).toBe(true)
+      expect(v.reason).toMatch(/working copies of this repository/)
+    })
+
+    it('skips it wherever the dot-directory sits', () => {
+      expect(policy().directory('worktrees', '.git/worktrees').skip).toBe(true)
+      expect(policy().directory('worktrees', 'packages/app/.claude/worktrees').skip).toBe(true)
+    })
+
+    it('stays skipped when generated output is asked for', () => {
+      // Not generated output — it is the project's own source, which is
+      // precisely why reading it a second time is wrong.
+      expect(policy({ excludeGenerated: false }).directory('worktrees', '.claude/worktrees').skip)
+        .toBe(true)
+    })
+
+    // Anchored to a dot-directory, because a top-level folder of that name
+    // might be anything and guessing would exclude source.
+    it('keeps a plain directory that happens to be called worktrees', () => {
+      expect(policy().directory('worktrees', 'worktrees').skip).toBe(false)
+      expect(policy().directory('worktrees', 'docs/worktrees').skip).toBe(false)
+    })
+
+    it('keeps the rest of the dot-directory it lives in', () => {
+      // `.claude/skills` is configuration somebody wrote on purpose; only the
+      // checkouts are duplicates.
+      expect(policy().directory('skills', '.claude/skills').skip).toBe(false)
+    })
+
+    it('names the rule where the report prints the exclusions', () => {
+      expect(policy().describe().defaults.join(' ')).toMatch(/worktrees/)
+    })
+  })
+
   it('skips binaries and media by extension, not by sniffing bytes', () => {
     const p = policy()
     for (const f of ['logo.png', 'clip.mp4', 'font.woff2', 'archive.zip', 'app.exe']) {

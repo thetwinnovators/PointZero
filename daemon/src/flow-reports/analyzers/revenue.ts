@@ -119,13 +119,12 @@ const METERED: MeteredService[] = [
  * as evidence that usage is already priced.
  *
  * The prose version of this was worse than useless, because a false positive
- * here SUPPRESSES the finding. Across two repositories it matched "a mobile
- * visitor on a metered connection" in a media-query hook, an affiliate's
- * "Monthly Quota" of signups, "$0.05 per message overage" inside a pricing memo
- * that was proposing the idea rather than implementing it, and a prompt string
- * reading "Usage-based Pricing" in a UI demo. On that evidence a product that
- * sends text messages and email with no allowance anywhere was recorded as
- * already metering them.
+ * here SUPPRESSES the finding. In one repository it matched "a mobile visitor
+ * on a metered connection" in a media-query hook, an affiliate's "Monthly
+ * Quota" of signups, and "$0.05 per message overage" inside a pricing memo that
+ * was proposing the idea rather than implementing it. On that evidence a
+ * product that sends text messages and email with no allowance anywhere was
+ * recorded as already metering them.
  *
  * Requiring the identifier form fixes all four: a field is `monthly_quota`, a
  * label is "Monthly Quota", and prose is neither.

@@ -68,6 +68,58 @@ describe('what it reads', () => {
   })
 })
 
+// ── A repository checked out inside itself ──────────────────────────────────
+//
+// Agent tooling puts branch checkouts under `.claude/worktrees/<name>/`, so the
+// whole project appears again below its own root, once per branch. Read, they
+// make every analyser see the same file two or three times: counts inflate, a
+// finding can point at a stale branch's copy instead of the working tree, and
+// the duplicates spend the file and byte budget, so a large project can be
+// reported as truncated because of itself.
+describe('a working copy checked out inside the repository', () => {
+  it('reads the working tree and not the checkouts of it', async () => {
+    file('src/x.ts', 'export const real = 1')
+    file('.claude/worktrees/lucid-euler/src/x.ts', 'export const stale = 1')
+    file('.claude/worktrees/brave-hopper/src/x.ts', 'export const staler = 1')
+
+    const r = await scanRepository(boundaryFor(repo))
+    expect(r.files.map((f) => f.path)).toEqual(['src/x.ts'])
+    expect(r.files[0]!.text).toBe('export const real = 1')
+  })
+
+  it('accounts for the exclusion instead of dropping it silently', async () => {
+    file('src/x.ts', 'x')
+    file('.claude/worktrees/lucid-euler/src/x.ts', 'y')
+
+    const r = await scanRepository(boundaryFor(repo))
+    const entry = r.skipped.find((s) => s.path === '.claude/worktrees')
+    expect(entry, 'the exclusion must appear in the report').toBeTruthy()
+    expect(entry!.reason).toMatch(/working copies of this repository/)
+  })
+
+  it('records the directory once, not every file beneath it', async () => {
+    file('src/x.ts', 'x')
+    for (let i = 0; i < 12; i += 1) {
+      file(`.claude/worktrees/lucid-euler/src/f${i}.ts`, 'y')
+    }
+    const r = await scanRepository(boundaryFor(repo))
+    expect(r.skipped.filter((s) => s.path.startsWith('.claude/worktrees'))).toHaveLength(1)
+  })
+
+  it('keeps the rest of the dot-directory, which somebody wrote on purpose', async () => {
+    file('.claude/skills/review/SKILL.md', '# a skill')
+    file('.claude/worktrees/lucid-euler/src/x.ts', 'y')
+    const r = await scanRepository(boundaryFor(repo))
+    expect(r.files.map((f) => f.path)).toEqual(['.claude/skills/review/SKILL.md'])
+  })
+
+  it('leaves an ordinary directory of that name alone', async () => {
+    file('worktrees/notes.md', '# not a checkout')
+    const r = await scanRepository(boundaryFor(repo))
+    expect(r.files.map((f) => f.path)).toEqual(['worktrees/notes.md'])
+  })
+})
+
 describe('what it refuses, and how it accounts for it', () => {
   it('skips default directories without descending into them', async () => {
     file('src/a.ts', 'keep')

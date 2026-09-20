@@ -73,7 +73,9 @@ describe('whether usage is already priced', () => {
   })
 
   // A false positive here SUPPRESSES the finding, which is how a product that
-  // meters nothing came back as already metering.
+  // meters nothing came back as already metering. The first three and the last
+  // are text measured doing exactly that; the prompt string is a guard against
+  // the same shape rather than a sighting.
   it.each([
     ['a network condition', 'src/useMediaQuery.ts', '// a visitor on a metered connection pays for it'],
     ['a label', 'src/copy.ts', "label: 'Affiliate Under Monthly Quota'"],
