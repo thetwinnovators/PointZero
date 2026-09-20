@@ -1,0 +1,318 @@
+// Running an analysis, and telling the truth while it runs.
+//
+// The brief for this feature says progress must be derived from actual
+// completed work, never faked. That is the property most of these tests are
+// about, along with the two failure modes that matter more than any feature:
+//
+//   - One section failing must not lose the nine that succeeded.
+//   - A cancelled or partial run must never be presentable as a complete one.
+//
+// A progress bar that reaches 100% while a section is still running is a lie
+// the user acts on, so the arithmetic is pinned rather than eyeballed.
+
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import Database from 'better-sqlite3'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FlowReportStore } from '../store.js'
+import { AnalysisJobManager, type SectionAnalyzer, type AnalysisContext } from '../jobManager.js'
+import { DEFAULT_SETTINGS, type ReportCategory, type ReportSectionResult } from '../types.js'
+
+let dir: string
+let repo: string
+let store: FlowReportStore
+let manager: AnalysisJobManager
+
+/** A section that succeeds, optionally after a delay so cancellation has
+ *  somewhere to land. */
+const ok = (category: ReportCategory, delayMs = 0): SectionAnalyzer => ({
+  category,
+  async run(): Promise<ReportSectionResult> {
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs))
+    return {
+      category, status: 'completed', score: 70,
+      summary: `${category} ok`, findings: [], limitations: [],
+    }
+  },
+})
+
+const throws = (category: ReportCategory, message = 'boom'): SectionAnalyzer => ({
+  category,
+  async run(): Promise<ReportSectionResult> { throw new Error(message) },
+})
+
+const notApplicable = (category: ReportCategory): SectionAnalyzer => ({
+  category,
+  async run(): Promise<ReportSectionResult> {
+    return {
+      category, status: 'not_applicable', score: null,
+      summary: '', findings: [], limitations: [],
+      reason: 'No marketplace concepts were found.',
+    }
+  },
+})
+
+const makeProject = () => store.createProject({
+  name: 'P', repositoryDisplayName: 'repo', repositoryPath: repo, settings: DEFAULT_SETTINGS,
+})
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'flow-reports-job-'))
+  repo = join(dir, 'repo')
+  mkdirSync(join(repo, 'src'), { recursive: true })
+  writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
+  writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
+  store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+  manager = new AnalysisJobManager(store)
+})
+
+afterEach(() => {
+  store.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('a successful run', () => {
+  it('completes, and records the sections it ran', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('security_qa'), ok('seo')])
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.status).toBe('completed')
+    expect(got.sections.map((s) => s.category).sort()).toEqual(['security_qa', 'seo'])
+    expect(got.progress).toBe(1)
+  })
+
+  it('records a start and a completion time, and a duration', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo')])
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.startedAt).toBeTruthy()
+    expect(got.completedAt).toBeTruthy()
+    expect(got.durationMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('moves through the stages rather than jumping to completed', async () => {
+    const p = makeProject()
+    const seen: string[] = []
+    manager.subscribe((e) => { if (e.status) seen.push(e.status) })
+    const run = await manager.start(p.id, [ok('seo')])
+    await manager.wait(run.id)
+    expect(seen).toContain('scanning')
+    expect(seen).toContain('analyzing')
+    expect(seen[seen.length - 1]).toBe('completed')
+  })
+})
+
+describe('progress is derived, not invented', () => {
+  it('rises monotonically and ends at exactly 1', async () => {
+    const p = makeProject()
+    const values: number[] = []
+    manager.subscribe((e) => { if (typeof e.progress === 'number') values.push(e.progress) })
+    const run = await manager.start(p.id, [ok('seo'), ok('security_qa'), ok('compliance')])
+    await manager.wait(run.id)
+    expect(values.length).toBeGreaterThan(1)
+    for (let i = 1; i < values.length; i++) {
+      expect(values[i]!).toBeGreaterThanOrEqual(values[i - 1]!)
+    }
+    expect(values[values.length - 1]).toBe(1)
+  })
+
+  // The specific lie this guards against: a bar that reads 100% while work
+  // remains, which makes a user close the window on a half-finished run.
+  it('never reports 1 before the last section has finished', async () => {
+    const p = makeProject()
+    let sectionsDone = 0
+    const counting = (c: ReportCategory): SectionAnalyzer => ({
+      category: c,
+      async run() {
+        await new Promise((r) => setTimeout(r, 5))
+        sectionsDone += 1
+        return { category: c, status: 'completed', score: 1, summary: '', findings: [], limitations: [] }
+      },
+    })
+    let sawFullBeforeDone = false
+    manager.subscribe((e) => {
+      if (e.progress === 1 && sectionsDone < 3) sawFullBeforeDone = true
+    })
+    const run = await manager.start(p.id, [counting('seo'), counting('compliance'), counting('security_qa')])
+    await manager.wait(run.id)
+    expect(sawFullBeforeDone).toBe(false)
+  })
+
+  it('reports a stage a person can read, not an internal name', async () => {
+    const p = makeProject()
+    const stages: string[] = []
+    manager.subscribe((e) => { if (e.currentStage) stages.push(e.currentStage) })
+    const run = await manager.start(p.id, [ok('seo')])
+    await manager.wait(run.id)
+    expect(stages.some((s) => /repository|structure|boundar/i.test(s))).toBe(true)
+    expect(stages.every((s) => s === s.trim() && s.length > 3)).toBe(true)
+  })
+})
+
+describe('one section failing does not lose the others', () => {
+  it('keeps the successful sections and completes with warnings', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo'), throws('monetization'), ok('security_qa')])
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.status).toBe('completed_with_warnings')
+    const byCategory = Object.fromEntries(got.sections.map((s) => [s.category, s]))
+    expect(byCategory.seo?.status).toBe('completed')
+    expect(byCategory.security_qa?.status).toBe('completed')
+    expect(byCategory.monetization?.status).toBe('failed')
+  })
+
+  it('records why the section failed, where the report can print it', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [throws('monetization', 'parser exploded')])
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.sections[0]?.reason).toMatch(/parser exploded/)
+    expect(got.errors.some((e) => e.category === 'monetization')).toBe(true)
+  })
+
+  // A failed section scored zero would drag the overall score down as if the
+  // project were bad at something nobody measured.
+  it('leaves a failed section unscored rather than scoring it zero', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [throws('monetization')])
+    await manager.wait(run.id)
+    expect(store.getRun(run.id)!.sections[0]?.score).toBeNull()
+  })
+
+  it('treats a not-applicable section as a real answer, not a failure', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo'), notApplicable('marketplace_health')])
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.status).toBe('completed')
+    const market = got.sections.find((s) => s.category === 'marketplace_health')!
+    expect(market.status).toBe('not_applicable')
+    expect(market.reason).toMatch(/marketplace concepts/i)
+  })
+})
+
+describe('cancellation', () => {
+  it('stops the run and marks it cancelled', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo', 50), ok('compliance', 50), ok('security_qa', 50)])
+    await new Promise((r) => setTimeout(r, 10))
+    manager.cancel(run.id)
+    await manager.wait(run.id)
+    expect(store.getRun(run.id)!.status).toBe('cancelled')
+  })
+
+  it('keeps whatever finished before the cancellation', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo'), ok('compliance', 200), ok('security_qa', 200)])
+    await new Promise((r) => setTimeout(r, 60))
+    manager.cancel(run.id)
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.sections.some((s) => s.category === 'seo' && s.status === 'completed')).toBe(true)
+  })
+
+  // A cancelled run that looks complete is the worst outcome here: somebody
+  // downloads it and acts on a report of a third of their repository.
+  it('never reaches full progress when cancelled', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo', 100), ok('compliance', 100)])
+    await new Promise((r) => setTimeout(r, 10))
+    manager.cancel(run.id)
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.progress).toBeLessThan(1)
+    expect(got.status).not.toBe('completed')
+  })
+
+  it('ignores a cancel for a run that already finished', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo')])
+    await manager.wait(run.id)
+    expect(() => manager.cancel(run.id)).not.toThrow()
+    expect(store.getRun(run.id)!.status).toBe('completed')
+  })
+})
+
+describe('when the repository is gone', () => {
+  it('fails with a reason the user can act on rather than a stack trace', async () => {
+    const p = store.createProject({
+      name: 'Missing', repositoryDisplayName: 'gone',
+      repositoryPath: join(dir, 'does-not-exist'), settings: DEFAULT_SETTINGS,
+    })
+    const run = await manager.start(p.id, [ok('seo')])
+    await manager.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(got.status).toBe('failed')
+    expect(got.errors[0]?.message).toMatch(/does not exist|not visible/i)
+    expect(got.errors[0]?.message).not.toMatch(/at Object\.|node:internal/)
+  })
+
+  it('does not run any section when the boundary refuses', async () => {
+    const p = store.createProject({
+      name: 'Missing2', repositoryDisplayName: 'gone',
+      repositoryPath: join(dir, 'nope'), settings: DEFAULT_SETTINGS,
+    })
+    const ran = vi.fn()
+    const spy: SectionAnalyzer = {
+      category: 'seo',
+      async run() {
+        ran()
+        return { category: 'seo', status: 'completed', score: 1, summary: '', findings: [], limitations: [] }
+      },
+    }
+    const run = await manager.start(p.id, [spy])
+    await manager.wait(run.id)
+    expect(ran).not.toHaveBeenCalled()
+  })
+})
+
+describe('the diagnostic log', () => {
+  it('records what happened, in order, for the developer panel', async () => {
+    const p = makeProject()
+    const run = await manager.start(p.id, [ok('seo'), throws('monetization')])
+    await manager.wait(run.id)
+    const events = store.listEvents(run.id)
+    expect(events.length).toBeGreaterThan(2)
+    expect(events.some((e) => e.level === 'error' && /monetization/.test(e.message))).toBe(true)
+  })
+})
+
+describe('what the analyser is given', () => {
+  it('receives the scanned files and the settings, not a raw path', async () => {
+    const p = makeProject()
+    let ctx: AnalysisContext | null = null
+    const capture: SectionAnalyzer = {
+      category: 'seo',
+      async run(c) {
+        ctx = c
+        return { category: 'seo', status: 'completed', score: 1, summary: '', findings: [], limitations: [] }
+      },
+    }
+    const run = await manager.start(p.id, [capture])
+    await manager.wait(run.id)
+    expect(ctx!.files.some((f) => f.path === 'src/index.ts')).toBe(true)
+    expect(ctx!.settings.depth).toBe('standard')
+    // Repository-relative only, so a finding cannot carry a local path.
+    for (const f of ctx!.files) expect(f.path).not.toMatch(/^[A-Za-z]:|^\//)
+  })
+
+  it('can tell the analyser the scan was truncated', async () => {
+    const p = makeProject()
+    for (let i = 0; i < 30; i++) writeFileSync(join(repo, 'src', `f${i}.ts`), 'x')
+    let ctx: AnalysisContext | null = null
+    const capture: SectionAnalyzer = {
+      category: 'seo',
+      async run(c) {
+        ctx = c
+        return { category: 'seo', status: 'completed', score: 1, summary: '', findings: [], limitations: [] }
+      },
+    }
+    const run = await manager.start(p.id, [capture], { maxFiles: 3 })
+    await manager.wait(run.id)
+    expect(ctx!.scan.truncated).toBe(true)
+  })
+})
