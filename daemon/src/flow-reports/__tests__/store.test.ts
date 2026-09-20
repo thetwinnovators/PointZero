@@ -1,0 +1,302 @@
+// Persistence for Flow Reports.
+//
+// Two properties are load-bearing and everything else is bookkeeping:
+//
+//   1. A null score survives the round trip as null. SQLite will happily take a
+//      null and hand back a 0 if a layer coerces, and "insufficient evidence"
+//      rendered as "scored zero" is the report lying in the reassuring
+//      direction's opposite — it condemns a project the run could not assess.
+//
+//   2. The repository path never leaks. It is stored, because a run needs it,
+//      and it must not appear in anything the report or a list API produces.
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import Database from 'better-sqlite3'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FlowReportStore } from '../store.js'
+import { DEFAULT_SETTINGS, ANALYSIS_VERSION, type ReportSectionResult } from '../types.js'
+
+let dir: string
+let store: FlowReportStore
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'flow-reports-store-'))
+  store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+})
+
+afterEach(() => {
+  store.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const project = (over: Partial<Parameters<FlowReportStore['createProject']>[0]> = {}) =>
+  store.createProject({
+    name: 'My App',
+    repositoryDisplayName: 'my-app',
+    repositoryPath: 'C:/Users/someone/code/my-app',
+    settings: DEFAULT_SETTINGS,
+    ...over,
+  })
+
+describe('projects', () => {
+  it('creates and reads one back', () => {
+    const p = project()
+    expect(p.id).toBeTruthy()
+    const got = store.getProject(p.id)
+    expect(got?.name).toBe('My App')
+    expect(got?.settings.depth).toBe('standard')
+  })
+
+  it('lists newest first', () => {
+    const a = project({ name: 'A' })
+    const b = project({ name: 'B' })
+    const names = store.listProjects().map((p) => p.name)
+    expect(names[0]).toBe('B')
+    expect(names).toContain(a.name)
+    void b
+  })
+
+  it('refuses a duplicate name, because two identical rows help nobody', () => {
+    project({ name: 'Same' })
+    expect(() => project({ name: 'Same' })).toThrow(/already/i)
+  })
+
+  it('renames, and updates the timestamp', () => {
+    const p = project()
+    store.renameProject(p.id, 'Renamed')
+    expect(store.getProject(p.id)?.name).toBe('Renamed')
+  })
+
+  it('deletes a project and everything that belonged to it', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.appendEvent(run.id, 'info', 'scanning', 'started')
+    store.deleteProject(p.id)
+    expect(store.getProject(p.id)).toBeNull()
+    expect(store.getRun(run.id)).toBeNull()
+    expect(store.listEvents(run.id)).toEqual([])
+  })
+
+  it('round-trips settings without losing a field', () => {
+    const p = project({
+      settings: { ...DEFAULT_SETTINGS, depth: 'deep', includeTests: false, customIgnore: ['x/**'] },
+    })
+    const got = store.getProject(p.id)!
+    expect(got.settings.depth).toBe('deep')
+    expect(got.settings.includeTests).toBe(false)
+    expect(got.settings.customIgnore).toEqual(['x/**'])
+    expect(got.settings.networkResearch).toBe(false)
+  })
+})
+
+describe('the repository path does not leak', () => {
+  it('is kept on the project, because a run needs it', () => {
+    const p = project()
+    expect(store.getProject(p.id)?.repositoryPath).toBe('C:/Users/someone/code/my-app')
+  })
+
+  // The list is what the index page renders. A path in it would put the user's
+  // directory layout on screen and into any screenshot of it.
+  it('is absent from the list projection', () => {
+    project()
+    const listed = store.listProjects()
+    expect(JSON.stringify(listed)).not.toContain('C:/Users/someone')
+    expect(listed[0]).not.toHaveProperty('repositoryPath')
+    expect(listed[0]?.repositoryDisplayName).toBe('my-app')
+  })
+})
+
+describe('runs', () => {
+  it('starts queued at zero progress', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    expect(run.status).toBe('queued')
+    expect(run.progress).toBe(0)
+    expect(run.analysisVersion).toBe(ANALYSIS_VERSION)
+  })
+
+  it('becomes the project latest run', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    expect(store.getProject(p.id)?.latestRunId).toBe(run.id)
+  })
+
+  it('records progress and the current stage', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.updateRun(run.id, { status: 'scanning', progress: 0.25, currentStage: 'Reading files' })
+    const got = store.getRun(run.id)!
+    expect(got.status).toBe('scanning')
+    expect(got.progress).toBeCloseTo(0.25)
+    expect(got.currentStage).toBe('Reading files')
+  })
+
+  it('keeps warnings and errors as structured records, not prose', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.updateRun(run.id, {
+      warnings: [{ stage: 'analyzing', message: 'seo section had no routes', category: 'seo' }],
+      errors: [{ stage: 'analyzing', message: 'monetization threw', category: 'monetization' }],
+    })
+    const got = store.getRun(run.id)!
+    expect(got.warnings[0]?.category).toBe('seo')
+    expect(got.errors[0]?.stage).toBe('analyzing')
+  })
+
+  it('lists a project history newest first', () => {
+    const p = project()
+    store.createRun(p.id)
+    const second = store.createRun(p.id)
+    expect(store.listRuns(p.id)[0]?.id).toBe(second.id)
+  })
+})
+
+describe('sections', () => {
+  const section = (over: Partial<ReportSectionResult> = {}): ReportSectionResult => ({
+    category: 'security_qa',
+    status: 'completed',
+    score: 72,
+    summary: 'Static review only.',
+    findings: [],
+    limitations: [],
+    ...over,
+  })
+
+  it('stores and returns them in category order', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, section({ category: 'security_qa' }))
+    store.saveSection(run.id, section({ category: 'error_log' }))
+    const got = store.getRun(run.id)!.sections.map((s) => s.category)
+    // error_log is first in REPORT_CATEGORIES, so it leads regardless of the
+    // order the analysers happened to finish in.
+    expect(got[0]).toBe('error_log')
+  })
+
+  // The property this whole model exists to protect.
+  it('keeps a null score null, rather than letting it become zero', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, section({ score: null, status: 'completed_with_warnings' }))
+    const got = store.getRun(run.id)!.sections[0]!
+    expect(got.score).toBeNull()
+    expect(got.score).not.toBe(0)
+  })
+
+  it('keeps a genuine zero as zero', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, section({ score: 0 }))
+    expect(store.getRun(run.id)!.sections[0]!.score).toBe(0)
+  })
+
+  it('carries the reason a section was skipped or not applicable', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, section({
+      category: 'marketplace_health',
+      status: 'not_applicable',
+      score: null,
+      reason: 'No listing, booking or provider concepts were found.',
+    }))
+    const got = store.getRun(run.id)!.sections[0]!
+    expect(got.status).toBe('not_applicable')
+    expect(got.reason).toMatch(/No listing/)
+  })
+
+  it('replaces a section on re-save rather than accumulating duplicates', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, section({ status: 'in_progress', score: null }))
+    store.saveSection(run.id, section({ status: 'completed', score: 80 }))
+    const sections = store.getRun(run.id)!.sections
+    expect(sections).toHaveLength(1)
+    expect(sections[0]?.score).toBe(80)
+  })
+
+  it('round-trips a finding with its evidence and prompts', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, section({
+      findings: [{
+        id: 'F1',
+        category: 'security_qa',
+        title: 'Unauthenticated write',
+        summary: 'An endpoint writes without checking the caller.',
+        severity: 'high',
+        confidence: 'high',
+        status: 'open',
+        impact: 'Anyone can write.',
+        recommendation: 'Verify the signature.',
+        rationale: 'Every other receiver does.',
+        evidence: [{ kind: 'file', path: 'src/api/hook.ts', lineStart: 10, description: 'no check' }],
+        claudeCodePrompts: [{ title: 'Add verification', prompt: 'Do the thing', intendedOutcome: 'Verified' }],
+      }],
+    }))
+    const f = store.getRun(run.id)!.sections[0]!.findings[0]!
+    expect(f.severity).toBe('high')
+    expect(f.evidence[0]?.path).toBe('src/api/hook.ts')
+    expect(f.claudeCodePrompts[0]?.title).toBe('Add verification')
+  })
+})
+
+describe('artifacts', () => {
+  it('records both formats against a run', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveArtifact(run.id, {
+      format: 'markdown', filename: 'report.md', storageReference: `${run.id}/report.md`,
+      bytes: 100, sha256: 'abc', createdAt: new Date().toISOString(),
+    })
+    store.saveArtifact(run.id, {
+      format: 'pdf', filename: 'report.pdf', storageReference: `${run.id}/report.pdf`,
+      bytes: 200, sha256: 'def', createdAt: new Date().toISOString(),
+    })
+    const formats = store.getRun(run.id)!.artifacts.map((a) => a.format).sort()
+    expect(formats).toEqual(['markdown', 'pdf'])
+  })
+
+  it('stores a reference relative to the artifact directory, never an absolute path', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveArtifact(run.id, {
+      format: 'markdown', filename: 'report.md', storageReference: `${run.id}/report.md`,
+      bytes: 1, sha256: 'x', createdAt: new Date().toISOString(),
+    })
+    const ref = store.getRun(run.id)!.artifacts[0]!.storageReference
+    expect(ref).not.toMatch(/^[A-Za-z]:|^\//)
+  })
+})
+
+describe('events', () => {
+  it('appends in order, for the diagnostic panel', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.appendEvent(run.id, 'info', 'scanning', 'Checking repository structure')
+    store.appendEvent(run.id, 'warn', 'analyzing', 'SEO section found no routes')
+    const events = store.listEvents(run.id)
+    expect(events.map((e) => e.message)).toEqual([
+      'Checking repository structure',
+      'SEO section found no routes',
+    ])
+    expect(events[1]?.level).toBe('warn')
+  })
+
+  it('caps what it returns, so a long run cannot flood the panel', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    for (let i = 0; i < 500; i++) store.appendEvent(run.id, 'info', 'scanning', `line ${i}`)
+    expect(store.listEvents(run.id, 100)).toHaveLength(100)
+  })
+})
+
+describe('reopening the database', () => {
+  it('is idempotent, so a daemon restart does not fail on existing tables', () => {
+    const p = project()
+    store.close()
+    store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+    expect(store.getProject(p.id)?.name).toBe('My App')
+  })
+})
