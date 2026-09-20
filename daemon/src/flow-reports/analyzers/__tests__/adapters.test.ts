@@ -34,6 +34,12 @@ import { DEFAULT_SETTINGS, type FlowReportRun } from '../../types.js'
  * legitimate degraded run that raises a warning, and every test that just
  * wants a clean run would have been asserting the degraded path instead.
  */
+
+/** The per-product rewrite, stubbed. Same reason as the description above: it
+ *  talks to the same container, and a suite that called it would spend ninety
+ *  seconds proving the model can write English. */
+const noRewrite = async () => new Map()
+
 const noComprehension = async () => ({
   producedBy: 'stub',
   filesRead: ['package.json'],
@@ -96,7 +102,7 @@ beforeAll(async () => {
   write('README.md', '# Sample App\n\nA small example project.\n')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store, { comprehend: noComprehension })
+  manager = new AnalysisJobManager(store, { comprehend: noComprehension, rewrite: noRewrite })
   const project = store.createProject({
     name: 'Sample', repositoryDisplayName: 'sample-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,

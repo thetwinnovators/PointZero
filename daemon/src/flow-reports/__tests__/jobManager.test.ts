@@ -31,6 +31,12 @@ import { DEFAULT_SETTINGS, type ReportCategory, type ReportSectionResult } from 
  * legitimate degraded run that raises a warning, and every test that just
  * wants a clean run would have been asserting the degraded path instead.
  */
+
+/** The per-product rewrite, stubbed. Same reason as the description above: it
+ *  talks to the same container, and a suite that called it would spend ninety
+ *  seconds proving the model can write English. */
+const noRewrite = async () => new Map()
+
 const noComprehension = async () => ({
   producedBy: 'stub',
   filesRead: ['package.json'],
@@ -94,7 +100,7 @@ beforeEach(() => {
   writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
   writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store, { comprehend: noComprehension })
+  manager = new AnalysisJobManager(store, { comprehend: noComprehension, rewrite: noRewrite })
 })
 
 afterEach(() => {

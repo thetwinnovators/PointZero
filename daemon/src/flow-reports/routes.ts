@@ -123,6 +123,10 @@ function cleanSettings(raw: unknown): AnalysisSettings {
     // Off unless explicitly turned on, every time. A default that survives a
     // round trip through the client is a default that can be flipped by a bug.
     networkResearch: s.networkResearch === true,
+    // On unless explicitly turned off, which is the mirror of the rule above:
+    // this one costs time rather than privacy, so a client that forgets to
+    // send it should get the better report and not the faster one.
+    tailoredWriting: s.tailoredWriting !== false,
   }
 }
 

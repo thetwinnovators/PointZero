@@ -523,6 +523,32 @@ function SettingsPanel({ settings, busy, onCancel, onSave }: {
         ))}
       </div>
 
+      {/* ── On by default, because without it the findings are a catalogue ──
+          The measurements vary per repository; the words do not, unless this is
+          on. It is a toggle rather than always-on because it costs time, and a
+          re-run where only the measurements changed does not need it. */}
+      <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border
+        border-white/10 bg-black/20 px-3.5 py-3">
+        <input
+          type="checkbox"
+          checked={draft.tailoredWriting}
+          onChange={(e) => setDraft({ ...draft, tailoredWriting: e.target.checked })}
+          className="mt-0.5 accent-[color:var(--color-accent)]"
+        />
+        <span>
+          <span className="block text-[12px] text-white/75">
+            Write the findings for this product
+          </span>
+          <span className="block text-[11px] leading-relaxed text-white/40">
+            A local model rewrites each finding in your product&rsquo;s own words — its users, its
+            data, its flows — instead of the general wording. It cannot change what was found:
+            same problem, same files, same severity, and the measured statement is printed beside
+            it. Nothing leaves this machine. Adds roughly a minute or two to a run; turn it off
+            for a quick re-run.
+          </span>
+        </span>
+      </label>
+
       {/* ── Off by default, and it says what turning it on means ──
           The brief is explicit that competitive research is opt-in and that
           what leaves the machine has to be disclosed where the choice is made,

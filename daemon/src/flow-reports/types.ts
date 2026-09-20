@@ -1,4 +1,5 @@
 import type { Comprehension } from './comprehend/understand.js'
+import type { TailoredText } from './comprehend/rewrite.js'
 // daemon/src/flow-reports/types.ts
 //
 // The normalized shape every Flow Reports section is reduced to.
@@ -97,6 +98,16 @@ export interface Finding {
    *  so the report can label it rather than letting a reader assume it was
    *  confirmed. */
   requiresManualValidation?: boolean
+  /**
+   * The same finding, written for this product by the local model.
+   *
+   * Prose only. It cannot change the severity, the evidence or the claim —
+   * the analyser's own statement is still carried in `summary` and is printed
+   * beside the rewrite, so a reader can see what was measured next to what
+   * was said about it. Absent when the setting is off, when no model was
+   * reachable, or when what came back did not validate.
+   */
+  tailored?: TailoredText
 }
 
 export type SectionStatus =
@@ -160,6 +171,18 @@ export interface AnalysisSettings {
   customIgnore: string[]
   /** Off by default. When on, the UI must disclose what leaves the machine. */
   networkResearch: boolean
+  /**
+   * Rewrite each finding for THIS product using the local model.
+   *
+   * On by default: without it the findings are a fixed catalogue, so the same
+   * sentences appear whatever repository was analysed, and the report cannot
+   * say anything about your product that somebody did not anticipate.
+   *
+   * The cost is time — roughly one model call per section, which takes a run
+   * from about twenty seconds to about two minutes. Turn it off for a quick
+   * re-run when only the measurements have changed.
+   */
+  tailoredWriting: boolean
 }
 
 export const DEFAULT_SETTINGS: AnalysisSettings = {
@@ -170,6 +193,7 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
   excludeGenerated: true,
   customIgnore: [],
   networkResearch: false,
+  tailoredWriting: true,
 }
 
 export interface ReportArtifact {

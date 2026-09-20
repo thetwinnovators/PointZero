@@ -86,7 +86,11 @@ function findingBlock(f: Finding, index: number): string {
   const out: string[] = []
   const plain = describePlainly(f)
 
-  out.push(`#### ${index}. ${f.title}`)
+  // The tailored title is a claim about this product; the measured one is the
+  // catalogue's. When both exist the tailored one leads and the measured one
+  // is kept under "Technical detail", so a reader can always see what was
+  // actually matched behind the sentence written about it.
+  out.push(`#### ${index}. ${f.tailored?.title ?? f.title}`)
   out.push('')
   out.push(`**${SEVERITY_LABEL[f.severity]}** · Confidence: ${CONFIDENCE_LABEL[f.confidence]}`
     + (f.requiresManualValidation ? ' · **Requires manual validation**' : ''))
@@ -103,9 +107,13 @@ function findingBlock(f: Finding, index: number): string {
   // ── 1. What was found ──
   out.push('##### What was found')
   out.push('')
-  out.push(plain.what)
+  out.push(f.tailored ? f.tailored.whatItMeans : plain.what)
   out.push('')
-  if (isGenericReading(f)) {
+  if (f.tailored) {
+    out.push(`**Measured as.** ${f.title}`)
+    out.push('')
+  }
+  if (!f.tailored && isGenericReading(f)) {
     out.push('> The paragraph above is the general reading for this section rather than one '
       + 'written for this finding. The precise statement is the technical detail below.')
     out.push('')
@@ -164,7 +172,7 @@ function findingBlock(f: Finding, index: number): string {
   // ── 3. Why it matters ──
   out.push('##### Why it matters')
   out.push('')
-  out.push(plain.soWhat)
+  out.push(f.tailored ? f.tailored.whyItMatters : plain.soWhat)
   out.push('')
   out.push(`**If nothing is done.** ${plain.ifIgnored}`)
   out.push('')
@@ -180,7 +188,7 @@ function findingBlock(f: Finding, index: number): string {
   // ── 5. What to do ──
   out.push('##### What to do')
   out.push('')
-  out.push(numbered(actionSteps(f)))
+  out.push(numbered(f.tailored ? f.tailored.whatToDo : actionSteps(f)))
   out.push('')
 
   if (f.limitations && f.limitations.length > 0) {

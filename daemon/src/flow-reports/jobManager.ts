@@ -36,9 +36,10 @@ import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
 import { buildRepoMap } from './report/repoMap.js'
 import { understandRepository, type Comprehension } from './comprehend/understand.js'
+import { rewriteSection } from './comprehend/rewrite.js'
 import type { FlowReportStore } from './store.js'
 import {
-  REPORT_CATEGORIES,
+  REPORT_CATEGORIES, CATEGORY_LABEL,
   type AnalysisError, type AnalysisSettings, type AnalysisWarning,
   type FlowReportRun, type ReportCategory, type ReportSectionResult, type RunStatus,
 } from './types.js'
@@ -83,7 +84,9 @@ type Subscriber = (e: ProgressEvent) => void
  * is that the weights are stable, so the bar does not jump backwards when the
  * balance turns out differently.
  */
-const WEIGHT = { boundary: 1, scan: 6, understand: 3, section: 3, aggregate: 1, exports: 2 }
+const WEIGHT = {
+  boundary: 1, scan: 6, understand: 3, section: 3, rewrite: 6, aggregate: 1, exports: 2,
+}
 
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
@@ -103,21 +106,31 @@ export interface StartOptions extends ScanOptions {
     files: ScanResult['files'],
     o: { signal?: AbortSignal },
   ) => Promise<Comprehension>
+  /** How findings get rewritten for this product. Injectable for the same
+   *  reason as `comprehend`: it talks to the same container, and a suite that
+   *  called it spent ninety seconds proving the model can write English. */
+  rewrite?: typeof rewriteSection
 }
 
 export type Comprehend = NonNullable<StartOptions['comprehend']>
+export type Rewrite = NonNullable<StartOptions['rewrite']>
 
 export class AnalysisJobManager {
   private readonly store: FlowReportStore
   private readonly comprehend: Comprehend
+  private readonly rewrite: Rewrite
   private readonly subscribers = new Set<Subscriber>()
   private readonly running = new Map<string, { controller: AbortController; done: Promise<void> }>()
 
   /** `comprehend` defaults to reading the product through the local model. A
    *  test passes a stub here once rather than at every `start`. */
-  constructor(store: FlowReportStore, o: { comprehend?: Comprehend } = {}) {
+  constructor(
+    store: FlowReportStore,
+    o: { comprehend?: Comprehend; rewrite?: Rewrite } = {},
+  ) {
     this.store = store
     this.comprehend = o.comprehend ?? understandRepository
+    this.rewrite = o.rewrite ?? rewriteSection
   }
 
   subscribe(fn: Subscriber): () => void {
@@ -200,8 +213,13 @@ export class AnalysisJobManager {
     const settings = options.settings ?? project.settings
     const startedAt = Date.now()
 
+    // The rewrite only costs time when it is switched on, so it only takes a
+    // share of the bar when it will actually run. Counting it either way would
+    // make a quick run stall at 88% and finish in one jump.
+    const willRewrite = (options.settings ?? project.settings).tailoredWriting
     const totalWeight = WEIGHT.boundary + WEIGHT.scan + WEIGHT.understand
-      + analyzers.length * WEIGHT.section + WEIGHT.aggregate + WEIGHT.exports
+      + analyzers.length * WEIGHT.section + (willRewrite ? WEIGHT.rewrite : 0)
+      + WEIGHT.aggregate + WEIGHT.exports
     let doneWeight = 0
     let lastProgress = 0
 
@@ -354,7 +372,65 @@ export class AnalysisJobManager {
 
     if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
 
-    // ── 4. Aggregate ──
+    // ── 5. Say it in this product's words ──
+    //
+    // Everything above measured. This rewrites what was measured so it speaks
+    // about this product rather than about software in general — the same
+    // claim, the same files, the same severity, different sentences.
+    //
+    // Per section rather than per finding: thirty-odd calls at eight seconds
+    // each is five minutes of somebody's run, and the findings in a section
+    // share a context the model only needs to read once. A section whose
+    // rewrite fails keeps its catalogue prose entirely, because half a section
+    // in each voice reads as two documents spliced together.
+    if (settings.tailoredWriting && comprehension.model) {
+      const product = comprehension.model
+      const persistedForRewrite = this.store.getRun(runId)!
+      let rewritten = 0
+
+      for (const section of persistedForRewrite.sections) {
+        if (cancelled()) break
+        if (section.findings.length === 0) continue
+        const label = CATEGORY_LABEL[section.category] ?? section.category
+        this.store.updateRun(runId, { currentStage: `Writing up ${label}` })
+        this.emit({ runId, projectId, currentStage: `Writing up ${label}`, progress: lastProgress })
+
+        try {
+          const tailored = await this.rewrite(label, section.findings, product, { signal })
+          if (tailored.size === 0) continue
+          this.store.saveSection(runId, {
+            ...section,
+            findings: section.findings.map((f) => {
+              const t = tailored.get(f.id)
+              return t ? { ...f, tailored: t } : f
+            }),
+          })
+          rewritten += tailored.size
+        } catch (err: any) {
+          // A rewrite failing costs wording, never a finding. It is recorded
+          // and the section keeps what it had.
+          warnings.push({
+            stage: 'analyzing',
+            message: `${label} was not rewritten for this product: `
+              + `${String(err?.message ?? err)}. Its findings are unaffected.`,
+            category: section.category,
+          })
+        }
+      }
+      note('info', 'analyzing', `Rewrote ${rewritten} finding(s) for this product`)
+    } else if (settings.tailoredWriting && !comprehension.model) {
+      warnings.push({
+        stage: 'analyzing',
+        message: 'Findings were not rewritten for this product, because there is no description '
+          + 'of it to rewrite them against. The wording below is the general one.',
+      })
+    }
+
+    if (willRewrite) advance(WEIGHT.rewrite, 'Writing up the findings')
+
+    if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
+
+    // ── 6. Aggregate ──
     this.store.updateRun(runId, { status: 'generating' })
     this.emit({ runId, projectId, status: 'generating' })
     note('info', 'generating', 'Assembling findings and recommendations')

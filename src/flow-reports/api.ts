@@ -64,6 +64,16 @@ export interface Finding {
   // would eventually disagree with nothing to flag it. Optional because an
   // older daemon will not send them.
   plain?: PlainLanguage
+  /** The same finding written for this product by the local model. Prose
+   *  only — it cannot change the severity, the evidence or the claim, and
+   *  the measured statement is still carried in `title` and `summary`.
+   *  Absent when the setting is off or the model was unreachable. */
+  tailored?: {
+    title: string
+    whatItMeans: string
+    whyItMatters: string
+    whatToDo: string[]
+  }
   /** True when `plain` is the section's general reading rather than one written
    *  for this finding, so the UI can say so instead of passing off a template
    *  as bespoke. */
@@ -133,6 +143,7 @@ export interface AnalysisSettings {
   excludeGenerated: boolean
   customIgnore: string[]
   networkResearch: boolean
+  tailoredWriting: boolean
 }
 
 export interface FlowReportProject {

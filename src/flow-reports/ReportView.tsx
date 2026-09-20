@@ -346,9 +346,13 @@ function FindingBlock({ finding: f, index, accent }: {
         <span className="mt-[5px] h-2 w-2 shrink-0 rounded-sm"
           style={{ background: SEVERITY_COLOUR[f.severity] }} />
         <div className="min-w-0 flex-1">
+          {/* The tailored title is a claim about this product; the measured
+              one is the catalogue's. When both exist the tailored one leads and
+              the measured one is kept below, so a reader can always see what
+              was matched behind the sentence written about it. */}
           <h4 className="text-[13px] font-medium leading-snug"
             style={{ color: SEVERITY_COLOUR[f.severity] }}>
-            {index}. {f.title}
+            {index}. {f.tailored?.title ?? f.title}
           </h4>
           {/* Severity has the colour; confidence has words. */}
           <p className="mt-0.5 text-[11.5px] text-white/40">
@@ -363,8 +367,13 @@ function FindingBlock({ finding: f, index, accent }: {
           catch blocks; the technical statement follows unchanged, so the
           reader who wants the precise claim loses nothing. */}
       <Part label="What was found" accent={accent}>
-        {f.plain && <p>{f.plain.what}</p>}
-        {f.genericReading && (
+        {f.tailored
+          ? <>
+            <p>{f.tailored.whatItMeans}</p>
+            <p><span className="text-white/45">Measured as. </span>{f.title}</p>
+          </>
+          : f.plain && <p>{f.plain.what}</p>}
+        {!f.tailored && f.genericReading && (
           <p className="border-l-2 border-white/15 pl-2.5 text-[11.5px] text-white/35">
             That paragraph is the general reading for this section rather than one written for
             this finding. The precise statement is the technical detail below.
@@ -406,10 +415,14 @@ function FindingBlock({ finding: f, index, accent }: {
       </Part>
 
       <Part label="Why it matters" accent={accent}>
-        {f.plain && <p>{f.plain.soWhat}</p>}
-        {f.plain && (
-          <p><span className="text-white/45">If nothing is done. </span>{f.plain.ifIgnored}</p>
-        )}
+        {f.tailored
+          ? <p>{f.tailored.whyItMatters}</p>
+          : <>
+            {f.plain && <p>{f.plain.soWhat}</p>}
+            {f.plain && (
+              <p><span className="text-white/45">If nothing is done. </span>{f.plain.ifIgnored}</p>
+            )}
+          </>}
         <p><span className="text-white/45">Rationale. </span>{f.rationale}</p>
       </Part>
 
@@ -418,10 +431,10 @@ function FindingBlock({ finding: f, index, accent }: {
       </Part>
 
       <Part label="What to do" accent={accent}>
-        {f.steps && f.steps.length > 0
+        {(() => { const steps = f.tailored?.whatToDo ?? f.steps; return steps && steps.length > 0
           ? (
             <ol className="space-y-1.5">
-              {f.steps.map((t, i) => (
+              {steps.map((t, i) => (
                 <li key={i} className="flex gap-2">
                   <span className="shrink-0 tabular-nums text-white/30">{i + 1}.</span>
                   {/* The steps come as Markdown with a bold lead-in. Only the
@@ -432,7 +445,7 @@ function FindingBlock({ finding: f, index, accent }: {
               ))}
             </ol>
           )
-          : <p className="text-white/40">No steps were derived for this finding.</p>}
+          : <p className="text-white/40">No steps were derived for this finding.</p> })()}
         {f.limitations && f.limitations.length > 0 && (
           <div className="mt-2">
             <span className="text-white/45">Before acting, note</span>

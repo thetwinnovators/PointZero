@@ -649,10 +649,15 @@ export async function renderReportPdf(
     running: {
       ...chrome,
       // Chromium draws the templates INSIDE these margins, so the top and
-      // bottom have to hold the chrome and the space beneath it. Once this is
+      // bottom have to hold the chrome AND the space beneath it. Once this is
       // set the CSS `@page` margin no longer applies, which is why the numbers
       // live here rather than in the stylesheet.
-      margin: { top: '18mm', right: '20mm', bottom: '15mm', left: '20mm' },
+      //
+      // 18mm put the first line of body text about two millimetres under the
+      // header rule, so a section heading and the running header read as one
+      // collided block. The header band is 11mm; 23mm leaves a clear 12mm
+      // beneath it.
+      margin: { top: '23mm', right: '20mm', bottom: '16mm', left: '20mm' },
     },
   })
 
