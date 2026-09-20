@@ -126,9 +126,24 @@ function findingBlock(f: Finding, index: number): string {
   out.push('')
   const located = f.evidence.filter((e) => e.path)
   if (located.length > 0) {
-    out.push(bullets(located.map((e) =>
+    const where = (e: typeof located[number]) =>
       `\`${e.path}\`${e.lineStart ? `:${e.lineStart}${e.lineEnd ? `-${e.lineEnd}` : ''}` : ''}`
-      + ` — ${e.description}`)))
+
+    // ── One shared observation is printed once ──
+    //
+    // Several analysers attach the same sentence to every path they cite,
+    // because the finding is one claim about a set of files rather than a
+    // different claim about each. Repeating it made a list of five locations
+    // into five copies of a paragraph, and a reader scanning for the file names
+    // had to read past the same sentence five times to find them.
+    const descriptions = new Set(located.map((e) => e.description.trim()))
+    if (descriptions.size === 1 && located.length > 1) {
+      out.push(`${[...descriptions][0]} Found in:`)
+      out.push('')
+      out.push(bullets(located.map(where)))
+    } else {
+      out.push(bullets(located.map((e) => `${where(e)} — ${e.description}`)))
+    }
     out.push('')
   }
   const unlocated = f.evidence.filter((e) => !e.path)

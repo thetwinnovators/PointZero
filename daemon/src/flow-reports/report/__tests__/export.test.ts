@@ -253,8 +253,15 @@ describe('the pdf', () => {
         .toContain(`<h2 class="d-title">${label}</h2>`)
       expect(html).toContain(`<div class="d-num">${String(i + 1).padStart(2, '0')}</div>`)
     }
-    expect((html.match(/class="divider"/g) ?? []).length)
-      .toBeGreaterThanOrEqual(REPORT_CATEGORIES.length)
+    expect((html.match(/class="divider sec-/g) ?? []).length)
+      .toBe(REPORT_CATEGORIES.length)
+
+    // Each section carries its own accent from the divider through its pages,
+    // so a reader opening the document in the middle knows where they are.
+    for (const c of REPORT_CATEGORIES) {
+      expect(html, `${c} body should carry its accent`).toContain(`class="body sec-${c}"`)
+      expect(html, `${c} needs accent rules`).toContain(`.sec-${c} h5 { color:`)
+    }
 
     // Two columns for prose, one for the things you look at rather than read.
     expect(html).toMatch(/\.body \{[^}]*column-count: 2/)
@@ -275,6 +282,31 @@ describe('the pdf', () => {
     // loads, and a chart still drawing is a blank rectangle.
     expect(html).not.toContain('<script')
     expect(html).toContain('class="toc"')
+  })
+
+  // ── The defect this guards against ─────────────────────────────────────────
+  //
+  // Chromium's print shrink-to-fit is DOCUMENT-WIDE. The severity chart was
+  // rendered at the full 255mm page measure while sitting in a grid column that
+  // starts 70mm in, so it reached 325mm; Chromium scaled every page in the file
+  // by 257/325 = 0.79, and the full-bleed cover came out with white margins on
+  // two sides. Nothing failed — the PDF rendered, the bytes were stable, and
+  // the only symptom was that the document looked wrong.
+  it('declares no figure wider than the printable page', async () => {
+    const { buildReportHtml } = await import('../pdf.js')
+    const { html } = buildReportHtml(markdown, metaFor())
+
+    const PRINTABLE = 257 // 297mm paper less the 20mm side margins
+    const widths = [...html.matchAll(/width="([\d.]+)mm"/g)].map((m) => Number(m[1]))
+    expect(widths.length).toBeGreaterThan(0)
+    for (const w of widths) {
+      expect(w, `a figure declares ${w}mm inside a ${PRINTABLE}mm page`)
+        .toBeLessThanOrEqual(PRINTABLE)
+    }
+
+    // A figure in a grid has to be told the width of its cell, not the page.
+    // The exec grid is 60mm + a 10mm gap + the rest of 257mm.
+    expect(html).toMatch(/width="187mm"/)
   })
 
   it('sets prompts on a light background, so the report can be printed', async () => {

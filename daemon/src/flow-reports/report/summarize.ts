@@ -148,11 +148,14 @@ export function summarizeRun(
     + 'host, and nothing about the running product was observed.')
 
   const worst = ranked[0]
+  // Grouped. Four digits without a separator ("1859 files") reads as an
+  // identifier rather than a count on first glance.
+  const n = (v: number) => v.toLocaleString('en-GB')
   const narrative = [
     facts.truncated
-      ? `This report covers part of the repository: ${facts.filesScanned} files were read before `
-        + 'a scan limit stopped it, so absences below may simply be files nobody looked at.'
-      : `${facts.filesScanned} files were read and ${facts.filesSkipped} skipped.`,
+      ? `This report covers part of the repository: ${n(facts.filesScanned)} files were read `
+        + 'before a scan limit stopped it, so absences below may simply be files nobody looked at.'
+      : `${n(facts.filesScanned)} files were read and ${n(facts.filesSkipped)} skipped.`,
     allFindings.length === 0
       ? 'No findings were produced. That is a statement about these analysers and these files, '
         + 'not a clean bill of health.'

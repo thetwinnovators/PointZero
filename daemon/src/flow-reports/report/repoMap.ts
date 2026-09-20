@@ -237,7 +237,7 @@ export function renderFlowDiagram(map: RepoMap, widthMm = 255): string {
 
   lanes.forEach((l, li) => {
     const x = li * COL + 2.5
-    parts.push(`<text x="${x.toFixed(2)}" y="5" font-size="3" font-weight="700"`
+    parts.push(`<text x="${x.toFixed(2)}" y="5" font-size="3" font-weight="600"`
       + ` fill="${ACCENT_ON_LIGHT}" letter-spacing="0.5">`
       + `${esc(LANE_LABEL[l.lane].toUpperCase())}</text>`)
     parts.push(`<line x1="${x.toFixed(2)}" y1="7.4" x2="${(x + BOX_W).toFixed(2)}" y2="7.4"`
@@ -275,13 +275,13 @@ export function renderFlowDiagram(map: RepoMap, widthMm = 255): string {
         parts.push(`<rect x="${(x + BOX_W - badgeW).toFixed(2)}" y="${y}" width="${badgeW}"`
           + ` height="6" fill="${tint ?? INK}"/>`)
         parts.push(`<text x="${(x + BOX_W - badgeW / 2).toFixed(2)}" y="${(y + 4.3).toFixed(2)}"`
-          + ` text-anchor="middle" font-size="3.4" font-weight="800" fill="#fff">`
+          + ` text-anchor="middle" font-size="3.4" font-weight="600" fill="#fff">`
           + `${a.findings}</text>`)
       }
 
       const nameRoom = BOX_W - 4 - (badge ? badgeW + 1 : 0)
       parts.push(`<text x="${(x + 2.6).toFixed(2)}" y="${(y + 5).toFixed(2)}" font-size="3.2"`
-        + ` font-weight="700" fill="${INK}">${esc(fit(a.name, nameRoom, 3.2))}</text>`)
+        + ` font-weight="600" fill="${INK}">${esc(fit(a.name, nameRoom, 3.2))}</text>`)
       parts.push(`<text x="${(x + 2.6).toFixed(2)}" y="${(y + 9.6).toFixed(2)}" font-size="2.7"`
         + ` fill="${INK_SECONDARY}">${a.files.toLocaleString('en-GB')}`
         + ` file${a.files === 1 ? '' : 's'}</text>`)
@@ -301,7 +301,7 @@ export function renderFlowDiagram(map: RepoMap, widthMm = 255): string {
         + ` height="${BOX_H}" fill="none" stroke="${BORDER_LIGHT}" stroke-width="0.3"`
         + ` stroke-dasharray="1.6 1.4"/>`)
       parts.push(`<text x="${(x + 2.6).toFixed(2)}" y="${(y + 5).toFixed(2)}" font-size="3"`
-        + ` font-weight="700" fill="${INK_TERTIARY}">+ ${l.hidden.length} more</text>`)
+        + ` font-weight="600" fill="${INK_TERTIARY}">+ ${l.hidden.length} more</text>`)
       parts.push(`<text x="${(x + 2.6).toFixed(2)}" y="${(y + 9.6).toFixed(2)}" font-size="2.7"`
         + ` fill="${INK_TERTIARY}">${files.toLocaleString('en-GB')} files`
         + `${found > 0 ? `, ${found} findings` : ''}</text>`)

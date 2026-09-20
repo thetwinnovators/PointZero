@@ -15,7 +15,16 @@
 //
 // The tokens in `../brand.ts` are transcribed from `src/index.css`, which is
 // what the application renders from: the violet bolt, the magenta accent, the
-// #05070f canvas, Plus Jakarta over Manrope.
+// #05070f canvas. The typeface is the exception — the application's faces come
+// from Google Fonts, which a renderer with no network cannot fetch, so this is
+// set in Aptos falling back to Helvetica. See the note in `brand.ts`.
+//
+// ── Nothing is set bolder than semibold ──────────────────────────────────────
+//
+// 600 is the ceiling, headings included. Hierarchy is carried by size, colour
+// and space instead. A document where the headings, the labels, the severity
+// words and every `**emphasis**` in the prose are all at 700 has no emphasis
+// left to give, and reads as shouting at 9.9pt.
 //
 // ── One dark page, and the rest print ────────────────────────────────────────
 //
@@ -48,7 +57,7 @@ import {
   INK, INK_SECONDARY, INK_TERTIARY,
   BORDER_DARK, BORDER_LIGHT, WASH,
   HEADING_STACK, BODY_STACK, MONO_STACK,
-  SEVERITY_COLOUR,
+  SEVERITY_COLOUR, SECTION_ACCENT, accentFor,
 } from '../brand.js'
 import {
   overallGauge, severityDistribution, sectionRankingChart,
@@ -155,13 +164,16 @@ function statStrip(metrics: Metric[]): string {
     + `<div class="l">${esc(m.label)}</div></div>`).join('')}</div>`
 }
 
-/** A section's title page. Light, so the document stays printable. */
+/** A section's title page. Light, so the document stays printable, and in the
+ *  section's own accent so a reader opening the document in the middle knows
+ *  where they are before reading a word. */
 function dividerPage(s: PdfSection, index: number): string {
   const label = CATEGORY_LABEL[s.category]
-  return `<div class="divider">
+  const a = accentFor(s.category).light
+  return `<div class="divider sec-${s.category}">
   <div class="d-num">${String(index).padStart(2, '0')}</div>
   <div class="d-head">
-    <div class="d-icon">${icon(s.category, 9)}</div>
+    <div class="d-icon">${icon(s.category, 9, a)}</div>
     <div>
       <div class="d-kicker">Section ${index} of 10</div>
       <h2 class="d-title">${esc(label)}</h2>
@@ -215,8 +227,9 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
     && !frontMatter.includes(p))
 
   const contentsRows = meta.sections.map((s, i) => `<tr>
-    <td class="n">${String(i + 1).padStart(2, '0')}</td>
-    <td class="ic">${icon(s.category, 4.2)}</td>
+    <td class="n" style="color:${accentFor(s.category).light}">${
+      String(i + 1).padStart(2, '0')}</td>
+    <td class="ic">${icon(s.category, 4.2, accentFor(s.category).light)}</td>
     <td class="t">${esc(CATEGORY_LABEL[s.category])}</td>
     <td class="st">${esc(s.status)}</td>
     <td class="sc" style="color:${scoreColour(s.score)}">${
@@ -230,7 +243,16 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
   const byCategory = severityByCategoryChart(meta.sections.map((s) => ({
     label: CATEGORY_LABEL[s.category], counts: s.counts,
   })))
-  const distribution = severityDistribution(meta.severityCounts)
+  // ── Sized to the column it sits in, not to the page ────────────────────────
+  //
+  // This chart is the second cell of a 60mm + 10mm gap + rest grid, so it has
+  // 187mm of the 257mm content box. Rendered at the page width it reached
+  // 325mm, and Chromium's print shrink-to-fit is DOCUMENT-WIDE: one element
+  // past the printable width scaled every page in the file to 79%, including
+  // the cover, which is how a full-bleed cover ended up with white margins on
+  // two sides. Any chart placed inside a grid has to be told its real width.
+  const EXEC_CHART_W = 187
+  const distribution = severityDistribution(meta.severityCounts, EXEC_CHART_W)
   const flow = meta.repoMap ? renderFlowDiagram(meta.repoMap) : ''
   const byArea = meta.repoMap ? findingsByAreaChart(meta.repoMap.areas) : ''
 
@@ -240,7 +262,7 @@ ${font.css}
 @page cover { margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
-body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.6pt; line-height: 1.6;
+body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height: 1.62;
   background: #fff; }
 
 /* ── Cover ───────────────────────────────────────────────────────────────── */
@@ -252,22 +274,22 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.6pt; line-height:
   background: radial-gradient(circle, rgba(134,59,255,.30) 0%, rgba(134,59,255,0) 68%); }
 .cover > * { position: relative; }
 .brandline { display: flex; align-items: center; gap: 3.5mm; }
-.brandline .name { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 13pt;
+.brandline .name { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt;
   letter-spacing: -.01em; color: #fff; }
 .brandline .sub { font-size: 8pt; color: ${TEXT_TERTIARY}; margin-left: auto;
   letter-spacing: .16em; text-transform: uppercase; }
 .hr-dark { height: 1px; background: ${BORDER_DARK}; margin: 5mm 0 0; }
 .kicker { font-size: 7.5pt; letter-spacing: .26em; text-transform: uppercase;
-  color: ${ACCENT}; font-weight: 700; margin: 24mm 0 5mm; }
-.cover h1 { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 38pt;
+  color: ${ACCENT}; font-weight: 600; margin: 24mm 0 5mm; }
+.cover h1 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 38pt;
   line-height: 1.04; letter-spacing: -.025em; margin: 0 0 6mm; color: #fff; max-width: 190mm; }
 .standfirst { font-size: 10.5pt; line-height: 1.65; color: ${TEXT_SECONDARY};
   max-width: 165mm; margin: 0; }
 .score-box { position: absolute; top: 50mm; right: 22mm; width: 62mm;
   border: 1px solid ${BORDER_DARK}; background: rgba(255,255,255,.04); padding: 6mm; }
-.score-box .k { font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase;
-  color: ${ACCENT}; font-weight: 700; }
-.score-box .v { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 26pt;
+.score-box .k { font-size: 7.1pt; letter-spacing: .2em; text-transform: uppercase;
+  color: ${ACCENT}; font-weight: 600; }
+.score-box .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
   line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
 .score-box .v.words { font-size: 13pt; line-height: 1.25; }
 .cover .chips { position: absolute; left: 22mm; right: 22mm; bottom: 44mm; }
@@ -275,7 +297,7 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.6pt; line-height:
   display: grid; grid-template-columns: repeat(4, 1fr); }
 .cover .meta > div { border-left: 1px solid ${BORDER_DARK}; padding: 0 4mm; }
 .cover .meta > div:first-child { border-left: 0; padding-left: 0; }
-.cover .meta .k { font-size: 6.5pt; letter-spacing: .18em; text-transform: uppercase;
+.cover .meta .k { font-size: 7.1pt; letter-spacing: .18em; text-transform: uppercase;
   color: ${TEXT_TERTIARY}; font-weight: 600; }
 .cover .meta .v { font-size: 9.5pt; margin-top: 1.5mm; color: ${TEXT_PRIMARY};
   word-break: break-word; }
@@ -290,9 +312,9 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.6pt; line-height:
 .chip:first-child { border-left: 0; padding-left: 0; }
 .chip .dot { width: 2.1mm; height: 2.1mm; border-radius: 50%; display: inline-block;
   align-self: center; }
-.chip .n { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 14pt; color: ${INK}; }
+.chip .n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 14pt; color: ${INK}; }
 .chips.on-dark .chip .n { color: #fff; }
-.chip .l { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase;
+.chip .l { font-size: 7.6pt; letter-spacing: .14em; text-transform: uppercase;
   color: ${INK_TERTIARY}; }
 /* A zero is still printed. Dropping the row would let a reader read "absent"
    as "none found" — the distinction this whole report exists to keep. */
@@ -300,36 +322,40 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.6pt; line-height:
 
 /* ── Contents ────────────────────────────────────────────────────────────── */
 .page-break { break-after: page; }
-h1.page-title { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 26pt;
-  letter-spacing: -.025em; margin: 0 0 2mm; }
-.page-lede { font-size: 10.5pt; color: ${INK_SECONDARY}; max-width: 170mm; margin: 0 0 8mm; }
+/* A page title and its standfirst travel with what follows. Without this the
+   codebase page put its heading and two lines of lede at the foot of the
+   previous page and the diagram alone on the next. */
+h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
+  letter-spacing: -.025em; margin: 0 0 2mm; break-after: avoid; }
+.page-lede { font-size: 10.5pt; color: ${INK_SECONDARY}; max-width: 170mm; margin: 0 0 8mm;
+  break-after: avoid; break-inside: avoid; }
 table.toc { border-collapse: collapse; width: 100%; font-size: 10pt; }
 table.toc td { padding: 2.6mm 2mm; border-bottom: 1px solid ${BORDER_LIGHT};
   vertical-align: middle; }
-table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 800; color: ${INK_TERTIARY};
+table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${INK_TERTIARY};
   width: 12mm; font-size: 11pt; }
 table.toc td.ic { width: 8mm; }
-table.toc td.t { font-weight: 700; }
+table.toc td.t { font-weight: 600; }
 table.toc td.st { color: ${INK_SECONDARY}; width: 48mm; }
-table.toc td.sc { text-align: right; width: 24mm; font-weight: 800;
+table.toc td.sc { text-align: right; width: 24mm; font-weight: 600;
   font-family: ${HEADING_STACK}; }
 table.toc td.fd { text-align: right; width: 26mm; color: ${INK_SECONDARY}; }
-table.toc thead th { font-size: 6.8pt; letter-spacing: .15em; text-transform: uppercase;
-  color: ${INK_TERTIARY}; font-weight: 700; padding: 2mm; border-bottom: 1.2pt solid ${INK};
+table.toc thead th { font-size: 7.4pt; letter-spacing: .15em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; padding: 2mm; border-bottom: 1.2pt solid ${INK};
   text-align: left; }
 table.toc thead th.r { text-align: right; }
 
 /* ── Section divider ─────────────────────────────────────────────────────── */
 .divider { break-before: page; break-after: page; position: relative; height: 178mm; }
 .d-num { position: absolute; top: -6mm; right: 0; font-family: ${HEADING_STACK};
-  font-weight: 800; font-size: 86pt; line-height: 1; color: ${WASH}; letter-spacing: -.04em; }
+  font-weight: 600; font-size: 86pt; line-height: 1; color: ${WASH}; letter-spacing: -.04em; }
 .d-head { display: flex; align-items: center; gap: 5mm; position: relative;
   padding-top: 14mm; }
 .d-icon { width: 16mm; height: 16mm; border: 1px solid ${BORDER_LIGHT};
   display: flex; align-items: center; justify-content: center; flex: none; }
 .d-kicker { font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase;
-  color: ${ACCENT_ON_LIGHT}; font-weight: 700; }
-h2.d-title { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 30pt;
+  color: ${ACCENT_ON_LIGHT}; font-weight: 600; }
+h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
   letter-spacing: -.025em; margin: 1.5mm 0 0; border: 0; padding: 0; }
 /* A fixed measure rather than 1fr. Stretched across the full 257mm the
    label-and-value rows put "Status" and "Completed" a hand's width apart, and
@@ -337,13 +363,13 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 30pt;
 .d-grid { display: grid; grid-template-columns: 62mm 122mm; gap: 14mm; margin-top: 14mm;
   align-items: start; position: relative; justify-content: start; }
 .d-gauge { text-align: center; }
-.d-word { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 12pt;
+.d-word { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt;
   margin-top: -2mm; }
 .d-row { display: flex; justify-content: space-between; padding: 2.6mm 0;
   border-bottom: 1px solid ${BORDER_LIGHT}; }
-.d-row .k { font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase;
-  color: ${INK_TERTIARY}; font-weight: 700; }
-.d-row .v { font-weight: 700; }
+.d-row .k { font-size: 8.1pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; }
+.d-row .v { font-weight: 600; }
 .d-reason { background: ${WASH}; border-left: 3pt solid ${ACCENT_ON_LIGHT};
   padding: 3mm 4mm; margin: 4mm 0 0; color: ${INK_SECONDARY}; }
 
@@ -351,55 +377,65 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 30pt;
 .stats { display: flex; gap: 0; margin: 6mm 0; border-top: 2px solid ${INK}; }
 .stat { flex: 1; padding: 4mm 4mm 4mm 0; border-right: 1px solid ${BORDER_LIGHT}; }
 .stat:last-child { border-right: 0; }
-.stat .v { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 20pt;
+.stat .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 20pt;
   letter-spacing: -.02em; color: ${ACCENT_ON_LIGHT}; line-height: 1.05; }
-.stat .l { font-size: 7.6pt; letter-spacing: .1em; text-transform: uppercase;
+.stat .l { font-size: 8.1pt; letter-spacing: .1em; text-transform: uppercase;
   color: ${INK_TERTIARY}; font-weight: 600; margin-top: 1mm; }
-.fig { margin: 4mm 0 3mm; break-inside: avoid; }
+/* A figure, its title and its caption are one object. Without these the
+   ranking chart broke to the next page and left "Section health, worst first"
+   alone at the foot of the previous one, under half a page of white. The
+   headings get this from their element; a div has to be told. */
+.fig { margin: 4mm 0 3mm; break-inside: avoid; break-before: avoid; }
 .fig svg { display: block; max-width: 100%; }
-.fig-empty { background: ${WASH}; padding: 4mm; color: ${INK_SECONDARY}; margin: 4mm 0; }
-.fig-cap { font-size: 8.2pt; color: ${INK_TERTIARY}; margin: 0 0 6mm; max-width: 175mm; }
-.fig-title { font-family: ${HEADING_STACK}; font-weight: 700; font-size: 10.5pt;
-  margin: 7mm 0 1mm; }
+.fig-empty { background: ${WASH}; padding: 4mm; color: ${INK_SECONDARY}; margin: 4mm 0;
+  break-before: avoid; }
+.fig-cap { font-size: 8.8pt; color: ${INK_TERTIARY}; margin: 0 0 6mm; max-width: 175mm;
+  break-before: avoid; break-inside: avoid; }
+.fig-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 10.5pt;
+  margin: 7mm 0 1mm; break-after: avoid; break-inside: avoid; }
 
 /* ── The flow ────────────────────────────────────────────────────────────── */
 .body { column-count: 2; column-gap: 9mm; column-fill: auto; }
-/* Things you look at rather than read. Half a chart is not half as useful. */
-.body table, .body pre, .body .fig, .body .stats, .body .fig-cap, .body .fig-title,
-.body h3 { column-span: all; }
+/* Things you look at rather than read. Half a chart is not half as useful.
+   Headings are deliberately NOT on this list: a spanner splits the column flow
+   into a balanced block on each side of it, so a full-width h3 every few lines
+   turned the executive summary into a run of two-line fragments stretched
+   across the page with the rest of the column empty. */
+.body table, .body pre, .body .fig, .body .stats, .body .fig-cap,
+.body .fig-title { column-span: all; }
 
-h2 { font-family: ${HEADING_STACK}; font-size: 17pt; font-weight: 800;
+h2 { font-family: ${HEADING_STACK}; font-size: 17pt; font-weight: 600;
   letter-spacing: -.02em; margin: 0 0 3mm; padding-bottom: 2.5mm;
   border-bottom: 2px solid ${ACCENT_ON_LIGHT}; break-after: avoid; }
-h3 { font-family: ${HEADING_STACK}; font-weight: 700; font-size: 12pt; margin: 6mm 0 2mm;
+h3 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt; margin: 6mm 0 2mm;
   letter-spacing: -.01em; border-bottom: 1px solid ${BORDER_LIGHT}; padding-bottom: 1.5mm;
   break-after: avoid; }
-h4 { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 11pt; margin: 6mm 0 2mm;
+h4 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11pt; margin: 6mm 0 2mm;
   break-after: avoid; break-inside: avoid; }
 /* The six parts of a finding. Set as labels rather than headings so the
    finding reads as one block with six named fields, which is what it is. */
-h5 { font-size: 7.4pt; letter-spacing: .16em; text-transform: uppercase; font-weight: 700;
+h5 { font-size: 8.1pt; letter-spacing: .16em; text-transform: uppercase; font-weight: 600;
   color: ${ACCENT_ON_LIGHT}; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm;
   border-bottom: 1px solid ${BORDER_LIGHT}; break-after: avoid; }
 p { margin: 0 0 2.6mm; }
-strong { font-weight: 700; }
+strong { font-weight: 600; }
 em { font-style: normal; color: ${INK_SECONDARY}; }
 
 blockquote { margin: 0 0 3.5mm; padding: 2.6mm 4mm; background: ${WASH};
   border-left: 2.5pt solid ${ACCENT_ON_LIGHT}; color: ${INK_SECONDARY};
-  break-inside: avoid; font-size: 9pt; }
+  break-inside: avoid; font-size: 9.4pt; }
 blockquote p:last-child { margin-bottom: 0; }
 
-code { font-family: ${MONO_STACK}; font-size: 8.4pt; background: ${WASH};
+code { font-family: ${MONO_STACK}; font-size: 8.8pt; background: ${WASH};
   padding: .3mm 1.2mm; color: ${INK}; word-break: break-all; }
 hr { border: 0; border-top: 1px solid ${BORDER_LIGHT}; margin: 7mm 0; }
 ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
 li { margin-bottom: 1.4mm; }
 
-table { border-collapse: collapse; width: 100%; margin: 0 0 5mm; font-size: 8.6pt;
+table { border-collapse: collapse; width: 100%; margin: 0 0 5mm; font-size: 9pt;
   break-inside: avoid; }
-th { text-align: left; font-size: 6.8pt; letter-spacing: .15em; text-transform: uppercase;
-  color: ${INK_TERTIARY}; font-weight: 700; padding: 2mm 2.5mm; border-bottom: 1.2pt solid ${INK}; }
+th { text-align: left; font-size: 7.4pt; letter-spacing: .15em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; padding: 2mm 2.5mm; border-bottom: 1.2pt solid ${INK}; }
 td { padding: 2mm 2.5mm; border-bottom: 1px solid ${BORDER_LIGHT}; vertical-align: top; }
 tr:nth-child(even) td { background: ${WASH}; }
 
@@ -408,7 +444,7 @@ tr:nth-child(even) td { background: ${WASH}; }
    Light grey rather than reversed: this document is meant to be printed, and a
    full-width black panel on every third page is what stops that happening. */
 pre.prompt { background: ${WASH}; color: ${INK}; padding: 4mm 5mm;
-  font-family: ${MONO_STACK}; font-size: 7.6pt; line-height: 1.5;
+  font-family: ${MONO_STACK}; font-size: 8.4pt; line-height: 1.5;
   white-space: pre-wrap; margin: 0 0 4mm; border-left: 3pt solid ${ACCENT_ON_LIGHT};
   border-top: 1px solid ${BORDER_LIGHT}; border-right: 1px solid ${BORDER_LIGHT};
   border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
@@ -419,6 +455,26 @@ pre.prompt { background: ${WASH}; color: ${INK}; padding: 4mm 5mm;
 ${SEVERITY_ORDER.map((s) => `h4.sev-${s} { color: ${SEVERITY_COLOUR[s].light}; }
 h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 2.4mm;
   background: ${SEVERITY_COLOUR[s].light}; margin-right: 2.2mm; vertical-align: middle; }`).join('\n')}
+
+/* ── Each section in its own accent ──────────────────────────────────────────
+   Carried from the divider through every page of the section, so a reader who
+   opens the document in the middle knows where they are before reading a word.
+   Severity is deliberately NOT part of this: it keeps the ramp above, because
+   a reader who sees two colour systems cannot tell which one means urgent. */
+${Object.keys(SECTION_ACCENT).map((c) => {
+  const a = accentFor(c).light
+  return `.sec-${c} h5 { color: ${a}; }
+.sec-${c} h3 { color: ${a}; }
+.sec-${c} blockquote { border-left-color: ${a}; }
+.sec-${c} pre.prompt { border-left-color: ${a}; }
+.sec-${c} code { color: ${a}; }
+.sec-${c} .stat .v { color: ${a}; }
+.sec-${c} .d-kicker { color: ${a}; }
+.sec-${c} h2.d-title { border-bottom-color: ${a}; }
+.sec-${c} .d-icon { border-color: ${a}; }
+.sec-${c} .d-num { color: ${a}; opacity: .10; }
+.sec-${c} .d-row .k { color: ${a}; }`
+}).join('\n')}
 </style></head><body>
 
 <div class="cover">
@@ -506,8 +562,12 @@ ${frontMatter.map((p) => `<div class="page-break"><h2>${esc(p.title)}</h2>
 
 ${meta.sections.map((s, i) => {
     const part = find(CATEGORY_LABEL[s.category])
+    // The body carries the section's class so its field labels, rules and
+    // finding numbers take the section's accent — the colour set on the
+    // divider continues through the pages it introduces.
     return dividerPage(s, i + 1)
-      + `\n<div class="body">${part ? decorate(markdownToHtml(part.body)) : ''}</div>`
+      + `\n<div class="body sec-${s.category}">${
+        part ? decorate(markdownToHtml(part.body)) : ''}</div>`
   }).join('\n')}
 
 ${unclaimed.map((p) => `<div class="page-break"><h2>${esc(p.title)}</h2>

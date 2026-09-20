@@ -115,7 +115,7 @@ export function overallGauge(score: number | null, widthMm = 58): string {
       },
       detail: {
         offsetCenter: [0, '-4%'],
-        fontSize: score === null ? 15 : 40, fontWeight: 800,
+        fontSize: score === null ? 15 : 40, fontWeight: 600,
         color: score === null ? INK_TERTIARY : INK,
         fontFamily: BODY_STACK,
         formatter: () => (score === null ? 'No score' : String(score)),
@@ -155,7 +155,7 @@ export function severityDistribution(
       itemStyle: { color: SEVERITY_COLOUR[s].light },
       label: {
         show: (counts[s] ?? 0) / total > 0.06,
-        color: '#fff', fontWeight: 800, fontSize: 12, fontFamily: BODY_STACK,
+        color: '#fff', fontWeight: 600, fontSize: 12, fontFamily: BODY_STACK,
       },
       data: [counts[s] ?? 0],
     })),
@@ -215,7 +215,7 @@ export function sectionRankingChart(rows: RankRow[], widthMm = 255): string {
         })),
         label: {
           show: true, position: 'right', distance: 8,
-          fontSize: 11, fontWeight: 700, color: INK, fontFamily: BODY_STACK,
+          fontSize: 11, fontWeight: 600, color: INK, fontFamily: BODY_STACK,
           formatter: (p: { dataIndex: number }) => {
             const r = ordered[p.dataIndex]!
             return r.score === null ? 'no score' : String(r.score)
@@ -261,7 +261,7 @@ export function findingsByAreaChart(
       })),
       label: {
         show: true, position: 'right', distance: 8,
-        fontSize: 11, fontWeight: 700, color: INK, fontFamily: BODY_STACK,
+        fontSize: 11, fontWeight: 600, color: INK, fontFamily: BODY_STACK,
       },
     }],
   }, widthMm, Math.max(30, ranked.length * 7.6 + 4))

@@ -29,12 +29,7 @@
 // Collapsing them lets a reader mistake "we are sure this is minor" for "this
 // might be serious", which is the one confusion this report exists to prevent.
 
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
 import type { Severity } from './types.js'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
 
 /** The mark. Violet, from `public/favicon.svg`. */
 export const BOLT_VIOLET = '#863bff'
@@ -71,97 +66,107 @@ export const WASH = '#f5f5f8'
 /**
  * The severity ramp, at both polarities.
  *
- * Five steps from four semantic tokens: critical and medium take danger and
- * warning directly, high sits between them on an orange that exists in neither
- * token set but is needed — four colours cannot carry five ranks without two of
- * them reading as the same urgency.
+ * ── Five real tokens, not an invented ramp ───────────────────────────────────
+ *
+ * The first version of this picked five reds and ambers that looked right and
+ * belonged to nothing. Every step below is one of FlowAgent's own tokens from
+ * `src/index.css`, so a severity in a report is the same colour the application
+ * would use for it:
+ *
+ *   critical  --color-signal    #f43f5e   rose
+ *   high      --color-danger    #f87171   red
+ *   medium    --color-warning   #fbbf24   amber
+ *   low       --color-info      #a5b4fc   indigo
+ *   info      --color-concept   #94a3b8   slate
+ *
+ * The `light` value of each is that same hue taken several steps darker, which
+ * is what the hue needs to hold at 9pt on white. It is the same colour, not a
+ * different one: red-400 becomes red-600, amber-400 becomes amber-700. A ramp
+ * tuned for #05070f fails on paper — #f87171 on white is a pink smear.
  */
 export const SEVERITY_COLOUR: Record<Severity, { dark: string; light: string }> = {
-  critical: { dark: '#f87171', light: '#c11d2b' },
-  high: { dark: '#fb923c', light: '#c2410c' },
-  medium: { dark: '#fbbf24', light: '#a16207' },
-  low: { dark: '#a5b4fc', light: '#4f56c9' },
-  info: { dark: 'rgba(255,255,255,0.45)', light: '#6b7280' },
+  critical: { dark: '#f43f5e', light: '#be123c' },
+  high: { dark: '#f87171', light: '#dc2626' },
+  medium: { dark: '#fbbf24', light: '#b45309' },
+  low: { dark: '#a5b4fc', light: '#4f46e5' },
+  info: { dark: '#94a3b8', light: '#475569' },
 }
 
-export const SUCCESS = { dark: '#2dd4bf', light: '#0d8a7d' }
+/** `--color-success`, teal, and its on-paper sibling. */
+export const SUCCESS = { dark: '#2dd4bf', light: '#0d9488' }
 
 /**
- * The type stacks, from `--font-heading` and `--font-sans`.
+ * A colour per section, from FlowAgent's node-type accents.
  *
- * The fallbacks matter more here than in the browser: a PDF renders once, on
- * whatever fonts the machine has, and nobody sees it fail. League Spartan is
- * listed after Plus Jakarta Sans because it is bundled and geometric, so a
- * machine without the brand faces still produces a heading with the right
- * weight rather than dropping to Times.
+ * ── Why a section has a colour at all ────────────────────────────────────────
+ *
+ * This document runs to eighty-odd pages. A reader who opens it in the middle
+ * needs to know which section they are in before they read a word, and a colour
+ * carried by the divider, the contents row and every field label inside the
+ * section does that without another line of chrome.
+ *
+ * The values are `--color-topic`, `--color-tool`, `--color-company` and the
+ * rest — the accents the application already uses to distinguish one kind of
+ * thing from another. Reusing them means the report and the product agree, and
+ * that nobody has to invent a tenth colour that sits oddly beside the nine.
+ *
+ * These never carry severity. Severity has the ramp above, and a reader who
+ * sees two colour systems cannot tell which one means "urgent".
  */
-export const HEADING_STACK =
-  `'Plus Jakarta Sans', 'League Spartan', 'Manrope', system-ui, sans-serif`
-export const BODY_STACK = `'Manrope', 'Inter', system-ui, sans-serif`
-export const MONO_STACK = `'JetBrains Mono', Consolas, 'Courier New', monospace`
+export const SECTION_ACCENT: Record<string, { dark: string; light: string }> = {
+  error_log: { dark: '#f43f5e', light: '#be123c' }, // signal
+  product_intel: { dark: '#d946ef', light: '#a21caf' }, // topic
+  engineering_quality: { dark: '#06b6d4', light: '#0e7490' }, // tool
+  monetization: { dark: '#10b981', light: '#047857' }, // learning
+  seo: { dark: '#3b82f6', light: '#1d4ed8' }, // company
+  marketplace_health: { dark: '#14b8a6', light: '#0f766e' }, // creator
+  role_journeys: { dark: '#8b5cf6', light: '#6d28d9' }, // social post
+  competitive_gaps: { dark: '#6366f1', light: '#4338ca' }, // article
+  compliance: { dark: '#a855f7', light: '#7e22ce' }, // memory
+  security_qa: { dark: '#ec4899', light: '#be185d' }, // video
+}
+
+/** The fallback for a category with no accent, so an interpolation never
+ *  produces `undefined` in a stylesheet. */
+export const SECTION_ACCENT_FALLBACK = { dark: '#d946ef', light: '#b81fd1' }
+
+export const accentFor = (category: string): { dark: string; light: string } =>
+  SECTION_ACCENT[category] ?? SECTION_ACCENT_FALLBACK
 
 /**
- * The faces to embed, in preference order per role.
+ * The type stacks.
  *
- * Files live beside the Poschi exporter's, which is where the repository keeps
- * its embedded type. A face that is not on disk is skipped and reported, never
- * substituted silently.
+ * ── Why not the application's own faces ──────────────────────────────────────
+ *
+ * `src/index.css` asks for Plus Jakarta Sans and Manrope, which the browser
+ * fetches from Google Fonts. A PDF renderer cannot: it loads the page with no
+ * network, so a face has to be on disk and embedded, and neither of those is.
+ * Every export carried a warning saying it had been set in something else.
+ *
+ * Aptos ships with current Windows and Office; Helvetica is one of the fourteen
+ * faces every PDF reader is required to have, and Chromium resolves it to Arial
+ * or Liberation Sans where it is not installed. Between them there is no
+ * machine that falls through to a serif, which is the failure worth avoiding —
+ * a report set in Times looks like it came from somewhere else entirely.
+ *
+ * One stack for headings and body, differentiated by weight and size rather
+ * than by family. A display face the reader does not have is worse than no
+ * display face.
  */
-const FACES: Array<{ family: string; weight: number; file: string; fmt: string }> = [
-  { family: 'Manrope', weight: 400, file: 'Manrope-400.woff2', fmt: 'woff2' },
-  { family: 'Manrope', weight: 600, file: 'Manrope-600.woff2', fmt: 'woff2' },
-  { family: 'Manrope', weight: 700, file: 'Manrope-700.woff2', fmt: 'woff2' },
-  { family: 'Plus Jakarta Sans', weight: 600, file: 'PlusJakartaSans-600.woff2', fmt: 'woff2' },
-  { family: 'Plus Jakarta Sans', weight: 800, file: 'PlusJakartaSans-800.woff2', fmt: 'woff2' },
-  // Bundled already, and the reason a missing brand face degrades rather than
-  // collapses.
-  { family: 'Inter', weight: 400, file: 'Inter-400.woff2', fmt: 'woff2' },
-  { family: 'Inter', weight: 600, file: 'Inter-600.woff2', fmt: 'woff2' },
-  { family: 'Inter', weight: 700, file: 'Inter-700.woff2', fmt: 'woff2' },
-  { family: 'League Spartan', weight: 700, file: 'LeagueSpartan-Bold.ttf', fmt: 'truetype' },
-]
-
-const DIRS = [
-  join(HERE, 'fonts'),
-  join(HERE, '..', 'integrations', 'poschi', 'reports', 'fonts'),
-]
-
-let cached: { css: string; missing: string[] } | null = null
+export const HEADING_STACK = `Aptos, Helvetica, Arial, 'Liberation Sans', sans-serif`
+export const BODY_STACK = `Aptos, Helvetica, Arial, 'Liberation Sans', sans-serif`
+export const MONO_STACK = `'Aptos Mono', Consolas, 'Courier New', monospace`
 
 /**
- * The typefaces as inline `@font-face` rules, base64 in the document.
+ * The `@font-face` rules to inline. There are none.
  *
- * Inline because the renderer must not make a network request: a report that
- * claims nothing left the machine cannot fetch a font while saying so.
- *
- * `missing` names the faces that were not found, so a caller can record it as a
- * limitation. A report set in the wrong typeface still says everything true and
- * still looks like it came from somewhere else; that is worth stating and not
- * worth failing an export over.
+ * Kept as a function rather than deleted so the exporter still has one place to
+ * ask, and so `missing` stays part of the contract: if a brand face is ever
+ * bundled, this is where it goes, and the caller already knows how to report
+ * one that is absent.
  */
 export function flowAgentFontFace(): { css: string; missing: string[] } {
-  if (cached) return cached
-  const parts: string[] = []
-  const missing: string[] = []
-
-  for (const f of FACES) {
-    let loaded = false
-    for (const dir of DIRS) {
-      try {
-        const b64 = readFileSync(join(dir, f.file)).toString('base64')
-        const mime = f.fmt === 'woff2' ? 'font/woff2' : 'font/ttf'
-        parts.push(`@font-face{font-family:'${f.family}';font-weight:${f.weight};`
-          + `font-style:normal;font-display:block;`
-          + `src:url(data:${mime};base64,${b64}) format('${f.fmt}');}`)
-        loaded = true
-        break
-      } catch { /* try the next directory */ }
-    }
-    if (!loaded) missing.push(`${f.family} ${f.weight}`)
-  }
-
-  cached = { css: parts.join(''), missing }
-  return cached
+  return { css: '', missing: [] }
 }
 
 /** The bolt, at a given height, in the brand violet with its cyan highlight

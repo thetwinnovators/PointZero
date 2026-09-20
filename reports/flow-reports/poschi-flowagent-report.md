@@ -30,7 +30,7 @@
 
 ## Executive Summary
 
-1859 files were read and 182 skipped. 38 findings across 9 of 10 sections, the most severe being high: No continuous integration configuration. The overall score is 72 out of 100.
+1,859 files were read and 182 skipped. 38 findings across 9 of 10 sections, the most severe being high: No continuous integration configuration. The overall score is 72 out of 100.
 
 ### Overall Health
 
@@ -122,11 +122,13 @@ When something goes wrong inside the product, the code notices the problem and t
 
 ##### Where it was found
 
-- `scripts/android-prune-assets.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
-- `scripts/check-deploy-target.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
-- `scripts/mint-agent-credential.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
-- `scripts/prune-dead-assets.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
-- `src/components/admin/RequireAdminAccess.tsx` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
+150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log. Found in:
+
+- `scripts/android-prune-assets.mjs`
+- `scripts/check-deploy-target.mjs`
+- `scripts/mint-agent-credential.mjs`
+- `scripts/prune-dead-assets.mjs`
+- `src/components/admin/RequireAdminAccess.tsx`
 
 All paths are relative to the repository root.
 
@@ -403,12 +405,14 @@ test is introduced.
 
 ##### Where it was found
 
-- `scripts/clientbot-adversarial.js` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
-- `src/components/admin/AdminProviderActions.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
-- `src/components/admin/ProviderPlanEditor.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
-- `src/pages/admin/AdminProviders.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
-- `src/pages/admin/AdminUsers.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
-- `src/pages/provider/planSelection/ChangePlanModal.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
+A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here. Found in:
+
+- `scripts/clientbot-adversarial.js`
+- `src/components/admin/AdminProviderActions.tsx`
+- `src/components/admin/ProviderPlanEditor.tsx`
+- `src/pages/admin/AdminProviders.tsx`
+- `src/pages/admin/AdminUsers.tsx`
+- `src/pages/provider/planSelection/ChangePlanModal.tsx`
 
 All paths are relative to the repository root.
 
@@ -470,12 +474,14 @@ Acceptance: every flagged file has a verdict, and the report names no secret val
 
 ##### Where it was found
 
-- `src/pages/provider/ProviderSchedule.tsx (6639)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
-- `src/pages/provider/ProviderOnboarding.tsx (4277)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
-- `src/pages/ProviderProfilePage.tsx (3259)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
-- `src/components/HelpSupportModal.tsx (2957)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
-- `src/pages/admin/AdminSubscriptions.tsx (2634)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
-- `src/pages/provider/ProviderServices.tsx (2222)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
+55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines. Found in:
+
+- `src/pages/provider/ProviderSchedule.tsx (6639)`
+- `src/pages/provider/ProviderOnboarding.tsx (4277)`
+- `src/pages/ProviderProfilePage.tsx (3259)`
+- `src/components/HelpSupportModal.tsx (2957)`
+- `src/pages/admin/AdminSubscriptions.tsx (2634)`
+- `src/pages/provider/ProviderServices.tsx (2222)`
 
 All paths are relative to the repository root.
 
@@ -516,9 +522,11 @@ Some code builds part of a web page out of text while the product is running, ra
 
 ##### Where it was found
 
-- `scripts/clientbot-adversarial.js` — These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
-- `src/components/auth/CaptchaField.tsx` — These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
-- `src/pages/admin/cms/RichTextEditor.tsx` — These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
+These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied. Found in:
+
+- `scripts/clientbot-adversarial.js`
+- `src/components/auth/CaptchaField.tsx`
+- `src/pages/admin/cms/RichTextEditor.tsx`
 
 All paths are relative to the repository root.
 
@@ -577,11 +585,13 @@ The project has 137 file(s) of automated tests.
 
 ##### Where it was found
 
-- `src/components/account/AuthenticatorAppHelp.test.tsx` — 137 of 1237 source files are tests.
-- `src/components/account/TwoFactorSection.help.test.tsx` — 137 of 1237 source files are tests.
-- `src/components/admin/activity/ActivityPanel.test.tsx` — 137 of 1237 source files are tests.
-- `src/components/admin/AdminUserFinance.utils.test.ts` — 137 of 1237 source files are tests.
-- `src/components/admin/cms/CMSPreviewPane.test.tsx` — 137 of 1237 source files are tests.
+137 of 1237 source files are tests. Found in:
+
+- `src/components/account/AuthenticatorAppHelp.test.tsx`
+- `src/components/account/TwoFactorSection.help.test.tsx`
+- `src/components/admin/activity/ActivityPanel.test.tsx`
+- `src/components/admin/AdminUserFinance.utils.test.ts`
+- `src/components/admin/cms/CMSPreviewPane.test.tsx`
 
 All paths are relative to the repository root.
 
@@ -622,11 +632,13 @@ The product already sends its crashes to a monitoring service.
 
 ##### Where it was found
 
-- `src/App.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
-- `src/components/ErrorBoundary.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
-- `src/lib/lazyPage.ts` — 6 file(s) define an error boundary and 5 install a global handler.
-- `src/main.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
-- `src/pages/admin/AdminErrorLog.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
+6 file(s) define an error boundary and 5 install a global handler. Found in:
+
+- `src/App.tsx`
+- `src/components/ErrorBoundary.tsx`
+- `src/lib/lazyPage.ts`
+- `src/main.tsx`
+- `src/pages/admin/AdminErrorLog.tsx`
 
 All paths are relative to the repository root.
 
@@ -679,12 +691,14 @@ Worth confirming the boundary wraps the whole route tree rather than one branch.
 
 ##### Where it was found
 
-- `POSCHI_STAKEHOLDER_FUNCTIONAL_AUDIT.md:31  | **High** | 14 | Annual price shown ≠ charged; blocked time bookable; staff data mis-scoped; unread badges dead; provider revenue triple-co` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
-- `POSCHI_STAKEHOLDER_FUNCTIONAL_AUDIT.md:52  | **Money: Invoices** | PARTIAL | Real CRUD & Stripe pay, but **hardcoded 8% tax**, `amount` means subtotal-or-total inconsistently, and `Pr` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
-- `src/components/admin/ExceptionRadar.tsx:163  placeholder="e.g. known, price ids land with the new processor account"` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
-- `src/components/booking/flow/tabs/GiftCardTab.tsx:70  <input type="number" min={10} max={500} placeholder="Enter amount" value={giftCustomAmount} onChange={(e) => { setGiftCustomAmount(e.target.` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
-- `src/components/pos/PosReaderModal.tsx:55  placeholder="Custom amount"` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
-- `src/components/provider/CollectBalanceModal.TipStep.tsx:136  placeholder="Custom amount"` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
+Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left. Found in:
+
+- `POSCHI_STAKEHOLDER_FUNCTIONAL_AUDIT.md:31  | **High** | 14 | Annual price shown ≠ charged; blocked time bookable; staff data mis-scoped; unread badges dead; provider revenue triple-co`
+- `POSCHI_STAKEHOLDER_FUNCTIONAL_AUDIT.md:52  | **Money: Invoices** | PARTIAL | Real CRUD & Stripe pay, but **hardcoded 8% tax**, `amount` means subtotal-or-total inconsistently, and `Pr`
+- `src/components/admin/ExceptionRadar.tsx:163  placeholder="e.g. known, price ids land with the new processor account"`
+- `src/components/booking/flow/tabs/GiftCardTab.tsx:70  <input type="number" min={10} max={500} placeholder="Enter amount" value={giftCustomAmount} onChange={(e) => { setGiftCustomAmount(e.target.`
+- `src/components/pos/PosReaderModal.tsx:55  placeholder="Custom amount"`
+- `src/components/provider/CollectBalanceModal.TipStep.tsx:136  placeholder="Custom amount"`
 
 All paths are relative to the repository root.
 
@@ -746,11 +760,13 @@ names every place a record is written as completed when nothing was collected.
 
 ##### Where it was found
 
-- `src/components/AutopayManagementCard.tsx:284` — No processor package is declared, yet calls that move money are present — worth checking what they call.
-- `supabase/functions/charge-no-show/index.ts:159` — No processor package is declared, yet calls that move money are present — worth checking what they call.
-- `supabase/functions/create-booking-deposit/index.ts:179` — No processor package is declared, yet calls that move money are present — worth checking what they call.
-- `supabase/functions/create-payment-intent/index.ts:690` — No processor package is declared, yet calls that move money are present — worth checking what they call.
-- `supabase/functions/create-spotlight-purchase/index.ts:188` — No processor package is declared, yet calls that move money are present — worth checking what they call.
+No processor package is declared, yet calls that move money are present — worth checking what they call. Found in:
+
+- `src/components/AutopayManagementCard.tsx:284`
+- `supabase/functions/charge-no-show/index.ts:159`
+- `supabase/functions/create-booking-deposit/index.ts:179`
+- `supabase/functions/create-payment-intent/index.ts:690`
+- `supabase/functions/create-spotlight-purchase/index.ts:188`
 
 All paths are relative to the repository root.
 
@@ -1132,9 +1148,11 @@ The machinery for a feature exists, but nothing a customer can click leads to it
 
 ##### Where it was found
 
-- `docs/OPEN-ITEMS.md` — The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
-- `House_of_Style_Business_Model_and_UX_Flows.md` — The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
-- `src/App.tsx` — The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
+The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between. Found in:
+
+- `docs/OPEN-ITEMS.md`
+- `House_of_Style_Business_Model_and_UX_Flows.md`
+- `src/App.tsx`
 
 All paths are relative to the repository root.
 
@@ -1176,9 +1194,11 @@ The machinery for a feature exists, but nothing a customer can click leads to it
 
 ##### Where it was found
 
-- `scripts/android-clean-assets.mjs` — The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
-- `src/App.tsx` — The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
-- `src/components/HeroSection.tsx` — The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
+The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss. Found in:
+
+- `scripts/android-clean-assets.mjs`
+- `src/App.tsx`
+- `src/components/HeroSection.tsx`
 
 All paths are relative to the repository root.
 
@@ -1220,9 +1240,11 @@ The machinery for a feature exists, but nothing a customer can click leads to it
 
 ##### Where it was found
 
-- `src/App.tsx` — The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
-- `src/components/provider/guideMe/guideSteps.ts` — The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
-- `src/lib/routeMap.json` — The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
+The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one. Found in:
+
+- `src/App.tsx`
+- `src/components/provider/guideMe/guideSteps.ts`
+- `src/lib/routeMap.json`
 
 All paths are relative to the repository root.
 
@@ -1264,9 +1286,11 @@ The machinery for a feature exists, but nothing a customer can click leads to it
 
 ##### Where it was found
 
-- `docs/ops/addon-price-ids.md` — The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
-- `docs/poschi-pain-points.md` — The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
-- `docs/production-migration-checklist.html` — The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
+The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget. Found in:
+
+- `docs/ops/addon-price-ids.md`
+- `docs/poschi-pain-points.md`
+- `docs/production-migration-checklist.html`
 
 All paths are relative to the repository root.
 
@@ -1509,10 +1533,12 @@ The product charges people again on a schedule. Nothing in the code shows the te
 
 ##### Where it was found
 
-- `BRAND_AMBASSADOR_PROGRAM.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
-- `CHANGELOG.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
-- `docs/data-fetching.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
-- `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
+Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step. Found in:
+
+- `BRAND_AMBASSADOR_PROGRAM.md`
+- `CHANGELOG.md`
+- `docs/data-fetching.md`
+- `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md`
 
 All paths are relative to the repository root.
 
@@ -1578,10 +1604,12 @@ The product sends messages to people. Where they agreed to receive them is not v
 
 ##### Where it was found
 
-- `CONDITIONAL_LAUNCH_VERDICT.md` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
-- `docs/handoff/PROD_SUPABASE_HANDOFF.md` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
-- `docs/OPEN-ITEMS.md` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
-- `docs/production-migration-checklist.html` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
+SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work. Found in:
+
+- `CONDITIONAL_LAUNCH_VERDICT.md`
+- `docs/handoff/PROD_SUPABASE_HANDOFF.md`
+- `docs/OPEN-ITEMS.md`
+- `docs/production-migration-checklist.html`
 
 All paths are relative to the repository root.
 
@@ -1647,10 +1675,12 @@ This is a finding about obligations the product takes on by doing what it does. 
 
 ##### Where it was found
 
-- `BRAND_AMBASSADOR_PROGRAM.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
-- `CONDITIONAL_LAUNCH_VERDICT.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
-- `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
-- `docs/flowagent-access-strategy.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
+This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s). Found in:
+
+- `BRAND_AMBASSADOR_PROGRAM.md`
+- `CONDITIONAL_LAUNCH_VERDICT.md`
+- `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md`
+- `docs/flowagent-access-strategy.md`
 
 All paths are relative to the repository root.
 
@@ -1692,10 +1722,12 @@ A way to cancel exists. Whether it is as easy to cancel as it was to sign up can
 
 ##### Where it was found
 
-- `CHANGELOG.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
-- `docs/BETA_TESTING.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
-- `docs/ops/payments-rollback.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
-- `docs/poschi-pain-points.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
+Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app. Found in:
+
+- `CHANGELOG.md`
+- `docs/BETA_TESTING.md`
+- `docs/ops/payments-rollback.md`
+- `docs/poschi-pain-points.md`
 
 All paths are relative to the repository root.
 
@@ -1919,10 +1951,12 @@ The product sends messages to people. Where they agreed to receive them is not v
 
 ##### Where it was found
 
-- `BRAND_AMBASSADOR_PROGRAM.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
-- `CONDITIONAL_LAUNCH_VERDICT.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
-- `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
-- `docs/handoff/PROD_SUPABASE_HANDOFF.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
+Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone. Found in:
+
+- `BRAND_AMBASSADOR_PROGRAM.md`
+- `CONDITIONAL_LAUNCH_VERDICT.md`
+- `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md`
+- `docs/handoff/PROD_SUPABASE_HANDOFF.md`
 
 All paths are relative to the repository root.
 
@@ -1985,10 +2019,12 @@ The signup asks for an age or a date of birth.
 
 ##### Where it was found
 
-- `docs/OPEN-ITEMS.md` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
-- `SECTION_61_DELIVERABLES.md` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
-- `src/components/DateOfBirthBanner.tsx` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
-- `src/components/payment-processors/ProcessorSettingsPanel.tsx` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
+An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question. Found in:
+
+- `docs/OPEN-ITEMS.md`
+- `SECTION_61_DELIVERABLES.md`
+- `src/components/DateOfBirthBanner.tsx`
+- `src/components/payment-processors/ProcessorSettingsPanel.tsx`
 
 All paths are relative to the repository root.
 
@@ -2058,8 +2094,10 @@ A secret is checked by comparing it character by character, and the check stops 
 
 ##### Where it was found
 
-- `supabase/functions/backfill-zombie-trials/index.ts` — The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network.
-- `supabase/functions/sync-from-google-calendar/index.ts` — The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network.
+The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network. Found in:
+
+- `supabase/functions/backfill-zombie-trials/index.ts`
+- `supabase/functions/sync-from-google-calendar/index.ts`
 
 **Also observed**
 
@@ -2150,17 +2188,19 @@ The database has been told to restrict who can see which rows, but the rules say
 
 ##### Where it was found
 
-- `table appointment_pay_tokens` — None. This is an observation about the schema as the migrations define it.
-- `table cron_http_log` — None. This is an observation about the schema as the migrations define it.
-- `table cron_job_last_run` — None. This is an observation about the schema as the migrations define it.
-- `table email_change_requests` — None. This is an observation about the schema as the migrations define it.
-- `table email_opt_outs` — None. This is an observation about the schema as the migrations define it.
-- `table pos_order_pay_tokens` — None. This is an observation about the schema as the migrations define it.
-- `table rate_limit_bans` — None. This is an observation about the schema as the migrations define it.
-- `table rate_limit_rules` — None. This is an observation about the schema as the migrations define it.
-- `table rate_limits` — None. This is an observation about the schema as the migrations define it.
-- `table spotlight_event_log` — None. This is an observation about the schema as the migrations define it.
-- `table staff_locations` — None. This is an observation about the schema as the migrations define it.
+None. This is an observation about the schema as the migrations define it. Found in:
+
+- `table appointment_pay_tokens`
+- `table cron_http_log`
+- `table cron_job_last_run`
+- `table email_change_requests`
+- `table email_opt_outs`
+- `table pos_order_pay_tokens`
+- `table rate_limit_bans`
+- `table rate_limit_rules`
+- `table rate_limits`
+- `table spotlight_event_log`
+- `table staff_locations`
 
 **Also observed**
 
@@ -2277,4 +2317,4 @@ change should be made from this finding alone.
 | Low | High | Security QA | A service-role key is compared with ordinary string equality |
 | Informational | Medium | Security QA | Tables with row-level security enabled and no policy in the migration set |
 
-*Report content hash (sha256, first 16): def4e0386dcd930d*
+*Report content hash (sha256, first 16): 719db93a42322c2d*
