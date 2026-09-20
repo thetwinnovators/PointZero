@@ -292,11 +292,42 @@ const marketplaceCache = new WeakMap<object, Applicability>()
  * The description wins where it exists, for the reason given at the gate
  * itself: it has read the README, the manifest and the routes, and the
  * primitives are regexes that match in most projects.
+ *
+ * ── Except when the description disagrees with itself ────────────────────────
+ *
+ * Letting one boolean from a 7B model overrule everything cost the clearest
+ * marketplace in the set its entire section. Three runs in a row it wrote
+ *
+ *   whatItIs: "A booking marketplace and business-operations platform for
+ *              independent service providers."
+ *   isTwoSidedMarketplace: false
+ *
+ * and the report printed the two together: "this is A booking marketplace … —
+ * not a marketplace, so it was not assessed as one", beside a note that ten
+ * structural patterns had matched and been overruled. Marketplace health went
+ * not-applicable on the product the whole feature was built against.
+ *
+ * A model that calls something a marketplace in prose and then denies it in a
+ * field has not given an answer, it has given two. The flag is only allowed to
+ * veto when the prose agrees with it; where they conflict the structural check
+ * decides, which is where the question sat before any model was involved.
+ *
+ * Deliberately one-directional. `true` is still taken at its word, so this
+ * cannot resurrect the case it was written for — a design-system builder whose
+ * paths matched ten regexes and whose description says what it actually is.
  */
+const CALLS_ITSELF_A_MARKETPLACE = /\bmarket[- ]?place\b|\btwo[- ]sided\b|\bmulti[- ]vendor\b/i
+
+export function describesAMarketplace(m: { whatItIs?: string; domain?: string }): boolean {
+  return CALLS_ITSELF_A_MARKETPLACE.test(`${m.whatItIs ?? ''} ${m.domain ?? ''}`)
+}
+
 function isMarketplace(ctx: AnalysisContext): boolean {
   const described = ctx.comprehension.model
-  if (described) return described.isTwoSidedMarketplace
-  return marketplaceStateOf(ctx.files).applies
+  if (!described) return marketplaceStateOf(ctx.files).applies
+  if (described.isTwoSidedMarketplace) return true
+  if (describesAMarketplace(described)) return marketplaceStateOf(ctx.files).applies
+  return false
 }
 
 function marketplaceStateOf(files: AnalysisContext['files']): Applicability {
@@ -347,7 +378,11 @@ export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
     // evidence than a regex, so when it says this is not a marketplace, it wins.
     // Earlier this only added a footnote to a section that still ran, which put
     // the contradiction in the report instead of keeping it out.
-    if (described && !described.isTwoSidedMarketplace) {
+    // The description's flag vetoes only where its own prose agrees with it.
+    // `isMarketplace` holds the reasoning; this repeats the condition rather
+    // than calling it because the reason text needs to name which evidence
+    // decided, and a boolean cannot say that.
+    if (described && !described.isTwoSidedMarketplace && !describesAMarketplace(described)) {
       return {
         category: 'marketplace_health',
         status: 'not_applicable',
@@ -380,19 +415,30 @@ export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
 
     const findings = collate(raw.findings.map((f) => normalizeCommonFinding(f, 'marketplace_health')))
 
-    // Reaching here means the structural check passed AND either the
-    // description agreed or there was no description to ask. The disagreement
-    // case returns above, because a footnote on a section that still ran put
-    // the contradiction into the report instead of keeping it out.
+    // Reaching here means the structural check passed AND the description did
+    // not coherently deny it. A description that denied it AND read as
+    // something else returns above, because a footnote on a section that still
+    // ran put the contradiction into the report instead of keeping it out.
+    const contradicted = Boolean(
+      described && !described.isTwoSidedMarketplace && describesAMarketplace(described),
+    )
     return {
       category: 'marketplace_health',
-      status: 'completed',
+      status: contradicted ? 'completed_with_warnings' : 'completed',
       score: scoreFrom(findings, true),
       summary: summarise('marketplace_health', findings),
       findings,
       limitations: [
         `Assessed as a marketplace because ${state.evidence.length} primitives were found: `
         + `${state.evidence.join(', ')}. If that reading is wrong, everything in this section is.`,
+        // The reader is told the two signals disagreed and which one was
+        // followed. Resolving it silently would leave the section looking more
+        // certain than the evidence was.
+        ...(contradicted
+          ? ['The written description of this project calls it a marketplace and separately '
+            + 'answers "no" to being a two-sided one. Those cannot both be right, so the '
+            + 'structural evidence above decided it. Worth confirming by hand.']
+          : []),
       ],
     }
   },
