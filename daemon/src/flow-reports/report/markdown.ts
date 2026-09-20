@@ -23,6 +23,8 @@
 // scanner, and this file simply never asks for it.
 
 import { createHash } from 'node:crypto'
+import { describePlainly, isGenericReading, actionSteps } from './plainLanguage.js'
+import { metricsFor } from './metrics.js'
 import {
   CATEGORY_LABEL, REPORT_CATEGORIES,
   type Finding, type FlowReportRun, type ReportSectionResult, type Severity,
@@ -62,49 +64,136 @@ const anchor = (s: string): string =>
 const bullets = (lines: string[]): string =>
   lines.length > 0 ? lines.map((l) => `- ${l}`).join('\n') : '*None recorded.*'
 
+const numbered = (lines: string[]): string =>
+  lines.length > 0 ? lines.map((l, i) => `${i + 1}. ${l}`).join('\n') : '*None recorded.*'
+
+/**
+ * One finding, in six parts, always the same six and always in this order.
+ *
+ * ── Why a fixed schema ───────────────────────────────────────────────────────
+ *
+ * A reader who has read one finding should not have to work out the shape of
+ * the next. More than that: a heading that is always present makes an empty
+ * one visible. "Where it was found — this is an absence, so there is no
+ * location" is information. A missing Where section is indistinguishable from
+ * a renderer that dropped it.
+ *
+ * Each part opens in plain words and then gives the precise statement, so the
+ * reader who will not be fixing it and the reader who will are both served
+ * without either having to skip.
+ */
 function findingBlock(f: Finding, index: number): string {
   const out: string[] = []
+  const plain = describePlainly(f)
+
   out.push(`#### ${index}. ${f.title}`)
   out.push('')
   out.push(`**${SEVERITY_LABEL[f.severity]}** · Confidence: ${CONFIDENCE_LABEL[f.confidence]}`
     + (f.requiresManualValidation ? ' · **Requires manual validation**' : ''))
   out.push('')
-  out.push(f.summary)
+
+  // Lifted from the sentences below; adds nothing that is not already stated
+  // there. The PDF turns this line into a callout strip.
+  const figures = metricsFor(f)
+  if (figures.length > 0) {
+    out.push(`**Key figures.** ${figures.map((m) => `${m.value} ${m.label}`).join(' · ')}`)
+    out.push('')
+  }
+
+  // ── 1. What was found ──
+  out.push('##### What was found')
   out.push('')
-  out.push(`**Why it matters.** ${f.impact}`)
+  out.push(plain.what)
+  out.push('')
+  if (isGenericReading(f)) {
+    out.push('> The paragraph above is the general reading for this section rather than one '
+      + 'written for this finding. The precise statement is the technical detail below.')
+    out.push('')
+  }
+  out.push(`**Technical detail.** ${f.summary}`)
+  out.push('')
+  // Printed only when it is actually a second statement. The analysers carry
+  // one descriptive field, so this used to repeat the sentence above it
+  // verbatim under a different heading — which reads as two findings agreeing
+  // rather than one finding printed twice.
+  if (f.impact && f.impact.trim() !== f.summary.trim()) {
+    out.push(f.impact)
+    out.push('')
+  }
+
+  // ── 2. Where it was found ──
+  out.push('##### Where it was found')
+  out.push('')
+  const located = f.evidence.filter((e) => e.path)
+  if (located.length > 0) {
+    out.push(bullets(located.map((e) =>
+      `\`${e.path}\`${e.lineStart ? `:${e.lineStart}${e.lineEnd ? `-${e.lineEnd}` : ''}` : ''}`
+      + ` — ${e.description}`)))
+    out.push('')
+  }
+  const unlocated = f.evidence.filter((e) => !e.path)
+  if (unlocated.length > 0) {
+    out.push(located.length > 0 ? '**Also observed**' : '**Observed**')
+    out.push('')
+    out.push(bullets(unlocated.map((e) => e.description)))
+    out.push('')
+  }
+  if (f.evidence.length === 0) {
+    out.push('*No location. This finding is about something that was looked for and not '
+      + 'found, so there is no file to point at.*')
+    out.push('')
+  }
+  out.push('All paths are relative to the repository root.')
+  out.push('')
+
+  // ── 3. Why it matters ──
+  out.push('##### Why it matters')
+  out.push('')
+  out.push(plain.soWhat)
+  out.push('')
+  out.push(`**If nothing is done.** ${plain.ifIgnored}`)
   out.push('')
   out.push(`**Rationale.** ${f.rationale}`)
   out.push('')
 
-  if (f.evidence.length > 0) {
-    out.push('**Evidence**')
-    out.push('')
-    out.push(bullets(f.evidence.map((e) => {
-      const where = e.path
-        ? `\`${e.path}\`${e.lineStart ? `:${e.lineStart}${e.lineEnd ? `-${e.lineEnd}` : ''}` : ''} — `
-        : ''
-      return `${where}${e.description}`
-    })))
-    out.push('')
-  }
+  // ── 4. Recommendations ──
+  out.push('##### Recommendations')
+  out.push('')
+  out.push(f.recommendation)
+  out.push('')
 
-  out.push(`**Recommendation.** ${f.recommendation}`)
+  // ── 5. What to do ──
+  out.push('##### What to do')
+  out.push('')
+  out.push(numbered(actionSteps(f)))
   out.push('')
 
   if (f.limitations && f.limitations.length > 0) {
-    out.push('**Limitations**')
+    out.push('**Before acting, note**')
     out.push('')
     out.push(bullets(f.limitations))
     out.push('')
   }
 
+  // ── 6. Claude Code prompt ──
+  //
   // Plain fenced blocks rather than a <details> disclosure. The PDF is
   // rendered from this same string through a Markdown subset that does not
   // parse raw HTML, so a disclosure would arrive in the PDF as escaped tag
   // text. Collapsibility is a viewer nicety; one source that renders correctly
   // in both places is worth more.
+  out.push('##### Claude Code prompt')
+  out.push('')
+  if (f.claudeCodePrompts.length === 0) {
+    // The heading stays. A finding with no prompt among findings that have one
+    // would otherwise look like a finding whose prompt went missing.
+    out.push('*No prompt was generated for this finding. It needs a decision or a look at '
+      + 'something outside the repository before any change is the right one — follow the '
+      + 'steps above instead.*')
+    out.push('')
+  }
   for (const p of f.claudeCodePrompts) {
-    out.push(`**Claude Code prompt — ${p.title}**`)
+    out.push(`**${p.title}**`)
     out.push('')
     out.push('```text')
     out.push(p.prompt)
@@ -181,6 +270,28 @@ export function renderReportMarkdown(run: FlowReportRun, meta: MarkdownMeta): st
   out.push('')
   out.push('> This report is produced by reading files. Nothing in the repository was executed, '
     + 'no dependency was installed, and no request was made to any host.')
+  out.push('')
+  out.push('---')
+  out.push('')
+
+  // ── Contents ──
+  //
+  // Ahead of the summary rather than after it, because a reader who wants one
+  // section should not have to read the summary to find out the section exists.
+  // The coverage table further down carries the same ten names with their
+  // status and score; this is the shorter thing, and it links.
+  out.push('## Contents')
+  out.push('')
+  out.push('1. [Executive Summary](#executive-summary)')
+  out.push('2. [Report Coverage and Limitations](#report-coverage-and-limitations)')
+  sections.forEach((s, i) => {
+    const label = CATEGORY_LABEL[s.category]
+    out.push(`${i + 3}. [${label}](#${anchor(label)})`
+      + ` — ${STATUS_LABEL[s.status] ?? s.status}`
+      + `, ${s.score === null ? 'insufficient evidence' : `${s.score} / 100`}`
+      + `, ${s.findings.length} finding${s.findings.length === 1 ? '' : 's'}`)
+  })
+  out.push(`${sections.length + 3}. [Appendix](#appendix)`)
   out.push('')
   out.push('---')
   out.push('')

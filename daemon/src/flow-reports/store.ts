@@ -18,7 +18,7 @@
 // managed to look at. The tests pin it.
 
 import { randomUUID } from 'node:crypto'
-import type Database from 'better-sqlite3'
+import Database from 'better-sqlite3'
 import { initFlowReportDb } from './db.js'
 import {
   ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS,
@@ -60,6 +60,17 @@ const numberOrNull = (v: unknown): number | null =>
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   if (!text) return fallback
   try { return JSON.parse(text) as T } catch { return fallback }
+}
+
+/**
+ * Open the store on a file, the way every other domain in this daemon is
+ * constructed.
+ *
+ * The constructor still takes a connection, because a test wants an in-memory
+ * one and should not have to invent a path to get it.
+ */
+export function openFlowReportStore(path: string): FlowReportStore {
+  return new FlowReportStore(new Database(path))
 }
 
 export class FlowReportStore {

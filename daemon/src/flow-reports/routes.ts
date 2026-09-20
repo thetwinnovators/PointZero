@@ -1,0 +1,320 @@
+// daemon/src/flow-reports/routes.ts
+//
+// The HTTP surface for Flow Reports.
+//
+// ── The folder path lives here and stops here ────────────────────────────────
+//
+// A project's `repositoryPath` is accepted once, on create, and is never
+// returned by any endpoint. `listProjects` returns a projection without it and
+// the run payloads never carried it. The browser shows a display name; the only
+// component that knows where the folder is, is the one doing the reading.
+//
+// ── Browsing is listing, not reading ─────────────────────────────────────────
+//
+// `/browse` returns directory names and nothing else. It never opens a file,
+// never reports a file's size or contents, and never descends on its own. It
+// exists because a text box asking a user to type an absolute path is both
+// hostile and a worse security posture — a typo there is a scan of the wrong
+// tree, and nothing in the result would say so.
+
+import { existsSync, readdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join, resolve, dirname, basename, parse } from 'node:path'
+import type { FastifyInstance } from 'fastify'
+import { openRepository } from './scanner/boundary.js'
+import { readArtifact } from './report/artifacts.js'
+import { allAnalyzers } from './analyzers/adapters.js'
+import type { AnalysisJobManager } from './jobManager.js'
+import type { FlowReportStore } from './store.js'
+import { DEFAULT_SETTINGS, type AnalysisSettings } from './types.js'
+
+/** Directories nobody is choosing as a repository, and that cost seconds to
+ *  stat on Windows. Hidden by default rather than refused. */
+const BORING = new Set([
+  'node_modules', '.git', '$RECYCLE.BIN', 'System Volume Information',
+  'AppData', 'Windows', 'Program Files', 'Program Files (x86)', 'ProgramData',
+])
+
+interface BrowseEntry {
+  name: string
+  path: string
+  /** A hint for the picker, not a requirement. A folder without a manifest is
+   *  still a legitimate choice and is not marked as an error. */
+  looksLikeRepository: boolean
+}
+
+function browse(target: string): {
+  path: string
+  parent: string | null
+  entries: BrowseEntry[]
+} {
+  const here = resolve(target)
+  const entries: BrowseEntry[] = []
+
+  for (const name of readdirSync(here)) {
+    if (name.startsWith('.') || BORING.has(name)) continue
+    const full = join(here, name)
+    try {
+      // `statSync` follows a link, which is what a person clicking a folder
+      // expects. The boundary check on open is what stops a link being used to
+      // escape; this is only deciding what to draw.
+      if (!statSync(full).isDirectory()) continue
+    } catch {
+      // Unreadable: a permission-denied directory is not shown rather than
+      // shown and then failing on click.
+      continue
+    }
+    entries.push({
+      name,
+      path: full,
+      looksLikeRepository: ['package.json', '.git', 'go.mod', 'pyproject.toml', 'Cargo.toml']
+        .some((m) => existsSync(join(full, m))),
+    })
+  }
+
+  entries.sort((a, b) => a.name.localeCompare(b.name))
+  const up = dirname(here)
+  return { path: here, parent: up === here ? null : up, entries }
+}
+
+function cleanSettings(raw: unknown): AnalysisSettings {
+  const s = (raw ?? {}) as Partial<AnalysisSettings>
+  return {
+    depth: ['quick', 'standard', 'deep'].includes(String(s.depth))
+      ? s.depth as AnalysisSettings['depth'] : DEFAULT_SETTINGS.depth,
+    includeTests: s.includeTests ?? DEFAULT_SETTINGS.includeTests,
+    includeDocs: s.includeDocs ?? DEFAULT_SETTINGS.includeDocs,
+    includeDependencyManifests:
+      s.includeDependencyManifests ?? DEFAULT_SETTINGS.includeDependencyManifests,
+    excludeGenerated: s.excludeGenerated ?? DEFAULT_SETTINGS.excludeGenerated,
+    customIgnore: Array.isArray(s.customIgnore)
+      ? s.customIgnore.filter((v) => typeof v === 'string').slice(0, 100) : [],
+    // Off unless explicitly turned on, every time. A default that survives a
+    // round trip through the client is a default that can be flipped by a bug.
+    networkResearch: s.networkResearch === true,
+  }
+}
+
+export function registerFlowReportRoutes(
+  app: FastifyInstance,
+  store: FlowReportStore,
+  manager: AnalysisJobManager,
+  requireAuth: (req: any, reply: any) => boolean,
+): void {
+
+  // ── Choosing a folder ──────────────────────────────────────────────────────
+
+  app.get('/flow-reports/browse', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const q = req.query as { path?: string }
+    const target = q.path && isAbsolute(q.path) ? q.path : homedir()
+    if (!existsSync(target)) {
+      return reply.code(404).send({ error: 'That folder no longer exists.' })
+    }
+    try {
+      return browse(target)
+    } catch (err: any) {
+      return reply.code(403).send({ error: `That folder could not be read: ${err?.message}` })
+    }
+  })
+
+  /** The volumes a person can start from, so the picker is not anchored to one
+   *  home directory on a machine with several drives. */
+  app.get('/flow-reports/roots', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const roots = [{ name: 'Home', path: homedir() }]
+    if (process.platform === 'win32') {
+      for (const letter of 'CDEFGH') {
+        const drive = `${letter}:\\`
+        if (existsSync(drive)) roots.push({ name: drive, path: drive })
+      }
+    } else {
+      roots.push({ name: '/', path: '/' })
+    }
+    return { roots }
+  })
+
+  // ── Projects ───────────────────────────────────────────────────────────────
+
+  app.get('/flow-reports/projects', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    // No repository path in this payload, by construction.
+    return { projects: store.listProjects() }
+  })
+
+  app.post('/flow-reports/projects', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = req.body as { name?: string; repositoryPath?: string; settings?: unknown }
+    const path = String(body.repositoryPath ?? '')
+    if (!path) return reply.code(400).send({ error: 'A repository folder is required.' })
+
+    // Validated before anything is stored, so a project can never exist
+    // pointing at something that was never a readable directory.
+    const opened = openRepository(path)
+    if (!opened.ok) return reply.code(400).send({ error: opened.reason })
+
+    const displayName = basename(opened.boundary.root) || parse(opened.boundary.root).root
+    const name = String(body.name ?? '').trim() || displayName
+
+    const project = store.createProject({
+      name,
+      repositoryDisplayName: displayName,
+      repositoryPath: opened.boundary.root,
+      settings: cleanSettings(body.settings),
+    })
+    const { repositoryPath: _omit, ...safe } = project
+    return reply.code(201).send({ project: safe })
+  })
+
+  app.patch('/flow-reports/projects/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    if (!store.getProject(id)) return reply.code(404).send({ error: 'not found' })
+    const body = req.body as { name?: string; settings?: unknown }
+    if (typeof body.name === 'string' && body.name.trim()) store.renameProject(id, body.name.trim())
+    if (body.settings !== undefined) store.updateSettings(id, cleanSettings(body.settings))
+    return { ok: true }
+  })
+
+  app.delete('/flow-reports/projects/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    if (!store.getProject(id)) return reply.code(404).send({ error: 'not found' })
+    store.deleteProject(id)
+    return { ok: true }
+  })
+
+  // ── Runs ───────────────────────────────────────────────────────────────────
+
+  app.get('/flow-reports/projects/:id/runs', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    if (!store.getProject(id)) return reply.code(404).send({ error: 'not found' })
+    return { runs: store.listRuns(id) }
+  })
+
+  app.post('/flow-reports/projects/:id/runs', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const project = store.getProject(id)
+    if (!project) return reply.code(404).send({ error: 'not found' })
+
+    // One run at a time per project. Two concurrent runs would write two sets
+    // of artifacts into the same project and the newest download would be
+    // whichever finished last, not whichever was asked for last.
+    const inFlight = store.listRuns(id).find((r) => manager.isRunning(r.id))
+    if (inFlight) {
+      return reply.code(409).send({ error: 'A run is already in progress for this project.', runId: inFlight.id })
+    }
+
+    const body = (req.body ?? {}) as { settings?: unknown }
+    const settings = body.settings === undefined ? project.settings : cleanSettings(body.settings)
+    const run = await manager.start(id, allAnalyzers(), { settings })
+    return reply.code(202).send({ run })
+  })
+
+  app.get('/flow-reports/runs/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const run = store.getRun((req.params as any).id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+    return { run, running: manager.isRunning(run.id) }
+  })
+
+  app.post('/flow-reports/runs/:id/cancel', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'not found' })
+    manager.cancel(id)
+    return { ok: true }
+  })
+
+  /** The diagnostic log, for the panel that shows what the run actually did. */
+  app.get('/flow-reports/runs/:id/log', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'not found' })
+    const q = req.query as { limit?: string }
+    return { events: store.listEvents(id, q.limit ? Number(q.limit) : 200) }
+  })
+
+  // ── Live progress ──────────────────────────────────────────────────────────
+  //
+  // `reply.raw.writeHead` bypasses Fastify's pipeline, so CORS headers are set
+  // by hand — safe because the daemon binds to 127.0.0.1.
+
+  app.get('/flow-reports/runs/:id/events', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    const origin = (req.headers.origin as string | undefined) ?? '*'
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Credentials': 'true',
+    })
+
+    const send = (payload: unknown) => {
+      reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`)
+    }
+
+    // Current state first, so a client that connects late is not staring at an
+    // empty bar for a run that is already three sections in.
+    send({ runId: id, status: run.status, progress: run.progress, currentStage: run.currentStage })
+
+    const TERMINAL = new Set(['completed', 'completed_with_warnings', 'failed', 'cancelled'])
+    if (TERMINAL.has(run.status)) {
+      reply.raw.end()
+      return
+    }
+
+    const unsub = manager.subscribe((e) => {
+      if (e.runId !== id) return
+      send(e)
+      if (e.status && TERMINAL.has(e.status)) reply.raw.end()
+    })
+
+    req.raw.on('close', unsub)
+    await new Promise<void>(() => {})
+  })
+
+  // ── Downloads ──────────────────────────────────────────────────────────────
+
+  app.get('/flow-reports/runs/:id/download/:format', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id, format } = req.params as { id: string; format: string }
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    const artifact = run.artifacts.find((a) => a.format === format)
+    if (!artifact) {
+      return reply.code(404).send({
+        error: `This run has no ${format} report. Its absence is recorded in the run's warnings.`,
+      })
+    }
+
+    // Re-checked against the boundary rather than trusted, because the value
+    // arrived from a database row.
+    let bytes: Buffer | null
+    try {
+      bytes = readArtifact(artifact.storageReference)
+    } catch (err: any) {
+      return reply.code(400).send({ error: String(err?.message ?? err) })
+    }
+    if (!bytes) {
+      return reply.code(410).send({
+        error: 'The file was recorded but is no longer on disk. Re-run the analysis to produce it again.',
+      })
+    }
+
+    return reply
+      .header('Content-Type', format === 'pdf' ? 'application/pdf' : 'text/markdown; charset=utf-8')
+      .header('Content-Disposition', `attachment; filename="${artifact.filename}"`)
+      .header('X-Content-Sha256', artifact.sha256)
+      .send(bytes)
+  })
+}

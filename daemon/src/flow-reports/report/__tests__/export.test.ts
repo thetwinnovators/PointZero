@@ -19,6 +19,9 @@ import { AnalysisJobManager } from '../../jobManager.js'
 import { allAnalyzers } from '../../analyzers/adapters.js'
 import { renderReportMarkdown } from '../markdown.js'
 import { writeArtifact, readArtifact } from '../artifacts.js'
+import { sectionMetrics } from '../metrics.js'
+import { buildRepoMap } from '../repoMap.js'
+import type { PdfMeta } from '../pdf.js'
 import { DEFAULT_SETTINGS, CATEGORY_LABEL, REPORT_CATEGORIES, type FlowReportRun } from '../../types.js'
 
 let dir: string
@@ -66,6 +69,45 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+/** The drawn pages take their figures from the run, exactly as the job manager
+ *  builds them — so a divergence between the two would fail here rather than
+ *  reaching a document. */
+function metaFor(): PdfMeta {
+  const counted = (findings: FlowReportRun['sections'][number]['findings']) =>
+    (['critical', 'high', 'medium', 'low', 'info'] as const).reduce((acc, s) => {
+      acc[s] = findings.filter((f) => f.severity === s).length
+      return acc
+    }, {} as Record<'critical' | 'high' | 'medium' | 'low' | 'info', number>)
+
+  return {
+    projectName: 'Demo App',
+    repositoryDisplayName: 'demo-app',
+    analysisMode: 'Standard',
+    generatedAt: '2026-09-19',
+    runStatus: 'Completed',
+    overallScore: run.summary?.overallScore == null
+      ? 'Insufficient evidence' : `${run.summary.overallScore} / 100`,
+    overallScoreValue: run.summary?.overallScore ?? null,
+    severityCounts: run.summary?.severityCounts
+      ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+    sections: REPORT_CATEGORIES
+      .map((c) => run.sections.find((s) => s.category === c))
+      .filter((s): s is FlowReportRun['sections'][number] => s !== undefined)
+      .map((s) => ({
+        category: s.category,
+        status: s.status,
+        score: s.score,
+        findings: s.findings.length,
+        counts: counted(s.findings),
+        metrics: sectionMetrics(s.findings),
+        reason: s.reason ?? null,
+      })),
+    repoMap: buildRepoMap(
+      [{ path: 'package.json' }, { path: 'src/App.tsx' }, { path: 'src/pages/Home.tsx' }],
+      run.sections.flatMap((s) => s.findings)),
+  }
+}
+
 describe('the markdown', () => {
   it('carries a cover, a summary and an appendix', () => {
     expect(markdown).toMatch(/^# Demo App — FlowAgent Report/m)
@@ -102,11 +144,35 @@ describe('the markdown', () => {
   it('renders prompts as fenced blocks that survive conversion', () => {
     const prompts = run.sections.flatMap((s) => s.findings).flatMap((f) => f.claudeCodePrompts)
     if (prompts.length > 0) {
-      expect(markdown).toMatch(/\*\*Claude Code prompt — /)
       expect(markdown).toMatch(/```text/)
       // A disclosure element would arrive in the PDF as escaped tag text.
       expect(markdown).not.toContain('<details>')
     }
+  })
+
+  // Six named parts, the same six every time. A heading that is always present
+  // makes an empty one visible — "no location, this is an absence" is
+  // information, and a missing Where section is indistinguishable from a
+  // renderer that dropped it.
+  it('answers the same six questions for every finding', () => {
+    const findings = run.sections.flatMap((s) => s.findings)
+    expect(findings.length).toBeGreaterThan(0)
+    const parts = [
+      'What was found', 'Where it was found', 'Why it matters',
+      'Recommendations', 'What to do', 'Claude Code prompt',
+    ]
+    for (const p of parts) {
+      const n = (markdown.match(new RegExp(`^##### ${p}$`, 'gm')) ?? []).length
+      expect(n, `every finding needs a "${p}" part`).toBe(findings.length)
+    }
+  })
+
+  it('explains each finding in words a non-technical reader can act on', () => {
+    // The plain reading names no file and no library; that is the whole point
+    // of it being a second register rather than a shorter first one.
+    expect(markdown).toMatch(/##### What was found\n\n[A-Z][^\n]{40,}/)
+    expect(markdown).toMatch(/\*\*If nothing is done\.\*\*/)
+    expect(markdown).toMatch(/All paths are relative to the repository root\./)
   })
 })
 
@@ -173,23 +239,27 @@ describe('the pdf', () => {
     }
   })
 
-  // The styling is asserted on the HTML rather than the PDF, because a PDF that
-  // renders is not a PDF that looks right. Both of these were wrong on the
-  // first pass and neither failed anything.
-  it('marks the ten section headings so they are not set as front matter', async () => {
+  // The layout is asserted on the HTML rather than the PDF, because a PDF that
+  // renders is not a PDF that looks right. Several defects shipped before this
+  // existed and none of them failed a test.
+  it('gives every section a title page and a two-column body', async () => {
     const { buildReportHtml } = await import('../pdf.js')
-    const { html } = buildReportHtml(markdown, {
-      projectName: 'Demo App', repositoryDisplayName: 'demo-app',
-      analysisMode: 'Standard', generatedAt: '2026-09-19', runStatus: 'Completed',
-      overallScore: '72 / 100',
-      severityCounts: run.summary!.severityCounts,
-    })
-    // "Error log &amp; reports" is how the label arrives once escaped; matching
-    // the unescaped one silently marked nothing.
-    for (const c of REPORT_CATEGORIES) {
-      const label = CATEGORY_LABEL[c].replace(/&/g, '&amp;')
-      expect(html, `${c} heading should be marked`).toContain(`<h2 class="section">${label}</h2>`)
+    const { html } = buildReportHtml(markdown, metaFor())
+
+    // One divider per section, each carrying its number and its name.
+    for (let i = 0; i < REPORT_CATEGORIES.length; i++) {
+      const label = CATEGORY_LABEL[REPORT_CATEGORIES[i]!].replace(/&/g, '&amp;')
+      expect(html, `${label} needs a title page`)
+        .toContain(`<h2 class="d-title">${label}</h2>`)
+      expect(html).toContain(`<div class="d-num">${String(i + 1).padStart(2, '0')}</div>`)
     }
+    expect((html.match(/class="divider"/g) ?? []).length)
+      .toBeGreaterThanOrEqual(REPORT_CATEGORIES.length)
+
+    // Two columns for prose, one for the things you look at rather than read.
+    expect(html).toMatch(/\.body \{[^}]*column-count: 2/)
+    expect(html).toMatch(/\.body table, \.body pre[^{]*\{ column-span: all; \}/)
+
     // A finding heading takes its severity from the line beneath it, so the
     // colour and the word can never say different things.
     if (run.sections.some((s) => s.findings.length > 0)) {
@@ -197,22 +267,29 @@ describe('the pdf', () => {
     }
   })
 
+  it('draws charts as vector SVG, not as a script that runs later', async () => {
+    const { buildReportHtml } = await import('../pdf.js')
+    const { html } = buildReportHtml(markdown, metaFor())
+    expect(html).toContain('<svg')
+    // Nothing may depend on JavaScript: the page is printed a moment after it
+    // loads, and a chart still drawing is a blank rectangle.
+    expect(html).not.toContain('<script')
+    expect(html).toContain('class="toc"')
+  })
+
+  it('sets prompts on a light background, so the report can be printed', async () => {
+    const { buildReportHtml } = await import('../pdf.js')
+    const { html } = buildReportHtml(markdown, metaFor())
+    const rule = html.match(/pre\.prompt \{[^}]*\}/)?.[0] ?? ''
+    expect(rule).not.toMatch(/background:\s*#(0|1|2)/)
+    expect(rule).toContain('#f5f5f8')
+  })
+
   it('renders from that markdown into a real document', async () => {
     const { renderReportPdf } = await import('../pdf.js')
     let out
     try {
-      out = await renderReportPdf(markdown, {
-        projectName: 'Demo App',
-        repositoryDisplayName: 'demo-app',
-        analysisMode: 'Standard',
-        generatedAt: '2026-09-19',
-        runStatus: run.status,
-        overallScore: run.summary?.overallScore == null
-          ? 'Insufficient evidence'
-          : `${run.summary.overallScore} / 100`,
-        severityCounts: run.summary?.severityCounts
-          ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
-      }, { stamp: new Date('2026-09-19T00:00:00Z') })
+      out = await renderReportPdf(markdown, metaFor(), { stamp: new Date('2026-09-19T00:00:00Z') })
     } catch (err: any) {
       if (/browserType\.launch|Executable doesn't exist|ENOENT/i.test(String(err?.message))) {
         console.warn('[export.test] Chromium unavailable — PDF render not verified')
@@ -232,16 +309,7 @@ describe('the pdf', () => {
   // against the artifact means nothing.
   it('is byte-stable across two renders of the same run', async () => {
     const { renderReportPdf } = await import('../pdf.js')
-    const meta = {
-      projectName: 'Demo App',
-      repositoryDisplayName: 'demo-app',
-      analysisMode: 'Standard',
-      generatedAt: '2026-09-19',
-      runStatus: run.status,
-      overallScore: 'Insufficient evidence',
-      severityCounts: run.summary?.severityCounts
-        ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
-    }
+    const meta = metaFor()
     const stamp = { stamp: new Date('2026-09-19T00:00:00Z') }
     try {
       const a = await renderReportPdf(markdown, meta, stamp)

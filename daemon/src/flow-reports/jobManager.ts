@@ -33,8 +33,11 @@ import { scanRepository, type ScanResult, type ScanOptions } from './scanner/sca
 import { summarizeRun } from './report/summarize.js'
 import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
 import { writeArtifact } from './report/artifacts.js'
+import { sectionMetrics } from './report/metrics.js'
+import { buildRepoMap } from './report/repoMap.js'
 import type { FlowReportStore } from './store.js'
 import {
+  REPORT_CATEGORIES,
   type AnalysisError, type AnalysisSettings, type AnalysisWarning,
   type FlowReportRun, type ReportCategory, type ReportSectionResult, type RunStatus,
 } from './types.js'
@@ -329,7 +332,7 @@ export class AnalysisJobManager {
     this.emit({ runId, projectId, currentStage: 'Writing the report', progress: lastProgress })
 
     const exported = await this.writeExports(runId, project.name,
-      project.repositoryDisplayName, settings.depth, finalRun)
+      project.repositoryDisplayName, settings.depth, finalRun, scan)
     for (const w of exported.warnings) {
       warnings.push(w)
       note('warn', 'generating', w.message)
@@ -372,6 +375,7 @@ export class AnalysisJobManager {
     repositoryDisplayName: string,
     depth: AnalysisSettings['depth'],
     run: FlowReportRun,
+    scan: ScanResult,
   ): Promise<{ warnings: AnalysisWarning[] }> {
     const warnings: AnalysisWarning[] = []
     const generatedAt = (run.completedAt ?? new Date().toISOString()).slice(0, 10)
@@ -397,6 +401,22 @@ export class AnalysisJobManager {
       // Playwright, and a daemon that never exports a PDF should not pay for
       // loading a browser driver at startup.
       const { renderReportPdf } = await import('./report/pdf.js')
+
+      // Everything drawn on a cover or a divider is derived here, from the same
+      // run object that produced the Markdown a few lines up. The Markdown is
+      // still the authority; this exists because a page that is drawn cannot be
+      // converted from prose, and deriving it anywhere else would make it a
+      // second measurement.
+      const counted = (findings: typeof run.sections[number]['findings']) =>
+        (['critical', 'high', 'medium', 'low', 'info'] as const).reduce((acc, s) => {
+          acc[s] = findings.filter((f) => f.severity === s).length
+          return acc
+        }, {} as Record<'critical' | 'high' | 'medium' | 'low' | 'info', number>)
+
+      const ordered = REPORT_CATEGORIES
+        .map((c) => run.sections.find((s) => s.category === c))
+        .filter((s): s is typeof run.sections[number] => s !== undefined)
+
       const pdf = await renderReportPdf(markdown, {
         projectName,
         repositoryDisplayName,
@@ -406,10 +426,19 @@ export class AnalysisJobManager {
         overallScore: run.summary?.overallScore == null
           ? 'Insufficient evidence'
           : `${run.summary.overallScore} / 100`,
-        // From the same run object that produced the Markdown a few lines up,
-        // so the cover and the summary table cannot disagree.
+        overallScoreValue: run.summary?.overallScore ?? null,
         severityCounts: run.summary?.severityCounts
           ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+        sections: ordered.map((s) => ({
+          category: s.category,
+          status: STATUS_LABEL[s.status] ?? s.status,
+          score: s.score,
+          findings: s.findings.length,
+          counts: counted(s.findings),
+          metrics: sectionMetrics(s.findings),
+          reason: s.reason ?? null,
+        })),
+        repoMap: buildRepoMap(scan.files, run.sections.flatMap((s) => s.findings)),
       }, { stamp: new Date(run.completedAt ?? Date.now()) })
 
       this.store.saveArtifact(runId, writeArtifact(runId, projectName, 'pdf', pdf.bytes))

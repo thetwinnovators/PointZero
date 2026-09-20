@@ -7,50 +7,57 @@
 // If this walked the run object it would be a second implementation of the
 // report, and the two would disagree the first time one changed. Converting the
 // exact Markdown that gets written to disk means the PDF cannot claim a
-// different severity count from its own .md. The cover is the one exception —
-// it is drawn — so its numbers come in through `meta`, built by the same caller
-// in the same breath as the Markdown, and a test asserts the two agree.
+// different severity count from its own .md. The covers and dividers are drawn,
+// so their figures come in through `meta` — built by the same caller in the
+// same breath as the Markdown, with tests asserting the two agree.
 //
 // ── It wears FlowAgent's style guide ─────────────────────────────────────────
 //
-// Not an approximation of it. The tokens in `../brand.ts` are transcribed from
-// `src/index.css`, which is what the application itself renders from: the
-// violet bolt, the magenta accent, the #05070f canvas, Plus Jakarta Sans over
-// Manrope. A report that looks like a generic document undersells the tool that
-// produced it, and one that invents its own palette is a third brand nobody
-// asked for.
+// The tokens in `../brand.ts` are transcribed from `src/index.css`, which is
+// what the application renders from: the violet bolt, the magenta accent, the
+// #05070f canvas, Plus Jakarta over Manrope.
 //
-// ── Dark cover, light body ───────────────────────────────────────────────────
+// ── One dark page, and the rest print ────────────────────────────────────────
 //
-// The application is dark and the cover matches it. The body is not: thirty
-// pages of reversed 10pt type is unreadable on paper and punishing on screen,
-// and a flowing dark section breaks across a page boundary leaving a white
-// margin frame around it. So the canvas gets the cover, where it is a full
-// bleed and cannot fragment, and the pages that carry the argument are set on
-// white with the same accents.
+// The cover is the canvas colour, full bleed. Nothing else is. Ten reversed
+// divider pages and a reversed prompt on every third page is a document nobody
+// prints twice, and this one is meant to be handed around.
+//
+// ── Two columns, and what breaks out of them ─────────────────────────────────
+//
+// A 257mm measure at 10pt is about 120 characters, which is roughly twice what
+// anybody reads comfortably. So the section bodies set in two columns. Tables,
+// charts, diagrams, callout strips and prompts take `column-span: all` — each
+// of them is a thing you look at rather than read, and each is unusable at half
+// width.
 //
 // ── It must not go through `repaginate` ──────────────────────────────────────
 //
 // `htmlToPdf` runs a pass that finds `.sheet` elements taller than a page and
 // shrinks them with `zoom` down to 72%. That is right for the Poschi reports,
-// which are authored one sheet per page. This document FLOWS — its body is one
-// element many pages tall — so a `.sheet` here would be scaled to 72% in its
-// entirety and still overflow. Nothing below carries that class, which is why
-// the pass finds nothing and the print engine paginates normally.
+// which are authored one sheet per page. This document FLOWS, so nothing below
+// carries that class and the pass finds nothing.
 
 import { createHash } from 'node:crypto'
 import { markdownToHtml } from '../../integrations/poschi/security/securityPdf.js'
 import { htmlToPdf } from '../../integrations/poschi/reports/htmlPdf.js'
 import {
   flowAgentFontFace, boltMark,
-  ACCENT, ACCENT_ON_LIGHT, BOLT_VIOLET, CANVAS, DEEP,
+  ACCENT, ACCENT_ON_LIGHT, BOLT_VIOLET, CANVAS,
   TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY,
   INK, INK_SECONDARY, INK_TERTIARY,
   BORDER_DARK, BORDER_LIGHT, WASH,
   HEADING_STACK, BODY_STACK, MONO_STACK,
   SEVERITY_COLOUR,
 } from '../brand.js'
-import { CATEGORY_LABEL, REPORT_CATEGORIES, type Severity } from '../types.js'
+import {
+  overallGauge, severityDistribution, sectionRankingChart,
+  findingsByAreaChart, severityByCategoryChart, scoreColour, scoreWord,
+} from './charts.js'
+import { renderFlowDiagram, flowDiagramCaption, type RepoMap } from './repoMap.js'
+import { icon } from './figures.js'
+import type { Metric } from './metrics.js'
+import { CATEGORY_LABEL, type ReportCategory, type Severity } from '../types.js'
 
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -58,6 +65,18 @@ const esc = (s: string): string =>
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
 const SEVERITY_LABEL: Record<Severity, string> = {
   critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info',
+}
+
+export interface PdfSection {
+  category: ReportCategory
+  status: string
+  score: number | null
+  findings: number
+  counts: Record<Severity, number>
+  /** The figures worth setting large on the divider. May be empty. */
+  metrics: Metric[]
+  /** Why the section is empty or partial, when it is. */
+  reason?: string | null
 }
 
 export interface PdfMeta {
@@ -69,9 +88,15 @@ export interface PdfMeta {
   /** Printed as given — "Insufficient evidence" is a legitimate value and must
    *  not be turned into a number by this layer. */
   overallScore: string
+  /** The number behind `overallScore`, for the gauge. Null when there is none. */
+  overallScoreValue: number | null
   /** Drawn on the cover. Must come from the same run object that produced the
    *  Markdown, because the Markdown's own table is the authority. */
   severityCounts: Record<Severity, number>
+  /** In report order. Drives the contents page and the divider pages. */
+  sections: PdfSection[]
+  /** Null when the scan produced nothing to map. */
+  repoMap: RepoMap | null
 }
 
 export interface RenderedPdf {
@@ -82,61 +107,146 @@ export interface RenderedPdf {
   missingFonts: string[]
 }
 
+// ── Splitting the Markdown ───────────────────────────────────────────────────
+
+/**
+ * Cut the document at its `## ` headings.
+ *
+ * Fenced blocks are skipped rather than searched, so a prompt containing a line
+ * that looks like a heading cannot cut the document in the wrong place. This is
+ * what lets each section become its own two-column block with a full-page
+ * divider in front of it — a single flowing element could not hold either.
+ */
+function splitByH2(markdown: string): Array<{ title: string; body: string }> {
+  const lines = markdown.split('\n')
+  const parts: Array<{ title: string; body: string }> = []
+  let current: { title: string; body: string[] } | null = null
+  let fenced = false
+
+  for (const ln of lines) {
+    if (/^```/.test(ln)) fenced = !fenced
+    const h = !fenced && ln.match(/^##\s+(.*)$/)
+    if (h) {
+      if (current) parts.push({ title: current.title, body: current.body.join('\n') })
+      current = { title: h[1]!.trim(), body: [] }
+      continue
+    }
+    if (current) current.body.push(ln)
+  }
+  if (current) parts.push({ title: current.title, body: current.body.join('\n') })
+  return parts
+}
+
+// ── Drawn pieces ─────────────────────────────────────────────────────────────
+
+function severityChips(counts: Record<Severity, number>, dark: boolean): string {
+  return `<div class="chips${dark ? ' on-dark' : ''}">` + SEVERITY_ORDER.map((s) => {
+    const n = counts[s] ?? 0
+    return `<div class="chip${n === 0 ? ' zero' : ''}">`
+      + `<span class="dot" style="background:${dark ? SEVERITY_COLOUR[s].dark : SEVERITY_COLOUR[s].light}"></span>`
+      + `<span class="n">${n}</span><span class="l">${SEVERITY_LABEL[s]}</span></div>`
+  }).join('') + '</div>'
+}
+
+function statStrip(metrics: Metric[]): string {
+  if (metrics.length === 0) return ''
+  return `<div class="stats">${metrics.map((m) =>
+    `<div class="stat"><div class="v">${esc(m.value)}</div>`
+    + `<div class="l">${esc(m.label)}</div></div>`).join('')}</div>`
+}
+
+/** A section's title page. Light, so the document stays printable. */
+function dividerPage(s: PdfSection, index: number): string {
+  const label = CATEGORY_LABEL[s.category]
+  return `<div class="divider">
+  <div class="d-num">${String(index).padStart(2, '0')}</div>
+  <div class="d-head">
+    <div class="d-icon">${icon(s.category, 9)}</div>
+    <div>
+      <div class="d-kicker">Section ${index} of 10</div>
+      <h2 class="d-title">${esc(label)}</h2>
+    </div>
+  </div>
+  <div class="d-grid">
+    <div class="d-gauge">
+      ${overallGauge(s.score, 52)}
+      <div class="d-word" style="color:${scoreColour(s.score)}">${esc(scoreWord(s.score))}</div>
+    </div>
+    <div class="d-detail">
+      <div class="d-row"><span class="k">Status</span><span class="v">${esc(s.status)}</span></div>
+      <div class="d-row"><span class="k">Findings</span><span class="v">${s.findings}</span></div>
+      ${severityChips(s.counts, false)}
+      ${s.reason ? `<p class="d-reason">${esc(s.reason)}</p>` : ''}
+    </div>
+  </div>
+  ${statStrip(s.metrics)}
+</div>`
+}
+
+// ── The document ─────────────────────────────────────────────────────────────
+
 /**
  * The document, as HTML.
  *
  * Separated from the render so the layout can be opened in a browser and looked
  * at without producing a PDF. A stylesheet nobody has seen rendered is a
- * stylesheet nobody has checked.
+ * stylesheet nobody has checked — two defects shipped before this existed, and
+ * neither failed a test.
  */
 export function buildReportHtml(markdown: string, meta: PdfMeta): {
   html: string
   missingFonts: string[]
 } {
   const font = flowAgentFontFace()
+  const parts = splitByH2(markdown)
+  const find = (title: string) => parts.find((p) => p.title === title)
 
-  // The cover repeats the title block, so the Markdown's own cover is dropped
-  // rather than printed twice. Everything from the executive summary onward is
-  // the document. Split on the heading rather than on a rule: a `---` can
-  // appear inside a prompt, and a heading at column zero cannot.
-  const body = fromHeading(markdown, '## Executive Summary')
+  const sectionLabels = new Set(meta.sections.map((s) => CATEGORY_LABEL[s.category]))
+  const frontMatter = parts.filter((p) =>
+    p.title === 'Executive Summary' || p.title === 'Report Coverage and Limitations')
+  const appendix = find('Appendix')
 
-  // Section headings carry their severity-free accent; findings inside them
-  // take the ramp. Marking the ten section headings lets the body distinguish
-  // a section from the sub-headings under it without inventing a heading level.
-  //
-  // Escaped, because that is the form they arrive in. "Error log & reports"
-  // reaches the matcher as "Error log &amp; reports", and comparing against the
-  // unescaped label silently matched nothing — every section heading rendered
-  // as front matter and the difference was invisible until the page was looked
-  // at.
-  const sectionTitles = new Set(REPORT_CATEGORIES.map((c) => esc(CATEGORY_LABEL[c])))
+  // Anything the split produced that is not front matter, not a known section
+  // and not the appendix still gets printed. Silently dropping an unrecognised
+  // heading is how a renderer loses a section nobody notices is missing.
+  const unclaimed = parts.filter((p) =>
+    p.title !== 'Contents' && p.title !== 'Appendix'
+    && !sectionLabels.has(p.title)
+    && !frontMatter.includes(p))
 
-  const chips = SEVERITY_ORDER
-    .map((s) => {
-      const n = meta.severityCounts[s] ?? 0
-      return `<div class="chip${n === 0 ? ' zero' : ''}">`
-        + `<span class="dot" style="background:${SEVERITY_COLOUR[s].dark}"></span>`
-        + `<span class="n">${n}</span><span class="l">${SEVERITY_LABEL[s]}</span></div>`
-    })
-    .join('')
+  const contentsRows = meta.sections.map((s, i) => `<tr>
+    <td class="n">${String(i + 1).padStart(2, '0')}</td>
+    <td class="ic">${icon(s.category, 4.2)}</td>
+    <td class="t">${esc(CATEGORY_LABEL[s.category])}</td>
+    <td class="st">${esc(s.status)}</td>
+    <td class="sc" style="color:${scoreColour(s.score)}">${
+      s.score === null ? 'no score' : s.score}</td>
+    <td class="fd">${s.findings}</td>
+  </tr>`).join('')
+
+  const ranking = sectionRankingChart(meta.sections.map((s) => ({
+    label: CATEGORY_LABEL[s.category], score: s.score, findings: s.findings,
+  })))
+  const byCategory = severityByCategoryChart(meta.sections.map((s) => ({
+    label: CATEGORY_LABEL[s.category], counts: s.counts,
+  })))
+  const distribution = severityDistribution(meta.severityCounts)
+  const flow = meta.repoMap ? renderFlowDiagram(meta.repoMap) : ''
+  const byArea = meta.repoMap ? findingsByAreaChart(meta.repoMap.areas) : ''
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 ${font.css}
-@page { size: 297mm 210mm; margin: 16mm 22mm 15mm; }
+@page { size: 297mm 210mm; margin: 15mm 20mm 14mm; }
 @page cover { margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
-body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 10pt; line-height: 1.62;
+body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.6pt; line-height: 1.6;
   background: #fff; }
 
-/* ── Cover ─────────────────────────────────────────────────────────────────
-   Full bleed, so it takes a page of its own with no margin box. It is fixed
-   height and cannot flow, which is the only reason a dark panel is safe here. */
+/* ── Cover ───────────────────────────────────────────────────────────────── */
 .cover { page: cover; break-after: page; width: 297mm; height: 210mm;
   background: ${CANVAS}; color: ${TEXT_PRIMARY}; padding: 18mm 22mm;
   position: relative; overflow: hidden; }
-/* One wash of the brand violet, low enough not to tint the type. */
 .cover::before { content: ''; position: absolute; top: -70mm; right: -50mm;
   width: 190mm; height: 190mm; border-radius: 50%;
   background: radial-gradient(circle, rgba(134,59,255,.30) 0%, rgba(134,59,255,0) 68%); }
@@ -147,82 +257,146 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 10pt; line-height: 
 .brandline .sub { font-size: 8pt; color: ${TEXT_TERTIARY}; margin-left: auto;
   letter-spacing: .16em; text-transform: uppercase; }
 .hr-dark { height: 1px; background: ${BORDER_DARK}; margin: 5mm 0 0; }
-
 .kicker { font-size: 7.5pt; letter-spacing: .26em; text-transform: uppercase;
-  color: ${ACCENT}; font-weight: 700; margin: 26mm 0 5mm; }
+  color: ${ACCENT}; font-weight: 700; margin: 24mm 0 5mm; }
 .cover h1 { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 38pt;
-  line-height: 1.04; letter-spacing: -.025em; margin: 0 0 6mm; color: #fff; max-width: 210mm; }
-.standfirst { font-size: 11pt; line-height: 1.66; color: ${TEXT_SECONDARY};
-  max-width: 175mm; margin: 0; }
-
-.score { position: absolute; top: 52mm; right: 22mm; width: 62mm;
-  border: 1px solid ${BORDER_DARK}; background: rgba(255,255,255,.04); padding: 7mm; }
-.score .k { font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase;
+  line-height: 1.04; letter-spacing: -.025em; margin: 0 0 6mm; color: #fff; max-width: 190mm; }
+.standfirst { font-size: 10.5pt; line-height: 1.65; color: ${TEXT_SECONDARY};
+  max-width: 165mm; margin: 0; }
+.score-box { position: absolute; top: 50mm; right: 22mm; width: 62mm;
+  border: 1px solid ${BORDER_DARK}; background: rgba(255,255,255,.04); padding: 6mm; }
+.score-box .k { font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase;
   color: ${ACCENT}; font-weight: 700; }
-.score .v { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 26pt;
+.score-box .v { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 26pt;
   line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
-/* "Insufficient evidence" is a sentence, not a number, and must not be set at
-   26pt as though it were one. */
-.score .v.words { font-size: 13pt; line-height: 1.25; }
+.score-box .v.words { font-size: 13pt; line-height: 1.25; }
+.cover .chips { position: absolute; left: 22mm; right: 22mm; bottom: 44mm; }
+.cover .meta { position: absolute; left: 22mm; right: 22mm; bottom: 16mm;
+  display: grid; grid-template-columns: repeat(4, 1fr); }
+.cover .meta > div { border-left: 1px solid ${BORDER_DARK}; padding: 0 4mm; }
+.cover .meta > div:first-child { border-left: 0; padding-left: 0; }
+.cover .meta .k { font-size: 6.5pt; letter-spacing: .18em; text-transform: uppercase;
+  color: ${TEXT_TERTIARY}; font-weight: 600; }
+.cover .meta .v { font-size: 9.5pt; margin-top: 1.5mm; color: ${TEXT_PRIMARY};
+  word-break: break-word; }
 
-.chips { position: absolute; left: 22mm; right: 22mm; bottom: 44mm;
-  display: flex; gap: 0; border-top: 1px solid ${BORDER_DARK};
-  border-bottom: 1px solid ${BORDER_DARK}; }
-.chip { flex: 1; padding: 4.5mm 0 4.5mm 4mm; border-left: 1px solid ${BORDER_DARK};
-  display: flex; align-items: baseline; gap: 2mm; }
+/* ── Severity chips, both polarities ─────────────────────────────────────── */
+.chips { display: flex; border-top: 1px solid ${BORDER_LIGHT};
+  border-bottom: 1px solid ${BORDER_LIGHT}; margin: 4mm 0; }
+.chips.on-dark { border-color: ${BORDER_DARK}; }
+.chip { flex: 1; padding: 3.4mm 0 3.4mm 3.5mm; border-left: 1px solid ${BORDER_LIGHT};
+  display: flex; align-items: baseline; gap: 1.8mm; }
+.chips.on-dark .chip { border-left-color: ${BORDER_DARK}; }
 .chip:first-child { border-left: 0; padding-left: 0; }
-.chip .dot { width: 2.2mm; height: 2.2mm; border-radius: 50%; display: inline-block;
+.chip .dot { width: 2.1mm; height: 2.1mm; border-radius: 50%; display: inline-block;
   align-self: center; }
-.chip .n { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 16pt; color: #fff; }
-.chip .l { font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase;
-  color: ${TEXT_TERTIARY}; }
+.chip .n { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 14pt; color: ${INK}; }
+.chips.on-dark .chip .n { color: #fff; }
+.chip .l { font-size: 7pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; }
 /* A zero is still printed. Dropping the row would let a reader read "absent"
    as "none found" — the distinction this whole report exists to keep. */
-.chip.zero .n { color: ${TEXT_TERTIARY}; }
+.chip.zero .n { color: ${INK_TERTIARY}; opacity: .55; }
 
-.meta { position: absolute; left: 22mm; right: 22mm; bottom: 16mm;
-  display: grid; grid-template-columns: repeat(4, 1fr); }
-.meta > div { border-left: 1px solid ${BORDER_DARK}; padding: 0 4mm; }
-.meta > div:first-child { border-left: 0; padding-left: 0; }
-.meta .k { font-size: 6.5pt; letter-spacing: .18em; text-transform: uppercase;
-  color: ${TEXT_TERTIARY}; font-weight: 600; }
-.meta .v { font-size: 9.5pt; margin-top: 1.5mm; color: ${TEXT_PRIMARY}; word-break: break-word; }
+/* ── Contents ────────────────────────────────────────────────────────────── */
+.page-break { break-after: page; }
+h1.page-title { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 26pt;
+  letter-spacing: -.025em; margin: 0 0 2mm; }
+.page-lede { font-size: 10.5pt; color: ${INK_SECONDARY}; max-width: 170mm; margin: 0 0 8mm; }
+table.toc { border-collapse: collapse; width: 100%; font-size: 10pt; }
+table.toc td { padding: 2.6mm 2mm; border-bottom: 1px solid ${BORDER_LIGHT};
+  vertical-align: middle; }
+table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 800; color: ${INK_TERTIARY};
+  width: 12mm; font-size: 11pt; }
+table.toc td.ic { width: 8mm; }
+table.toc td.t { font-weight: 700; }
+table.toc td.st { color: ${INK_SECONDARY}; width: 48mm; }
+table.toc td.sc { text-align: right; width: 24mm; font-weight: 800;
+  font-family: ${HEADING_STACK}; }
+table.toc td.fd { text-align: right; width: 26mm; color: ${INK_SECONDARY}; }
+table.toc thead th { font-size: 6.8pt; letter-spacing: .15em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 700; padding: 2mm; border-bottom: 1.2pt solid ${INK};
+  text-align: left; }
+table.toc thead th.r { text-align: right; }
 
-/* ── The document ──────────────────────────────────────────────────────────
-   A measure, not the full 297mm. Ninety-odd characters is the top of what
-   anybody reads comfortably, and a landscape page without this constraint is
-   half again past it. */
-.flow { max-width: 205mm; }
+/* ── Section divider ─────────────────────────────────────────────────────── */
+.divider { break-before: page; break-after: page; position: relative; height: 178mm; }
+.d-num { position: absolute; top: -6mm; right: 0; font-family: ${HEADING_STACK};
+  font-weight: 800; font-size: 86pt; line-height: 1; color: ${WASH}; letter-spacing: -.04em; }
+.d-head { display: flex; align-items: center; gap: 5mm; position: relative;
+  padding-top: 14mm; }
+.d-icon { width: 16mm; height: 16mm; border: 1px solid ${BORDER_LIGHT};
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.d-kicker { font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase;
+  color: ${ACCENT_ON_LIGHT}; font-weight: 700; }
+h2.d-title { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 30pt;
+  letter-spacing: -.025em; margin: 1.5mm 0 0; border: 0; padding: 0; }
+/* A fixed measure rather than 1fr. Stretched across the full 257mm the
+   label-and-value rows put "Status" and "Completed" a hand's width apart, and
+   a reader had to track across the page to pair them up. */
+.d-grid { display: grid; grid-template-columns: 62mm 122mm; gap: 14mm; margin-top: 14mm;
+  align-items: start; position: relative; justify-content: start; }
+.d-gauge { text-align: center; }
+.d-word { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 12pt;
+  margin-top: -2mm; }
+.d-row { display: flex; justify-content: space-between; padding: 2.6mm 0;
+  border-bottom: 1px solid ${BORDER_LIGHT}; }
+.d-row .k { font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 700; }
+.d-row .v { font-weight: 700; }
+.d-reason { background: ${WASH}; border-left: 3pt solid ${ACCENT_ON_LIGHT};
+  padding: 3mm 4mm; margin: 4mm 0 0; color: ${INK_SECONDARY}; }
 
-h2 { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 18pt;
-  letter-spacing: -.02em; margin: 11mm 0 3mm; padding-bottom: 2.5mm;
+/* ── Callout figures ─────────────────────────────────────────────────────── */
+.stats { display: flex; gap: 0; margin: 6mm 0; border-top: 2px solid ${INK}; }
+.stat { flex: 1; padding: 4mm 4mm 4mm 0; border-right: 1px solid ${BORDER_LIGHT}; }
+.stat:last-child { border-right: 0; }
+.stat .v { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 20pt;
+  letter-spacing: -.02em; color: ${ACCENT_ON_LIGHT}; line-height: 1.05; }
+.stat .l { font-size: 7.6pt; letter-spacing: .1em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; margin-top: 1mm; }
+.fig { margin: 4mm 0 3mm; break-inside: avoid; }
+.fig svg { display: block; max-width: 100%; }
+.fig-empty { background: ${WASH}; padding: 4mm; color: ${INK_SECONDARY}; margin: 4mm 0; }
+.fig-cap { font-size: 8.2pt; color: ${INK_TERTIARY}; margin: 0 0 6mm; max-width: 175mm; }
+.fig-title { font-family: ${HEADING_STACK}; font-weight: 700; font-size: 10.5pt;
+  margin: 7mm 0 1mm; }
+
+/* ── The flow ────────────────────────────────────────────────────────────── */
+.body { column-count: 2; column-gap: 9mm; column-fill: auto; }
+/* Things you look at rather than read. Half a chart is not half as useful. */
+.body table, .body pre, .body .fig, .body .stats, .body .fig-cap, .body .fig-title,
+.body h3 { column-span: all; }
+
+h2 { font-family: ${HEADING_STACK}; font-size: 17pt; font-weight: 800;
+  letter-spacing: -.02em; margin: 0 0 3mm; padding-bottom: 2.5mm;
   border-bottom: 2px solid ${ACCENT_ON_LIGHT}; break-after: avoid; }
-h2:first-child { margin-top: 0; }
-/* A section of the ten, as opposed to the front matter. */
-h2.section { border-bottom-color: ${INK}; }
-h2.section::before { content: ''; display: block; width: 14mm; height: 2.5mm;
-  background: ${ACCENT_ON_LIGHT}; margin-bottom: 3mm; }
-h3 { font-family: ${HEADING_STACK}; font-weight: 700; font-size: 11.5pt; margin: 6mm 0 2mm;
-  color: ${ACCENT_ON_LIGHT}; letter-spacing: -.01em; break-after: avoid; }
-/* A finding heading must never be the last thing on a page. */
-h4 { font-family: ${HEADING_STACK}; font-weight: 700; font-size: 10.5pt; margin: 6mm 0 1.5mm;
+h3 { font-family: ${HEADING_STACK}; font-weight: 700; font-size: 12pt; margin: 6mm 0 2mm;
+  letter-spacing: -.01em; border-bottom: 1px solid ${BORDER_LIGHT}; padding-bottom: 1.5mm;
+  break-after: avoid; }
+h4 { font-family: ${HEADING_STACK}; font-weight: 800; font-size: 11pt; margin: 6mm 0 2mm;
   break-after: avoid; break-inside: avoid; }
-p { margin: 0 0 3mm; }
+/* The six parts of a finding. Set as labels rather than headings so the
+   finding reads as one block with six named fields, which is what it is. */
+h5 { font-size: 7.4pt; letter-spacing: .16em; text-transform: uppercase; font-weight: 700;
+  color: ${ACCENT_ON_LIGHT}; margin: 4.5mm 0 1.5mm; padding-bottom: 1mm;
+  border-bottom: 1px solid ${BORDER_LIGHT}; break-after: avoid; }
+p { margin: 0 0 2.6mm; }
 strong { font-weight: 700; }
 em { font-style: normal; color: ${INK_SECONDARY}; }
-a { color: ${ACCENT_ON_LIGHT}; }
 
-blockquote { margin: 0 0 4mm; padding: 3mm 5mm; background: ${WASH};
-  border-left: 3pt solid ${ACCENT_ON_LIGHT}; color: ${INK_SECONDARY}; break-inside: avoid; }
+blockquote { margin: 0 0 3.5mm; padding: 2.6mm 4mm; background: ${WASH};
+  border-left: 2.5pt solid ${ACCENT_ON_LIGHT}; color: ${INK_SECONDARY};
+  break-inside: avoid; font-size: 9pt; }
 blockquote p:last-child { margin-bottom: 0; }
 
-code { font-family: ${MONO_STACK}; font-size: 8.6pt; background: ${WASH};
-  padding: .3mm 1.2mm; color: ${INK}; }
-hr { border: 0; border-top: 1px solid ${BORDER_LIGHT}; margin: 9mm 0; }
-ul, ol { margin: 0 0 3.5mm; padding-left: 6mm; }
+code { font-family: ${MONO_STACK}; font-size: 8.4pt; background: ${WASH};
+  padding: .3mm 1.2mm; color: ${INK}; word-break: break-all; }
+hr { border: 0; border-top: 1px solid ${BORDER_LIGHT}; margin: 7mm 0; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
 li { margin-bottom: 1.4mm; }
 
-table { border-collapse: collapse; width: 100%; margin: 0 0 5mm; font-size: 8.8pt;
+table { border-collapse: collapse; width: 100%; margin: 0 0 5mm; font-size: 8.6pt;
   break-inside: avoid; }
 th { text-align: left; font-size: 6.8pt; letter-spacing: .15em; text-transform: uppercase;
   color: ${INK_TERTIARY}; font-weight: 700; padding: 2mm 2.5mm; border-bottom: 1.2pt solid ${INK}; }
@@ -230,11 +404,14 @@ td { padding: 2mm 2.5mm; border-bottom: 1px solid ${BORDER_LIGHT}; vertical-alig
 tr:nth-child(even) td { background: ${WASH}; }
 
 /* A prompt is meant to be copied, so it is set apart and never split across a
-   page — a prompt broken over a page boundary is one somebody pastes in half. */
-pre.prompt { background: ${DEEP}; color: ${TEXT_PRIMARY}; padding: 5mm 6mm;
-  font-family: ${MONO_STACK}; font-size: 7.6pt; line-height: 1.55;
-  white-space: pre-wrap; margin: 0 0 5mm; border-left: 3pt solid ${ACCENT};
-  break-inside: avoid; }
+   page — a prompt broken over a page boundary is one somebody pastes in half.
+   Light grey rather than reversed: this document is meant to be printed, and a
+   full-width black panel on every third page is what stops that happening. */
+pre.prompt { background: ${WASH}; color: ${INK}; padding: 4mm 5mm;
+  font-family: ${MONO_STACK}; font-size: 7.6pt; line-height: 1.5;
+  white-space: pre-wrap; margin: 0 0 4mm; border-left: 3pt solid ${ACCENT_ON_LIGHT};
+  border-top: 1px solid ${BORDER_LIGHT}; border-right: 1px solid ${BORDER_LIGHT};
+  border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
 
 /* Severity marks the finding heading. Confidence never gets a colour: it is
    set in words beside it, because a reader who sees two colour scales cannot
@@ -254,16 +431,16 @@ h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 
 
   <div class="kicker">Repository report</div>
   <h1>${esc(meta.projectName)}</h1>
-  <p class="standfirst">A reading of one repository: what was found, why it matters, and what to
-    do about it. Produced by reading files &mdash; nothing was executed, no dependency was
-    installed, and no request was made to any host.</p>
+  <p class="standfirst">A reading of one repository: what was found, where it was found, why it
+    matters, and what to do about it. Produced by reading files &mdash; nothing was executed, no
+    dependency was installed, and no request was made to any host.</p>
 
-  <div class="score">
+  <div class="score-box">
     <div class="k">Overall health</div>
     <div class="v${/^\d/.test(meta.overallScore) ? '' : ' words'}">${esc(meta.overallScore)}</div>
   </div>
 
-  <div class="chips">${chips}</div>
+  ${severityChips(meta.severityCounts, true)}
 
   <div class="meta">
     <div><div class="k">Repository</div><div class="v">${esc(meta.repositoryDisplayName)}</div></div>
@@ -273,7 +450,75 @@ h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 
   </div>
 </div>
 
-<main class="flow">${decorate(markdownToHtml(body), sectionTitles)}</main>
+<div class="page-break">
+  <h1 class="page-title">Contents</h1>
+  <p class="page-lede">Ten sections, every one of them present whether or not it found anything.
+    A section that could not be assessed says so here rather than being left out, because a
+    missing section and a clean one look identical once a report is printed.</p>
+  <table class="toc">
+    <thead><tr><th></th><th></th><th>Section</th><th>Status</th>
+      <th class="r">Score</th><th class="r">Findings</th></tr></thead>
+    <tbody>${contentsRows}</tbody>
+  </table>
+</div>
+
+<div class="page-break">
+  <h1 class="page-title">The picture at a glance</h1>
+  <p class="page-lede">Every figure on this page repeats a number stated in words elsewhere in
+    the report. They are here because comparing ten sections, or seeing where in a codebase the
+    problems cluster, is something a paragraph is bad at.</p>
+
+  <div class="exec-grid" style="display:grid;grid-template-columns:60mm 1fr;gap:10mm;
+    align-items:start;margin-bottom:6mm;">
+    <div style="text-align:center;">
+      ${overallGauge(meta.overallScoreValue, 56)}
+      <div class="d-word" style="color:${scoreColour(meta.overallScoreValue)}">${
+        esc(scoreWord(meta.overallScoreValue))}</div>
+    </div>
+    <div>
+      <div class="fig-title" style="margin-top:0;">How the findings break down by severity</div>
+      ${distribution || '<div class="fig-empty">No findings were produced.</div>'}
+    </div>
+  </div>
+
+  <div class="fig-title">Section health, worst first</div>
+  ${ranking}
+  <p class="fig-cap">A bar is a section&rsquo;s own score out of 100. Sections marked
+    &ldquo;no score&rdquo; produced nothing to score &mdash; they are not zero, and they are left
+    out of the overall number rather than counted as failures.</p>
+</div>
+
+<div class="page-break">
+  <h1 class="page-title">Where this lives in the codebase</h1>
+  <p class="page-lede">The areas the project is made of, how they feed each other, and which of
+    them the findings landed in &mdash; so a developer can go to the right folder before reading
+    a single finding.</p>
+  ${flow || '<div class="fig-empty">No files were read, so there is no structure to draw.</div>'}
+  <p class="fig-cap">${meta.repoMap ? esc(flowDiagramCaption(meta.repoMap)) : ''}</p>
+  ${byArea ? `<div class="fig-title">Findings by area</div>${byArea}` : ''}
+  ${byCategory ? `<div class="fig-title">What kind of finding, by section</div>${byCategory}
+    <p class="fig-cap">A section scoring badly because of one critical finding and one scoring
+      the same because of nine medium ones are different problems with different owners.</p>` : ''}
+</div>
+
+${frontMatter.map((p) => `<div class="page-break"><h2>${esc(p.title)}</h2>
+  <div class="body">${markdownToHtml(p.body)}</div></div>`).join('\n')}
+
+${meta.sections.map((s, i) => {
+    const part = find(CATEGORY_LABEL[s.category])
+    return dividerPage(s, i + 1)
+      + `\n<div class="body">${part ? decorate(markdownToHtml(part.body)) : ''}</div>`
+  }).join('\n')}
+
+${unclaimed.map((p) => `<div class="page-break"><h2>${esc(p.title)}</h2>
+  <div class="body">${markdownToHtml(p.body)}</div></div>`).join('\n')}
+
+${appendix ? `<div class="divider" style="height:auto;break-after:auto;padding-bottom:8mm;">
+  <div class="d-head" style="padding-top:0;">
+    <div><div class="d-kicker">Reference</div><h2 class="d-title">Appendix</h2></div>
+  </div>
+</div>
+<div class="body">${markdownToHtml(appendix.body)}</div>` : ''}
 </body></html>`
 
   return { html, missingFonts: font.missing }
@@ -303,34 +548,15 @@ export async function renderReportPdf(
 }
 
 /**
- * Everything from a heading onward.
- *
- * Fenced blocks are skipped rather than searched, so a prompt that happens to
- * contain the heading text cannot cut the document in the wrong place. Falls
- * back to the whole string: losing the cover duplication is worse than losing
- * the report.
- */
-function fromHeading(markdown: string, heading: string): string {
-  const lines = markdown.split('\n')
-  let fenced = false
-  for (let i = 0; i < lines.length; i++) {
-    const ln = lines[i]!
-    if (/^```/.test(ln)) { fenced = !fenced; continue }
-    if (!fenced && ln.startsWith(heading)) return lines.slice(i).join('\n')
-  }
-  return markdown
-}
-
-/**
- * Add the two classes the stylesheet needs but the converter cannot know.
+ * Promote a finding's severity onto its heading, and turn the key-figures line
+ * into a callout strip.
  *
  * Done on the HTML rather than in the Markdown, because the Markdown is the
  * artifact a person reads and must not carry presentation. The severity is
- * already written into the finding's first line; this only promotes it to the
- * heading above it, so the colour and the word always say the same thing.
+ * already written into the finding's first line; this only moves it up one
+ * element, so the colour and the word can never say different things.
  */
-function decorate(html: string, sectionTitles: Set<string>): string {
-  // A finding heading, then the severity line that follows it.
+function decorate(html: string): string {
   let out = html.replace(
     /<h4>(.*?)<\/h4>\s*<p><strong>(Critical|High|Medium|Low|Informational)<\/strong>/g,
     (_m, title: string, sev: string) => {
@@ -338,8 +564,19 @@ function decorate(html: string, sectionTitles: Set<string>): string {
       return `<h4 class="sev-${key}">${title}</h4>\n<p><strong>${sev}</strong>`
     })
 
-  out = out.replace(/<h2>(.*?)<\/h2>/g, (m, title: string) =>
-    sectionTitles.has(title) ? `<h2 class="section">${title}</h2>` : m)
+  // "Key figures. 150 catch blocks · 96 files" becomes a strip of large
+  // numbers. The line is left as prose when it does not parse, rather than
+  // dropped — losing a number is worse than setting it small.
+  out = out.replace(/<p><strong>Key figures\.<\/strong>\s*([^<]*)<\/p>/g, (m, body: string) => {
+    const items = body.split('·').map((s) => s.trim()).filter(Boolean)
+      .map((s) => {
+        const hit = s.match(/^([\d,]+)\s+(.+)$/)
+        return hit ? { value: hit[1]!, label: hit[2]! } : null
+      })
+      .filter((v): v is { value: string; label: string } => v !== null)
+    if (items.length === 0) return m
+    return statStrip(items)
+  })
 
   return out
 }

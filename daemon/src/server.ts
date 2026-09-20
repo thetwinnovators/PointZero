@@ -66,6 +66,9 @@ import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
 import { LiveSkyService } from './live-sky/service.js'
 import { registerLiveSkyRoutes } from './live-sky/routes.js'
 import { AIRPORT_COORDS } from './live-sky/airportCoords.js'
+import { openFlowReportStore } from './flow-reports/store.js'
+import { AnalysisJobManager } from './flow-reports/jobManager.js'
+import { registerFlowReportRoutes } from './flow-reports/routes.js'
 
 // The daemon lives at <repo>/daemon/src/server.ts, so the built app is two
 // directories up.
@@ -286,6 +289,14 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Live Sky Traffic ───────────────────────────────────────────────────────
   const liveSkyService = new LiveSkyService(opts.dbPath, AIRPORT_COORDS)
   registerLiveSkyRoutes(app, liveSkyService, globeSvc, requireAuth)
+
+  // ── Flow Reports ──────────────────────────────────────────────────────────
+  // Own DB file, like knowledge and flow-trade. It holds a chosen repository
+  // path per project, which is the one piece of local filesystem knowledge in
+  // this daemon that no endpoint returns.
+  const flowReportStore = openFlowReportStore(join(CONFIG_DIR, 'flow-reports.db'))
+  const flowReportManager = new AnalysisJobManager(flowReportStore)
+  registerFlowReportRoutes(app, flowReportStore, flowReportManager, requireAuth)
 
   // ── Gmail IMAP / SMTP (App Password) ──────────────────────────────────────
   registerGmailImapRoutes(app, opts.configDir, requireAuth)

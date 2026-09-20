@@ -10,6 +10,24 @@
 
 ---
 
+## Contents
+
+1. [Executive Summary](#executive-summary)
+2. [Report Coverage and Limitations](#report-coverage-and-limitations)
+3. [Error log & reports](#error-log-reports) — Completed, 85 / 100, 3 findings
+4. [Product intel](#product-intel) — Completed, 90 / 100, 1 finding
+5. [Engineering quality](#engineering-quality) — Completed, 56 / 100, 6 findings
+6. [Monetization](#monetization) — Completed, 77 / 100, 3 findings
+7. [SEO & link previews](#seo-link-previews) — Completed, 87 / 100, 4 findings
+8. [Marketplace health](#marketplace-health) — Completed, 34 / 100, 9 findings
+9. [Role journeys](#role-journeys) — Completed, insufficient evidence, 0 findings
+10. [Competitive gaps](#competitive-gaps) — Completed, insufficient evidence, 1 finding
+11. [Compliance](#compliance) — Completed, 45 / 100, 9 findings
+12. [Security QA](#security-qa) — Completed, 96 / 100, 2 findings
+13. [Appendix](#appendix)
+
+---
+
 ## Executive Summary
 
 1859 files were read and 182 skipped. 38 findings across 9 of 10 sections, the most severe being high: No continuous integration configuration. The overall score is 72 out of 100.
@@ -94,13 +112,15 @@
 
 **Medium** · Confidence: High
 
-150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
+**Key figures.** 150 catch blocks · 96 files · 5 files cited
 
-**Why it matters.** 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
+##### What was found
 
-**Rationale.** The pattern is read directly from the source. What it costs at runtime depends on which paths these sit on, which static analysis cannot tell you.
+When something goes wrong inside the product, the code notices the problem and then throws the details away without writing them down anywhere.
 
-**Evidence**
+**Technical detail.** 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
+
+##### Where it was found
 
 - `scripts/android-prune-assets.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
 - `scripts/check-deploy-target.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
@@ -108,9 +128,30 @@
 - `scripts/prune-dead-assets.mjs` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
 - `src/components/admin/RequireAdminAccess.tsx` — 150 catch blocks across 96 files either have an empty body or only write to the console. An error caught and dropped is a failure nobody can see afterwards, in the code or in a log.
 
-**Recommendation.** Decide, per catch, whether the error should be surfaced to the user, reported, or genuinely ignored — and where it is genuinely ignored, say so in a comment so the next reader does not have to guess.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: Catch blocks that discard the error they caught**
+##### Why it matters
+
+If a customer reports that something did not work, there is no record to look at. The team has to reproduce the problem themselves before they can start on it, and problems that only happen occasionally are very hard to catch that way.
+
+**If nothing is done.** Faults keep happening and nobody finds out how often. Time that would go into fixing things goes into guessing what broke. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** The pattern is read directly from the source. What it costs at runtime depends on which paths these sit on, which static analysis cannot tell you.
+
+##### Recommendations
+
+Decide, per catch, whether the error should be surfaced to the user, reported, or genuinely ignored — and where it is genuinely ignored, say so in a comment so the next reader does not have to guess.
+
+##### What to do
+
+1. **Open the 5 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Decide, per catch, whether the error should be surfaced to the user, reported, or genuinely ignored — and where it is genuinely ignored, say so in a comment so the next reader does not have to guess.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: Catch blocks that discard the error they caught**
 
 ```text
 Review the catch blocks that currently discard their error.
@@ -146,33 +187,83 @@ Acceptance criteria:
 
 **Low** · Confidence: High
 
-755 console calls were found outside test files. Console output is invisible on a server and unsearchable in a browser, so it tends to be where diagnostics go to be lost.
+**Key figures.** 755 console calls
 
-**Why it matters.** 755 console calls were found outside test files. Console output is invisible on a server and unsearchable in a browser, so it tends to be where diagnostics go to be lost.
+##### What was found
 
-**Rationale.** Counted directly from the source. Whether each call matters depends on where it runs, which this cannot tell.
+The product writes its diagnostic messages to a developer's screen rather than to somewhere that keeps them.
 
-**Evidence**
+**Technical detail.** 755 console calls were found outside test files. Console output is invisible on a server and unsearchable in a browser, so it tends to be where diagnostics go to be lost.
+
+##### Where it was found
+
+**Observed**
 
 - 755 console calls were found outside test files. Console output is invisible on a server and unsearchable in a browser, so it tends to be where diagnostics go to be lost.
 
-**Recommendation.** Route the calls that matter through a logger, and remove the ones that were debugging aids.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Those messages are useful while somebody is sitting watching. Once the product is running for real customers, nobody is watching, and the messages are gone.
+
+**If nothing is done.** When a customer hits a problem at two in the morning, there is nothing to read afterwards. Recurring faults look like one-off complaints. This is a small thing to tidy when the area is next touched.
+
+**Rationale.** Counted directly from the source. Whether each call matters depends on where it runs, which this cannot tell.
+
+##### Recommendations
+
+Route the calls that matter through a logger, and remove the ones that were debugging aids.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Route the calls that matter through a logger, and remove the ones that were debugging aids.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 3. No structured logging library was found
 
 **Low** · Confidence: Medium · **Requires manual validation**
 
-No structured logging library was found in the files that were read. Console output is hard to search, filter or correlate once a project reaches this size.
+##### What was found
 
-**Why it matters.** No structured logging library was found in the files that were read. Console output is hard to search, filter or correlate once a project reaches this size.
+The product writes its diagnostic messages to a developer's screen rather than to somewhere that keeps them.
 
-**Rationale.** An absence, and a project can reasonably log through its framework instead.
+**Technical detail.** No structured logging library was found in the files that were read. Console output is hard to search, filter or correlate once a project reaches this size.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. No structured logging library was found in the files that were read. Console output is hard to search, filter or correlate once a project reaches this size.
 
-**Recommendation.** Consider whether failures in this project need to be searchable after the fact.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Those messages are useful while somebody is sitting watching. Once the product is running for real customers, nobody is watching, and the messages are gone.
+
+**If nothing is done.** When a customer hits a problem at two in the morning, there is nothing to read afterwards. Recurring faults look like one-off complaints. This is a small thing to tidy when the area is next touched.
+
+**Rationale.** An absence, and a project can reasonably log through its framework instead.
+
+##### Recommendations
+
+Consider whether failures in this project need to be searchable after the fact.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Consider whether failures in this project need to be searchable after the fact.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -190,17 +281,41 @@ No structured logging library was found in the files that were read. Console out
 
 **Medium** · Confidence: High · **Requires manual validation**
 
-No README was found, so nothing in the repository states what the product does or who it is for. Everyone arriving at it has to infer that from the routes.
+##### What was found
 
-**Why it matters.** No README was found, so nothing in the repository states what the product does or who it is for. Everyone arriving at it has to infer that from the routes.
+There is no document at the front of the project explaining what it is or how to run it.
 
-**Rationale.** Read directly from the file list.
+**Technical detail.** No README was found, so nothing in the repository states what the product does or who it is for. Everyone arriving at it has to infer that from the routes.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. No README was found, so nothing in the repository states what the product does or who it is for. Everyone arriving at it has to infer that from the routes.
 
-**Recommendation.** Add a README opening with one sentence on what this is and who it is for.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Anybody new — a hire, a contractor, an acquirer doing diligence — starts by asking somebody instead of reading. That cost is paid every time.
+
+**If nothing is done.** The knowledge stays in the heads of whoever is here now, and leaves when they do. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** Read directly from the file list.
+
+##### Recommendations
+
+Add a README opening with one sentence on what this is and who it is for.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Add a README opening with one sentence on what this is and who it is for.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -218,19 +333,42 @@ No README was found, so nothing in the repository states what the product does o
 
 **High** · Confidence: High · **Requires manual validation**
 
-No GitHub Actions, GitLab CI or CircleCI configuration is present, so nothing runs automatically when code changes.
+##### What was found
 
-**Why it matters.** No GitHub Actions, GitLab CI or CircleCI configuration is present, so nothing runs automatically when code changes.
+Nothing checks the code automatically when somebody changes it.
 
-**Rationale.** This is an absence. A checkout with no commit cannot prove it is current, so the strongest available claim is that these files do not contain it.
+**Technical detail.** No GitHub Actions, GitLab CI or CircleCI configuration is present, so nothing runs automatically when code changes.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. No GitHub Actions, GitLab CI or CircleCI configuration is present, so nothing runs automatically when code changes.
 
-**Recommendation.** Wire the existing tests to run on every push. Tests nobody runs are documentation.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: No continuous integration configuration**
+##### Why it matters
+
+Every check depends on a person remembering to run it. Mistakes reach customers not because nobody could have caught them, but because nobody happened to look that day.
+
+**If nothing is done.** The rate at which broken changes reach customers is set by how careful people are feeling, which gets worse when they are busy — which is when changes are riskiest. This is worth fixing soon rather than scheduling.
+
+**Rationale.** This is an absence. A checkout with no commit cannot prove it is current, so the strongest available claim is that these files do not contain it.
+
+##### Recommendations
+
+Wire the existing tests to run on every push. Tests nobody runs are documentation.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Wire the existing tests to run on every push. Tests nobody runs are documentation.
+3. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: No continuous integration configuration**
 
 ```text
 This was derived from a checkout that is known to be behind the deployed product.
@@ -255,13 +393,15 @@ test is introduced.
 
 **High** · Confidence: Medium
 
-A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
+**Key figures.** 20 file · 6 files cited
 
-**Why it matters.** A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
+##### What was found
 
-**Rationale.** The shape is matched, not the meaning — a placeholder, a comment or a test fixture matches too. It is graded to be checked rather than to be believed.
+20 file(s) contain text that has the shape of a password, key or access token. Whether any of them is a real, working one cannot be told by reading the files.
 
-**Evidence**
+**Technical detail.** A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
+
+##### Where it was found
 
 - `scripts/clientbot-adversarial.js` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
 - `src/components/admin/AdminProviderActions.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
@@ -270,9 +410,31 @@ A service-role key, a live secret key or a private key block appears in source. 
 - `src/pages/admin/AdminUsers.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
 - `src/pages/provider/planSelection/ChangePlanModal.tsx` — A service-role key, a live secret key or a private key block appears in source. The value is deliberately not reproduced here.
 
-**Recommendation.** Open each. If any is real, rotate it before anything else on this list: a key in source is a key in every clone and every backup of that repository.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: 20 file(s) contain something shaped like a private credential**
+##### Why it matters
+
+A working key in the code is a key anybody with a copy of the code can use. That includes anybody who has ever had access to it, including people who have since left.
+
+**If nothing is done.** If even one of these is live, the account it belongs to should be treated as shared with everyone who has seen the code. Each one needs checking, and any that are real need replacing. This is worth fixing soon rather than scheduling.
+
+**Rationale.** The shape is matched, not the meaning — a placeholder, a comment or a test fixture matches too. It is graded to be checked rather than to be believed.
+
+##### Recommendations
+
+Open each. If any is real, rotate it before anything else on this list: a key in source is a key in every clone and every backup of that repository.
+
+##### What to do
+
+1. **Open the 6 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Open each. If any is real, rotate it before anything else on this list: a key in source is a key in every clone and every backup of that repository.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: 20 file(s) contain something shaped like a private credential**
 
 ```text
 Audit the credential-shaped strings in this repository.
@@ -298,13 +460,15 @@ Acceptance: every flagged file has a verdict, and the report names no secret val
 
 **Medium** · Confidence: High
 
-55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
+**Key figures.** 55 file · 55 files hold · 6 files cited
 
-**Why it matters.** 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
+##### What was found
 
-**Rationale.** Line counts are exact. That a long file is a problem is not: length is a signal about how much one person has to hold at once, not a defect in itself.
+55 file(s) are long enough that no one person is likely to hold all of what they do in their head at once.
 
-**Evidence**
+**Technical detail.** 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
+
+##### Where it was found
 
 - `src/pages/provider/ProviderSchedule.tsx (6639)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
 - `src/pages/provider/ProviderOnboarding.tsx (4277)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
@@ -313,27 +477,73 @@ Acceptance: every flagged file has a verdict, and the report names no secret val
 - `src/pages/admin/AdminSubscriptions.tsx (2634)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
 - `src/pages/provider/ProviderServices.tsx (2222)` — 55 files hold 27% of all source lines. The largest is src/pages/provider/ProviderSchedule.tsx at 6,639 lines.
 
-**Recommendation.** Not a refactor for its own sake. The question worth asking is whether the largest file is one somebody changes often — a long file nobody touches costs nothing.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Changes in long files are where unintended side effects come from. It also makes the work slower to hand to somebody new.
+
+**If nothing is done.** Nothing breaks today. The cost shows up as changes in these areas taking longer and going wrong more often than changes elsewhere. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** Line counts are exact. That a long file is a problem is not: length is a signal about how much one person has to hold at once, not a defect in itself.
+
+##### Recommendations
+
+Not a refactor for its own sake. The question worth asking is whether the largest file is one somebody changes often — a long file nobody touches costs nothing.
+
+##### What to do
+
+1. **Open the 6 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Not a refactor for its own sake. The question worth asking is whether the largest file is one somebody changes often — a long file nobody touches costs nothing.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 4. 3 file(s) write HTML directly or evaluate strings
 
 **Medium** · Confidence: Medium
 
-These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
+**Key figures.** 3 file · 3 files cited
 
-**Why it matters.** These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
+##### What was found
 
-**Rationale.** The call sites are read directly. Whether the value reaching them can be influenced by a user is a data-flow question this does not trace.
+Some code builds part of a web page out of text while the product is running, rather than from fixed templates.
 
-**Evidence**
+**Technical detail.** These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
+
+##### Where it was found
 
 - `scripts/clientbot-adversarial.js` — These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
 - `src/components/auth/CaptchaField.tsx` — These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
 - `src/pages/admin/cms/RichTextEditor.tsx` — These are the shapes through which user-supplied text becomes markup or code. Each may be perfectly safe — the question is whether what reaches it is ever user-supplied.
 
-**Recommendation.** Open each and answer one question: can a person put text into what this renders? If no, it closes in a minute.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: 3 file(s) write HTML directly or evaluate strings**
+##### Why it matters
+
+If any of that text ever comes from a customer, a customer can put instructions in it and have the product run them in somebody else's browser. Whether that is possible here depends on where the text comes from, which reading the code cannot settle.
+
+**If nothing is done.** This is the most common way a website gets used to attack its own visitors. It is worth tracing where the text comes from in each case. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** The call sites are read directly. Whether the value reaching them can be influenced by a user is a data-flow question this does not trace.
+
+##### Recommendations
+
+Open each and answer one question: can a person put text into what this renders? If no, it closes in a minute.
+
+##### What to do
+
+1. **Open the 3 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Open each and answer one question: can a person put text into what this renders? If no, it closes in a minute.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: 3 file(s) write HTML directly or evaluate strings**
 
 ```text
 Audit the places this application writes HTML directly or evaluates strings.
@@ -357,13 +567,15 @@ listed separately at the top with the path the value takes to get there.
 
 **Informational** · Confidence: High
 
-137 of 1237 source files are tests.
+**Key figures.** 137 test files · 1,237 source files · 5 files cited
 
-**Why it matters.** 137 of 1237 source files are tests.
+##### What was found
 
-**Rationale.** Counted directly.
+The project has 137 file(s) of automated tests.
 
-**Evidence**
+**Technical detail.** 137 of 1237 source files are tests.
+
+##### Where it was found
 
 - `src/components/account/AuthenticatorAppHelp.test.tsx` — 137 of 1237 source files are tests.
 - `src/components/account/TwoFactorSection.help.test.tsx` — 137 of 1237 source files are tests.
@@ -371,19 +583,44 @@ listed separately at the top with the path the value takes to get there.
 - `src/components/admin/AdminUserFinance.utils.test.ts` — 137 of 1237 source files are tests.
 - `src/components/admin/cms/CMSPreviewPane.test.tsx` — 137 of 1237 source files are tests.
 
-**Recommendation.** What they cover matters more than how many there are. Worth checking whether the flows that would hurt most are among them.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Tests are how a team changes things quickly without breaking what already worked. How much of the product they actually cover cannot be told by counting them.
+
+**If nothing is done.** Nothing needs to happen. The count is here as context for the other findings in this section. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Counted directly.
+
+##### Recommendations
+
+What they cover matters more than how many there are. Worth checking whether the flows that would hurt most are among them.
+
+##### What to do
+
+1. **Open the 5 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** What they cover matters more than how many there are. Worth checking whether the flows that would hurt most are among them.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 6. Error capture is present
 
 **Informational** · Confidence: High
 
-6 file(s) define an error boundary and 5 install a global handler.
+**Key figures.** 6 file · 5 files cited
 
-**Why it matters.** 6 file(s) define an error boundary and 5 install a global handler.
+##### What was found
 
-**Rationale.** Read directly from the source.
+The product already sends its crashes to a monitoring service.
 
-**Evidence**
+**Technical detail.** 6 file(s) define an error boundary and 5 install a global handler.
+
+##### Where it was found
 
 - `src/App.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
 - `src/components/ErrorBoundary.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
@@ -391,7 +628,30 @@ listed separately at the top with the path the value takes to get there.
 - `src/main.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
 - `src/pages/admin/AdminErrorLog.tsx` — 6 file(s) define an error boundary and 5 install a global handler.
 
-**Recommendation.** Worth confirming the boundary wraps the whole route tree rather than one branch.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+This is a good sign. It means somebody finds out when the product breaks without waiting for a customer to complain.
+
+**If nothing is done.** Nothing is wrong here. It is recorded so the section is not read as a list of failures alone. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Read directly from the source.
+
+##### Recommendations
+
+Worth confirming the boundary wraps the whole route tree rather than one branch.
+
+##### What to do
+
+1. **Open the 5 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Worth confirming the boundary wraps the whole route tree rather than one branch.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -409,13 +669,15 @@ listed separately at the top with the path the value takes to get there.
 
 **High** · Confidence: High
 
-Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
+**Key figures.** 32 money path · 6 files cited
 
-**Why it matters.** Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
+##### What was found
 
-**Rationale.** The lines are quoted as found. What the author meant is not something this can confirm — a stale comment on finished code would read the same.
+32 place(s) that handle money carry a marker left by a developer saying the work there is not finished.
 
-**Evidence**
+**Technical detail.** Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
+
+##### Where it was found
 
 - `POSCHI_STAKEHOLDER_FUNCTIONAL_AUDIT.md:31  | **High** | 14 | Annual price shown ≠ charged; blocked time bookable; staff data mis-scoped; unread badges dead; provider revenue triple-co` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
 - `POSCHI_STAKEHOLDER_FUNCTIONAL_AUDIT.md:52  | **Money: Invoices** | PARTIAL | Real CRUD & Stripe pay, but **hardcoded 8% tax**, `amount` means subtotal-or-total inconsistently, and `Pr` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
@@ -424,9 +686,31 @@ Code that handles a subscription, a transaction or an amount says in its own wor
 - `src/components/pos/PosReaderModal.tsx:55  placeholder="Custom amount"` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
 - `src/components/provider/CollectBalanceModal.TipStep.tsx:136  placeholder="Custom amount"` — Code that handles a subscription, a transaction or an amount says in its own words that it is unfinished. This is the strongest available evidence that the flow is not collecting: it is not an inference from absence, it is a note the author left.
 
-**Recommendation.** Read each one. A transaction written as completed with a zero amount is a record that says a payment happened when none did, and anything counting those is counting nothing.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: 32 money path(s) carry a placeholder marker**
+##### Why it matters
+
+A marker is not proof that the path is broken — it may be a note about something unrelated. But on a path that moves money, the difference between "finished" and "nearly finished" is charges that do not happen or happen twice.
+
+**If nothing is done.** Each one needs a person to look and say which it is. That is the only way to tell, and it does not take long. This is worth fixing soon rather than scheduling.
+
+**Rationale.** The lines are quoted as found. What the author meant is not something this can confirm — a stale comment on finished code would read the same.
+
+##### Recommendations
+
+Read each one. A transaction written as completed with a zero amount is a record that says a payment happened when none did, and anything counting those is counting nothing.
+
+##### What to do
+
+1. **Open the 6 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Read each one. A transaction written as completed with a zero amount is a record that says a payment happened when none did, and anything counting those is counting nothing.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: 32 money path(s) carry a placeholder marker**
 
 ```text
 Inventory every placeholder on this application’s money paths.
@@ -452,13 +736,15 @@ names every place a record is written as completed when nothing was collected.
 
 **Informational** · Confidence: High
 
-No processor package is declared, yet calls that move money are present — worth checking what they call.
+**Key figures.** 9 call site · 5 files cited
 
-**Why it matters.** No processor package is declared, yet calls that move money are present — worth checking what they call.
+##### What was found
 
-**Rationale.** Read from the manifest and the call sites.
+9 place(s) in the code can move real money.
 
-**Evidence**
+**Technical detail.** No processor package is declared, yet calls that move money are present — worth checking what they call.
+
+##### Where it was found
 
 - `src/components/AutopayManagementCard.tsx:284` — No processor package is declared, yet calls that move money are present — worth checking what they call.
 - `supabase/functions/charge-no-show/index.ts:159` — No processor package is declared, yet calls that move money are present — worth checking what they call.
@@ -466,23 +752,72 @@ No processor package is declared, yet calls that move money are present — wort
 - `supabase/functions/create-payment-intent/index.ts:690` — No processor package is declared, yet calls that move money are present — worth checking what they call.
 - `supabase/functions/create-spotlight-purchase/index.ts:188` — No processor package is declared, yet calls that move money are present — worth checking what they call.
 
-**Recommendation.** Check that every charge path has a webhook behind it, or the product learns nothing about a payment that fails after the fact.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+This is the map of where money enters and leaves the product. It is here so that whoever is responsible for revenue knows which parts of the system they are responsible for.
+
+**If nothing is done.** Nothing is wrong. Knowing the list matters when something does go wrong. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Read from the manifest and the call sites.
+
+##### Recommendations
+
+Check that every charge path has a webhook behind it, or the product learns nothing about a payment that fails after the fact.
+
+##### What to do
+
+1. **Open the 5 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Check that every charge path has a webhook behind it, or the product learns nothing about a payment that fails after the fact.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 3. 18 monetization endpoint(s) and page(s)
 
 **Informational** · Confidence: High
 
-/admin/subscriptions, /client/invoices, /client/payments, /guest-checkout/:providerSlug, /guest-checkout/:slug, /images/marketing_page/feature-invoices.webp, /images/marketing_page/feature-phone-invoices.webp, /provider/checkout, /provider/invoices, /provider/invoices/1042, /provider/invoices/:id, /provider/payment-settings, /provider/payments/stripe-connect, /provider/plan, /provider/plan-selection, /staff/invoices, /subscription_items, /subscriptions
+**Key figures.** 18 monetization endpoint
 
-**Why it matters.** /admin/subscriptions, /client/invoices, /client/payments, /guest-checkout/:providerSlug, /guest-checkout/:slug, /images/marketing_page/feature-invoices.webp, /images/marketing_page/feature-phone-invoices.webp, /provider/checkout, /provider/invoices, /provider/invoices/1042, /provider/invoices/:id, /provider/payment-settings, /provider/payments/stripe-connect, /provider/plan, /provider/plan-selection, /staff/invoices, /subscription_items, /subscriptions
+##### What was found
 
-**Rationale.** Read from route and endpoint literals.
+The signup asks for an age or a date of birth.
 
-**Evidence**
+**Technical detail.** /admin/subscriptions, /client/invoices, /client/payments, /guest-checkout/:providerSlug, /guest-checkout/:slug, /images/marketing_page/feature-invoices.webp, /images/marketing_page/feature-phone-invoices.webp, /provider/checkout, /provider/invoices, /provider/invoices/1042, /provider/invoices/:id, /provider/payment-settings, /provider/payments/stripe-connect, /provider/plan, /provider/plan-selection, /staff/invoices, /subscription_items, /subscriptions
+
+##### Where it was found
+
+**Observed**
 
 - /admin/subscriptions, /client/invoices, /client/payments, /guest-checkout/:providerSlug, /guest-checkout/:slug, /images/marketing_page/feature-invoices.webp, /images/marketing_page/feature-phone-invoices.webp, /provider/checkout, /provider/invoices, /provider/invoices/1042, /provider/invoices/:id, /provider/payment-settings, /provider/payments/stripe-connect, /provider/plan, /provider/plan-selection, /staff/invoices, /subscription_items, /subscriptions
 
-**Recommendation.** This is the shape of the business model as the code expresses it. Worth checking it against how the business describes itself.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Collecting it brings obligations about children's data that do not apply to products that never ask. Whether that is intended is a decision, not a defect.
+
+**If nothing is done.** Worth confirming the reason it is collected, and that it is not kept longer than that reason requires. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Read from route and endpoint literals.
+
+##### Recommendations
+
+This is the shape of the business model as the code expresses it. Worth checking it against how the business describes itself.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** This is the shape of the business model as the code expresses it. Worth checking it against how the business describes itself.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -500,19 +835,43 @@ No processor package is declared, yet calls that move money are present — wort
 
 **Medium** · Confidence: High
 
-6% of image tags in the source carry no alt attribute. A screen reader announces the file name or nothing at all, and an image is invisible to anything that cannot see it — including a preview card and a search index.
+**Key figures.** 222 images
 
-**Why it matters.** 6% of image tags in the source carry no alt attribute. A screen reader announces the file name or nothing at all, and an image is invisible to anything that cannot see it — including a preview card and a search index.
+##### What was found
 
-**Rationale.** Counted from the source. A decorative image correctly carries an empty alt, and an empty alt counts as present here — so these are images with no alt attribute at all.
+13 image(s) have no written description attached.
 
-**Evidence**
+**Technical detail.** 6% of image tags in the source carry no alt attribute. A screen reader announces the file name or nothing at all, and an image is invisible to anything that cannot see it — including a preview card and a search index.
+
+##### Where it was found
+
+**Observed**
 
 - 6% of image tags in the source carry no alt attribute. A screen reader announces the file name or nothing at all, and an image is invisible to anything that cannot see it — including a preview card and a search index.
 
-**Recommendation.** Accessibility first, search second. This is the finding on this list most likely to affect a person rather than a crawler.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: 13 of 222 images have no alt text**
+##### Why it matters
+
+People using a screen reader get nothing where the image is. Search engines get nothing either, so the images contribute nothing to being found.
+
+**If nothing is done.** Some visitors cannot use parts of the product, and in several countries that is a legal exposure as well as a lost customer. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** Counted from the source. A decorative image correctly carries an empty alt, and an empty alt counts as present here — so these are images with no alt attribute at all.
+
+##### Recommendations
+
+Accessibility first, search second. This is the finding on this list most likely to affect a person rather than a crawler.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Accessibility first, search second. This is the finding on this list most likely to affect a person rather than a crawler.
+3. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: 13 of 222 images have no alt text**
 
 ```text
 Add alt text to the images in this application.
@@ -536,49 +895,115 @@ Acceptance: every <img> has an alt attribute; no alt text begins with "image of"
 
 **Low** · Confidence: High · **Requires manual validation**
 
-Without one, the same content reached by two addresses can be treated as two pages.
+##### What was found
 
-**Why it matters.** Without one, the same content reached by two addresses can be treated as two pages.
+The pages do not tell search engines which address is the official one when the same page can be reached more than one way.
 
-**Rationale.** Read from the entry HTML.
+**Technical detail.** Without one, the same content reached by two addresses can be treated as two pages.
 
-**Evidence**
+##### Where it was found
 
 - `index.html` — Without one, the same content reached by two addresses can be treated as two pages.
 
-**Recommendation.** Only matters once pages are indexable. Defer with the sitemap.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Search engines then split the credit for a page between its several addresses, so the page ranks lower than the same content would on one address.
+
+**If nothing is done.** Traffic that the content has earned does not arrive. Nothing visibly breaks, which is why this one tends to sit unfixed for years. This is a small thing to tidy when the area is next touched.
+
+**Rationale.** Read from the entry HTML.
+
+##### Recommendations
+
+Only matters once pages are indexable. Defer with the sitemap.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Only matters once pages are indexable. Defer with the sitemap.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 3. Open Graph tags present (9)
 
 **Informational** · Confidence: High
 
-Found: og:site_name, og:title, og:description, og:type, og:url, og:image, og:image:width, og:image:height, og:image:alt. Twitter card: twitter:card, twitter:title, twitter:description, twitter:image.
+##### What was found
 
-**Why it matters.** Found: og:site_name, og:title, og:description, og:type, og:url, og:image, og:image:width, og:image:height, og:image:alt. Twitter card: twitter:card, twitter:title, twitter:description, twitter:image.
+The pages carry the tags that decide what a link to them looks like when it is shared in a message or a post.
 
-**Rationale.** Read from the entry HTML.
+**Technical detail.** Found: og:site_name, og:title, og:description, og:type, og:url, og:image, og:image:width, og:image:height, og:image:alt. Twitter card: twitter:card, twitter:title, twitter:description, twitter:image.
 
-**Evidence**
+##### Where it was found
 
 - `index.html` — Found: og:site_name, og:title, og:description, og:type, og:url, og:image, og:image:width, og:image:height, og:image:alt. Twitter card: twitter:card, twitter:title, twitter:description, twitter:image.
 
-**Recommendation.** Worth checking one real link in a preview debugger — a tag can be present and empty.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+A shared link shows a title, a description and a picture rather than a bare address. Shared links get clicked considerably more often when they do.
+
+**If nothing is done.** Nothing needs to happen here. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Read from the entry HTML.
+
+##### Recommendations
+
+Worth checking one real link in a preview debugger — a tag can be present and empty.
+
+##### What to do
+
+1. **Open `index.html`** and confirm the finding still describes what is there. The analysis read a copy of the files; the working tree may have moved since.
+2. **Make the change.** Worth checking one real link in a preview debugger — a tag can be present and empty.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 4. Document language is declared as "en"
 
 **Informational** · Confidence: High
 
-Screen readers use this to choose a voice, and it is the one head element this product already gets right.
+##### What was found
 
-**Why it matters.** Screen readers use this to choose a voice, and it is the one head element this product already gets right.
+The pages state which language they are written in.
 
-**Rationale.** Read from the entry HTML.
+**Technical detail.** Screen readers use this to choose a voice, and it is the one head element this product already gets right.
 
-**Evidence**
+##### Where it was found
 
 - `index.html` — Screen readers use this to choose a voice, and it is the one head element this product already gets right.
 
-**Recommendation.** Nothing, unless the product becomes multilingual.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Screen readers use this to choose a voice, and browsers use it to offer translation. It is a small correctness detail that is in place.
+
+**If nothing is done.** Nothing needs to happen here. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Read from the entry HTML.
+
+##### Recommendations
+
+Nothing, unless the product becomes multilingual.
+
+##### What to do
+
+1. **Open `index.html`** and confirm the finding still describes what is there. The analysis read a copy of the files; the working tree may have moved since.
+2. **Make the change.** Nothing, unless the product becomes multilingual.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -596,35 +1021,83 @@ Screen readers use this to choose a voice, and it is the one head element this p
 
 **High** · Confidence: High · **Requires manual validation**
 
-Choosing needs something to look at.
+##### What was found
 
-**Why it matters.** Choosing needs something to look at.
+Something a product of this kind normally does could not be found anywhere in the files that were read.
 
-**Rationale.** This is an absence. The strongest available claim is that these files contain no such thing.
+**Technical detail.** Choosing needs something to look at.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. Choosing needs something to look at.
 
-**Recommendation.** Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Either it has not been built, or it is handled somewhere these files do not cover — by a person, by a service bought in, or by a part of the system kept elsewhere. Reading the code cannot tell which.
+
+**If nothing is done.** If it genuinely is not built, customers will look for it and not find it. Worth a minute to say which of the two it is. This is worth fixing soon rather than scheduling.
+
+**Rationale.** This is an absence. The strongest available claim is that these files contain no such thing.
+
+##### Recommendations
+
+Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+3. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+4. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 2. Two appointment status vocabularies are live at once
 
 **High** · Confidence: High
 
-Uppercase: PENDING, COMPLETED. Lowercase: completed, cancelled, no_show, pending, confirmed. Any count of completed or cancelled bookings is counting one vocabulary and silently skipping the other, so every rate built on it has the wrong denominator — and the number still looks reasonable, which is what makes it dangerous.
+##### What was found
 
-**Why it matters.** Uppercase: PENDING, COMPLETED. Lowercase: completed, cancelled, no_show, pending, confirmed. Any count of completed or cancelled bookings is counting one vocabulary and silently skipping the other, so every rate built on it has the wrong denominator — and the number still looks reasonable, which is what makes it dangerous.
+Two different sets of words are used for the same set of states, in different parts of the system.
 
-**Rationale.** Both sets of literals are in the source. Which code path writes which is not traced here; that they coexist is enough to make any aggregate suspect.
+**Technical detail.** Uppercase: PENDING, COMPLETED. Lowercase: completed, cancelled, no_show, pending, confirmed. Any count of completed or cancelled bookings is counting one vocabulary and silently skipping the other, so every rate built on it has the wrong denominator — and the number still looks reasonable, which is what makes it dangerous.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Uppercase: PENDING, COMPLETED. Lowercase: completed, cancelled, no_show, pending, confirmed. Any count of completed or cancelled bookings is counting one vocabulary and silently skipping the other, so every rate built on it has the wrong denominator — and the number still looks reasonable, which is what makes it dangerous.
 
-**Recommendation.** Normalise before measuring anything. A funnel built on top of this would be wrong in a way nobody could see, and fixing it afterwards means rebuilding every number derived from it.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: Two appointment status vocabularies are live at once**
+##### Why it matters
+
+Anything that counts or filters by those states will disagree with anything that uses the other set. Reports come out different depending on where the number was taken from.
+
+**If nothing is done.** Numbers that do not reconcile, and a class of bug that is very hard to diagnose because each half of the system is individually correct. This is worth fixing soon rather than scheduling.
+
+**Rationale.** Both sets of literals are in the source. Which code path writes which is not traced here; that they coexist is enough to make any aggregate suspect.
+
+##### Recommendations
+
+Normalise before measuring anything. A funnel built on top of this would be wrong in a way nobody could see, and fixing it afterwards means rebuilding every number derived from it.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Normalise before measuring anything. A funnel built on top of this would be wrong in a way nobody could see, and fixing it afterwards means rebuilding every number derived from it.
+3. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: Two appointment status vocabularies are live at once**
 
 ```text
 Normalise the appointment status vocabulary in this application.
@@ -649,121 +1122,299 @@ unrecognised status raises rather than returning zero.
 
 **High** · Confidence: Medium
 
-The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
+**Key figures.** 3 files cited
 
-**Why it matters.** The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
+##### What was found
 
-**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+The machinery for a feature exists, but nothing a customer can click leads to it.
 
-**Evidence**
+**Technical detail.** The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
+
+##### Where it was found
 
 - `docs/OPEN-ITEMS.md` — The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
 - `House_of_Style_Business_Model_and_UX_Flows.md` — The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
 - `src/App.tsx` — The API supports this and the router declares no route that would surface it. Without a profile there is nothing for demand to choose between.
 
-**Recommendation.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+The work is done and nobody is getting the benefit of it. This is usually a missing link or menu entry rather than missing work.
+
+**If nothing is done.** Effort already paid for continues to return nothing. Of everything in this report, this is usually the cheapest to turn into value. This is worth fixing soon rather than scheduling.
+
+**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+
+##### Recommendations
+
+Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+
+##### What to do
+
+1. **Open the 3 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 4. A customer can find a provider — built, but no screen reaches it
 
 **High** · Confidence: Medium
 
-The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
+**Key figures.** 3 files cited
 
-**Why it matters.** The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
+##### What was found
 
-**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+The machinery for a feature exists, but nothing a customer can click leads to it.
 
-**Evidence**
+**Technical detail.** The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
+
+##### Where it was found
 
 - `scripts/android-clean-assets.mjs` — The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
 - `src/App.tsx` — The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
 - `src/components/HeroSection.tsx` — The API supports this and the router declares no route that would surface it. Demand that cannot find supply never becomes a booking, and never appears in any funnel as a loss.
 
-**Recommendation.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+The work is done and nobody is getting the benefit of it. This is usually a missing link or menu entry rather than missing work.
+
+**If nothing is done.** Effort already paid for continues to return nothing. Of everything in this report, this is usually the cheapest to turn into value. This is worth fixing soon rather than scheduling.
+
+**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+
+##### Recommendations
+
+Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+
+##### What to do
+
+1. **Open the 3 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 5. A provider can bring their own customers — built, but no screen reaches it
 
 **High** · Confidence: Medium
 
-The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
+**Key figures.** 3 files cited
 
-**Why it matters.** The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
+##### What was found
 
-**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+The machinery for a feature exists, but nothing a customer can click leads to it.
 
-**Evidence**
+**Technical detail.** The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
+
+##### Where it was found
 
 - `src/App.tsx` — The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
 - `src/components/provider/guideMe/guideSteps.ts` — The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
 - `src/lib/routeMap.json` — The API supports this and the router declares no route that would surface it. The other way a relationship starts, and for some marketplaces the only one.
 
-**Recommendation.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+The work is done and nobody is getting the benefit of it. This is usually a missing link or menu entry rather than missing work.
+
+**If nothing is done.** Effort already paid for continues to return nothing. Of everything in this report, this is usually the cheapest to turn into value. This is worth fixing soon rather than scheduling.
+
+**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+
+##### Recommendations
+
+Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+
+##### What to do
+
+1. **Open the 3 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 6. There is a reason to return between bookings — built, but no screen reaches it
 
 **High** · Confidence: Medium
 
-The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
+**Key figures.** 3 files cited
 
-**Why it matters.** The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
+##### What was found
 
-**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+The machinery for a feature exists, but nothing a customer can click leads to it.
 
-**Evidence**
+**Technical detail.** The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
+
+##### Where it was found
 
 - `docs/ops/addon-price-ids.md` — The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
 - `docs/poschi-pain-points.md` — The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
 - `docs/production-migration-checklist.html` — The API supports this and the router declares no route that would surface it. A marketplace people only open when they need something is one they forget.
 
-**Recommendation.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+The work is done and nobody is getting the benefit of it. This is usually a missing link or menu entry rather than missing work.
+
+**If nothing is done.** Effort already paid for continues to return nothing. Of everything in this report, this is usually the cheapest to turn into value. This is worth fixing soon rather than scheduling.
+
+**Rationale.** Both sides are read directly. A screen could reach it through a component rather than a route of its own, which this does not trace — worth ten minutes in the app before anything is built.
+
+##### Recommendations
+
+Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+
+##### What to do
+
+1. **Open the 3 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Confirm whether a screen already uses it. If not, this is the cheapest kind of work there is: the capability exists and needs a way in.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 7. A booking can be requested — nothing in the code does this
 
 **Medium** · Confidence: High · **Requires manual validation**
 
-The transaction itself.
+##### What was found
 
-**Why it matters.** The transaction itself.
+Something a product of this kind normally does could not be found anywhere in the files that were read.
 
-**Rationale.** This is an absence. The strongest available claim is that these files contain no such thing.
+**Technical detail.** The transaction itself.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. The transaction itself.
 
-**Recommendation.** Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Either it has not been built, or it is handled somewhere these files do not cover — by a person, by a service bought in, or by a part of the system kept elsewhere. Reading the code cannot tell which.
+
+**If nothing is done.** If it genuinely is not built, customers will look for it and not find it. Worth a minute to say which of the two it is. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** This is an absence. The strongest available claim is that these files contain no such thing.
+
+##### Recommendations
+
+Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 8. A booking can be cancelled, and by whom is recorded — nothing in the code does this
 
 **Medium** · Confidence: High · **Requires manual validation**
 
-Who cancelled is the difference between a supply problem and a demand one.
+##### What was found
 
-**Why it matters.** Who cancelled is the difference between a supply problem and a demand one.
+Something a product of this kind normally does could not be found anywhere in the files that were read.
 
-**Rationale.** This is an absence. The strongest available claim is that these files contain no such thing.
+**Technical detail.** Who cancelled is the difference between a supply problem and a demand one.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. Who cancelled is the difference between a supply problem and a demand one.
 
-**Recommendation.** Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+Either it has not been built, or it is handled somewhere these files do not cover — by a person, by a service bought in, or by a part of the system kept elsewhere. Reading the code cannot tell which.
+
+**If nothing is done.** If it genuinely is not built, customers will look for it and not find it. Worth a minute to say which of the two it is. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** This is an absence. The strongest available claim is that these files contain no such thing.
+
+##### Recommendations
+
+Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Decide whether it belongs in the product. Some marketplaces work without it — one where every booking is arranged between two people who already know each other needs no discovery — and that is a business model rather than a gap.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 9. Liquidity is not a question a repository can answer
 
 **Informational** · Confidence: High
 
-Whether demand finds supply is a ratio of behaviour to behaviour — how many looked, how many found somebody, how many booked. The code shows which of those are possible, never which happen.
+##### What was found
 
-**Why it matters.** Whether demand finds supply is a ratio of behaviour to behaviour — how many looked, how many found somebody, how many booked. The code shows which of those are possible, never which happen.
+This is a finding about whether both sides of a marketplace can actually do what they came to do. The precise statement is the one above; no shorter version of it was available.
 
-**Rationale.** A statement about this analysis rather than about the product.
+> The paragraph above is the general reading for this section rather than one written for this finding. The precise statement is the technical detail below.
 
-**Evidence**
+**Technical detail.** Whether demand finds supply is a ratio of behaviour to behaviour — how many looked, how many found somebody, how many booked. The code shows which of those are possible, never which happen.
+
+##### Where it was found
+
+**Observed**
 
 - Whether demand finds supply is a ratio of behaviour to behaviour — how many looked, how many found somebody, how many booked. The code shows which of those are possible, never which happen.
 
-**Recommendation.** The primitives above are the ceiling; usage data is the only thing that says how much of it is being used. Neither is a substitute for the other.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+What is at stake in this section is whether the product works for the people it has to work for.
+
+**If nothing is done.** Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** A statement about this analysis rather than about the product.
+
+##### Recommendations
+
+The primitives above are the ceiling; usage data is the only thing that says how much of it is being used. Neither is a substitute for the other.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** The primitives above are the ceiling; usage data is the only thing that says how much of it is being used. Neither is a substitute for the other.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -795,17 +1446,41 @@ Compared against capabilities common to a web application. 1 finding: 1 medium.
 
 **Medium** · Confidence: Low · **Requires manual validation**
 
-Without one, the default is that nobody may use it, which is rarely what a published package intends. No sign of it was found in the files that were read. This is a category expectation for a web application, not a claim about any other product.
+##### What was found
 
-**Why it matters.** Without one, the default is that nobody may use it, which is rarely what a published package intends. No sign of it was found in the files that were read. This is a category expectation for a web application, not a claim about any other product.
+No document saying who may use this code, and on what terms, was found.
 
-**Rationale.** Products of this kind typically have this. Its absence here is a hypothesis to validate — it may exist under a name this analysis does not recognise, live outside the repository, or be a deliberate choice.
+**Technical detail.** Without one, the default is that nobody may use it, which is rarely what a published package intends. No sign of it was found in the files that were read. This is a category expectation for a web application, not a claim about any other product.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. Without one, the default is that nobody may use it, which is rarely what a published package intends. No sign of it was found in the files that were read. This is a category expectation for a web application, not a claim about any other product.
 
-**Recommendation.** Confirm whether this exists. If it does not, decide whether it should — the answer is legitimately no for many products.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+By default nobody has permission to use it but the owner. That matters when a contractor, an investor or an acquirer asks what they are actually getting.
+
+**If nothing is done.** It surfaces during diligence, when it is urgent and somebody else sets the timetable. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** Products of this kind typically have this. Its absence here is a hypothesis to validate — it may exist under a name this analysis does not recognise, live outside the repository, or be a deliberate choice.
+
+##### Recommendations
+
+Confirm whether this exists. If it does not, decide whether it should — the answer is legitimately no for many products.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Confirm whether this exists. If it does not, decide whether it should — the answer is legitimately no for many products.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -824,22 +1499,46 @@ Without one, the default is that nobody may use it, which is rarely what a publi
 
 **High** · Confidence: Medium · **Requires manual validation**
 
-Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
+**Key figures.** 304 file · 4 files cited
 
-**Why it matters.** Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
+##### What was found
 
-**Rationale.** A disclosure can live in copy on a page this analysis cannot interpret, and consent may be recorded outside the application. This is the shape that attracts the rule, not a finding that the rule is broken.
+The product charges people again on a schedule. Nothing in the code shows the terms of that being put in front of them before they agree.
 
-**Evidence**
+**Technical detail.** Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
+
+##### Where it was found
 
 - `BRAND_AMBASSADOR_PROGRAM.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
 - `CHANGELOG.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
 - `docs/data-fetching.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
 - `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md` — Subscription handling appears in 304 file(s). Federal law on negative-option billing requires the renewal terms, the price and the cancellation method to be disclosed clearly BEFORE payment, plus express informed consent. Nothing in the source shows that disclosure as a distinct, recorded step.
 
-**Recommendation.** Have somebody confirm three things: the terms are shown before payment, consent is recorded with a timestamp, and the record can be produced later. If consent is not stored, that is the gap.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: A subscription exists; nothing in the code shows the renewal terms being disclosed**
+##### Why it matters
+
+In several jurisdictions the terms have to be shown at the moment of signing up, and a charge made without that can be reversed. It may well be shown in copy held outside these files.
+
+**If nothing is done.** Chargebacks and complaints, and in the worst case a regulator asking to see the signup screen as it was on a given date. This is worth fixing soon rather than scheduling.
+
+**Rationale.** A disclosure can live in copy on a page this analysis cannot interpret, and consent may be recorded outside the application. This is the shape that attracts the rule, not a finding that the rule is broken.
+
+##### Recommendations
+
+Have somebody confirm three things: the terms are shown before payment, consent is recorded with a timestamp, and the record can be produced later. If consent is not stored, that is the gap.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Have somebody confirm three things: the terms are shown before payment, consent is recorded with a timestamp, and the record can be produced later. If consent is not stored, that is the gap.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: A subscription exists; nothing in the code shows the renewal terms being disclosed**
 
 ```text
 Record consent to subscription renewal terms in this application.
@@ -869,22 +1568,46 @@ be produced for any subscriber.
 
 **High** · Confidence: Medium · **Requires manual validation**
 
-SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
+**Key figures.** 17 file · 4 files cited
 
-**Why it matters.** SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
+##### What was found
 
-**Rationale.** Consent may be captured in an interface this cannot interpret, or by the SMS provider. The absence of a stored consent record is what would matter.
+The product sends messages to people. Where they agreed to receive them is not visible in the code.
 
-**Evidence**
+**Technical detail.** SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
+
+##### Where it was found
 
 - `CONDITIONAL_LAUNCH_VERDICT.md` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
 - `docs/handoff/PROD_SUPABASE_HANDOFF.md` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
 - `docs/OPEN-ITEMS.md` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
 - `docs/production-migration-checklist.html` — SMS sending appears in 17 file(s). TCPA liability is per message and statutory, which makes it the most expensive small mistake in this report. Prior express consent must be recorded, and STOP must work.
 
-**Recommendation.** Confirm that consent is stored per number with a timestamp and the wording shown, and that STOP is honoured automatically.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: SMS is sent; consent capture is not visible in the code**
+##### Why it matters
+
+Permission to message somebody has to be recorded, and they have to be able to stop it. The record may exist in a system these files do not cover.
+
+**If nothing is done.** Fines are calculated per message in several countries, which makes this one of the few items here that scales with how well the product is doing. This is worth fixing soon rather than scheduling.
+
+**Rationale.** Consent may be captured in an interface this cannot interpret, or by the SMS provider. The absence of a stored consent record is what would matter.
+
+##### Recommendations
+
+Confirm that consent is stored per number with a timestamp and the wording shown, and that STOP is honoured automatically.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Confirm that consent is stored per number with a timestamp and the wording shown, and that STOP is honoured automatically.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: SMS is sent; consent capture is not visible in the code**
 
 ```text
 Record SMS consent in this application.
@@ -912,41 +1635,92 @@ alone never enables SMS.
 
 **High** · Confidence: Low
 
-This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
+**Key figures.** 108 file · 4 files cited
 
-**Why it matters.** This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
+##### What was found
 
-**Rationale.** Classification turns on how the business actually operates, not on what the code does. No repository can answer it. It is here because the cost of getting it wrong is the largest single number in this report.
+This is a finding about obligations the product takes on by doing what it does. The precise statement is the one above; no shorter version of it was available.
 
-**Evidence**
+> The paragraph above is the general reading for this section rather than one written for this finding. The precise statement is the technical detail below.
+
+**Technical detail.** This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
+
+##### Where it was found
 
 - `BRAND_AMBASSADOR_PROGRAM.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
 - `CONDITIONAL_LAUNCH_VERDICT.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
 - `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
 - `docs/flowagent-access-strategy.md` — This is a marketplace where providers deliver services to clients the platform introduced. Two federal exposures follow and neither is visible in code: whether providers are correctly classified as independent contractors, and whether payments to them require information reporting. The more the platform controls pricing, scheduling and standards, the weaker the contractor position becomes. Payout handling appears in 108 file(s).
 
-**Recommendation.** Take this one to counsel before the platform sets prices, mandates availability or enforces service standards — each of those moves the answer.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+What is at stake in this section is whether an obligation is being met, and can be shown to have been met.
+
+**If nothing is done.** This is worth fixing soon rather than scheduling.
+
+**Rationale.** Classification turns on how the business actually operates, not on what the code does. No repository can answer it. It is here because the cost of getting it wrong is the largest single number in this report.
+
+##### Recommendations
+
+Take this one to counsel before the platform sets prices, mandates availability or enforces service standards — each of those moves the answer.
+
+##### What to do
+
+1. **Open the 4 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Take this one to counsel before the platform sets prices, mandates availability or enforces service standards — each of those moves the answer.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Tell whoever owns this area** before the change ships, and record the date it went out. At this severity the question afterwards is usually "how long was this true for", and that is only answerable if somebody wrote it down.
+5. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 4. A cancellation path exists — confirm it is as easy as signing up
 
 **Medium** · Confidence: High
 
-Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
+**Key figures.** 167 file · 4 files cited
 
-**Why it matters.** Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
+##### What was found
 
-**Rationale.** The endpoint is in the code. How many steps a person actually walks through is a property of the interface, not of the endpoint.
+A way to cancel exists. Whether it is as easy to cancel as it was to sign up cannot be judged from the code.
 
-**Evidence**
+**Technical detail.** Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
+
+##### Where it was found
 
 - `CHANGELOG.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
 - `docs/BETA_TESTING.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
 - `docs/ops/payments-rollback.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
 - `docs/poschi-pain-points.md` — Cancellation appears in 167 file(s). The rule is not that cancellation exists but that it is at least as simple as enrolment: same channel, no retention maze, no phone-only exit for something bought in an app.
 
-**Recommendation.** Count the clicks from signed-in to cancelled and compare with the clicks to subscribe. If cancelling is longer, that is the finding, and it is a design change rather than a legal one.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: A cancellation path exists — confirm it is as easy as signing up**
+##### Why it matters
+
+Several jurisdictions now require the two to take a comparable number of steps. This is a question for whoever can click through both.
+
+**If nothing is done.** It is a cheap thing to confirm and an expensive thing to be told about by a regulator. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** The endpoint is in the code. How many steps a person actually walks through is a property of the interface, not of the endpoint.
+
+##### Recommendations
+
+Count the clicks from signed-in to cancelled and compare with the clicks to subscribe. If cancelling is longer, that is the finding, and it is a design change rather than a legal one.
+
+##### What to do
+
+1. **Open the 4 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Count the clicks from signed-in to cancelled and compare with the clicks to subscribe. If cancelling is longer, that is the finding, and it is a design change rather than a legal one.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: A cancellation path exists — confirm it is as easy as signing up**
 
 ```text
 Make subscription cancellation as simple as subscribing in this application.
@@ -974,19 +1748,41 @@ declining an offer to continue; the confirmation names the end date; the action 
 
 **Medium** · Confidence: Medium · **Requires manual validation**
 
-State privacy laws give consumers rights to access and delete their data, with deadlines. Handling those by hand is viable at small scale and becomes the thing that misses a deadline. A styling product also holds unusually personal material — photographs, measurements, notes about a person's body.
+##### What was found
 
-**Why it matters.** State privacy laws give consumers rights to access and delete their data, with deadlines. Handling those by hand is viable at small scale and becomes the thing that misses a deadline. A styling product also holds unusually personal material — photographs, measurements, notes about a person's body.
+No way for a person to get a copy of their data, or to have it deleted, was found in the code.
 
-**Rationale.** Absence in these files. A request handled through support would not appear in the source, and at current scale that may be entirely adequate.
+**Technical detail.** State privacy laws give consumers rights to access and delete their data, with deadlines. Handling those by hand is viable at small scale and becomes the thing that misses a deadline. A styling product also holds unusually personal material — photographs, measurements, notes about a person's body.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. State privacy laws give consumers rights to access and delete their data, with deadlines. Handling those by hand is viable at small scale and becomes the thing that misses a deadline. A styling product also holds unusually personal material — photographs, measurements, notes about a person's body.
 
-**Recommendation.** Decide who receives a deletion request today and how long it takes. If the answer is "nobody has had one", write the runbook before the first arrives.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: No self-serve data export or account deletion appears in the code**
+##### Why it matters
+
+Where people have a legal right to both, it can be handled by hand at small scale — but it has to be handled, and somebody has to know that they are the one handling it.
+
+**If nothing is done.** The first request arrives with a legal deadline attached, and the work to answer it starts then. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** Absence in these files. A request handled through support would not appear in the source, and at current scale that may be entirely adequate.
+
+##### Recommendations
+
+Decide who receives a deletion request today and how long it takes. If the answer is "nobody has had one", write the runbook before the first arrives.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Decide who receives a deletion request today and how long it takes. If the answer is "nobody has had one", write the runbook before the first arrives.
+3. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: No self-serve data export or account deletion appears in the code**
 
 ```text
 Add self-serve data export and account deletion to this application.
@@ -1017,19 +1813,41 @@ stated retention reason; both are logged with timestamps.
 
 **Medium** · Confidence: Medium · **Requires manual validation**
 
-Terms are what limit liability, set the cancellation and refund rules, and say who is responsible when a service goes wrong between two people the platform introduced. Without them, the default answers are the ones a court supplies.
+##### What was found
 
-**Why it matters.** Terms are what limit liability, set the cancellation and refund rules, and say who is responsible when a service goes wrong between two people the platform introduced. Without them, the default answers are the ones a court supplies.
+No terms or privacy document was found in the product.
 
-**Rationale.** Absence in these files. Terms served as a static page outside the application would not appear here.
+**Technical detail.** Terms are what limit liability, set the cancellation and refund rules, and say who is responsible when a service goes wrong between two people the platform introduced. Without them, the default answers are the ones a court supplies.
 
-**Evidence**
+##### Where it was found
+
+**Observed**
 
 - Nothing matching this was found in the files that were read. Terms are what limit liability, set the cancellation and refund rules, and say who is responsible when a service goes wrong between two people the platform introduced. Without them, the default answers are the ones a court supplies.
 
-**Recommendation.** Confirm terms exist and that acceptance is recorded per user with a version and a timestamp. Acceptance nobody can produce later is acceptance that did not happen.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: No terms of service appear in the code**
+##### Why it matters
+
+These are what a customer is agreeing to, and what a regulator asks for first. A document held only on a marketing site is not the same as one the product shows.
+
+**If nothing is done.** Without one, there is no agreed answer to what the product may do with customer data — including for the business itself. This is worth putting on the list, not worth stopping for.
+
+**Rationale.** Absence in these files. Terms served as a static page outside the application would not appear here.
+
+##### Recommendations
+
+Confirm terms exist and that acceptance is recorded per user with a version and a timestamp. Acceptance nobody can produce later is acceptance that did not happen.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** Confirm terms exist and that acceptance is recorded per user with a version and a timestamp. Acceptance nobody can produce later is acceptance that did not happen.
+3. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: No terms of service appear in the code**
 
 ```text
 Add versioned terms of service acceptance to this application.
@@ -1053,38 +1871,83 @@ produced for any user.
 
 **Low** · Confidence: High
 
-A privacy surface is present. What it SAYS is the part that matters: a notice that describes practices the product does not follow is itself an FTC Act deception exposure, and it must name the categories collected and the rights available.
+##### What was found
 
-**Why it matters.** A privacy surface is present. What it SAYS is the part that matters: a notice that describes practices the product does not follow is itself an FTC Act deception exposure, and it must name the categories collected and the rights available.
+A terms or privacy document is present in the product.
 
-**Rationale.** Read from the files. Whether the text matches actual practice is not something code can check, and that mismatch is the usual cause of enforcement.
+**Technical detail.** A privacy surface is present. What it SAYS is the part that matters: a notice that describes practices the product does not follow is itself an FTC Act deception exposure, and it must name the categories collected and the rights available.
 
-**Evidence**
+##### Where it was found
 
 - `src/content/legal/privacyThirdParties.tsx` — A privacy surface is present. What it SAYS is the part that matters: a notice that describes practices the product does not follow is itself an FTC Act deception exposure, and it must name the categories collected and the rights available.
 
-**Recommendation.** Have somebody read the notice beside the data model and confirm every category the product stores is described, including anything a stylist records about a client.
+All paths are relative to the repository root.
+
+##### Why it matters
+
+These are what a customer is agreeing to, and what a regulator asks for first. A document held only on a marketing site is not the same as one the product shows.
+
+**If nothing is done.** Without one, there is no agreed answer to what the product may do with customer data — including for the business itself. This is a small thing to tidy when the area is next touched.
+
+**Rationale.** Read from the files. Whether the text matches actual practice is not something code can check, and that mismatch is the usual cause of enforcement.
+
+##### Recommendations
+
+Have somebody read the notice beside the data model and confirm every category the product stores is described, including anything a stylist records about a client.
+
+##### What to do
+
+1. **Open `src/content/legal/privacyThirdParties.tsx`** and confirm the finding still describes what is there. The analysis read a copy of the files; the working tree may have moved since.
+2. **Make the change.** Have somebody read the notice beside the data model and confirm every category the product stores is described, including anything a stylist records about a client.
+3. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 #### 8. Email is sent and an unsubscribe mechanism appears in the code
 
 **Informational** · Confidence: Medium
 
-Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
+**Key figures.** 4 files cited
 
-**Why it matters.** Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
+##### What was found
 
-**Rationale.** Most mail providers inject an unsubscribe header, so absence here does not mean absence in the delivered mail. Whether transactional and marketing mail are separated is also not visible from code.
+The product sends messages to people. Where they agreed to receive them is not visible in the code.
 
-**Evidence**
+**Technical detail.** Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
+
+##### Where it was found
 
 - `BRAND_AMBASSADOR_PROGRAM.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
 - `CONDITIONAL_LAUNCH_VERDICT.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
 - `docs/deploy/TWINNOVATORS_POSCHI_DEPLOYMENT_PLAN.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
 - `docs/handoff/PROD_SUPABASE_HANDOFF.md` — Both sending and opt-out appear in the source. CAN-SPAM also requires a physical postal address in commercial mail and that opt-outs are honoured within ten business days — neither is visible from code alone.
 
-**Recommendation.** Send one of each kind of mail to yourself and read the footer. That settles it faster than any amount of reading the source.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: Email is sent and an unsubscribe mechanism appears in the code**
+##### Why it matters
+
+Permission to message somebody has to be recorded, and they have to be able to stop it. The record may exist in a system these files do not cover.
+
+**If nothing is done.** Fines are calculated per message in several countries, which makes this one of the few items here that scales with how well the product is doing. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Most mail providers inject an unsubscribe header, so absence here does not mean absence in the delivered mail. Whether transactional and marketing mail are separated is also not visible from code.
+
+##### Recommendations
+
+Send one of each kind of mail to yourself and read the footer. That settles it faster than any amount of reading the source.
+
+##### What to do
+
+1. **Open the 4 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Send one of each kind of mail to yourself and read the footer. That settles it faster than any amount of reading the source.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: Email is sent and an unsubscribe mechanism appears in the code**
 
 ```text
 Add a compliant unsubscribe path to the email this application sends.
@@ -1112,22 +1975,45 @@ is unaffected by a marketing opt-out.
 
 **Informational** · Confidence: Medium
 
-An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
+**Key figures.** 4 files cited
 
-**Why it matters.** An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
+##### What was found
 
-**Rationale.** Read from the files. Whether minors actually use the product is a business fact, and it decides whether this matters at all.
+The signup asks for an age or a date of birth.
 
-**Evidence**
+**Technical detail.** An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
+
+##### Where it was found
 
 - `docs/OPEN-ITEMS.md` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
 - `SECTION_61_DELIVERABLES.md` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
 - `src/components/DateOfBirthBanner.tsx` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
 - `src/components/payment-processors/ProcessorSettingsPanel.tsx` — An age signal exists in the code. What it is used for — refusing signup, or only being stored — is the question.
 
-**Recommendation.** Decide the minimum age and state it in the terms, then enforce it at signup. If minors are intended users, this needs counsel rather than a checkbox.
+All paths are relative to the repository root.
 
-**Claude Code prompt — Implement: Age or date of birth appears in signup**
+##### Why it matters
+
+Collecting it brings obligations about children's data that do not apply to products that never ask. Whether that is intended is a decision, not a defect.
+
+**If nothing is done.** Worth confirming the reason it is collected, and that it is not kept longer than that reason requires. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** Read from the files. Whether minors actually use the product is a business fact, and it decides whether this matters at all.
+
+##### Recommendations
+
+Decide the minimum age and state it in the terms, then enforce it at signup. If minors are intended users, this needs counsel rather than a checkbox.
+
+##### What to do
+
+1. **Open the 4 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Decide the minimum age and state it in the terms, then enforce it at signup. If minors are intended users, this needs counsel rather than a checkbox.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+##### Claude Code prompt
+
+**Implement: Age or date of birth appears in signup**
 
 ```text
 Add an age gate to signup in this application.
@@ -1162,29 +2048,55 @@ refused attempt; the terms, the notice and the code state the same age.
 
 **Low** · Confidence: High
 
-In principle a bearer token could be recovered a byte at a time. Over public internet latency this is not a practical attack today.
+**Key figures.** 2 files cited
 
-**Why it matters.** In principle a bearer token could be recovered a byte at a time. Over public internet latency this is not a practical attack today.
+##### What was found
+
+A secret is checked by comparing it character by character, and the check stops at the first character that does not match.
+
+**Technical detail.** In principle a bearer token could be recovered a byte at a time. Over public internet latency this is not a practical attack today.
+
+##### Where it was found
+
+- `supabase/functions/backfill-zombie-trials/index.ts` — The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network.
+- `supabase/functions/sync-from-google-calendar/index.ts` — The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network.
+
+**Also observed**
+
+- supabase/functions/backfill-zombie-trials/index.ts compares a bearer token to SUPABASE_SERVICE_ROLE_KEY with ===.
+- supabase/functions/sync-from-google-calendar/index.ts compares a bearer token to SUPABASE_SERVICE_ROLE_KEY with ===.
+
+All paths are relative to the repository root.
+
+##### Why it matters
+
+In theory somebody could work out the secret one character at a time by measuring how long each attempt takes. Over the public internet this is not a practical attack today.
+
+**If nothing is done.** Most likely nothing. It is listed because the fix is small and removes the possibility rather than relying on it staying impractical. This is a small thing to tidy when the area is next touched.
 
 **Rationale.** It is a small change and it removes a class of bug rather than an instance. The same file already does the harder part correctly: it falls through to a real provider/staff/admin authorisation check rather than treating the key as the only gate.
 
 What argues the severity down: Not remotely exploitable in any practical sense over a network, and the function performs a full authorisation check besides. Graded low deliberately.
 
-**Evidence**
+##### Recommendations
 
-- `supabase/functions/backfill-zombie-trials/index.ts` — The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network.
-- `supabase/functions/sync-from-google-calendar/index.ts` — The caller can submit many requests and measure response timing precisely enough to separate byte-by-byte differences over the network.
-- supabase/functions/backfill-zombie-trials/index.ts compares a bearer token to SUPABASE_SERVICE_ROLE_KEY with ===.
-- supabase/functions/sync-from-google-calendar/index.ts compares a bearer token to SUPABASE_SERVICE_ROLE_KEY with ===.
+Compare with a timing-safe equality over fixed-length digests of both values.
 
-**Recommendation.** Compare with a timing-safe equality over fixed-length digests of both values.
+##### What to do
 
-**Limitations**
+1. **Open the 2 files listed above** and confirm the finding still describes what is there. The analysis read a copy; the working tree may have moved since.
+2. **Make the change.** Compare with a timing-safe equality over fixed-length digests of both values.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone. If it is still here, the change did not reach every location — not that the report is stale.
+
+**Before acting, note**
 
 - Mapped to CWE-208.
 - OWASP ASVS 5.0 V11.3 (constant-time comparison of secrets).
 
-**Claude Code prompt — Implement: A service-role key is compared with ordinary string equality**
+##### Claude Code prompt
+
+**Implement: A service-role key is compared with ordinary string equality**
 
 ```text
 Implement remediation for POSCHI-SEC-002: a service-role key is compared with ordinary
@@ -1228,15 +2140,15 @@ Deliverables:
 
 **Informational** · Confidence: Medium · **Requires manual validation**
 
-Row-level security with no policy denies every request that is not service-role. That is fail-closed and therefore safe by default — these tables are reachable only from server-side code holding the service key.
+**Key figures.** 11 files cited
 
-**Why it matters.** Row-level security with no policy denies every request that is not service-role. That is fail-closed and therefore safe by default — these tables are reachable only from server-side code holding the service key.
+##### What was found
 
-**Rationale.** It is listed so that adding a policy to one of these later is a deliberate act rather than an unnoticed widening. The risk is not today; it is the first policy written against one of these without the author realising nothing else guards it.
+The database has been told to restrict who can see which rows, but the rules saying who may see what are not present in the files that were read.
 
-What argues the severity down: Fail-closed by construction. This is not a vulnerability and is graded informational for that reason.
+**Technical detail.** Row-level security with no policy denies every request that is not service-role. That is fail-closed and therefore safe by default — these tables are reachable only from server-side code holding the service key.
 
-**Evidence**
+##### Where it was found
 
 - `table appointment_pay_tokens` — None. This is an observation about the schema as the migrations define it.
 - `table cron_http_log` — None. This is an observation about the schema as the migrations define it.
@@ -1249,13 +2161,37 @@ What argues the severity down: Fail-closed by construction. This is not a vulner
 - `table rate_limits` — None. This is an observation about the schema as the migrations define it.
 - `table spotlight_event_log` — None. This is an observation about the schema as the migrations define it.
 - `table staff_locations` — None. This is an observation about the schema as the migrations define it.
+
+**Also observed**
+
 - 156 tables created across 491 migrations.
 - 156 have row-level security enabled.
 - 11 have no CREATE POLICY in the migration set: appointment_pay_tokens, cron_http_log, cron_job_last_run, email_change_requests, email_opt_outs, pos_order_pay_tokens, rate_limit_bans, rate_limit_rules, rate_limits, spotlight_event_log, staff_locations.
 
-**Recommendation.** No change required. Record which of these are intended to be service-role only, so a future policy on one of them is reviewed as a change of posture.
+All paths are relative to the repository root.
 
-**Limitations**
+##### Why it matters
+
+Restriction switched on with no rules usually means nobody can read anything, which breaks features; the dangerous version is the opposite, where the switch is off and everybody can read everything. Which of the two applies here cannot be told without looking at the live database.
+
+**If nothing is done.** Either a feature is quietly broken, or customer data is readable by people who should not see it. Both are worth the few minutes it takes to check. Nothing needs to happen because of this; it is here so the picture is complete.
+
+**Rationale.** It is listed so that adding a policy to one of these later is a deliberate act rather than an unnoticed widening. The risk is not today; it is the first policy written against one of these without the author realising nothing else guards it.
+
+What argues the severity down: Fail-closed by construction. This is not a vulnerability and is graded informational for that reason.
+
+##### Recommendations
+
+No change required. Record which of these are intended to be service-role only, so a future policy on one of them is reviewed as a change of posture.
+
+##### What to do
+
+1. **Confirm it first.** This rests on something not being visible in the files that were read, which is not the same as it not existing. Check whether it is handled somewhere outside this repository — by a service, by a document, or by a person — before changing anything.
+2. **Make the change.** No change required. Record which of these are intended to be service-role only, so a future policy on one of them is reviewed as a change of posture.
+3. **Apply it everywhere it applies.** Each location above is a separate instance; fixing one leaves the rest. Search for the same pattern elsewhere before closing this off.
+4. **Verify.** Re-run this report and confirm the finding is gone, or that it has moved to a lower severity.
+
+**Before acting, note**
 
 - What must be verified outside the repository:
 - Whether each listed table is intended to be reachable only by server-side code.
@@ -1273,6 +2209,10 @@ this list.
 
 Safe next step: run that comparison in a non-production environment first. No code
 change should be made from this finding alone.
+
+##### Claude Code prompt
+
+*No prompt was generated for this finding. It needs a decision or a look at something outside the repository before any change is the right one — follow the steps above instead.*
 
 ### Limitations
 
@@ -1337,4 +2277,4 @@ change should be made from this finding alone.
 | Low | High | Security QA | A service-role key is compared with ordinary string equality |
 | Informational | Medium | Security QA | Tables with row-level security enabled and no policy in the migration set |
 
-*Report content hash (sha256, first 16): 7fc03b666f3a9f0d*
+*Report content hash (sha256, first 16): def4e0386dcd930d*
