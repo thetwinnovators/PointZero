@@ -278,12 +278,18 @@ function Part({ label, accent, children }: {
   children: React.ReactNode
 }) {
   return (
-    <div className="mt-3.5 first:mt-0">
-      <h5 className="border-b border-white/8 pb-1 text-[10px] font-semibold uppercase
-        tracking-[0.14em]" style={{ color: accent }}>
+    <div className="mt-4 first:mt-0">
+      {/* White and larger than the body, so the six parts are the structure a
+          reader navigates by. They were set in the accent at 10px, which made
+          them quieter than the prose underneath and put a third use on a colour
+          that already carries severity and section identity. The accent stays
+          as the rule beneath, where it marks the part without competing with
+          the words. */}
+      <h5 className="border-b pb-1.5 text-[12.5px] font-semibold uppercase tracking-[0.1em]
+        text-white/90" style={{ borderColor: `color-mix(in srgb, ${accent} 45%, transparent)` }}>
         {label}
       </h5>
-      <div className="mt-1.5 space-y-1.5 text-[12.5px] leading-relaxed text-white/70">
+      <div className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-white/70">
         {children}
       </div>
     </div>

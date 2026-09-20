@@ -158,7 +158,11 @@ describe('a section that does not apply says so', () => {
     expect(market.status).toBe('not_applicable')
     expect(market.score).toBeNull()
     expect(market.findings).toEqual([])
-    expect(market.reason).toMatch(/no provider, listing, booking/i)
+    // The reason names which test failed rather than listing the nouns it
+    // looked for: the gate now asks for structure — several primitives across
+    // several sides — so "no provider or booking concepts" was no longer what
+    // it had decided.
+    expect(market.reason).toMatch(/not appear to be a marketplace/i)
   })
 })
 
@@ -218,5 +222,46 @@ describe('scoring', () => {
   it('leaves a not-applicable section unscored rather than at 100', () => {
     const market = run.sections.find((s) => s.category === 'marketplace_health')!
     expect(market.score).toBeNull()
+  })
+})
+
+// ── The defect: a report that says the same thing about every repository ─────
+//
+// Several analysers were written for one marketplace and reused against
+// whatever folder somebody picks. Measured against three unrelated projects,
+// two whole sections asked that marketplace's questions of all of them: a
+// digital book produced fourteen marketplace findings, and every project was
+// told that "providers are paid for work arranged by the platform" at high
+// severity — a claim about a product that does not exist.
+describe('nothing claims this project is something it is not', () => {
+  it('marks marketplace health not-applicable, with a reason that says why', () => {
+    const market = run.sections.find((s) => s.category === 'marketplace_health')!
+    expect(market.status).toBe('not_applicable')
+    expect(market.findings).toEqual([])
+    expect(market.reason).toBeTruthy()
+    expect(market.reason).toMatch(/not appear to be a marketplace/)
+    expect(market.reason).toMatch(/not manufactured/)
+  })
+
+  it('withholds the marketplace-only obligation rather than asserting it', () => {
+    const compliance = run.sections.find((s) => s.category === 'compliance')!
+    for (const f of compliance.findings) {
+      expect(f.title, 'no finding may assert this project pays providers')
+        .not.toMatch(/Providers are paid for work arranged by the platform/)
+    }
+  })
+
+  it('says that an obligation was withheld, rather than dropping it silently', () => {
+    const compliance = run.sections.find((s) => s.category === 'compliance')!
+    expect(compliance.limitations.join(' '))
+      .toMatch(/apply only to a marketplace were not assessed/)
+  })
+
+  // The obligations that remain are ternaries over evidence — "a privacy notice
+  // exists" or "no privacy notice appears" — and both are true statements about
+  // any repository. Those must survive the gate.
+  it('keeps the obligations that apply to any project', () => {
+    const compliance = run.sections.find((s) => s.category === 'compliance')!
+    expect(compliance.findings.length).toBeGreaterThan(0)
   })
 })

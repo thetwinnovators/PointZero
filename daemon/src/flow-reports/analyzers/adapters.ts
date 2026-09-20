@@ -32,6 +32,9 @@ import { analyseLocal } from '../../integrations/poschi/product/fromLocal.js'
 import { analyseErrorHandling } from './errorLog.js'
 import { analyseCompetitiveGaps } from './competitive.js'
 import { sectionScore } from '../report/summarize.js'
+import {
+  marketplaceApplicability, type Applicability, type PrimitiveState,
+} from './applicability.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
 import type { Finding, ReportCategory, ReportSectionResult, Severity } from '../types.js'
 import {
@@ -136,11 +139,39 @@ export const roleJourneysAnalyzer = (): SectionAnalyzer =>
   commonAdapter('role_journeys', (ctx) =>
     analyseJourneys(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
 
+/**
+ * Obligations that only exist because a project is a marketplace.
+ *
+ * ── Why this list is needed ──────────────────────────────────────────────────
+ *
+ * The compliance analyser was written for a marketplace and states worker
+ * classification as fact — "this is a marketplace where providers deliver
+ * services to clients the platform introduced" — with no test that it is one.
+ * Asked of a static site or a CLI it says the same thing, at high severity,
+ * with the largest consequence in the report attached to it.
+ *
+ * Every other finding in that analyser is a ternary over evidence: it says
+ * either "a privacy notice exists" or "no privacy notice appears", both of
+ * which are true statements about any repository. This one is not, so it is
+ * the only one gated.
+ *
+ * Gated here rather than in the analyser, because the Poschi Reports page uses
+ * the same analyser against a project that genuinely is a marketplace, where
+ * the claim is correct and should keep being made.
+ */
+const MARKETPLACE_ONLY_COMPLIANCE = new Set(['worker-classification'])
+
 export const complianceAnalyzer = (): SectionAnalyzer => ({
   category: 'compliance',
   async run(ctx): Promise<ReportSectionResult> {
     const raw = analyseCompliance(ctx.files) as unknown as { findings: PoschiCommonFinding[] }
-    const findings = collate(raw.findings.map((f) => normalizeCommonFinding(f, 'compliance')))
+    const market = marketplaceStateOf(ctx.files)
+
+    const kept = raw.findings.filter((f) =>
+      market.applies || !MARKETPLACE_ONLY_COMPLIANCE.has(f.id))
+    const dropped = raw.findings.length - kept.length
+
+    const findings = collate(kept.map((f) => normalizeCommonFinding(f, 'compliance')))
     return {
       category: 'compliance',
       status: 'completed',
@@ -152,6 +183,13 @@ export const complianceAnalyzer = (): SectionAnalyzer => ({
       limitations: [
         'This assessment is a product and engineering triage, not legal advice or a '
         + 'compliance certification.',
+        // What was withheld, and why. A finding removed silently is a finding a
+        // reader cannot ask about.
+        ...(dropped > 0
+          ? [`${dropped} obligation(s) that apply only to a marketplace were not assessed, `
+            + 'because this project does not appear to be one. See the Marketplace health '
+            + 'section for the reasoning.']
+          : []),
         ...(ctx.scan.truncated ? ['The file scan was truncated; this section saw part of the repository.'] : []),
       ],
     }
@@ -159,34 +197,61 @@ export const complianceAnalyzer = (): SectionAnalyzer => ({
 })
 
 /**
+ * The marketplace reading of a repository, computed once.
+ *
+ * Two sections need it — marketplace health to decide whether to run, and
+ * compliance to decide whether a marketplace-only obligation applies — and they
+ * must agree. Memoised on the file list so the two cannot answer differently
+ * within a run, and so a large repository is not walked twice for it.
+ */
+const marketplaceCache = new WeakMap<object, Applicability>()
+
+function marketplaceStateOf(files: AnalysisContext['files']): Applicability {
+  const hit = marketplaceCache.get(files)
+  if (hit) return hit
+  const raw = analyseMarketplace(files) as unknown as { primitives: PrimitiveState[] }
+  const state = marketplaceApplicability(raw.primitives)
+  marketplaceCache.set(files, state)
+  return state
+}
+
+/**
  * Marketplace health, which decides whether it applies at all.
  *
- * The brief is explicit that a project with no marketplace concepts should be
- * marked not-applicable rather than have findings manufactured for it. The
- * analyser's own primitive detection answers that: no primitives found in the
- * API surface means there is no marketplace here to assess.
+ * ── The gate that was not a gate ─────────────────────────────────────────────
+ *
+ * This asked whether ANY marketplace primitive was found. The primitives
+ * include patterns as ordinary as `/\/search\b/` and `/\/profile\b/`, so a
+ * project with a search route was assessed as a marketplace and handed nine
+ * findings about providers, bookings and customers it does not have. Measured:
+ * a digital book project produced fourteen of them — more than the marketplace
+ * the analyser was written for.
+ *
+ * The test lives in `applicability.ts` now and asks for structure rather than
+ * a match: several primitives, across several sides of the model, including
+ * both of the two a marketplace is defined by.
  */
 export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
   category: 'marketplace_health',
   async run(ctx): Promise<ReportSectionResult> {
     const raw = analyseMarketplace(ctx.files) as unknown as {
       findings: PoschiCommonFinding[]
-      primitives: Array<{ inApi: boolean; hasRoute: boolean | null }>
+      primitives: PrimitiveState[]
     }
-    const present = raw.primitives.filter((p) => p.inApi || p.hasRoute === true)
-    if (present.length === 0) {
+    const state = marketplaceStateOf(ctx.files)
+
+    if (!state.applies) {
       return {
         category: 'marketplace_health',
         status: 'not_applicable',
         score: null,
-        summary: 'No marketplace concepts were found in this repository.',
+        summary: 'This project was not assessed as a marketplace.',
         findings: [],
         limitations: [],
-        reason: 'No provider, listing, booking, order or review concepts were found in the '
-          + 'routes or the API surface, so there is no marketplace here to assess. Findings '
-          + 'were not manufactured for a model this project does not have.',
+        reason: state.reason,
       }
     }
+
     const findings = collate(raw.findings.map((f) => normalizeCommonFinding(f, 'marketplace_health')))
     return {
       category: 'marketplace_health',
@@ -194,7 +259,10 @@ export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
       score: scoreFrom(findings, true),
       summary: summarise('marketplace_health', findings),
       findings,
-      limitations: [],
+      limitations: [
+        `Assessed as a marketplace because ${state.evidence.length} primitives were found: `
+        + `${state.evidence.join(', ')}. If that reading is wrong, everything in this section is.`,
+      ],
     }
   },
 })

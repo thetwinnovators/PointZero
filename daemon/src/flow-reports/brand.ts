@@ -95,24 +95,29 @@ const TEAL = {
 const SLATE = { dark: '#94a3b8', light: '#475569' }
 
 /**
- * The severity ramp, at both polarities.
+ * The severity ramp, across the duotone rather than within one half of it.
  *
- * ── Monotonic in lightness, one hue ──────────────────────────────────────────
+ * ── Five steps of one hue was too few distinctions ───────────────────────────
  *
- * On paper the ramp runs dark to light, on screen light to dark, so in both
- * cases the graver a finding is the more it stands off the page. There is no
- * second hue to interpret: a reader comparing two findings is comparing two
- * intensities of the same colour, which is a comparison the eye can make.
+ * This ran all five down the magenta ramp. At the size severities are actually
+ * set — a 10pt chip, a 9pt table cell — four adjacent steps of one hue read as
+ * one colour repeated, and "high" and "medium" were distinguishable only by the
+ * word beside them. One hue carries about three steps at that size, not five.
  *
- * Informational sits outside the ramp in slate, because it is not a lesser
- * degree of the same thing — it is a note, and giving it the brand colour at
- * any intensity would make observations look like problems.
+ * So the top three take the magenta, spread wide enough to separate — light,
+ * mid, deep — and the bottom two leave it. Low takes the teal, which is the
+ * duotone's "this is fine" colour and is the honest reading of a low-severity
+ * finding; informational takes slate, because it is a note rather than a lesser
+ * problem.
+ *
+ * Both polarities are ordered so the graver a finding is the more it stands off
+ * its background: light on the dark cover, dark on the printed page.
  */
 export const SEVERITY_COLOUR: Record<Severity, { dark: string; light: string }> = {
-  critical: { dark: MAGENTA[300], light: MAGENTA[800] },
+  critical: { dark: '#f5d0fe', light: MAGENTA[800] },
   high: { dark: MAGENTA[400], light: MAGENTA[700] },
-  medium: { dark: MAGENTA[500], light: MAGENTA[600] },
-  low: { dark: MAGENTA[600], light: MAGENTA[500] },
+  medium: { dark: MAGENTA[600], light: MAGENTA[500] },
+  low: { dark: TEAL[400], light: TEAL[600] },
   info: SLATE,
 }
 

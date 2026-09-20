@@ -395,28 +395,37 @@ export const TERMINAL = new Set(
 // These match `daemon/src/flow-reports/brand.ts` step for step, so a finding is
 // the same colour on screen as it is in the exported PDF.
 
-const MAGENTA = { 400: '#e879f9', 500: '#d946ef', 600: '#c026d3', 700: '#a21caf' }
-
 /** One accent for every section. What tells them apart is the icon, the number
  *  and the name — the colour is free to mean something instead. */
 export const SECTION_ACCENT = 'var(--color-accent)'
 
 /**
- * Severity: one hue, monotonic in lightness, so comparing two findings is
- * comparing two intensities rather than interpreting two colours.
+ * Severity, across the duotone rather than within one half of it.
  *
- * Informational sits outside the ramp in slate, because it is not a lesser
- * degree of the same thing — it is a note, and giving it the brand colour at
- * any intensity would make observations look like problems.
+ * ── Five steps of one hue was too few distinctions ───────────────────────────
+ *
+ * The version before this ran all five down the magenta ramp — #e879f9,
+ * #d946ef, #c026d3, #a21caf. At the size these are set, 10.5pt chips on a dark
+ * row, four adjacent steps of one hue read as one colour repeated: a row saying
+ * "1 high" and a row saying "1 medium" were distinguishable only by the word,
+ * which defeats the point of colouring them at all. One hue carries about three
+ * steps at that size, not five.
+ *
+ * So the top three take the magenta, spread wide enough to separate — light,
+ * mid, deep — and the bottom two leave it. Low takes the teal, which is the
+ * duotone's "this is fine" colour and is the honest reading of a low-severity
+ * finding; informational takes slate, because it is a note rather than a lesser
+ * problem. Still two hues and a neutral; no rainbow, and five things you can
+ * tell apart at a glance.
  *
  * Never shared with confidence: a reader who sees two colour scales cannot
  * tell which one means urgent, so confidence is set in words alone.
  */
 export const SEVERITY_COLOUR: Record<Severity, string> = {
-  critical: MAGENTA[400],
-  high: MAGENTA[500],
-  medium: MAGENTA[600],
-  low: MAGENTA[700],
+  critical: '#f5d0fe',
+  high: '#e879f9',
+  medium: '#c026d3',
+  low: 'var(--color-success)',
   info: 'var(--color-concept)',
 }
 
@@ -438,6 +447,6 @@ export function scoreBand(score: number | null): { word: string; colour: string 
   if (score === null) return { word: 'Insufficient evidence', colour: 'var(--color-text-tertiary)' }
   if (score >= 80) return { word: 'Healthy', colour: 'var(--color-success)' }
   if (score >= 60) return { word: 'Workable', colour: 'var(--color-text-secondary)' }
-  if (score >= 40) return { word: 'Needs work', colour: MAGENTA[500] }
-  return { word: 'Poor', colour: MAGENTA[400] }
+  if (score >= 40) return { word: 'Needs work', colour: SEVERITY_COLOUR.medium }
+  return { word: 'Poor', colour: SEVERITY_COLOUR.high }
 }

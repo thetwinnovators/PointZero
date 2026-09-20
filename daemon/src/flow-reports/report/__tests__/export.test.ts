@@ -334,9 +334,12 @@ describe('the pdf', () => {
       expect(style.toLowerCase(), `${hex} is outside the duotone`).not.toContain(hex)
     }
 
-    // And the two that remain are both present, so this cannot pass by the
-    // stylesheet having lost its colour entirely.
-    expect(style.toLowerCase()).toContain('#c026d3') // magenta, mid ramp
+    // Both halves of the duotone are present, so this cannot pass by the
+    // stylesheet having lost its colour entirely. Severity rules in the
+    // stylesheet carry the on-light values; the on-dark ones are inline on the
+    // cover, which is why the teal asserted here is the printed one.
+    expect(style.toLowerCase()).toContain('#d946ef') // magenta, the brand accent
+    expect(style.toLowerCase()).toContain('#0d9488') // teal, low severity on paper
     expect(style.toLowerCase()).toContain('#05070f') // the canvas, on the cover
   })
 
