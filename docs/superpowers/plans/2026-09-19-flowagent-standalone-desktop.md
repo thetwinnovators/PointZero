@@ -283,6 +283,40 @@ git commit -m "feat(daemon): pin the UI port to 5273, and refuse to move it"
 
 ## Task 3: Serve the built app
 
+> **Amended during implementation. The path-based guard below cannot work, and
+> the reason matters for Tasks 4–6.**
+>
+> This task originally specified a `NOT_THE_APP` regex listing the daemon's
+> route prefixes, so the SPA fallback would skip them. Two discoveries killed
+> it:
+>
+> 1. The real list is ~24 namespaces, not the four I wrote — and one of mine
+>    (`/mcp`) is not a route at all.
+> 2. More fundamentally, **the daemon and the SPA deliberately share top-level
+>    words.** `/venture-flow/items/:id` is a daemon route while `/venture-flow/:id`
+>    is an SPA page. `/poschi/reports/:filename` is a download route while
+>    `/poschi/reports` is a page. A path-only guard — hand-written or derived
+>    from Fastify's route table — has to guess between two simultaneously true
+>    readings. The first derived attempt guessed wrong and 404'd a hard refresh
+>    on `/poschi/reports`, which is a worse regression than the bug it replaced.
+>
+> **The implemented approach is the `Accept` header**, which is what production
+> SPA hosts use for exactly this disambiguation. A browser navigation asks for
+> `text/html`; this codebase's daemon clients never set `Accept`, so their
+> `fetch()` calls arrive as `*/*`. The fallback serves the app shell only to a
+> request that asked for HTML.
+>
+> It reads what the caller wants rather than what the daemon happens to have
+> registered, so nothing goes stale when a namespace is added — and `server.ts`
+> needed no change at all. Implemented in `5ad714a`; see `daemon/src/ui/serveUi.ts`
+> for the current code, which supersedes the listing below.
+>
+> **Carry into Tasks 4–6:** shared namespaces are why `/api/daemon-proxy` cannot
+> simply become a path prefix on the daemon. Check each ported endpoint against
+> the SPA's route table before assuming a path is free.
+
+
+
 **Files:**
 - Create: `daemon/src/ui/serveUi.ts`
 - Create: `daemon/src/ui/__tests__/serveUi.test.ts`
