@@ -16,7 +16,7 @@
 // matters, not a hypothetical one.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -40,7 +40,13 @@ beforeAll(async () => {
   await app.ready()
 })
 
-afterAll(async () => { await app.close() })
+afterAll(async () => {
+  await app.close()
+  // Matching the pattern in core/guardrails/__tests__: a mkdtempSync without a
+  // matching rmSync leaves a directory behind on every run, and a test suite
+  // that litters the temp folder is one nobody wants to run often.
+  rmSync(dist, { recursive: true, force: true })
+})
 
 describe('serving the built app', () => {
   it('serves index.html at the root', async () => {

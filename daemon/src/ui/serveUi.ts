@@ -78,6 +78,32 @@ export async function registerUi(app: FastifyInstance, o: UiOptions): Promise<vo
     return
   }
 
+  // ── This route list is a snapshot, taken once, right here ────────────────
+  //
+  // wildcard: false makes @fastify/static glob dist/ once, at this line, and
+  // register one route per file it finds. Run `npm run build` again without
+  // restarting the daemon and the files on disk change but the registered
+  // routes don't.
+  //
+  // index.html still looks fine: its route was registered against the old
+  // build, but @fastify/static streams file *content* off disk per request
+  // rather than caching it (checked directly — editing dist/index.html on
+  // disk while the daemon kept running changed what the next request served,
+  // with no restart), so the daemon immediately serves the NEW index.html.
+  // That new index.html references the new build's content-hashed JS/CSS —
+  // assets/index-<newhash>.js — and nothing registered a route for that
+  // filename, because the one-time glob above never saw it (also checked
+  // directly: a file dropped into dist/assets/ after this line 404s). The
+  // result is a page that loads and then white-screens on its own missing
+  // script, and nothing about the request for / hints at why. The fix is
+  // restarting the daemon after every build, not a code change here —
+  // watch-and-reload is out of scope for this file.
+  //
+  // Testing this by hand has the same trap in miniature: curl defaults to
+  // `Accept: */*`, which the notFoundHandler below treats as "not asking for
+  // HTML" (see the file header), so `curl .../poschi/reports` 404s even when
+  // the build is current and everything is working. Pass
+  // `-H "Accept: text/html"` to see what a browser would actually get.
   await app.register(fastifyStatic, { root: o.dist, wildcard: false })
 
   app.setNotFoundHandler(async (req, reply) => {
