@@ -1,0 +1,193 @@
+// The adapters, run against a real repository on disk.
+//
+// The mapping is unit-tested next door. What this file answers is different and
+// cannot be answered with fixtures: do the existing analysers, given a scan of
+// an ordinary project, actually produce findings — and does everything that
+// comes out of them survive the trip without a local path attached.
+//
+// It runs the whole pipeline, so a break anywhere between the scanner and the
+// normalizer shows up here rather than in stage 6 when a page renders nothing.
+
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import Database from 'better-sqlite3'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FlowReportStore } from '../../store.js'
+import { AnalysisJobManager } from '../../jobManager.js'
+import {
+  complianceAnalyzer, engineeringQualityAnalyzer, marketplaceHealthAnalyzer,
+  monetizationAnalyzer, roleJourneysAnalyzer, scoreFrom, securityQaAnalyzer, seoAnalyzer,
+} from '../adapters.js'
+import { DEFAULT_SETTINGS, type FlowReportRun } from '../../types.js'
+
+let dir: string
+let repo: string
+let store: FlowReportStore
+let manager: AnalysisJobManager
+let run: FlowReportRun
+
+const write = (rel: string, text: string) => {
+  const full = join(repo, rel)
+  mkdirSync(join(full, '..'), { recursive: true })
+  writeFileSync(full, text)
+}
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'flow-reports-adapters-'))
+  repo = join(dir, 'sample-app')
+  mkdirSync(repo, { recursive: true })
+
+  // An ordinary small web project: a manifest, an entry document, a couple of
+  // routes, a component that swallows an error, and no tests. Deliberately not
+  // a marketplace, so the not-applicable path is exercised for real.
+  write('package.json', JSON.stringify({
+    name: 'sample-app', version: '1.0.0',
+    scripts: { dev: 'vite', build: 'vite build' },
+    dependencies: { react: '^18.0.0' },
+  }, null, 2))
+  write('index.html', '<!doctype html><html lang="en"><head><title>Sample</title></head><body></body></html>')
+  write('src/App.tsx', [
+    "import { Routes, Route } from 'react-router-dom'",
+    "import Home from './pages/Home'",
+    'export default function App() {',
+    '  return (<Routes><Route path="/" element={<Home />} /></Routes>)',
+    '}',
+  ].join('\n'))
+  write('src/pages/Home.tsx', [
+    'export default function Home() {',
+    '  const load = async () => {',
+    '    try { await fetch("/api/things") } catch (e) { console.log(e) }',
+    '  }',
+    '  return <button onClick={load}>Load</button>',
+    '}',
+  ].join('\n'))
+  write('README.md', '# Sample App\n\nA small example project.\n')
+
+  store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+  manager = new AnalysisJobManager(store)
+  const project = store.createProject({
+    name: 'Sample', repositoryDisplayName: 'sample-app',
+    repositoryPath: repo, settings: DEFAULT_SETTINGS,
+  })
+  const started = await manager.start(project.id, [
+    engineeringQualityAnalyzer(), seoAnalyzer(), monetizationAnalyzer(),
+    roleJourneysAnalyzer(), complianceAnalyzer(), marketplaceHealthAnalyzer(),
+    securityQaAnalyzer(),
+  ])
+  await manager.wait(started.id)
+  run = store.getRun(started.id)!
+}, 60_000)
+
+afterAll(() => {
+  store.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('the run as a whole', () => {
+  it('finishes without failing', () => {
+    expect(['completed', 'completed_with_warnings']).toContain(run.status)
+  })
+
+  it('produces a section for every analyser it was given', () => {
+    expect(run.sections).toHaveLength(7)
+    for (const s of run.sections) {
+      expect(['completed', 'completed_with_warnings', 'not_applicable']).toContain(s.status)
+    }
+  })
+
+  it('records no errors', () => {
+    expect(run.errors).toEqual([])
+  })
+})
+
+describe('the analysers actually found things', () => {
+  // The point of the whole exercise. A pipeline that runs cleanly and produces
+  // nothing is indistinguishable from a broken one on a dashboard.
+  it('produces findings across more than one section', () => {
+    const withFindings = run.sections.filter((s) => s.findings.length > 0)
+    expect(withFindings.length).toBeGreaterThan(1)
+  })
+
+  it('gives every finding the fields the report renders', () => {
+    for (const s of run.sections) {
+      for (const f of s.findings) {
+        expect(f.title).toBeTruthy()
+        expect(f.summary).toBeTruthy()
+        expect(f.recommendation).toBeTruthy()
+        expect(f.rationale).toBeTruthy()
+        expect(['critical', 'high', 'medium', 'low', 'info']).toContain(f.severity)
+        expect(['high', 'medium', 'low']).toContain(f.confidence)
+        expect(f.evidence.length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('notices this project has no tests', () => {
+    const quality = run.sections.find((s) => s.category === 'engineering_quality')!
+    const text = JSON.stringify(quality.findings).toLowerCase()
+    expect(text).toMatch(/test/)
+  })
+})
+
+describe('nothing carries a local path out', () => {
+  // The single check that matters most for privacy: the fixture lives under a
+  // temp directory, and neither that nor the repo path may appear anywhere in
+  // the persisted run.
+  it('has no absolute path anywhere in the stored run', () => {
+    const serialised = JSON.stringify(run)
+    expect(serialised).not.toContain(repo)
+    expect(serialised).not.toContain(dir)
+  })
+
+  it('has only repository-relative evidence paths', () => {
+    for (const s of run.sections) {
+      for (const f of s.findings) {
+        for (const e of f.evidence) {
+          if (e.path) expect(e.path).not.toMatch(/^[A-Za-z]:|^\//)
+        }
+      }
+    }
+  })
+})
+
+describe('a section that does not apply says so', () => {
+  it('marks marketplace health not-applicable for a project with no marketplace', () => {
+    const market = run.sections.find((s) => s.category === 'marketplace_health')!
+    expect(market.status).toBe('not_applicable')
+    expect(market.score).toBeNull()
+    expect(market.findings).toEqual([])
+    expect(market.reason).toMatch(/no provider, listing, booking/i)
+  })
+})
+
+describe('compliance carries its disclaimer', () => {
+  it('says it is not legal advice, on the section itself', () => {
+    const compliance = run.sections.find((s) => s.category === 'compliance')!
+    expect(compliance.limitations.join(' ')).toMatch(/not legal advice/i)
+  })
+})
+
+describe('scoring', () => {
+  it('scores a clean section at the top and a damaged one lower', () => {
+    expect(scoreFrom([], true)).toBe(100)
+    expect(scoreFrom([{ severity: 'critical' }], true)).toBeLessThan(70)
+    expect(scoreFrom([{ severity: 'low' }], true))
+      .toBeGreaterThan(scoreFrom([{ severity: 'high' }], true)!)
+  })
+
+  // An analyser that could not look is not a project that is perfect.
+  it('returns null when the section was never actually checked', () => {
+    expect(scoreFrom([], false)).toBeNull()
+  })
+
+  it('never goes below zero, however much is wrong', () => {
+    const many = Array.from({ length: 20 }, () => ({ severity: 'critical' as const }))
+    expect(scoreFrom(many, true)).toBe(0)
+  })
+
+  it('leaves a not-applicable section unscored rather than at 100', () => {
+    const market = run.sections.find((s) => s.category === 'marketplace_health')!
+    expect(market.score).toBeNull()
+  })
+})
