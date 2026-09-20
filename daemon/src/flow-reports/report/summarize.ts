@@ -46,6 +46,22 @@ const HEAVY = new Set(['security_qa', 'error_log', 'compliance'])
 const HEAVY_WEIGHT = 2
 
 /**
+ * Sections that never count towards the overall figure.
+ *
+ * The number at the top of the report is a health score — how sound is what has
+ * been built. Monetization does not answer that. It reports opportunity: an
+ * audience nobody charges, a per-use cost nobody meters, a term nobody offers.
+ * A product that has built one revenue stream and not a second is not damaged,
+ * and averaging that judgement into the health figure pulls it down for a
+ * commercial decision rather than for anything wrong with the code.
+ *
+ * Enforced here rather than left to the section returning null, because that is
+ * a property of one analyser today and this is the decision. A future change
+ * that gives the section a score should not silently put it back in the average.
+ */
+const NOT_IN_OVERALL = new Set(['monetization'])
+
+/**
  * A section's score, or null when there is nothing to score.
  *
  * Informational findings do not count as damage — they are observations, and a
@@ -78,31 +94,47 @@ export function summarizeRun(
     return acc
   }, {} as Record<Severity, number>)
 
-  // Only sections that actually produced a score, weighted.
-  const scored = sections.filter((s) => typeof s.score === 'number')
+  // Only sections that actually produced a score AND belong in a health
+  // figure, weighted.
+  const eligible = sections.filter((s) => !NOT_IN_OVERALL.has(s.category))
+  const scored = eligible.filter((s) => typeof s.score === 'number')
   const totalWeight = scored.reduce(
     (n, s) => n + (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0)
 
   // Two of ten sections is not a view of a repository. Below a third, the
-  // number would be an average of whatever happened to work.
-  const enough = scored.length >= Math.max(2, Math.ceil(sections.length / 3))
+  // number would be an average of whatever happened to work. Counted against
+  // the sections that could have contributed, so excluding one does not make
+  // the threshold harder to clear.
+  const enough = scored.length >= Math.max(2, Math.ceil(eligible.length / 3))
 
   const overallScore = enough && totalWeight > 0
     ? Math.round(scored.reduce(
       (n, s) => n + s.score! * (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0) / totalWeight)
     : null
 
+  // Named, not just subtracted. A reader who counts the sections and cannot
+  // make the arithmetic work has lost confidence in the number.
+  const excluded = sections
+    .filter((s) => NOT_IN_OVERALL.has(s.category))
+    .map((s) => CATEGORY_LABEL[s.category])
+
+  const excludedNote = excluded.length > 0
+    ? ` ${excluded.join(' and ')} ${excluded.length === 1 ? 'is' : 'are'} left out of this `
+      + 'figure entirely: what that section reports is opportunity rather than damage, and not '
+      + 'having built a second way to earn is not a fault in what has been built.'
+    : ''
+
   const scoreExplanation = overallScore === null
     ? `Not enough sections produced a score to give an overall number. `
-      + `${scored.length} of ${sections.length} were scored; the rest were not applicable, `
+      + `${scored.length} of ${eligible.length} were scored; the rest were not applicable, `
       + 'failed, or found nothing to assess. An average of those few would read as a verdict '
-      + 'on the whole repository.'
+      + `on the whole repository.${excludedNote}`
     : `A weighted average of the ${scored.length} section${scored.length === 1 ? '' : 's'} that `
-      + `produced a score, out of ${sections.length}. Security, reliability and compliance count `
-      + `double. Each section's own score falls steeply over its first few findings and more `
-      + 'gently after, so a section with many problems still ranks below one with a few. '
-      + 'Sections that were not applicable or could not be assessed are left out rather than '
-      + 'counted as zero.'
+      + `produced a score, out of ${eligible.length} that count towards it. Security, `
+      + `reliability and compliance count double. Each section's own score falls steeply over `
+      + 'its first few findings and more gently after, so a section with many problems still '
+      + 'ranks below one with a few. Sections that were not applicable or could not be assessed '
+      + `are left out rather than counted as zero.${excludedNote}`
 
   const ranked = [...allFindings].sort(
     (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))

@@ -36,6 +36,7 @@ import {
   marketplaceApplicability, type Applicability, type PrimitiveState,
 } from './applicability.js'
 import { dualRoleFindings, readAccountShape } from './dualRole.js'
+import { readRevenuePicture, revenueOpportunities } from './revenue.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
 import type { Finding, ReportCategory, ReportSectionResult, Severity } from '../types.js'
 import {
@@ -132,9 +133,71 @@ export const engineeringQualityAnalyzer = (): SectionAnalyzer =>
 export const seoAnalyzer = (): SectionAnalyzer =>
   commonAdapter('seo', (ctx) => analyseSeo(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
 
-export const monetizationAnalyzer = (): SectionAnalyzer =>
-  commonAdapter('monetization', (ctx) =>
-    analyseMonetization(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
+/**
+ * Monetization: where revenue could come from, and whether what exists works.
+ *
+ * ── Why this section is not scored ───────────────────────────────────────────
+ *
+ * It used to be, and the number was answering a different question from the one
+ * the section asks. Most of what it reports is opportunity — an audience nobody
+ * charges, a per-use cost nobody meters — and an opportunity is not damage. A
+ * product that has built one revenue stream and not a second is not broken, and
+ * a score says that it is. Worse, it dragged the figure at the top of the report
+ * down for a commercial decision rather than for anything wrong with the code.
+ *
+ * So the section reports no score and is excluded from the overall one, which
+ * `summarize.ts` enforces where that figure is computed rather than relying on
+ * this returning null.
+ *
+ * The payment-plumbing findings stay. "A checkout exists and nothing collects"
+ * is a defect and belongs in the report — it is simply no longer the whole of
+ * what this section is for.
+ */
+export const monetizationAnalyzer = (): SectionAnalyzer => ({
+  category: 'monetization',
+  async run(ctx): Promise<ReportSectionResult> {
+    const raw = analyseMonetization(ctx.files) as unknown as { findings: PoschiCommonFinding[] }
+
+    const local = analyseLocal(ctx.repositoryDisplayName, {
+      source: {
+        root: ctx.repositoryDisplayName,
+        files: ctx.files,
+        total: ctx.files.length + ctx.scan.skipped.length,
+        newest: null,
+      },
+    })
+    const picture = readRevenuePicture(ctx.files, local.map.roles)
+    const opportunities = revenueOpportunities(picture)
+
+    const findings = collate(
+      [...opportunities, ...raw.findings].map((f) => normalizeCommonFinding(f, 'monetization')),
+    )
+    const n = opportunities.length
+
+    return {
+      category: 'monetization',
+      status: 'completed',
+      score: null,
+      summary: n > 0
+        ? `${n} revenue opportunit${n === 1 ? 'y' : 'ies'} identified from capabilities this `
+          + `product has already built. ${summarise('monetization', findings)}`
+        : `No revenue opportunity was identified from what is built here. `
+          + summarise('monetization', findings),
+      findings,
+      limitations: [
+        'This section is not scored and does not count towards the overall figure. What it '
+        + 'mostly reports is opportunity rather than damage, and a product that has not built '
+        + 'a second revenue stream has not done anything wrong.',
+        'Opportunities are read from capabilities present in the repository. Pricing, terms and '
+        + 'fees configured in a payment provider\'s dashboard rather than in code are invisible '
+        + 'here, so an opportunity may already have been taken.',
+        'Nothing here is a forecast. Whether any of it is worth doing depends on what accounts '
+        + 'cost to serve and what they would pay, neither of which a repository can answer.',
+        ...(ctx.scan.truncated ? ['The file scan was truncated; this section saw part of the repository.'] : []),
+      ],
+    }
+  },
+})
 
 /**
  * Each audience's path through the product, and whether one person can be on

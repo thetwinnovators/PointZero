@@ -68,11 +68,13 @@ describe('a section score that keeps distinguishing', () => {
 describe('the overall score', () => {
   // Two ordinary sections, so this tests the average rather than the weighting.
   // Security, reliability and compliance count double, which the weighting test
-  // below covers separately.
+  // below covers separately. Monetization cannot stand in for "ordinary" here:
+  // it is excluded from this figure entirely, which the block at the end of
+  // this file covers.
   it('averages the sections that produced one', () => {
     const s = summarizeRun([
       section({ category: 'seo', score: 90, findings: [finding('low')] }),
-      section({ category: 'monetization', score: 50, findings: [finding('high')] }),
+      section({ category: 'engineering_quality', score: 50, findings: [finding('high')] }),
     ], { filesScanned: 10, filesSkipped: 0, truncated: false, limitsHit: [] })
     expect(s.overallScore).toBe(70)
   })
@@ -188,5 +190,71 @@ describe('what the summary carries', () => {
     })
     expect(s.couldNotVerify.join(' ')).toMatch(/truncat|limit/i)
     expect(s.narrative).toMatch(/part of|partial|truncat/i)
+  })
+})
+
+// ── Monetization is not a health measure ─────────────────────────────────────
+//
+// The number at the top is "how sound is what has been built". Monetization
+// reports opportunity — an audience nobody charges, a per-use cost nobody
+// meters — and averaging that in pulls the figure down for a commercial
+// decision rather than for anything wrong with the code.
+describe('sections that do not count towards the overall figure', () => {
+  const facts = { filesScanned: 100, filesSkipped: 0, truncated: false, limitsHit: [] }
+
+  it('leaves monetization out of the average', () => {
+    const without = summarizeRun([
+      section({ category: 'security_qa', score: 90 }),
+      section({ category: 'seo', score: 90 }),
+      section({ category: 'engineering_quality', score: 90 }),
+    ], facts)
+
+    const withIt = summarizeRun([
+      section({ category: 'security_qa', score: 90 }),
+      section({ category: 'seo', score: 90 }),
+      section({ category: 'engineering_quality', score: 90 }),
+      // A score low enough that including it could not go unnoticed.
+      section({ category: 'monetization', score: 10 }),
+    ], facts)
+
+    expect(withIt.overallScore).toBe(without.overallScore)
+    expect(withIt.overallScore).toBe(90)
+  })
+
+  it('says so, rather than leaving the arithmetic unexplainable', () => {
+    const s = summarizeRun([
+      section({ category: 'security_qa', score: 90 }),
+      section({ category: 'seo', score: 90 }),
+      section({ category: 'monetization', score: 10 }),
+    ], facts)
+    expect(s.scoreExplanation).toMatch(/Monetization/)
+    expect(s.scoreExplanation).toMatch(/opportunity rather than damage/)
+  })
+
+  // The "enough sections" threshold is a fraction of the sections that COULD
+  // have contributed. Counting an excluded one in the denominator would make
+  // the bar harder to clear for no reason.
+  it('does not count an excluded section against the threshold', () => {
+    const s = summarizeRun([
+      section({ category: 'security_qa', score: 90 }),
+      section({ category: 'seo', score: 90 }),
+      section({ category: 'compliance', status: 'not_applicable', score: null }),
+      section({ category: 'monetization', score: null }),
+    ], facts)
+    expect(s.overallScore).not.toBeNull()
+    expect(s.scoreExplanation).toMatch(/out of 3 that count towards it/)
+  })
+
+  it('still reports monetization findings in the counts', () => {
+    const s = summarizeRun([
+      section({ category: 'security_qa', score: 90 }),
+      section({
+        category: 'monetization',
+        score: null,
+        findings: [finding('info', { category: 'monetization', title: 'An opportunity' })],
+      }),
+    ], facts)
+    // Excluded from the score is not excluded from the report.
+    expect(s.severityCounts.info).toBe(1)
   })
 })
