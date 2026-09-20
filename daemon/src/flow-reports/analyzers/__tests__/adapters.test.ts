@@ -194,11 +194,10 @@ describe('a section that does not apply says so', () => {
     expect(market.status).toBe('not_applicable')
     expect(market.score).toBeNull()
     expect(market.findings).toEqual([])
-    // The reason names which test failed rather than listing the nouns it
-    // looked for: the gate now asks for structure — several primitives across
-    // several sides — so "no provider or booking concepts" was no longer what
-    // it had decided.
-    expect(market.reason).toMatch(/not appear to be a marketplace/i)
+    // The reason names what decided it. Two paths reach here: the description
+    // saying this is something else, or the structural check finding too few
+    // primitives. The fixture has a description, so it is the first.
+    expect(market.reason).toMatch(/not a marketplace|not appear to be a marketplace/i)
   })
 })
 
@@ -275,8 +274,8 @@ describe('nothing claims this project is something it is not', () => {
     expect(market.status).toBe('not_applicable')
     expect(market.findings).toEqual([])
     expect(market.reason).toBeTruthy()
-    expect(market.reason).toMatch(/not appear to be a marketplace/)
-    expect(market.reason).toMatch(/not manufactured/)
+    expect(market.reason).toMatch(/not a marketplace|not appear to be a marketplace/)
+    expect(market.reason).toMatch(/not manufactured|was not assessed as one/)
   })
 
   it('withholds the marketplace-only obligation rather than asserting it', () => {

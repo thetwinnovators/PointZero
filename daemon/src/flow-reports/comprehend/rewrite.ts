@@ -61,7 +61,11 @@ Rules you must not break:
 - Never mention a file, a count or a number that is not in the finding you were
   given.
 - Never add a finding, drop a finding, or merge two findings.
-- Use the product's own vocabulary — its actors and entities, as given.
+- Use ONLY the product's own vocabulary — the actors and entities you were
+  given. If the finding you are rewriting uses words that do not belong to
+  this product (for example it talks about bookings, providers or stylists and
+  this product has none of those), drop those words entirely. Never carry a
+  noun across from the finding's wording into yours.
 - If a finding has nothing to do with this product's domain, say it plainly and
   briefly rather than inventing a connection.
 - "whatToDo" is 2 to 4 concrete steps for this codebase. No generic advice.

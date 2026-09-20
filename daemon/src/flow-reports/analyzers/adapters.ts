@@ -165,10 +165,10 @@ export const complianceAnalyzer = (): SectionAnalyzer => ({
   category: 'compliance',
   async run(ctx): Promise<ReportSectionResult> {
     const raw = analyseCompliance(ctx.files) as unknown as { findings: PoschiCommonFinding[] }
-    const market = marketplaceStateOf(ctx.files)
+    const isMarket = isMarketplace(ctx)
 
     const kept = raw.findings.filter((f) =>
-      market.applies || !MARKETPLACE_ONLY_COMPLIANCE.has(f.id))
+      isMarket || !MARKETPLACE_ONLY_COMPLIANCE.has(f.id))
     const dropped = raw.findings.length - kept.length
 
     const findings = collate(kept.map((f) => normalizeCommonFinding(f, 'compliance')))
@@ -206,6 +206,28 @@ export const complianceAnalyzer = (): SectionAnalyzer => ({
  */
 const marketplaceCache = new WeakMap<object, Applicability>()
 
+/**
+ * Is this a marketplace? One answer, for every section that asks.
+ *
+ * ── Why the two gates had to become one ──────────────────────────────────────
+ *
+ * Marketplace health gated on the description; compliance gated on the
+ * structural check. A CSS design-system builder cleared the structural check,
+ * so its report carried a section saying "not a marketplace" beside a
+ * high-severity finding beginning "This is a marketplace where providers
+ * deliver services to clients the platform introduced". Two gates on one
+ * question is one of them being wrong in every report where they differ.
+ *
+ * The description wins where it exists, for the reason given at the gate
+ * itself: it has read the README, the manifest and the routes, and the
+ * primitives are regexes that match in most projects.
+ */
+function isMarketplace(ctx: AnalysisContext): boolean {
+  const described = ctx.comprehension.model
+  if (described) return described.isTwoSidedMarketplace
+  return marketplaceStateOf(ctx.files).applies
+}
+
 function marketplaceStateOf(files: AnalysisContext['files']): Applicability {
   const hit = marketplaceCache.get(files)
   if (hit) return hit
@@ -239,6 +261,39 @@ export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
       primitives: PrimitiveState[]
     }
     const state = marketplaceStateOf(ctx.files)
+    const described = ctx.comprehension.model
+
+    // ── The description vetoes the pattern match ──────────────────────────────
+    //
+    // The primitives are regexes against paths and source text, and patterns as
+    // ordinary as `/\/profile\b/` or `/\/search\b/` appear in most projects. A
+    // design-system builder cleared the structural gate and was handed nine
+    // findings about providers, bookings and customers — twenty-four occurrences
+    // of a vocabulary belonging to a different product.
+    //
+    // The description has read the README, the manifest, the schema and the
+    // routes, and states in the product's own words what it is. That is better
+    // evidence than a regex, so when it says this is not a marketplace, it wins.
+    // Earlier this only added a footnote to a section that still ran, which put
+    // the contradiction in the report instead of keeping it out.
+    if (described && !described.isTwoSidedMarketplace) {
+      return {
+        category: 'marketplace_health',
+        status: 'not_applicable',
+        score: null,
+        summary: 'This project was not assessed as a marketplace.',
+        findings: [],
+        limitations: [],
+        reason: `Read from the code, this is ${described.whatItIs} — not a marketplace, so it `
+          + 'was not assessed as one.'
+          + (state.applies
+            ? ` A structural check did match ${state.evidence.length} marketplace-shaped `
+              + 'patterns, but those are regexes against paths and match in most projects; the '
+              + 'description is the better evidence and was followed. Findings were not '
+              + 'manufactured for a model this project does not have.'
+            : ' The structural check agreed.'),
+      }
+    }
 
     if (!state.applies) {
       return {
@@ -254,34 +309,16 @@ export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
 
     const findings = collate(raw.findings.map((f) => normalizeCommonFinding(f, 'marketplace_health')))
 
-    // ── When the two readings disagree, print the disagreement ────────────────
-    //
-    // The primitives are pattern matches; the description is a model reading
-    // the same repository. They can differ, and the report showed exactly that
-    // — a front page saying "Two-sided marketplace: No" against a section
-    // scoring the marketplace at 34. A reader meeting both has no way to know
-    // one is a regex and the other a paraphrase, so the contradiction has to be
-    // named where it is visible rather than resolved silently in favour of
-    // whichever ran last.
-    const described = ctx.comprehension.model
-    const disagrees = described !== null && described.isTwoSidedMarketplace === false
-
+    // Reaching here means the structural check passed AND either the
+    // description agreed or there was no description to ask. The disagreement
+    // case returns above, because a footnote on a section that still ran put
+    // the contradiction into the report instead of keeping it out.
     return {
       category: 'marketplace_health',
-      status: disagrees ? 'completed_with_warnings' : 'completed',
+      status: 'completed',
       score: scoreFrom(findings, true),
       summary: summarise('marketplace_health', findings),
       findings,
-      ...(disagrees
-        ? {
-          reason: 'Two readings of this repository disagree. The structural check found '
-            + `${state.evidence.length} marketplace primitives, while the description read from `
-            + `the code calls it "${described.whatItIs}" and does not consider it a marketplace. `
-            + 'This section was produced on the structural reading; if the description is the '
-            + 'better one, treat everything below as answering a question this project does not '
-            + 'ask.',
-        }
-        : {}),
       limitations: [
         `Assessed as a marketplace because ${state.evidence.length} primitives were found: `
         + `${state.evidence.join(', ')}. If that reading is wrong, everything in this section is.`,

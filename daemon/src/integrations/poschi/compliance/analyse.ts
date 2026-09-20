@@ -244,8 +244,8 @@ export function analyseCompliance(
       because: 'Counted from the source. A full WCAG conformance review needs a person and a '
         + 'screen reader, and this checks one criterion.',
       next: withoutAlt === 0
-        ? 'Commission a WCAG 2.1 AA review of the booking flow specifically. That is the journey '
-          + 'a claim would name.'
+        ? 'Commission a WCAG 2.1 AA review of the flow that completes what the product exists '
+          + 'to do. That is the journey a claim would name.'
         : 'Add alt text, then commission a proper review — fixing images alone does not make a '
           + 'product accessible or a claim go away.',
       isAbsence: false,
@@ -271,7 +271,7 @@ export function analyseCompliance(
     because: 'Read from the files. Whether the text matches actual practice is not something code '
       + 'can check, and that mismatch is the usual cause of enforcement.',
     next: 'Have somebody read the notice beside the data model and confirm every category the '
-      + 'product stores is described, including anything a stylist records about a client.',
+      + 'product stores is described, including anything one user records about another.',
     isAbsence: privacy.length === 0,
   })
 
@@ -348,8 +348,8 @@ export function analyseCompliance(
       confidence: 'verified',
       detail: 'The router applies no guards, so every screen relies on checks inside components. '
         + 'That is a valid pattern and an unverifiable one: nothing enforces that a new screen '
-        + 'gets its check. The data behind those screens includes appointment history and '
-        + 'anything a stylist has recorded about a client.',
+        + 'gets its check. The data behind those screens is whatever this product stores about '
+        + 'the people who use it.',
       files: [],
       because: 'Read from the router. Component-level checks may be complete today; nothing makes '
         + 'them complete tomorrow.',

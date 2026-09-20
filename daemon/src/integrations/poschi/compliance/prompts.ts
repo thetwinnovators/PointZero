@@ -56,9 +56,9 @@ declining an offer to continue; the confirmation names the end date; the action 
 
   'can-spam-unsubscribe': `Add a compliant unsubscribe path to the email this application sends.
 
-1. Separate transactional mail from commercial mail in code. An appointment reminder and a
-   promotion are different categories with different rules, and mixing them makes the stricter
-   rule apply to both.
+1. Separate transactional mail from commercial mail in code. A message the user's own action
+   asked for and a message promoting something are different categories with different rules,
+   and mixing them makes the stricter rule apply to both.
 2. Put a working unsubscribe link in every commercial message, honoured without requiring a
    login and without asking why.
 3. Include a physical postal address in commercial mail. This is required and is the part
@@ -92,15 +92,14 @@ alone never enables SMS.`,
 
   'data-rights': `Add self-serve data export and account deletion to this application.
 
-A styling product holds unusually personal material — photographs, measurements, and notes one
-person wrote about another's body. Both rights below are harder here than in most products
-because of that second category.
+Start from the data model: every category it holds about a person is in scope, and the hard
+ones are the categories where a record is about one person but was written by another.
 
-1. Export: produce everything associated with the requester in a portable format, including
-   appointments, lookbooks, uploads and notes they wrote.
+1. Export: produce everything associated with the requester in a portable format — every
+   category the data model holds for them, not just their account row.
 2. Deletion: delete or irreversibly anonymise, and decide explicitly what happens to records
-   that are not solely theirs — a stylist's note about a client belongs to a relationship, and
-   a booking is also a business record with retention duties.
+   that are not solely theirs. A note one user wrote about another belongs to a relationship,
+   and a transaction is also a business record with retention duties.
 3. Do not delete what you are required to keep. Financial records have their own retention;
    anonymise them instead and say so.
 4. Confirm both by email, and record the request, who made it and when it completed.

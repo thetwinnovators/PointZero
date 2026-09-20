@@ -176,9 +176,13 @@ export function analyseQuality(files: SourceFile[], opts: AnalyseOptions = {}): 
         + 'Every change to this product is therefore verified by someone opening it and looking.',
       files: [],
       because: absenceBecause,
-      next: 'Pick the two flows whose breakage would be worst — on this product, signup and booking '
-        + 'are the candidates — and cover those first. Coverage percentages are not the goal; being '
-        + 'able to change the booking flow without opening the app is.',
+      // Named generically on purpose. This analyser runs against whatever
+      // repository somebody points it at, and naming one product's flows here
+      // put "signup and booking" into a report about a CSS design tool.
+      next: 'Pick the two flows whose breakage would cost the most — usually the one that gets '
+        + 'somebody in, and the one that completes the thing the product exists to do — and cover '
+        + 'those first. Coverage percentages are not the goal; being able to change those flows '
+        + 'without opening the app is.',
       isAbsence: true,
     })
   } else {
