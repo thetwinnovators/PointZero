@@ -10,7 +10,7 @@
 // A progress bar that reaches 100% while a section is still running is a lie
 // the user acts on, so the arithmetic is pinned rather than eyeballed.
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 import Database from 'better-sqlite3'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -92,6 +92,26 @@ const notApplicable = (category: ReportCategory): SectionAnalyzer => ({
 const makeProject = () => store.createProject({
   name: 'P', repositoryDisplayName: 'repo', repositoryPath: repo, settings: DEFAULT_SETTINGS,
 })
+
+/**
+ * Pay the one-off module cost before anything is timed.
+ *
+ * ── The flake this fixes ─────────────────────────────────────────────────────
+ *
+ * Every test below asserts on a run that finishes in about 1.3 seconds — except
+ * whichever one happened to go first, which took five and timed out. The excess
+ * was not the pipeline: `writeExports` reaches the PDF renderer through a lazy
+ * `import()`, and that module pulls in ECharts. Measured cold on an idle
+ * machine it is 1,266ms, and under a hundred and seventy test files running in
+ * parallel it is enough to push the first test past the default timeout.
+ *
+ * Loading it here puts the cost where there is budget for it, and leaves the
+ * 5s default meaning what it should — that a RUN got slow, not that a module
+ * did.
+ */
+beforeAll(async () => {
+  await import('../report/pdf.js')
+}, 60_000)
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'flow-reports-job-'))
