@@ -1,0 +1,258 @@
+// The two exports, produced from one run.
+//
+// The property that matters most: the Markdown and the PDF describe the same
+// report. A pair of documents whose severity counts differ is worse than either
+// alone, because a reader cannot tell which one is current — so the PDF is
+// rendered from the Markdown string rather than from the run, and this checks
+// that the numbers survive the trip.
+//
+// The rest is about what must never appear: a local path, or an unrendered
+// section heading that lets a reader mistake a failure for a clean result.
+
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import Database from 'better-sqlite3'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FlowReportStore } from '../../store.js'
+import { AnalysisJobManager } from '../../jobManager.js'
+import { allAnalyzers } from '../../analyzers/adapters.js'
+import { renderReportMarkdown } from '../markdown.js'
+import { writeArtifact, readArtifact } from '../artifacts.js'
+import { DEFAULT_SETTINGS, CATEGORY_LABEL, REPORT_CATEGORIES, type FlowReportRun } from '../../types.js'
+
+let dir: string
+let repo: string
+let store: FlowReportStore
+let run: FlowReportRun
+let markdown: string
+
+const write = (rel: string, text: string) => {
+  const full = join(repo, rel)
+  mkdirSync(join(full, '..'), { recursive: true })
+  writeFileSync(full, text)
+}
+
+beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'flow-reports-export-'))
+  repo = join(dir, 'demo-app')
+  mkdirSync(repo, { recursive: true })
+  write('package.json', JSON.stringify({
+    name: 'demo-app', dependencies: { react: '^18.0.0', 'react-router-dom': '^6.0.0' },
+  }))
+  write('index.html', '<!doctype html><html lang="en"><head><title>Demo</title></head><body></body></html>')
+  write('src/App.tsx', '<Routes><Route path="/" element={<Home />} /></Routes>')
+  write('src/pages/Home.tsx', 'export default function Home() { try { go() } catch (e) {} return <div /> }')
+
+  store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+  const manager = new AnalysisJobManager(store)
+  const project = store.createProject({
+    name: 'Demo App', repositoryDisplayName: 'demo-app',
+    repositoryPath: repo, settings: DEFAULT_SETTINGS,
+  })
+  const started = await manager.start(project.id, allAnalyzers())
+  await manager.wait(started.id)
+  run = store.getRun(started.id)!
+  markdown = renderReportMarkdown(run, {
+    projectName: 'Demo App',
+    repositoryDisplayName: 'demo-app',
+    analysisMode: 'Standard',
+    generatedAt: '2026-09-19',
+  })
+}, 120_000)
+
+afterAll(() => {
+  store.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+describe('the markdown', () => {
+  it('carries a cover, a summary and an appendix', () => {
+    expect(markdown).toMatch(/^# Demo App — FlowAgent Report/m)
+    expect(markdown).toMatch(/## Executive Summary/)
+    expect(markdown).toMatch(/## Appendix/)
+    expect(markdown).toMatch(/### Methodology/)
+  })
+
+  // All ten, always. A section that failed and is simply absent from the
+  // document reads as a section with nothing wrong in it.
+  it('writes a heading for every one of the ten sections', () => {
+    for (const c of REPORT_CATEGORIES) {
+      expect(markdown, `${c} should have a heading`).toContain(`## ${CATEGORY_LABEL[c]}`)
+    }
+  })
+
+  it('says "Insufficient evidence" rather than a number where nothing was scored', () => {
+    const unscored = run.sections.filter((s) => s.score === null)
+    if (unscored.length > 0) expect(markdown).toMatch(/Insufficient evidence/)
+  })
+
+  it('explains how the overall score was calculated', () => {
+    expect(markdown).toMatch(/How this score was calculated/)
+  })
+
+  it('states that nothing was executed', () => {
+    expect(markdown).toMatch(/[Nn]othing.*executed/)
+  })
+
+  it('carries a content hash, so a copy can be checked against what was reviewed', () => {
+    expect(markdown).toMatch(/Report content hash \(sha256, first 16\): [0-9a-f]{16}/)
+  })
+
+  it('renders prompts as fenced blocks that survive conversion', () => {
+    const prompts = run.sections.flatMap((s) => s.findings).flatMap((f) => f.claudeCodePrompts)
+    if (prompts.length > 0) {
+      expect(markdown).toMatch(/\*\*Claude Code prompt — /)
+      expect(markdown).toMatch(/```text/)
+      // A disclosure element would arrive in the PDF as escaped tag text.
+      expect(markdown).not.toContain('<details>')
+    }
+  })
+})
+
+describe('nothing local escapes into the export', () => {
+  it('has no absolute path in the markdown', () => {
+    expect(markdown).not.toContain(repo)
+    expect(markdown).not.toContain(dir)
+  })
+
+  it('names the repository by its display name only', () => {
+    expect(markdown).toContain('demo-app')
+  })
+})
+
+describe('the artifacts on disk', () => {
+  it('writes the markdown under the daemon directory, never into the repository', () => {
+    const written = writeArtifact(run.id, 'Demo App', 'markdown', markdown)
+    expect(written.storageReference).toBe(`${run.id}/${written.filename}`)
+    expect(written.storageReference).not.toMatch(/^[A-Za-z]:|^\//)
+    expect(written.absolutePath).not.toContain(repo)
+    expect(existsSync(written.absolutePath)).toBe(true)
+    expect(written.bytes).toBeGreaterThan(0)
+    expect(written.sha256).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it('reads back exactly what was written', () => {
+    const written = writeArtifact(run.id, 'Demo App', 'markdown', markdown)
+    const back = readArtifact(written.storageReference)
+    expect(back?.toString('utf8')).toBe(markdown)
+  })
+
+  it('refuses a reference that tries to climb out of the directory', () => {
+    // Well-formed shape, traversing run id: has to be refused loudly.
+    expect(() => readArtifact('../x.md')).toThrow(/outside/i)
+    // Malformed shape: not a reference at all, so there is nothing to read.
+    expect(readArtifact('../../../etc/passwd')).toBeNull()
+    expect(readArtifact('nope/missing.md')).toBeNull()
+  })
+
+  it('keeps one artifact per format when a run is exported twice', () => {
+    store.saveArtifact(run.id, writeArtifact(run.id, 'Demo App', 'markdown', markdown))
+    store.saveArtifact(run.id, writeArtifact(run.id, 'Demo App', 'markdown', markdown))
+    const artifacts = store.getRun(run.id)!.artifacts.filter((a) => a.format === 'markdown')
+    expect(artifacts).toHaveLength(1)
+  })
+})
+
+// The PDF needs Chromium, which is present for the daemon but is the one part
+// of this suite that depends on a binary rather than on code. It is skipped
+// rather than failed when the browser cannot launch, and says so — a silent
+// skip would let a broken exporter ship.
+describe('the pdf', () => {
+  // The cover is drawn rather than converted, so its severity chips come from
+  // `meta` while the body's table comes from the Markdown. This is the one
+  // place the two formats could disagree, so it is the one thing asserted
+  // before anything is rendered.
+  it('takes its cover counts from the same table the markdown prints', () => {
+    const counts = run.summary!.severityCounts
+    for (const [label, key] of [
+      ['Critical', 'critical'], ['High', 'high'], ['Medium', 'medium'],
+      ['Low', 'low'], ['Informational', 'info'],
+    ] as const) {
+      expect(markdown).toContain(`| ${label} | ${counts[key]} |`)
+    }
+  })
+
+  // The styling is asserted on the HTML rather than the PDF, because a PDF that
+  // renders is not a PDF that looks right. Both of these were wrong on the
+  // first pass and neither failed anything.
+  it('marks the ten section headings so they are not set as front matter', async () => {
+    const { buildReportHtml } = await import('../pdf.js')
+    const { html } = buildReportHtml(markdown, {
+      projectName: 'Demo App', repositoryDisplayName: 'demo-app',
+      analysisMode: 'Standard', generatedAt: '2026-09-19', runStatus: 'Completed',
+      overallScore: '72 / 100',
+      severityCounts: run.summary!.severityCounts,
+    })
+    // "Error log &amp; reports" is how the label arrives once escaped; matching
+    // the unescaped one silently marked nothing.
+    for (const c of REPORT_CATEGORIES) {
+      const label = CATEGORY_LABEL[c].replace(/&/g, '&amp;')
+      expect(html, `${c} heading should be marked`).toContain(`<h2 class="section">${label}</h2>`)
+    }
+    // A finding heading takes its severity from the line beneath it, so the
+    // colour and the word can never say different things.
+    if (run.sections.some((s) => s.findings.length > 0)) {
+      expect(html).toMatch(/<h4 class="sev-(critical|high|medium|low|info)">/)
+    }
+  })
+
+  it('renders from that markdown into a real document', async () => {
+    const { renderReportPdf } = await import('../pdf.js')
+    let out
+    try {
+      out = await renderReportPdf(markdown, {
+        projectName: 'Demo App',
+        repositoryDisplayName: 'demo-app',
+        analysisMode: 'Standard',
+        generatedAt: '2026-09-19',
+        runStatus: run.status,
+        overallScore: run.summary?.overallScore == null
+          ? 'Insufficient evidence'
+          : `${run.summary.overallScore} / 100`,
+        severityCounts: run.summary?.severityCounts
+          ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+      }, { stamp: new Date('2026-09-19T00:00:00Z') })
+    } catch (err: any) {
+      if (/browserType\.launch|Executable doesn't exist|ENOENT/i.test(String(err?.message))) {
+        console.warn('[export.test] Chromium unavailable — PDF render not verified')
+        return
+      }
+      throw err
+    }
+
+    expect(out.bytes.subarray(0, 5).toString()).toBe('%PDF-')
+    expect(out.bytes.length).toBeGreaterThan(1000)
+    expect(out.sha256).toMatch(/^[0-9a-f]{64}$/)
+    // Missing brand faces are reported, not hidden. The document still renders.
+    expect(Array.isArray(out.missingFonts)).toBe(true)
+  }, 120_000)
+
+  // Two renders of one run must produce the same bytes, or recording a hash
+  // against the artifact means nothing.
+  it('is byte-stable across two renders of the same run', async () => {
+    const { renderReportPdf } = await import('../pdf.js')
+    const meta = {
+      projectName: 'Demo App',
+      repositoryDisplayName: 'demo-app',
+      analysisMode: 'Standard',
+      generatedAt: '2026-09-19',
+      runStatus: run.status,
+      overallScore: 'Insufficient evidence',
+      severityCounts: run.summary?.severityCounts
+        ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+    }
+    const stamp = { stamp: new Date('2026-09-19T00:00:00Z') }
+    try {
+      const a = await renderReportPdf(markdown, meta, stamp)
+      const b = await renderReportPdf(markdown, meta, stamp)
+      expect(a.sha256).toBe(b.sha256)
+    } catch (err: any) {
+      if (/browserType\.launch|Executable doesn't exist|ENOENT/i.test(String(err?.message))) {
+        console.warn('[export.test] Chromium unavailable — stability not verified')
+        return
+      }
+      throw err
+    }
+  }, 180_000)
+})

@@ -1,0 +1,179 @@
+// daemon/src/flow-reports/report/summarize.ts
+//
+// The executive summary, and the number at the top of it.
+//
+// ── The score has to keep distinguishing ─────────────────────────────────────
+//
+// The first version subtracted a fixed penalty per finding from 100 and
+// clamped at zero. Run against a real repository it hit the floor at nine
+// findings, so a section with nine problems and one with forty both read as 0 —
+// the number stopped saying anything exactly where a reader most wants it to.
+//
+// This uses a hyperbolic decay instead: the score falls steeply over the first
+// few findings and more gently after, and never quite reaches zero. It is still
+// explainable in one sentence, which the brief requires, and a section with
+// twenty problems still ranks below one with nine.
+//
+// ── Absence must not be scored as failure ────────────────────────────────────
+//
+// A section that is not applicable, or that failed, contributes nothing to the
+// overall score. Averaging a null as zero would punish a project for not being
+// a marketplace, or for an analyser throwing — neither of which is a fact about
+// the code. And when too few sections produced a score, the overall number is
+// withheld entirely rather than computed from two of ten.
+
+import {
+  CATEGORY_LABEL, type Finding, type ReportSectionResult, type ReportSummary,
+  type Severity,
+} from '../types.js'
+
+/** What each severity contributes to a section's damage. */
+const WEIGHT: Record<Severity, number> = {
+  critical: 30, high: 16, medium: 6, low: 2, info: 0,
+}
+
+/**
+ * How fast the score falls.
+ *
+ * `score = 100 · k / (k + damage)`. At k = 55 a single high finding lands near
+ * 77, a critical near 65, nine highs near 28 and forty highs near 8 — still
+ * ordered, still bounded, and never flat.
+ */
+const DECAY = 55
+
+/** Sections whose problems matter more to the overall number. */
+const HEAVY = new Set(['security_qa', 'error_log', 'compliance'])
+const HEAVY_WEIGHT = 2
+
+/**
+ * A section's score, or null when there is nothing to score.
+ *
+ * Informational findings do not count as damage — they are observations, and a
+ * section holding only observations has not established anything to score.
+ */
+export function sectionScore(findings: Finding[]): number | null {
+  const damaging = findings.filter((f) => f.severity !== 'info')
+  if (damaging.length === 0) return null
+  const damage = damaging.reduce((n, f) => n + WEIGHT[f.severity], 0)
+  return Math.max(0, Math.min(100, Math.round((100 * DECAY) / (DECAY + damage))))
+}
+
+export interface RunFacts {
+  filesScanned: number
+  filesSkipped: number
+  truncated: boolean
+  limitsHit: string[]
+}
+
+const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+
+export function summarizeRun(
+  sections: ReportSectionResult[],
+  facts: RunFacts,
+): ReportSummary {
+  const allFindings = sections.flatMap((s) => s.findings)
+
+  const severityCounts = SEVERITY_ORDER.reduce((acc, s) => {
+    acc[s] = allFindings.filter((f) => f.severity === s).length
+    return acc
+  }, {} as Record<Severity, number>)
+
+  // Only sections that actually produced a score, weighted.
+  const scored = sections.filter((s) => typeof s.score === 'number')
+  const totalWeight = scored.reduce(
+    (n, s) => n + (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0)
+
+  // Two of ten sections is not a view of a repository. Below a third, the
+  // number would be an average of whatever happened to work.
+  const enough = scored.length >= Math.max(2, Math.ceil(sections.length / 3))
+
+  const overallScore = enough && totalWeight > 0
+    ? Math.round(scored.reduce(
+      (n, s) => n + s.score! * (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0) / totalWeight)
+    : null
+
+  const scoreExplanation = overallScore === null
+    ? `Not enough sections produced a score to give an overall number. `
+      + `${scored.length} of ${sections.length} were scored; the rest were not applicable, `
+      + 'failed, or found nothing to assess. An average of those few would read as a verdict '
+      + 'on the whole repository.'
+    : `A weighted average of the ${scored.length} section${scored.length === 1 ? '' : 's'} that `
+      + `produced a score, out of ${sections.length}. Security, reliability and compliance count `
+      + `double. Each section's own score falls steeply over its first few findings and more `
+      + 'gently after, so a section with many problems still ranks below one with a few. '
+      + 'Sections that were not applicable or could not be assessed are left out rather than '
+      + 'counted as zero.'
+
+  const ranked = [...allFindings].sort(
+    (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity))
+
+  const priorities = ranked
+    .filter((f) => f.severity === 'critical' || f.severity === 'high')
+    .slice(0, 5)
+    .map((f) => `${CATEGORY_LABEL[f.category]}: ${f.title}`)
+
+  // A quick win is small and specific: something already actionable, with a
+  // prompt attached, that is not a structural change.
+  const quickWins = ranked
+    .filter((f) => (f.severity === 'medium' || f.severity === 'low')
+      && f.claudeCodePrompts.length > 0)
+    .slice(0, 5)
+    .map((f) => `${CATEGORY_LABEL[f.category]}: ${f.title}`)
+
+  const longerTerm = ranked
+    .filter((f) => f.requiresManualValidation && f.severity !== 'info')
+    .slice(0, 5)
+    .map((f) => `${CATEGORY_LABEL[f.category]}: ${f.title}`)
+
+  // Always populated, even when short. A report with no "could not verify"
+  // section reads as though everything was verified.
+  const couldNotVerify: string[] = []
+  for (const s of sections) {
+    if (s.status === 'not_applicable') {
+      couldNotVerify.push(`${CATEGORY_LABEL[s.category]} was not applicable: ${s.reason ?? 'no reason recorded'}`)
+    } else if (s.status === 'failed') {
+      couldNotVerify.push(`${CATEGORY_LABEL[s.category]} failed and was not assessed: ${s.reason ?? 'no reason recorded'}`)
+    } else if (s.status === 'skipped') {
+      couldNotVerify.push(`${CATEGORY_LABEL[s.category]} was skipped: ${s.reason ?? 'no reason recorded'}`)
+    }
+    for (const l of s.limitations) couldNotVerify.push(`${CATEGORY_LABEL[s.category]}: ${l}`)
+  }
+  if (facts.truncated) {
+    couldNotVerify.push(
+      'The file scan was truncated, so the whole report describes part of the repository. '
+      + facts.limitsHit.join(' '))
+  }
+  couldNotVerify.push(
+    'Everything here is read from files. Nothing was executed, no request was made to any '
+    + 'host, and nothing about the running product was observed.')
+
+  const worst = ranked[0]
+  const narrative = [
+    facts.truncated
+      ? `This report covers part of the repository: ${facts.filesScanned} files were read before `
+        + 'a scan limit stopped it, so absences below may simply be files nobody looked at.'
+      : `${facts.filesScanned} files were read and ${facts.filesSkipped} skipped.`,
+    allFindings.length === 0
+      ? 'No findings were produced. That is a statement about these analysers and these files, '
+        + 'not a clean bill of health.'
+      : `${allFindings.length} findings across ${sections.filter((s) => s.findings.length > 0).length} `
+        + `of ${sections.length} sections`
+        + (worst ? `, the most severe being ${worst.severity}: ${worst.title}.` : '.'),
+    overallScore === null
+      ? 'No overall score is given, because too little was assessed to support one.'
+      : `The overall score is ${overallScore} out of 100.`,
+  ].join(' ')
+
+  return {
+    overallScore,
+    scoreExplanation,
+    narrative,
+    priorities,
+    quickWins,
+    longerTerm,
+    couldNotVerify,
+    severityCounts,
+    filesScanned: facts.filesScanned,
+    filesSkipped: facts.filesSkipped,
+  }
+}

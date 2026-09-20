@@ -30,6 +30,9 @@
 
 import { openRepository } from './scanner/boundary.js'
 import { scanRepository, type ScanResult, type ScanOptions } from './scanner/scan.js'
+import { summarizeRun } from './report/summarize.js'
+import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
+import { writeArtifact } from './report/artifacts.js'
 import type { FlowReportStore } from './store.js'
 import {
   type AnalysisError, type AnalysisSettings, type AnalysisWarning,
@@ -73,7 +76,7 @@ type Subscriber = (e: ProgressEvent) => void
  * is that the weights are stable, so the bar does not jump backwards when the
  * balance turns out differently.
  */
-const WEIGHT = { boundary: 1, scan: 6, section: 3, aggregate: 1 }
+const WEIGHT = { boundary: 1, scan: 6, section: 3, aggregate: 1, exports: 2 }
 
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
@@ -168,8 +171,8 @@ export class AnalysisJobManager {
     const settings = options.settings ?? project.settings
     const startedAt = Date.now()
 
-    const totalWeight =
-      WEIGHT.boundary + WEIGHT.scan + analyzers.length * WEIGHT.section + WEIGHT.aggregate
+    const totalWeight = WEIGHT.boundary + WEIGHT.scan
+      + analyzers.length * WEIGHT.section + WEIGHT.aggregate + WEIGHT.exports
     let doneWeight = 0
     let lastProgress = 0
 
@@ -287,28 +290,146 @@ export class AnalysisJobManager {
     if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
 
     // ── 4. Aggregate ──
-    // The summary itself is stage 4's work; this reserves the weight so the
-    // bar does not sit at 100% while aggregation is still to come.
     this.store.updateRun(runId, { status: 'generating' })
     this.emit({ runId, projectId, status: 'generating' })
     note('info', 'generating', 'Assembling findings and recommendations')
+
+    // Read back from the store rather than from a local accumulator, so the
+    // summary describes exactly what was persisted — including the sections
+    // that failed, which a local list would have quietly omitted.
+    const persisted = this.store.getRun(runId)!
+    const summary = summarizeRun(persisted.sections, {
+      filesScanned: scan.files.length,
+      filesSkipped: scan.skipped.length,
+      truncated: scan.truncated,
+      limitsHit: scan.limitsHit,
+    })
     advance(WEIGHT.aggregate, 'Assembling findings and recommendations')
 
+    // ── 5. Write the two files ──
+    //
+    // The status is decided BEFORE the documents are written, and the run
+    // object handed to the renderer carries it, so the cover of the PDF states
+    // the status the database is about to hold. Rendering first and stamping
+    // afterwards would print "Generating" on a finished report.
     const status: RunStatus = errors.length > 0 || warnings.length > 0
       ? 'completed_with_warnings'
       : 'completed'
+    const completedAt = new Date().toISOString()
+    const finalRun: FlowReportRun = {
+      ...persisted, status, summary, warnings, errors, completedAt,
+      durationMs: Date.now() - startedAt, progress: 1, currentStage: null,
+    }
+
+    // The progress goes out with the stage even though it has not moved. An
+    // event carrying only a stage leaves a consumer to remember the last
+    // number, and one that does not remember renders the bar back at zero
+    // while the report is being written.
+    this.store.updateRun(runId, { currentStage: 'Writing the report' })
+    this.emit({ runId, projectId, currentStage: 'Writing the report', progress: lastProgress })
+
+    const exported = await this.writeExports(runId, project.name,
+      project.repositoryDisplayName, settings.depth, finalRun)
+    for (const w of exported.warnings) {
+      warnings.push(w)
+      note('warn', 'generating', w.message)
+    }
+
+    advance(WEIGHT.exports, 'Writing the report')
 
     this.store.updateRun(runId, {
       status,
       progress: 1,
       currentStage: null,
-      completedAt: new Date().toISOString(),
+      completedAt,
       durationMs: Date.now() - startedAt,
+      summary,
       warnings,
       errors,
     })
     note('info', status, `Run ${status.replace(/_/g, ' ')}`)
     this.emit({ runId, projectId, status, progress: 1 })
+  }
+
+  /**
+   * Render and store the Markdown and the PDF.
+   *
+   * ── Neither failure may take the run down ──────────────────────────────────
+   *
+   * A Markdown failure is a bug in the renderer; a PDF failure is usually the
+   * machine — no Chromium, no memory, a font that will not parse. Both become
+   * warnings on a run that still holds every finding, because a user who can
+   * read the sections on screen has lost far less than one whose whole analysis
+   * disappeared over a missing browser.
+   *
+   * What is NOT done is recording an artifact that was not written. A download
+   * button that errors when clicked is worse than one that is absent, since
+   * only the second tells the truth before it is pressed.
+   */
+  private async writeExports(
+    runId: string,
+    projectName: string,
+    repositoryDisplayName: string,
+    depth: AnalysisSettings['depth'],
+    run: FlowReportRun,
+  ): Promise<{ warnings: AnalysisWarning[] }> {
+    const warnings: AnalysisWarning[] = []
+    const generatedAt = (run.completedAt ?? new Date().toISOString()).slice(0, 10)
+    const analysisMode = depth.charAt(0).toUpperCase() + depth.slice(1)
+
+    let markdown: string
+    try {
+      markdown = renderReportMarkdown(run, {
+        projectName, repositoryDisplayName, analysisMode, generatedAt,
+      })
+      this.store.saveArtifact(runId, writeArtifact(runId, projectName, 'markdown', markdown))
+    } catch (err: any) {
+      warnings.push({
+        stage: 'generating',
+        message: `The Markdown report could not be written: ${String(err?.message ?? err)}. `
+          + 'The findings below are complete; only the download is missing.',
+      })
+      return { warnings }
+    }
+
+    try {
+      // Imported here rather than at the top of the module: it pulls in
+      // Playwright, and a daemon that never exports a PDF should not pay for
+      // loading a browser driver at startup.
+      const { renderReportPdf } = await import('./report/pdf.js')
+      const pdf = await renderReportPdf(markdown, {
+        projectName,
+        repositoryDisplayName,
+        analysisMode,
+        generatedAt,
+        runStatus: STATUS_LABEL[run.status] ?? run.status,
+        overallScore: run.summary?.overallScore == null
+          ? 'Insufficient evidence'
+          : `${run.summary.overallScore} / 100`,
+        // From the same run object that produced the Markdown a few lines up,
+        // so the cover and the summary table cannot disagree.
+        severityCounts: run.summary?.severityCounts
+          ?? { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+      }, { stamp: new Date(run.completedAt ?? Date.now()) })
+
+      this.store.saveArtifact(runId, writeArtifact(runId, projectName, 'pdf', pdf.bytes))
+
+      if (pdf.missingFonts.length > 0) {
+        warnings.push({
+          stage: 'generating',
+          message: `The PDF was set in fallback typefaces: ${pdf.missingFonts.join(', ')} `
+            + 'were not found. Its content is unaffected.',
+        })
+      }
+    } catch (err: any) {
+      warnings.push({
+        stage: 'generating',
+        message: `The PDF could not be rendered: ${String(err?.message ?? err)}. `
+          + 'The Markdown report is complete and available.',
+      })
+    }
+
+    return { warnings }
   }
 
   /**

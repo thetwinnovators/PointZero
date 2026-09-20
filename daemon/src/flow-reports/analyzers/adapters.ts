@@ -31,41 +31,44 @@ import { analyseSecurity } from '../../integrations/poschi/security/analyse.js'
 import { analyseLocal } from '../../integrations/poschi/product/fromLocal.js'
 import { analyseErrorHandling } from './errorLog.js'
 import { analyseCompetitiveGaps } from './competitive.js'
+import { sectionScore } from '../report/summarize.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
-import type { ReportCategory, ReportSectionResult, Severity } from '../types.js'
+import type { Finding, ReportCategory, ReportSectionResult, Severity } from '../types.js'
 import {
   collate, normalizeCommonFinding, normalizeSecurityFinding,
   type PoschiCommonFinding, type PoschiSecurityFinding,
 } from './normalize.js'
 
-/** What each severity costs a section's score, out of 100. */
-const PENALTY: Record<Severity, number> = {
-  critical: 40, high: 22, medium: 9, low: 3, info: 0,
-}
-
 /**
  * A score, or null when there is nothing to score.
  *
- * Zero findings scores `null`, not 100. That is as likely to mean the analyser
- * could not see what it needed as it is to mean the project is flawless, and
- * rendering it as a perfect score turns an absence of evidence into praise.
+ * ── One curve for the whole report ───────────────────────────────────────────
  *
- * This was written the other way round first, and a run against a real
- * repository showed the cost immediately: role journeys came back with no
- * findings and scored 100 on a product that plainly has three roles. A reader
- * would take "100 out of 100" as a verdict on role coverage when the honest
- * statement was "this produced no findings, which could mean either".
+ * The arithmetic is `sectionScore`'s and is not repeated here. This file used
+ * to subtract a fixed penalty per finding from 100, which is a different rule
+ * from the one the executive summary uses, and a run against Poschi showed what
+ * that costs: marketplace health scored 0 and compliance 4, while the overall
+ * number for the same run was computed on the other curve. A section at 0 reads
+ * as ruined when it means "more than about six findings", and two scoring rules
+ * in one document means at least one of the numbers is not what it claims.
  *
- * `Insufficient evidence` is a real answer and the brief asks for it. A section
- * that genuinely assessed something and found it fine scores at the top of the
- * range through its findings — one `info` finding is enough to say "looked, and
- * here is what I saw".
+ * ── Zero findings scores `null`, not 100 ─────────────────────────────────────
+ *
+ * That is as likely to mean the analyser could not see what it needed as it is
+ * to mean the project is flawless, and rendering it as a perfect score turns an
+ * absence of evidence into praise. Written the other way round first, and a run
+ * against a real repository showed the cost immediately: role journeys came
+ * back with no findings and scored 100 on a product that plainly has three
+ * roles.
+ *
+ * The same reasoning covers a section holding only observations. These
+ * analysers record what they noticed; none of them records that a check passed.
+ * So "nothing damaging was noticed" is not evidence that anything was verified,
+ * and `Insufficient evidence` stays the honest answer.
  */
 export function scoreFrom(findings: Array<{ severity: Severity }>, checked: boolean): number | null {
   if (!checked) return null
-  if (findings.length === 0) return null
-  const damage = findings.reduce((n, f) => n + PENALTY[f.severity], 0)
-  return Math.max(0, Math.min(100, Math.round(100 - damage)))
+  return sectionScore(findings as Finding[])
 }
 
 /** The one-line summary a section header shows. */

@@ -1,0 +1,298 @@
+// daemon/src/flow-reports/report/markdown.ts
+//
+// The report, as Markdown. This is the canonical artifact.
+//
+// ── One source, two files ────────────────────────────────────────────────────
+//
+// The PDF is rendered from this exact string rather than from the run object,
+// so the two cannot disagree about a severity count. A pair of documents whose
+// numbers differ is worse than either alone, because a reader cannot tell which
+// one is current.
+//
+// ── Absence is written, not omitted ──────────────────────────────────────────
+//
+// A section with nothing in it still gets its heading and a sentence saying
+// why. Dropping the heading would let a reader page past a section that failed
+// and take its absence for a clean result — which is the failure this whole
+// feature is built to avoid.
+//
+// ── Repository-relative paths only ───────────────────────────────────────────
+//
+// Nothing here prints the folder the user chose. The display name appears; the
+// path does not. That is enforced upstream by the store's projection and by the
+// scanner, and this file simply never asks for it.
+
+import { createHash } from 'node:crypto'
+import {
+  CATEGORY_LABEL, REPORT_CATEGORIES,
+  type Finding, type FlowReportRun, type ReportSectionResult, type Severity,
+} from '../types.js'
+
+const SEVERITY_LABEL: Record<Severity, string> = {
+  critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Informational',
+}
+
+const CONFIDENCE_LABEL: Record<string, string> = {
+  high: 'High', medium: 'Medium', low: 'Low',
+}
+
+/** Exported so the PDF cover prints the same words as the document body —
+ *  a cover reading "completed" beside a page reading "Completed" looks like
+ *  two different fields. */
+export const STATUS_LABEL: Record<string, string> = {
+  completed: 'Completed',
+  completed_with_warnings: 'Completed with warnings',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  not_applicable: 'Not applicable',
+  skipped: 'Skipped',
+  in_progress: 'In progress',
+  pending: 'Pending',
+  preparing: 'Preparing',
+  queued: 'Queued',
+  scanning: 'Scanning',
+  analyzing: 'Analyzing',
+  generating: 'Generating',
+}
+
+/** A GitHub-style anchor, so the contents list actually jumps. */
+const anchor = (s: string): string =>
+  s.toLowerCase().replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-')
+
+const bullets = (lines: string[]): string =>
+  lines.length > 0 ? lines.map((l) => `- ${l}`).join('\n') : '*None recorded.*'
+
+function findingBlock(f: Finding, index: number): string {
+  const out: string[] = []
+  out.push(`#### ${index}. ${f.title}`)
+  out.push('')
+  out.push(`**${SEVERITY_LABEL[f.severity]}** · Confidence: ${CONFIDENCE_LABEL[f.confidence]}`
+    + (f.requiresManualValidation ? ' · **Requires manual validation**' : ''))
+  out.push('')
+  out.push(f.summary)
+  out.push('')
+  out.push(`**Why it matters.** ${f.impact}`)
+  out.push('')
+  out.push(`**Rationale.** ${f.rationale}`)
+  out.push('')
+
+  if (f.evidence.length > 0) {
+    out.push('**Evidence**')
+    out.push('')
+    out.push(bullets(f.evidence.map((e) => {
+      const where = e.path
+        ? `\`${e.path}\`${e.lineStart ? `:${e.lineStart}${e.lineEnd ? `-${e.lineEnd}` : ''}` : ''} — `
+        : ''
+      return `${where}${e.description}`
+    })))
+    out.push('')
+  }
+
+  out.push(`**Recommendation.** ${f.recommendation}`)
+  out.push('')
+
+  if (f.limitations && f.limitations.length > 0) {
+    out.push('**Limitations**')
+    out.push('')
+    out.push(bullets(f.limitations))
+    out.push('')
+  }
+
+  // Plain fenced blocks rather than a <details> disclosure. The PDF is
+  // rendered from this same string through a Markdown subset that does not
+  // parse raw HTML, so a disclosure would arrive in the PDF as escaped tag
+  // text. Collapsibility is a viewer nicety; one source that renders correctly
+  // in both places is worth more.
+  for (const p of f.claudeCodePrompts) {
+    out.push(`**Claude Code prompt — ${p.title}**`)
+    out.push('')
+    out.push('```text')
+    out.push(p.prompt)
+    out.push('```')
+    out.push('')
+    out.push(`*Intended outcome: ${p.intendedOutcome}*`)
+    out.push('')
+  }
+
+  return out.join('\n')
+}
+
+function sectionBlock(s: ReportSectionResult): string {
+  const out: string[] = []
+  out.push(`## ${CATEGORY_LABEL[s.category]}`)
+  out.push('')
+  out.push(`**Status** ${STATUS_LABEL[s.status] ?? s.status} · `
+    + `**Score** ${s.score === null ? 'Insufficient evidence' : `${s.score} / 100`}`)
+  out.push('')
+
+  // A section with no findings still says something. Silence here is the
+  // ambiguity the whole report is built to remove.
+  if (s.reason) {
+    out.push(`> ${s.reason}`)
+    out.push('')
+  }
+  out.push(s.summary || '*No summary was produced for this section.*')
+  out.push('')
+
+  if (s.findings.length === 0) {
+    out.push('### Findings')
+    out.push('')
+    out.push(s.status === 'not_applicable'
+      ? '*This section does not apply to this repository. See the note above.*'
+      : s.status === 'failed'
+        ? '*This section failed and produced no findings. Its absence here is not a clean result.*'
+        : '*No findings were produced. That is a statement about this analyser and these files, '
+          + 'not a guarantee that nothing is wrong.*')
+    out.push('')
+  } else {
+    out.push('### Findings')
+    out.push('')
+    s.findings.forEach((f, i) => { out.push(findingBlock(f, i + 1)) })
+  }
+
+  out.push('### Limitations')
+  out.push('')
+  out.push(bullets(s.limitations))
+  out.push('')
+  return out.join('\n')
+}
+
+export interface MarkdownMeta {
+  projectName: string
+  repositoryDisplayName: string
+  analysisMode: string
+  generatedAt: string
+}
+
+export function renderReportMarkdown(run: FlowReportRun, meta: MarkdownMeta): string {
+  const out: string[] = []
+  const summary = run.summary
+  const sections = [...run.sections].sort(
+    (a, b) => REPORT_CATEGORIES.indexOf(a.category) - REPORT_CATEGORIES.indexOf(b.category))
+
+  // ── Cover ──
+  out.push(`# ${meta.projectName} — FlowAgent Report`)
+  out.push('')
+  out.push(`- **Generated** ${meta.generatedAt}`)
+  out.push(`- **Analysis mode** ${meta.analysisMode}`)
+  out.push(`- **Repository** ${meta.repositoryDisplayName}`)
+  out.push(`- **Run status** ${STATUS_LABEL[run.status] ?? run.status}`)
+  out.push(`- **FlowAgent analysis version** ${run.analysisVersion}`)
+  out.push('')
+  out.push('> This report is produced by reading files. Nothing in the repository was executed, '
+    + 'no dependency was installed, and no request was made to any host.')
+  out.push('')
+  out.push('---')
+  out.push('')
+
+  // ── Executive summary ──
+  out.push('## Executive Summary')
+  out.push('')
+  if (!summary) {
+    out.push('*This run did not reach the summary stage, so there is no executive summary. '
+      + 'The sections below contain whatever was completed before it stopped.*')
+    out.push('')
+  } else {
+    out.push(summary.narrative)
+    out.push('')
+    out.push('### Overall Health')
+    out.push('')
+    out.push(summary.overallScore === null
+      ? '**Insufficient evidence for an overall score.**'
+      : `**${summary.overallScore} / 100**`)
+    out.push('')
+    out.push(`*How this score was calculated.* ${summary.scoreExplanation}`)
+    out.push('')
+    out.push('| Severity | Count |')
+    out.push('| --- | --- |')
+    for (const s of ['critical', 'high', 'medium', 'low', 'info'] as Severity[]) {
+      out.push(`| ${SEVERITY_LABEL[s]} | ${summary.severityCounts[s]} |`)
+    }
+    out.push('')
+    out.push('### Priority Actions')
+    out.push('')
+    out.push(bullets(summary.priorities))
+    out.push('')
+    out.push('### Quick Wins')
+    out.push('')
+    out.push(bullets(summary.quickWins))
+    out.push('')
+    out.push('### Longer-term')
+    out.push('')
+    out.push(bullets(summary.longerTerm))
+    out.push('')
+  }
+
+  // ── Coverage ──
+  out.push('## Report Coverage and Limitations')
+  out.push('')
+  out.push('| Section | Status | Score | Findings |')
+  out.push('| --- | --- | --- | --- |')
+  for (const s of sections) {
+    const label = CATEGORY_LABEL[s.category]
+    out.push(`| [${label}](#${anchor(label)}) | ${STATUS_LABEL[s.status] ?? s.status} `
+      + `| ${s.score === null ? '—' : s.score} | ${s.findings.length} |`)
+  }
+  out.push('')
+  out.push('### What could not be verified')
+  out.push('')
+  out.push(bullets(summary?.couldNotVerify ?? [
+    'This run produced no summary, so its limitations were not collected.',
+  ]))
+  out.push('')
+
+  if (run.warnings.length > 0) {
+    out.push('### Warnings')
+    out.push('')
+    out.push(bullets(run.warnings.map((w) => `**${w.stage}** — ${w.message}`)))
+    out.push('')
+  }
+  if (run.errors.length > 0) {
+    out.push('### Errors')
+    out.push('')
+    out.push(bullets(run.errors.map((e) => `**${e.stage}** — ${e.message}`)))
+    out.push('')
+  }
+
+  out.push('---')
+  out.push('')
+
+  // ── The ten sections, always all of them ──
+  for (const s of sections) out.push(sectionBlock(s))
+
+  // ── Appendix ──
+  out.push('---')
+  out.push('')
+  out.push('## Appendix')
+  out.push('')
+  out.push('### Methodology')
+  out.push('')
+  out.push(bullets([
+    'Every file was read inside a boundary anchored to the chosen folder. Paths resolving '
+    + 'outside it, including through symlinks, were refused.',
+    'Environment files were never opened, so their values could not reach this report.',
+    'Nothing was executed: no install, no build, no script, no test.',
+    `${summary?.filesScanned ?? 0} files were read; ${summary?.filesSkipped ?? 0} were skipped.`,
+    'Findings are ordered by severity and then by confidence. A finding marked "requires '
+    + 'manual validation" rests on something static analysis cannot settle.',
+  ]))
+  out.push('')
+  out.push('### Finding index')
+  out.push('')
+  const all = sections.flatMap((s) => s.findings)
+  if (all.length === 0) {
+    out.push('*No findings were produced.*')
+  } else {
+    out.push('| Severity | Confidence | Section | Finding |')
+    out.push('| --- | --- | --- | --- |')
+    for (const f of all) {
+      out.push(`| ${SEVERITY_LABEL[f.severity]} | ${CONFIDENCE_LABEL[f.confidence]} `
+        + `| ${CATEGORY_LABEL[f.category]} | ${f.title} |`)
+    }
+  }
+  out.push('')
+
+  const body = out.join('\n')
+  const digest = createHash('sha256').update(body).digest('hex').slice(0, 16)
+  return `${body}\n*Report content hash (sha256, first 16): ${digest}*\n`
+}

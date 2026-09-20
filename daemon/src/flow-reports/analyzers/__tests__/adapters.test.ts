@@ -19,6 +19,7 @@ import {
   complianceAnalyzer, engineeringQualityAnalyzer, marketplaceHealthAnalyzer,
   monetizationAnalyzer, roleJourneysAnalyzer, scoreFrom, securityQaAnalyzer, seoAnalyzer,
 } from '../adapters.js'
+import { sectionScore } from '../../report/summarize.js'
 import { DEFAULT_SETTINGS, type FlowReportRun } from '../../types.js'
 
 let dir: string
@@ -188,9 +189,30 @@ describe('scoring', () => {
     expect(scoreFrom([], true)).toBeNull()
   })
 
-  it('never goes below zero, however much is wrong', () => {
-    const many = Array.from({ length: 20 }, () => ({ severity: 'critical' as const }))
-    expect(scoreFrom(many, true)).toBe(0)
+  // This asserted `toBe(0)` while the section score was a linear penalty, and
+  // the assertion was the defect rather than the safeguard: against Poschi,
+  // marketplace health landed on 0 with nine findings and compliance on 4, so
+  // the number stopped ranking anything exactly where a reader needs it to.
+  // The curve is shared with the executive summary now, and the property worth
+  // holding is that it keeps distinguishing.
+  it('stays in range and keeps ranking, however much is wrong', () => {
+    const criticals = (n: number) =>
+      Array.from({ length: n }, () => ({ severity: 'critical' as const }))
+    const nine = scoreFrom(criticals(9), true)!
+    const twenty = scoreFrom(criticals(20), true)!
+    expect(twenty).toBeGreaterThanOrEqual(0)
+    expect(twenty).toBeLessThan(nine)
+    expect(nine).toBeLessThan(scoreFrom(criticals(1), true)!)
+  })
+
+  // Two formulas in one document means at least one of the numbers is not what
+  // it claims. A section's score and the summary's must come from one place.
+  it('uses the same curve the executive summary scores sections with', () => {
+    const findings = [
+      { severity: 'high' as const }, { severity: 'medium' as const },
+      { severity: 'low' as const },
+    ]
+    expect(scoreFrom(findings, true)).toBe(sectionScore(findings as never))
   })
 
   it('leaves a not-applicable section unscored rather than at 100', () => {

@@ -273,6 +273,11 @@ export class FlowReportStore {
   // ── Artifacts ─────────────────────────────────────────────────────────────
 
   saveArtifact(runId: string, artifact: ReportArtifact): void {
+    // One artifact per format per run. A re-render that appended instead of
+    // replacing would put two download buttons for the same file on the page,
+    // and the reader would have no way to tell which was current.
+    this.db.prepare('DELETE FROM flow_report_artifacts WHERE run_id = ? AND format = ?')
+      .run(runId, artifact.format)
     this.db.prepare(`
       INSERT INTO flow_report_artifacts
         (id, run_id, format, filename, storage_reference, bytes, sha256, created_at)
