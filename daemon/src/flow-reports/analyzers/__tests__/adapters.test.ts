@@ -169,8 +169,7 @@ describe('compliance carries its disclaimer', () => {
 })
 
 describe('scoring', () => {
-  it('scores a clean section at the top and a damaged one lower', () => {
-    expect(scoreFrom([], true)).toBe(100)
+  it('scores a lightly-damaged section above a badly-damaged one', () => {
     expect(scoreFrom([{ severity: 'critical' }], true)).toBeLessThan(70)
     expect(scoreFrom([{ severity: 'low' }], true))
       .toBeGreaterThan(scoreFrom([{ severity: 'high' }], true)!)
@@ -179,6 +178,14 @@ describe('scoring', () => {
   // An analyser that could not look is not a project that is perfect.
   it('returns null when the section was never actually checked', () => {
     expect(scoreFrom([], false)).toBeNull()
+  })
+
+  // The version of this that returned 100 for zero findings gave role journeys
+  // a perfect score on a repository with three obvious roles, purely because
+  // that analyser reports gaps and found none it recognised. "Insufficient
+  // evidence" is the honest answer and the report has a place to print it.
+  it('returns null for zero findings rather than reading as a perfect score', () => {
+    expect(scoreFrom([], true)).toBeNull()
   })
 
   it('never goes below zero, however much is wrong', () => {

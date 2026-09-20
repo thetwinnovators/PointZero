@@ -28,6 +28,9 @@ import { analyseMarketplace } from '../../integrations/poschi/marketplace/analys
 import { analyseJourneys } from '../../integrations/poschi/journeys/analyse.js'
 import { analyseCompliance } from '../../integrations/poschi/compliance/analyse.js'
 import { analyseSecurity } from '../../integrations/poschi/security/analyse.js'
+import { analyseLocal } from '../../integrations/poschi/product/fromLocal.js'
+import { analyseErrorHandling } from './errorLog.js'
+import { analyseCompetitiveGaps } from './competitive.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
 import type { ReportCategory, ReportSectionResult, Severity } from '../types.js'
 import {
@@ -43,15 +46,24 @@ const PENALTY: Record<Severity, number> = {
 /**
  * A score, or null when there is nothing to score.
  *
- * `null` where the analyser produced no findings at all: that is as likely to
- * mean it could not see what it needed as it is to mean the project is
- * flawless, and rendering it as 100 turns an absence of evidence into praise.
- * A section that genuinely checked things and found them fine says so through
- * its summary and scores at the top of the range.
+ * Zero findings scores `null`, not 100. That is as likely to mean the analyser
+ * could not see what it needed as it is to mean the project is flawless, and
+ * rendering it as a perfect score turns an absence of evidence into praise.
+ *
+ * This was written the other way round first, and a run against a real
+ * repository showed the cost immediately: role journeys came back with no
+ * findings and scored 100 on a product that plainly has three roles. A reader
+ * would take "100 out of 100" as a verdict on role coverage when the honest
+ * statement was "this produced no findings, which could mean either".
+ *
+ * `Insufficient evidence` is a real answer and the brief asks for it. A section
+ * that genuinely assessed something and found it fine scores at the top of the
+ * range through its findings — one `info` finding is enough to say "looked, and
+ * here is what I saw".
  */
 export function scoreFrom(findings: Array<{ severity: Severity }>, checked: boolean): number | null {
   if (!checked) return null
-  if (findings.length === 0) return 100
+  if (findings.length === 0) return null
   const damage = findings.reduce((n, f) => n + PENALTY[f.severity], 0)
   return Math.max(0, Math.min(100, Math.round(100 - damage)))
 }
@@ -205,3 +217,157 @@ export const securityQaAnalyzer = (): SectionAnalyzer => ({
     }
   },
 })
+
+// ── The three that are not straight wrappers ─────────────────────────────────
+
+/**
+ * Error handling, from `errorLog.ts`.
+ *
+ * New rather than adapted: Poschi's error section is a live feed from a
+ * deployed product's API, which says nothing about an arbitrary repository.
+ */
+export const errorLogAnalyzer = (): SectionAnalyzer =>
+  commonAdapter('error_log', (ctx) =>
+    analyseErrorHandling(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
+
+/**
+ * Competitive gaps, from `competitive.ts`.
+ *
+ * Carries its own limitations onto the section, because the constraint that it
+ * has not looked at any competitor has to reach the reader who arrives at this
+ * section directly.
+ */
+export const competitiveGapsAnalyzer = (): SectionAnalyzer => ({
+  category: 'competitive_gaps',
+  async run(ctx): Promise<ReportSectionResult> {
+    const raw = analyseCompetitiveGaps(ctx.files, {
+      networkResearch: ctx.settings.networkResearch,
+    })
+    if (!raw.category) {
+      return {
+        category: 'competitive_gaps',
+        status: 'not_applicable',
+        score: null,
+        summary: 'The kind of product could not be identified.',
+        findings: [],
+        limitations: raw.limitations,
+        reason: 'The files that were read did not identify what kind of product this is, so no '
+          + 'category expectations were applied. Guessing would produce findings about a '
+          + 'product that does not exist.',
+      }
+    }
+    const findings = collate(
+      raw.findings.map((f) => normalizeCommonFinding(f as unknown as PoschiCommonFinding, 'competitive_gaps')))
+    return {
+      category: 'competitive_gaps',
+      status: 'completed',
+      // Unscored on purpose. These are hypotheses about what a product of this
+      // kind usually has, and a number would give them an authority the
+      // evidence does not support.
+      score: null,
+      summary: `Compared against capabilities common to a ${raw.category}. `
+        + summarise('competitive_gaps', findings),
+      findings,
+      limitations: raw.limitations,
+    }
+  },
+})
+
+/**
+ * Product intel, from the existing structural analyser.
+ *
+ * `analyseLocal` is given the DISPLAY NAME where it expects a root. With a
+ * pre-built source it only echoes that value into its result, so passing the
+ * display name keeps a local path out of everything downstream.
+ */
+export const productIntelAnalyzer = (): SectionAnalyzer => ({
+  category: 'product_intel',
+  async run(ctx): Promise<ReportSectionResult> {
+    const local = analyseLocal(ctx.repositoryDisplayName, {
+      source: {
+        root: ctx.repositoryDisplayName,
+        files: ctx.files,
+        total: ctx.files.length + ctx.scan.skipped.length,
+        newest: null,
+      },
+    })
+
+    const screens = local.map?.sitemap?.length ?? 0
+    const findings: PoschiCommonFinding[] = []
+
+    const readme = ctx.files.find((f) => /(^|\/)readme\.md$/i.test(f.path))
+    if (!readme) {
+      findings.push({
+        id: 'PRD-001', area: 'positioning',
+        title: 'No README explains what this product is',
+        severity: 'medium', confidence: 'verified',
+        detail: 'No README was found, so nothing in the repository states what the product does '
+          + 'or who it is for. Everyone arriving at it has to infer that from the routes.',
+        files: [], because: 'Read directly from the file list.',
+        next: 'Add a README opening with one sentence on what this is and who it is for.',
+        isAbsence: true, prompt: null,
+      })
+    } else if (readme.text.trim().length < 200) {
+      findings.push({
+        id: 'PRD-002', area: 'positioning',
+        title: 'The README is too short to explain the product',
+        severity: 'low', confidence: 'verified',
+        detail: `The README is ${readme.text.trim().length} characters. That is usually a title `
+          + 'and an install command rather than an explanation of what the product does.',
+        files: [readme.path], because: 'Measured from the file.',
+        next: 'Say what problem it solves and who for, before how to run it.',
+        isAbsence: false, prompt: null,
+      })
+    }
+
+    if (screens === 0) {
+      findings.push({
+        id: 'PRD-003', area: 'structure',
+        title: 'No routes or screens were identified',
+        severity: 'low', confidence: 'indicated',
+        detail: 'No router configuration was recognised, so the product\'s surface could not be '
+          + 'mapped. It may use a routing approach this analysis does not parse.',
+        files: [], because: 'An absence, and route parsing covers only the common dialects.',
+        next: 'Confirm how routes are defined here.',
+        isAbsence: true, prompt: null,
+      })
+    }
+
+    const normalized = collate(findings.map((f) => normalizeCommonFinding(f, 'product_intel')))
+    return {
+      category: 'product_intel',
+      status: 'completed',
+      score: scoreFrom(normalized, true),
+      summary: screens > 0
+        ? `${screens} screen${screens === 1 ? '' : 's'} were mapped from the router. `
+          + summarise('product_intel', normalized)
+        : summarise('product_intel', normalized),
+      findings: normalized,
+      limitations: [
+        'Product intent is inferred from structure and documentation. Anything about users, '
+        + 'demand or value is a question for discovery, not something a repository can answer.',
+      ],
+    }
+  },
+})
+
+/**
+ * All ten sections, in report order.
+ *
+ * The registry is the single place that says what a full run covers, so a
+ * section cannot be added to the model and forgotten here.
+ */
+export function allAnalyzers(): SectionAnalyzer[] {
+  return [
+    errorLogAnalyzer(),
+    productIntelAnalyzer(),
+    engineeringQualityAnalyzer(),
+    monetizationAnalyzer(),
+    seoAnalyzer(),
+    marketplaceHealthAnalyzer(),
+    roleJourneysAnalyzer(),
+    competitiveGapsAnalyzer(),
+    complianceAnalyzer(),
+    securityQaAnalyzer(),
+  ]
+}
