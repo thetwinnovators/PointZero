@@ -11,7 +11,13 @@ env.json
 **/.wrangler/
 coverage
 .vite
-.claude/
+# Local agent state — worktrees, settings, session data — stays out. Skills are
+# the exception: they are source, they are reviewed, and a skill nobody can
+# check out is a skill that only works on one machine.
+# `.claude/*` rather than `.claude/`, because git cannot re-include a file whose
+# parent directory is excluded.
+.claude/*
+!.claude/skills/
 docs/*.pdf
 docs/*.docx
 .worktrees/
