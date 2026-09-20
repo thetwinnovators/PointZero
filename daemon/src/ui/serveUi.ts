@@ -5,10 +5,48 @@
 // ── The fallback has to be selective ─────────────────────────────────────────
 //
 // A single-page app needs unknown paths to return index.html, or a refresh on
-// /poschi/reports 404s. But applying that to /api/* turns every missing
-// endpoint into a 200 with an HTML body, which a fetch() parses as JSON and
-// fails on somewhere far away from the cause. So the fallback explicitly
-// excludes the API surface, and an unknown /api path stays a 404.
+// /poschi/reports 404s. But applying that to every unmatched path turns a
+// missing or mistyped API call into a 200 with an HTML body, which a fetch()
+// parses as JSON and fails somewhere far from the cause — the response looks
+// like an ordinary success, so the caller finding out is the only signal
+// this failure mode ever gives.
+//
+// ── Why this is decided by Accept, not by the path ────────────────────────────
+//
+// Two earlier versions of this file tried to answer "is this path ours?"
+// from the URL alone: first a hand-written list of namespaces to exclude
+// from the fallback (/api, /os, /health, /mcp), then a set of namespaces
+// derived from the daemon's own registered routes. Both failed against this
+// app's real URL design, in the same direction: the daemon and its own SPA
+// deliberately share top-level words. /venture-flow, /poschi, /system,
+// /globe, /flowtask and /flow-trade each name both a daemon namespace and a
+// client-side page, and the API only ever implements PART of what lives
+// under that word — e.g. /venture-flow/items/:id, never bare
+// /venture-flow/:id, which is the SPA's own item page (src/App.jsx). No
+// amount of path-shape matching can tell "the daemon doesn't have this
+// sub-path" apart from "this sub-path was never the daemon's to have" — both
+// look identical from the URL alone. The derived version got this wrong in
+// exactly the way the hand-written list did, just for different paths: a
+// hard refresh on /poschi/reports or /venture-flow/<id> returned a JSON 404
+// instead of the app, which is a worse regression than the one this file was
+// being rewritten to fix.
+//
+// The one signal that actually answers the real question — does the CALLER
+// want a page, or data? — is the Accept header, and every real caller here
+// already sets it correctly without being asked to. A browser navigating to
+// any URL (typed, clicked, refreshed) sends "Accept: text/html, ..." because
+// that is what browsers do for top-level navigations, unconditionally. A
+// fetch() call sends "Accept: */*" unless the caller overrides it, and
+// nothing in this codebase's daemon clients does (checked: osApi.js,
+// systemApi.js, flow-trade/api.js, and siblings all omit Accept and rely on
+// the fetch() default). So: an unmatched request that wants HTML gets the
+// app, on the working assumption that only the SPA's own client router can
+// say whether that page exists. An unmatched request that does not — no
+// Accept header, "*/*", "application/json", anything without "text/html" in
+// it — gets a 404, because the one thing it is certainly not asking for is
+// HTML. This needs no list and nothing to keep in sync: it isn't a property
+// of what the daemon happens to have registered today, it's a property of
+// what browsers and fetch() have always done.
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,9 +57,6 @@ export interface UiOptions {
   /** Absolute path to the Vite build output. */
   dist: string
 }
-
-/** Paths the SPA fallback must never claim. */
-const NOT_THE_APP = /^\/(api|os|health|mcp)(\/|$)/
 
 export async function registerUi(app: FastifyInstance, o: UiOptions): Promise<void> {
   const built = existsSync(join(o.dist, 'index.html'))
@@ -46,10 +81,13 @@ export async function registerUi(app: FastifyInstance, o: UiOptions): Promise<vo
   await app.register(fastifyStatic, { root: o.dist, wildcard: false })
 
   app.setNotFoundHandler(async (req, reply) => {
-    if (NOT_THE_APP.test(req.url.split('?')[0] ?? '')) {
-      reply.code(404)
-      return { error: 'not found' }
+    // See the file header for why Accept, not the path, is the signal: a
+    // browser navigation always prefers text/html; this codebase's own
+    // fetch() calls never do.
+    if ((req.headers.accept ?? '').includes('text/html')) {
+      return reply.sendFile('index.html')
     }
-    return reply.sendFile('index.html')
+    reply.code(404)
+    return { error: 'not found' }
   })
 }
