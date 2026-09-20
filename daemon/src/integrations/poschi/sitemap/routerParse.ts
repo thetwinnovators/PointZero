@@ -42,6 +42,19 @@ export interface ParsedRoute {
   /** Components wrapping it: parent route elements (layouts) and any enclosing
    *  non-Route element. The role is inferred from these. */
   guards: string[]
+  /**
+   * Roles a guard NAMED, from its props, nearest ancestor last.
+   *
+   * The component name is a convention; this is a declaration. A tree like
+   *
+   *   <Route path="/provider" element={<ProtectedRoute allowedRoles={['provider']}>…}>
+   *
+   * says who may enter in the prop, and reading only the name of the guard
+   * throws that away — every area of the product wrapped in one `ProtectedRoute`
+   * collapses to a single "signed in" role no matter what each one allows.
+   * Measured against a real router: five separately-gated areas came back as one.
+   */
+  roleHints: string[]
   /** An `index` route, which serves its parent's path. */
   index: boolean
 }
@@ -153,6 +166,29 @@ function hasIndex(attrs: string): boolean {
 }
 
 /**
+ * Role-naming props, and deliberately not `role` on its own.
+ *
+ * `role="button"` is an ARIA attribute and appears on ordinary markup. Because
+ * an `element={…}` value holds a whole nested JSX expression, its attribute text
+ * can contain that markup, and accepting a bare `role` turned a div inside a
+ * guard into a role called "button".
+ */
+const ROLE_PROPS = /\b(?:allowedRoles|allowRoles|requiredRoles|requiredRole|requireRole|roles)\s*=\s*(\{[^}]*\}|"[^"]*"|'[^']*')/g
+
+/** Quoted identifiers inside a role prop's value. An expression that names no
+ *  literal — `allowedRoles={ROLES.staff}` — yields nothing, which is correct:
+ *  this cannot resolve it and must not guess. */
+function roleHintsFrom(attrs: string): string[] {
+  const out: string[] = []
+  for (const prop of attrs.matchAll(ROLE_PROPS)) {
+    for (const lit of prop[1]!.matchAll(/['"`]([A-Za-z_][\w-]{0,39})['"`]/g)) {
+      out.push(lit[1]!)
+    }
+  }
+  return out
+}
+
+/**
  * Join a child path onto its parents.
  *
  * A leading slash means absolute, as React Router treats it. Everything else is
@@ -187,6 +223,10 @@ export function parseRouterSource(src: string): ParseResult {
      *  with `inherited`. */
     inherited: string[]
     guards: string[]
+    /** Roles named by this route's own guard props and every ancestor's.
+     *  Unlike `guards`, a route's OWN hint applies to itself: `allowedRoles` on
+     *  the element that renders a screen is a statement about that screen. */
+    roleHints: string[]
     element: string | null
     index: boolean
     hasPath: boolean
@@ -211,7 +251,13 @@ export function parseRouterSource(src: string): ParseResult {
   const close = (f: Frame) => {
     if (f.tag !== 'Route' || f.hasRouteChild) return
     if (f.element && (f.hasPath || f.index)) {
-      routes.push({ route: f.path, element: f.element, guards: f.inherited, index: f.index })
+      routes.push({
+        route: f.path,
+        element: f.element,
+        guards: f.inherited,
+        roleHints: f.roleHints,
+        index: f.index,
+      })
     }
   }
 
@@ -231,6 +277,8 @@ export function parseRouterSource(src: string): ParseResult {
 
     const parentPath = top()?.path ?? ''
     const parentGuards = top()?.guards ?? []
+    const parentHints = top()?.roleHints ?? []
+    const ownHints = roleHintsFrom(tag.attrs)
 
     if (tag.name !== 'Route') {
       // A non-Route wrapper can be the guard: <RequireAuth><Route …/></RequireAuth>.
@@ -242,6 +290,7 @@ export function parseRouterSource(src: string): ParseResult {
           path: parentPath,
           inherited: parentGuards,
           guards: CONTAINERS.test(tag.name) ? parentGuards : [...parentGuards, tag.name],
+          roleHints: [...parentHints, ...ownHints],
           element: null,
           index: false,
           hasPath: false,
@@ -270,6 +319,7 @@ export function parseRouterSource(src: string): ParseResult {
       // them. That is how `<Route element={<AdminLayout/>}>` marks everything
       // inside it as internal.
       guards: element ? [...parentGuards, element] : [...parentGuards],
+      roleHints: [...parentHints, ...ownHints],
       element,
       index,
       hasPath: path !== null,

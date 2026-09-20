@@ -151,7 +151,7 @@ describe('who can reach it', () => {
   })
 
   it('treats a cron route as a scheduled job', () => {
-    expect(roleFor({ route: 'cron:trial-billing', element: null, guards: [], index: false }).role)
+    expect(roleFor({ route: 'cron:trial-billing', element: null, guards: [], roleHints: [], index: false }).role)
       .toBe('system')
   })
 })
@@ -223,5 +223,77 @@ describe('the sitemap', () => {
   it('falls back to the route when there is no component', () => {
     expect(screenName(null, '/search')).toBe('/search')
     expect(sectionFor('/:id')).toBeNull()
+  })
+})
+
+// ── Who a route is for ───────────────────────────────────────────────────────
+//
+// Both cases here were measured against a real router that gates five separate
+// areas. It derived two roles, and attributed the public marketing pages to one
+// of them.
+describe('the role a route is gated for', () => {
+  const roleOf = (src: string, route: string) => {
+    const d = deriveSitemap(parseRouterSource(src).routes)
+    return d.roles[route]
+  }
+
+  // Every React application wraps its tree in context providers, and every one
+  // of them matched `/provider/i`. A `SurveyProvider` at the top of the tree
+  // made the landing page provider-only.
+  it('does not read a React context provider as the provider role', () => {
+    const got = roleOf(`
+      <QueryClientProvider client={qc}>
+        <SurveyProvider>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+          </Routes>
+        </SurveyProvider>
+      </QueryClientProvider>
+    `, '/')
+    expect(got!.role).not.toBe('provider')
+  })
+
+  // The role is in the prop. Reading only the guard's NAME collapsed five
+  // separately-gated areas into one, because they share one guard component.
+  it('reads the role a guard names rather than the guard\'s own name', () => {
+    const src = `
+      <Route path="/provider" element={<ProtectedRoute allowedRoles={['provider']}><Shell /></ProtectedRoute>}>
+        <Route path="/provider/calendar" element={<Calendar />} />
+      </Route>
+      <Route path="/client" element={<ProtectedRoute allowedRoles={['client']}><Shell /></ProtectedRoute>}>
+        <Route path="/client/orders" element={<Orders />} />
+      </Route>
+    `
+    expect(roleOf(src, '/provider/calendar')!.role).toBe('provider')
+    expect(roleOf(src, '/client/orders')!.role).toBe('client')
+    expect(roleOf(src, '/client/orders')!.basis).toBe('prop')
+  })
+
+  it('lets a nested gate narrow the one above it', () => {
+    const got = roleOf(`
+      <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><Shell /></ProtectedRoute>}>
+        <Route element={<ProtectedRoute allowedRoles={['super_admin']}><Outlet /></ProtectedRoute>}>
+          <Route path="/admin/settings" element={<Settings />} />
+        </Route>
+      </Route>
+    `, '/admin/settings')
+    expect(got!.role).toBe('super_admin')
+  })
+
+  it('states every role a guard allows, while ranking by the first', () => {
+    const got = roleOf(`
+      <Route path="/inbox" element={<ProtectedRoute allowedRoles={['buyer','seller']}><Inbox /></ProtectedRoute>} />
+    `, '/inbox')
+    expect(got!.because).toContain('buyer')
+    expect(got!.because).toContain('seller')
+  })
+
+  // `role="button"` is ARIA and appears on ordinary markup, which an
+  // `element={…}` value can contain in full.
+  it('does not invent a role from an aria attribute', () => {
+    const got = roleOf(`
+      <Route path="/help" element={<div role="button"><Help /></div>} />
+    `, '/help')
+    expect(got!.role).not.toBe('button')
   })
 })

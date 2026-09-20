@@ -28,12 +28,21 @@ import type { ParsedRoute } from './routerParse.js'
 
 /** How a role was arrived at, weakest last. Printed, not implied. */
 export type RoleBasis =
+  /** A guard named the role in a prop: `allowedRoles={['provider']}`. The
+   *  strongest signal there is — a declaration rather than a convention. */
+  | 'prop'
   /** A guard or layout component wrapping the route said so. */
   | 'guard'
   /** The path prefix said so, which is what was available before. */
   | 'path'
   /** Nothing said so. Not a role, and must not be ranked as though it were. */
   | 'none'
+
+/** A role the guard itself declared, as opposed to one read off a name. Both
+ *  are strong enough to overwrite an `unknown` on an inbound event. */
+export function isDeclared(basis: RoleBasis): boolean {
+  return basis === 'prop' || basis === 'guard'
+}
 
 export interface DerivedRole {
   role: string
@@ -58,6 +67,30 @@ const GUARD_ROLES: Array<[RegExp, string]> = [
   [/public|guest|anonymous|marketing/i, 'anonymous'],
 ]
 
+/**
+ * Names that wrap a route without gating it, and must never be read as a role.
+ *
+ * ── The `Provider` collision ─────────────────────────────────────────────────
+ *
+ * `XxxProvider` is React's context convention, and a React application wraps its
+ * whole tree in several: QueryClientProvider, ThemeProvider, AuthProvider. Every
+ * one of them matches `/provider/i`, so before this existed the outermost
+ * context turned the entire product — public marketing pages included — into
+ * "provider only". Measured against a real router: the landing page and the
+ * public category pages were all attributed to the provider role, because a
+ * `SurveyProvider` sat above them.
+ *
+ * The suffix is what distinguishes the two. A guard for providers is named
+ * `ProviderLayout`, `ProviderRoute`, `RequireProvider`; a context ENDS in
+ * Provider. So the suffix is excluded and the prefix still matches.
+ *
+ * Lowercase names are DOM elements — `html`, `div` — which reach this list when
+ * a router file contains ordinary markup. They gate nothing.
+ */
+function gatesNothing(name: string): boolean {
+  return /Provider$/.test(name) || /^[a-z]/.test(name)
+}
+
 /** Path prefixes, the weaker signal, kept as the fallback it always was. */
 const PATH_ROLES: Array<[RegExp, string]> = [
   [/^\/super.?admin(\/|$)/i, 'super_admin'],
@@ -81,7 +114,29 @@ export function roleFor(route: ParsedRoute): DerivedRole {
     return { role: 'system', basis: 'path', because: 'a cron: route is a scheduled job' }
   }
 
+  // A declared role beats an inferred one. The nearest guard wins, so an area
+  // nested inside a broader one is described by its own gate.
+  const hints = route.roleHints ?? []
+  if (hints.length > 0) {
+    const nearest = hints[hints.length - 1]!
+    // The product's own word is kept rather than mapped onto a house vocabulary:
+    // a router that says `allowedRoles={['stylist']}` has named the role, and
+    // rewriting it to "provider" would describe the product in words it does not
+    // use. Where a guard allows several, the first is the role and the rest are
+    // stated, because the map holds one role per route and dropping the others
+    // silently would hide exactly the case worth noticing.
+    const also = hints.filter((h) => h !== nearest)
+    return {
+      role: nearest,
+      basis: 'prop',
+      because: also.length > 0
+        ? `a guard allows ${[...new Set(hints)].join(', ')}`
+        : `a guard allows ${nearest}`,
+    }
+  }
+
   for (const guard of [...route.guards].reverse()) {
+    if (gatesNothing(guard)) continue
     for (const [pattern, role] of GUARD_ROLES) {
       if (pattern.test(guard)) {
         return { role, basis: 'guard', because: `wrapped in ${guard}` }
@@ -154,9 +209,9 @@ export function deriveSitemap(routes: ParsedRoute[]): DerivedMap {
   const roles: Record<string, DerivedRole> = {}
   let unresolved = 0
 
-  const guardsFound = routes.some((r) => r.guards.some(
-    (g) => GUARD_ROLES.some(([p]) => p.test(g)),
-  ))
+  const guardsFound = routes.some((r) =>
+    (r.roleHints ?? []).length > 0
+    || r.guards.some((g) => !gatesNothing(g) && GUARD_ROLES.some(([p]) => p.test(g))))
 
   for (const r of routes) {
     if (!r.route || r.route === '/' && !r.element) continue

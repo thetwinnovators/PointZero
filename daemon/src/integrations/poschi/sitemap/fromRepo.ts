@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import type { GithubCredential } from '../../github/client.js'
 import { listTree, fetchFile, routerCandidates } from '../../github/repoSource.js'
 import { parseRouterSource, type ParsedRoute } from './routerParse.js'
-import { deriveSitemap, type DerivedMap, type DerivedRole } from './deriveSitemap.js'
+import { deriveSitemap, isDeclared, type DerivedMap, type DerivedRole } from './deriveSitemap.js'
 import type { PoschiSiteRouteInput } from '../ingest/errorSchema.js'
 
 const FILE = 'poschi-sitemap.json'
@@ -177,7 +177,7 @@ export function applyDerived<T extends {
   for (const e of report.events) {
     if (e.role && e.role !== 'unknown') continue
     const derived = stored.roles[e.route]
-    if (!derived || derived.basis !== 'guard') continue
+    if (!derived || !isDeclared(derived.basis)) continue
     e.role = derived.role
     rolesFilled += 1
   }

@@ -213,7 +213,12 @@ function walk(
     }
 
     if (element && (path !== null || index)) {
-      out.push({ route: full, element, guards: [...parentGuards], index })
+      // Empty rather than absent, and it means "this dialect does not read role
+      // props yet" rather than "this route names no roles". A config route can
+      // carry `allowedRoles: ['admin']` the same way a JSX guard can; until that
+      // is read here, these routes fall through to the guard-name inference,
+      // which is where they already were.
+      out.push({ route: full, element, guards: [...parentGuards], roleHints: [], index })
     } else if (!element && path === null && !index) {
       counts.unreadable += 1
     }
