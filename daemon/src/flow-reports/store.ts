@@ -20,6 +20,7 @@
 import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { initFlowReportDb } from './db.js'
+import type { Comprehension } from './comprehend/understand.js'
 import {
   ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS,
   type AnalysisSettings, type AnalysisError, type AnalysisWarning,
@@ -45,6 +46,7 @@ export interface RunPatch {
   completedAt?: string | null
   durationMs?: number | null
   summary?: ReportSummary | null
+  comprehension?: Comprehension | null
   warnings?: AnalysisWarning[]
   errors?: AnalysisError[]
 }
@@ -209,6 +211,7 @@ export class FlowReportStore {
       durationMs: numberOrNull(row.duration_ms),
       analysisVersion: row.analysis_version,
       summary: parse<ReportSummary | null>(row.summary_json, null),
+      comprehension: parse<Comprehension | null>(row.comprehension_json, null),
       sections,
       warnings: parse<AnalysisWarning[]>(row.warnings_json, []),
       errors: parse<AnalysisError[]>(row.errors_json, []),
@@ -237,6 +240,10 @@ export class FlowReportStore {
     if (patch.completedAt !== undefined) put('completed_at', ms(patch.completedAt))
     if (patch.durationMs !== undefined) put('duration_ms', patch.durationMs)
     if (patch.summary !== undefined) put('summary_json', patch.summary ? JSON.stringify(patch.summary) : null)
+    if (patch.comprehension !== undefined) {
+      put('comprehension_json',
+        patch.comprehension ? JSON.stringify(patch.comprehension) : null)
+    }
     if (patch.warnings !== undefined) put('warnings_json', JSON.stringify(patch.warnings))
     if (patch.errors !== undefined) put('errors_json', JSON.stringify(patch.errors))
     if (sets.length === 0) return

@@ -24,6 +24,36 @@ import { buildRepoMap } from '../repoMap.js'
 import type { PdfMeta } from '../pdf.js'
 import { DEFAULT_SETTINGS, CATEGORY_LABEL, REPORT_CATEGORIES, type FlowReportRun } from '../../types.js'
 
+/**
+ * The product description, stubbed.
+ *
+ * The real one talks to a local Ollama: ten to twenty seconds per run, and not
+ * running on every machine. A suite that called it would be slow, would fail on
+ * a laptop with the container stopped, and would be testing the model rather
+ * than the pipeline.
+ *
+ * Returns a description rather than an absence: an absent model is a
+ * legitimate degraded run that raises a warning, and every test that just
+ * wants a clean run would have been asserting the degraded path instead.
+ */
+const noComprehension = async () => ({
+  producedBy: 'stub',
+  filesRead: ['package.json'],
+  reason: null,
+  model: {
+    whatItIs: 'A small example web application.',
+    domain: 'example',
+    isTwoSidedMarketplace: false,
+    actors: [{ name: 'User', goal: 'Use the app' }],
+    coreFlows: [{ name: 'Open the app', steps: ['Load the page'] }],
+    entities: ['Thing'],
+    externalServices: [],
+    architecture: 'A single-page React application.',
+    unknowns: [],
+  },
+})
+
+
 let dir: string
 let repo: string
 let store: FlowReportStore
@@ -48,7 +78,7 @@ beforeAll(async () => {
   write('src/pages/Home.tsx', 'export default function Home() { try { go() } catch (e) {} return <div /> }')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  const manager = new AnalysisJobManager(store)
+  const manager = new AnalysisJobManager(store, { comprehend: noComprehension })
   const project = store.createProject({
     name: 'Demo App', repositoryDisplayName: 'demo-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,
@@ -262,10 +292,13 @@ describe('the pdf', () => {
     expect(html).toMatch(/\.body \{[^}]*column-count: 2/)
     expect(html).toMatch(/\.body table, \.body pre[^{]*\{ column-span: all; \}/)
 
-    // A finding heading takes its severity from the line beneath it, so the
-    // colour and the word can never say different things.
+    // Severity is a pill on the line beneath the heading, not the colour of
+    // the heading's words: colour carries a scale badly at 10pt and not at all
+    // in a photocopy, and the word is inside the pill so the severity survives
+    // losing the colour entirely.
     if (run.sections.some((s) => s.findings.length > 0)) {
-      expect(html).toMatch(/<h4 class="sev-(critical|high|medium|low|info)">/)
+      expect(html).toMatch(/<span class="sev-pill sev-(critical|high|medium|low|info)">/)
+      expect(html, 'the heading itself stays in ink').not.toMatch(/<h4 class="sev-/)
     }
   })
 
@@ -341,7 +374,10 @@ describe('the pdf', () => {
     // stylesheet having lost its colour entirely. Severity rules in the
     // stylesheet carry the on-light values; the on-dark ones are inline on the
     // cover, which is why the teal asserted here is the printed one.
-    expect(style.toLowerCase()).toContain('#d946ef') // magenta, the brand accent
+    // Magenta survives only as a graphic now — the severity pills and the
+    // marks — so the accent itself no longer appears in the stylesheet at all.
+    // What is left of it is the severity ramp, which is what this asserts.
+    expect(style.toLowerCase()).toContain('#a21caf') // magenta, medium severity
     expect(style.toLowerCase()).toContain('#0d9488') // teal, low severity on paper
     expect(style.toLowerCase()).toContain('#05070f') // the canvas, on the cover
   })

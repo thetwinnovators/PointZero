@@ -1,3 +1,4 @@
+import type { Comprehension } from './comprehend/understand.js'
 // daemon/src/flow-reports/types.ts
 //
 // The normalized shape every Flow Reports section is reduced to.
@@ -207,6 +208,10 @@ export interface FlowReportRun {
   durationMs: number | null
   analysisVersion: string
   summary: ReportSummary | null
+  /** What the product IS, read from the repository before anything was
+   *  measured. Null when no local model was reachable — the measurements are
+   *  unaffected and the report says which part is missing. */
+  comprehension: Comprehension | null
   sections: ReportSectionResult[]
   warnings: AnalysisWarning[]
   errors: AnalysisError[]

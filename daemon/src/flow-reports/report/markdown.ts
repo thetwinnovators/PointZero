@@ -261,6 +261,97 @@ function sectionBlock(s: ReportSectionResult): string {
   return out.join('\n')
 }
 
+/**
+ * The product, described rather than scored.
+ *
+ * ── Labelled as read, not measured ───────────────────────────────────────────
+ *
+ * Everything else in this report comes from a deterministic analyser with a
+ * file and a line behind it. This section comes from a model reading a slice of
+ * the repository, which is a different kind of claim, and a reader has to be
+ * able to tell them apart. So it says which model, which files, and what the
+ * model could not work out — and it produces no findings and no score.
+ *
+ * When there is no description the heading stays and explains why. A report
+ * that silently omits the part it could not do looks like a report that did not
+ * try.
+ */
+/** The heading the PDF looks for to place this page first. Exported so the
+ *  two files cannot disagree about its wording. */
+export const PRODUCT_HEADING = 'What this product is'
+
+function productSection(c: FlowReportRun['comprehension']): string {
+  const out: string[] = []
+  out.push(`## ${PRODUCT_HEADING}`)
+  out.push('')
+
+  if (!c || !c.model) {
+    out.push('> This section is read from the repository by a local model rather than measured. '
+      + `It is missing from this report. ${c?.reason ?? 'The step did not run.'}`)
+    out.push('')
+    out.push('Everything below is unaffected: the measurements come from analysers that do not '
+      + 'use a model.')
+    out.push('')
+    return out.join('\n')
+  }
+
+  const m = c.model
+  out.push(`**${m.whatItIs}**`)
+  out.push('')
+  out.push(`> Read from ${c.filesRead.length} file(s) by \`${c.producedBy}\` running on this `
+    + 'machine. This is a description, not a measurement — it produced no findings and no score, '
+    + 'and nothing in it was verified. Every finding in this report comes from an analyser with a '
+    + 'file behind it.')
+  out.push('')
+
+  out.push('| | |')
+  out.push('| --- | --- |')
+  out.push(`| **Domain** | ${m.domain} |`)
+  if (m.architecture) out.push(`| **Built as** | ${m.architecture} |`)
+  if (m.entities.length > 0) out.push(`| **What it stores** | ${m.entities.join(', ')} |`)
+  if (m.externalServices.length > 0) {
+    out.push(`| **Depends on** | ${m.externalServices.join(', ')} |`)
+  }
+  out.push(`| **Two-sided marketplace** | ${m.isTwoSidedMarketplace ? 'Yes' : 'No'} |`)
+  out.push('')
+
+  if (m.actors.length > 0) {
+    out.push('### Who uses it')
+    out.push('')
+    out.push(bullets(m.actors.map((a) => `**${a.name}** — ${a.goal}`)))
+    out.push('')
+  }
+
+  // ── The end-to-end flow ──
+  //
+  // Named steps in order, which is the thing a developer opening an unfamiliar
+  // repository most wants and the thing a list of findings never gives them.
+  if (m.coreFlows.length > 0) {
+    out.push('### End to end')
+    out.push('')
+    for (const f of m.coreFlows) {
+      out.push(`**${f.name}**`)
+      out.push('')
+      out.push(f.steps.length > 0
+        ? f.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')
+        : '*No steps were identified for this flow.*')
+      out.push('')
+    }
+  }
+
+  if (m.unknowns.length > 0) {
+    out.push('### What the model could not work out')
+    out.push('')
+    out.push(bullets(m.unknowns))
+    out.push('')
+  }
+
+  out.push('*Files read for this description: '
+    + `${c.filesRead.map((p) => `\`${p}\``).join(', ')}.*`)
+  out.push('')
+  return out.join('\n')
+}
+
 export interface MarkdownMeta {
   projectName: string
   repositoryDisplayName: string
@@ -286,6 +377,17 @@ export function renderReportMarkdown(run: FlowReportRun, meta: MarkdownMeta): st
   out.push('> This report is produced by reading files. Nothing in the repository was executed, '
     + 'no dependency was installed, and no request was made to any host.')
   out.push('')
+  out.push('---')
+  out.push('')
+
+  // ── What this product is ──
+  //
+  // Before any measurement. A reader who does not already know the project
+  // cannot judge a finding about it, and for most of this report's life the
+  // first thing it said was a score — a number about a thing it had never
+  // described. This section is read rather than measured, and says so, so
+  // nobody mistakes a description for evidence.
+  out.push(productSection(run.comprehension))
   out.push('---')
   out.push('')
 

@@ -3,10 +3,54 @@
 - **Generated** 2026-09-20
 - **Analysis mode** Standard
 - **Repository** POSCHI
-- **Run status** Completed
+- **Run status** Completed with warnings
 - **FlowAgent analysis version** 1.0.0
 
 > This report is produced by reading files. Nothing in the repository was executed, no dependency was installed, and no request was made to any host.
+
+---
+
+## What this product is
+
+**A platform for service providers to manage appointments and clients.**
+
+> Read from 10 file(s) by `qwen2.5:7b-instruct` running on this machine. This is a description, not a measurement — it produced no findings and no score, and nothing in it was verified. Every finding in this report comes from an analyser with a file behind it.
+
+| | |
+| --- | --- |
+| **Domain** | Appointment Management |
+| **Built as** | Single-page application with lazy loading and React components. |
+| **What it stores** | Profiles, Projects, Lookbooks, Invitations, Notifications |
+| **Depends on** | Stripe, Square, Supabase, Vite, React Router, Tanstack Query |
+| **Two-sided marketplace** | No |
+
+### Who uses it
+
+- **Client** — Book services from a provider.
+- **Provider** — Manage appointments and receive payments.
+
+### End to end
+
+**Booking an Appointment**
+
+1. Client selects services, packages, or products.
+2. Client reviews the booking details and confirms payment.
+3. Provider receives a notification of the appointment.
+4. Appointment is marked as confirmed in the system.
+
+**Payment Processing**
+
+1. Client pays for the booking using Stripe or Square.
+2. System processes the payment and updates the appointment status.
+3. Provider receives payment confirmation.
+
+### What the model could not work out
+
+- The exact nature of the 'DemoDataProvider' and 'AdminSimDataProvider' contexts
+- How the 'PlanTesterPanelGate' component is used
+- The purpose of the 'RootGate', 'WaitlistGate', and 'MaintenanceGate' components
+
+*Files read for this description: `package.json`, `src/App.tsx`, `src/main.tsx`, `src/components/ProtectedRoute.tsx`, `supabase/migrations/001_core_schema.sql`, `supabase/migrations/002_projects_invoices_time.sql`, `supabase/migrations/003_invitations_notifications.sql`, `src/pages/BookingDepositPage.SquarePanel.tsx`, `src/pages/BookingDepositPage.tsx`, `src/pages/BookingPage.tsx`.*
 
 ---
 
@@ -19,7 +63,7 @@
 5. [Engineering quality](#engineering-quality) — Completed, 56 / 100, 6 findings
 6. [Monetization](#monetization) — Completed, 77 / 100, 3 findings
 7. [SEO & link previews](#seo-link-previews) — Completed, 87 / 100, 4 findings
-8. [Marketplace health](#marketplace-health) — Completed, 34 / 100, 9 findings
+8. [Marketplace health](#marketplace-health) — Completed with warnings, 34 / 100, 9 findings
 9. [Role journeys](#role-journeys) — Completed, insufficient evidence, 0 findings
 10. [Competitive gaps](#competitive-gaps) — Completed, insufficient evidence, 1 finding
 11. [Compliance](#compliance) — Completed, 45 / 100, 9 findings
@@ -79,7 +123,7 @@
 | [Engineering quality](#engineering-quality) | Completed | 56 | 6 |
 | [Monetization](#monetization) | Completed | 77 | 3 |
 | [SEO & link previews](#seo-link-previews) | Completed | 87 | 4 |
-| [Marketplace health](#marketplace-health) | Completed | 34 | 9 |
+| [Marketplace health](#marketplace-health) | Completed with warnings | 34 | 9 |
 | [Role journeys](#role-journeys) | Completed | — | 0 |
 | [Competitive gaps](#competitive-gaps) | Completed | — | 1 |
 | [Compliance](#compliance) | Completed | 45 | 9 |
@@ -98,6 +142,10 @@
 - Security QA: Whether any credential-shaped string is live cannot be determined from source.
 - Security QA: Dependency vulnerability status was not assessed: it requires an advisory database this pass does not consult.
 - Everything here is read from files. Nothing was executed, no request was made to any host, and nothing about the running product was observed.
+
+### Warnings
+
+- **analyzing** — Two readings of this repository disagree. The structural check found 10 marketplace primitives, while the description read from the code calls it "A platform for service providers to manage appointments and clients." and does not consider it a marketplace. This section was produced on the structural reading; if the description is the better one, treat everything below as answering a question this project does not ask.
 
 ---
 
@@ -1028,7 +1076,9 @@ Nothing, unless the product becomes multilingual.
 
 ## Marketplace health
 
-**Status** Completed · **Score** 34 / 100
+**Status** Completed with warnings · **Score** 34 / 100
+
+> Two readings of this repository disagree. The structural check found 10 marketplace primitives, while the description read from the code calls it "A platform for service providers to manage appointments and clients." and does not consider it a marketplace. This section was produced on the structural reading; if the description is the better one, treat everything below as answering a question this project does not ask.
 
 9 findings: 6 high, 2 medium, 1 info.
 
@@ -2318,4 +2368,4 @@ change should be made from this finding alone.
 | Low | High | Security QA | A service-role key is compared with ordinary string equality |
 | Informational | Medium | Security QA | Tables with row-level security enabled and no policy in the migration set |
 
-*Report content hash (sha256, first 16): bc99be83b10508ef*
+*Report content hash (sha256, first 16): ac045a8379343efd*

@@ -19,6 +19,36 @@ import { FlowReportStore } from '../store.js'
 import { AnalysisJobManager, type SectionAnalyzer, type AnalysisContext } from '../jobManager.js'
 import { DEFAULT_SETTINGS, type ReportCategory, type ReportSectionResult } from '../types.js'
 
+/**
+ * The product description, stubbed.
+ *
+ * The real one talks to a local Ollama: ten to twenty seconds per run, and not
+ * running on every machine. A suite that called it would be slow, would fail on
+ * a laptop with the container stopped, and would be testing the model rather
+ * than the pipeline.
+ *
+ * Returns a description rather than an absence: an absent model is a
+ * legitimate degraded run that raises a warning, and every test that just
+ * wants a clean run would have been asserting the degraded path instead.
+ */
+const noComprehension = async () => ({
+  producedBy: 'stub',
+  filesRead: ['package.json'],
+  reason: null,
+  model: {
+    whatItIs: 'A small example web application.',
+    domain: 'example',
+    isTwoSidedMarketplace: false,
+    actors: [{ name: 'User', goal: 'Use the app' }],
+    coreFlows: [{ name: 'Open the app', steps: ['Load the page'] }],
+    entities: ['Thing'],
+    externalServices: [],
+    architecture: 'A single-page React application.',
+    unknowns: [],
+  },
+})
+
+
 let dir: string
 let repo: string
 let store: FlowReportStore
@@ -64,7 +94,7 @@ beforeEach(() => {
   writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
   writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store)
+  manager = new AnalysisJobManager(store, { comprehend: noComprehension })
 })
 
 afterEach(() => {

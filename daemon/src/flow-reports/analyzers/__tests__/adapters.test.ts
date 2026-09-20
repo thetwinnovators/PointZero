@@ -22,6 +22,36 @@ import {
 import { sectionScore } from '../../report/summarize.js'
 import { DEFAULT_SETTINGS, type FlowReportRun } from '../../types.js'
 
+/**
+ * The product description, stubbed.
+ *
+ * The real one talks to a local Ollama: ten to twenty seconds per run, and not
+ * running on every machine. A suite that called it would be slow, would fail on
+ * a laptop with the container stopped, and would be testing the model rather
+ * than the pipeline.
+ *
+ * Returns a description rather than an absence: an absent model is a
+ * legitimate degraded run that raises a warning, and every test that just
+ * wants a clean run would have been asserting the degraded path instead.
+ */
+const noComprehension = async () => ({
+  producedBy: 'stub',
+  filesRead: ['package.json'],
+  reason: null,
+  model: {
+    whatItIs: 'A small example web application.',
+    domain: 'example',
+    isTwoSidedMarketplace: false,
+    actors: [{ name: 'User', goal: 'Use the app' }],
+    coreFlows: [{ name: 'Open the app', steps: ['Load the page'] }],
+    entities: ['Thing'],
+    externalServices: [],
+    architecture: 'A single-page React application.',
+    unknowns: [],
+  },
+})
+
+
 let dir: string
 let repo: string
 let store: FlowReportStore
@@ -66,7 +96,7 @@ beforeAll(async () => {
   write('README.md', '# Sample App\n\nA small example project.\n')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store)
+  manager = new AnalysisJobManager(store, { comprehend: noComprehension })
   const project = store.createProject({
     name: 'Sample', repositoryDisplayName: 'sample-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,

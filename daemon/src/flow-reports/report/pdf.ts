@@ -61,9 +61,10 @@ import {
 } from '../brand.js'
 import {
   overallGauge, severityDistribution, sectionRankingChart,
-  findingsByAreaChart, severityByCategoryChart, scoreColour, scoreWord,
+  findingsByAreaChart, severityByCategoryChart, scoreWord,
 } from './charts.js'
 import { renderFlowDiagram, flowDiagramCaption, type RepoMap } from './repoMap.js'
+import { PRODUCT_HEADING } from './markdown.js'
 import { icon } from './figures.js'
 import type { Metric } from './metrics.js'
 import { CATEGORY_LABEL, type ReportCategory, type Severity } from '../types.js'
@@ -182,7 +183,7 @@ function dividerPage(s: PdfSection, index: number): string {
   <div class="d-grid">
     <div class="d-gauge">
       ${overallGauge(s.score, 52)}
-      <div class="d-word" style="color:${scoreColour(s.score)}">${esc(scoreWord(s.score))}</div>
+      <div class="d-word">${esc(scoreWord(s.score))}</div>
     </div>
     <div class="d-detail">
       <div class="d-row"><span class="k">Status</span><span class="v">${esc(s.status)}</span></div>
@@ -214,6 +215,16 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
   const find = (title: string) => parts.find((p) => p.title === title)
 
   const sectionLabels = new Set(meta.sections.map((s) => CATEGORY_LABEL[s.category]))
+  // ── The description belongs with the numbers ───────────────────────────────
+  //
+  // A reader who does not already know the project cannot judge a score about
+  // it, so "at a glance" has to mean the whole picture: what the product is and
+  // how it works end to end, then how it scored. Split across two pages the
+  // description was something to page past on the way to the number.
+  //
+  // Named explicitly rather than left to the unclaimed bucket, which rendered it
+  // after the appendix — last is the one place a description is no use at all.
+  const product = find(PRODUCT_HEADING)
   const frontMatter = parts.filter((p) =>
     p.title === 'Executive Summary' || p.title === 'Report Coverage and Limitations')
   const appendix = find('Appendix')
@@ -222,7 +233,7 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
   // and not the appendix still gets printed. Silently dropping an unrecognised
   // heading is how a renderer loses a section nobody notices is missing.
   const unclaimed = parts.filter((p) =>
-    p.title !== 'Contents' && p.title !== 'Appendix'
+    p.title !== 'Contents' && p.title !== 'Appendix' && p.title !== PRODUCT_HEADING
     && !sectionLabels.has(p.title)
     && !frontMatter.includes(p))
 
@@ -231,8 +242,7 @@ export function buildReportHtml(markdown: string, meta: PdfMeta): {
     <td class="ic">${icon(s.category, 4.2, TEAL_ON_LIGHT)}</td>
     <td class="t">${esc(CATEGORY_LABEL[s.category])}</td>
     <td class="st">${esc(s.status)}</td>
-    <td class="sc" style="color:${scoreColour(s.score)}">${
-      s.score === null ? 'no score' : s.score}</td>
+    <td class="sc">${s.score === null ? 'no score' : s.score}</td>
     <td class="fd">${s.findings}</td>
   </tr>`).join('')
 
@@ -279,7 +289,7 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
   letter-spacing: .16em; text-transform: uppercase; }
 .hr-dark { height: 1px; background: ${BORDER_DARK}; margin: 5mm 0 0; }
 .kicker { font-size: 7.5pt; letter-spacing: .26em; text-transform: uppercase;
-  color: ${ACCENT}; font-weight: 600; margin: 24mm 0 5mm; }
+  color: ${TEXT_SECONDARY}; font-weight: 600; margin: 24mm 0 5mm; }
 .cover h1 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 38pt;
   line-height: 1.04; letter-spacing: -.025em; margin: 0 0 6mm; color: #fff; max-width: 190mm; }
 .standfirst { font-size: 10.5pt; line-height: 1.65; color: ${TEXT_SECONDARY};
@@ -287,7 +297,7 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
 .score-box { position: absolute; top: 50mm; right: 22mm; width: 62mm;
   border: 1px solid ${BORDER_DARK}; background: rgba(255,255,255,.04); padding: 6mm; }
 .score-box .k { font-size: 7.1pt; letter-spacing: .2em; text-transform: uppercase;
-  color: ${ACCENT}; font-weight: 600; }
+  color: ${TEXT_TERTIARY}; font-weight: 600; }
 .score-box .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
   line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
 .score-box .v.words { font-size: 13pt; line-height: 1.25; }
@@ -331,7 +341,7 @@ h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt
 table.toc { border-collapse: collapse; width: 100%; font-size: 10pt; }
 table.toc td { padding: 2.6mm 2mm; border-bottom: 1px solid ${BORDER_LIGHT};
   vertical-align: middle; }
-table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${TEAL_ON_LIGHT};
+table.toc td.n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${INK_TERTIARY};
   width: 12mm; font-size: 11pt; }
 table.toc td.ic { width: 8mm; }
 table.toc td.t { font-weight: 600; }
@@ -353,7 +363,7 @@ table.toc thead th.r { text-align: right; }
 .d-icon { width: 16mm; height: 16mm; border: 1px solid ${BORDER_LIGHT};
   display: flex; align-items: center; justify-content: center; flex: none; }
 .d-kicker { font-size: 7.5pt; letter-spacing: .24em; text-transform: uppercase;
-  color: ${TEAL_ON_LIGHT}; font-weight: 600; }
+  color: ${INK_TERTIARY}; font-weight: 600; }
 h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
   letter-spacing: -.025em; margin: 1.5mm 0 0; border: 0; padding: 0; }
 /* A fixed measure rather than 1fr. Stretched across the full 257mm the
@@ -363,7 +373,7 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
   align-items: start; position: relative; justify-content: start; }
 .d-gauge { text-align: center; }
 .d-word { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt;
-  margin-top: -2mm; }
+  margin-top: -2mm; color: ${INK_SECONDARY}; }
 .d-row { display: flex; justify-content: space-between; padding: 2.6mm 0;
   border-bottom: 1px solid ${BORDER_LIGHT}; }
 .d-row .k { font-size: 8.1pt; letter-spacing: .14em; text-transform: uppercase;
@@ -377,7 +387,7 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
 .stat { flex: 1; padding: 0; }
 
 .stat .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 20pt;
-  letter-spacing: -.02em; color: ${TEAL_ON_LIGHT}; line-height: 1.05; }
+  letter-spacing: -.02em; color: ${INK}; line-height: 1.05; }
 .stat .l { font-size: 8.1pt; letter-spacing: .1em; text-transform: uppercase;
   color: ${INK_TERTIARY}; font-weight: 600; margin-top: 1mm; }
 /* A figure, its title and its caption are one object. Without these the
@@ -448,12 +458,24 @@ pre.prompt { background: ${WASH}; color: ${INK}; padding: 4mm 5mm;
   border-top: 1px solid ${BORDER_LIGHT}; border-right: 1px solid ${BORDER_LIGHT};
   border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
 
-/* Severity marks the finding heading. Confidence never gets a colour: it is
-   set in words beside it, because a reader who sees two colour scales cannot
-   tell which one means "urgent". */
-${SEVERITY_ORDER.map((s) => `h4.sev-${s} { color: ${SEVERITY_COLOUR[s].light}; }
-h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 2.4mm;
-  background: ${SEVERITY_COLOUR[s].light}; margin-right: 2.2mm; vertical-align: middle; }`).join('\n')}
+/* ── Severity is a pill, not the colour of the words ─────────────────────────
+   The heading stays in ink. Colour on the type of a heading carries a scale
+   badly at 10pt and not at all in a photocopy, and it put a third meaning on
+   colour in a document that already uses it for charts and marks.
+
+   A pill carries it properly, the way the other reports in this repository
+   badge a yes or a no: small, outlined, and with the word inside it, so the
+   colour is a reinforcement of something already written rather than the only
+   place the severity appears.
+
+   Confidence never gets one. A reader who sees two colour scales cannot tell
+   which one means "urgent", so confidence stays in plain words beside it. */
+.sev-pill { display: inline-block; font-size: 7.4pt; font-weight: 600;
+  letter-spacing: .08em; text-transform: uppercase; padding: .6mm 1.8mm;
+  border: 0.5pt solid currentColor; border-radius: 1mm; margin-right: 2mm;
+  vertical-align: baseline; }
+${SEVERITY_ORDER.map((s) => `.sev-pill.sev-${s} { color: ${SEVERITY_COLOUR[s].light};
+  background: color-mix(in srgb, ${SEVERITY_COLOUR[s].light} 8%, transparent); }`).join('\n')}
 
 /* ── One accent, not ten ─────────────────────────────────────────────────────
    Each section used to carry its own hue from FlowAgent's node-type accents.
@@ -507,16 +529,18 @@ h4.sev-${s}::before { content: ''; display: inline-block; width: 2.4mm; height: 
 
 <div class="page-break">
   <h1 class="page-title">The picture at a glance</h1>
-  <p class="page-lede">Every figure on this page repeats a number stated in words elsewhere in
-    the report. They are here because comparing ten sections, or seeing where in a codebase the
-    problems cluster, is something a paragraph is bad at.</p>
+  <p class="page-lede">What this product is, how it works end to end, and how it scored. The
+    description is read from the code; every figure repeats a number stated in words elsewhere in
+    the report, and is here because comparing ten sections is something a paragraph is bad at.</p>
+
+  ${product ? `<div class="body">${markdownToHtml(product.body)}</div>
+  <hr/>` : ''}
 
   <div class="exec-grid" style="display:grid;grid-template-columns:60mm 1fr;gap:10mm;
     align-items:start;margin-bottom:6mm;">
     <div style="text-align:center;">
       ${overallGauge(meta.overallScoreValue, 56)}
-      <div class="d-word" style="color:${scoreColour(meta.overallScoreValue)}">${
-        esc(scoreWord(meta.overallScoreValue))}</div>
+      <div class="d-word">${esc(scoreWord(meta.overallScoreValue))}</div>
     </div>
     <div>
       <div class="fig-title" style="margin-top:0;">How the findings break down by severity</div>
@@ -645,11 +669,14 @@ export async function renderReportPdf(
  * element, so the colour and the word can never say different things.
  */
 function decorate(html: string): string {
+  // The severity word that opens a finding's second line becomes a pill on that
+  // line. The heading above it keeps its ink; the word is not removed, only
+  // wrapped, so the severity is still readable as text if the colour is lost.
   let out = html.replace(
-    /<h4>(.*?)<\/h4>\s*<p><strong>(Critical|High|Medium|Low|Informational)<\/strong>/g,
+    /<h4>(.*?)<\/h4>\s*<p><strong>(Critical|High|Medium|Low|Informational)<\/strong>\s*·\s*/g,
     (_m, title: string, sev: string) => {
       const key = sev === 'Informational' ? 'info' : sev.toLowerCase()
-      return `<h4 class="sev-${key}">${title}</h4>\n<p><strong>${sev}</strong>`
+      return `<h4>${title}</h4>\n<p><span class="sev-pill sev-${key}">${sev}</span>`
     })
 
   // "Key figures. 150 catch blocks · 96 files" becomes a strip of large

@@ -35,6 +35,7 @@ import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
 import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
 import { buildRepoMap } from './report/repoMap.js'
+import { understandRepository, type Comprehension } from './comprehend/understand.js'
 import type { FlowReportStore } from './store.js'
 import {
   REPORT_CATEGORIES,
@@ -50,6 +51,9 @@ export interface AnalysisContext {
   /** The display name, never the path — so no analyser can put a local path
    *  into a finding even by accident. */
   repositoryDisplayName: string
+  /** What the product is, read before anything was measured. Null when no
+   *  local model was reachable — an analyser must still work without it. */
+  comprehension: Comprehension
   signal: AbortSignal
 }
 
@@ -79,19 +83,41 @@ type Subscriber = (e: ProgressEvent) => void
  * is that the weights are stable, so the bar does not jump backwards when the
  * balance turns out differently.
  */
-const WEIGHT = { boundary: 1, scan: 6, section: 3, aggregate: 1, exports: 2 }
+const WEIGHT = { boundary: 1, scan: 6, understand: 3, section: 3, aggregate: 1, exports: 2 }
 
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
+  /**
+   * How the product gets described. Defaults to reading it through the local
+   * model.
+   *
+   * ── Injectable because a test must not need a container ────────────────────
+   *
+   * `understandRepository` talks to Ollama, which takes ten to twenty seconds
+   * and is not running on every machine. A suite that called it would be slow,
+   * would fail on a laptop with the container stopped, and would be testing the
+   * model rather than the pipeline. Tests pass a stub; production passes
+   * nothing.
+   */
+  comprehend?: (
+    files: ScanResult['files'],
+    o: { signal?: AbortSignal },
+  ) => Promise<Comprehension>
 }
+
+export type Comprehend = NonNullable<StartOptions['comprehend']>
 
 export class AnalysisJobManager {
   private readonly store: FlowReportStore
+  private readonly comprehend: Comprehend
   private readonly subscribers = new Set<Subscriber>()
   private readonly running = new Map<string, { controller: AbortController; done: Promise<void> }>()
 
-  constructor(store: FlowReportStore) {
+  /** `comprehend` defaults to reading the product through the local model. A
+   *  test passes a stub here once rather than at every `start`. */
+  constructor(store: FlowReportStore, o: { comprehend?: Comprehend } = {}) {
     this.store = store
+    this.comprehend = o.comprehend ?? understandRepository
   }
 
   subscribe(fn: Subscriber): () => void {
@@ -174,7 +200,7 @@ export class AnalysisJobManager {
     const settings = options.settings ?? project.settings
     const startedAt = Date.now()
 
-    const totalWeight = WEIGHT.boundary + WEIGHT.scan
+    const totalWeight = WEIGHT.boundary + WEIGHT.scan + WEIGHT.understand
       + analyzers.length * WEIGHT.section + WEIGHT.aggregate + WEIGHT.exports
     let doneWeight = 0
     let lastProgress = 0
@@ -243,7 +269,42 @@ export class AnalysisJobManager {
 
     if (cancelled() || scan.cancelled) return this.finishCancelled(runId, projectId, startedAt)
 
-    // ── 3. Sections ──
+    // ── 3. Understand what the product is ──
+    //
+    // Before anything is measured. The analysis used to go straight from "here
+    // are the files" to "here are the answers", with the questions fixed in
+    // advance — and they were one product's questions, so every repository was
+    // assessed as though it were that product. Nothing in the pipeline had ever
+    // established what the project under analysis actually is.
+    //
+    // This reads a small, high-signal slice through the local model and returns
+    // a description: what it is, who uses it, what they can do. It produces no
+    // findings and never can; every finding still comes from a deterministic
+    // analyser with a file behind it.
+    // The progress goes out with the stage even though it has not moved. An
+    // event carrying only a stage leaves a consumer to remember the last
+    // number, and one that does not remember renders the bar back at zero.
+    const reading = 'Reading what this product is'
+    this.store.updateRun(runId, { status: 'analyzing', currentStage: reading })
+    this.emit({
+      runId, projectId, status: 'analyzing', currentStage: reading, progress: lastProgress,
+    })
+
+    const comprehend = options.comprehend ?? this.comprehend
+    const comprehension = await comprehend(scan.files, { signal })
+    this.store.updateRun(runId, { comprehension })
+    if (comprehension.reason) {
+      warnings.push({ stage: 'analyzing', message: comprehension.reason })
+      note('warn', 'analyzing', comprehension.reason)
+    } else {
+      note('info', 'analyzing',
+        `Read as: ${comprehension.model?.whatItIs} (via ${comprehension.producedBy})`)
+    }
+    advance(WEIGHT.understand, 'Reading what this product is')
+
+    if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
+
+    // ── 4. Sections ──
     this.store.updateRun(runId, { status: 'analyzing' })
     this.emit({ runId, projectId, status: 'analyzing' })
 
@@ -252,6 +313,7 @@ export class AnalysisJobManager {
       scan,
       settings,
       repositoryDisplayName: project.repositoryDisplayName,
+      comprehension,
       signal,
     }
 
@@ -320,7 +382,7 @@ export class AnalysisJobManager {
       : 'completed'
     const completedAt = new Date().toISOString()
     const finalRun: FlowReportRun = {
-      ...persisted, status, summary, warnings, errors, completedAt,
+      ...persisted, status, summary, comprehension, warnings, errors, completedAt,
       durationMs: Date.now() - startedAt, progress: 1, currentStage: null,
     }
 

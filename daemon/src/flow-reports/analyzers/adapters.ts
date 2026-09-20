@@ -253,12 +253,35 @@ export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
     }
 
     const findings = collate(raw.findings.map((f) => normalizeCommonFinding(f, 'marketplace_health')))
+
+    // ── When the two readings disagree, print the disagreement ────────────────
+    //
+    // The primitives are pattern matches; the description is a model reading
+    // the same repository. They can differ, and the report showed exactly that
+    // — a front page saying "Two-sided marketplace: No" against a section
+    // scoring the marketplace at 34. A reader meeting both has no way to know
+    // one is a regex and the other a paraphrase, so the contradiction has to be
+    // named where it is visible rather than resolved silently in favour of
+    // whichever ran last.
+    const described = ctx.comprehension.model
+    const disagrees = described !== null && described.isTwoSidedMarketplace === false
+
     return {
       category: 'marketplace_health',
-      status: 'completed',
+      status: disagrees ? 'completed_with_warnings' : 'completed',
       score: scoreFrom(findings, true),
       summary: summarise('marketplace_health', findings),
       findings,
+      ...(disagrees
+        ? {
+          reason: 'Two readings of this repository disagree. The structural check found '
+            + `${state.evidence.length} marketplace primitives, while the description read from `
+            + `the code calls it "${described.whatItIs}" and does not consider it a marketplace. `
+            + 'This section was produced on the structural reading; if the description is the '
+            + 'better one, treat everything below as answering a question this project does not '
+            + 'ask.',
+        }
+        : {}),
       limitations: [
         `Assessed as a marketplace because ${state.evidence.length} primitives were found: `
         + `${state.evidence.join(', ')}. If that reading is wrong, everything in this section is.`,

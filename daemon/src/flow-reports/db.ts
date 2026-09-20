@@ -100,7 +100,13 @@ const INDEXES = [
 ]
 
 const MIGRATIONS: string[] = [
-  // Append only. Nothing here yet — the schema above is the first version.
+  // Append only.
+  //
+  // What the product IS, read from the repository before anything is measured.
+  // Nullable because a run whose local model was unreachable still has every
+  // measurement — the description is the part that is missing, and the report
+  // says so rather than pretending the step did not exist.
+  `ALTER TABLE flow_report_runs ADD COLUMN comprehension_json TEXT`,
 ]
 
 export function initFlowReportDb(db: Database.Database): void {
