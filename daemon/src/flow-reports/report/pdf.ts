@@ -67,7 +67,7 @@ import { renderFlowDiagram, flowDiagramCaption, type RepoMap } from './repoMap.j
 import { PRODUCT_HEADING } from './markdown.js'
 import { icon } from './figures.js'
 import type { Metric } from './metrics.js'
-import { CATEGORY_LABEL, type ReportCategory, type Severity } from '../types.js'
+import { CATEGORY_LABEL, CATEGORY_SCOPE, type ReportCategory, type Severity } from '../types.js'
 
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -192,8 +192,27 @@ function dividerPage(s: PdfSection, index: number): string {
       ${s.reason ? `<p class="d-reason">${esc(s.reason)}</p>` : ''}
     </div>
   </div>
+  ${scopeBlock(s.category)}
   ${statStrip(s.metrics)}
 </div>`
+}
+
+/**
+ * What the section examines, on the page that introduces it.
+ *
+ * The divider is where a reader forms an expectation of the section — a score,
+ * a finding count and a severity row, and nothing saying what was looked at. So
+ * two findings under "Security QA" read as "almost nothing wrong" rather than
+ * as "seven things were checked, statically, in the source". The second half
+ * matters more than the first, and is the half nobody writes down.
+ */
+function scopeBlock(category: ReportCategory): string {
+  const scope = CATEGORY_SCOPE[category]
+  if (!scope) return ''
+  return `<div class="d-scope">
+    <p><span class="s-k">Examines</span>${esc(scope.covers)}</p>
+    <p><span class="s-k">Does not</span>${esc(scope.excludes)}</p>
+  </div>`
 }
 
 // ── The document ─────────────────────────────────────────────────────────────
@@ -381,6 +400,14 @@ h2.d-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 30pt;
 .d-row .v { font-weight: 600; }
 .d-reason { background: ${WASH}; border-left: 3pt solid ${TEAL_ON_LIGHT};
   padding: 3mm 4mm; margin: 4mm 0 0; color: ${INK_SECONDARY}; }
+
+/* What the section examines, and what it cannot see. */
+.d-scope { margin-top: 5mm; padding-top: 3.5mm; border-top: 1px solid ${BORDER_LIGHT}; }
+.d-scope p { margin: 0 0 2.6mm; font-size: 8.2pt; line-height: 1.55;
+  color: ${INK_SECONDARY}; }
+.d-scope p:last-child { margin-bottom: 0; }
+.s-k { display: block; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; margin-bottom: 1mm; }
 
 /* ── Callout figures ─────────────────────────────────────────────────────── */
 .stats { display: flex; gap: 7mm; margin: 6mm 0; }

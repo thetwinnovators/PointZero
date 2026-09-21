@@ -26,7 +26,7 @@ import { createHash } from 'node:crypto'
 import { describePlainly, isGenericReading, actionSteps } from './plainLanguage.js'
 import { metricsFor } from './metrics.js'
 import {
-  CATEGORY_LABEL, REPORT_CATEGORIES,
+  CATEGORY_LABEL, CATEGORY_SCOPE, REPORT_CATEGORIES,
   type Finding, type FlowReportRun, type ReportSectionResult, type Severity,
 } from '../types.js'
 
@@ -236,6 +236,18 @@ function sectionBlock(s: ReportSectionResult): string {
   out.push(`**Status** ${STATUS_LABEL[s.status] ?? s.status} · `
     + `**Score** ${s.score === null ? 'Insufficient evidence' : `${s.score} / 100`}`)
   out.push('')
+
+  // What the section is, before anything it found. A heading with two findings
+  // under it reads as a verdict; the reader needs to know what was looked at
+  // before the count means anything — and what was NOT, before a small count
+  // reads as reassurance.
+  const scope = CATEGORY_SCOPE[s.category]
+  if (scope) {
+    out.push(`**What this section examines.** ${scope.covers}`)
+    out.push('')
+    out.push(`**What it does not.** ${scope.excludes}`)
+    out.push('')
+  }
 
   // A section with no findings still says something. Silence here is the
   // ambiguity the whole report is built to remove.

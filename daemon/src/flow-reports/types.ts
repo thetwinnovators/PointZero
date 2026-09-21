@@ -57,6 +57,118 @@ export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   security_qa: 'Security QA',
 }
 
+/**
+ * What each section examines, and what it does not.
+ *
+ * ── Why a section has to define itself ───────────────────────────────────────
+ *
+ * A heading like "Security QA" with two findings under it reads as a verdict on
+ * the product's security. It is not: nothing is executed, no request is made to
+ * any host, and the deployed configuration is not visible at all. A reader who
+ * does not know that takes two findings as "almost nothing wrong", which is the
+ * opposite of what the section can support.
+ *
+ * So both halves are stated wherever a section is introduced. `excludes` is the
+ * more important of the two — it is the sentence that stops a reader drawing a
+ * conclusion the evidence cannot carry, and it is the thing nobody thinks to
+ * write down.
+ */
+export interface CategoryScope {
+  /** What is read, and what is looked for in it. */
+  covers: string
+  /** What this section cannot see, written so an absence here is never mistaken
+   *  for a clean result. */
+  excludes: string
+}
+
+export const CATEGORY_SCOPE: Record<ReportCategory, CategoryScope> = {
+  error_log: {
+    covers: 'How this product behaves when something goes wrong: catch blocks that discard the '
+      + 'error they caught, error-reporting and logging integrations, error boundaries, console '
+      + 'logging left in the source, network calls with no failure path, timers and listeners '
+      + 'that are never torn down, and input accepted with no validation.',
+    excludes: 'Whether any of it actually fails. Nothing here is run, so this reports how the '
+      + 'code is prepared for failure, never how often failure happens or what it costs.',
+  },
+  product_intel: {
+    covers: 'What the product is and who it is for, read from its README, its manifest and its '
+      + 'router — and whether anything measures use, through product analytics or a way for '
+      + 'somebody to report a problem.',
+    excludes: 'Anything about demand, value or whether people want it. Those are questions for '
+      + 'discovery and a repository cannot answer them.',
+  },
+  engineering_quality: {
+    covers: 'The shape of the codebase: whether tests and continuous integration exist, files '
+      + 'that have grown outsized, code that writes HTML or evaluates strings directly, '
+      + 'credential-shaped strings, dependency counts, undocumented environment variables, '
+      + 'TypeScript strictness and the wildcard "any", and colours written literally instead of '
+      + 'through a theme.',
+    excludes: 'Whether the build succeeds and whether the tests pass. This analysis executes '
+      + 'nothing, so it can report that tests exist and never that they are green.',
+  },
+  monetization: {
+    covers: 'Where revenue comes from and where more could: the checkout and collection surfaces '
+      + 'that exist, placeholder amounts, webhooks, and revenue totalled from records no payment '
+      + 'created — alongside opportunities grounded in what is already built, such as an audience '
+      + 'nobody charges or a per-use cost nobody meters.',
+    // "payment provider" here, and the vocabulary guard caught it: on a product
+    // whose own users are called providers the phrase means something else
+    // entirely, and this text is printed in every report.
+    excludes: 'Pricing, plans, fees and terms configured in the dashboard of a payment processor '
+      + 'rather than in code. This section is also not scored and does not count towards the '
+      + 'overall figure, because an opportunity is not damage.',
+  },
+  seo: {
+    covers: 'How this product appears to a search engine, to a social card and to an AI '
+      + 'assistant: titles and descriptions, Open Graph tags, the canonical link, robots.txt, '
+      + 'sitemap.xml, llms.txt, structured data, a web app manifest, icons, the document '
+      + 'language, and alt text on images.',
+    excludes: 'Rankings, traffic and anything about the deployed site. This reads the source of '
+      + 'the pages, not the pages as served.',
+  },
+  marketplace_health: {
+    covers: 'Whether the primitives a two-sided product needs are present: that supply can '
+      + 'describe itself and say when it is available, that demand can find and choose it, that '
+      + 'a match is recorded, that a transaction completes and its outcome is kept, and that '
+      + 'there is a reason to come back.',
+    excludes: 'Everything, where the product is not two-sided. The section then says so and '
+      + 'assesses nothing, rather than manufacturing findings for a model this product does not '
+      + 'have.',
+  },
+  role_journeys: {
+    covers: 'The path each audience takes through the product, from arriving to leaving — read '
+      + 'from the roles that the guards in the router name — and whether one person can hold two '
+      + 'of those roles at once rather than needing a second account.',
+    excludes: 'Permissions checked inside a component rather than at the route, which this cannot '
+      + 'see, and anything about how the journeys actually feel to walk.',
+  },
+  competitive_gaps: {
+    covers: 'Capabilities that products of this kind commonly have and this one does not — the '
+      + 'ability to export your own work, to share something by link, or to drive the product '
+      + 'from the keyboard.',
+    excludes: 'Any named competitor. Nothing is compared against a specific product, no external '
+      + 'research is performed, and no claim is made about what anybody else has built.',
+  },
+  compliance: {
+    covers: 'Obligations that the shape of this code triggers: a privacy notice and terms, access '
+      + 'and deletion rights, minors, consent for email and text messages, subscription renewal '
+      + 'and cancellation, payment handling, tracking consent, and disclosure where input is sent '
+      + 'to an external model.',
+    excludes: 'Legal advice, and any judgement about whether a written policy matches actual '
+      + 'practice — which is the usual cause of enforcement and is not visible in code.',
+  },
+  security_qa: {
+    covers: 'A static read of the source for privileged operations with no check on the caller, '
+      + 'secrets compared unsafely, tables with row-level security enabled and no policy, '
+      + 'credential-shaped strings in tracked files, authentication endpoints with no rate limit, '
+      + 'source maps in the production build, and missing security response headers.',
+    excludes: 'Everything about the running system. No request was made to any host, no exploit '
+      + 'was attempted and no endpoint was tested, so nothing here establishes how the deployed '
+      + 'product behaves. Cloud permissions, database policies as deployed, and CDN or firewall '
+      + 'configuration are not in the repository and were not assessed.',
+  },
+}
+
 export type EvidenceKind =
   | 'file' | 'config' | 'dependency' | 'metadata'
   | 'static_analysis' | 'user_input' | 'external_research'
