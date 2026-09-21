@@ -300,7 +300,7 @@ function Part({ label, accent, children }: {
   children: React.ReactNode
 }) {
   return (
-    <div className="mt-4 first:mt-0">
+    <div className="mt-4 break-inside-avoid first:mt-0">
       {/* White and larger than the body, so the six parts are the structure a
           reader navigates by. They were set in the accent at 10px, which made
           them quieter than the prose underneath and put a third use on a colour
@@ -346,13 +346,12 @@ function FindingBlock({ finding: f, index, accent }: {
         <span className="mt-[5px] h-2 w-2 shrink-0 rounded-sm"
           style={{ background: SEVERITY_COLOUR[f.severity] }} />
         <div className="min-w-0 flex-1">
-          {/* The tailored title is a claim about this product; the measured
-              one is the catalogue's. When both exist the tailored one leads and
-              the measured one is kept below, so a reader can always see what
-              was matched behind the sentence written about it. */}
+          {/* The measured title, always. The model used to rewrite this too
+              and made it worse every time — a sentence that says what is wrong
+              became a label. */}
           <h4 className="text-[13px] font-medium leading-snug"
             style={{ color: SEVERITY_COLOUR[f.severity] }}>
-            {index}. {f.tailored?.title ?? f.title}
+            {index}. {f.title}
           </h4>
           {/* Severity has the colour; confidence has words. */}
           <p className="mt-0.5 text-[11.5px] text-white/40">
@@ -362,6 +361,18 @@ function FindingBlock({ finding: f, index, accent }: {
         </div>
       </div>
 
+      {/* ── Two columns, for the same reason the PDF has them ──────────────
+          A finding runs to six labelled parts, and at full panel width each one
+          is a single line of text under its own heading — the eye travels the
+          width of the screen to read eight words. Two columns halve the measure
+          and put "what was found" beside "why it matters" instead of a screen
+          apart.
+
+          One column below 768px, where two would be four words wide. The prompt
+          is deliberately outside this container: it is a block of code meant to
+          be copied whole, and a monospace block reflowed into half a column is
+          unreadable and unusable. */}
+      <div className="md:columns-2 md:gap-6">
       {/* The plain reading first. Somebody who is not going to fix this needs
           to know whether to care before being asked to parse a sentence about
           catch blocks; the technical statement follows unchanged, so the
@@ -455,6 +466,7 @@ function FindingBlock({ finding: f, index, accent }: {
           </div>
         )}
       </Part>
+      </div>
 
       <Part label="Claude Code prompt" accent={accent}>
         {f.claudeCodePrompts.length === 0 && (
