@@ -309,7 +309,12 @@ export const DEFAULT_SETTINGS: AnalysisSettings = {
 }
 
 export interface ReportArtifact {
-  format: 'markdown' | 'pdf'
+  /**
+   * `markdown` and `pdf` are the whole report. `pdf:security_qa` and the like
+   * are the same report for one section only, written because nobody fixing
+   * one area wants to carry the other nine.
+   */
+  format: 'markdown' | 'pdf' | `markdown:${ReportCategory}` | `pdf:${ReportCategory}`
   filename: string
   /** Relative to the Flow Reports artifact directory, never an absolute path,
    *  so the value is meaningless to anything outside the daemon. */

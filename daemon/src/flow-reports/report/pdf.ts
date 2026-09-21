@@ -168,7 +168,7 @@ function statStrip(metrics: Metric[]): string {
 /** A section's title page. Light, so the document stays printable. What tells
  *  one section from another is the number, the icon and the name — not a
  *  colour; see the note on the duotone in `brand.ts`. */
-function dividerPage(s: PdfSection, index: number): string {
+function dividerPage(s: PdfSection, index: number, total: number): string {
   const label = CATEGORY_LABEL[s.category]
   const a = accentFor().light
   return `<div class="divider sec">
@@ -176,7 +176,7 @@ function dividerPage(s: PdfSection, index: number): string {
   <div class="d-head">
     <div class="d-icon">${icon(s.category, 9, a)}</div>
     <div>
-      <div class="d-kicker">Section ${index} of 10</div>
+      <div class="d-kicker">${total === 1 ? 'Single-domain report' : `Section ${index} of ${total}`}</div>
       <h2 class="d-title">${esc(label)}</h2>
     </div>
   </div>
@@ -603,7 +603,7 @@ ${meta.sections.map((s, i) => {
     // The body carries the section's class so its field labels, rules and
     // finding numbers take the section's accent — the colour set on the
     // divider continues through the pages it introduces.
-    return dividerPage(s, i + 1)
+    return dividerPage(s, i + 1, meta.sections.length)
       + `\n<div class="body sec">${part ? decorate(markdownToHtml(part.body)) : ''}</div>`
   }).join('\n')}
 

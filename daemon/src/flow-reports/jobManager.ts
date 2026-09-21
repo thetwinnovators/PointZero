@@ -661,6 +661,75 @@ export class AnalysisJobManager {
             + 'were not found. Its content is unaffected.',
         })
       }
+
+      // ── One report per domain, as well as the whole one ──────────────────
+      //
+      // The combined report is long, and nobody working through the security
+      // findings wants to carry forty pages about SEO to do it. Each section is
+      // written again on its own, through the same renderers over a run holding
+      // only that section — so a domain report is a complete document with its
+      // own cover, its own scope and its own score, not an extract.
+      //
+      // The score is recomputed from that section alone. Carrying the overall
+      // figure onto a single-domain cover would put a number there that is not
+      // about the thing the document covers.
+      //
+      // Failures here are per section and never fatal: the combined report is
+      // already written and saved by this point.
+      for (const section of ordered) {
+        const label = CATEGORY_LABEL[section.category] ?? section.category
+        this.store.updateRun(runId, { currentStage: `Writing the ${label} report` })
+
+        try {
+          const one: FlowReportRun = {
+            ...run,
+            sections: [section],
+            summary: summarizeRun([section], {
+              filesScanned: scan.files.length,
+              filesSkipped: scan.skipped.length,
+              truncated: scan.truncated,
+              limitsHit: scan.limitsHit,
+            }),
+          }
+          const oneMd = renderReportMarkdown(one, {
+            projectName: `${projectName} — ${label}`,
+            repositoryDisplayName, analysisMode, generatedAt,
+          })
+          this.store.saveArtifact(runId,
+            writeArtifact(runId, projectName, 'markdown', oneMd, section.category))
+
+          const onePdf = await renderReportPdf(oneMd, {
+            projectName: `${projectName} — ${label}`,
+            repositoryDisplayName,
+            analysisMode,
+            generatedAt,
+            runStatus: STATUS_LABEL[run.status] ?? run.status,
+            overallScore: section.score == null ? 'Insufficient evidence' : `${section.score} / 100`,
+            overallScoreValue: section.score,
+            severityCounts: counted(section.findings),
+            sections: [{
+              category: section.category,
+              status: STATUS_LABEL[section.status] ?? section.status,
+              score: section.score,
+              findings: section.findings.length,
+              counts: counted(section.findings),
+              metrics: sectionMetrics(section.findings),
+              reason: section.reason ?? null,
+            }],
+            repoMap: buildRepoMap(scan.files, section.findings),
+          }, { stamp: new Date(run.completedAt ?? Date.now()) })
+
+          this.store.saveArtifact(runId,
+            writeArtifact(runId, projectName, 'pdf', onePdf.bytes, section.category))
+        } catch (err: any) {
+          warnings.push({
+            stage: 'generating',
+            message: `The ${label} report could not be written on its own: `
+              + `${String(err?.message ?? err)}. It is present in the full report.`,
+            category: section.category,
+          })
+        }
+      }
     } catch (err: any) {
       warnings.push({
         stage: 'generating',

@@ -16,18 +16,21 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import type { ReportArtifact } from '../types.js'
+import type { ReportArtifact, ReportCategory } from '../types.js'
 
 export const ARTIFACT_ROOT = join(homedir(), '.flowagent', 'flow-reports')
 
-/** A filename safe on every platform, derived from the project name. */
-function safeName(projectName: string, ext: string): string {
+/** A filename safe on every platform, derived from the project name — and, for
+ *  a single-domain report, from the domain too. */
+function safeName(projectName: string, ext: string, category?: string): string {
   const base = projectName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60) || 'report'
-  return `${base}-flowagent-report.${ext}`
+  return category
+    ? `${base}-${category.replace(/_/g, '-')}.${ext}`
+    : `${base}-flowagent-report.${ext}`
 }
 
 /**
@@ -57,9 +60,18 @@ export function writeArtifact(
   projectName: string,
   format: 'markdown' | 'pdf',
   contents: Buffer | string,
+  /**
+   * The one section this file covers, where it covers one.
+   *
+   * A whole-repository report is a long document, and somebody fixing the
+   * security findings has no use for forty pages about SEO. So each section is
+   * also written on its own, and the category travels in both the filename and
+   * the stored format — `pdf:security_qa` — so a download can ask for one.
+   */
+  category?: ReportCategory,
 ): WrittenArtifact {
   const ext = format === 'markdown' ? 'md' : 'pdf'
-  const filename = safeName(projectName, ext)
+  const filename = safeName(projectName, ext, category)
   const absolutePath = insideArtifactRoot(runId, filename)
 
   mkdirSync(join(ARTIFACT_ROOT, runId), { recursive: true })
@@ -67,7 +79,7 @@ export function writeArtifact(
   writeFileSync(absolutePath, bytes)
 
   return {
-    format,
+    format: (category ? `${format}:${category}` : format) as ReportArtifact['format'],
     filename,
     // Forward slashes so the reference reads the same whichever platform wrote
     // it, and relative so it is meaningless outside this directory.
