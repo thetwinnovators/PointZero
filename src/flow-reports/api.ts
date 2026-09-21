@@ -108,7 +108,13 @@ export interface ReportSummary {
 }
 
 export interface ReportArtifact {
-  format: 'markdown' | 'pdf'
+  /**
+   * `markdown` and `pdf` are the whole report. `markdown:seo` and the like are
+   * one domain on its own — written on every run, because assembling the text
+   * is free. A `pdf:<domain>` appears here only after somebody has asked for
+   * it, since rendering one is not.
+   */
+  format: 'markdown' | 'pdf' | `markdown:${string}` | `pdf:${string}`
   filename: string
   storageReference: string
   bytes: number
@@ -360,9 +366,12 @@ export async function subscribeRun(
  * the same tick races the download in some browsers and produces an empty file.
  */
 export async function downloadArtifact(
-  runId: string, format: 'markdown' | 'pdf', filename: string,
+  /** `markdown`, `pdf`, or one domain's — `markdown:seo`, `pdf:security_qa`. */
+  runId: string, format: string, filename: string,
 ): Promise<void> {
-  const res = await call(`/flow-reports/runs/${runId}/download/${format}`)
+  // The colon in a per-domain format is legal in a path segment but encoding it
+  // costs nothing and survives a proxy that disagrees.
+  const res = await call(`/flow-reports/runs/${runId}/download/${encodeURIComponent(format)}`)
   const blob = await res.blob()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

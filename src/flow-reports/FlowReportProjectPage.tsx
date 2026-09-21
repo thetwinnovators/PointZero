@@ -145,7 +145,15 @@ export default function FlowReportProjectPage() {
     finally { setBusy(null) }
   }
 
-  const download = async (format: 'markdown' | 'pdf') => {
+  /** The domains this run wrote a Markdown for, in report order. The PDF is
+   *  not listed because it does not exist until somebody asks for it. */
+  const perDomain = (run?.artifacts ?? [])
+    .flatMap((a) => {
+      const m = /^markdown:(.+)$/.exec(String(a.format))
+      return m ? [{ category: m[1]!, label: CATEGORY_LABEL[m[1]!] ?? m[1]!, md: a }] : []
+    })
+
+  const download = async (format: string) => {
     const artifact = run?.artifacts.find((a) => a.format === format)
     if (!run || !artifact) return
     setBusy(format)
@@ -275,6 +283,54 @@ export default function FlowReportProjectPage() {
           })}
         </div>
       </div>
+
+      {/* ── One report per domain ──────────────────────────────────────────
+          The combined report is long, and somebody working through the
+          security findings has no use for the forty pages about SEO. Every
+          domain is written as its own Markdown on every run; its PDF is
+          rendered the first time it is asked for, which is why that button can
+          take a moment the first time and none of them cost anything until
+          they are wanted. */}
+      {perDomain.length > 0 && (
+        <details className="mb-5 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
+          <summary className="cursor-pointer text-[12px] text-white/60 hover:text-white">
+            One report per domain ({perDomain.length})
+          </summary>
+          <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+            {perDomain.map(({ category, label, md }) => (
+              <div
+                key={category}
+                className="flex items-center justify-between gap-3 rounded-lg
+                  border border-white/[0.07] px-3 py-2"
+              >
+                <span className="truncate text-[12px] text-white/70">{label}</span>
+                <span className="flex shrink-0 gap-1.5">
+                  <button
+                    onClick={() => void download(`markdown:${category}`)}
+                    disabled={busy !== null}
+                    title={`${md.filename} · ${(md.bytes / 1024).toFixed(0)} KB`}
+                    className="rounded border border-white/15 px-2 py-1 text-[11px]
+                      text-white/60 transition-colors hover:border-white/30 hover:text-white
+                      disabled:opacity-50"
+                  >
+                    {busy === `markdown:${category}` ? '…' : '.md'}
+                  </button>
+                  <button
+                    onClick={() => void download(`pdf:${category}`)}
+                    disabled={busy !== null}
+                    title="Rendered when you ask for it, then kept"
+                    className="rounded border border-white/15 px-2 py-1 text-[11px]
+                      text-white/60 transition-colors hover:border-white/30 hover:text-white
+                      disabled:opacity-50"
+                  >
+                    {busy === `pdf:${category}` ? 'Rendering…' : '.pdf'}
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
 
       {showSettings && project && (
         <SettingsPanel
