@@ -377,18 +377,6 @@ export const PAGE_REGISTRY = [
 
   // ── Unlinked / Orphaned ──────────────────────────────────────────────────────
   {
-    id:           'discover',
-    label:        'Discover',
-    path:         '/discover',
-    section:      'unlinked',
-    navStatus:    'orphaned',
-    isInNav:      false,
-    parentId:     null,
-    navPath:      null,
-    sourceFile:   'src/views/Discover.jsx',
-    description:  'Content discovery feed. Not linked from sidebar.',
-  },
-  {
     id:           'search',
     label:        'Search',
     path:         '/search',

@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { RGB, getTypeMeta } from '../../lib/graph/nodeTaxonomy.js'
+import {
+  RGB, getTypeMeta, scaleFor, lerpRgb,
+  ORPHAN_RGB, ORPHAN_SCALE, FLASH_MS,
+} from '../../lib/graph/nodeTaxonomy.js'
 
 const MUTED = [80, 84, 96]
 
@@ -138,6 +141,29 @@ export default function FlowGraph({
     let panX = 0, panY = 0
     let zoom = computeFitZoom()
     let dragging = false, dragStart = null, dragMode = null, didDrag = false
+
+    /**
+     * How many edges touch each node, and when each node first appeared.
+     *
+     * Both are derived here rather than asked of the caller: the graph already
+     * receives the edges, and a node that arrives mid-session is simply an id
+     * this canvas has not drawn before. Recomputed only when the arrays change
+     * identity, because on a settled graph that is never.
+     */
+    const degree = new Map()
+    const firstSeen = new Map()
+    let degreeFor = null
+    function refreshTopology(nodes, edges) {
+      if (degreeFor === edges) return
+      degreeFor = edges
+      degree.clear()
+      for (const e of edges) {
+        degree.set(e.from, (degree.get(e.from) || 0) + 1)
+        degree.set(e.to, (degree.get(e.to) || 0) + 1)
+      }
+      const now = performance.now()
+      for (const n of nodes) if (!firstSeen.has(n.id)) firstSeen.set(n.id, now)
+    }
     let hoverId = null
     let lastInteract = performance.now()
 
@@ -230,7 +256,9 @@ export default function FlowGraph({
       for (const n of propsRef.current.nodes) {
         const r3 = rotate3D(n.bx, n.by, n.bz, t)
         const p = project(r3.x, r3.y, r3.z)
+        // Must track the drawn radius, or the click target drifts off the node.
         const baseR = 7.5 * dpr * Math.max(0.65, 1 + r3.z * 0.13)
+          * scaleFor(n.type) * (((degree.get(n.id) || 0) === 0) ? ORPHAN_SCALE : 1)
         let sx = p.sx, sy = p.sy
         const off = nodeOffsets.get(n.id)
         if (off) { sx += off.ox * dpr; sy += off.oy * dpr }
@@ -245,6 +273,8 @@ export default function FlowGraph({
       const dt = Math.min(0.05, (now - lastT) / 1000)
       lastT = now
       const t = now / 1000
+      const nowMs = now
+      refreshTopology(propsRef.current.nodes, propsRef.current.edges)
 
       if (now - lastInteract > 2500 && !dragging) {
         rotY += dt * 0.07
@@ -287,13 +317,18 @@ export default function FlowGraph({
         b.vel *= Math.exp(-DAMP * dt)
         b.amp += b.vel * dt
         bounce.set(n.id, b)
-        const baseR = 5.0 * dpr * Math.max(0.65, 1 + r.z * 0.13)
+        // Hierarchy in the radius: an organising node is drawn larger than the
+        // things organised under it, and a node nothing connects to is drawn
+        // smaller still. Both multipliers live in the taxonomy.
+        const orphan = (degree.get(n.id) || 0) === 0
+        const typeScale = scaleFor(n.type) * (orphan ? ORPHAN_SCALE : 1)
+        const baseR = 5.0 * dpr * Math.max(0.65, 1 + r.z * 0.13) * typeScale
         const r_ = baseR * (1 + b.amp * 0.45)
         let sx = p.sx + (p.sx - (W / 2) * dpr) * b.amp * 0.12
         let sy = p.sy
         const off = nodeOffsets.get(n.id)
         if (off) { sx += off.ox * dpr; sy += off.oy * dpr }
-        return { ...n, sx, sy, depth: r.z, r: r_, projZ: r.z }
+        return { ...n, sx, sy, depth: r.z, r: r_, projZ: r.z, orphan }
       }).sort((a, b) => a.depth - b.depth)
 
       const hovered = projected.find((p) => p.id === hoverId)
@@ -414,7 +449,14 @@ export default function FlowGraph({
 
       for (const p of projected) {
         const dim = selId && !(neighbors.has(p.id) || p.id === selId)
-        const rgb = dim ? MUTED : (RGB[p.type] || MUTED)
+        // An orphan takes the slate tone over its type colour: nothing connects
+        // to it, which is a fact about the data rather than a kind of node.
+        let rgb = dim ? MUTED : (p.orphan ? ORPHAN_RGB : (RGB[p.type] || MUTED))
+        // A node ingested during this session lights up and settles. The flash
+        // is on the colour only — size and position are left alone, so nothing
+        // moves under the cursor while it fades.
+        const age = nowMs - (firstSeen.get(p.id) ?? 0)
+        if (age < FLASH_MS && !dim) rgb = lerpRgb([255, 255, 255], rgb, age / FLASH_MS)
         const dof = Math.abs(p.depth - focalZ)
         const blurPx = Math.min(4.0, dof * 3.0) * dpr
         const dofAlpha = Math.max(0.28, 1 - dof * 0.38)

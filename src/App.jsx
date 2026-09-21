@@ -42,7 +42,6 @@ import { initModelSelection } from './lib/flowAI/modelSelector.js'
 // Each view is fetched on first visit and cached for the session. This splits
 // the 815 KB monolith into ~18 separate on-demand chunks, dramatically
 // reducing initial JS parse time and deferring bytes the user may never need.
-const Discover               = lazy(() => import('./views/Discover.jsx'))
 const Search                 = lazy(() => import('./views/Search.jsx'))
 const Topics                 = lazy(() => import('./views/Topics.jsx'))
 const Topic                  = lazy(() => import('./views/Topic.jsx'))
@@ -164,7 +163,12 @@ function AnimatedRoutes({ isWorkspace }) {
         <Routes>
           <Route path="/"                              element={<FlowAgent />} />
           <Route path="/flow"                          element={<FlowAgent />} />
-          <Route path="/discover"                      element={<Discover />} />
+          {/* Discover was the content feed before Documents replaced it. The
+              page registry already classified it "orphaned — not linked from
+              sidebar", and nothing in the app navigated to it. Redirected
+              rather than removed outright, so an old bookmark lands somewhere
+              real instead of on a blank router miss. */}
+          <Route path="/discover"                      element={<Navigate to="/documents" replace />} />
           <Route path="/signals"                       element={<Signals />} />
           <Route path="/workflows"                     element={<Workflows />} />
           <Route path="/content-drafts"                element={<ContentDrafts />} />

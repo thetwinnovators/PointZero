@@ -55,7 +55,7 @@ const RAW_NODES = [
     icon:  Globe,
     label: 'Web Search',
     sub:   'SearXNG · Jina Reader',
-    desc:  'Live search via SearXNG aggregator and Jina content reader. Results surface in: Discover feed, Search view, and Signals. Saved articles land in Knowledge Base → Saves. Topics found here can be followed via Discover. The "research a topic" Flow AI command runs a full web search → Jina extraction → Ollama summarisation pipeline and saves the result directly to Documents.',
+    desc:  'Live search via SearXNG aggregator and Jina content reader. Results surface in: Search view and Signals. Saved articles land in Knowledge Base → Saves. The "research a topic" Flow AI command runs a full web search → Jina extraction → Ollama summarisation pipeline and saves the result directly to Documents.',
     badgeFn: () => 'On demand',
   },
   {
