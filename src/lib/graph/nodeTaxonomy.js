@@ -42,9 +42,17 @@ const FALLBACK = { id: 'unknown', label: 'Unknown', color: '#94a3b8', scale: 1 }
  * than a kind of node: something was ingested and never related to anything. In
  * the type colour it looks like a Topic nobody has opened; in this one it looks
  * like what it is, and a cluster of them is visible at a glance.
+ *
+ * ── Why the scale is 0.85 and not 0.62 ──────────────────────────────────────
+ *
+ * It was 0.62, and on the live graph that turned out to be a statement rather
+ * than a shade: 456 of 509 nodes have no edges, so nine nodes in ten shrank at
+ * once and the graph read as mostly empty. Unconnected is worth showing and is
+ * not worth making a node nearly disappear over — at this size the colour still
+ * separates them at a glance while they keep their place in the field.
  */
 export const ORPHAN_RGB = [51, 65, 85]
-export const ORPHAN_SCALE = 0.62
+export const ORPHAN_SCALE = 0.85
 
 /** How long a newly-ingested node stays lit before settling to its type
  *  colour. Long enough to notice on a glance away, short enough not to read as
