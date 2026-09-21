@@ -70,7 +70,7 @@ const describesANoteTool = async () => ({
     unknowns: [],
   },
 })
-const noRewrite = async () => new Map()
+const noRewrite = async () => null
 
 /** The evidence check, stubbed. Same reason as the two above: it talks to the
  *  same container. Withdrawing nothing is the neutral answer — every finding
@@ -112,7 +112,7 @@ beforeAll(async () => {
 
   const store = new FlowReportStore(new Database(join(dir, 'db.sqlite')))
   const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never,
-    comprehend: describesANoteTool, rewrite: noRewrite,
+    comprehend: describesANoteTool, rewrite: noRewrite as never,
   })
   const project = store.createProject({
     name: 'Notes', repositoryDisplayName: 'notes',

@@ -37,8 +37,9 @@ import {
 
 /** The per-product rewrite, stubbed. Same reason as the description above: it
  *  talks to the same container, and a suite that called it would spend ninety
- *  seconds proving the model can write English. */
-const noRewrite = async () => new Map()
+ *  seconds proving the model can write English. One call per finding now, so
+ *  null is the answer for "nothing to add". */
+const noRewrite = async () => null
 
 /** The evidence check, stubbed. Same reason as the two above: it talks to the
  *  same container. Withdrawing nothing is the neutral answer — every finding
@@ -132,7 +133,7 @@ beforeEach(() => {
   writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
   writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite })
+  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite as never })
 })
 
 afterEach(() => {
@@ -367,7 +368,7 @@ describe('checking findings against the code they cite', () => {
 
   it('removes a withdrawn finding and keeps the rest', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite,
+      comprehend: noComprehension, rewrite: noRewrite as never,
       adjudicate: withdrawing('drop-me', 'the match was an unrelated word') as never,
     })
     const p = makeProject()
@@ -379,7 +380,7 @@ describe('checking findings against the code they cite', () => {
 
   it('says how many went and why, where the report prints limitations', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite,
+      comprehend: noComprehension, rewrite: noRewrite as never,
       adjudicate: withdrawing('drop-me', 'the match was an unrelated word') as never,
     })
     const p = makeProject()
@@ -397,7 +398,7 @@ describe('checking findings against the code they cite', () => {
   // would price a critical finding that is no longer in the report.
   it('rescores the section without the withdrawn finding', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite,
+      comprehend: noComprehension, rewrite: noRewrite as never,
       adjudicate: withdrawing('drop-me', 'unrelated') as never,
     })
     const p = makeProject()
@@ -410,7 +411,7 @@ describe('checking findings against the code they cite', () => {
 
   it('leaves the section alone when the check itself fails', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite,
+      comprehend: noComprehension, rewrite: noRewrite as never,
       adjudicate: (async () => { throw new Error('model unreachable') }) as never,
     })
     const p = makeProject()
@@ -453,7 +454,7 @@ describe('locating a finding in the code', () => {
 
   it('records the name, and builds a prompt that can be run', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite, adjudicate: withdrawNothing as never,
+      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never,
       locate: ((f: string) => locating(f)) as never,
     })
     const p = makeProject()
@@ -471,7 +472,7 @@ describe('locating a finding in the code', () => {
 
   it('leaves the finding alone when nothing could be located', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite, adjudicate: withdrawNothing as never,
+      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never,
       locate: (async () => null) as never,
     })
     const p = makeProject()
@@ -485,7 +486,7 @@ describe('locating a finding in the code', () => {
   // One finding without a location is not a failed run.
   it('survives the pass throwing', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite, adjudicate: withdrawNothing as never,
+      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never,
       locate: (async () => { throw new Error('model gone') }) as never,
     })
     const p = makeProject()

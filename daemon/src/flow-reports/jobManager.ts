@@ -36,7 +36,7 @@ import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
 import { buildRepoMap } from './report/repoMap.js'
 import { understandRepository, type Comprehension } from './comprehend/understand.js'
-import { rewriteSection } from './comprehend/rewrite.js'
+import { rewriteFinding } from './comprehend/rewrite.js'
 import { adjudicateSection } from './comprehend/adjudicate.js'
 import { insightFor, worthLocating, insightPrompt } from './comprehend/extract.js'
 import { termsOf, excerpt } from './comprehend/adjudicate.js'
@@ -105,6 +105,9 @@ const WEIGHT = {
  */
 const LOCATE_BUDGET = 14
 
+/** The same bargain for the rewrite, which is now also a call per finding. */
+const REWRITE_BUDGET = 30
+
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
   /**
@@ -126,7 +129,7 @@ export interface StartOptions extends ScanOptions {
   /** How findings get rewritten for this product. Injectable for the same
    *  reason as `comprehend`: it talks to the same container, and a suite that
    *  called it spent ninety seconds proving the model can write English. */
-  rewrite?: typeof rewriteSection
+  rewrite?: typeof rewriteFinding
   /** Seam for tests: the real one talks to a local model. */
   adjudicate?: typeof adjudicateSection
   /** Seam for tests: the per-file location pass, one model call per finding. */
@@ -158,7 +161,7 @@ export class AnalysisJobManager {
   ) {
     this.store = store
     this.comprehend = o.comprehend ?? understandRepository
-    this.rewrite = o.rewrite ?? rewriteSection
+    this.rewrite = o.rewrite ?? rewriteFinding
     this.adjudicate = o.adjudicate ?? adjudicateSection
     this.locate = o.locate ?? insightFor
   }
@@ -566,6 +569,9 @@ export class AnalysisJobManager {
       const product = comprehension.model
       const persistedForRewrite = this.store.getRun(runId)!
       let rewritten = 0
+      // Same reasoning as the location budget, and the same order of cost: one
+      // call per finding, and a large repository has forty-odd of them.
+      let rewriteBudget = REWRITE_BUDGET
 
       for (const section of persistedForRewrite.sections) {
         if (cancelled()) break
@@ -575,14 +581,25 @@ export class AnalysisJobManager {
         this.emit({ runId, projectId, currentStage: `Writing up ${label}`, progress: lastProgress })
 
         try {
-          const tailored = await this.rewrite(
-            label, section.findings, product, scan.files, { signal })
+          // One call per finding, not one per section. The batched version
+          // handed the model nine findings and asked for three fields each —
+          // twenty-seven pieces of prose in one generation — and three of the
+          // nine came back usable. The location pass, which asks one question
+          // about one file, works. The difference is the size of the job.
+          const tailored = new Map<string, Awaited<ReturnType<Rewrite>>>()
+          for (const f of section.findings) {
+            if (cancelled() || rewriteBudget <= 0) break
+            rewriteBudget -= 1
+            const t = await this.rewrite(f, product, scan.files, { signal })
+            if (t) tailored.set(f.id, t)
+          }
           if (tailored.size === 0) continue
+
           this.store.saveSection(runId, {
             ...section,
             findings: section.findings.map((f) => {
               const t = tailored.get(f.id)
-              return t ? { ...f, tailored: t } : f
+              return t ? { ...f, tailored: t ?? undefined } : f
             }),
           })
           rewritten += tailored.size

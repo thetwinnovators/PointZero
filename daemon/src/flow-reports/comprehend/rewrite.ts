@@ -40,9 +40,17 @@ import type { Finding } from '../types.js'
 
 /** The prose a rewrite may replace. Nothing structural is in here. */
 export interface TailoredText {
-  /** A claim about this product, replacing a catalogue title. */
-  title: string
-  /** What it means here, in ordinary words. */
+  /**
+   * What the finding means here, in ordinary words.
+   *
+   * ── The title is not in here, and was ─────────────────────────────────────
+   *
+   * The model used to rewrite the heading too, and it made it worse every time.
+   * Measured: "Every link previews the same, because the tags are static"
+   * became "Static Link Previews for Design System Tooling" — a label where
+   * there had been a sentence that says what is wrong. The measured title is
+   * the finding's claim and it now always stands as the heading.
+   */
   whatItMeans: string
   /** Why it matters to THIS product, naming its own actors and flows. */
   whyItMatters: string
@@ -61,7 +69,6 @@ Rules you must not break:
   files, same severity. You are changing the words, not the claim.
 - Never mention a file, a count or a number that is not in the finding you were
   given.
-- Never add a finding, drop a finding, or merge two findings.
 - Use ONLY the product's own vocabulary — the actors and entities you were
   given. If the finding you are rewriting uses words that do not belong to
   this product (for example it talks about bookings, providers or stylists and
@@ -96,9 +103,13 @@ Your reply is REJECTED for a finding if any of these are true:
 - "whatToDo" is standard practice — add tests, set up CI, improve documentation,
   clean up dependencies — rather than a change to a named part of this code.
 
+You are given ONE finding and the code it was measured in. Do not restate its
+title; that is fixed and stays as written.
+
 Reply with JSON only:
-{ "findings": [ { "id": "...", "title": "...", "whatItMeans": "...",
-  "whyItMatters": "...", "whatToDo": ["...", "..."] } ] }`
+{ "whatItMeans": "...", "whyItMatters": "...", "whatToDo": ["...", "..."] }
+Reply {} if you cannot say anything specific about this code. That is expected
+and costs nothing.`
 
 /** What the model is shown about one finding. Deliberately small: it needs the
  *  claim and where it lives, not the catalogue prose it is replacing. */
@@ -141,82 +152,78 @@ const TOO_GENERIC = new Set([
   'accounts', 'customer', 'customers', 'item', 'items', 'thing', 'things',
 ])
 
-function grounded(t: TailoredText, f: Finding, product: ProductModel): boolean {
-  const hay = `${t.title} ${t.whatItMeans} ${t.whyItMatters} ${t.whatToDo.join(' ')}`.toLowerCase()
+/**
+ * Does this rewrite say anything the catalogue did not?
+ *
+ * ── It has to name the CODE, not the description ─────────────────────────────
+ *
+ * An earlier version accepted a match against the product's own nouns, and the
+ * loophole was immediate: "users share links to specific screens in their
+ * design system" cleared it on the phrase "design system", while saying nothing
+ * that could not be said of any website. The description is what the model was
+ * just told; repeating it is not evidence of having read anything.
+ *
+ * So the test is a file this finding cites, or the identifier the location pass
+ * verified in that file. Both are things that exist in the repository and
+ * nowhere else.
+ */
+function grounded(t: TailoredText, f: Finding): boolean {
+  const hay = `${t.whatItMeans} ${t.whyItMatters} ${t.whatToDo.join(' ')}`.toLowerCase()
 
-  // Nouns the product actually chose. `User` and `Admin` are what a description
-  // falls back to when it has nothing specific to say, and "users" appears in
-  // almost any English sentence — measured, four rewrites passed this check on
-  // that word alone while saying nothing about the product at all.
-  const nouns = [
-    ...product.entities,
-    ...product.actors.map((a) => a.name),
-    ...product.coreFlows.map((c) => c.name),
-  ].map((n) => String(n).toLowerCase())
-    .filter((n) => n.length >= 5 && !TOO_GENERIC.has(n))
+  const anchors = [
+    ...(f.evidence.map((e) => e.path).filter(Boolean) as string[])
+      .flatMap((p) => [p.toLowerCase(), p.split('/').pop()!.toLowerCase().replace(/\.[^.]+$/, '')]),
+    ...(f.located ? [f.located.identifier.toLowerCase()] : []),
+  ].filter((n) => n.length >= 4)
 
-  // Anything from the code the finding actually cites.
-  const files = (f.evidence.map((e) => e.path).filter(Boolean) as string[])
-    .flatMap((p) => [p.toLowerCase(), p.split('/').pop()!.toLowerCase().replace(/\.[^.]+$/, '')])
-    .filter((n) => n.length >= 4)
-
-  return [...nouns, ...files].some((n) => hay.includes(n))
+  return anchors.some((n) => hay.includes(n))
 }
 
-function validate(
-  raw: unknown,
-  wanted: Set<string>,
-): Map<string, TailoredText> {
-  const out = new Map<string, TailoredText>()
-  if (!raw || typeof raw !== 'object') return out
-  const list = (raw as Record<string, unknown>)['findings']
-  if (!Array.isArray(list)) return out
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
-  for (const item of list) {
-    if (!item || typeof item !== 'object') continue
-    const r = item as Record<string, unknown>
-    const id = typeof r['id'] === 'string' ? r['id'] : ''
-    // An id we did not send is a finding the model invented. Dropped.
-    if (!wanted.has(id)) continue
+/** One reply, for one finding. Nothing is keyed by id because nothing else was
+ *  sent — which removes the whole class of a reply attached to the wrong one. */
+function validate(raw: unknown): TailoredText | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
 
-    const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-    const title = str(r['title'])
-    const whatItMeans = str(r['whatItMeans'])
-    const whyItMatters = str(r['whyItMatters'])
-    const whatToDo = Array.isArray(r['whatToDo'])
-      ? (r['whatToDo'] as unknown[]).map(str).filter((s) => s !== '').slice(0, 5)
-      : []
+  const whatItMeans = str(r['whatItMeans'])
+  const whyItMatters = str(r['whyItMatters'])
+  const whatToDo = Array.isArray(r['whatToDo'])
+    ? (r['whatToDo'] as unknown[]).map(str).filter((x) => x !== '').slice(0, 5)
+    : []
 
-    // Partial prose is worse than none: a finding with a rewritten title and a
-    // catalogue body reads as though the two are about different things.
-    if (!title || !whatItMeans || !whyItMatters || whatToDo.length === 0) continue
-    out.set(id, { title, whatItMeans, whyItMatters, whatToDo })
-  }
-  return out
+  // Partial prose is worse than none: half a rewrite beside half the catalogue
+  // reads as two documents spliced together.
+  if (!whatItMeans || !whyItMatters || whatToDo.length === 0) return null
+  return { whatItMeans, whyItMatters, whatToDo }
 }
 
 /**
- * Rewrite one section's findings.
+ * Rewrite ONE finding.
  *
- * Batched: one call per section rather than one per finding, because thirty-odd
- * calls at eight seconds each is five minutes of a user's run, and the findings
- * in a section share a context the model reads once.
+ * ── Why not a section at a time ──────────────────────────────────────────────
  *
- * Returns an empty map on any failure. The caller keeps the catalogue prose.
+ * It was, and the batch was the problem. The SEO section handed the model nine
+ * findings in one call and asked for three fields each — twenty-seven pieces of
+ * prose in a single generation — and three of the nine came back usable. The
+ * location pass, which asks one question about one file, works. The difference
+ * is the size of the job, not the prompt.
+ *
+ * Returns null on any failure, and the caller keeps the analyser's wording —
+ * which measured better than the rewrite in every side-by-side comparison so
+ * far. Producing nothing here is a good outcome, not a degraded one.
  */
-export async function rewriteSection(
-  sectionLabel: string,
-  findings: Finding[],
+export async function rewriteFinding(
+  finding: Finding,
   product: ProductModel,
   /** The scanned files, so the model can see the code it is writing about. */
   files: ReadonlyArray<{ path: string; text: string }> = [],
   o: { model?: string; timeoutMs?: number; signal?: AbortSignal } = {},
-): Promise<Map<string, TailoredText>> {
-  if (findings.length === 0) return new Map()
-
+): Promise<TailoredText | null> {
   const status = await modelStatus()
   const name = chooseModel(status, o.model ?? DEFAULT_MODEL)
-  if (!name) return new Map()
+  if (!name) return null
 
   const byPath = new Map(files.map((f) => [f.path, f.text]))
 
@@ -228,23 +235,14 @@ export async function rewriteSection(
         product: {
           whatItIs: product.whatItIs,
           domain: product.domain,
-          actors: product.actors,
           entities: product.entities,
-          coreFlows: product.coreFlows.map((f) => f.name),
         },
-        section: sectionLabel,
-        findings: findings.map((f) => describe(f, byPath)),
+        finding: describe(finding, byPath),
       }),
     },
-  ], { model: name, timeoutMs: o.timeoutMs ?? 180_000, signal: o.signal })
+  ], { model: name, timeoutMs: o.timeoutMs ?? 90_000, signal: o.signal })
 
-  const out = validate(raw, new Set(findings.map((f) => f.id)))
-
-  // A rewrite that names nothing from this product or this codebase is dropped,
-  // and the carefully written catalogue wording stands instead.
-  const byId = new Map(findings.map((f) => [f.id, f]))
-  for (const [id, text] of [...out]) {
-    if (!grounded(text, byId.get(id)!, product)) out.delete(id)
-  }
-  return out
+  const text = validate(raw)
+  if (!text) return null
+  return grounded(text, finding) ? text : null
 }

@@ -86,11 +86,11 @@ function findingBlock(f: Finding, index: number): string {
   const out: string[] = []
   const plain = describePlainly(f)
 
-  // The tailored title is a claim about this product; the measured one is the
-  // catalogue's. When both exist the tailored one leads and the measured one
-  // is kept under "Technical detail", so a reader can always see what was
-  // actually matched behind the sentence written about it.
-  out.push(`#### ${index}. ${f.tailored?.title ?? f.title}`)
+  // The measured title, always. The model used to rewrite this too and made it
+  // worse every time: "Every link previews the same, because the tags are
+  // static" became "Static Link Previews for Design System Tooling" — a label
+  // where there had been a sentence that says what is wrong.
+  out.push(`#### ${index}. ${f.title}`)
   out.push('')
   out.push(`**${SEVERITY_LABEL[f.severity]}** · Confidence: ${CONFIDENCE_LABEL[f.confidence]}`
     + (f.requiresManualValidation ? ' · **Requires manual validation**' : ''))

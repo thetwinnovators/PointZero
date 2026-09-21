@@ -39,8 +39,9 @@ import { DEFAULT_SETTINGS, CATEGORY_LABEL, REPORT_CATEGORIES, type FlowReportRun
 
 /** The per-product rewrite, stubbed. Same reason as the description above: it
  *  talks to the same container, and a suite that called it would spend ninety
- *  seconds proving the model can write English. */
-const noRewrite = async () => new Map()
+ *  seconds proving the model can write English. One call per finding now, so
+ *  null is the answer for "nothing to add". */
+const noRewrite = async () => null
 
 /** The evidence check, stubbed. Same reason as the two above: it talks to the
  *  same container. Withdrawing nothing is the neutral answer — every finding
@@ -93,7 +94,7 @@ beforeAll(async () => {
   write('src/pages/Home.tsx', 'export default function Home() { try { go() } catch (e) {} return <div /> }')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite })
+  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite as never })
   const project = store.createProject({
     name: 'Demo App', repositoryDisplayName: 'demo-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,
