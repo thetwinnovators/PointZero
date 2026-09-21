@@ -47,6 +47,10 @@ const noRewrite = async () => new Map()
  *  the analysers produced reaches the assertions unchanged. */
 const withdrawNothing = async () => new Map()
 
+/** The per-file location pass, stubbed: one model call per finding, and a
+ *  suite that made them would spend a minute proving the container is up. */
+const locateNothing = async () => null
+
 const noComprehension = async () => ({
   producedBy: 'stub',
   filesRead: ['package.json'],
@@ -89,7 +93,7 @@ beforeAll(async () => {
   write('src/pages/Home.tsx', 'export default function Home() { try { go() } catch (e) {} return <div /> }')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, comprehend: noComprehension, rewrite: noRewrite })
+  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite })
   const project = store.createProject({
     name: 'Demo App', repositoryDisplayName: 'demo-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,

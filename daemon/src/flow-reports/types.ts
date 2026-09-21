@@ -220,6 +220,25 @@ export interface Finding {
    * reachable, or when what came back did not validate.
    */
   tailored?: TailoredText
+
+  /**
+   * Where in the code this finding actually is.
+   *
+   * The file comes from the scan and the claim from the analyser; only the
+   * identifier comes from the model, and it is kept only when it occurs in that
+   * file as a whole word. So a reader following this lands on a real name in a
+   * real file rather than on a plausible-sounding one.
+   *
+   * Absent for most findings, and that is ordinary: an absence has nothing to
+   * point at, a measurement has no single location, and a model that could not
+   * find the right name returns nothing rather than guessing.
+   */
+  located?: {
+    file: string
+    identifier: string
+    /** Up to ten words narrowing it further. May be empty. */
+    where: string
+  }
 }
 
 export type SectionStatus =

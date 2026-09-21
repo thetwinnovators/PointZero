@@ -77,6 +77,10 @@ const noRewrite = async () => new Map()
  *  the analysers produced reaches the assertions unchanged. */
 const withdrawNothing = async () => new Map()
 
+/** The per-file location pass, stubbed: one model call per finding, and a
+ *  suite that made them would spend a minute proving the container is up. */
+const locateNothing = async () => null
+
 let dir: string
 let markdown: string
 let run: FlowReportRun
@@ -107,7 +111,7 @@ beforeAll(async () => {
   write('src/pages/Editor.tsx', 'export default function Editor() { try { save() } catch (e) {} }')
 
   const store = new FlowReportStore(new Database(join(dir, 'db.sqlite')))
-  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never,
+  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never,
     comprehend: describesANoteTool, rewrite: noRewrite,
   })
   const project = store.createProject({

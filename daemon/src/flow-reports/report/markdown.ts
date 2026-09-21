@@ -132,6 +132,13 @@ function findingBlock(f: Finding, index: number): string {
   // ── 2. Where it was found ──
   out.push('##### Where it was found')
   out.push('')
+  // The named place, above the file list. A reader following a file path still
+  // has to search it; a reader following an identifier lands on the thing.
+  if (f.located) {
+    out.push(`**At.** \`${f.located.identifier}\` in \`${f.located.file}\``
+      + (f.located.where ? ` — ${f.located.where}.` : '.'))
+  }
+  out.push('')
   const located = f.evidence.filter((e) => e.path)
   if (located.length > 0) {
     const where = (e: typeof located[number]) =>

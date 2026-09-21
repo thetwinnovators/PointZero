@@ -38,6 +38,8 @@ import { buildRepoMap } from './report/repoMap.js'
 import { understandRepository, type Comprehension } from './comprehend/understand.js'
 import { rewriteSection } from './comprehend/rewrite.js'
 import { adjudicateSection } from './comprehend/adjudicate.js'
+import { insightFor, worthLocating, insightPrompt } from './comprehend/extract.js'
+import { termsOf, excerpt } from './comprehend/adjudicate.js'
 import type { FlowReportStore } from './store.js'
 import {
   REPORT_CATEGORIES, CATEGORY_LABEL,
@@ -89,6 +91,20 @@ const WEIGHT = {
   boundary: 1, scan: 6, understand: 3, section: 3, rewrite: 6, aggregate: 1, exports: 2,
 }
 
+/**
+ * How many findings a run will spend a model call locating.
+ *
+ * This is the one stage that costs a call per FINDING rather than per section,
+ * and a large repository produces forty-odd. At roughly two seconds each that
+ * is a minute and a half added to a run somebody is watching, for diminishing
+ * returns: the twentieth located finding is read by nobody who did not already
+ * act on the first five.
+ *
+ * Findings are taken in severity order, so the budget is spent where it is
+ * worth spending, and running out costs locations rather than findings.
+ */
+const LOCATE_BUDGET = 14
+
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
   /**
@@ -113,17 +129,21 @@ export interface StartOptions extends ScanOptions {
   rewrite?: typeof rewriteSection
   /** Seam for tests: the real one talks to a local model. */
   adjudicate?: typeof adjudicateSection
+  /** Seam for tests: the per-file location pass, one model call per finding. */
+  locate?: typeof insightFor
 }
 
 export type Comprehend = NonNullable<StartOptions['comprehend']>
 export type Rewrite = NonNullable<StartOptions['rewrite']>
 export type Adjudicate = NonNullable<StartOptions['adjudicate']>
+export type Locate = NonNullable<StartOptions['locate']>
 
 export class AnalysisJobManager {
   private readonly store: FlowReportStore
   private readonly comprehend: Comprehend
   private readonly rewrite: Rewrite
   private readonly adjudicate: Adjudicate
+  private readonly locate: Locate
   private readonly subscribers = new Set<Subscriber>()
   private readonly running = new Map<string, { controller: AbortController; done: Promise<void> }>()
 
@@ -131,12 +151,16 @@ export class AnalysisJobManager {
    *  test passes a stub here once rather than at every `start`. */
   constructor(
     store: FlowReportStore,
-    o: { comprehend?: Comprehend; rewrite?: Rewrite; adjudicate?: Adjudicate } = {},
+    o: {
+      comprehend?: Comprehend; rewrite?: Rewrite
+      adjudicate?: Adjudicate; locate?: Locate
+    } = {},
   ) {
     this.store = store
     this.comprehend = o.comprehend ?? understandRepository
     this.rewrite = o.rewrite ?? rewriteSection
     this.adjudicate = o.adjudicate ?? adjudicateSection
+    this.locate = o.locate ?? insightFor
   }
 
   subscribe(fn: Subscriber): () => void {
@@ -444,7 +468,90 @@ export class AnalysisJobManager {
 
     if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
 
-    // ── 6. Say it in this product's words ──
+    // ── 6. Point at where in the code each finding actually is ──
+    //
+    // The analysers know WHAT is wrong and which files it is in. They do not
+    // know which function, constant or component inside those files — and that
+    // is the difference between a reader who has to go looking and one who can
+    // open the file and land on it.
+    //
+    // One model call per finding, on a snippet, asking only for a name. The
+    // claim is not up for discussion: it comes from the analyser and the model
+    // is told so. The file is injected rather than generated, and the name is
+    // kept only when it occurs in that file as a whole word — so of the three
+    // parts a reader sees, only one can be wrong, and that one is checked.
+    //
+    // Budgeted, because this is a call per finding rather than per section. The
+    // findings are taken in severity order so the budget is spent on what
+    // matters, and a run that hits the cap loses locations rather than findings.
+    if (comprehension.model) {
+      const persistedForLocate = this.store.getRun(runId)!
+      const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
+      let budget = LOCATE_BUDGET
+      let located = 0
+
+      for (const section of persistedForLocate.sections) {
+        if (cancelled() || budget <= 0) break
+        // The pre-filter runs before any call: an absence has nothing to point
+        // at, and a finding whose title is a count has no single location.
+        const candidates = section.findings
+          .filter((f) => worthLocating(f))
+          .sort((a, b) => (rank[a.severity] ?? 9) - (rank[b.severity] ?? 9))
+        if (candidates.length === 0) continue
+
+        const label = CATEGORY_LABEL[section.category] ?? section.category
+        this.store.updateRun(runId, { currentStage: `Locating ${label} findings in the code` })
+        this.emit({
+          runId, projectId, progress: lastProgress,
+          currentStage: `Locating ${label} findings in the code`,
+        })
+
+        const found = new Map<string, NonNullable<FlowReportRun['sections'][number]['findings'][number]['located']>>()
+        for (const f of candidates) {
+          if (cancelled() || budget <= 0) break
+          budget -= 1
+          const path = f.evidence.find((e) => e.path)?.path
+          const file = path ? scan.files.find((x) => x.path === path) : undefined
+          if (!path || !file) continue
+
+          // The region of the file the finding is about, rather than its first
+          // two thousand characters — which on a large file is the imports.
+          const window = excerpt(file.text, termsOf(f), 1_800) ?? file.text.slice(0, 1_800)
+          try {
+            const insight = await this.locate(path, window, f.title, { signal })
+            if (insight) found.set(f.id, {
+              file: insight.file, identifier: insight.identifier, where: insight.where,
+            })
+          } catch { /* one finding without a location is not a failed run */ }
+        }
+
+        if (found.size === 0) continue
+        this.store.saveSection(runId, {
+          ...section,
+          findings: section.findings.map((f) => {
+            const at = found.get(f.id)
+            if (!at) return f
+            // The prompt is assembled here, from a path the scan supplied, a
+            // name that was verified, and the analyser's own words.
+            const prompt = {
+              title: `Fix at ${at.identifier}`,
+              prompt: insightPrompt(at, f.title, f.recommendation),
+              intendedOutcome: f.recommendation,
+              affectedPaths: [at.file],
+            }
+            return { ...f, located: at, claudeCodePrompts: [...f.claudeCodePrompts, prompt] }
+          }),
+        })
+        located += found.size
+      }
+      if (located > 0) {
+        note('info', 'analyzing', `Located ${located} finding(s) at a named place in the code`)
+      }
+    }
+
+    if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
+
+    // ── 7. Say it in this product's words ──
     //
     // Everything above measured. This rewrites what was measured so it speaks
     // about this product rather than about software in general — the same

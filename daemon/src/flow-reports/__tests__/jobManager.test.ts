@@ -45,6 +45,10 @@ const noRewrite = async () => new Map()
  *  the analysers produced reaches the assertions unchanged. */
 const withdrawNothing = async () => new Map()
 
+/** The per-file location pass, stubbed: one model call per finding, and a
+ *  suite that made them would spend a minute proving the container is up. */
+const locateNothing = async () => null
+
 const noComprehension = async () => ({
   producedBy: 'stub',
   filesRead: ['package.json'],
@@ -128,7 +132,7 @@ beforeEach(() => {
   writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
   writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, comprehend: noComprehension, rewrite: noRewrite })
+  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite })
 })
 
 afterEach(() => {
@@ -417,6 +421,79 @@ describe('checking findings against the code they cite', () => {
     // Recorded rather than swallowed: a check that did not run is not a check
     // that passed.
     expect(persisted.warnings.some((w) => /not checked against the code/.test(w.message))).toBe(true)
+  })
+})
+
+// ── Pointing at where in the code a finding is ──────────────────────────────
+//
+// The analysers know what is wrong and which file it is in; they do not know
+// which function. One model call per finding closes that gap, and what matters
+// here is that the claim and the path stay deterministic while only the name
+// comes from the model.
+describe('locating a finding in the code', () => {
+  const withFinding = (category: ReportCategory): SectionAnalyzer => ({
+    category,
+    async run(): Promise<ReportSectionResult> {
+      const f: Finding = {
+        id: 'catch-swallow', category,
+        title: 'Catch blocks that discard the error they caught',
+        summary: 's', severity: 'high' as Severity, confidence: 'high', status: 'open',
+        impact: 'i', recommendation: 'Surface or report it.', rationale: 'ra',
+        evidence: [{ kind: 'file', path: 'src/index.ts', description: 'd' }],
+        claudeCodePrompts: [],
+      }
+      return {
+        category, status: 'completed', score: 40,
+        summary: 'one finding', findings: [f], limitations: [],
+      }
+    },
+  })
+
+  const locating = async (file: string) => ({ file, identifier: 'a', where: 'the catch block' })
+
+  it('records the name, and builds a prompt that can be run', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite, adjudicate: withdrawNothing as never,
+      locate: ((f: string) => locating(f)) as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFinding('error_log')])
+    await m.wait(run.id)
+    const f = store.getRun(run.id)!.sections[0]!.findings[0]!
+
+    expect(f.located).toEqual({ file: 'src/index.ts', identifier: 'a', where: 'the catch block' })
+    const prompt = f.claudeCodePrompts.at(-1)!
+    expect(prompt.prompt).toContain('Open src/index.ts and fix a')
+    // The claim in the prompt is the analyser's, not the model's.
+    expect(prompt.prompt).toContain('Catch blocks that discard the error they caught')
+    expect(prompt.affectedPaths).toEqual(['src/index.ts'])
+  })
+
+  it('leaves the finding alone when nothing could be located', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite, adjudicate: withdrawNothing as never,
+      locate: (async () => null) as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFinding('error_log')])
+    await m.wait(run.id)
+    const f = store.getRun(run.id)!.sections[0]!.findings[0]!
+    expect(f.located).toBeUndefined()
+    expect(f.claudeCodePrompts).toEqual([])
+  })
+
+  // One finding without a location is not a failed run.
+  it('survives the pass throwing', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite, adjudicate: withdrawNothing as never,
+      locate: (async () => { throw new Error('model gone') }) as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFinding('error_log')])
+    await m.wait(run.id)
+    const got = store.getRun(run.id)!
+    expect(['completed', 'completed_with_warnings']).toContain(got.status)
+    expect(got.sections[0]!.findings).toHaveLength(1)
   })
 })
 
