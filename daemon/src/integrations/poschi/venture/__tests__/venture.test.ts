@@ -110,7 +110,16 @@ describe('the gap document', () => {
 })
 
 describe('compliance', () => {
-  const SUBS = [f('src/billing.ts', 'export const subscription = 1\nexport function cancelSubscription() {}')]
+  // A recurring charge, spelled the way one actually is. This used to be
+  // `export const subscription = 1`, and a variable of that name is no longer
+  // enough: the gate it feeds decides whether federal negative-option rules are
+  // reported at all, and the loose version matched the word "unsubscribe" in a
+  // newsletter, putting those rules in a report for a site that bills nobody.
+  const SUBS = [f('src/billing.ts', [
+    "export const subscription_id = 'sub_1'",
+    "export const billing_cycle = 'monthly'",
+    'export function cancelSubscription() {}',
+  ].join('\n'))]
 
   it('is not a verdict, and says so before any finding', () => {
     const r = analyseCompliance(SUBS)

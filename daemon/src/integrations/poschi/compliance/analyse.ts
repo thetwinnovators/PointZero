@@ -86,24 +86,60 @@ export interface AnalyseComplianceOptions {
   collectsPayment?: boolean
 }
 
+/** Implementation, as opposed to documents describing it. A rule is triggered
+ *  by what the product does, and a specification of a schema nobody has built
+ *  is not a product that does it. */
+const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|sql|prisma|py|rb|go|php|cs|java|kt|vue|svelte)$/i
+
 export function analyseCompliance(
   files: readonly SourceFile[],
   opts: AnalyseComplianceOptions = {},
 ): ComplianceReport {
   const findings: ComplianceFinding[] = []
 
-  const subscription = any(files, /\bsubscription|subscribe\b/i)
-  const renewal = any(files, /\b(renew|autoRenew|auto_renew|billingCycle|recurringBilling)\b/i)
-  const cancel = any(files, /\bcancel(Subscription|_subscription)?\b/i)
+  // ── An obligation has to be triggered by the thing it is about ────────────
+  //
+  // These gates decide whether a rule applies at all, so a loose one does not
+  // produce a vague finding — it produces a confident finding about a product
+  // that does not exist. Measured against a portfolio site with no paid plans:
+  //
+  //   subscription  `/\bsubscription|subscribe\b/i`  matched six files, every
+  //                 one of them the word UNsubscribe in newsletter code. The
+  //                 alternation puts `\b` only before `subscription` and only
+  //                 after `subscribe`, so `unsubscribe` matched. That fired a
+  //                 high-severity finding about negative-option billing on a
+  //                 site that bills nobody.
+  //   cancel        `/\bcancel…?\b/i` matched four: `cancel-in-progress:` in a
+  //                 GitHub Actions workflow, and the word "Cancel" as a button
+  //                 label in two markdown documents.
+  //
+  // Both are identifier-shaped now, and read from code rather than from prose:
+  // a recurring charge names itself — `subscription_id`, `billing_cycle`,
+  // `cancel_at_period_end` — and a document describing one is not one.
+  const code = files.filter((f) => CODE_FILE.test(f.path))
+  const subscription = any(code, /\b(subscription_id|subscriptionId|stripe_subscription\w*|billing_cycle|billingCycle|cancel_at_period_end|current_period_end|auto_?renew(al|s|ing)?|price_id|priceId|plan_id|planId|subscription_status|subscriptionStatus)\b/i)
+  const renewal = any(code, /\b(autoRenew|auto_renew|billingCycle|billing_cycle|recurringBilling|current_period_end)\b/i)
+  const cancel = any(code, /\bcancel(_?subscription|_?membership|_?plan|_at_period_end)\b/i)
   const email = any(files, /\b(sendEmail|nodemailer|sendgrid|resend|mailer|email-templates)\b/i)
   const sms = any(files, /\b(twilio|sendSms|smsClient|messagebird)\b/i)
   const unsubscribe = any(files, /\b(unsubscribe|opt[_-]?out|listUnsubscribe)\b/i)
   const payouts = any(files, /\b(payout|stripeConnect|transfer|1099|providerEarnings)\b/i)
   const privacy = any(files, /\b(PrivacyModal|privacy[_-]?policy|privacyPolicy)\b/i)
   const terms = any(files, /\b(TermsModal|terms[_-]?of[_-]?service|termsOfService|AboutModal)\b/i)
-  const ageGate = any(files, /\b(dateOfBirth|dob|ageVerification|over18|minimumAge)\b/i)
-  const dataExport = any(files, /\b(exportData|downloadMyData|dataPortability|gdprExport)\b/i)
-  const deleteAccount = any(files, /\b(deleteAccount|closeAccount|deactivateAccount|eraseUser)\b/i)
+  const ageGate = any(code, /\b(dateOfBirth|date_of_birth|dob|ageVerification|over18|minimumAge)\b/i)
+  const dataExport = any(code, /\b(exportData|downloadMyData|dataPortability|gdprExport)\b/i)
+  const deleteAccount = any(code, /\b(deleteAccount|closeAccount|deactivateAccount|eraseUser)\b/i)
+
+  /**
+   * Whether this product has accounts at all.
+   *
+   * Two obligations below are about people the product holds data on — the
+   * right to see and delete it, and whether any of them are children. Neither
+   * question exists for something with no users, and both were being asked of
+   * every repository regardless. A static site was told that nothing in its
+   * signup establishes a user is an adult, on the strength of having no signup.
+   */
+  const accounts = any(code, /\b(signUp|sign_up|createUser|registerUser|createAccount|auth\.users|auth\.signUp|signInWithPassword|signInWithOAuth)\b/i)
 
   const images = opts.images ?? { total: 0, withAlt: 0 }
   const withoutAlt = Math.max(0, images.total - images.withAlt)
@@ -275,17 +311,23 @@ export function analyseCompliance(
     isAbsence: privacy.length === 0,
   })
 
-  if (deleteAccount.length === 0 || dataExport.length === 0) {
+  // Only where there are accounts to hold data about. Asked of a site with no
+  // users, this is a finding about nobody.
+  if (accounts.length > 0 && (deleteAccount.length === 0 || dataExport.length === 0)) {
     findings.push({
       id: 'data-rights',
       area: 'Privacy — access and deletion rights',
       title: 'No self-serve data export or account deletion appears in the code',
       severity: 'medium',
       confidence: 'indicated',
+      // The sentence that used to close this named one product's material —
+      // photographs, measurements, notes about a person's body — and was
+      // printed for every project analysed, including ones that hold none of it.
       detail: 'State privacy laws give consumers rights to access and delete their data, with '
         + 'deadlines. Handling those by hand is viable at small scale and becomes the thing that '
-        + 'misses a deadline. A styling product also holds unusually personal material — '
-        + 'photographs, measurements, notes about a person\'s body.',
+        + 'misses a deadline, because the first request arrives without warning. How sensitive '
+        + 'the data is decides how much this matters, and that is a question about what this '
+        + 'product stores rather than about its code.',
       files: [],
       because: 'Absence in these files. A request handled through support would not appear in the '
         + 'source, and at current scale that may be entirely adequate.',
@@ -296,27 +338,37 @@ export function analyseCompliance(
   }
 
   // ── Minors ──
-  findings.push({
-    id: 'age-gate',
-    area: 'Minors — COPPA and state rules',
-    title: ageGate.length > 0
-      ? 'Age or date of birth appears in signup'
-      : 'Nothing in signup establishes that a user is an adult',
-    severity: ageGate.length > 0 ? 'info' : 'medium',
-    confidence: 'indicated',
-    detail: ageGate.length > 0
-      ? 'An age signal exists in the code. What it is used for — refusing signup, or only being '
-        + 'stored — is the question.'
-      : 'No age check appears. Styling services are plausibly bought for teenagers, and a product '
-        + 'that knowingly collects a child\'s personal information without verifiable parental '
-        + 'consent is squarely inside COPPA. Photographs make this sharper.',
-    files: paths(ageGate),
-    because: 'Read from the files. Whether minors actually use the product is a business fact, '
-      + 'and it decides whether this matters at all.',
-    next: 'Decide the minimum age and state it in the terms, then enforce it at signup. If minors '
-      + 'are intended users, this needs counsel rather than a checkbox.',
-    isAbsence: ageGate.length === 0,
-  })
+  //
+  // Only where somebody signs up. "Nothing in signup establishes that a user is
+  // an adult" was being said of products with no signup, where it is true only
+  // in the way that any statement about a thing that does not exist is true.
+  if (accounts.length > 0) {
+    findings.push({
+      id: 'age-gate',
+      area: 'Minors — COPPA and state rules',
+      title: ageGate.length > 0
+        ? 'Age or date of birth appears in signup'
+        : 'Nothing in signup establishes that a user is an adult',
+      severity: ageGate.length > 0 ? 'info' : 'medium',
+      confidence: 'indicated',
+      // What was here speculated about one product's customers — that styling
+      // services are plausibly bought for teenagers, that photographs sharpen
+      // it — and said so about every project analysed.
+      detail: ageGate.length > 0
+        ? 'An age signal exists in the code. What it is used for — refusing signup, or only being '
+          + 'stored — is the question.'
+        : 'No age check appears at signup. A product that knowingly collects a child\'s personal '
+          + 'information without verifiable parental consent is inside COPPA, and several states '
+          + 'set their own thresholds on top. Whether any of that reaches this product depends on '
+          + 'who actually uses it.',
+      files: paths(ageGate),
+      because: 'Read from the files. Whether minors actually use the product is a business fact, '
+        + 'and it decides whether this matters at all.',
+      next: 'Decide the minimum age and state it in the terms, then enforce it at signup. If minors '
+        + 'are intended users, this needs counsel rather than a checkbox.',
+      isAbsence: ageGate.length === 0,
+    })
+  }
 
   // ── Payments ──
   if (opts.collectsPayment) {
@@ -367,9 +419,11 @@ export function analyseCompliance(
       title: 'No terms of service appear in the code',
       severity: 'medium',
       confidence: 'indicated',
+      // "between two people the platform introduced" described a marketplace,
+      // and was printed for projects that are not one.
       detail: 'Terms are what limit liability, set the cancellation and refund rules, and say who '
-        + 'is responsible when a service goes wrong between two people the platform introduced. '
-        + 'Without them, the default answers are the ones a court supplies.',
+        + 'is responsible when something goes wrong. Without them, the default answers are the '
+        + 'ones a court supplies.',
       files: [],
       because: 'Absence in these files. Terms served as a static page outside the application '
         + 'would not appear here.',

@@ -33,6 +33,25 @@ import { DEFAULT_SETTINGS, type FlowReportRun } from '../../types.js'
  *  can be true of the fixture below, which is a note-taking tool. */
 const FOREIGN = /\b(booking|bookings|stylist|stylists|appointment|appointments|salon)\b/gi
 
+/**
+ * Prose that assumes a product the fixture is not.
+ *
+ * The noun list above could not catch these, because every word in them is
+ * ordinary English. They were found by reading a report for a portfolio site,
+ * which was told that it holds "photographs, measurements, notes about a
+ * person's body", that "styling services are plausibly bought for teenagers",
+ * and that its terms should say who is responsible "between two people the
+ * platform introduced". All three were fixed sentences in findings that fire
+ * on every project analysed.
+ */
+const ASSUMED = [
+  /styling (product|service)/i,
+  /notes about a person's body/i,
+  /photographs, measurements/i,
+  /between two people the platform introduced/i,
+  /plausibly bought for teenagers/i,
+]
+
 /** A description of the fixture, as the comprehension step would produce it.
  *  Stubbed so the suite needs no model — see the note in jobManager. */
 const describesANoteTool = async () => ({
@@ -131,6 +150,16 @@ describe('a report speaks about the project it analysed', () => {
       return `…${markdown.slice(Math.max(0, at - 70), at + 70).replace(/\n/g, ' ')}…`
     })
     expect(hits, `the analysers' original product is named:\n${where.join('\n')}`).toEqual([])
+  })
+
+  it('assumes nothing about what the product sells or who buys it', () => {
+    for (const p of ASSUMED) {
+      const m = p.exec(markdown)
+      const where = m
+        ? `…${markdown.slice(Math.max(0, m.index - 90), m.index + 90).replace(/\n/g, ' ')}…`
+        : ''
+      expect(m, `a sentence written for another product:\n${where}`).toBeNull()
+    }
   })
 
   // `provider` is not on the foreign-noun list, because it legitimately means
