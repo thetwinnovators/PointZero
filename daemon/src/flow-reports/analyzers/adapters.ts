@@ -37,6 +37,11 @@ import {
 } from './applicability.js'
 import { dualRoleFindings, readAccountShape } from './dualRole.js'
 import { readRevenuePicture, revenueOpportunities } from './revenue.js'
+import {
+  errorStabilityChecks, telemetryChecks, qualityChecks, monetizationChecks,
+  seoChecks, journeyChecks, competitiveChecks, complianceChecks, securityChecks,
+  NOT_STATICALLY_CHECKABLE,
+} from './launchChecks.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
 import type { Finding, ReportCategory, ReportSectionResult, Severity } from '../types.js'
 import {
@@ -99,12 +104,19 @@ function summarise(category: string, findings: Array<{ severity: Severity }>): s
 function commonAdapter(
   category: ReportCategory,
   run: (ctx: AnalysisContext) => { findings: PoschiCommonFinding[] },
+  /** Pre-launch checks this section owns. Kept separate from the analyser so
+   *  the existing one stays the single source of what it already measures, and
+   *  so nothing here can duplicate a finding it already produces. */
+  extra?: (ctx: AnalysisContext) => PoschiCommonFinding[],
 ): SectionAnalyzer {
   return {
     category,
     async run(ctx): Promise<ReportSectionResult> {
       const raw = run(ctx)
-      const findings = collate(raw.findings.map((f) => normalizeCommonFinding(f, category)))
+      const added = extra ? extra(ctx) : []
+      const findings = collate(
+        [...raw.findings, ...added].map((f) => normalizeCommonFinding(f, category)),
+      )
       const limitations: string[] = []
       if (ctx.scan.truncated) {
         limitations.push(
@@ -126,12 +138,24 @@ function commonAdapter(
 
 // ── The seven ────────────────────────────────────────────────────────────────
 
-export const engineeringQualityAnalyzer = (): SectionAnalyzer =>
-  commonAdapter('engineering_quality', (ctx) =>
-    analyseQuality(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
+export const engineeringQualityAnalyzer = (): SectionAnalyzer => {
+  const base = commonAdapter('engineering_quality', (ctx) =>
+    analyseQuality(ctx.files) as unknown as { findings: PoschiCommonFinding[] },
+  (ctx) => qualityChecks(ctx.files))
+  return {
+    category: 'engineering_quality',
+    async run(ctx): Promise<ReportSectionResult> {
+      const r = await base.run(ctx)
+      // Said once, here, because this is the section a reader checks for build
+      // and test health — and the honest answer is that nothing was executed.
+      return { ...r, limitations: [...r.limitations, ...NOT_STATICALLY_CHECKABLE] }
+    },
+  }
+}
 
 export const seoAnalyzer = (): SectionAnalyzer =>
-  commonAdapter('seo', (ctx) => analyseSeo(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
+  commonAdapter('seo', (ctx) => analyseSeo(ctx.files) as unknown as { findings: PoschiCommonFinding[] },
+    (ctx) => seoChecks(ctx.files))
 
 /**
  * Monetization: where revenue could come from, and whether what exists works.
@@ -170,7 +194,8 @@ export const monetizationAnalyzer = (): SectionAnalyzer => ({
     const opportunities = revenueOpportunities(picture)
 
     const findings = collate(
-      [...opportunities, ...raw.findings].map((f) => normalizeCommonFinding(f, 'monetization')),
+      [...opportunities, ...monetizationChecks(ctx.files), ...raw.findings]
+        .map((f) => normalizeCommonFinding(f, 'monetization')),
     )
     const n = opportunities.length
 
@@ -243,7 +268,8 @@ export const roleJourneysAnalyzer = (): SectionAnalyzer => ({
     const withheld = !isMarket && dualRoleFindings(shape).length > 0
 
     const findings = collate(
-      [...raw.findings, ...dual].map((f) => normalizeCommonFinding(f, 'role_journeys')),
+      [...raw.findings, ...dual, ...journeyChecks(ctx.files)]
+        .map((f) => normalizeCommonFinding(f, 'role_journeys')),
     )
 
     return {
@@ -305,7 +331,10 @@ export const complianceAnalyzer = (): SectionAnalyzer => ({
       isMarket || !MARKETPLACE_ONLY_COMPLIANCE.has(f.id))
     const dropped = raw.findings.length - kept.length
 
-    const findings = collate(kept.map((f) => normalizeCommonFinding(f, 'compliance')))
+    const findings = collate(
+      [...kept, ...complianceChecks(ctx.files)]
+        .map((f) => normalizeCommonFinding(f, 'compliance')),
+    )
     return {
       category: 'compliance',
       status: 'completed',
@@ -514,7 +543,10 @@ export const securityQaAnalyzer = (): SectionAnalyzer => ({
       findings: PoschiSecurityFinding[]
       limitations: string[]
     }
-    const findings = collate(raw.findings.map(normalizeSecurityFinding))
+    const findings = collate([
+      ...raw.findings.map(normalizeSecurityFinding),
+      ...securityChecks(ctx.files).map((f) => normalizeCommonFinding(f, 'security_qa')),
+    ])
     return {
       category: 'security_qa',
       status: 'completed',
@@ -539,7 +571,8 @@ export const securityQaAnalyzer = (): SectionAnalyzer => ({
  */
 export const errorLogAnalyzer = (): SectionAnalyzer =>
   commonAdapter('error_log', (ctx) =>
-    analyseErrorHandling(ctx.files) as unknown as { findings: PoschiCommonFinding[] })
+    analyseErrorHandling(ctx.files) as unknown as { findings: PoschiCommonFinding[] },
+  (ctx) => errorStabilityChecks(ctx.files))
 
 /**
  * Competitive gaps, from `competitive.ts`.
@@ -567,8 +600,10 @@ export const competitiveGapsAnalyzer = (): SectionAnalyzer => ({
           + 'product that does not exist.',
       }
     }
-    const findings = collate(
-      raw.findings.map((f) => normalizeCommonFinding(f as unknown as PoschiCommonFinding, 'competitive_gaps')))
+    const findings = collate([
+      ...raw.findings.map((f) => normalizeCommonFinding(f as unknown as PoschiCommonFinding, 'competitive_gaps')),
+      ...competitiveChecks(ctx.files).map((f) => normalizeCommonFinding(f, 'competitive_gaps')),
+    ])
     return {
       category: 'competitive_gaps',
       status: 'completed',
@@ -644,7 +679,10 @@ export const productIntelAnalyzer = (): SectionAnalyzer => ({
       })
     }
 
-    const normalized = collate(findings.map((f) => normalizeCommonFinding(f, 'product_intel')))
+    const normalized = collate(
+      [...findings, ...telemetryChecks(ctx.files)]
+        .map((f) => normalizeCommonFinding(f, 'product_intel')),
+    )
     return {
       category: 'product_intel',
       status: 'completed',
