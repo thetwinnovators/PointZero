@@ -1,3 +1,5 @@
+import { suggestTopicLinks } from './autoLink.js'
+
 function nodeFromEntity(entity, type) {
   return {
     id: entity.id,
@@ -129,6 +131,18 @@ export function buildGraph(seed, userState = {}) {
   }
 
   const edges = [...explicit, ...implicit.values()]
+
+  // Documents nobody filed under a topic, related to topics they name.
+  //
+  // Measured before this existed: 411 of 427 documents had no edge at all, so
+  // the graph drew them as a field of unconnected dots around a small lit core
+  // — an accurate picture of the data and a useless one of the subject. The
+  // relations were in the text and nobody had written them down.
+  //
+  // Only orphans are considered, and the edges are marked `suggested`, so a
+  // decision somebody made is never overwritten by a guess and the two are
+  // always tellable apart.
+  edges.push(...suggestTopicLinks(nodes, edges))
 
   for (const edge of edges) {
     if (follows[edge.from] || follows[edge.to]) {
