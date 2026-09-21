@@ -49,6 +49,31 @@ describe('projects', () => {
     expect(got?.settings.depth).toBe('standard')
   })
 
+  // ── Where the folder path may appear ──────────────────────────────────────
+  //
+  // The index renders the list, so a path there would put somebody's whole
+  // directory layout on one screen and into any screenshot of it. A single
+  // project is different: it is the only place a user can confirm that the
+  // folder being analysed is the one they meant, because a display name is a
+  // basename and two directories called `app` look identical.
+  it('keeps the folder path off the list', () => {
+    store.createProject({
+      name: 'Pathy', repositoryDisplayName: 'pathy',
+      repositoryPath: 'C:/Users/someone/Desktop/pathy', settings: DEFAULT_SETTINGS,
+    })
+    const listed = store.listProjects()
+    expect(JSON.stringify(listed)).not.toContain('Desktop')
+    for (const p of listed) expect(p).not.toHaveProperty('repositoryPath')
+  })
+
+  it('gives the folder path for one project, which is what the page shows', () => {
+    const made = store.createProject({
+      name: 'Pathy2', repositoryDisplayName: 'pathy2',
+      repositoryPath: 'C:/Users/someone/Desktop/pathy2', settings: DEFAULT_SETTINGS,
+    })
+    expect(store.getProject(made.id)?.repositoryPath).toBe('C:/Users/someone/Desktop/pathy2')
+  })
+
   it('lists newest first', () => {
     const a = project({ name: 'A' })
     const b = project({ name: 'B' })

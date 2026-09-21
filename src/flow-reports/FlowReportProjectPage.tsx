@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import ReportView from './ReportView.js'
 import {
-  cancelRun, downloadArtifact, getRun, listProjects, listRuns, runLog, startRun,
+  cancelRun, downloadArtifact, getProject, getRun, listRuns, runLog, startRun,
   subscribeRun, updateProject,
   CATEGORY_LABEL, REPORT_CATEGORIES, STATUS_LABEL, TERMINAL,
   type AnalysisSettings, type FlowReportProject, type FlowReportRun, type RunLogEvent,
@@ -50,10 +50,11 @@ export default function FlowReportProjectPage() {
 
   const loadProject = useCallback(async () => {
     try {
-      const all = await listProjects()
-      const p = all.find((x) => x.id === projectId) ?? null
+      // The single-project endpoint rather than the list, because only it
+      // carries the folder path this page shows.
+      const p = await getProject(projectId)
       setProject(p)
-      setNotFound(p === null)
+      setNotFound(false)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -203,6 +204,18 @@ export default function FlowReportProjectPage() {
                   : ' · nothing leaves this machine'}</>
               : ' '}
           </p>
+          {/* The folder, in full. A display name is a basename, and two
+              directories called `app` are indistinguishable by it — so this is
+              the only thing on the page that answers "is it reading the right
+              one?". Selectable, so it can be pasted into a terminal. */}
+          {project?.repositoryPath && (
+            <p
+              className="mt-1 select-text break-all font-mono text-[11px] text-white/30"
+              title="The folder being analysed"
+            >
+              {project.repositoryPath}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">

@@ -2,12 +2,25 @@
 //
 // The HTTP surface for Flow Reports.
 //
-// ── The folder path lives here and stops here ────────────────────────────────
+// ── Where the folder path may and may not go ─────────────────────────────────
 //
-// A project's `repositoryPath` is accepted once, on create, and is never
-// returned by any endpoint. `listProjects` returns a projection without it and
-// the run payloads never carried it. The browser shows a display name; the only
-// component that knows where the folder is, is the one doing the reading.
+// It never reaches an export, a finding, a piece of evidence or a run payload.
+// Those get repository-relative paths only, which is what makes a report safe
+// to send to somebody: an absolute path is both a privacy leak and useless on
+// another machine. A test asserts no absolute path appears anywhere in a
+// stored run.
+//
+// It is also kept off the project INDEX, because that page lists every project
+// at once — a path there puts the whole of somebody's directory layout into
+// every screenshot of it.
+//
+// It IS returned for a single project, to the page showing that project. The
+// version that withheld it everywhere had already written down the reason it
+// was wrong: "a typo there is a scan of the wrong tree, and nothing in the
+// result would say so". A user watching a run had no way to confirm which
+// folder was being read — the display name is a basename, and two folders
+// called `app` look identical. This endpoint is loopback-only and behind the
+// daemon token, and it tells somebody where their own files are.
 //
 // ── Browsing is listing, not reading ─────────────────────────────────────────
 //
@@ -199,6 +212,20 @@ export function registerFlowReportRoutes(
     })
     const { repositoryPath: _omit, ...safe } = project
     return reply.code(201).send({ project: safe })
+  })
+
+  /**
+   * One project, including where it reads from.
+   *
+   * Separate from the list on purpose: the index must not carry paths, and the
+   * page for a single project must, so somebody can check that the folder being
+   * analysed is the one they meant.
+   */
+  app.get('/flow-reports/projects/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const project = store.getProject((req.params as any).id as string)
+    if (!project) return reply.code(404).send({ error: 'not found' })
+    return { project }
   })
 
   app.patch('/flow-reports/projects/:id', async (req, reply) => {

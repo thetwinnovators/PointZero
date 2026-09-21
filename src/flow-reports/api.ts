@@ -150,6 +150,19 @@ export interface FlowReportProject {
   id: string
   name: string
   repositoryDisplayName: string
+  /**
+   * Where the folder actually is.
+   *
+   * Only present on `getProject`, never on the list: the index shows every
+   * project at once, and a path there would put a whole directory layout into
+   * any screenshot of that page. On a single project's page it is the only way
+   * to confirm the folder being read is the one that was meant — two folders
+   * called `app` have the same display name.
+   *
+   * It stays out of every export. Reports carry repository-relative paths so
+   * they are safe to send to somebody and mean something on another machine.
+   */
+  repositoryPath?: string
   settings: AnalysisSettings
   latestRunId: string | null
   createdAt: string
@@ -250,6 +263,10 @@ export const browse = (path?: string) =>
 
 export const listProjects = async (): Promise<FlowReportProject[]> =>
   (await json<{ projects: FlowReportProject[] }>('/flow-reports/projects')).projects
+
+/** One project, including `repositoryPath`. The list deliberately omits it. */
+export const getProject = async (id: string): Promise<FlowReportProject> =>
+  (await json<{ project: FlowReportProject }>(`/flow-reports/projects/${id}`)).project
 
 export const createProject = async (input: {
   name?: string
