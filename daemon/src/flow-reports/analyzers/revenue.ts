@@ -335,7 +335,7 @@ export function revenueOpportunities(p: RevenuePicture): PoschiCommonFinding[] {
       because:
         'Read from the declared dependencies and imports, not from the words appearing '
         + 'somewhere — and from the absence of any allowance, included quantity or overage '
-        + 'beside them. Limits enforced by the provider\'s own account settings, or a plan '
+        + 'beside them. Limits set in the billing account of the service being used, or a plan '
         + 'allowance held outside the code, would not appear here.',
       next:
         'Measure what the busiest accounts cost to serve before pricing anything. If the spread '

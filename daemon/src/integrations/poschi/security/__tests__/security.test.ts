@@ -62,7 +62,7 @@ describe('the unauthenticated-write finding', () => {
     )
     // Without a root there is no config.toml, so it must NOT fire — and must
     // say so rather than assuming the function is safe.
-    expect(r.findings.find((x) => x.id === 'POSCHI-SEC-001')).toBeUndefined()
+    expect(r.findings.find((x) => x.id === 'SEC-001')).toBeUndefined()
     expect(r.limitations.join(' ')).toMatch(/config\.toml could not be read/)
     void CONFIG
   })
@@ -101,7 +101,7 @@ describe('RLS coverage', () => {
       'create table public.locked (id uuid);',
       'alter table locked enable row level security;',
     ].join('\n'))], {})
-    const finding = r.findings.find((x) => x.id === 'POSCHI-SEC-003')
+    const finding = r.findings.find((x) => x.id === 'SEC-003')
     expect(finding?.severity).toBe('info')
     expect(finding?.mitigating).toMatch(/fail-closed/i)
   })
@@ -112,7 +112,7 @@ describe('secrets are never reproduced', () => {
 
   it('reports a location and a hash, never the value', () => {
     const r = analyseSecurity([f('src/config.ts', `const k = "${LIVE}"`)], {})
-    const finding = r.findings.find((x) => x.id === 'POSCHI-SEC-004')
+    const finding = r.findings.find((x) => x.id === 'SEC-004')
     expect(finding).toBeDefined()
     const printed = JSON.stringify(finding)
     expect(printed).not.toContain(LIVE)

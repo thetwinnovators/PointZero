@@ -120,7 +120,7 @@ describe('what a stale checkout invalidates', () => {
 
 describe('the security analyser, which has a richer shape', () => {
   const sec = {
-    id: 'POSCHI-SEC-001',
+    id: 'SEC-001',
     title: 'Public endpoint writes without checking the caller',
     category: 'Authentication',
     severity: 'high' as const,

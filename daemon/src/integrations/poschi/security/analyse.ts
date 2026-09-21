@@ -319,7 +319,7 @@ export function analyseSecurity(
     }
     if (unverified.length > 0) {
       findings.push({
-        id: 'POSCHI-SEC-001',
+        id: 'SEC-001',
         title: 'Public edge function performs privileged writes with no check on the caller',
         category: 'Authentication / webhook trust',
         severity: 'high',
@@ -352,9 +352,9 @@ export function analyseSecurity(
           + 'without writing when no row matches, so an attacker needs a message SID they cannot '
           + 'derive. That bounds the blast radius and is why this is graded high rather than '
           + 'critical — but it is a capability check, not authentication, and it does not bound '
-          + 'the notification writes to a provider once one SID is known.',
+          + 'the notification writes that follow once one SID is known.',
         prompt: [
-          'Implement remediation for POSCHI-SEC-001: public edge function performs privileged',
+          'Implement remediation for SEC-001: public edge function performs privileged',
           'writes with no check on the caller.',
           '',
           'Scope:',
@@ -420,7 +420,7 @@ export function analyseSecurity(
     /===\s*SERVICE_ROLE_KEY|SERVICE_ROLE_KEY\s*===/.test(f.text))
   if (nonConstantTime.length > 0) {
     findings.push({
-      id: 'POSCHI-SEC-002',
+      id: 'SEC-002',
       title: 'A service-role key is compared with ordinary string equality',
       category: 'Cryptography / secret handling',
       severity: 'low',
@@ -436,14 +436,14 @@ export function analyseSecurity(
         `${f.path} compares a bearer token to SUPABASE_SERVICE_ROLE_KEY with ===.`),
       whyItMatters: 'It is a small change and it removes a class of bug rather than an instance. '
         + 'The same file already does the harder part correctly: it falls through to a real '
-        + 'provider/staff/admin authorisation check rather than treating the key as the only gate.',
+        + 'role-based authorisation check rather than treating the key as the only gate.',
       remediation: 'Compare with a timing-safe equality over fixed-length digests of both values.',
       verification: 'The comparison no longer short-circuits on the first differing byte; the '
         + 'existing authorisation tests still pass.',
       mitigating: 'Not remotely exploitable in any practical sense over a network, and the '
         + 'function performs a full authorisation check besides. Graded low deliberately.',
       prompt: [
-        'Implement remediation for POSCHI-SEC-002: a service-role key is compared with ordinary',
+        'Implement remediation for SEC-002: a service-role key is compared with ordinary',
         'string equality.',
         '',
         'Scope:',
@@ -465,7 +465,7 @@ export function analyseSecurity(
         'Tests:',
         '- Positive: the correct key is still accepted.',
         '- Negative: an empty bearer, a wrong key and a prefix of the correct key are rejected.',
-        '- Regression: the provider/staff/admin authorisation path is unchanged.',
+        '- Regression: the role-based authorisation path is unchanged.',
         '',
         'Acceptance criteria:',
         '- No === comparison against a secret remains in the named files.',
@@ -486,7 +486,7 @@ export function analyseSecurity(
   const bare = tables.filter((t) => rlsOn.has(t) && !policies.has(t))
   if (tables.length > 0 && bare.length > 0) {
     findings.push({
-      id: 'POSCHI-SEC-003',
+      id: 'SEC-003',
       title: 'Tables with row-level security enabled and no policy in the migration set',
       category: 'Authorization / data access',
       severity: 'info',
@@ -549,7 +549,7 @@ export function analyseSecurity(
   const secrets = secretCandidates([...files, ...extraSecretFiles])
   if (secrets.material.length > 0) {
     findings.push({
-      id: 'POSCHI-SEC-004',
+      id: 'SEC-004',
       title: 'Strings shaped like live credentials are present in tracked files',
       category: 'Secret management',
       severity: 'medium',
@@ -575,10 +575,14 @@ export function analyseSecurity(
         'Owner role: whoever holds the account the credential belongs to.',
         '',
         'Questions to answer:',
-        '- Does this value exist in the provider dashboard, and is it active?',
+        // "the provider dashboard" was the wording here, and it collides with a
+        // role name: on a product whose users include providers, a reader takes
+        // it for a screen in their own application. It means the vendor that
+        // issued the key — say so.
+        '- Does this value exist in the account of whichever service issued it, and is it active?',
         '- If active, what can it reach?',
         '',
-        'Expected evidence: the provider\'s own key listing, checked by hash or last-four,',
+        'Expected evidence: the issuing service\'s own key listing, checked by hash or last-four,',
         'never by pasting the value anywhere.',
         '',
         'Safe next step: if it is live, rotate it before anything else. Rotation is a',

@@ -166,7 +166,7 @@ export function renderSecurityMarkdown(r: SecurityReport, meta: MarkdownMeta): s
     out.push(bullet(r.findings.slice(0, 3).map((f, i) => `${i + 1}. ${f.remediation}`)))
     out.push('')
   }
-  const secretFinding = r.findings.find((f) => f.id === 'POSCHI-SEC-004')
+  const secretFinding = r.findings.find((f) => f.id === 'SEC-004')
   out.push(`**Does any possible secret exposure need urgent manual review?** `
     + (secretFinding
       ? 'Yes. Candidate credential material was found in tracked files and only the account owner '

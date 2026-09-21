@@ -189,7 +189,7 @@ export const monetizationAnalyzer = (): SectionAnalyzer => ({
         + 'mostly reports is opportunity rather than damage, and a product that has not built '
         + 'a second revenue stream has not done anything wrong.',
         'Opportunities are read from capabilities present in the repository. Pricing, terms and '
-        + 'fees configured in a payment provider\'s dashboard rather than in code are invisible '
+        + 'fees configured in the payment processor\'s own dashboard rather than in code are invisible '
         + 'here, so an opportunity may already have been taken.',
         'Nothing here is a forecast. Whether any of it is worth doing depends on what accounts '
         + 'cost to serve and what they would pay, neither of which a repository can answer.',

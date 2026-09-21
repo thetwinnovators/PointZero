@@ -114,6 +114,37 @@ describe('a report speaks about the project it analysed', () => {
     expect(hits, `foreign vocabulary in the report:\n${where.join('\n')}`).toEqual([])
   })
 
+  // ── The product's own NAME, which the noun check could never catch ────────
+  //
+  // Four security findings were identified as `POSCHI-SEC-001` … `-004`, and
+  // the id travels: it is printed beside the finding and named in its own
+  // remediation prompt. A report for an unrelated project carried
+  // "Implement remediation for POSCHI-SEC-002", which is the clearest possible
+  // way to tell a reader the document is not about them.
+  //
+  // Measured in the stored runs before the rename: one occurrence in each of
+  // two unrelated projects' reports, from the one security finding that fired.
+  it('never prints the name of the product the analysers were written for', () => {
+    const hits = markdown.match(/\bPOSCHI\b/gi) ?? []
+    const where = hits.slice(0, 5).map((h) => {
+      const at = markdown.toLowerCase().indexOf(h.toLowerCase())
+      return `…${markdown.slice(Math.max(0, at - 70), at + 70).replace(/\n/g, ' ')}…`
+    })
+    expect(hits, `the analysers' original product is named:\n${where.join('\n')}`).toEqual([])
+  })
+
+  // `provider` is not on the foreign-noun list, because it legitimately means
+  // the supply side of a marketplace AND a third-party vendor. What it must
+  // never do is arrive here — this fixture is a note-taking tool with neither.
+  it('does not describe a note-taking tool as having providers', () => {
+    const hits = markdown.match(/\bproviders?\b/gi) ?? []
+    const where = hits.slice(0, 5).map((h) => {
+      const at = markdown.toLowerCase().indexOf(h.toLowerCase())
+      return `…${markdown.slice(Math.max(0, at - 80), at + 80).replace(/\n/g, ' ')}…`
+    })
+    expect(hits, `"provider" in a report about a note tool:\n${where.join('\n')}`).toEqual([])
+  })
+
   it('does not assess a note-taking tool as a marketplace', () => {
     const market = run.sections.find((s) => s.category === 'marketplace_health')!
     expect(market.status).toBe('not_applicable')
