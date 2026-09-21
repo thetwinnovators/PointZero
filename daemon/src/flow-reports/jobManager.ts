@@ -468,7 +468,8 @@ export class AnalysisJobManager {
         this.emit({ runId, projectId, currentStage: `Writing up ${label}`, progress: lastProgress })
 
         try {
-          const tailored = await this.rewrite(label, section.findings, product, { signal })
+          const tailored = await this.rewrite(
+            label, section.findings, product, scan.files, { signal })
           if (tailored.size === 0) continue
           this.store.saveSection(runId, {
             ...section,

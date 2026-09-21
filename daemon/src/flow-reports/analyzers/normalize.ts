@@ -90,9 +90,25 @@ function promptsFrom(
   files: string[],
 ) {
   if (!prompt || !prompt.trim()) return []
+
+  // A prompt somebody has to fill in before running is a prompt that does not
+  // get run. Where the finding cites files and the prompt does not name them,
+  // they are appended — so what the report hands over is executable against
+  // this repository rather than a template about repositories.
+  const paths = files.filter(isRelative)
+  const namesThem = paths.some((p) => prompt.includes(p))
+  const body = paths.length > 0 && !namesThem
+    ? [
+      prompt.trimEnd(),
+      '',
+      'Files this was measured in:',
+      ...paths.slice(0, 12).map((p) => `- ${p}`),
+    ].join('\n')
+    : prompt
+
   return [{
     title: `Implement: ${title}`,
-    prompt,
+    prompt: body,
     // Taken from the finding's own next step rather than composed, so the
     // stated outcome is the one the analyser meant.
     intendedOutcome: next,

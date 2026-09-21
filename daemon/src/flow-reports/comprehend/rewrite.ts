@@ -35,6 +35,7 @@
 
 import { chatJson, chooseModel, modelStatus, DEFAULT_MODEL } from './ollama.js'
 import type { ProductModel } from './understand.js'
+import { termsOf, excerpt } from './adjudicate.js'
 import type { Finding } from '../types.js'
 
 /** The prose a rewrite may replace. Nothing structural is in here. */
@@ -70,21 +71,96 @@ Rules you must not break:
   briefly rather than inventing a connection.
 - "whatToDo" is 2 to 4 concrete steps for this codebase. No generic advice.
 
+Be SPECIFIC or say nothing. You are shown the code each finding was measured
+from. Every rewrite must name something real from it — a file, a function, a
+table, a route, or one of this product's own entities — and say what happens in
+THIS product when the problem bites.
+
+These are the sentences to avoid, because they are true of every product ever
+written and therefore say nothing about this one:
+  "This could expose sensitive information if the repository is compromised."
+  "This could lead to unexpected costs for heavy users."
+  "Duplicate content can confuse search engines."
+If the best you can write is a sentence of that kind, return NOTHING for that
+finding. The wording it already has was written carefully; a vaguer restatement
+of it makes the report worse. Omitting a finding from your reply is expected and
+costs nothing.
+
+Your reply is REJECTED for a finding if any of these are true:
+- What you wrote could be pasted into a report about a different project and
+  still read correctly.
+- It cites no file path, function, table, route, dependency or entity that
+  exists in the evidence you were shown.
+- It restates the measurement in weaker words instead of saying what happens in
+  this product.
+- "whatToDo" is standard practice — add tests, set up CI, improve documentation,
+  clean up dependencies — rather than a change to a named part of this code.
+
 Reply with JSON only:
 { "findings": [ { "id": "...", "title": "...", "whatItMeans": "...",
   "whyItMatters": "...", "whatToDo": ["...", "..."] } ] }`
 
 /** What the model is shown about one finding. Deliberately small: it needs the
  *  claim and where it lives, not the catalogue prose it is replacing. */
-function describe(f: Finding): Record<string, unknown> {
+function describe(f: Finding, byPath: Map<string, string>): Record<string, unknown> {
+  const paths = [...new Set(f.evidence.map((e) => e.path).filter(Boolean))] as string[]
+  const terms = termsOf(f)
   return {
     id: f.id,
     measured: f.title,
     detail: f.summary,
     severity: f.severity,
-    files: [...new Set(f.evidence.map((e) => e.path).filter(Boolean))].slice(0, 6),
+    files: paths.slice(0, 6),
+    // The code itself, which this pass never had. Without it the model could
+    // only restate the finding in other words, and measured across three
+    // reports that is exactly what it did — every rewrite a true sentence about
+    // the problem class and nothing about the product in front of it.
+    evidence: paths.slice(0, 3).map((p) => ({
+      file: p,
+      excerpt: excerpt(byPath.get(p) ?? '', terms) ?? '(nothing in this file matches the finding)',
+    })),
     currentRecommendation: f.recommendation,
   }
+}
+
+/**
+ * Does this rewrite say anything the catalogue did not?
+ *
+ * The prose it replaces was written with care. A rewrite that names nothing
+ * from this product or this codebase is not a tailoring of it, it is a blander
+ * copy — and because every one comes from the same model with the same
+ * instructions, a report full of them reads exactly like every other report.
+ *
+ * So a rewrite has to mention something real: one of the product's own actors,
+ * entities or flows, or a file the finding actually cites. Where it does not,
+ * the catalogue wording stands.
+ */
+const TOO_GENERIC = new Set([
+  'user', 'users', 'admin', 'admins', 'data', 'page', 'pages', 'site', 'app',
+  'application', 'system', 'service', 'services', 'product', 'content', 'account',
+  'accounts', 'customer', 'customers', 'item', 'items', 'thing', 'things',
+])
+
+function grounded(t: TailoredText, f: Finding, product: ProductModel): boolean {
+  const hay = `${t.title} ${t.whatItMeans} ${t.whyItMatters} ${t.whatToDo.join(' ')}`.toLowerCase()
+
+  // Nouns the product actually chose. `User` and `Admin` are what a description
+  // falls back to when it has nothing specific to say, and "users" appears in
+  // almost any English sentence — measured, four rewrites passed this check on
+  // that word alone while saying nothing about the product at all.
+  const nouns = [
+    ...product.entities,
+    ...product.actors.map((a) => a.name),
+    ...product.coreFlows.map((c) => c.name),
+  ].map((n) => String(n).toLowerCase())
+    .filter((n) => n.length >= 5 && !TOO_GENERIC.has(n))
+
+  // Anything from the code the finding actually cites.
+  const files = (f.evidence.map((e) => e.path).filter(Boolean) as string[])
+    .flatMap((p) => [p.toLowerCase(), p.split('/').pop()!.toLowerCase().replace(/\.[^.]+$/, '')])
+    .filter((n) => n.length >= 4)
+
+  return [...nouns, ...files].some((n) => hay.includes(n))
 }
 
 function validate(
@@ -132,6 +208,8 @@ export async function rewriteSection(
   sectionLabel: string,
   findings: Finding[],
   product: ProductModel,
+  /** The scanned files, so the model can see the code it is writing about. */
+  files: ReadonlyArray<{ path: string; text: string }> = [],
   o: { model?: string; timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<Map<string, TailoredText>> {
   if (findings.length === 0) return new Map()
@@ -139,6 +217,8 @@ export async function rewriteSection(
   const status = await modelStatus()
   const name = chooseModel(status, o.model ?? DEFAULT_MODEL)
   if (!name) return new Map()
+
+  const byPath = new Map(files.map((f) => [f.path, f.text]))
 
   const raw = await chatJson<unknown>([
     { role: 'system', content: SYSTEM },
@@ -153,10 +233,18 @@ export async function rewriteSection(
           coreFlows: product.coreFlows.map((f) => f.name),
         },
         section: sectionLabel,
-        findings: findings.map(describe),
+        findings: findings.map((f) => describe(f, byPath)),
       }),
     },
   ], { model: name, timeoutMs: o.timeoutMs ?? 180_000, signal: o.signal })
 
-  return validate(raw, new Set(findings.map((f) => f.id)))
+  const out = validate(raw, new Set(findings.map((f) => f.id)))
+
+  // A rewrite that names nothing from this product or this codebase is dropped,
+  // and the carefully written catalogue wording stands instead.
+  const byId = new Map(findings.map((f) => [f.id, f]))
+  for (const [id, text] of [...out]) {
+    if (!grounded(text, byId.get(id)!, product)) out.delete(id)
+  }
+  return out
 }
