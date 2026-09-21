@@ -273,16 +273,20 @@ export default function FlowAgent() {
         </div>
       </div>
 
-      {/* The graph shows what FlowAgent believes; this shows what it learned.
-          Both belong on this page — a knowledge view with no record of change
-          cannot demonstrate that anything is being learned at all. */}
-      <div className="mt-4">
-        <WhatFlowAILearned onFocusNode={(id) => setSelectedNodeId(id)} />
-      </div>
-
       <PipelineStrip counts={{ discover: followedCount, parse: totalContent, classify: edges.length, retain: retainCount }} />
 
       <KpiRow items={kpis} />
+
+      {/* The graph shows what FlowAgent believes; this shows what it learned.
+          Both belong on this page — a knowledge view with no record of change
+          cannot demonstrate that anything is being learned at all.
+
+          It sits last because it is a log: the graph and the live counts above
+          are the state of things now, and this is the record of how they got
+          there. Reading downwards goes from what is true to why. */}
+      <div className="mt-4">
+        <WhatFlowAILearned onFocusNode={(id) => setSelectedNodeId(id)} />
+      </div>
 
       <VideoPlayerModal item={openVideo} onClose={() => setOpenVideo(null)} />
       <ArticleReader item={openArticle} onClose={() => setOpenArticle(null)} />
