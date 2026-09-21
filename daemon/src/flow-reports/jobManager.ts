@@ -805,29 +805,13 @@ export class AnalysisJobManager {
           this.store.saveArtifact(runId,
             writeArtifact(runId, projectName, 'markdown', oneMd, section.category))
 
-          const onePdf = await renderReportPdf(oneMd, {
-            projectName: `${projectName} — ${label}`,
-            repositoryDisplayName,
-            analysisMode,
-            generatedAt,
-            runStatus: STATUS_LABEL[run.status] ?? run.status,
-            overallScore: section.score == null ? 'Insufficient evidence' : `${section.score} / 100`,
-            overallScoreValue: section.score,
-            severityCounts: counted(section.findings),
-            sections: [{
-              category: section.category,
-              status: STATUS_LABEL[section.status] ?? section.status,
-              score: section.score,
-              findings: section.findings.length,
-              counts: counted(section.findings),
-              metrics: sectionMetrics(section.findings),
-              reason: section.reason ?? null,
-            }],
-            repoMap: buildRepoMap(scan.files, section.findings),
-          }, { stamp: new Date(run.completedAt ?? Date.now()) })
-
-          this.store.saveArtifact(runId,
-            writeArtifact(runId, projectName, 'pdf', onePdf.bytes, section.category))
+          // No PDF here, deliberately. Rendering ten of them launched a browser
+          // apiece: a run that took about two hundred seconds went past ten
+          // minutes and left thirty-eight Chromium processes behind, to produce
+          // nine documents nobody had asked for. The Markdown costs nothing —
+          // it is string assembly over a report that already exists — so it is
+          // always written, and the PDF for one domain is rendered when
+          // somebody actually downloads it. See the download route.
         } catch (err: any) {
           warnings.push({
             stage: 'generating',

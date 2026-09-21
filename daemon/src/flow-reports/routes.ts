@@ -35,12 +35,16 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, dirname, basename, parse } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { openRepository } from './scanner/boundary.js'
-import { readArtifact } from './report/artifacts.js'
+import { readArtifact, writeArtifact, type WrittenArtifact } from './report/artifacts.js'
+import { sectionMetrics } from './report/metrics.js'
 import { allAnalyzers } from './analyzers/adapters.js'
 import { describePlainly, isGenericReading, actionSteps } from './report/plainLanguage.js'
 import type { AnalysisJobManager } from './jobManager.js'
 import type { FlowReportStore } from './store.js'
-import { DEFAULT_SETTINGS, type AnalysisSettings, type FlowReportRun } from './types.js'
+import {
+  CATEGORY_LABEL, DEFAULT_SETTINGS,
+  type AnalysisSettings, type FlowReportRun, type ReportCategory,
+} from './types.js'
 
 /** Directories nobody is choosing as a repository, and that cost seconds to
  *  stat on Windows. Hidden by default rather than refused. */
@@ -141,6 +145,75 @@ function cleanSettings(raw: unknown): AnalysisSettings {
     // send it should get the better report and not the faster one.
     tailoredWriting: s.tailoredWriting !== false,
   }
+}
+
+/**
+ * Render one section as a PDF, now, and keep it.
+ *
+ * Rebuilt from the section's own Markdown, which is the same source the
+ * combined PDF is built from — so the two cannot disagree about what the
+ * section says. `repoMap` is null: the scan that drew it is long finished by
+ * the time anybody clicks download, and a diagram redrawn from nothing would be
+ * a picture of an empty repository rather than an honest omission.
+ *
+ * In-flight renders are shared. Two people clicking the same download would
+ * otherwise launch two browsers to produce identical bytes.
+ */
+const rendering = new Map<string, Promise<WrittenArtifact>>()
+
+async function renderSectionPdf(
+  store: FlowReportStore,
+  run: FlowReportRun,
+  section: FlowReportRun['sections'][number],
+  source: { storageReference: string },
+): Promise<WrittenArtifact> {
+  const key = `${run.id}:${section.category}`
+  const existing = rendering.get(key)
+  if (existing) return existing
+
+  const task = (async () => {
+    const md = readArtifact(source.storageReference)
+    if (!md) throw new Error('the Markdown for this section is no longer on disk')
+
+    const project = store.getProject(run.projectId)
+    const projectName = project?.name ?? 'Report'
+    const label = CATEGORY_LABEL[section.category] ?? section.category
+
+    const counts = (['critical', 'high', 'medium', 'low', 'info'] as const)
+      .reduce((acc, sev) => {
+        acc[sev] = section.findings.filter((f) => f.severity === sev).length
+        return acc
+      }, {} as Record<'critical' | 'high' | 'medium' | 'low' | 'info', number>)
+
+    const { renderReportPdf } = await import('./report/pdf.js')
+    const pdf = await renderReportPdf(md.toString('utf8'), {
+      projectName: `${projectName} — ${label}`,
+      repositoryDisplayName: project?.repositoryDisplayName ?? projectName,
+      analysisMode: 'Single domain',
+      generatedAt: (run.completedAt ?? run.startedAt ?? '').slice(0, 10),
+      runStatus: run.status,
+      overallScore: section.score == null ? 'Insufficient evidence' : `${section.score} / 100`,
+      overallScoreValue: section.score,
+      severityCounts: counts,
+      sections: [{
+        category: section.category,
+        status: section.status,
+        score: section.score,
+        findings: section.findings.length,
+        counts,
+        metrics: sectionMetrics(section.findings),
+        reason: section.reason ?? null,
+      }],
+      repoMap: null,
+    }, { stamp: new Date(run.completedAt ?? Date.now()) })
+
+    const written = writeArtifact(run.id, projectName, 'pdf', pdf.bytes, section.category)
+    store.saveArtifact(run.id, written)
+    return written
+  })()
+
+  rendering.set(key, task)
+  try { return await task } finally { rendering.delete(key) }
 }
 
 export function registerFlowReportRoutes(
@@ -352,7 +425,36 @@ export function registerFlowReportRoutes(
     const run = store.getRun(id)
     if (!run) return reply.code(404).send({ error: 'not found' })
 
-    const artifact = run.artifacts.find((a) => a.format === format)
+    let artifact = run.artifacts.find((a) => a.format === format)
+
+    // A single-domain PDF is rendered the first time somebody asks for one.
+    //
+    // Rendering all ten during the run launched a browser apiece: a two-hundred
+    // second run went past ten minutes and left thirty-eight Chromium processes
+    // behind, to produce nine documents nobody opened. The Markdown for every
+    // domain is written during the run because it is free; the PDF is not, so
+    // it waits until it is wanted — and once rendered it is saved, so the second
+    // request is a file read.
+    const wantsSectionPdf = /^pdf:(.+)$/.exec(format)
+    if (!artifact && wantsSectionPdf) {
+      const category = wantsSectionPdf[1] as ReportCategory
+      const source = run.artifacts.find((a) => a.format === `markdown:${category}`)
+      const section = run.sections.find((sc) => sc.category === category)
+      if (!source || !section) {
+        return reply.code(404).send({
+          error: `This run has no ${CATEGORY_LABEL[category] ?? category} report to render from.`,
+        })
+      }
+      try {
+        artifact = await renderSectionPdf(store, run, section, source)
+      } catch (err: any) {
+        return reply.code(500).send({
+          error: `That section could not be rendered as a PDF: ${String(err?.message ?? err)}. `
+            + 'The Markdown for it is available and complete.',
+        })
+      }
+    }
+
     if (!artifact) {
       return reply.code(404).send({
         error: `This run has no ${format} report. Its absence is recorded in the run's warnings.`,
