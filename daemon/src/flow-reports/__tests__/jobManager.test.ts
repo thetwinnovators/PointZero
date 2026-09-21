@@ -17,7 +17,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FlowReportStore } from '../store.js'
 import { AnalysisJobManager, type SectionAnalyzer, type AnalysisContext } from '../jobManager.js'
-import { DEFAULT_SETTINGS, type ReportCategory, type ReportSectionResult } from '../types.js'
+import {
+  DEFAULT_SETTINGS,
+  type Finding, type ReportCategory, type ReportSectionResult, type Severity,
+} from '../types.js'
 
 /**
  * The product description, stubbed.
@@ -36,6 +39,11 @@ import { DEFAULT_SETTINGS, type ReportCategory, type ReportSectionResult } from 
  *  talks to the same container, and a suite that called it would spend ninety
  *  seconds proving the model can write English. */
 const noRewrite = async () => new Map()
+
+/** The evidence check, stubbed. Same reason as the two above: it talks to the
+ *  same container. Withdrawing nothing is the neutral answer — every finding
+ *  the analysers produced reaches the assertions unchanged. */
+const withdrawNothing = async () => new Map()
 
 const noComprehension = async () => ({
   producedBy: 'stub',
@@ -120,7 +128,7 @@ beforeEach(() => {
   writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
   writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store, { comprehend: noComprehension, rewrite: noRewrite })
+  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, comprehend: noComprehension, rewrite: noRewrite })
 })
 
 afterEach(() => {
@@ -323,6 +331,92 @@ describe('when the repository is gone', () => {
     const run = await manager.start(p.id, [spy])
     await manager.wait(run.id)
     expect(ran).not.toHaveBeenCalled()
+  })
+})
+
+// ── Withdrawing a finding the evidence does not support ────────────────────
+//
+// The analysers are pattern matchers and cannot tell what they matched. A site
+// that bills nobody was told at high severity that its renewal terms were
+// undisclosed, because the gate matched six files — every one of them the word
+// UNsubscribe in newsletter code. This stage exists to catch that, and what
+// matters is that it removes the finding without removing the trail.
+describe('checking findings against the code they cite', () => {
+  const withFindings = (category: ReportCategory): SectionAnalyzer => ({
+    category,
+    async run(): Promise<ReportSectionResult> {
+      const f = (id: string, severity: Severity): Finding => ({
+        id, category, title: `finding ${id}`, summary: 's', severity,
+        confidence: 'high', status: 'open', impact: 'i', recommendation: 'r',
+        rationale: 'ra', evidence: [], claudeCodePrompts: [],
+      })
+      return {
+        category, status: 'completed', score: 40,
+        summary: 'two findings', limitations: ['an existing limitation'],
+        findings: [f('keep-me', 'low'), f('drop-me', 'critical')],
+      }
+    },
+  })
+
+  const withdrawing = (id: string, reason: string) =>
+    async () => new Map([[id, { reason }]])
+
+  it('removes a withdrawn finding and keeps the rest', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite,
+      adjudicate: withdrawing('drop-me', 'the match was an unrelated word') as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFindings('compliance')])
+    await m.wait(run.id)
+    const s = store.getRun(run.id)!.sections[0]!
+    expect(s.findings.map((f) => f.id)).toEqual(['keep-me'])
+  })
+
+  it('says how many went and why, where the report prints limitations', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite,
+      adjudicate: withdrawing('drop-me', 'the match was an unrelated word') as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFindings('compliance')])
+    await m.wait(run.id)
+    const s = store.getRun(run.id)!.sections[0]!
+    const note = s.limitations.find((l) => /withdrawn/.test(l))
+    expect(note).toBeTruthy()
+    expect(note).toMatch(/the match was an unrelated word/)
+    // The limitation it already had is not replaced by the new one.
+    expect(s.limitations).toContain('an existing limitation')
+  })
+
+  // A score is a function of what the section still says. Leaving the old one
+  // would price a critical finding that is no longer in the report.
+  it('rescores the section without the withdrawn finding', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite,
+      adjudicate: withdrawing('drop-me', 'unrelated') as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFindings('compliance')])
+    await m.wait(run.id)
+    const s = store.getRun(run.id)!.sections[0]!
+    expect(s.score).not.toBe(40)
+    expect(s.score).toBeGreaterThan(40)
+  })
+
+  it('leaves the section alone when the check itself fails', async () => {
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite,
+      adjudicate: (async () => { throw new Error('model unreachable') }) as never,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [withFindings('compliance')])
+    await m.wait(run.id)
+    const persisted = store.getRun(run.id)!
+    expect(persisted.sections[0]!.findings).toHaveLength(2)
+    // Recorded rather than swallowed: a check that did not run is not a check
+    // that passed.
+    expect(persisted.warnings.some((w) => /not checked against the code/.test(w.message))).toBe(true)
   })
 })
 

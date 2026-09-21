@@ -30,13 +30,14 @@
 
 import { openRepository } from './scanner/boundary.js'
 import { scanRepository, type ScanResult, type ScanOptions } from './scanner/scan.js'
-import { summarizeRun } from './report/summarize.js'
+import { summarizeRun, sectionScore } from './report/summarize.js'
 import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
 import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
 import { buildRepoMap } from './report/repoMap.js'
 import { understandRepository, type Comprehension } from './comprehend/understand.js'
 import { rewriteSection } from './comprehend/rewrite.js'
+import { adjudicateSection } from './comprehend/adjudicate.js'
 import type { FlowReportStore } from './store.js'
 import {
   REPORT_CATEGORIES, CATEGORY_LABEL,
@@ -110,15 +111,19 @@ export interface StartOptions extends ScanOptions {
    *  reason as `comprehend`: it talks to the same container, and a suite that
    *  called it spent ninety seconds proving the model can write English. */
   rewrite?: typeof rewriteSection
+  /** Seam for tests: the real one talks to a local model. */
+  adjudicate?: typeof adjudicateSection
 }
 
 export type Comprehend = NonNullable<StartOptions['comprehend']>
 export type Rewrite = NonNullable<StartOptions['rewrite']>
+export type Adjudicate = NonNullable<StartOptions['adjudicate']>
 
 export class AnalysisJobManager {
   private readonly store: FlowReportStore
   private readonly comprehend: Comprehend
   private readonly rewrite: Rewrite
+  private readonly adjudicate: Adjudicate
   private readonly subscribers = new Set<Subscriber>()
   private readonly running = new Map<string, { controller: AbortController; done: Promise<void> }>()
 
@@ -126,11 +131,12 @@ export class AnalysisJobManager {
    *  test passes a stub here once rather than at every `start`. */
   constructor(
     store: FlowReportStore,
-    o: { comprehend?: Comprehend; rewrite?: Rewrite } = {},
+    o: { comprehend?: Comprehend; rewrite?: Rewrite; adjudicate?: Adjudicate } = {},
   ) {
     this.store = store
     this.comprehend = o.comprehend ?? understandRepository
     this.rewrite = o.rewrite ?? rewriteSection
+    this.adjudicate = o.adjudicate ?? adjudicateSection
   }
 
   subscribe(fn: Subscriber): () => void {
@@ -372,7 +378,73 @@ export class AnalysisJobManager {
 
     if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
 
-    // ── 5. Say it in this product's words ──
+    // ── 5. Does each finding actually hold here? ──
+    //
+    // The analysers are pattern matchers and cannot tell what they matched. A
+    // site that bills nobody was told at high severity that its renewal terms
+    // were undisclosed, because the gate matched six files — all of them the
+    // word UNsubscribe in newsletter code. Nothing downstream could notice,
+    // because nothing downstream ever looked at the match.
+    //
+    // This does, before the rewrite rather than after: rewording a finding that
+    // is about to be withdrawn spends a model call on a sentence nobody reads.
+    //
+    // Withdrawals are counted and explained on the section, never silent. A
+    // failure of any kind keeps every finding.
+    if (comprehension.model) {
+      const product = comprehension.model
+      const persistedForCheck = this.store.getRun(runId)!
+      let withdrawnTotal = 0
+
+      for (const section of persistedForCheck.sections) {
+        if (cancelled()) break
+        if (section.findings.length === 0) continue
+        const label = CATEGORY_LABEL[section.category] ?? section.category
+        this.store.updateRun(runId, { currentStage: `Checking ${label} against the code` })
+        this.emit({
+          runId, projectId, progress: lastProgress,
+          currentStage: `Checking ${label} against the code`,
+        })
+
+        try {
+          const verdicts = await this.adjudicate(label, section.findings, product, scan.files, { signal })
+          if (verdicts.size === 0) continue
+
+          const kept = section.findings.filter((f) => !verdicts.has(f.id))
+          const dropped = section.findings.filter((f) => verdicts.has(f.id))
+
+          this.store.saveSection(runId, {
+            ...section,
+            findings: kept,
+            // Re-scored, because a section's number is a function of what it
+            // still says. Leaving the old score would price findings that are
+            // no longer in the report.
+            score: kept.length > 0 ? sectionScore(kept) : null,
+            limitations: [
+              ...section.limitations,
+              `${dropped.length} finding(s) were withdrawn after checking them against the code `
+              + 'they cite, because the evidence did not support them here: '
+              + dropped.map((f) => `"${f.title}" — ${verdicts.get(f.id)!.reason}`).join('; '),
+            ],
+          })
+          withdrawnTotal += dropped.length
+        } catch (err: any) {
+          warnings.push({
+            stage: 'analyzing',
+            message: `${label} was not checked against the code it cites: `
+              + `${String(err?.message ?? err)}. Its findings stand as measured.`,
+            category: section.category,
+          })
+        }
+      }
+      if (withdrawnTotal > 0) {
+        note('info', 'analyzing', `Withdrew ${withdrawnTotal} finding(s) unsupported by their evidence`)
+      }
+    }
+
+    if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
+
+    // ── 6. Say it in this product's words ──
     //
     // Everything above measured. This rewrites what was measured so it speaks
     // about this product rather than about software in general — the same

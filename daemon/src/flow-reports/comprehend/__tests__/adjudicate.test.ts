@@ -1,0 +1,174 @@
+// Asking whether a measured finding is true, and failing safely when it cannot.
+//
+// ── What has to hold ─────────────────────────────────────────────────────────
+//
+// This pass DELETES findings. A false positive in a report is an embarrassment;
+// a real security or compliance finding deleted because a 7B model misread it
+// is a problem shipped silently, and nobody ever sees the page it should have
+// been on. So every test here is about the model behaving badly, and every one
+// of those paths has to end with the findings intact.
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { Finding, Severity } from '../../types.js'
+
+const chatJson = vi.fn()
+vi.mock('../ollama.js', () => ({
+  DEFAULT_MODEL: 'test-model',
+  modelStatus: async () => ({ up: true, models: ['test-model'] }),
+  chooseModel: () => 'test-model',
+  chatJson: (...a: unknown[]) => chatJson(...a),
+}))
+
+const { adjudicateSection, excerpt, termsOf } = await import('../adjudicate.js')
+
+const finding = (id: string, over: Partial<Finding> = {}): Finding => ({
+  id,
+  category: 'compliance',
+  title: 'A subscription exists; nothing shows the renewal terms being disclosed',
+  summary: 'Subscription handling appears in 6 files.',
+  severity: 'high' as Severity,
+  confidence: 'medium',
+  status: 'open',
+  impact: 'i',
+  recommendation: 'r',
+  rationale: 'ra',
+  evidence: [{ kind: 'file', path: 'src/newsletter.ts', description: 'd' }],
+  claudeCodePrompts: [],
+  ...over,
+})
+
+const PRODUCT = {
+  whatItIs: 'A portfolio site.',
+  domain: 'portfolio',
+  isTwoSidedMarketplace: false,
+  actors: [], coreFlows: [], entities: [], externalServices: [], architecture: '', unknowns: [],
+}
+
+const FILES = [{ path: 'src/newsletter.ts', text: 'const url = buildUnsubscribeLink(email)' }]
+
+const run = (findings: Finding[]) =>
+  adjudicateSection('Compliance', findings, PRODUCT, FILES)
+
+beforeEach(() => { chatJson.mockReset() })
+
+describe('withdrawing a finding the evidence does not support', () => {
+  it('returns the id and the reason', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [{ id: 'a', reason: 'the six matches are the word unsubscribe in a mailing list' }],
+    })
+    const v = await run([finding('a'), finding('b')])
+    expect([...v.keys()]).toEqual(['a'])
+    expect(v.get('a')!.reason).toMatch(/unsubscribe/)
+  })
+
+  it('leaves everything else alone', async () => {
+    chatJson.mockResolvedValue({ withdraw: [{ id: 'a', reason: 'x' }] })
+    const v = await run([finding('a'), finding('b'), finding('c')])
+    expect(v.has('b')).toBe(false)
+    expect(v.has('c')).toBe(false)
+  })
+})
+
+describe('every way this can go wrong keeps the findings', () => {
+  it.each([
+    ['an empty list', { withdraw: [] }],
+    ['no withdraw key', { something: 'else' }],
+    ['not an object', 'nonsense'],
+    ['null', null],
+    ['a list of nonsense', { withdraw: ['a', 42, null] }],
+  ])('withdraws nothing on %s', async (_label, reply) => {
+    chatJson.mockResolvedValue(reply)
+    expect((await run([finding('a'), finding('b')])).size).toBe(0)
+  })
+
+  it('withdraws nothing when the model is unreachable', async () => {
+    chatJson.mockResolvedValue(null)
+    expect((await run([finding('a')])).size).toBe(0)
+  })
+
+  // An id nobody sent is a finding the model imagined. Acting on it would
+  // delete something by coincidence of naming.
+  it('ignores an id that was not sent', async () => {
+    chatJson.mockResolvedValue({ withdraw: [{ id: 'never-sent', reason: 'x' }] })
+    expect((await run([finding('a')])).size).toBe(0)
+  })
+
+  // An unexplained deletion is exactly what this pass exists to avoid: the
+  // reason is printed in the report, and without one nothing can be printed.
+  it('ignores a withdrawal with no reason', async () => {
+    chatJson.mockResolvedValue({ withdraw: [{ id: 'a' }, { id: 'b', reason: '   ' }] })
+    expect((await run([finding('a'), finding('b')])).size).toBe(0)
+  })
+
+  // A model rejecting almost everything has misunderstood the task rather than
+  // found nine false findings — and the result would look exactly like a clean
+  // section, which is the one outcome nobody could detect by reading.
+  it('discards the whole verdict when it withdraws most of a section', async () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id) => finding(id))
+    chatJson.mockResolvedValue({
+      withdraw: many.map((f) => ({ id: f.id, reason: 'no' })),
+    })
+    expect((await run(many)).size).toBe(0)
+  })
+
+  it('accepts a withdrawal that stays under that share', async () => {
+    const many = ['a', 'b', 'c', 'd', 'e'].map((id) => finding(id))
+    chatJson.mockResolvedValue({ withdraw: [{ id: 'a', reason: 'no' }, { id: 'b', reason: 'no' }] })
+    expect((await run(many)).size).toBe(2)
+  })
+
+  it('asks nothing of a section with no findings', async () => {
+    expect((await run([])).size).toBe(0)
+    expect(chatJson).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the model is shown', () => {
+  it('sends the text around the match, not the whole file', async () => {
+    chatJson.mockResolvedValue({ withdraw: [] })
+    await run([finding('a')])
+    const sent = JSON.parse((chatJson.mock.calls[0]![0] as any)[1].content)
+    expect(sent.findings[0].evidence[0].file).toBe('src/newsletter.ts')
+    // The point of the whole pass: the model sees that the "subscription"
+    // match is actually the word unsubscribe.
+    expect(sent.findings[0].evidence[0].excerpt).toMatch(/Unsubscribe/i)
+  })
+
+  it('says plainly when a finding reports an absence', async () => {
+    chatJson.mockResolvedValue({ withdraw: [] })
+    await run([finding('a', { evidence: [{ kind: 'static_analysis', description: 'nothing found' }] })])
+    const sent = JSON.parse((chatJson.mock.calls[0]![0] as any)[1].content)
+    expect(sent.findings[0].reportsAnAbsence).toBe(true)
+  })
+
+  it('says so when the cited file contains nothing related', async () => {
+    chatJson.mockResolvedValue({ withdraw: [] })
+    await adjudicateSection('Compliance', [finding('a')], PRODUCT,
+      [{ path: 'src/newsletter.ts', text: 'const x = 1' }])
+    const sent = JSON.parse((chatJson.mock.calls[0]![0] as any)[1].content)
+    expect(sent.findings[0].evidence[0].excerpt).toMatch(/nothing in this file matches/i)
+  })
+})
+
+describe('finding the evidence inside a file', () => {
+  it('takes the distinctive words of the finding', () => {
+    const t = termsOf(finding('a'))
+    expect(t).toContain('subscription')
+    // Short and common words carry no signal and would match everywhere.
+    expect(t).not.toContain('the')
+    expect(t).not.toContain('nothing')
+  })
+
+  it('returns the text around the first term it finds', () => {
+    const got = excerpt('aaa bbb subscription_id ccc', ['subscription'], 40)
+    expect(got).toMatch(/subscription_id/)
+  })
+
+  it('returns null when no term appears', () => {
+    expect(excerpt('nothing relevant here', ['subscription'])).toBeNull()
+  })
+
+  it('collapses whitespace so an excerpt stays one readable line', () => {
+    expect(excerpt('a\n\n   subscription\t\tb', ['subscription'], 60)).not.toMatch(/\n/)
+  })
+})

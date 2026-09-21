@@ -42,6 +42,11 @@ import { DEFAULT_SETTINGS, CATEGORY_LABEL, REPORT_CATEGORIES, type FlowReportRun
  *  seconds proving the model can write English. */
 const noRewrite = async () => new Map()
 
+/** The evidence check, stubbed. Same reason as the two above: it talks to the
+ *  same container. Withdrawing nothing is the neutral answer — every finding
+ *  the analysers produced reaches the assertions unchanged. */
+const withdrawNothing = async () => new Map()
+
 const noComprehension = async () => ({
   producedBy: 'stub',
   filesRead: ['package.json'],
@@ -84,7 +89,7 @@ beforeAll(async () => {
   write('src/pages/Home.tsx', 'export default function Home() { try { go() } catch (e) {} return <div /> }')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  const manager = new AnalysisJobManager(store, { comprehend: noComprehension, rewrite: noRewrite })
+  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, comprehend: noComprehension, rewrite: noRewrite })
   const project = store.createProject({
     name: 'Demo App', repositoryDisplayName: 'demo-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,
