@@ -240,8 +240,17 @@ export async function scanRepository(
 
       try {
         const text = readFileSync(inside.path, 'utf8')
-        files.push({ path: rel, text, bytes: link.size })
+        // Build output is recognisable by its shape and not by its name, so
+        // this one verdict needs the bytes. Read, judged, and dropped without
+        // reaching an analyser — and counted against the read budget either
+        // way, because opening it is what cost the time.
+        const shape = policy.content(rel, text)
         bytesRead += link.size
+        if (shape.skip) {
+          skipped.push({ path: rel, reason: shape.reason ?? 'excluded' })
+          continue
+        }
+        files.push({ path: rel, text, bytes: link.size })
         emit(rel)
       } catch (err: any) {
         skipped.push({ path: rel, reason: `could not be read: ${err?.code ?? 'unknown error'}` })

@@ -129,6 +129,64 @@ describe('the defaults', () => {
     expect(v.skip).toBe(true)
     expect(v.reason).toMatch(/larger than|size/i)
   })
+
+  // 400KB used to exclude a 488KB hand-written admin screen, and four findings
+  // in the sibling POSCHI analyser spent months counting a version of the
+  // product with that file cut out of it.
+  it('admits a 488KB source file, which the old 400KB ceiling did not', () => {
+    expect(policy().file('Screen.tsx', 'src/pages/admin/Screen.tsx', 488 * 1024).skip).toBe(false)
+  })
+})
+
+// Build output is recognisable by its shape and not by its name: the policy
+// documents why `index-BxDIwBdX.js` cannot be told from `my-component.js`.
+// Every number below is measured from a real file — see the note on
+// SHAPE_MEAN_LINE for the distribution these sit in.
+describe('build output, recognised by shape', () => {
+  /** `lines` lines of `width` characters. */
+  const shaped = (lines: number, width: number) =>
+    Array.from({ length: lines }, () => 'x'.repeat(width)).join('\n')
+
+  it('skips a minified bundle and says what it measured', () => {
+    // assets/index-BzhBNS2H.js: 414KB, 3,117 characters per line.
+    const v = policy().content('assets/index-BzhBNS2H.js', shaped(136, 3117))
+    expect(v.skip).toBe(true)
+    expect(v.reason).toMatch(/build output/)
+    expect(v.reason).toMatch(/per line/)
+  })
+
+  it('skips a minified stylesheet, which is denser still', () => {
+    // assets/index-7mo2Yuo2.css: 36,179 characters per line.
+    expect(policy().content('assets/index-7mo2Yuo2.css', shaped(2, 36179)).skip).toBe(true)
+  })
+
+  it('keeps the densest hand-written file found across four checkouts', () => {
+    // AdminLaunchChecklist.tsx: 488KB at 275 characters per line — the file
+    // this whole rule exists to stop excluding.
+    expect(policy().content('src/pages/admin/AdminLaunchChecklist.tsx', shaped(1800, 275)).skip)
+      .toBe(false)
+  })
+
+  it('keeps source that has one very long line in it', () => {
+    // The same file has a 6,653-character line. Judging on the longest line
+    // rather than the mean would throw the file away for it.
+    const text = shaped(1800, 275) + '\n' + 'y'.repeat(6653)
+    expect(policy().content('src/pages/admin/AdminLaunchChecklist.tsx', text).skip).toBe(false)
+  })
+
+  it('does not judge a small file, where one long line moves the mean', () => {
+    // An embedded data URI in a 2KB file is not build output.
+    expect(policy().content('src/icon.ts', 'y'.repeat(2000)).skip).toBe(false)
+  })
+
+  it('leaves everything alone when generated output is being included', () => {
+    expect(policy({ excludeGenerated: false }).content('assets/app.js', shaped(2, 36179)).skip)
+      .toBe(false)
+  })
+
+  it('names the rule in the methodology, so the exclusions can be checked', () => {
+    expect(policy().describe().defaults.join(' ')).toMatch(/characters per line/)
+  })
 })
 
 describe('ignore files', () => {
