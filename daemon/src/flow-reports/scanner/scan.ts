@@ -27,7 +27,9 @@
 import { readFileSync, readdirSync, lstatSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { resolveInside, type RepositoryBoundary } from './boundary.js'
-import { buildIgnorePolicy, type IgnoreFileSource, type IgnorePolicyOptions } from './ignorePolicy.js'
+import {
+  buildIgnorePolicy, type IgnoreFileSource, type IgnorePolicyOptions, type SkipKind,
+} from './ignorePolicy.js'
 
 export interface ScannedFile {
   /** Repository-relative, forward slashes, on every platform. */
@@ -39,6 +41,10 @@ export interface ScannedFile {
 export interface SkippedEntry {
   path: string
   reason: string
+  /** What sort of decision this was, so a report can group the exclusions and
+   *  say which of them a reader should look at. Absent only where the walk
+   *  itself failed and no policy was consulted. */
+  kind?: SkipKind
 }
 
 export interface ScanProgress {
@@ -201,7 +207,7 @@ export async function scanRepository(
       // escape is refused before anything inside it is listed.
       const inside = resolveInside(boundary, full)
       if (!inside.ok) {
-        skipped.push({ path: rel, reason: inside.reason })
+        skipped.push({ path: rel, reason: inside.reason, kind: 'directory' })
         continue
       }
 
@@ -219,7 +225,7 @@ export async function scanRepository(
           // Once, for the directory — not once per file inside it. A skipped
           // node_modules would otherwise contribute ninety thousand lines to
           // the exclusions list and bury everything else.
-          skipped.push({ path: rel, reason: verdict.reason ?? 'excluded' })
+          skipped.push({ path: rel, reason: verdict.reason ?? 'excluded', kind: verdict.kind })
           continue
         }
         walk(inside.path)
@@ -228,13 +234,13 @@ export async function scanRepository(
       }
 
       if (!link.isFile()) {
-        skipped.push({ path: rel, reason: 'not a regular file.' })
+        skipped.push({ path: rel, reason: 'not a regular file.', kind: 'binary' })
         continue
       }
 
       const verdict = policy.file(name, rel, link.size)
       if (verdict.skip) {
-        skipped.push({ path: rel, reason: verdict.reason ?? 'excluded' })
+        skipped.push({ path: rel, reason: verdict.reason ?? 'excluded', kind: verdict.kind })
         continue
       }
 
@@ -247,7 +253,7 @@ export async function scanRepository(
         const shape = policy.content(rel, text)
         bytesRead += link.size
         if (shape.skip) {
-          skipped.push({ path: rel, reason: shape.reason ?? 'excluded' })
+          skipped.push({ path: rel, reason: shape.reason ?? 'excluded', kind: shape.kind })
           continue
         }
         files.push({ path: rel, text, bytes: link.size })

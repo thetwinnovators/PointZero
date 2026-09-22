@@ -158,10 +158,28 @@ export interface IgnorePolicyOptions {
   maxFileBytes?: number
 }
 
+/**
+ * Why something was left out, as a value rather than as prose.
+ *
+ * The reason string is written for a person and will be reworded; a report that
+ * wants to group exclusions — and to say which of them a reader should check —
+ * cannot do it by matching on that sentence. So the decision carries its own
+ * label from the point where it is made.
+ *
+ * `too_large` and `build_output` are the two a reader might disagree with: one
+ * is a threshold and the other is a judgement about a file's shape. The rest
+ * are categorical.
+ */
+export type SkipKind =
+  | 'directory' | 'environment' | 'lockfile' | 'minified' | 'binary'
+  | 'tests' | 'docs' | 'too_large' | 'ignore_rule' | 'build_output'
+
 export interface SkipVerdict {
   skip: boolean
   /** Present whenever `skip` is true. Printed in the report's exclusions list. */
   reason?: string
+  /** Present whenever `skip` is true. */
+  kind?: SkipKind
 }
 
 const KEEP: SkipVerdict = { skip: false }
@@ -274,29 +292,30 @@ export function buildIgnorePolicy(o: IgnorePolicyOptions = {}): IgnorePolicy {
   return {
     directory(name, rel) {
       if (NEVER_INCLUDE_DIRS.has(name)) {
-        return { skip: true, reason: `${name} is never analysed: it is not project source.` }
+        return { skip: true, kind: 'directory', reason: `${name} is never analysed: it is not project source.` }
       }
       // Before the generated-output check, and not subject to it: this is the
       // project's own source, which is exactly why reading it again is wrong.
       if (NESTED_CHECKOUT.test(rel)) {
         return {
           skip: true,
+          kind: 'directory',
           reason: `${rel} holds working copies of this repository checked out inside it; `
             + 'reading them would analyse the same source once per branch.',
         }
       }
       if (excludeGenerated && GENERATED_DIRS.has(name)) {
-        return { skip: true, reason: `${name} holds generated output, excluded by default.` }
+        return { skip: true, kind: 'directory', reason: `${name} holds generated output, excluded by default.` }
       }
       if (!excludeGenerated && DEFAULT_SKIP_DIRS.includes(name as never)
         && !GENERATED_DIRS.has(name)) {
-        return { skip: true, reason: `${name} is excluded by default.` }
+        return { skip: true, kind: 'directory', reason: `${name} is excluded by default.` }
       }
       if (excludeGenerated && DEFAULT_SKIP_DIRS.includes(name as never)) {
         return { skip: true, reason: `${name} is excluded by default.` }
       }
       const hit = matchRules(rel, true)
-      if (hit) return { skip: true, reason: `matched "${hit.raw}" in ${hit.source}.` }
+      if (hit) return { skip: true, kind: 'ignore_rule', reason: `matched "${hit.raw}" in ${hit.source}.` }
       return KEEP
     },
 
@@ -304,32 +323,34 @@ export function buildIgnorePolicy(o: IgnorePolicyOptions = {}): IgnorePolicy {
       if (ENV_FILE.test(rel) && !ENV_TEMPLATE.test(name)) {
         return {
           skip: true,
+          kind: 'environment',
           reason: 'environment files are never read, so their values cannot reach a report.',
         }
       }
       if (LOCKFILE.test(name)) {
-        return { skip: true, reason: 'lockfile: large, generated, and read as metadata elsewhere.' }
+        return { skip: true, kind: 'lockfile', reason: 'lockfile: large, generated, and read as metadata elsewhere.' }
       }
       if (MINIFIED.test(name)) {
-        return { skip: true, reason: 'minified or generated bundle output.' }
+        return { skip: true, kind: 'minified', reason: 'minified or generated bundle output.' }
       }
       if (BINARY_EXT.test(name)) {
-        return { skip: true, reason: 'binary or media file, not source.' }
+        return { skip: true, kind: 'binary', reason: 'binary or media file, not source.' }
       }
       if (!includeTests && TEST_FILE.test(rel)) {
-        return { skip: true, reason: 'test files excluded by the analysis settings.' }
+        return { skip: true, kind: 'tests', reason: 'test files excluded by the analysis settings.' }
       }
       if (!includeDocs && DOC_FILE.test(name)) {
-        return { skip: true, reason: 'documentation excluded by the analysis settings.' }
+        return { skip: true, kind: 'docs', reason: 'documentation excluded by the analysis settings.' }
       }
       if (size > maxFileBytes) {
         return {
           skip: true,
+          kind: 'too_large',
           reason: `${Math.round(size / 1024)} KB is larger than the ${Math.round(maxFileBytes / 1024)} KB per-file limit.`,
         }
       }
       const hit = matchRules(rel, false)
-      if (hit) return { skip: true, reason: `matched "${hit.raw}" in ${hit.source}.` }
+      if (hit) return { skip: true, kind: 'ignore_rule', reason: `matched "${hit.raw}" in ${hit.source}.` }
       return KEEP
     },
 
@@ -346,6 +367,7 @@ export function buildIgnorePolicy(o: IgnorePolicyOptions = {}): IgnorePolicy {
 
       return {
         skip: true,
+        kind: 'build_output',
         reason: `build output: ${mean.toLocaleString()} characters per line on average, past the `
           + `${SHAPE_MEAN_LINE.toLocaleString()} mark that separates minified bundles from source.`,
       }

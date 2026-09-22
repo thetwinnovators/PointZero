@@ -26,6 +26,8 @@ import {
   CATEGORY_LABEL, type Finding, type ReportSectionResult, type ReportSummary,
   type Severity,
 } from '../types.js'
+import type { SkippedEntry } from '../scanner/scan.js'
+import type { SkipKind } from '../scanner/ignorePolicy.js'
 
 /** What each severity contributes to a section's damage. */
 const WEIGHT: Record<Severity, number> = {
@@ -79,6 +81,64 @@ export interface RunFacts {
   filesSkipped: number
   truncated: boolean
   limitsHit: string[]
+  /** Every exclusion the scan made, so the report can say what it did not read
+   *  rather than only how many. Optional: a caller summarising a single
+   *  re-analysed section has no scan of its own to report. */
+  skipped?: SkippedEntry[]
+}
+
+/**
+ * The exclusions a reader might disagree with, named; the rest, counted.
+ *
+ * ── Why not simply list all of them ──────────────────────────────────────────
+ *
+ * Most exclusions are categorical and uninteresting: a PNG is not source, a
+ * lockfile is generated, `.env` is never opened on purpose. Printing eleven
+ * such lines buries the one that matters among ten that do not, and a
+ * limitations section nobody finishes reading is the same as no limitations
+ * section.
+ *
+ * Two kinds are different. `too_large` is a threshold, and `build_output` is a
+ * judgement about a file's shape — either can be wrong about a particular file,
+ * and only the person who wrote the repository can tell. Those are named with
+ * the measurement that produced them, so the decision can be checked.
+ *
+ * This is the failure that prompted it: a 488KB admin screen sat above the
+ * size ceiling for months and the report said "1856 of 1857 files", which is
+ * true, unhelpful, and impossible to act on.
+ */
+function describeExclusions(skipped: SkippedEntry[]): string[] {
+  if (skipped.length === 0) return []
+
+  const NAMED: SkipKind[] = ['too_large', 'build_output']
+  const LABEL: Partial<Record<SkipKind, string>> = {
+    directory: 'in an excluded directory',
+    environment: 'environment files, never opened',
+    lockfile: 'lockfiles',
+    minified: 'minified output, by filename',
+    binary: 'binary or media files',
+    tests: 'test files, by the analysis settings',
+    docs: 'documentation, by the analysis settings',
+    ignore_rule: 'matched a .gitignore or .flowagentignore rule',
+  }
+
+  const out: string[] = []
+  for (const entry of skipped.filter((s) => s.kind && NAMED.includes(s.kind))) {
+    out.push(`Not read — ${entry.path}: ${entry.reason} Check this one: if it is source, `
+      + 'every absence reported below was measured without it.')
+  }
+
+  const counts = new Map<string, number>()
+  for (const s of skipped) {
+    if (s.kind && NAMED.includes(s.kind)) continue
+    const label = (s.kind && LABEL[s.kind]) || 'excluded for another reason'
+    counts.set(label, (counts.get(label) ?? 0) + 1)
+  }
+  if (counts.size > 0) {
+    const parts = [...counts].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} ${l}`)
+    out.push(`Also not read, for reasons that need no checking: ${parts.join('; ')}.`)
+  }
+  return out
 }
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info']
@@ -175,6 +235,9 @@ export function summarizeRun(
       'The file scan was truncated, so the whole report describes part of the repository. '
       + facts.limitsHit.join(' '))
   }
+  // After the sections and before the closing statement: what was not read is
+  // a limitation of the whole report rather than of any one analyser.
+  for (const line of describeExclusions(facts.skipped ?? [])) couldNotVerify.push(line)
   couldNotVerify.push(
     'Everything here is read from files. Nothing was executed, no request was made to any '
     + 'host, and nothing about the running product was observed.')

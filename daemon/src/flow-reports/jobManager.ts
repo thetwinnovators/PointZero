@@ -641,6 +641,7 @@ export class AnalysisJobManager {
       filesSkipped: scan.skipped.length,
       truncated: scan.truncated,
       limitsHit: scan.limitsHit,
+      skipped: scan.skipped,
     })
     advance(WEIGHT.aggregate, 'Assembling findings and recommendations')
 
@@ -813,6 +814,7 @@ export class AnalysisJobManager {
               filesSkipped: scan.skipped.length,
               truncated: scan.truncated,
               limitsHit: scan.limitsHit,
+              skipped: scan.skipped,
             }),
           }
           const oneMd = renderReportMarkdown(one, {

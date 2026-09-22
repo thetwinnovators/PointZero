@@ -258,3 +258,54 @@ describe('sections that do not count towards the overall figure', () => {
     expect(s.severityCounts.info).toBe(1)
   })
 })
+
+// The failure this section exists to prevent: a 488KB admin screen sat above
+// the size ceiling for months, and the report said "1856 of 1857 files" —
+// true, unhelpful, and impossible to act on. A count is not a limitation.
+describe('what the scan did not read', () => {
+  const base = { filesScanned: 100, filesSkipped: 0, truncated: false, limitsHit: [] }
+  const verify = (skipped: unknown[]) =>
+    summarizeRun([section()], { ...base, skipped: skipped as never }).couldNotVerify.join('\n')
+
+  it('names a file left out for being too large, with the measurement', () => {
+    const text = verify([{
+      path: 'src/pages/admin/Screen.tsx', kind: 'too_large',
+      reason: '488 KB is larger than the 586 KB per-file limit.',
+    }])
+    expect(text).toMatch(/src\/pages\/admin\/Screen\.tsx/)
+    expect(text).toMatch(/488 KB/)
+  })
+
+  it('names a file left out as build output, with what was measured', () => {
+    const text = verify([{
+      path: 'assets/index-BzhBNS2H.js', kind: 'build_output',
+      reason: 'build output: 3,117 characters per line on average, past the 1,000 mark.',
+    }])
+    expect(text).toMatch(/assets\/index-BzhBNS2H\.js/)
+    expect(text).toMatch(/3,117 characters per line/)
+  })
+
+  // Eleven categorical lines would bury the one exclusion a reader should
+  // check among ten they should not.
+  it('counts the categorical exclusions rather than listing them', () => {
+    const text = verify([
+      { path: 'a.png', kind: 'binary', reason: 'binary or media file, not source.' },
+      { path: 'b.png', kind: 'binary', reason: 'binary or media file, not source.' },
+      { path: 'package-lock.json', kind: 'lockfile', reason: 'lockfile.' },
+    ])
+    expect(text).toMatch(/2 binary or media files/)
+    expect(text).toMatch(/1 lockfiles/)
+    expect(text).not.toMatch(/a\.png/)
+  })
+
+  it('says nothing extra when the scan excluded nothing', () => {
+    const text = verify([])
+    expect(text).not.toMatch(/Not read/)
+    expect(text).not.toMatch(/Also not read/)
+  })
+
+  // A caller re-summarising one section passes no scan of its own.
+  it('works when no scan detail was supplied at all', () => {
+    expect(() => summarizeRun([section()], base)).not.toThrow()
+  })
+})
