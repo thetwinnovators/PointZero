@@ -40,9 +40,29 @@ const KEEP = /\.(ts|tsx|js|jsx|mjs|cjs|sql|json|html?|xml)$/i
 const ALWAYS = /(^|\/)(robots\.txt|sitemap\.xml)$/i
 const LOCK = /(package-lock|yarn\.lock|pnpm-lock)/i
 
-/** How much of one file is read. Beyond this a file is a bundle or a fixture
- *  dump, and scanning it costs more than it can tell us. */
-const MAX_BYTES = 400_000
+/**
+ * How much of one file is read. Beyond this a file is a bundle or a fixture
+ * dump, and scanning it costs more than it can tell us.
+ *
+ * ── Why 600KB and not 400KB ─────────────────────────────────────────────────
+ *
+ * At 400KB the ceiling was excluding `src/pages/admin/AdminLaunchChecklist.tsx`
+ * — 488KB of hand-written admin screen, not a bundle. Every report discussed
+ * that area while blind to its largest component, and the only trace was the
+ * scan count reading 1856 of 1857. A number that says "one file excluded" does
+ * not tell anyone it was half a megabyte of the product.
+ *
+ * The cost was measured rather than assumed. The extra file is 3% more bytes,
+ * and a full run took 1.74s before and 1.66s after — inside the run-to-run
+ * spread either way, so the cost is not measurable at this size.
+ *
+ * What it bought was not a bigger number but different answers: the
+ * accessibility count went from 13 of 222 images without alt text to 19 of
+ * 228, the file was added to the list writing HTML directly, and it turned out
+ * to hold a credential-shaped string. Four findings had been quietly counting
+ * a version of the product with that screen cut out of it.
+ */
+const MAX_BYTES = 600_000
 
 export interface LocalSource {
   root: string
