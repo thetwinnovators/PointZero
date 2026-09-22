@@ -294,8 +294,21 @@ describe('what the scan did not read', () => {
       { path: 'package-lock.json', kind: 'lockfile', reason: 'lockfile.' },
     ])
     expect(text).toMatch(/2 binary or media files/)
-    expect(text).toMatch(/1 lockfiles/)
     expect(text).not.toMatch(/a\.png/)
+  })
+
+  // "1 lockfiles" in a report is the sort of thing that makes a reader trust
+  // the rest of it less.
+  it('agrees in number with the count in front of it', () => {
+    const one = verify([{ path: 'package-lock.json', kind: 'lockfile', reason: 'lockfile.' }])
+    expect(one).toMatch(/1 lockfile/)
+    expect(one).not.toMatch(/1 lockfiles/)
+
+    const two = verify([
+      { path: 'package-lock.json', kind: 'lockfile', reason: 'lockfile.' },
+      { path: 'yarn.lock', kind: 'lockfile', reason: 'lockfile.' },
+    ])
+    expect(two).toMatch(/2 lockfiles/)
   })
 
   it('says nothing extra when the scan excluded nothing', () => {

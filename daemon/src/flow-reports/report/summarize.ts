@@ -111,15 +111,18 @@ function describeExclusions(skipped: SkippedEntry[]): string[] {
   if (skipped.length === 0) return []
 
   const NAMED: SkipKind[] = ['too_large', 'build_output']
-  const LABEL: Partial<Record<SkipKind, string>> = {
-    directory: 'in an excluded directory',
-    environment: 'environment files, never opened',
-    lockfile: 'lockfiles',
-    minified: 'minified output, by filename',
-    binary: 'binary or media files',
-    tests: 'test files, by the analysis settings',
-    docs: 'documentation, by the analysis settings',
-    ignore_rule: 'matched a .gitignore or .flowagentignore rule',
+  // Both forms, because the count in front of them is often 1 and "1 lockfiles"
+  // in a report is the sort of thing that makes a reader trust the rest of it
+  // less.
+  const LABEL: Partial<Record<SkipKind, [one: string, many: string]>> = {
+    directory: ['file in an excluded directory', 'files in excluded directories'],
+    environment: ['environment file, never opened', 'environment files, never opened'],
+    lockfile: ['lockfile', 'lockfiles'],
+    minified: ['minified file, recognised by its name', 'minified files, recognised by their names'],
+    binary: ['binary or media file', 'binary or media files'],
+    tests: ['test file, by the analysis settings', 'test files, by the analysis settings'],
+    docs: ['documentation file, by the analysis settings', 'documentation files, by the analysis settings'],
+    ignore_rule: ['file matching an ignore rule', 'files matching an ignore rule'],
   }
 
   const out: string[] = []
@@ -128,14 +131,20 @@ function describeExclusions(skipped: SkippedEntry[]): string[] {
       + 'every absence reported below was measured without it.')
   }
 
-  const counts = new Map<string, number>()
+  const FALLBACK: [string, string] = ['file excluded for another reason', 'files excluded for other reasons']
+  const counts = new Map<SkipKind | 'other', number>()
   for (const s of skipped) {
     if (s.kind && NAMED.includes(s.kind)) continue
-    const label = (s.kind && LABEL[s.kind]) || 'excluded for another reason'
-    counts.set(label, (counts.get(label) ?? 0) + 1)
+    const key = s.kind && LABEL[s.kind] ? s.kind : 'other'
+    counts.set(key, (counts.get(key) ?? 0) + 1)
   }
   if (counts.size > 0) {
-    const parts = [...counts].sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n} ${l}`)
+    const parts = [...counts]
+      .sort((a, b) => b[1] - a[1])
+      .map(([kind, n]) => {
+        const pair = kind === 'other' ? FALLBACK : LABEL[kind]!
+        return `${n} ${n === 1 ? pair[0] : pair[1]}`
+      })
     out.push(`Also not read, for reasons that need no checking: ${parts.join('; ')}.`)
   }
   return out
