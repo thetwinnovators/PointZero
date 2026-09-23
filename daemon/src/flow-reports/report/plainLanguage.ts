@@ -413,6 +413,12 @@ const RULES: Rule[] = [
  * known here. Vague and true beats specific and invented.
  */
 const CATEGORY_FALLBACK: Record<ReportCategory, { area: string; stake: string }> = {
+  data_architecture: {
+    area: 'the shape of the information the product stores, and how its pieces point at '
+      + 'one another',
+    stake: 'whether the data stays consistent as the product grows, and whether a record '
+      + 'can still be found when there is a lot of it',
+  },
   marketing_opportunity: {
     area: 'what the product can already do to reach people, and what it would need before it '
       + 'could tell whether any of it works',

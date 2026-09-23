@@ -41,12 +41,14 @@ export const REPORT_CATEGORIES = [
   'compliance',
   'security_qa',
   'marketing_opportunity',
+  'data_architecture',
 ] as const
 
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number]
 
 export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   marketing_opportunity: 'Marketing opportunity scan',
+  data_architecture: 'Data architecture',
   error_log: 'Error log & reports',
   product_intel: 'Product intel',
   engineering_quality: 'Engineering quality',
@@ -135,6 +137,20 @@ export const CATEGORY_SCOPE: Record<ReportCategory, CategoryScope> = {
       + 'the SEO section measures, and pricing, which Monetization covers; this section reads both '
       + 'rather than restating either. Campaign sends, opens and clicks live in an email service '
       + 'and are not read.',
+  },
+  data_architecture: {
+    covers: 'The shape of the data, read from the migrations that built it: the tables, their '
+      + 'columns, what references what, which of those references carry an index and which say '
+      + 'what happens when the parent row is deleted, which tables have no primary key, which '
+      + 'are never named anywhere in the application code, and which columns hold personal or '
+      + 'credential-shaped data.',
+    excludes: 'Row-level security and policies, which Security QA covers, and consent, retention '
+      + 'and data rights, which Compliance covers — so the absence of a finding here says '
+      + 'nothing about either. Also excluded: views, functions and triggers, which are not '
+      + 'parsed, so a table reached only through one of those looks unused. Migrations are read '
+      + 'cumulatively, meaning a column dropped or renamed by a later one still appears. Nothing '
+      + 'was executed and no database was connected to, so this is the schema as the migrations '
+      + 'describe it rather than as any deployed database actually stands.',
   },
   seo: {
     covers: 'How this product appears to a search engine, to a social card and to an AI '

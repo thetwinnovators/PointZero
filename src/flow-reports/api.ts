@@ -397,6 +397,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   compliance: 'Compliance',
   security_qa: 'Security QA',
   marketing_opportunity: 'Marketing opportunity scan',
+  data_architecture: 'Data architecture',
 }
 
 /**
