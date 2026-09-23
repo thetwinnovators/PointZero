@@ -35,7 +35,19 @@ import {
 import { renderAuditReportPdf } from '../integrations/poschi/instrumentation/auditPdf.js'
 import {
   runAnalyses, writeStoredAnalyses, readStoredAnalyses, DEFAULT_ROOT,
+  type StoredAnalyses,
 } from '../integrations/poschi/product/runAnalyses.js'
+import {
+  appendHealth, readHealth, scoreOf, overallOf, type HealthPoint,
+} from '../integrations/poschi/score/history.js'
+
+/**
+ * Bumped when a change to an analyser would move a score on its own.
+ *
+ * It rides on every history point so a step in the trend line can be read as
+ * what it is: a change in the product, or a change in the ruler.
+ */
+const POSCHI_ANALYSIS_VERSION = 1
 import { renderProductReportPdf } from '../integrations/poschi/product/productPdf.js'
 import { renderQualityReportPdf } from '../integrations/poschi/quality/qualityPdf.js'
 import { renderMoneyReportPdf } from '../integrations/poschi/monetization/moneyPdf.js'
@@ -1138,6 +1150,56 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
   //
   // Read once, analysed three ways, stored together. Running them separately
   // would let two reports disagree about what they had read.
+  /**
+   * One health point from a completed analysis.
+   *
+   * Lives here rather than beside the storage because it is the only place
+   * that already knows both the analysis shape and the scoring rule; putting
+   * it in either module would make the two depend on each other.
+   *
+   * Monetization and the marketing scan are scored as null on purpose. Both
+   * report opportunity rather than damage, and a product that has not built a
+   * second revenue stream or a referral programme is not unhealthy.
+   */
+  const healthFrom = (stored: StoredAnalyses): HealthPoint => {
+    const sections: Record<string, number | null> = {
+      product: scoreOf(stored.opportunities as never),
+      quality: scoreOf(stored.quality.findings as never),
+      seo: scoreOf(stored.seo.findings as never),
+      marketplace: scoreOf(stored.marketplace.findings as never),
+      journeys: scoreOf(stored.journeys.findings as never),
+      compliance: scoreOf(stored.compliance.findings as never),
+      security: scoreOf(stored.security.findings as never),
+      // Unscored, and excluded from the overall figure.
+      monetization: null,
+      marketing: null,
+    }
+
+    const counts: Record<string, number> = {}
+    const every = [
+      ...stored.opportunities, ...stored.quality.findings, ...stored.seo.findings,
+      ...stored.marketplace.findings, ...stored.journeys.findings,
+      ...stored.compliance.findings, ...stored.security.findings,
+    ] as Array<{ severity?: string }>
+    for (const f of every) {
+      const sev = f.severity ?? 'info'
+      counts[sev] = (counts[sev] ?? 0) + 1
+    }
+
+    return {
+      at: stored.analysedAt,
+      filesScanned: stored.filesScanned,
+      filesTotal: stored.filesTotal,
+      sections,
+      // Scored readings only: the two nulls above must not drag the figure.
+      overall: overallOf(Object.fromEntries(
+        Object.entries(sections).filter(([k]) => k !== 'monetization' && k !== 'marketing'))),
+      counts,
+      changed: stored.changes?.comparedTo ? stored.changes.total : null,
+      analysisVersion: POSCHI_ANALYSIS_VERSION,
+    }
+  }
+
   app.post<{ Body: { root?: string } }>('/os/poschi/analyses/run', async (req, reply) => {
     if (!requireAuth(req, reply)) return
 
@@ -1155,6 +1217,15 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     }
 
     writeStoredAnalyses(deps.configDir ?? '', r.stored)
+    // After the analysis is safely written, never before: a history point for
+    // a run whose result failed to store would describe something nobody can
+    // open.
+    try {
+      appendHealth(deps.configDir ?? '', healthFrom(r.stored))
+    } catch {
+      // A history that cannot be written must not fail the analysis. The run
+      // is the product; the trend line is commentary on it.
+    }
     return {
       ok: true,
       root: r.stored.root,
@@ -1173,7 +1244,14 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     if (!requireAuth(req, reply)) return
     // Null rather than an empty analysis: nobody has looked, which is not the
     // same as a product with nothing in it.
-    return readStoredAnalyses(deps.configDir ?? '') ?? { analysed: false, defaultRoot: DEFAULT_ROOT }
+    const stored = readStoredAnalyses(deps.configDir ?? '')
+    const history = readHealth(deps.configDir ?? '')
+    if (!stored) return { analysed: false, defaultRoot: DEFAULT_ROOT, history }
+
+    // The current point is computed rather than read from the history, so the
+    // figure on screen always describes the analysis on screen even when the
+    // history is empty or was written by an older version.
+    return { ...stored, health: healthFrom(stored), history }
   })
 
   // One PDF route for the three, because they differ only in which renderer

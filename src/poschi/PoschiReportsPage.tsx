@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
+  FileText, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
   Network, Route as RouteIcon, Compass, Scale, ShieldAlert, Megaphone,
   Copy, Check, ChevronDown, ChevronRight,
 } from 'lucide-react'
 import {
   SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_LABEL, SEVERITY_ORDER,
 } from '../flow-reports/api.js'
-import ErrorChecklistPage from './ErrorChecklistPage.js'
 
 /**
  * Everything FlowAgent knows about POSCHI, in one place.
@@ -30,7 +29,7 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  * refresh rather than being folded into the analysis.
  */
 
-type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
+type TabId = 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
   | 'venture' | 'compliance' | 'security' | 'marketing'
 
 /** Tab id -> the report kind the daemon renders. They differ where a tab is
@@ -40,8 +39,7 @@ const PDF_KIND: Partial<Record<TabId, string>> = {
   market: 'marketplace',
 }
 
-const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
-  { id: 'errors', label: 'Error log & reports', icon: Bug },
+const TABS: Array<{ id: TabId; label: string; icon: typeof Layers }> = [
   { id: 'product', label: 'Product intel', icon: Layers },
   { id: 'quality', label: 'Engineering quality', icon: Wrench },
   { id: 'money', label: 'Monetization', icon: CreditCard },
@@ -656,7 +654,7 @@ function Empty({ what }: { what: string }) {
 }
 
 export default function PoschiReportsPage() {
-  const [tab, setTab] = useState<TabId>('errors')
+  const [tab, setTab] = useState<TabId>('product')
   const [data, setData] = useState<Analyses | null | undefined>(undefined)
   const [running, setRunning] = useState(false)
   const [downloading, setDownloading] = useState<string | null>(null)
@@ -819,7 +817,6 @@ export default function PoschiReportsPage() {
   /** The line under a row's title. Says which of "not run", "nothing found"
    *  and "live" applies, because a silent row reads as a clean one. */
   const sectionStatus = (id: TabId): string => {
-    if (id === 'errors') return 'Live feed'
     if (id === 'venture') return venture ? 'Completed' : 'Not run'
     if (!analysed) return 'Not run'
     if (id === 'marketing' && !(data as Analyses).marketing) return 'Not in this analysis — re-run'
@@ -843,7 +840,7 @@ export default function PoschiReportsPage() {
       {/* Not on the venture tab: that loop excludes the checkout entirely, so
           a caveat about the checkout's age would be describing something it
           did not read. */}
-      {tab !== 'errors' && tab !== 'venture' && analysed && (data as Analyses).stale && (
+      {tab !== 'venture' && analysed && (data as Analyses).stale && (
         <div className="mb-4 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2.5">
           <p className="flex items-center gap-1.5 text-[12px] text-amber-200/85">
             <AlertTriangle size={12} /> This checkout is behind the deployed product.
@@ -856,15 +853,7 @@ export default function PoschiReportsPage() {
         </div>
       )}
 
-      {tab === 'errors' && (
-        // The live tab. Its own page, unchanged — it has a different
-        // provenance from the other three and should not borrow theirs.
-        <div className="-mx-6 -mt-1">
-          <ErrorChecklistPage embedded />
-        </div>
-      )}
-
-      {tab !== 'errors' && tab !== 'venture' && !analysed
+      {tab !== 'venture' && !analysed
         && <Empty what={TABS.find((t) => t.id === tab)!.label} />}
 
       {tab === 'venture' && !venture && (
@@ -1115,13 +1104,12 @@ export default function PoschiReportsPage() {
             POSCHI Reports
           </h1>
           <p className="mt-1 text-[13px] text-white/45">
-            Eight readings of one product. Six are derived from the codebase, the error log is live,
-            and the venture loop reads signals rather than files.
+            Ten readings of one product. Nine are derived from the codebase and the venture loop
+            reads signals rather than files. The live error feed has its own page.
           </p>
         </div>
 
-        {tab !== 'errors' && (
-          <div className="flex flex-col items-end gap-1.5">
+        <div className="flex flex-col items-end gap-1.5">
             <div className="flex gap-2">
               <button
                 onClick={tab === 'venture' ? runVenture : run}
@@ -1207,14 +1195,9 @@ export default function PoschiReportsPage() {
                 </span>
               </span>
             )}
-          </div>
-        )}
+        </div>
       </div>
 
-      {/* ── Tabs, down the left ───────────────────────────────────────────────
-          Nine readings wrapped onto two rows as a strip and the second row read
-          as a different kind of thing. Down the side they are one list, each
-          label on one line, and the list has room to grow. */}
       {/* ── One row per reading, expanded in place ────────────────────────────
           The same shape Flow Reports uses. A left rail showed one reading at a
           time and gave no indication of what the other nine held, so a section
