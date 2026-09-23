@@ -8,6 +8,7 @@ import {
   SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_LABEL, SEVERITY_ORDER,
 } from '../flow-reports/api.js'
 import HealthPanel, { type HealthPoint } from './HealthPanel.js'
+import WriteUpBar from './WriteUpBar.js'
 
 /**
  * Everything FlowAgent reads from POSCHI's source, in one place.
@@ -176,6 +177,21 @@ interface Analyses {
    *  neither, and the panel is simply not drawn. */
   health?: HealthPoint
   history?: HealthPoint[]
+  writeUp?: WriteUpView | null
+  /** True when a write-up exists but was made from an older analysis. Shown as
+   *  out of date rather than printed beside numbers it did not describe. */
+  writeUpStale?: boolean
+}
+
+/** What the model wrote, keyed by finding id. The measured claim is still the
+ *  heading; this sits under it. */
+interface WriteUpView {
+  forAnalysisAt: string
+  status: 'running' | 'completed' | 'failed' | 'no_model'
+  tailored: Record<string, { whatItMeans: string; whyItMatters: string; whatToDo: string[] }>
+  withdrawn: Record<string, string>
+  sections: Array<{ key: string; label: string; findings: number; written: number; withdrawn: number; ms: number }>
+  error?: string
 }
 
 /** The Marketing opportunity scan, as the daemon returns it. Optional on the
@@ -450,10 +466,14 @@ function SecurityCard({ f }: { f: SecurityFindingView }) {
   )
 }
 
-function FindingCard({ f }: { f: Finding }) {
+function FindingCard({ f, wrote, withdrawnBecause }: {
+  f: Finding
+  wrote?: { whatItMeans: string; whyItMatters: string; whatToDo: string[] }
+  withdrawnBecause?: string
+}) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="glass-panel rounded-lg p-4">
+    <div className={`glass-panel rounded-lg p-4 ${withdrawnBecause ? 'opacity-60' : ''}`}>
       <div className="flex flex-wrap items-center gap-2">
         <Chip value={f.severity} scale="severity" />
         <Chip value={f.confidence ?? f.status} scale="confidence" />
@@ -466,6 +486,35 @@ function FindingCard({ f }: { f: Finding }) {
       </div>
       <div className="mt-1.5 text-sm font-medium text-white/90">{f.title}</div>
       <p className="mt-1 text-[12.5px] leading-relaxed text-white/55">{f.detail ?? f.need}</p>
+
+      {/* Withdrawn findings stay on the page with the reason. Removing one
+          silently would leave a reader unable to tell a section that found
+          nothing from a section whose findings were struck. */}
+      {withdrawnBecause && (
+        <p className="mt-2 rounded border border-amber-400/25 bg-amber-400/5 px-2.5 py-1.5
+          text-[11.5px] leading-relaxed text-amber-200/75">
+          <span className="font-medium">Withdrawn on review.</span> {withdrawnBecause}
+        </p>
+      )}
+
+      {/* The model's reading, under the measured claim and never over it, so
+          the two can be read against each other. */}
+      {wrote && !withdrawnBecause && (
+        <div className="mt-2.5 border-l-2 pl-3" style={{ borderColor: 'var(--color-accent)' }}>
+          <div className="text-[10px] uppercase tracking-wide text-white/30">
+            What this means here
+          </div>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-white/70">{wrote.whatItMeans}</p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">{wrote.whyItMatters}</p>
+          {wrote.whatToDo.length > 0 && (
+            <ul className="mt-1.5 space-y-1">
+              {wrote.whatToDo.map((d, i) => (
+                <li key={i} className="text-[12px] leading-relaxed text-white/50">· {d}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <button
         onClick={() => setOpen((v) => !v)}
@@ -663,6 +712,7 @@ export default function PoschiReportsPage() {
   const [tab, setTab] = useState<TabId>('product')
   const [data, setData] = useState<Analyses | null | undefined>(undefined)
   const [running, setRunning] = useState(false)
+  const [writingUp, setWritingUp] = useState(false)
   const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -680,6 +730,36 @@ export default function PoschiReportsPage() {
   // shows where the findings on screen actually came from rather than a guess.
   const [root, setRoot] = useState('')
   const [editingRoot, setEditingRoot] = useState(false)
+
+  // The write-up is minutes of model time and runs behind the request, so
+  // this starts it and then polls. Progress is written to disk after every
+  // section, which is why a refresh mid-run picks up where it is rather than
+  // losing it.
+  const startWriteUp = useCallback(async () => {
+    setWritingUp(true)
+    setError(null)
+    try {
+      const r = await call('/os/poschi/analyses/writeup', { method: 'POST', body: '{}' })
+      if (!r || (!r.ok && r.status !== 202)) {
+        setError('The write-up could not be started.')
+        setWritingUp(false)
+        return
+      }
+      // Poll until it stops running, refreshing the page data as it goes so
+      // each section's prose appears as it lands.
+      for (let i = 0; i < 200; i++) {
+        await new Promise((res) => setTimeout(res, 4000))
+        const g = await call('/os/poschi/analyses/writeup')
+        if (!g || !g.ok) break
+        const body = await g.json()
+        await load()
+        if (!body?.running) break
+      }
+    } finally {
+      setWritingUp(false)
+      await load()
+    }
+  }, [])
 
   const load = useCallback(async () => {
     const r = await call('/os/poschi/analyses')
@@ -788,6 +868,12 @@ export default function PoschiReportsPage() {
   // DOM global, so an unbound reference typechecks and renders nothing.
   const security = analysed ? (data as Analyses).security : null
   const Icon = TABS.find((t) => t.id === tab)!.icon
+
+  const writeUp = analysed ? (data as Analyses).writeUp ?? null : null
+  /** What the model wrote for one finding, if it got that far. */
+  const wrote = (id: string) => writeUp?.tailored?.[id]
+  /** Why a finding was withdrawn, if it was. */
+  const struck = (id: string) => writeUp?.withdrawn?.[id]
 
   /**
    * Findings per severity for one reading, for its row in the accordion.
@@ -960,7 +1046,7 @@ export default function PoschiReportsPage() {
               and several findings turn on facts no repository holds.
             </p>
           </div>
-          {(data as Analyses).compliance.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).compliance.findings.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
       {tab === 'product' && analysed && (
@@ -978,13 +1064,13 @@ export default function PoschiReportsPage() {
               )}
             </div>
           </div>
-          {(data as Analyses).opportunities.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).opportunities.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
 
       {tab === 'quality' && analysed && (
         <div className="space-y-2.5">
-          {(data as Analyses).quality.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).quality.findings.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
 
@@ -1018,7 +1104,7 @@ export default function PoschiReportsPage() {
               behaviour is not in a repository.
             </p>
           </div>
-          {(data as Analyses).marketplace.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).marketplace.findings.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
 
@@ -1045,7 +1131,7 @@ export default function PoschiReportsPage() {
               </div>
             </div>
           ))}
-          {(data as Analyses).journeys.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).journeys.findings.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
 
@@ -1064,7 +1150,7 @@ export default function PoschiReportsPage() {
                   + 'pastes it into a message.'}
             </p>
           </div>
-          {(data as Analyses).seo.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).seo.findings.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
 
@@ -1094,7 +1180,7 @@ export default function PoschiReportsPage() {
               </p>
             </div>
           )}
-          {(data as Analyses).monetization.findings.map((f) => <FindingCard key={f.id} f={f} />)}
+          {(data as Analyses).monetization.findings.map((f) => <FindingCard key={f.id} f={f} wrote={wrote(f.id)} withdrawnBecause={struck(f.id)} />)}
         </div>
       )}
 
@@ -1208,6 +1294,15 @@ export default function PoschiReportsPage() {
         <HealthPanel
           health={(data as Analyses).health!}
           history={(data as Analyses).history ?? []}
+        />
+      )}
+
+      {analysed && (
+        <WriteUpBar
+          writeUp={writeUp}
+          stale={Boolean((data as Analyses).writeUpStale)}
+          busy={writingUp}
+          onStart={startWriteUp}
         />
       )}
 
