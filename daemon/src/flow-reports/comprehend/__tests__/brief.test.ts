@@ -297,3 +297,54 @@ describe('work nobody using the product ever sees', () => {
     expect((await briefFor(finding(), PRODUCT))!.copy).toBeUndefined()
   })
 })
+
+describe('a flow is a journey, not a sprint board', () => {
+  // ── What the model returned for the catch-block finding ──
+  //
+  // Told to describe what a CUSTOMER moves through, it returned the work — and
+  // put "Save Changes" on the button at the end of it. Every step opens with a
+  // verb an engineer uses about code, and none is something anybody booking an
+  // appointment does.
+  it('throws away steps that are engineering tasks', async () => {
+    both(good, {
+      title: 'Update Error Handling in Codebase',
+      steps: [
+        'Review catch blocks throughout the application.',
+        'Determine if errors should be handled by the user or logged.',
+        'Add appropriate error handling logic and comments as needed.',
+        'Test changes to ensure no critical issues arise.',
+      ],
+      cta: 'Save Changes',
+    })
+    const b = (await briefFor(finding(), PRODUCT))!
+    expect(b.flow).toBeUndefined()
+    // The rest of the brief is unaffected — only the journey is dropped.
+    expect(b.requirements.length).toBeGreaterThan(0)
+  })
+
+  it('throws one away by its title alone', async () => {
+    both(good, {
+      title: 'Codebase migration plan',
+      steps: ['Open the settings page.', 'Confirm the change.'],
+      cta: 'Confirm',
+    })
+    expect((await briefFor(finding(), PRODUCT))!.flow).toBeUndefined()
+  })
+
+  it('keeps a journey somebody using the product actually walks', async () => {
+    both(good, {
+      title: 'Requesting account deletion',
+      steps: [
+        'Open Settings and choose Delete account.',
+        'Confirm the request.',
+        'Receive a confirmation email with a link to stop it.',
+        'Verify your email if you did not start this.',
+      ],
+      cta: 'Delete my account',
+    })
+    const b = (await briefFor(finding(), PRODUCT))!
+    expect(b.flow?.cta).toBe('Delete my account')
+    // One engineering-sounding step among four does not make it a task list.
+    expect(b.flow?.steps).toHaveLength(4)
+  })
+})

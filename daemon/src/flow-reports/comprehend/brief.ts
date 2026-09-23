@@ -125,6 +125,32 @@ const TOOLING_FILE = /\.(config|rc)\.[jt]sx?$|\.(sh|ps1|bat|cmd|mjs|ya?ml|toml|i
  * A finding citing nothing is not excluded: no paths is no evidence either way,
  * and the wrong call there costs two calls rather than a page of invention.
  */
+/** How an engineer writes a task, and how a customer never describes their day. */
+const ENGINEERING_VERB = /^(?:review|determine|implement|refactor|deploy|configure|migrate|identify|audit|integrate|develop|set up|roll out|unit[- ]test|write (?:a )?tests?|add (?:appropriate|error|logging|a comment)|update (?:the )?(?:code|codebase|logic|implementation)|test (?:changes|the change|thoroughly))/i
+const ENGINEERING_TITLE = /\b(codebase|implementation plan|refactor|rollout|migration plan)\b/i
+
+/**
+ * Whether this "flow" is a task list for the team rather than a journey for a
+ * person.
+ *
+ * Told to describe what a CUSTOMER moves through, the model still returns the
+ * work when the change has no customer in it. The catch-block finding produced
+ * "Update Error Handling in Codebase — 1. Review catch blocks throughout the
+ * application. 2. Determine if errors should be handled by the user or logged.
+ * 3. Add appropriate error handling logic. 4. Test changes" and put the words
+ * "Save Changes" on the button at the end of it.
+ *
+ * Every one of those steps opens with a verb an engineer uses about code, and
+ * none of them is something anybody booking an appointment does. Half is the
+ * threshold because a genuine journey occasionally contains one such step —
+ * "verify your email" — while a task list is made of nothing else.
+ */
+function isSprintBoard(title: string, steps: string[]): boolean {
+  if (ENGINEERING_TITLE.test(title)) return true
+  const engineering = steps.filter((s) => ENGINEERING_VERB.test(s.trim())).length
+  return engineering * 2 >= steps.length
+}
+
 function toolingOnly(f: Finding): boolean {
   const paths = f.evidence.map((e) => e.path).filter(Boolean) as string[]
   if (paths.length === 0) return false
@@ -271,7 +297,7 @@ async function surfaceOf(
     const steps = list(flow['steps'], 8, 300)
     // A flow of one step is not a flow, and a heading over a single line makes
     // the document look padded.
-    if (title && steps.length >= 2) {
+    if (title && steps.length >= 2 && !isSprintBoard(title, steps)) {
       const cta = str(flow['cta'], 60)
       out.flow = cta ? { title, steps, cta } : { title, steps }
     }
