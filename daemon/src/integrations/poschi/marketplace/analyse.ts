@@ -202,6 +202,19 @@ export interface MarketplaceReport {
 const UPPER = /['"]([A-Z_]{4,})['"]/g
 const LIFECYCLE = /^(COMPLETED|CANCELLED|PENDING|CONFIRMED|NO_SHOW)$/
 
+/** Prose and tooling, which can mention a capability without implementing it. */
+const NOT_IMPLEMENTATION = /\.(md|mdx|txt|rst|html?|ps1|sh|bat|ya?ml|json)$/i
+const TOOLING_DIR = /(^|\/)(docs?|documentation|scripts?|\.github)\//i
+
+/** Files that would show somebody the capability, ahead of files that only
+ *  talk about it. A stable partition, so two runs over the same repository
+ *  cite the same three. */
+function orderByUsefulness<T extends { path: string }>(hits: T[]): T[] {
+  const implementation = hits.filter(
+    (f) => !NOT_IMPLEMENTATION.test(f.path) && !TOOLING_DIR.test(f.path))
+  return [...implementation, ...hits.filter((f) => !implementation.includes(f))]
+}
+
 export interface AnalyseMarketOptions {
   /** Route patterns the router declares, so a capability with no surface can be
    *  told from one that simply does not exist. */
@@ -224,7 +237,19 @@ export function analyseMarketplace(
       name: p.name,
       inApi: hits.length > 0,
       hasRoute: p.route ? routes.some((r) => p.route!.test(r)) : null,
-      evidence: hits.slice(0, 3).map((f) => f.path),
+      // ── Code first, because three is all a reader sees ──
+      //
+      // This used to be the first three matches in scan order. A repository
+      // with its documentation at the root — and POSCHI has twenty-five
+      // markdown files there, sorting before `src/` — cited a to-do list, a
+      // business-model document and a PowerShell script as the evidence that a
+      // provider profile is implemented, while `ProviderProfile.tsx` matched
+      // and was never shown. The finding was right and unopenable: anybody
+      // following the citation arrived somewhere with nothing in it.
+      //
+      // Ordered rather than filtered. Where only prose matched, prose is still
+      // what gets cited, and a reader can see the claim rests on a mention.
+      evidence: orderByUsefulness(hits).slice(0, 3).map((f) => f.path),
     }
   })
 

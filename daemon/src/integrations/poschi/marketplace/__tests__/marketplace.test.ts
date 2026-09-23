@@ -89,6 +89,34 @@ describe('the marketplace loop', () => {
     const r = analyseMarketplace(API, { routes: ROUTES })
     expect(find(r.findings, 'missing-supply-availability')?.effort).toBe('high')
   })
+
+  // ── A citation somebody can open ──
+  //
+  // Only three files are cited, and they used to be the first three in scan
+  // order. A repository with its documentation at the root cited a to-do list
+  // and a business-model document as the evidence that a provider profile is
+  // implemented, while the component that implements it matched and was never
+  // shown. The finding was correct and the citation led nowhere.
+  it('cites the code that implements a capability, not the docs that mention it', () => {
+    const files = [
+      { path: 'docs/OPEN-ITEMS.md', text: 'the /profile page is still to do' },
+      { path: 'House_of_Style.md', text: 'each stylist profile shows their work' },
+      { path: 'scripts/check.ps1', text: '# hits /profile' },
+      { path: 'src/pages/ProviderProfile.tsx', text: 'fetch("/profile")' },
+    ]
+    const r = analyseMarketplace(files as never, { routes: [] })
+    expect(find(r.findings, 'unsurfaced-supply-profile')?.files[0])
+      .toBe('src/pages/ProviderProfile.tsx')
+  })
+
+  // Ordered, not filtered. A capability only prose mentions still says so,
+  // rather than losing its evidence and looking unsupported.
+  it('still cites prose when prose is all that matched', () => {
+    const files = [{ path: 'docs/OPEN-ITEMS.md', text: 'the /profile page' }]
+    const r = analyseMarketplace(files as never, { routes: [] })
+    expect(find(r.findings, 'unsurfaced-supply-profile')?.files)
+      .toEqual(['docs/OPEN-ITEMS.md'])
+  })
 })
 
 describe('the measurement hazard', () => {
