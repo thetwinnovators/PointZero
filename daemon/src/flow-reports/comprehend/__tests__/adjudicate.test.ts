@@ -180,6 +180,61 @@ describe('finding the evidence inside a file', () => {
 // the reasons were agreements wearing a rejection — "Make provider signup
 // measurable" struck with "the evidence does not support that this product can
 // currently measure provider signup funnels", which is the finding restated.
+describe('an observation is never withdrawn, because it claims nothing', () => {
+  // ── Measured on POSCHI, every run, before any of this was touched ──
+  //
+  // This pass asks whether the evidence supports the claim. An informational
+  // finding makes no claim to support, so the model reaches for the only frame
+  // it has and inverts it: "18 monetization endpoint(s) and page(s)" was struck
+  // as "the evidence is an absence of monetization endpoints and pages", and
+  // "client: 7 of 7 stages have a surface" as "the evidence does not support
+  // the absence of surfaces ... as every stage has a route behind it" — the
+  // finding, restated as its own refutation.
+  const observation = (id: string, over = {}) => finding(id, {
+    title: '18 monetization endpoint(s) and page(s)',
+    severity: 'info' as const,
+    ...over,
+  })
+
+  it('ignores a withdrawal aimed at one', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [{ id: 'a', reason: 'the evidence is an absence of monetization endpoints' }],
+    })
+    expect((await run([observation('a'), finding('b')])).has('a')).toBe(false)
+  })
+
+  it('ignores one aimed at a finding an analyser typed as an observation', async () => {
+    chatJson.mockResolvedValue({ withdraw: [{ id: 'a', reason: 'no evidence' }] })
+    const typed = observation('a', { severity: 'low' as const, type: 'observation' as const })
+    expect((await run([typed, finding('b')])).has('a')).toBe(false)
+  })
+
+  // The report's own statement of what it cannot know is the worst thing to
+  // lose: deleting it leaves a reader believing the question was never asked.
+  it('keeps a finding that says the repository cannot answer something', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [{ id: 'a', reason: 'no evidence of liquidity was found' }],
+    })
+    const limit = finding('a', {
+      title: 'Liquidity is not a question a repository can answer',
+      severity: 'info' as const,
+    })
+    expect((await run([limit, finding('b')])).has('a')).toBe(false)
+  })
+
+  it('still withdraws an ordinary finding in the same section', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [
+        { id: 'a', reason: 'inverted reasoning about a count' },
+        { id: 'b', reason: 'the match is the word unsubscribe in a mailing list' },
+      ],
+    })
+    const v = await run([observation('a'), finding('b'), finding('c'), finding('d')])
+    expect(v.has('a')).toBe(false)
+    expect(v.has('b')).toBe(true)
+  })
+})
+
 describe('an absence is never withdrawn', () => {
   const absence = (id: string) => finding(id, {
     title: 'No error reporting integration was found',

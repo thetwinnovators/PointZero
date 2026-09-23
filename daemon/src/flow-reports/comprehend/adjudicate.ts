@@ -235,6 +235,36 @@ export async function adjudicateSection(
   const absences = new Set(findings.filter((f) => f.requiresManualValidation).map((f) => f.id))
   for (const id of absences) verdicts.delete(id)
 
+  // ── An observation is not withdrawn either, because it claims nothing ─────
+  //
+  // This pass asks one question: does the evidence support the claim? An
+  // informational finding makes no claim to support. It is a count, a map, or
+  // a statement about what the report cannot know — and asked to rule on one,
+  // the model reaches for the only frame it has and inverts it.
+  //
+  // Measured on POSCHI, the same five went every run, before any of this
+  // session's changes:
+  //
+  //   "18 monetization endpoint(s) and page(s)" — struck as "the evidence is
+  //   an absence of monetization endpoints and pages, which aligns with the
+  //   finding that such features are not present". The finding says eighteen
+  //   exist.
+  //
+  //   "client: 7 of 7 stages have a surface" — struck as "the evidence does
+  //   not support the absence of surfaces for client users, as every stage has
+  //   a route or an endpoint behind it". The reason is the finding.
+  //
+  //   "Liquidity is not a question a repository can answer" — the report's own
+  //   statement of what it cannot measure, deleted for lacking evidence of the
+  //   thing it says cannot be evidenced.
+  //
+  // Nothing was gained by any of those. An observation cannot be a false
+  // positive in the sense this pass guards against: it reports no fault, so
+  // there is no fault to be wrong about.
+  const observations = new Set(
+    findings.filter((f) => f.severity === 'info' || f.type === 'observation').map((f) => f.id))
+  for (const id of observations) verdicts.delete(id)
+
   if (verdicts.size > findings.length * MAX_WITHDRAWN_SHARE) return new Map()
   return verdicts
 }
