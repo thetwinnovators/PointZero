@@ -41,6 +41,7 @@ import { buildRepoMap } from './report/repoMap.js'
 import { understandRepository, type Comprehension } from './comprehend/understand.js'
 import { rewriteFinding } from './comprehend/rewrite.js'
 import { adjudicateSection } from './comprehend/adjudicate.js'
+import { verifyAbsences, withdrawnBy } from './comprehend/verifyAbsence.js'
 import { insightFor, worthLocating, insightPrompt } from './comprehend/extract.js'
 import { termsOf, excerpt } from './comprehend/adjudicate.js'
 import type { FlowReportStore } from './store.js'
@@ -135,6 +136,9 @@ export interface StartOptions extends ScanOptions {
   rewrite?: typeof rewriteFinding
   /** Seam for tests: the real one talks to a local model. */
   adjudicate?: typeof adjudicateSection
+  /** Seam for tests: searches the repository for every name a missing thing
+   *  might go by, one model call per absence. */
+  verifyAbsences?: typeof verifyAbsences
   /** Seam for tests: the per-file location pass, one model call per finding. */
   locate?: typeof insightFor
 }
@@ -142,6 +146,7 @@ export interface StartOptions extends ScanOptions {
 export type Comprehend = NonNullable<StartOptions['comprehend']>
 export type Rewrite = NonNullable<StartOptions['rewrite']>
 export type Adjudicate = NonNullable<StartOptions['adjudicate']>
+export type VerifyAbsences = NonNullable<StartOptions['verifyAbsences']>
 export type Locate = NonNullable<StartOptions['locate']>
 
 export class AnalysisJobManager {
@@ -149,6 +154,7 @@ export class AnalysisJobManager {
   private readonly comprehend: Comprehend
   private readonly rewrite: Rewrite
   private readonly adjudicate: Adjudicate
+  private readonly verifyAbsences: VerifyAbsences
   private readonly locate: Locate
   private readonly subscribers = new Set<Subscriber>()
   private readonly running = new Map<string, { controller: AbortController; done: Promise<void> }>()
@@ -159,13 +165,14 @@ export class AnalysisJobManager {
     store: FlowReportStore,
     o: {
       comprehend?: Comprehend; rewrite?: Rewrite
-      adjudicate?: Adjudicate; locate?: Locate
+      adjudicate?: Adjudicate; locate?: Locate; verifyAbsences?: VerifyAbsences
     } = {},
   ) {
     this.store = store
     this.comprehend = o.comprehend ?? understandRepository
     this.rewrite = o.rewrite ?? rewriteFinding
     this.adjudicate = o.adjudicate ?? adjudicateSection
+    this.verifyAbsences = o.verifyAbsences ?? verifyAbsences
     this.locate = o.locate ?? insightFor
   }
 
@@ -445,7 +452,37 @@ export class AnalysisJobManager {
 
         try {
           const verdicts = await this.adjudicate(label, section.findings, product, scan.files, { signal })
-          if (verdicts.size === 0) continue
+
+          // ── 5a-ii. The absences, searched for under every name ──
+          //
+          // The adjudicator exempts these and explains why: it is shown
+          // excerpts of the files that matched a finding's words, and an
+          // absence matched nothing, so there is nothing to show it. That left
+          // the report's largest class of claim unchecked — and it was wrong on
+          // POSCHI, which was told a screen it has is a screen it lacks because
+          // a pattern searched for "stylist" and the product says "provider".
+          //
+          // This asks the model what the missing thing would be CALLED, searches
+          // for those names here, and lets it read what the search really found.
+          // A withdrawal has to cite a file the search returned.
+          const checks = await this.verifyAbsences(section.findings, scan.files, {
+            signal,
+            onChecked: (id, c) => {
+              if (c.present) {
+                note('info', 'analyzing',
+                  `${label}: "${id}" reported missing, found in ${c.citations[0]}`)
+              }
+            },
+          })
+          const foundAfterAll = withdrawnBy(checks)
+          for (const [id, reason] of foundAfterAll) verdicts.set(id, { reason })
+
+          // Recorded whether or not anything was withdrawn: an absence that
+          // survived a search under nine names is a far stronger claim than one
+          // nobody checked, and the report should not print them identically.
+          const confirmed = [...checks.values()].filter((c) => !c.present)
+
+          if (verdicts.size === 0 && confirmed.length === 0) continue
 
           const kept = section.findings.filter((f) => !verdicts.has(f.id))
           const dropped = section.findings.filter((f) => verdicts.has(f.id))
@@ -459,9 +496,17 @@ export class AnalysisJobManager {
             score: kept.length > 0 ? sectionScore(kept) : null,
             limitations: [
               ...section.limitations,
-              `${dropped.length} finding(s) were withdrawn after checking them against the code `
-              + 'they cite, because the evidence did not support them here: '
-              + dropped.map((f) => `"${f.title}" — ${verdicts.get(f.id)!.reason}`).join('; '),
+              ...(dropped.length > 0 ? [
+                `${dropped.length} finding(s) were withdrawn after checking them against the code `
+                + 'they cite, because the evidence did not support them here: '
+                + dropped.map((f) => `"${f.title}" — ${verdicts.get(f.id)!.reason}`).join('; '),
+              ] : []),
+              ...(confirmed.length > 0 ? [
+                `${confirmed.length} finding(s) reporting something missing were searched for `
+                + 'across every scanned file, under the names a language model proposed for them '
+                + 'as well as the one the detector used, and still not found. That is what makes '
+                + 'them absences rather than unmatched patterns.',
+              ] : []),
             ],
           })
           withdrawnTotal += dropped.length

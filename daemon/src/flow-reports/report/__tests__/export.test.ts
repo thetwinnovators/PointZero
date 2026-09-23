@@ -48,6 +48,11 @@ const noRewrite = async () => null
  *  the analysers produced reaches the assertions unchanged. */
 const withdrawNothing = async () => new Map()
 
+/** The absence check, stubbed. Same reason as the passes above: it talks to
+ *  the same container, one call per absence finding. Checking nothing is the
+ *  neutral answer — every absence reaches the assertions as measured. */
+const checkNoAbsences = async () => new Map()
+
 /** The per-file location pass, stubbed: one model call per finding, and a
  *  suite that made them would spend a minute proving the container is up. */
 const locateNothing = async () => null
@@ -94,7 +99,7 @@ beforeAll(async () => {
   write('src/pages/Home.tsx', 'export default function Home() { try { go() } catch (e) {} return <div /> }')
 
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite as never })
+  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite as never })
   const project = store.createProject({
     name: 'Demo App', repositoryDisplayName: 'demo-app',
     repositoryPath: repo, settings: DEFAULT_SETTINGS,

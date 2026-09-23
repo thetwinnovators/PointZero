@@ -46,6 +46,11 @@ const noRewrite = async () => null
  *  the analysers produced reaches the assertions unchanged. */
 const withdrawNothing = async () => new Map()
 
+/** The absence check, stubbed. Same reason as the passes above: it talks to
+ *  the same container, one call per absence finding. Checking nothing is the
+ *  neutral answer — every absence reaches the assertions as measured. */
+const checkNoAbsences = async () => new Map()
+
 /** The per-file location pass, stubbed: one model call per finding, and a
  *  suite that made them would spend a minute proving the container is up. */
 const locateNothing = async () => null
@@ -133,7 +138,7 @@ beforeEach(() => {
   writeFileSync(join(repo, 'src', 'index.ts'), 'export const a = 1')
   writeFileSync(join(repo, 'package.json'), '{"name":"repo"}')
   store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite as never })
+  manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never, locate: locateNothing as never, comprehend: noComprehension, rewrite: noRewrite as never })
 })
 
 afterEach(() => {
@@ -459,7 +464,7 @@ describe('locating a finding in the code', () => {
 
   it('records the name, and builds a prompt that can be run', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never,
+      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never,
       locate: ((f: string) => locating(f)) as never,
     })
     const p = makeProject()
@@ -477,7 +482,7 @@ describe('locating a finding in the code', () => {
 
   it('leaves the finding alone when nothing could be located', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never,
+      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never,
       locate: (async () => null) as never,
     })
     const p = makeProject()
@@ -491,7 +496,7 @@ describe('locating a finding in the code', () => {
   // One finding without a location is not a failed run.
   it('survives the pass throwing', async () => {
     const m = new AnalysisJobManager(store, {
-      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never,
+      comprehend: noComprehension, rewrite: noRewrite as never, adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never,
       locate: (async () => { throw new Error('model gone') }) as never,
     })
     const p = makeProject()
