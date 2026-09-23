@@ -384,6 +384,26 @@ export interface Finding {
    *  confirmed. */
   requiresManualValidation?: boolean
   /**
+   * True when the claim is computed from a complete parse rather than from the
+   * files it cites, which are illustrations of it.
+   *
+   * ── What this is for ─────────────────────────────────────────────────────
+   *
+   * Most findings are a list of matches, and reading three of them can refute
+   * the list: this report's adjudicator exists because six files said
+   * "subscription" and every one was the word UNsubscribe in a mailing list.
+   *
+   * A computed finding does not work that way. "24 foreign keys have no index"
+   * comes from parsing all 514 migrations and comparing two complete sets; its
+   * citations are twelve examples of a fact established elsewhere. Shown three
+   * of them, a model reports that the excerpts are incomplete and withdraws a
+   * true finding — which is what happened to this one.
+   *
+   * Only the analyser knows which kind it produced, so only the analyser sets
+   * this. Absent means the ordinary kind.
+   */
+  computedFromFullParse?: boolean
+  /**
    * The same finding, written for this product by the local model.
    *
    * Prose only. It cannot change the severity, the evidence or the claim —

@@ -290,6 +290,25 @@ export async function adjudicateSection(
     findings.filter((f) => f.evidence.every((e) => !e.path)).map((f) => f.id))
   for (const id of unshown) verdicts.delete(id)
 
+  // ── A computed claim is not refutable from three examples ────────────────
+  //
+  // This pass works because reading the matches can refute the list: six files
+  // said "subscription" and every one was the word UNsubscribe. That is a
+  // pattern-match finding, and a sample of it is representative.
+  //
+  // A computed finding is not a list. "24 foreign key(s) have no index on the
+  // referencing column" comes from parsing all 514 migrations and comparing the
+  // references against the indexes; its twelve citations are examples of a fact
+  // established elsewhere. Shown three of them, the model replied that "the
+  // evidence provided does not clearly indicate that the foreign keys lack
+  // indexes, as some of the excerpts are incomplete" — which is true, and is a
+  // statement about what it was given rather than about the schema. It withdrew
+  // the finding anyway.
+  //
+  // The analyser marks these, because only it knows how it measured.
+  const derived = new Set(findings.filter((f) => f.computedFromFullParse).map((f) => f.id))
+  for (const id of derived) verdicts.delete(id)
+
   if (verdicts.size > findings.length * MAX_WITHDRAWN_SHARE) return new Map()
   return verdicts
 }

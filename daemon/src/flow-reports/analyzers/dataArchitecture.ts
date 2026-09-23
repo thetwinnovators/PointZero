@@ -45,10 +45,26 @@ export function dataArchitectureFindings(m: DataModel, files: Array<{ path: stri
   const out: Finding[] = []
   const fks = foreignKeys(m)
 
+  // ── Everything here is computed, not matched ──────────────────────────────
+  //
+  // Each finding below compares two complete sets derived from parsing every
+  // migration — the references against the indexes, the columns against the
+  // primary keys. The files a finding cites are examples of a fact established
+  // from the whole corpus, not the evidence the fact rests on.
+  //
+  // That distinction decides whether a downstream check can refute it from a
+  // sample. It could not, and tried: "24 foreign key(s) have no index on the
+  // referencing column" was withdrawn from the report because "the evidence
+  // provided does not clearly indicate that the foreign keys lack indexes, as
+  // some of the excerpts are incomplete". The excerpts were three of twelve,
+  // and the count came from neither.
+  const computed = { computedFromFullParse: true } as const
+
   // ── The model itself ──
   out.push({
     id: 'DATA-MAP',
     category: CATEGORY,
+    ...computed,
     title: `${m.tables.length} tables, ${fks.length} references between them`,
     summary: `Read from ${m.migrations.length} migration file(s). `
       + `${m.tables.reduce((n, t) => n + t.columns.length, 0)} columns and `
@@ -71,6 +87,7 @@ export function dataArchitectureFindings(m: DataModel, files: Array<{ path: stri
     out.push({
       id: 'DATA-001',
       category: CATEGORY,
+      ...computed,
       title: `${unindexed.length} foreign key(s) have no index on the referencing column`,
       summary: 'A column that points at another table and carries no index of its own '
         + 'makes every lookup through it a scan of the whole table.',
@@ -105,6 +122,7 @@ export function dataArchitectureFindings(m: DataModel, files: Array<{ path: stri
     out.push({
       id: 'DATA-002',
       category: CATEGORY,
+      ...computed,
       title: `${noDelete.length} reference(s) do not say what happens when the parent row is deleted`,
       summary: 'Without an ON DELETE clause the database refuses the delete rather than '
         + 'cascading or nulling, which is a safe default and rarely the intended one.',
@@ -138,6 +156,7 @@ export function dataArchitectureFindings(m: DataModel, files: Array<{ path: stri
     out.push({
       id: 'DATA-003',
       category: CATEGORY,
+      ...computed,
       title: `${noPk.length} table(s) define no primary key`,
       summary: 'A table with no primary key has no guaranteed way to address one row.',
       severity: 'medium',
@@ -172,6 +191,7 @@ export function dataArchitectureFindings(m: DataModel, files: Array<{ path: stri
     out.push({
       id: 'DATA-004',
       category: CATEGORY,
+      ...computed,
       title: `${unreferenced.length} table(s) are never named in the application code`,
       summary: 'These tables exist in the migrations and no source file mentions them by name.',
       severity: 'info',
@@ -205,6 +225,7 @@ export function dataArchitectureFindings(m: DataModel, files: Array<{ path: stri
     out.push({
       id: 'DATA-005',
       category: CATEGORY,
+      ...computed,
       title: `${sensitive.length} column(s) hold personal or credential-shaped data`,
       summary: 'Named so the sections that carry the obligations can be read against the '
         + 'schema they apply to.',

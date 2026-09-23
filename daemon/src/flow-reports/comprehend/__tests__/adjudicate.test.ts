@@ -296,6 +296,41 @@ describe('a finding with nothing to show is not ruled on', () => {
   })
 })
 
+describe('a computed claim is not refutable from three examples', () => {
+  // This pass works because reading the matches can refute the list — six
+  // files said "subscription" and every one was the word UNsubscribe. A count
+  // computed from a complete parse is not a list: "24 foreign key(s) have no
+  // index" comes from comparing every reference against every index across 514
+  // migrations, and its twelve citations are illustrations. Shown three, the
+  // model said the excerpts were incomplete and withdrew it — a true statement
+  // about its own input, and a false one about the schema.
+  const computed = (id: string) => finding(id, {
+    title: '24 foreign key(s) have no index on the referencing column',
+    severity: 'medium' as Severity,
+    computedFromFullParse: true,
+  })
+
+  it('ignores a withdrawal aimed at one', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [{ id: 'a', reason: 'some of the excerpts are incomplete' }],
+    })
+    expect((await run([computed('a'), finding('b')])).has('a')).toBe(false)
+  })
+
+  // The founding case of this whole pass, which must keep working.
+  it('still withdraws a finding that is a list of matches', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [
+        { id: 'a', reason: 'excerpts incomplete' },
+        { id: 'b', reason: 'the match is the word unsubscribe in a mailing list' },
+      ],
+    })
+    const v = await run([computed('a'), finding('b'), finding('c'), finding('d')])
+    expect(v.has('a')).toBe(false)
+    expect(v.has('b')).toBe(true)
+  })
+})
+
 describe('an absence is never withdrawn', () => {
   const absence = (id: string) => finding(id, {
     title: 'No error reporting integration was found',
