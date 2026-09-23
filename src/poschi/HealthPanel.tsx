@@ -80,7 +80,12 @@ export default function HealthPanel(
   return (
     <div className="glass-panel mb-2 rounded-xl p-4">
       <div className="flex flex-wrap items-center gap-5">
-        <div className="relative shrink-0" style={{ width: 104, height: 104 }}>
+        {/* 140 because that is what `variant="full" size="lg"` actually draws.
+            This box was 104 and the ring overflowed it by 18px a side: it ran
+            under the text beside it, and the label centred on the box rather
+            than on the ring it sits inside. Flow Reports pairs the same ring
+            with the same 140, which is the other reason to match it. */}
+        <div className="relative shrink-0" style={{ width: 140, height: 140 }}>
           <FlowRing
             value={health.overall ?? 0}
             size="lg"
@@ -92,12 +97,20 @@ export default function HealthPanel(
           />
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center
             justify-center">
-            <span className="text-[22px] font-semibold leading-none">{health.overall ?? '—'}</span>
-            <span className="mt-0.5 text-[9.5px] uppercase tracking-wide text-white/35">health</span>
+            <span className="text-[26px] font-semibold leading-none">{health.overall ?? '—'}</span>
+            <span className="mt-1 text-[10px] uppercase tracking-wide text-white/35">health</span>
           </div>
         </div>
 
-        <div className="min-w-0 flex-1">
+        {/* A basis rather than `min-w-0`, so this column drops below the ring
+            instead of squeezing beside it.
+
+            Not about small screens — FlowAgent is a desktop application. It is
+            about the main pane itself getting narrow, which it does whenever
+            the Ask Flow.AI panel is open. Squeezed, every score chip took a
+            line of its own and the ring sat in dead space beside a very tall
+            column. */}
+        <div className="min-w-[18rem] flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-[13.5px] font-medium" style={{ color: band.colour }}>
               {band.word}

@@ -1,99 +1,103 @@
 // daemon/src/integrations/poschi/reports/brand.ts
 //
-// The two marks on a Poschi intelligence report, and the rule about which is
-// which.
+// The palette these reports print in: FlowAgent's.
 //
-// ── Whose document is this ───────────────────────────────────────────────────
+// ── This used to be POSCHI's own palette, and the change was deliberate ──────
 //
-// It carries Poschi's name because it is about Poschi's business, and
-// FlowAgent's because FlowAgent wrote it. Those are different claims and the
-// page has to keep them apart: Poschi in the masthead as the subject, FlowAgent
-// in the footer under "prepared by", in words. A reader who cannot tell which
-// company analysed and which was analysed is one misunderstanding away from
-// attributing a finding to the wrong party.
+// Every colour here was once transcribed from POSCHI's src/styles/index.css —
+// sage #5A6E4A, square corners, their off-white page — on the reasoning that a
+// report about a company should look like that company, with FlowAgent credited
+// in the footer as the author. That reasoning was sound and it was overruled on
+// purpose: these are FlowAgent's reports, and a POSCHI report and a Flow Report
+// side by side should be recognisably the same document from the same tool.
 //
-// ── The palette is Poschi's own, read from their app ─────────────────────────
+// What that costs is the visual signal of who analysed whom. The masthead
+// therefore has to carry it in words, which it does, and that is now the only
+// thing keeping the two apart — so do not quietly remove it.
 //
-// Every value below is copied out of src/styles/index.css in their repository,
-// not chosen to look right. A report that invents its own palette is a report
-// that looks like somebody else's company talking about them.
+// ── One source of truth, imported ────────────────────────────────────────────
 //
-// This file was first written against src/styles/theme.css, which no longer
-// exists, and it inherited three values that are now wrong — the detail is on
-// each constant. Re-derive from index.css, not from here, if their brand moves
-// again: the point of the comments is that the next person can check.
+// The values come from `flow-reports/brand.ts` by import. Transcribing them
+// would put two palettes in the tree that agree today and diverge the first
+// time either is tuned, with nothing to say which one is stale.
 //
-// ── The typefaces ────────────────────────────────────────────────────────────
+// ── The typefaces did not change ─────────────────────────────────────────────
 //
-// League Spartan for display, Inter for everything else. League Spartan is the
-// wordmark — AppHeader, PoschiWordmark, Footer, Navbar, HeroSection,
-// MaintenancePage and both auth layouts all set it by hand, always letter-spaced
-// — and `brandFonts.ts` marks it the Poschi default heading with the vibe
-// "POSCHI brand". Inter is the body face on `body` in index.css.
-//
-// Their UI headings (h1–h6) are Manrope, which is a third tier this document
-// does not have a file for: Poschi loads every face from Google Fonts and ships
-// no font binaries, so there is nothing to embed. Display falls to League
-// Spartan rather than to a serif that is not theirs at all.
-//
-// Nanum Myeongjo used to be set here as the heading face. It is not a Poschi
-// face and never was — it appears in their tree only inside `loadBrandFonts.ts`,
-// the loader for the catalogue a *provider* picks their own microsite fonts
-// from. A provider's option had been mistaken for the brand's own.
-//
-// All faces are embedded as data URIs rather than linked. The renderer runs in
-// a headless browser with no network, and a missing webfont fails silently into
-// whatever the fallback is: the one failure mode nobody notices until a client
-// has the document.
+// League Spartan for display and Inter for body were already both products'
+// faces, so the wordmark and the body text are untouched. All faces stay
+// embedded as data URIs rather than linked: the renderer runs in a headless
+// browser with no network, and a missing webfont fails silently into whatever
+// the fallback is — the one failure mode nobody notices until a client has the
+// document.
 
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import * as FA from '../../../flow-reports/brand.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-/** `--brand` on light. Also their theme colour in public/manifest.json. */
-export const POSCHI_GREEN = '#5A6E4A'
-/** `--brand` under `.dark`, and what every component pairs with the light one:
- *  `text-[#5A6E4A] dark:text-[#8A9E7A]`.
+// ── The palette is FlowAgent's ───────────────────────────────────────────────
+//
+// These constants kept their names when the values changed, so the ten
+// renderers and two SVG builders that import them did not have to be touched
+// one by one. The names now describe the ROLE each colour plays rather than the
+// colour it used to be: `POSCHI_GREEN` is the accent that touches type, not a
+// green. Renaming them is a separate change to make on a quiet day.
+//
+// Every value below is imported from `flow-reports/brand.ts` rather than
+// transcribed, because a copied palette drifts the first time one of them is
+// tuned and nothing says which is stale.
+
+/**
+ * The accent that touches type on the printed page.
  *
- *  Was #7CAF6C here, which their tree does not contain at all any more. */
-export const POSCHI_GREEN_ON_DARK = '#8A9E7A'
-/** The tints either side of the brand green: `--brand-light` for a muted mark,
- *  `--brand-lighter` and `--brand-subtle` for a filled surface that still reads
- *  as the brand rather than as grey. */
-export const POSCHI_GREEN_LIGHT = '#8FA880'
-export const POSCHI_GREEN_WASH = '#E8EDE5'
-export const POSCHI_GREEN_SUBTLE = '#F4F6F2'
-/** `--color-accent-lime`. Their fluorescent accent, used sparingly and never
- *  as a text colour on white — it does not carry meaning on its own here. */
-export const POSCHI_LIME = '#C0FE03'
-/** The focus gold from index.css. Kept because it is the one colour that marks
- *  "this is the thing you asked about" in their UI. */
-export const POSCHI_GOLD = '#C9A84C'
+ * Teal, not the brand magenta, and the reasoning is Flow Reports' own: in the
+ * body of a report magenta collided with severity, so a page where the field
+ * labels, the section rules and half the severities were all magenta had no way
+ * to tell a heading from a warning. Teal carries the structure and magenta is
+ * left to mean something. It takes the place sage held here, which is the same
+ * role the same way round.
+ */
+export const POSCHI_GREEN = FA.TEAL_ON_LIGHT
+export const POSCHI_GREEN_ON_DARK = FA.TEAL_ON_DARK
+
+/** The tints either side of it: a muted mark, and two filled surfaces that
+ *  still read as the brand rather than as grey. */
+export const POSCHI_GREEN_LIGHT = FA.ACCENT
+export const POSCHI_GREEN_WASH = FA.WASH
+export const POSCHI_GREEN_SUBTLE = '#fafafc'
+
+/** The cover accent. Magenta is FlowAgent's interface accent and stays on the
+ *  cover, where nothing competes with it. */
+export const POSCHI_LIME = FA.ACCENT
+
+/** What marks "this is the thing you asked about". The cyan from the bolt's
+ *  own highlight, which is the one other colour the mark contains. */
+export const POSCHI_GOLD = FA.BOLT_CYAN
+
 /** The FlowAgent violet, as the mark uses everywhere else in the product. */
-export const FLOWAGENT_VIOLET = '#863bff'
+export const FLOWAGENT_VIOLET = FA.BOLT_VIOLET
 
-// Their surface palette, from the `:root` and `.dark` token blocks.
-export const INK = '#0A0A0A'          // --foreground, and the dark --background
-export const PAGE_LIGHT = '#FAFAF8'   // --background: an off-white, not #fff
-export const SURFACE_DARK = '#1A1A1A' // --card under .dark
-export const BORDER_DARK = '#27272a'  // --border under .dark; was #333333
-/** `--border`. A hairline at 8% rather than a grey line: their cards separate
- *  by fill and shadow, and a heavier edge reads as an error state. */
-export const BORDER_LIGHT = 'rgba(0, 0, 0, 0.08)'
-export const BORDER_STRONG = 'rgba(0, 0, 0, 0.15)'
-/** `--muted-foreground`. #595966, not the #717182 this file used to carry:
- *  index.css records that they raised it deliberately because the old value was
- *  ~4.48:1 on their page and only borderline AA. Shipping the old one would put
- *  a contrast failure they had already fixed back into their own document. */
-export const MUTED = '#595966'
-export const MUTED_ON_DARK = '#c4c4cc'
-/** `--radius: 0`. Their surfaces are square, and rounding them is the single
- *  most visible way a document stops looking like it came from them. */
-export const RADIUS = '0'
+// The surface palette.
+export const INK = FA.INK
+/** White, not an off-white: Flow Reports prints on `#fff` and two documents
+ *  from the same tool on a desk should not be two different papers. */
+export const PAGE_LIGHT = '#ffffff'
+export const SURFACE_DARK = FA.DEEP
+export const BORDER_DARK = FA.BORDER_DARK
+export const BORDER_LIGHT = FA.BORDER_LIGHT
+export const BORDER_STRONG = 'rgba(13, 16, 24, 0.18)'
+export const MUTED = FA.INK_SECONDARY
+export const MUTED_ON_DARK = FA.TEXT_SECONDARY
 
-export const COVER_INK = INK
+/** 1mm, matching the chips Flow Reports sets. POSCHI's surfaces were square
+ *  because POSCHI's are; these documents are FlowAgent's now. */
+export const RADIUS = '1mm'
+
+/** The cover is the deep canvas, which is where the magenta and the violet
+ *  bolt both have room to read. */
+export const COVER_INK = FA.CANVAS
 
 /** The FlowAgent bolt, same path the app draws. Inline so it needs no network
  *  and cannot 404 into an empty box on a client's desk. */

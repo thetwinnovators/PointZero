@@ -124,10 +124,20 @@ describe('brand', () => {
     expect(html()).not.toContain('Nanum')
   })
 
-  // --radius is 0 in their tokens. A rounded card is the most visible way a
-  // document stops looking like it came from them.
-  it('keeps their square corners', () => {
-    expect(html()).toContain('border-radius: 0')
+  // This asserted `border-radius: 0` — POSCHI's square corners — for as long as
+  // these documents carried POSCHI's palette. They carry FlowAgent's now, and
+  // the corners went with it. The assertion is kept rather than deleted so the
+  // radius stays a decision somebody made instead of whatever the last edit
+  // left behind.
+  it('rounds its surfaces the way Flow Reports does', () => {
+    expect(html()).toContain('border-radius: 1mm')
+  })
+
+  // The visual signal of who analysed whom went when the palette did, so the
+  // masthead is now the only thing carrying it. If this fails, a reader has no
+  // way left to tell the subject from the author.
+  it('still says in words whose product this is about', () => {
+    expect(html()).toMatch(/POSCHI/)
   })
 
   it('embeds the faces rather than linking them', () => {
