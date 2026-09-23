@@ -31,6 +31,7 @@
 import { openRepository } from './scanner/boundary.js'
 import { scanRepository, type ScanResult, type ScanOptions } from './scanner/scan.js'
 import { summarizeRun, sectionScore } from './report/summarize.js'
+import { classifySection } from './analyzers/classify.js'
 import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
 import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
@@ -380,7 +381,14 @@ export class AnalysisJobManager {
 
       try {
         const result = await analyzer.run(ctx)
-        this.store.saveSection(runId, { ...result, completedAt: new Date().toISOString() })
+        // Classified here because this is the one point every analyser's output
+        // passes through. Doing it inside each analyser would be eleven places
+        // for the taxonomy to drift, and a twelfth analyser producing
+        // unclassified findings the first time somebody forgets.
+        this.store.saveSection(runId, {
+          ...classifySection(result),
+          completedAt: new Date().toISOString(),
+        })
         this.emit({ runId, projectId, section: { category, status: result.status } })
         if (result.status === 'completed_with_warnings') {
           warnings.push({ stage: 'analyzing', message: result.reason ?? `${category} completed with warnings`, category })

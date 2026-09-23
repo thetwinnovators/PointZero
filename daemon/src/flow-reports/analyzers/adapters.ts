@@ -194,10 +194,18 @@ export const monetizationAnalyzer = (): SectionAnalyzer => ({
     const picture = readRevenuePicture(ctx.files, local.map.roles)
     const opportunities = revenueOpportunities(picture)
 
-    const findings = collate(
-      [...opportunities, ...monetizationChecks(ctx.files), ...raw.findings]
+    // The revenue opportunities are marked as such; the payment-plumbing
+    // findings beside them are not. Both live in this section and they are
+    // different kinds of thing — "a checkout exists and nothing collects" is a
+    // defect, and a rule that called everything here an opportunity turned
+    // "35 money paths carry a placeholder marker" into a proposal.
+    const findings = collate([
+      ...opportunities
+        .map((f) => normalizeCommonFinding(f, 'monetization'))
+        .map((f) => ({ ...f, type: 'opportunity' as const })),
+      ...[...monetizationChecks(ctx.files), ...raw.findings]
         .map((f) => normalizeCommonFinding(f, 'monetization')),
-    )
+    ])
     const n = opportunities.length
 
     return {

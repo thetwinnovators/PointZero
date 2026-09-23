@@ -155,6 +155,23 @@ function toFinding(o: Opportunity): Finding {
     rationale,
     evidence,
     claudeCodePrompts: prompts,
+    // Declared rather than derived. This section carries proposals and a
+    // capability map side by side, and a rule that classified the whole
+    // section one way got both wrong — see the note in classify.ts.
+    type: 'opportunity',
+    effort: o.scores.effort.value >= 4 ? 'high'
+      : o.scores.effort.value >= 3 ? 'medium' : 'low',
+    confidenceScore: o.scores.confidence.value / 5,
+    implication: o.serves,
+    opportunity: o.hypothesis,
+    dimensions: {
+      impact: o.scores.businessRelevance.value * 2,
+      effort: o.scores.effort.value * 2,
+      risk: Math.max(o.scores.privacyRisk.value, o.scores.abuseRisk.value) * 2,
+      userValue: o.scores.userValue.value * 2,
+      technicalLeverage: o.scores.distributionLeverage.value * 2,
+      revenueRelevance: o.scores.businessRelevance.value * 2,
+    },
     // Anything that is not implementation-ready rests on something this scan
     // cannot settle, and the report should label it rather than let a reader
     // assume it was confirmed.
@@ -178,6 +195,7 @@ function contextFindings(r: MarketingReport): Finding[] {
       + 'not a row marked absent: it means the scan could not look.',
     recommendation: 'Read this before the opportunities. An opportunity only makes sense against '
       + 'the capability it is attached to.',
+    type: 'observation',
     rationale: 'Every capability was detected from code shapes — a call, an identifier, an import, '
       + 'a URL — and never from an English word in a comment or a heading, so a plan written down '
       + 'somewhere is not counted as a shipped feature.',
@@ -198,6 +216,7 @@ function contextFindings(r: MarketingReport): Finding[] {
       + 'absence would otherwise look like an oversight.',
     recommendation: 'No action. If any of these is under consideration elsewhere, the reason given '
       + 'here is the objection to answer first.',
+    type: 'observation',
     rationale: 'A report that only lists what to do cannot be checked for what it chose not to do.',
     evidence: r.notRecommended.map((n) => ({
       kind: 'static_analysis' as const,

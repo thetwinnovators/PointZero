@@ -210,6 +210,91 @@ export interface ClaudeCodePrompt {
   affectedPaths?: string[]
 }
 
+/**
+ * What kind of thing a finding is.
+ *
+ * ── Why this is not severity ─────────────────────────────────────────────────
+ *
+ * Severity answers "how much would this hurt". It is the wrong question for
+ * half of what these analysers produce. A revenue stream the product could add
+ * is not a low-severity problem; a capability that may be missing is not a
+ * defect until somebody decides it should exist. Forcing both onto the severity
+ * ramp made every section read as a list of things that are wrong, and a reader
+ * scanning for real damage had to discount most of the page to find it.
+ *
+ *   defect       Something is broken or incorrect.
+ *   risk         Nothing is broken yet; the shape of the code invites it.
+ *   gap          A capability is absent. Whether it should exist is a decision.
+ *   opportunity  Something could be built or earned from what is already here.
+ *   observation  True, worth knowing, and asks for nothing.
+ */
+export type FindingType = 'defect' | 'risk' | 'gap' | 'opportunity' | 'observation'
+
+/** Rough cost to act. Deliberately three bands: a repository cannot support a
+ *  day estimate, and a number nobody can defend invites planning around it. */
+export type Effort = 'low' | 'medium' | 'high'
+
+/**
+ * The dimensions a reader can sort by, instead of one number that pretends to
+ * know which business decision is right.
+ *
+ * Every field is optional and absent means unknown, never zero. An analyser
+ * that has no basis for a dimension leaves it out, and the UI shows it as
+ * unrated rather than as the bottom of the scale.
+ */
+export interface PriorityDimensions {
+  /** 1–10. How much it would matter if acted on, or if ignored. */
+  impact?: number
+  /** 1–10. Higher is more work. Paired with `Finding.effort`, which is the
+   *  banded form the report prints. */
+  effort?: number
+  /** 1–10. The chance that acting on this breaks something else. */
+  risk?: number
+  /** 1–10. What it is worth to the people using the product. */
+  userValue?: number
+  /** 1–10. How much else becomes easier once this is done. */
+  technicalLeverage?: number
+  /** 1–10. Only meaningful where security is actually implicated. */
+  securityImportance?: number
+  /** 1–10. Only meaningful where revenue is actually implicated. */
+  revenueRelevance?: number
+}
+
+/**
+ * Evidence strength, 0 to 1.
+ *
+ * ── Why both this and the word ───────────────────────────────────────────────
+ *
+ * `Finding.confidence` is a three-value word and it is what the report prints,
+ * because "high" is what a reader wants in a sentence and 0.86 is not. This is
+ * what a filter and a sort need, and three buckets cannot order forty findings.
+ *
+ * They are kept from contradicting each other by construction: `bandOf` derives
+ * the word from the number, and the normaliser sets both together. Neither is
+ * authored independently.
+ *
+ *   0.95–1.00  very high    the code says so directly
+ *   0.80–0.94  high         strong evidence, one reasonable alternative reading
+ *   0.60–0.79  moderate     consistent with the evidence, not established by it
+ *   0.40–0.59  low          plausible, thinly supported
+ *   below 0.40 speculative  a hypothesis worth recording, not a claim
+ */
+export type ConfidenceScore = number
+
+/** The word for a score, so the two forms can never disagree. */
+export function bandOf(score: ConfidenceScore): Confidence {
+  if (score >= 0.8) return 'high'
+  if (score >= 0.6) return 'medium'
+  return 'low'
+}
+
+/** A representative score for a word, where only the word is known. Returns the
+ *  middle of the band rather than its edge: an inherited value should not sort
+ *  above one somebody actually measured. */
+export function scoreOfBand(band: Confidence): ConfidenceScore {
+  return band === 'high' ? 0.87 : band === 'medium' ? 0.7 : 0.5
+}
+
 export interface Finding {
   id: string
   category: ReportCategory
@@ -224,6 +309,34 @@ export interface Finding {
   evidence: Evidence[]
   claudeCodePrompts: ClaudeCodePrompt[]
   limitations?: string[]
+
+  // ── The methodology fields ────────────────────────────────────────────────
+  //
+  // All optional, and added rather than substituted. Eleven analysers, four
+  // renderers and a page already read the fields above; replacing any of them
+  // would have meant changing everything at once to find out whether the model
+  // was right. These are filled in by the normaliser for every existing
+  // analyser, so nothing had to be rewritten to gain them.
+
+  /** What kind of thing this is. Absent on findings predating the field, which
+   *  is why every reader treats absence as "unclassified" rather than as a
+   *  defect. */
+  type?: FindingType
+  /** Rough cost to act on it. */
+  effort?: Effort
+  /** What follows from the finding being true — the step between the
+   *  measurement and the recommendation, which the catalogue prose used to
+   *  fold into `impact` and which a reader needs separately to disagree with. */
+  implication?: string
+  /** What could be built or earned. Set on opportunities, absent on defects:
+   *  a defect has a fix, not an opportunity, and giving it one invites the
+   *  report to sell work that is simply repair. */
+  opportunity?: string
+  /** Evidence strength as a number, for sorting and filtering. Kept in step
+   *  with `confidence` by construction — see `bandOf`. */
+  confidenceScore?: ConfidenceScore
+  /** The dimensions a reader can rank by. Absent fields are unknown, not zero. */
+  dimensions?: PriorityDimensions
   /** True when the finding rests on something static analysis cannot settle,
    *  so the report can label it rather than letting a reader assume it was
    *  confirmed. */
