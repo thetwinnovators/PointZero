@@ -134,11 +134,28 @@ describe('what the model is shown', () => {
     expect(sent.findings[0].evidence[0].excerpt).toMatch(/Unsubscribe/i)
   })
 
+  // The analyser that did the measuring decides this, not the length of the
+  // evidence list. Inferring it from an empty list conflates "cites no file"
+  // with "reports an absence", and a finding that counts something across the
+  // whole repository is the first kind and not the second.
   it('says plainly when a finding reports an absence', async () => {
     chatJson.mockResolvedValue({ withdraw: [] })
-    await run([finding('a', { evidence: [{ kind: 'static_analysis', description: 'nothing found' }] })])
+    await run([finding('a', {
+      requiresManualValidation: true,
+      evidence: [{ kind: 'static_analysis', description: 'nothing found' }],
+    })])
     const sent = JSON.parse((chatJson.mock.calls[0]![0] as any)[1].content)
     expect(sent.findings[0].reportsAnAbsence).toBe(true)
+  })
+
+  it('does not call a finding an absence merely because it cites no file', async () => {
+    chatJson.mockResolvedValue({ withdraw: [] })
+    await run([finding('a', {
+      title: 'Console logging appears throughout the production source',
+      evidence: [{ kind: 'static_analysis', description: '128 console calls' }],
+    })])
+    const sent = JSON.parse((chatJson.mock.calls[0]![0] as any)[1].content)
+    expect(sent.findings[0].reportsAnAbsence).toBe(false)
   })
 
   it('says so when the cited file contains nothing related', async () => {
@@ -232,6 +249,50 @@ describe('an observation is never withdrawn, because it claims nothing', () => {
     const v = await run([observation('a'), finding('b'), finding('c'), finding('d')])
     expect(v.has('a')).toBe(false)
     expect(v.has('b')).toBe(true)
+  })
+})
+
+describe('a finding with nothing to show is not ruled on', () => {
+  // This pass decides whether an excerpt supports a claim. With no excerpt
+  // there is nothing to weigh, and the verdict becomes the model reasoning
+  // from the absence of its own input.
+  //
+  // Measured: "Console logging appears throughout the production source"
+  // counts calls across the repository and cites none of them. It was struck
+  // with "the evidence list is empty, and the finding reports an absence of
+  // console logging" — an absence it does not report, on a label this module
+  // had attached itself from the empty path list.
+  const uncited = (id: string) => finding(id, {
+    title: 'Console logging appears throughout the production source',
+    severity: 'low' as const,
+    evidence: [{ kind: 'static_analysis' as const, description: '128 console calls' }],
+  })
+
+  it('ignores a withdrawal aimed at one', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [{ id: 'a', reason: 'the evidence list is empty' }],
+    })
+    expect((await run([uncited('a'), finding('b')])).has('a')).toBe(false)
+  })
+
+  it('still withdraws a finding that does cite a file', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [
+        { id: 'a', reason: 'empty evidence' },
+        { id: 'b', reason: 'the match is the word unsubscribe in a mailing list' },
+      ],
+    })
+    const v = await run([uncited('a'), finding('b'), finding('c'), finding('d')])
+    expect(v.has('a')).toBe(false)
+    expect(v.has('b')).toBe(true)
+  })
+
+  // The label went to the model, and the model acted on it.
+  it('tells the model a finding is an absence only when the analyser said so', async () => {
+    chatJson.mockResolvedValue({ withdraw: [] })
+    await run([uncited('a')])
+    const sent = JSON.parse((chatJson.mock.calls[0]![0] as any)[1].content)
+    expect(sent.findings[0].reportsAnAbsence).toBe(false)
   })
 })
 

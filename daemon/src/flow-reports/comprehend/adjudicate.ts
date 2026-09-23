@@ -147,9 +147,19 @@ function brief(f: Finding, byPath: Map<string, string>): Record<string, unknown>
     id: f.id,
     measured: f.title,
     detail: f.summary.slice(0, 400),
-    // An absence has no code to show, and saying so stops the model treating
-    // an empty evidence list as a reason to withdraw.
-    reportsAnAbsence: paths.length === 0,
+    // ── From the analyser, not from the path count ──
+    //
+    // This read "paths.length === 0", which conflates "cites no file" with
+    // "reports an absence". They are different, and the difference is a whole
+    // class of finding: "Console logging appears throughout the production
+    // source" counts calls across the repository and cites none of them. Told
+    // that finding was an absence, the model duly withdrew it as one — "the
+    // evidence list is empty, and the finding reports an absence of console
+    // logging" — deleting a true finding on the strength of a label this file
+    // had attached itself.
+    //
+    // The analyser that did the measuring already records which it is.
+    reportsAnAbsence: Boolean(f.requiresManualValidation),
     evidence,
   }
 }
@@ -264,6 +274,21 @@ export async function adjudicateSection(
   const observations = new Set(
     findings.filter((f) => f.severity === 'info' || f.type === 'observation').map((f) => f.id))
   for (const id of observations) verdicts.delete(id)
+
+  // ── Nothing shown, nothing ruled on ──────────────────────────────────────
+  //
+  // This pass decides whether an excerpt supports a claim. A finding that
+  // cites no file has no excerpt, so there is no excerpt to weigh and any
+  // verdict about it is the model reasoning from the absence of its own input.
+  // That is not a judgement about the repository.
+  //
+  // It is also the safe direction. Findings measured across the whole source
+  // rather than at one site — a count of calls, a ratio, a vocabulary spread —
+  // are exactly the ones with nothing to cite, and they are true or false for
+  // reasons this pass never sees.
+  const unshown = new Set(
+    findings.filter((f) => f.evidence.every((e) => !e.path)).map((f) => f.id))
+  for (const id of unshown) verdicts.delete(id)
 
   if (verdicts.size > findings.length * MAX_WITHDRAWN_SHARE) return new Map()
   return verdicts
