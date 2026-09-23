@@ -86,6 +86,11 @@ const checkNoAbsences = async () => new Map()
  *  suite that made them would spend a minute proving the container is up. */
 const locateNothing = async () => null
 
+/** The buildable brief, stubbed: five fields in one generation, and the most
+ *  expensive call in a run. Writing none is the neutral answer — the one-line
+ *  recommendation every finding already carries is unaffected. */
+const noBrief = async () => null
+
 let dir: string
 let markdown: string
 let run: FlowReportRun
@@ -116,7 +121,7 @@ beforeAll(async () => {
   write('src/pages/Editor.tsx', 'export default function Editor() { try { save() } catch (e) {} }')
 
   const store = new FlowReportStore(new Database(join(dir, 'db.sqlite')))
-  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never, locate: locateNothing as never,
+  const manager = new AnalysisJobManager(store, { adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never, locate: locateNothing as never, writeBrief: noBrief as never,
     comprehend: describesANoteTool, rewrite: noRewrite as never,
   })
   const project = store.createProject({

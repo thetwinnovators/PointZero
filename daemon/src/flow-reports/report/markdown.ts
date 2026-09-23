@@ -192,6 +192,60 @@ function findingBlock(f: Finding, index: number): string {
   out.push(f.recommendation)
   out.push('')
 
+  // ── 4b. The brief ──
+  //
+  // Printed under the one-line recommendation rather than instead of it: the
+  // sentence is the answer at a glance, this is the answer somebody builds
+  // from, and a reader skimming twelve findings wants the first.
+  if (f.brief) {
+    const b = f.brief
+    out.push(b.intent)
+    out.push('')
+    out.push('**What it has to include**')
+    out.push('')
+    out.push(bullets(b.requirements))
+    out.push('')
+    if (b.flow) {
+      out.push(`**${b.flow.title}**`)
+      out.push('')
+      out.push(numbered(b.flow.steps))
+      out.push('')
+      if (b.flow.cta) {
+        out.push(`The action a user takes: **${b.flow.cta}**`)
+        out.push('')
+      }
+    }
+    if (b.copy) {
+      out.push(`**${b.copy.title}**`)
+      out.push('')
+      if (b.copy.moment) {
+        out.push(`*When it appears: ${b.copy.moment}*`)
+        out.push('')
+      }
+      // A blockquote, so draft wording is never mistaken for a statement the
+      // report is making. Square-bracket placeholders are the model's, kept
+      // verbatim so nobody ships one by accident.
+      //
+      // Blank quote lines between them, because a subject line and a greeting
+      // are separate lines of an email and not one sentence that happened to
+      // wrap. Without them the PDF renders the whole draft as a single
+      // paragraph.
+      b.copy.lines.forEach((line, i) => {
+        if (i > 0) out.push('>')
+        out.push(`> ${line}`)
+      })
+      out.push('')
+    }
+    out.push('**Product and security considerations**')
+    out.push('')
+    out.push(bullets(b.considerations))
+    out.push('')
+    out.push('> Nothing in this brief was measured. The finding above is the measurement; this '
+      + 'is what might be done about it, and every part of it is a proposal to be reviewed '
+      + 'rather than a description of the code.')
+    out.push('')
+  }
+
   // ── 5. What to do ──
   out.push('##### What to do')
   out.push('')

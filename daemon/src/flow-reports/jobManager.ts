@@ -40,6 +40,7 @@ import { sectionMetrics } from './report/metrics.js'
 import { buildRepoMap } from './report/repoMap.js'
 import { understandRepository, type Comprehension } from './comprehend/understand.js'
 import { rewriteFinding } from './comprehend/rewrite.js'
+import { briefFor } from './comprehend/brief.js'
 import { adjudicateSection } from './comprehend/adjudicate.js'
 import { verifyAbsences, withdrawnBy } from './comprehend/verifyAbsence.js'
 import { insightFor, worthLocating, insightPrompt } from './comprehend/extract.js'
@@ -112,6 +113,18 @@ const LOCATE_BUDGET = 14
 /** The same bargain for the rewrite, which is now also a call per finding. */
 const REWRITE_BUDGET = 30
 
+/**
+ * How many findings get a buildable brief.
+ *
+ * The most expensive call in the run — it asks for five fields at once, and a
+ * brief that comes back incomplete is discarded rather than half-printed. Kept
+ * below the rewrite budget because the value falls off faster: a reader acts on
+ * the first few, and forty briefs is a document nobody finishes.
+ *
+ * Spent on the gravest findings first, sharing the rewrite's ordering.
+ */
+const BRIEF_BUDGET = 12
+
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
   /**
@@ -141,6 +154,8 @@ export interface StartOptions extends ScanOptions {
   verifyAbsences?: typeof verifyAbsences
   /** Seam for tests: the per-file location pass, one model call per finding. */
   locate?: typeof insightFor
+  /** Seam for tests: the buildable brief, one model call per finding. */
+  writeBrief?: typeof briefFor
 }
 
 export type Comprehend = NonNullable<StartOptions['comprehend']>
@@ -148,6 +163,7 @@ export type Rewrite = NonNullable<StartOptions['rewrite']>
 export type Adjudicate = NonNullable<StartOptions['adjudicate']>
 export type VerifyAbsences = NonNullable<StartOptions['verifyAbsences']>
 export type Locate = NonNullable<StartOptions['locate']>
+export type WriteBrief = NonNullable<StartOptions['writeBrief']>
 
 export class AnalysisJobManager {
   private readonly store: FlowReportStore
@@ -156,6 +172,7 @@ export class AnalysisJobManager {
   private readonly adjudicate: Adjudicate
   private readonly verifyAbsences: VerifyAbsences
   private readonly locate: Locate
+  private readonly writeBrief: WriteBrief
   private readonly subscribers = new Set<Subscriber>()
   private readonly running = new Map<string, { controller: AbortController; done: Promise<void> }>()
 
@@ -166,6 +183,7 @@ export class AnalysisJobManager {
     o: {
       comprehend?: Comprehend; rewrite?: Rewrite
       adjudicate?: Adjudicate; locate?: Locate; verifyAbsences?: VerifyAbsences
+      writeBrief?: WriteBrief
     } = {},
   ) {
     this.store = store
@@ -174,6 +192,7 @@ export class AnalysisJobManager {
     this.adjudicate = o.adjudicate ?? adjudicateSection
     this.verifyAbsences = o.verifyAbsences ?? verifyAbsences
     this.locate = o.locate ?? insightFor
+    this.writeBrief = o.writeBrief ?? briefFor
   }
 
   subscribe(fn: Subscriber): () => void {
@@ -634,6 +653,7 @@ export class AnalysisJobManager {
       const product = comprehension.model
       const persistedForRewrite = this.store.getRun(runId)!
       let rewritten = 0
+      let briefed = 0
 
       // Chosen across the whole run first, then applied section by section, so
       // the order of spending and the order of saving are separate decisions.
@@ -662,20 +682,35 @@ export class AnalysisJobManager {
           // nine came back usable. The location pass, which asks one question
           // about one file, works. The difference is the size of the job.
           const tailored = new Map<string, Awaited<ReturnType<Rewrite>>>()
+          const briefs = new Map<string, Awaited<ReturnType<WriteBrief>>>()
           for (const f of section.findings) {
             if (cancelled()) break
             // Chosen above, by severity across the whole run.
             if (!chosen.has(f.id)) continue
             const t = await this.rewrite(f, product, scan.files, { signal })
             if (t) tailored.set(f.id, t)
+
+            // ── The recommendation, as something buildable ──
+            //
+            // Separate budget and separate call. "Add an error boundary" is a
+            // direction, and the distance between a direction and a piece of
+            // work is where a report stops being acted on. Spent on the
+            // gravest findings first, for the same reason as the rewrite: a
+            // brief nobody reads costs a minute of somebody's run.
+            if (briefed < BRIEF_BUDGET) {
+              const b = await this.writeBrief(f, product, { signal })
+              if (b) { briefs.set(f.id, b); briefed++ }
+            }
           }
-          if (tailored.size === 0) continue
+          if (tailored.size === 0 && briefs.size === 0) continue
 
           this.store.saveSection(runId, {
             ...section,
             findings: section.findings.map((f) => {
               const t = tailored.get(f.id)
-              return t ? { ...f, tailored: t ?? undefined } : f
+              const b = briefs.get(f.id)
+              if (!t && !b) return f
+              return { ...f, ...(t ? { tailored: t } : {}), ...(b ? { brief: b } : {}) }
             }),
           })
           rewritten += tailored.size

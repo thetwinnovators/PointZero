@@ -157,13 +157,39 @@ export function search(files: SourceFile[], terms: string[], perTerm = 6): Hit[]
   ]
   for (const term of terms) {
     const needle = term.toLowerCase()
+    // ── The filename is the strongest hit there is ──
+    //
+    // A model asked to name a missing capability reaches for ordinary words —
+    // "delete", "export", "profile" — and a line containing "delete" is worth
+    // almost nothing, while a FILE called DeleteAccountPage.tsx settles the
+    // question. Searching content only, with a small per-term cap taken in file
+    // order, returned six comments and let the model conclude that POSCHI has
+    // no account deletion. It has a page, a component and an edge function.
+    //
+    // So paths are matched too, and they are collected first, which makes a
+    // generic term useful instead of actively misleading.
+    const named = ordered
+      .filter((f) => f.path.toLowerCase().replace(/[-_/]/g, '').includes(needle.replace(/[-_/]/g, '')))
+      .slice(0, perTerm)
+    for (const file of named) {
+      out.push({
+        path: file.path,
+        line: 1,
+        text: `(the file is named for this: ${file.path.split('/').pop()})`,
+      })
+    }
+
     let found = 0
     for (const file of ordered) {
       if (found >= perTerm) break
       const lines = file.text.split('\n')
       for (let i = 0; i < lines.length && found < perTerm; i++) {
-        if (!lines[i]!.toLowerCase().includes(needle)) continue
-        out.push({ path: file.path, line: i + 1, text: lines[i]!.trim().slice(0, 160) })
+        const line = lines[i]!
+        if (!line.toLowerCase().includes(needle)) continue
+        // A mention inside a comment is not an implementation, and six of them
+        // crowd out the one declaration that would have answered the question.
+        if (/^\s*(\/\/|\*|\/\*|#)/.test(line)) continue
+        out.push({ path: file.path, line: i + 1, text: line.trim().slice(0, 160) })
         found++
       }
     }

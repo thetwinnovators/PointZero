@@ -270,6 +270,55 @@ export interface ClaudeCodePrompt {
  *   opportunity  Something could be built or earned from what is already here.
  *   observation  True, worth knowing, and asks for nothing.
  */
+/**
+ * A recommendation somebody can build from.
+ *
+ * ── Why a shape rather than a paragraph ──────────────────────────────────────
+ *
+ * "Add an error boundary" is a direction, not a piece of work. What a reader
+ * needs before they can start is what triggers the behaviour, what the change
+ * must contain, what the user sees, and what would be wrong to do — and those
+ * are different questions, so they are different fields. A single block of
+ * prose lets a model answer two of them and imply the rest.
+ *
+ * Every section except `intent` and `requirements` is optional, because they
+ * do not all apply. A missing index on a foreign key has no user-facing copy
+ * and no flow, and inventing them to fill the shape is how a template starts
+ * producing filler.
+ *
+ * ── It is a proposal, and says so ────────────────────────────────────────────
+ *
+ * Nothing here is measured. The finding is the measurement; this is what might
+ * be done about it, written by a model that read the finding. It must not
+ * assert anything new about the repository — that the product already does
+ * something, or that a file exists — because no part of it was checked.
+ */
+export interface Brief {
+  /** What should happen, when, and what it is for. Two or three sentences. */
+  intent: string
+  /** What the change has to include, concretely enough to check off. */
+  requirements: string[]
+  /** The sequence, where the change has one. */
+  flow?: {
+    title: string
+    steps: string[]
+    /** The label on the action a user would take, where there is one. */
+    cta?: string
+  }
+  /** Draft user-facing text, where the change has any. Placeholders are in
+   *  square brackets so nobody ships them by accident. */
+  copy?: {
+    title: string
+    /** When this text appears. Decided before the words, because a model not
+     *  asked for it writes an announcement of the feature instead of the
+     *  message somebody receives when the feature acts on them. */
+    moment?: string
+    lines: string[]
+  }
+  /** Constraints, edge cases, and the things it would be wrong to do. */
+  considerations: string[]
+}
+
 export type FindingType = 'defect' | 'risk' | 'gap' | 'opportunity' | 'observation'
 
 /** Rough cost to act. Deliberately three bands: a repository cannot support a
@@ -403,6 +452,10 @@ export interface Finding {
    * this. Absent means the ordinary kind.
    */
   computedFromFullParse?: boolean
+  /** The recommendation as something buildable. Absent where none was written
+   *  — a budget ran out, the model was unreachable, or what came back named
+   *  nothing real. */
+  brief?: Brief
   /**
    * The same finding, written for this product by the local model.
    *
