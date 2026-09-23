@@ -168,6 +168,30 @@ describe('every action can be checked afterwards', () => {
 
   // Some analysers put `path:line  the matching source line` in the path. It
   // reads fine in a citation list and turns a sentence into rubble.
+  // The renderer prints the first cited file beside the action.
+  // "docs/OPEN-ITEMS.md" next to "a provider cannot be reached from any screen"
+  // sends somebody to a file where there is nothing to do.
+  it('anchors to a code file rather than a doc or a build script', () => {
+    const ev = (path: string) => ({ kind: 'file' as const, path, description: 'd' })
+    const [a] = planFrom([section('marketplace_health', [
+      finding('marketplace_health', 'A', {
+        evidence: [ev('docs/OPEN-ITEMS.md'), ev('scripts/clean.mjs'), ev('src/App.tsx')],
+      }),
+    ])])
+    expect(a!.affected[0]).toBe('src/App.tsx')
+    // Ordered, not filtered — nothing the finding cited is dropped.
+    expect(a!.affected).toHaveLength(3)
+  })
+
+  it('keeps the finding\'s own files when it cites nothing else', () => {
+    const [a] = planFrom([section('seo', [
+      finding('seo', 'A', {
+        evidence: [{ kind: 'file', path: 'docs/README.md', description: 'd' }],
+      }),
+    ])])
+    expect(a!.affected).toEqual(['docs/README.md'])
+  })
+
   it('names the file, not the line and the source that was matched', () => {
     const [a] = planFrom([section('monetization', [finding('monetization', 'A', {
       type: 'defect',
@@ -178,6 +202,26 @@ describe('every action can be checked afterwards', () => {
     })])])
     expect(a!.validation).toContain('src/pages/Home.tsx')
     expect(a!.validation).not.toContain('19.99')
+  })
+
+  // Several analysers give every instance of a check the same recommendation.
+  // Opening with it printed the same sentence four times over four different
+  // capabilities, with the only distinguishing text at the end of the line.
+  it('leads with the finding title, so two instances of one check differ', () => {
+    const plan = buildActionPlan([section('marketplace_health', [
+      finding('marketplace_health', 'unsurfaced-a', {
+        title: 'A provider can describe themselves — built, but no screen reaches it',
+        recommendation: 'Confirm whether a screen already uses it.',
+      }),
+      finding('marketplace_health', 'unsurfaced-b', {
+        title: 'A customer can find a provider — built, but no screen reaches it',
+        recommendation: 'Confirm whether a screen already uses it.',
+      }),
+    ])])
+    const lines = plan.findings.flatMap((f) => f.evidence.map((e) => e.description))
+    expect(lines).toHaveLength(2)
+    expect(lines[0]!.startsWith('A provider can describe themselves')).toBe(true)
+    expect(lines[1]!.startsWith('A customer can find a provider')).toBe(true)
   })
 
   it('names the finding and the section it came from', () => {

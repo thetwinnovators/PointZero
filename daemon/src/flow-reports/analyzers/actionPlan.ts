@@ -143,10 +143,11 @@ function horizonOf(f: Finding): { horizon: Horizon; because: string } {
  * day they do it, without anybody's opinion.
  */
 function validationFor(f: Finding): string {
-  // Some analysers put `path:line  the matching source line` in the path, which
-  // is useful in a citation list and unreadable mid-sentence. The file is the
-  // part of it this sentence needs.
-  const cite = f.evidence.map((e) => e.path).filter(Boolean)[0]?.split(':')[0]
+  // The same anchor the action is filed under, so the sentence does not name a
+  // different file from the one printed beside it. Some analysers put
+  // `path:line  the matching source line` in the path, which is useful in a
+  // citation list and unreadable mid-sentence; the file is the part needed here.
+  const cite = anchorsFor(f)[0]?.split(':')[0]
   switch (f.type) {
     case 'gap':
       return `Re-run this report. "${f.title}" should no longer appear, because the capability `
@@ -199,7 +200,7 @@ export function planFrom(sections: ReportSectionResult[]): Action[] {
       horizon,
       objective: f.recommendation,
       from: [f],
-      affected: [...new Set(f.evidence.map((e) => e.path).filter(Boolean) as string[])].slice(0, 8),
+      affected: anchorsFor(f),
       dependsOn: [],
       complexity: f.effort ?? null,
       risk: RISK_OF(f),
@@ -255,6 +256,21 @@ export function planFrom(sections: ReportSectionResult[]): Action[] {
     placed.add(a.id)
   }
   return out
+}
+
+/** Files a reader would open to do the work, rather than files the finding
+ *  happened to touch. A documentation or build file makes a poor anchor: the
+ *  renderer prints the first one beside the action, and "docs/OPEN-ITEMS.md"
+ *  next to "a provider cannot be reached from any screen" sends somebody to a
+ *  file where there is nothing to do. Code first, everything else after —
+ *  nothing is dropped, only ordered. */
+const NOT_CODE = /(^|\/)(docs?|documentation|scripts?|\.github)\//i
+const isProse = (p: string) => /\.(md|mdx|txt|rst)$/i.test(p)
+
+function anchorsFor(f: Finding): string[] {
+  const paths = [...new Set(f.evidence.map((e) => e.path).filter(Boolean) as string[])]
+  const code = paths.filter((p) => !NOT_CODE.test(p) && !isProse(p))
+  return [...code, ...paths.filter((p) => !code.includes(p))].slice(0, 8)
 }
 
 /** The sections a group draws on, in the order the report presents them. */
@@ -323,7 +339,14 @@ function horizonFinding(horizon: Horizon, actions: Action[]): Finding {
     evidence: actions.map((a) => ({
       kind: 'static_analysis' as const,
       path: a.affected[0],
-      description: `${a.objective} — from ${a.from[0]!.category}/${a.from[0]!.id}. `
+      // ── The title leads ──
+      //
+      // Several analysers give every instance of a check the same
+      // recommendation, so opening with it printed "Confirm whether a screen
+      // already uses it" four times in a row, with the only thing telling them
+      // apart at the far end of the line. The title names which one this is.
+      description: `${a.from[0]!.title} → ${a.objective} `
+        + `— from ${a.from[0]!.category}/${a.from[0]!.id}. `
         + `${a.complexity ? `${a.complexity} effort` : 'effort not established'}, `
         + `${a.risk} risk. ${a.because} `
         + (a.dependsOn.length > 0 ? `Comes after ${a.dependsOn.join(', ')}. ` : '')
