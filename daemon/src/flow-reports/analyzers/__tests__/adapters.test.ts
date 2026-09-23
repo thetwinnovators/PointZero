@@ -20,6 +20,8 @@ import {
   monetizationAnalyzer, roleJourneysAnalyzer, scoreFrom, securityQaAnalyzer, seoAnalyzer,
 } from '../adapters.js'
 import { sectionScore } from '../../report/summarize.js'
+import { analyseMarketplace } from '../../../integrations/poschi/marketplace/analyse.js'
+import { parseRouterSource } from '../../../integrations/poschi/sitemap/routerParse.js'
 import { DEFAULT_SETTINGS, type FlowReportRun } from '../../types.js'
 
 /**
@@ -214,6 +216,57 @@ describe('a section that does not apply says so', () => {
     // saying this is something else, or the structural check finding too few
     // primitives. The fixture has a description, so it is the first.
     expect(market.reason).toMatch(/not a marketplace|not appear to be a marketplace/i)
+  })
+})
+
+describe('the router is read before anything is called unreachable', () => {
+  // ── The bug this pins ──
+  //
+  // The adapter called the marketplace analyser without routes, so `hasRoute`
+  // — `routes.some(...)` over an empty list — was false for every primitive,
+  // and every capability found in the code was reported as "built, but no
+  // screen reaches it". On POSCHI that was four of the six actions the plan
+  // put in Immediate, each about a screen the product has.
+  //
+  // React Router children are relative, which is the half that makes it hard
+  // to spot: POSCHI declares `lookbooks` and `notifications` as children of
+  // `/provider`, so searching the source for `/lookbooks` finds nothing.
+  // `parseRouterSource` resolves the nesting; the adapter now uses it.
+  const marketApp = [
+    'export default function App() {',
+    '  return (<Routes>',
+    '    <Route path="/provider">',
+    '      <Route path="lookbooks" element={<Lookbooks />} />',
+    '      <Route path="notifications" element={<Notes />} />',
+    '    </Route>',
+    '  </Routes>)',
+    '}',
+  ].join('\n')
+
+  const filesWith = (app: string) => ([
+    { path: 'src/App.tsx', text: app },
+    { path: 'src/api.ts', text: 'fetch("/lookbooks"); fetch("/notifications")' },
+  ])
+
+  it('resolves a nested relative route to the path it actually serves', () => {
+    const routes = parseRouterSource(marketApp).routes.map((r) => r.route)
+    expect(routes).toContain('/provider/lookbooks')
+    expect(routes).toContain('/provider/notifications')
+  })
+
+  it('does not call a capability unreachable when a nested route reaches it', () => {
+    const routes = parseRouterSource(marketApp).routes.map((r) => r.route)
+    const withRoutes = analyseMarketplace(filesWith(marketApp) as never, { routes })
+    expect(withRoutes.findings.find((f) => f.id === 'unsurfaced-repeat-engagement'))
+      .toBeUndefined()
+  })
+
+  // The same input with the router unread, which is what the adapter used to
+  // pass. If this ever matches the case above, the fix has been undone.
+  it('would have called it unreachable with the router unread', () => {
+    const blind = analyseMarketplace(filesWith(marketApp) as never)
+    expect(blind.findings.find((f) => f.id === 'unsurfaced-repeat-engagement'))
+      .toBeDefined()
   })
 })
 

@@ -117,6 +117,29 @@ describe('the marketplace loop', () => {
     expect(find(r.findings, 'unsurfaced-supply-profile')?.files)
       .toEqual(['docs/OPEN-ITEMS.md'])
   })
+
+  // ── What "no routes" means ──
+  //
+  // `hasRoute` is `routes.some(...)`, which over an empty list is false for
+  // every primitive — so a caller that passes no routes is told that nothing
+  // has a screen. That is the shape of the bug that reported four of POSCHI's
+  // existing screens as unreachable: the caller never read the router, and an
+  // unasked question came back as a confident no.
+  //
+  // This pins the behaviour rather than defending it. The analyser cannot tell
+  // "no routes exist" from "nobody looked"; the caller must pass what it read,
+  // and `adapters.ts` now does.
+  it('reports everything as unsurfaced when the caller passes no routes', () => {
+    const files = [{ path: 'src/api.ts', text: 'fetch("/profile")' }]
+    const r = analyseMarketplace(files as never, { routes: [] })
+    expect(find(r.findings, 'unsurfaced-supply-profile')).toBeDefined()
+  })
+
+  it('reports nothing unsurfaced once the route is passed in', () => {
+    const files = [{ path: 'src/api.ts', text: 'fetch("/profile")' }]
+    const r = analyseMarketplace(files as never, { routes: ['/stylist/profile'] })
+    expect(find(r.findings, 'unsurfaced-supply-profile')).toBeUndefined()
+  })
 })
 
 describe('the measurement hazard', () => {

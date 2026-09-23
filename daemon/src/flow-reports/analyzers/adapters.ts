@@ -25,6 +25,8 @@ import { analyseQuality } from '../../integrations/poschi/quality/analyse.js'
 import { analyseSeo } from '../../integrations/poschi/seo/analyse.js'
 import { analyseMonetization } from '../../integrations/poschi/monetization/analyse.js'
 import { analyseMarketplace } from '../../integrations/poschi/marketplace/analyse.js'
+import { routerFiles } from '../../integrations/poschi/product/localRepo.js'
+import { parseRouterSource } from '../../integrations/poschi/sitemap/routerParse.js'
 import { analyseJourneys } from '../../integrations/poschi/journeys/analyse.js'
 import { analyseCompliance } from '../../integrations/poschi/compliance/analyse.js'
 import { analyseSecurity } from '../../integrations/poschi/security/analyse.js'
@@ -432,10 +434,50 @@ function isMarketplace(ctx: AnalysisContext): boolean {
   return false
 }
 
+/**
+ * The screens the router actually serves.
+ *
+ * ── Why this exists ──────────────────────────────────────────────────────────
+ *
+ * `analyseMarketplace` was called here without it, so `routes` defaulted to the
+ * empty list — and `hasRoute` is `routes.some(...)`, which over an empty list is
+ * false for every primitive that declares a route pattern. The section then
+ * reported each capability it found in the code as "built, but no screen
+ * reaches it". Not one of those was measured. The router had never been read.
+ *
+ * On POSCHI that was four of the six actions the plan put in Immediate, every
+ * one of them about a screen the product has. `lookbooks`, `notifications` and
+ * `invite-client` are all declared, as children of `/provider` — which is the
+ * second half of the problem, because React Router children are relative and a
+ * search for `/lookbooks` finds nothing.
+ *
+ * `parseRouterSource` already resolves nesting through `joinPath`, and POSCHI's
+ * own report path has always passed its results in. This gives the Flow Reports
+ * path the same thing rather than a second parser to disagree with it.
+ */
+function routePathsOf(files: AnalysisContext['files']): string[] {
+  const hit = routeCache.get(files)
+  if (hit) return hit
+  const paths = routerFiles(files as never)
+    .slice(0, 8)
+    .flatMap((f) => {
+      // A router that cannot be parsed contributes nothing rather than taking
+      // the section down. Contributing nothing is the pre-existing behaviour,
+      // so this can only improve on it.
+      try { return parseRouterSource(f.text).routes.map((r) => r.route) } catch { return [] }
+    })
+  const unique = [...new Set(paths)]
+  routeCache.set(files, unique)
+  return unique
+}
+
+const routeCache = new WeakMap<object, string[]>()
+
 function marketplaceStateOf(files: AnalysisContext['files']): Applicability {
   const hit = marketplaceCache.get(files)
   if (hit) return hit
-  const raw = analyseMarketplace(files) as unknown as { primitives: PrimitiveState[] }
+  const raw = analyseMarketplace(
+    files, { routes: routePathsOf(files) }) as unknown as { primitives: PrimitiveState[] }
   const state = marketplaceApplicability(raw.primitives)
   marketplaceCache.set(files, state)
   return state
@@ -460,7 +502,8 @@ function marketplaceStateOf(files: AnalysisContext['files']): Applicability {
 export const marketplaceHealthAnalyzer = (): SectionAnalyzer => ({
   category: 'marketplace_health',
   async run(ctx): Promise<ReportSectionResult> {
-    const raw = analyseMarketplace(ctx.files) as unknown as {
+    const routes = routePathsOf(ctx.files)
+    const raw = analyseMarketplace(ctx.files, { routes }) as unknown as {
       findings: PoschiCommonFinding[]
       primitives: PrimitiveState[]
     }
