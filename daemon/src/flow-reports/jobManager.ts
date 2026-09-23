@@ -116,14 +116,20 @@ const REWRITE_BUDGET = 30
 /**
  * How many findings get a buildable brief.
  *
- * The most expensive call in the run — it asks for five fields at once, and a
- * brief that comes back incomplete is discarded rather than half-printed. Kept
- * below the rewrite budget because the value falls off faster: a reader acts on
- * the first few, and forty briefs is a document nobody finishes.
+ * The most expensive thing in the run: up to three model calls each, around
+ * twenty seconds a finding, and a brief that comes back incomplete is discarded
+ * rather than half-printed. At forty that is roughly ten minutes added to a run
+ * on a repository the size of POSCHI — which is a real cost, and the reason
+ * this is a number rather than "all of them".
  *
- * Spent on the gravest findings first, sharing the rewrite's ordering.
+ * Forty covers every finding that asks for work on the reports seen so far;
+ * observations are excluded before the budget is counted, so it is not spent on
+ * findings nobody can act on.
+ *
+ * Spent on the gravest first, so running out costs the least consequential
+ * briefs rather than the last few sections.
  */
-const BRIEF_BUDGET = 12
+const BRIEF_BUDGET = 40
 
 export interface StartOptions extends ScanOptions {
   settings?: AnalysisSettings
@@ -660,11 +666,28 @@ export class AnalysisJobManager {
       const rewriteRank: Record<string, number> = {
         critical: 0, high: 1, medium: 2, low: 3, info: 4,
       }
-      const chosen = new Set(
-        persistedForRewrite.sections
-          .flatMap((sec) => sec.findings.map((f) => ({ id: f.id, severity: f.severity })))
-          .sort((a, b) => (rewriteRank[a.severity] ?? 9) - (rewriteRank[b.severity] ?? 9))
-          .slice(0, REWRITE_BUDGET)
+      const bySeverity = persistedForRewrite.sections
+        .flatMap((sec) => sec.findings)
+        .sort((a, b) => (rewriteRank[a.severity] ?? 9) - (rewriteRank[b.severity] ?? 9))
+
+      const chosen = new Set(bySeverity.slice(0, REWRITE_BUDGET).map((f) => f.id))
+
+      // ── The brief chooses for itself ──
+      //
+      // It used to ride along inside the rewrite's selection, which capped it
+      // at the rewrite budget however high its own was set. They want different
+      // things: a rewrite is worth having on anything a reader will read, while
+      // a brief is only worth having on something somebody might build.
+      //
+      // So observations are left out. An observation asks for nothing — "158
+      // tables, 233 references between them" is a fact about the repository —
+      // and a page describing what to build in response to one is the clearest
+      // possible signal that a template is being filled rather than a question
+      // answered.
+      const briefing = new Set(
+        bySeverity
+          .filter((f) => f.severity !== 'info' && f.type !== 'observation')
+          .slice(0, BRIEF_BUDGET)
           .map((f) => f.id),
       )
 
@@ -685,19 +708,19 @@ export class AnalysisJobManager {
           const briefs = new Map<string, Awaited<ReturnType<WriteBrief>>>()
           for (const f of section.findings) {
             if (cancelled()) break
-            // Chosen above, by severity across the whole run.
-            if (!chosen.has(f.id)) continue
-            const t = await this.rewrite(f, product, scan.files, { signal })
-            if (t) tailored.set(f.id, t)
+            // Both sets are chosen above, by severity across the whole run.
+            if (!chosen.has(f.id) && !briefing.has(f.id)) continue
+            if (chosen.has(f.id)) {
+              const t = await this.rewrite(f, product, scan.files, { signal })
+              if (t) tailored.set(f.id, t)
+            }
 
             // ── The recommendation, as something buildable ──
             //
-            // Separate budget and separate call. "Add an error boundary" is a
-            // direction, and the distance between a direction and a piece of
-            // work is where a report stops being acted on. Spent on the
-            // gravest findings first, for the same reason as the rewrite: a
-            // brief nobody reads costs a minute of somebody's run.
-            if (briefed < BRIEF_BUDGET) {
+            // Separate budget and separate selection. "Add an error boundary"
+            // is a direction, and the distance between a direction and a piece
+            // of work is where a report stops being acted on.
+            if (briefing.has(f.id)) {
               const b = await this.writeBrief(f, product, { signal })
               if (b) { briefs.set(f.id, b); briefed++ }
             }

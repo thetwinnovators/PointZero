@@ -566,3 +566,68 @@ describe('what the analyser is given', () => {
     expect(ctx!.scan.truncated).toBe(true)
   })
 })
+
+describe('which findings get a buildable brief', () => {
+  const section = (category: ReportCategory, findings: Finding[]): SectionAnalyzer => ({
+    category,
+    async run(): Promise<ReportSectionResult> {
+      return {
+        category, status: 'completed', score: 40,
+        summary: '', findings, limitations: [],
+      }
+    },
+  })
+
+  const f = (id: string, severity: Severity, over: Partial<Finding> = {}): Finding => ({
+    id, category: 'compliance', title: `finding ${id}`, summary: 's', severity,
+    confidence: 'high', status: 'open', impact: 'i', recommendation: 'r',
+    rationale: 'ra', evidence: [], claudeCodePrompts: [], ...over,
+  })
+
+  /** Records which findings the brief pass was asked about. */
+  const recording = () => {
+    const asked: string[] = []
+    return {
+      asked,
+      writeBrief: (async (finding: Finding) => { asked.push(finding.id); return null }) as never,
+    }
+  }
+
+  // ── An observation asks for nothing ──
+  //
+  // "158 tables, 233 references between them" is a fact about the repository.
+  // A page describing what to build in response to one is the clearest possible
+  // signal that a template is being filled rather than a question answered.
+  it('leaves out observations, which ask for nothing', async () => {
+    const r = recording()
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite as never,
+      adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never,
+      locate: locateNothing as never, writeBrief: r.writeBrief,
+    })
+    const p = makeProject()
+    const run = await m.start(p.id, [section('compliance', [
+      f('real', 'high'),
+      f('an-observation', 'info'),
+      f('typed-observation', 'low', { type: 'observation' }),
+    ])])
+    await m.wait(run.id)
+    expect(r.asked).toEqual(['real'])
+  })
+
+  // It used to ride inside the rewrite's selection, so its own budget could
+  // never take it past the rewrite's however high it was set.
+  it('is not capped by the rewrite budget', async () => {
+    const r = recording()
+    const m = new AnalysisJobManager(store, {
+      comprehend: noComprehension, rewrite: noRewrite as never,
+      adjudicate: withdrawNothing as never, verifyAbsences: checkNoAbsences as never,
+      locate: locateNothing as never, writeBrief: r.writeBrief,
+    })
+    const p = makeProject()
+    const many = Array.from({ length: 34 }, (_, i) => f(`n${i}`, 'medium'))
+    const run = await m.start(p.id, [section('compliance', many)])
+    await m.wait(run.id)
+    expect(r.asked.length).toBe(34)
+  })
+})
