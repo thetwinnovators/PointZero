@@ -7,26 +7,28 @@ import {
 import {
   SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_LABEL, SEVERITY_ORDER,
 } from '../flow-reports/api.js'
+import HealthPanel, { type HealthPoint } from './HealthPanel.js'
 
 /**
- * Everything FlowAgent knows about POSCHI, in one place.
+ * Everything FlowAgent reads from POSCHI's source, in one place.
  *
- * ── Why the four are tabs rather than four pages ─────────────────────────────
+ * ── Why they are one page rather than ten ────────────────────────────────────
  *
- * They are four readings of one codebase, taken at one moment. Kept as separate
+ * They are ten readings of one codebase, taken at one moment. Kept as separate
  * pages they drifted: the product review could be a week older than the quality
  * review and nothing on either would say so, and a reader comparing them would
  * be comparing two different versions of the product without knowing it.
  *
- * Here they share one analysis and one provenance line, so a number in one tab
- * and a number in another are about the same files by construction.
+ * Here they share one analysis and one provenance line, so a number in one
+ * reading and a number in another are about the same files by construction.
  *
- * ── The error log is the odd one out, deliberately ───────────────────────────
+ * ── Everything here is derived; the live feed is not here ────────────────────
  *
- * The other three are derived from source on request. The error log is live —
- * pulled from POSCHI's feed, and true of the deployed product rather than of a
- * folder. That is the opposite provenance, so it keeps its own tab and its own
- * refresh rather than being folded into the analysis.
+ * The error log used to sit among these as an eleventh reading, and it was the
+ * odd one out: pulled from POSCHI's feed, true of the deployed product rather
+ * than of a folder. That is the opposite provenance, and mixing it in meant one
+ * page whose rows could not all be trusted the same way. It has its own route
+ * at /poschi/errors and is unchanged.
  */
 
 type TabId = 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
@@ -170,6 +172,10 @@ interface Analyses {
     journeys: Array<{ role: string; steps: Array<{ stage: string; name: string; routes: string[]; missing: boolean }> }>
   }
   marketing?: MarketingView
+  /** Present from the run that introduced it; an older stored analysis has
+   *  neither, and the panel is simply not drawn. */
+  health?: HealthPoint
+  history?: HealthPoint[]
 }
 
 /** The Marketing opportunity scan, as the daemon returns it. Optional on the
@@ -1197,6 +1203,13 @@ export default function PoschiReportsPage() {
             )}
         </div>
       </div>
+
+      {analysed && (data as Analyses).health && (
+        <HealthPanel
+          health={(data as Analyses).health!}
+          history={(data as Analyses).history ?? []}
+        />
+      )}
 
       {/* ── One row per reading, expanded in place ────────────────────────────
           The same shape Flow Reports uses. A left rail showed one reading at a
