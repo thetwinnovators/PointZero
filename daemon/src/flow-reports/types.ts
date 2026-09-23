@@ -28,7 +28,7 @@ export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
 export type Confidence = 'high' | 'medium' | 'low'
 export type FindingStatus = 'open' | 'accepted_risk' | 'resolved' | 'not_applicable'
 
-/** The ten sections a run covers. Ordered as the report presents them. */
+/** The sections a run covers. Ordered as the report presents them. */
 export const REPORT_CATEGORIES = [
   'error_log',
   'product_intel',
@@ -43,6 +43,7 @@ export const REPORT_CATEGORIES = [
   'marketing_opportunity',
   'data_architecture',
   'cross_domain',
+  'action_plan',
 ] as const
 
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number]
@@ -51,6 +52,7 @@ export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   marketing_opportunity: 'Marketing opportunity scan',
   data_architecture: 'Data architecture',
   cross_domain: 'Cross-domain synthesis',
+  action_plan: 'Action plan',
   error_log: 'Error log & reports',
   product_intel: 'Product intel',
   engineering_quality: 'Engineering quality',
@@ -150,6 +152,17 @@ export const CATEGORY_SCOPE: Record<ReportCategory, CategoryScope> = {
       + 'severe than the worst. If one of those findings is wrong, the theme is wrong in the '
       + 'same way. A relationship this section does not report is one whose required findings '
       + 'were not all present, which is not the same as the relationship being absent.',
+  },
+  action_plan: {
+    covers: 'The findings above, as work: what to do first, what it would cost, what it risks, '
+      + 'and how you would know it worked. Each action names the finding it came from, and is '
+      + 'placed by the effort, impact and confidence already recorded on that finding.',
+    excludes: 'Any work nobody found. This section invents no task, estimates no hours, and '
+      + 'makes no claim a section above did not already make — it is an ordering of the report, '
+      + 'not an addition to it. It also excludes observations, which ask for nothing. A finding '
+      + 'below 0.6 confidence is placed in Exploratory whatever its impact, because the first '
+      + 'piece of work is establishing whether it is true. Ordering between actions is stated '
+      + 'only where the findings support it and is otherwise left to the reader.',
   },
   data_architecture: {
     covers: 'The shape of the data, read from the migrations that built it: the tables, their '

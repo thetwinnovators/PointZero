@@ -148,11 +148,12 @@ describe('a successful run', () => {
     await manager.wait(run.id)
     const got = store.getRun(run.id)!
     expect(got.status).toBe('completed')
-    // Cross-domain synthesis is a post-pass over the finished sections rather
-    // than an analyser, so it appears whatever was passed in — reporting that
-    // nothing composed rather than leaving the heading out.
+    // Synthesis and the action plan are post-passes over the finished sections
+    // rather than analysers, so both appear whatever was passed in — reporting
+    // that nothing composed, and that nothing asked for work, rather than
+    // leaving the headings out.
     expect(got.sections.map((s) => s.category).sort())
-      .toEqual(['cross_domain', 'security_qa', 'seo'])
+      .toEqual(['action_plan', 'cross_domain', 'security_qa', 'seo'])
     expect(got.progress).toBe(1)
   })
 

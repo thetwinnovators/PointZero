@@ -71,6 +71,32 @@ interface Rule {
  * sentences that are true of it.
  */
 const RULES: Rule[] = [
+  // ── The plan ──
+  //
+  // A rule rather than a fallback, because these findings arrive already
+  // written for a reader: the section composes them from the effort, impact and
+  // confidence on the findings it points at, in sentences meant to be printed.
+  // Sent through the generic path they came out as "This is a finding about the
+  // order to take the findings above in" followed by a note explaining that the
+  // paragraph was a template — filler wrapped in an apology, over text that
+  // needed neither.
+  {
+    category: 'action_plan',
+    match: /^(Immediate|Short-term|Strategic|Exploratory):/i,
+    say: (f) => ({
+      // Not `f.summary` — the renderer prints that a few lines down as the
+      // technical detail, and opening with it would be the same sentence twice.
+      what: 'This is a group of things to do, taken from the findings above and put in an '
+        + 'order. Each one names the finding it came from, roughly what it would cost, what '
+        + 'changing it risks, and how you would know afterwards that it worked.',
+      soWhat: f.implication ?? 'These come from the findings above. Nothing here is new work.',
+      ifIgnored: /^Exploratory/i.test(f.title)
+        ? 'Nothing is lost by leaving these; they are questions rather than work. What is lost '
+          + 'is the chance to answer them before somebody builds on the assumption.'
+        : 'The report stays a list of things somebody read once. The findings do not expire, '
+          + 'but the cheapest moment to act on several of them is before more is built on top.',
+    }),
+  },
   // ── Error handling and observability ──
   {
     match: /catch blocks? that discard|empty catch|swallow(ed|s)? (the )?error/i,
@@ -413,6 +439,10 @@ const RULES: Rule[] = [
  * known here. Vague and true beats specific and invented.
  */
 const CATEGORY_FALLBACK: Record<ReportCategory, { area: string; stake: string }> = {
+  action_plan: {
+    area: 'the order to take the findings above in, and what each one would cost to act on',
+    stake: 'whether the report turns into work, or stays a list of things somebody read once',
+  },
   cross_domain: {
     area: 'what several of the readings above add up to when they are put together, rather '
       + 'than read one at a time',
@@ -486,6 +516,11 @@ export function describePlainly(f: Finding): PlainLanguage {
     if (rule.category && rule.category !== f.category) continue
     if (rule.match.test(f.title)) {
       const said = rule.say(f)
+      // The urgency line is read off severity, which the action plan sets to
+      // informational on purpose so its groups are not counted a second time
+      // in the run's totals. Appending it there printed "nothing needs to
+      // happen because of this" directly beneath "start here".
+      if (f.category === 'action_plan') return said
       return { ...said, ifIgnored: `${said.ifIgnored} ${URGENCY[f.severity]}` }
     }
   }

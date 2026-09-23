@@ -399,6 +399,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   marketing_opportunity: 'Marketing opportunity scan',
   data_architecture: 'Data architecture',
   cross_domain: 'Cross-domain synthesis',
+  action_plan: 'Action plan',
 }
 
 /**

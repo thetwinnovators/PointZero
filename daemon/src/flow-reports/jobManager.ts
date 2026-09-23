@@ -33,6 +33,7 @@ import { scanRepository, type ScanResult, type ScanOptions } from './scanner/sca
 import { summarizeRun, sectionScore } from './report/summarize.js'
 import { classifySection } from './analyzers/classify.js'
 import { synthesise } from './analyzers/synthesis.js'
+import { buildActionPlan } from './analyzers/actionPlan.js'
 import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
 import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
@@ -681,6 +682,28 @@ export class AnalysisJobManager {
         message: `The sections were not read together: ${String(err?.message ?? err)}. `
           + 'Every finding is unaffected.',
         category: 'cross_domain',
+      })
+    }
+
+    // ── 5c. The findings, as work ──
+    //
+    // After synthesis, so a theme can become an action like anything else, and
+    // after adjudication for the same reason synthesis is: a plan should not
+    // schedule work for a finding the report withdrew.
+    try {
+      this.store.updateRun(runId, { currentStage: 'Putting the findings in order' })
+      const forPlan = this.store.getRun(runId)!
+      const plan = buildActionPlan(forPlan.sections)
+      this.store.saveSection(runId, { ...plan, completedAt: new Date().toISOString() })
+      note('info', 'analyzing', `Action plan: ${plan.summary}`)
+    } catch (err: any) {
+      // The plan is a view of the findings. Losing it loses the ordering, not
+      // the findings, and every one of them is still in the report.
+      warnings.push({
+        stage: 'analyzing',
+        message: `The findings were not put in order: ${String(err?.message ?? err)}. `
+          + 'Every finding is unaffected.',
+        category: 'action_plan',
       })
     }
 
