@@ -32,6 +32,7 @@ import { openRepository } from './scanner/boundary.js'
 import { scanRepository, type ScanResult, type ScanOptions } from './scanner/scan.js'
 import { summarizeRun, sectionScore } from './report/summarize.js'
 import { classifySection } from './analyzers/classify.js'
+import { synthesise } from './analyzers/synthesis.js'
 import { renderReportMarkdown, STATUS_LABEL } from './report/markdown.js'
 import { writeArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
@@ -655,6 +656,33 @@ export class AnalysisJobManager {
     if (willRewrite) advance(WEIGHT.rewrite, 'Writing up the findings')
 
     if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
+
+    // ── 5b. What the sections add up to ──
+    //
+    // Last, and deliberately after adjudication: a theme is built from findings
+    // that survived the check against the code they cite. Composing before that
+    // would let a withdrawn finding hold up a conclusion, which is the one way
+    // this section could state something the report elsewhere disowns.
+    //
+    // Reading back from the store rather than from a local list, for the same
+    // reason the summary does: the sections as persisted are the sections a
+    // reader will see.
+    try {
+      this.store.updateRun(runId, { currentStage: 'Reading the sections together' })
+      const forSynthesis = this.store.getRun(runId)!
+      const themes = synthesise(forSynthesis.sections)
+      this.store.saveSection(runId, { ...themes, completedAt: new Date().toISOString() })
+      note('info', 'analyzing', `Cross-domain synthesis: ${themes.findings.length} theme(s)`)
+    } catch (err: any) {
+      // A synthesis that fails costs a reading of the findings, never a
+      // finding. Everything it would have composed is already in the report.
+      warnings.push({
+        stage: 'analyzing',
+        message: `The sections were not read together: ${String(err?.message ?? err)}. `
+          + 'Every finding is unaffected.',
+        category: 'cross_domain',
+      })
+    }
 
     // ── 6. Aggregate ──
     this.store.updateRun(runId, { status: 'generating' })

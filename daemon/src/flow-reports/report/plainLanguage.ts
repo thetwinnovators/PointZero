@@ -413,6 +413,12 @@ const RULES: Rule[] = [
  * known here. Vague and true beats specific and invented.
  */
 const CATEGORY_FALLBACK: Record<ReportCategory, { area: string; stake: string }> = {
+  cross_domain: {
+    area: 'what several of the readings above add up to when they are put together, rather '
+      + 'than read one at a time',
+    stake: 'whether a pattern spread across the product gets noticed, when each piece of it '
+      + 'looks minor on its own',
+  },
   data_architecture: {
     area: 'the shape of the information the product stores, and how its pieces point at '
       + 'one another',

@@ -136,8 +136,13 @@ describe('the run as a whole', () => {
     expect(['completed', 'completed_with_warnings']).toContain(run.status)
   })
 
-  it('produces a section for every analyser it was given', () => {
-    expect(run.sections).toHaveLength(7)
+  // Plus one: cross-domain synthesis is a post-pass over the finished sections
+  // rather than an analyser, so the run always carries a section for it — with
+  // `not_applicable` and a reason where nothing composed, rather than no
+  // heading at all.
+  it('produces a section for every analyser it was given, plus the synthesis', () => {
+    expect(run.sections).toHaveLength(8)
+    expect(run.sections.map((s) => s.category)).toContain('cross_domain')
     for (const s of run.sections) {
       expect(['completed', 'completed_with_warnings', 'not_applicable']).toContain(s.status)
     }

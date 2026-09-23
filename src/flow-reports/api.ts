@@ -398,6 +398,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   security_qa: 'Security QA',
   marketing_opportunity: 'Marketing opportunity scan',
   data_architecture: 'Data architecture',
+  cross_domain: 'Cross-domain synthesis',
 }
 
 /**

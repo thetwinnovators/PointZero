@@ -42,6 +42,7 @@ export const REPORT_CATEGORIES = [
   'security_qa',
   'marketing_opportunity',
   'data_architecture',
+  'cross_domain',
 ] as const
 
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number]
@@ -49,6 +50,7 @@ export type ReportCategory = (typeof REPORT_CATEGORIES)[number]
 export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   marketing_opportunity: 'Marketing opportunity scan',
   data_architecture: 'Data architecture',
+  cross_domain: 'Cross-domain synthesis',
   error_log: 'Error log & reports',
   product_intel: 'Product intel',
   engineering_quality: 'Engineering quality',
@@ -137,6 +139,17 @@ export const CATEGORY_SCOPE: Record<ReportCategory, CategoryScope> = {
       + 'the SEO section measures, and pricing, which Monetization covers; this section reads both '
       + 'rather than restating either. Campaign sends, opens and clicks live in an email service '
       + 'and are not read.',
+  },
+  cross_domain: {
+    covers: 'What several sections add up to that none of them says alone. Each theme names '
+      + 'the findings it is built from, in which section, and fires only when every one of '
+      + 'them is present.',
+    excludes: 'Anything measured here, because nothing is. A theme cites findings other '
+      + 'sections established and says what they mean together; it introduces no claim of its '
+      + 'own, is never more confident than the weakest finding it rests on, and is never more '
+      + 'severe than the worst. If one of those findings is wrong, the theme is wrong in the '
+      + 'same way. A relationship this section does not report is one whose required findings '
+      + 'were not all present, which is not the same as the relationship being absent.',
   },
   data_architecture: {
     covers: 'The shape of the data, read from the migrations that built it: the tables, their '
