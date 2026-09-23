@@ -166,6 +166,27 @@ const TOO_GENERIC = new Set([
  * So the test is a file this finding cites, or the identifier the location pass
  * verified in that file. Both are things that exist in the repository and
  * nowhere else.
+ *
+ * ── And a finding that cites nothing is not thereby ungrounded ───────────────
+ *
+ * That rule had no answer for an absence. "No in-product way to report a
+ * problem was found" cites no file because there is no file — that is the
+ * finding — so its anchor list came out empty, `anchors.some` was false by
+ * construction, and every rewrite of it was discarded however good it was.
+ *
+ * Measured on a real report: 14 of 40 findings had no citable anchor, and all
+ * 14 lost their prose. Whole sections went with them — compliance, role
+ * journeys and security QA each came back with none — and the page showed
+ * catalogue wording with nothing to say a rewrite had been attempted and
+ * thrown away. Absences are a large share of what these reports find, so this
+ * was not an edge.
+ *
+ * Where there is nothing to cite, the test falls back to the finding's OWN
+ * distinctive terms — `termsOf`, which already drops words under five letters
+ * and the stop list. Deliberately not the product description: that is the
+ * loophole the note above describes, and it stays shut. This asks something
+ * narrower — that the prose engage with what THIS finding measured rather than
+ * with the subject in general.
  */
 function grounded(t: TailoredText, f: Finding): boolean {
   const hay = `${t.whatItMeans} ${t.whyItMatters} ${t.whatToDo.join(' ')}`.toLowerCase()
@@ -176,7 +197,20 @@ function grounded(t: TailoredText, f: Finding): boolean {
     ...(f.located ? [f.located.identifier.toLowerCase()] : []),
   ].filter((n) => n.length >= 4)
 
-  return anchors.some((n) => hay.includes(n))
+  // Something to cite: cite it. This is the strong test and it is unchanged.
+  if (anchors.length > 0) return anchors.some((n) => hay.includes(n))
+
+  // Nothing to cite. Two of the finding's own terms, so a single word shared by
+  // coincidence does not clear it — but scaled, because a short finding does
+  // not have two to give. "No licence was found" yields one distinctive term,
+  // and a fixed threshold of two made it unpassable for the same reason the
+  // file rule was: the bar was set above what the finding could ever supply.
+  //
+  // A finding with no distinctive terms at all still fails, and should: there
+  // is nothing there to have written about.
+  const own = termsOf(f).filter((w) => !TOO_GENERIC.has(w))
+  if (own.length === 0) return false
+  return own.filter((w) => hay.includes(w)).length >= Math.min(2, own.length)
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
