@@ -206,3 +206,60 @@ describe('what the caller withdraws', () => {
     expect(out.get('a')).toContain('src/A.tsx')
   })
 })
+
+describe('a file named for the thing has to show the thing', () => {
+  // ── Two rounds of getting this wrong ──
+  //
+  // Content-only search never surfaced DeleteAccountPage.tsx at all, because
+  // the model proposes ordinary words and six lines containing "delete" are
+  // six comments. Matching the filename surfaced it and sent a placeholder —
+  // "(the file is named for this)" — so the model applied its own rule, that a
+  // mention is not an implementation, and answered that the files were "named
+  // for those concepts but do not contain the actual implementation".
+  //
+  // Sending the FIRST declaration was no better: DeleteAccountPage.tsx opens
+  // with an email regex and the delete-account function with a Stripe key.
+  // Both true, both incidental, and the verdict did not move.
+  const page = {
+    path: 'src/pages/legal/DeleteAccountPage.tsx',
+    text: [
+      "import { useState } from 'react'",
+      '// the page people reach from the footer',
+      'const EMAIL_RE = /^[^s@]+@[^s@]+$/',
+      '',
+      'export function DeleteAccountPage() {',
+      '  return null',
+      '}',
+    ].join('\n'),
+  }
+
+  it('shows the declaration that carries the searched word', () => {
+    const [hit] = search([page], ['delete'])
+    expect(hit!.path).toBe('src/pages/legal/DeleteAccountPage.tsx')
+    expect(hit!.text).toContain('export function DeleteAccountPage()')
+    expect(hit!.line).toBe(5)
+  })
+
+  it('does not send the first declaration when it is incidental', () => {
+    expect(search([page], ['delete'])[0]!.text).not.toContain('EMAIL_RE')
+  })
+
+  it('says the match was on the name, so the model can weigh it', () => {
+    expect(search([page], ['delete'])[0]!.text).toMatch(/named for this/)
+  })
+
+  it('falls back to the default export when the word is only in the path', () => {
+    const f = {
+      path: 'src/utils/accountExport.ts',
+      text: "import x from 'y'\nexport default function run() { return 1 }",
+    }
+    expect(search([f], ['accountexport'])[0]!.text).toContain('export default function run()')
+  })
+
+  // A comment mentioning the word is not evidence, and six of them crowd out
+  // the one declaration that would have answered the question.
+  it('skips comment lines when matching content', () => {
+    const f = { path: 'src/thing.ts', text: '// delete this later\nconst deleteUser = () => {}' }
+    expect(search([f], ['delete']).every((h) => !h.text.startsWith('//'))).toBe(true)
+  })
+})

@@ -141,6 +141,49 @@ function usable(term: unknown): term is string {
 const NOT_IMPLEMENTATION = /\.(md|mdx|txt|rst|html?|ya?ml|json|lock)$/i
 const TOOLING_DIR = /(^|\/)(docs?|documentation|\.github|__mocks__|fixtures?)\//i
 
+/** Something declared, which is what distinguishes a file that does the thing
+ *  from a file that mentions it. Imports are skipped: every file starts with a
+ *  wall of them and none of them is what this file is for. */
+const DECLARATION = /^\s*(?:export\s+)?(?:async\s+)?(?:function|const|class|interface|type|enum|serve\(|create\s+(?:table|or\s+replace|policy|index))/i
+
+/**
+ * The line in this file that best shows what it is for.
+ *
+ * ── Why the FIRST declaration is the wrong one ───────────────────────────────
+ *
+ * Taking it gave the model `const EMAIL_RE = /^[^\s@]+@.../` for
+ * DeleteAccountPage.tsx and `const STRIPE_SECRET_KEY = Deno.env.get(...)` for
+ * the delete-account function. Both true, both incidental, and shown a file
+ * named for deletion whose code is an email regex the model answered — fairly —
+ * that these were "files named for those concepts but do not contain the actual
+ * implementation".
+ *
+ * What settles it is the declaration that carries the searched word:
+ * `export default function DeleteAccountPage()`. So the term is looked for
+ * first, and the generic openings are only a fallback.
+ */
+function declarationIn(text: string, needle: string): { line: number; text: string } | null {
+  const lines = text.split('\n')
+  const usable = (l: string) => !/^\s*(import|from|\/\/|\*|\/\*|#)/.test(l) && l.trim().length > 0
+  const window = Math.min(lines.length, 600)
+
+  const pick = (test: (l: string) => boolean): { line: number; text: string } | null => {
+    for (let i = 0; i < window; i++) {
+      const line = lines[i]!
+      if (!usable(line) || !test(line)) continue
+      return { line: i + 1, text: line.trim().slice(0, 160) }
+    }
+    return null
+  }
+
+  const has = (l: string) => l.toLowerCase().includes(needle)
+  return pick((l) => DECLARATION.test(l) && has(l))
+    ?? pick((l) => /export\s+default/.test(l))
+    ?? pick(has)
+    ?? pick((l) => DECLARATION.test(l))
+    ?? pick(() => true)
+}
+
 /**
  * Where these terms appear, in the files that were actually scanned.
  *
@@ -172,10 +215,21 @@ export function search(files: SourceFile[], terms: string[], perTerm = 6): Hit[]
       .filter((f) => f.path.toLowerCase().replace(/[-_/]/g, '').includes(needle.replace(/[-_/]/g, '')))
       .slice(0, perTerm)
     for (const file of named) {
+      // ── A filename with no code under it proves nothing ──
+      //
+      // This used to emit "(the file is named for this: DeleteAccountPage.tsx)"
+      // and nothing else. The model is told — correctly — that a mention is not
+      // an implementation, so it applied that rule to the placeholder and
+      // answered "the only relevant files are named for these actions but
+      // contain no actual code to perform them". It had been shown no code
+      // because none was sent.
+      const decl = declarationIn(file.text, needle)
       out.push({
         path: file.path,
-        line: 1,
-        text: `(the file is named for this: ${file.path.split('/').pop()})`,
+        line: decl?.line ?? 1,
+        text: decl
+          ? `${decl.text}   ← in a file named for this`
+          : `(a file named for this, which this pass could read nothing from)`,
       })
     }
 
