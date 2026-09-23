@@ -560,18 +560,38 @@ export class AnalysisJobManager {
     // about this product rather than about software in general — the same
     // claim, the same files, the same severity, different sentences.
     //
-    // Per section rather than per finding: thirty-odd calls at eight seconds
-    // each is five minutes of somebody's run, and the findings in a section
-    // share a context the model only needs to read once. A section whose
-    // rewrite fails keeps its catalogue prose entirely, because half a section
-    // in each voice reads as two documents spliced together.
+    // ── The budget is spent by severity, not from the top of the list ──
+    //
+    // It used to be spent section by section in order, and on a large report it
+    // ran out partway down. Measured on a 1,944-file run: 51 findings, a budget
+    // of 30, and the sections that happened to sort last — Compliance with nine
+    // findings, Security QA, and the Marketing scan with six — got none at all.
+    // Every one of their findings kept catalogue wording while informational
+    // SEO findings above them were rewritten, purely because of where they sat
+    // in the list.
+    //
+    // The location pass above already takes findings in severity order for
+    // exactly this reason, and says so. This now does the same: a critical
+    // compliance finding is written up before an informational one anywhere
+    // else, and running out costs the least important prose rather than the
+    // last four sections.
     if (settings.tailoredWriting && comprehension.model) {
       const product = comprehension.model
       const persistedForRewrite = this.store.getRun(runId)!
       let rewritten = 0
-      // Same reasoning as the location budget, and the same order of cost: one
-      // call per finding, and a large repository has forty-odd of them.
-      let rewriteBudget = REWRITE_BUDGET
+
+      // Chosen across the whole run first, then applied section by section, so
+      // the order of spending and the order of saving are separate decisions.
+      const rewriteRank: Record<string, number> = {
+        critical: 0, high: 1, medium: 2, low: 3, info: 4,
+      }
+      const chosen = new Set(
+        persistedForRewrite.sections
+          .flatMap((sec) => sec.findings.map((f) => ({ id: f.id, severity: f.severity })))
+          .sort((a, b) => (rewriteRank[a.severity] ?? 9) - (rewriteRank[b.severity] ?? 9))
+          .slice(0, REWRITE_BUDGET)
+          .map((f) => f.id),
+      )
 
       for (const section of persistedForRewrite.sections) {
         if (cancelled()) break
@@ -588,8 +608,9 @@ export class AnalysisJobManager {
           // about one file, works. The difference is the size of the job.
           const tailored = new Map<string, Awaited<ReturnType<Rewrite>>>()
           for (const f of section.findings) {
-            if (cancelled() || rewriteBudget <= 0) break
-            rewriteBudget -= 1
+            if (cancelled()) break
+            // Chosen above, by severity across the whole run.
+            if (!chosen.has(f.id)) continue
             const t = await this.rewrite(f, product, scan.files, { signal })
             if (t) tailored.set(f.id, t)
           }

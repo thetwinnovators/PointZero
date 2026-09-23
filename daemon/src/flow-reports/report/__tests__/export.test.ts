@@ -164,7 +164,10 @@ describe('the markdown', () => {
 
   // All ten, always. A section that failed and is simply absent from the
   // document reads as a section with nothing wrong in it.
-  it('writes a heading for every one of the ten sections', () => {
+  // Not a fixed count: the eleventh section arrived and this kept passing
+  // because it iterates the taxonomy. Named for the taxonomy rather than a
+  // number so it does not read as stale the next time one is added.
+  it('writes a heading for every section in the taxonomy', () => {
     for (const c of REPORT_CATEGORIES) {
       expect(markdown, `${c} should have a heading`).toContain(`## ${CATEGORY_LABEL[c]}`)
     }
@@ -187,13 +190,19 @@ describe('the markdown', () => {
     expect(markdown).toMatch(/Report content hash \(sha256, first 16\): [0-9a-f]{16}/)
   })
 
-  it('renders prompts as fenced blocks that survive conversion', () => {
+  // The guard here used to be `if (prompts.length > 0)`, so a change that
+  // stopped producing prompts altogether passed this test in silence. A prompt
+  // is one of the three things this report exists to hand over, alongside the
+  // markdown and the PDF, so its absence has to fail rather than skip.
+  it('produces Claude Code prompts at all', () => {
     const prompts = run.sections.flatMap((s) => s.findings).flatMap((f) => f.claudeCodePrompts)
-    if (prompts.length > 0) {
-      expect(markdown).toMatch(/```text/)
-      // A disclosure element would arrive in the PDF as escaped tag text.
-      expect(markdown).not.toContain('<details>')
-    }
+    expect(prompts.length, 'no finding carried a Claude Code prompt').toBeGreaterThan(0)
+  })
+
+  it('renders prompts as fenced blocks that survive conversion', () => {
+    expect(markdown).toMatch(/```text/)
+    // A disclosure element would arrive in the PDF as escaped tag text.
+    expect(markdown).not.toContain('<details>')
   })
 
   // Six named parts, the same six every time. A heading that is always present
@@ -444,4 +453,42 @@ describe('the pdf', () => {
       throw err
     }
   }, 180_000)
+})
+
+// ── The three things a run has to hand over ─────────────────────────────────
+//
+// A combined report, one report per domain, and prompts inside both. None of
+// this was pinned: the per-domain files in particular were produced by a loop
+// nothing asserted, so a refactor could have stopped writing them and every
+// test would still have passed.
+//
+// These are deliberately contract tests rather than content tests. They do not
+// care what a section says, only that it is handed over at all.
+describe('every run hands over a report per domain', () => {
+  const perDomain = () => run.artifacts.filter((a) => a.format.startsWith('markdown:'))
+
+  it('writes one markdown per section that produced a report', () => {
+    // Not every section produces one — a section that is not applicable has
+    // nothing to write — so this is checked against the sections that ran
+    // rather than against the taxonomy.
+    const reported = run.sections.filter((s) => s.status !== 'skipped')
+    expect(perDomain().length, 'per-domain reports are missing').toBeGreaterThan(0)
+    expect(perDomain().length).toBeLessThanOrEqual(reported.length)
+  })
+
+  it('names each one after the section it covers', () => {
+    for (const a of perDomain()) {
+      const category = a.format.slice('markdown:'.length)
+      expect(REPORT_CATEGORIES, `${a.format} is not a known section`).toContain(category)
+    }
+  })
+
+  it('writes the combined report as well as the per-domain ones', () => {
+    expect(run.artifacts.some((a) => a.format === 'markdown')).toBe(true)
+  })
+
+  it('gives every per-domain report its own file', () => {
+    const names = perDomain().map((a) => a.filename)
+    expect(new Set(names).size, 'two sections share a filename').toBe(names.length)
+  })
 })
