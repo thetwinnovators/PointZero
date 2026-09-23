@@ -140,6 +140,27 @@ describe('the marketplace loop', () => {
     const r = analyseMarketplace(files as never, { routes: ['/stylist/profile'] })
     expect(find(r.findings, 'unsurfaced-supply-profile')).toBeUndefined()
   })
+
+  // ── The word the product happens to use ──
+  //
+  // These patterns were written against a product that said "stylist". POSCHI
+  // renamed everything to "provider" and serves /provider/profile; the pattern
+  // matched none of its 177 routes, so a screen it has was reported as one it
+  // lacks. That reached the report and was struck by the model that checks
+  // findings against the code — which is luck, not a mechanism.
+  it('recognises the supply side under the name this product gives it', () => {
+    const files = [{ path: 'src/api.ts', text: 'fetch("/profile")' }]
+    for (const route of ['/provider/profile', '/vendors/profile', '/seller/profile']) {
+      const r = analyseMarketplace(files as never, { routes: [route] })
+      expect(find(r.findings, 'unsurfaced-supply-profile'), route).toBeUndefined()
+    }
+  })
+
+  it('still reports a screen that genuinely is not there', () => {
+    const files = [{ path: 'src/api.ts', text: 'fetch("/profile")' }]
+    const r = analyseMarketplace(files as never, { routes: ['/about', '/pricing'] })
+    expect(find(r.findings, 'unsurfaced-supply-profile')).toBeDefined()
+  })
 })
 
 describe('the measurement hazard', () => {

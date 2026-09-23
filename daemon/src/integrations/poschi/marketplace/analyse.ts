@@ -66,6 +66,26 @@ export interface Primitive {
 }
 
 /**
+ * What the supply side is called here.
+ *
+ * ── Why this is a list and not a word ────────────────────────────────────────
+ *
+ * These patterns were written against a product that said "stylist", and the
+ * route patterns still said it after that product renamed everything to
+ * "provider". POSCHI serves `/provider/profile`; `/\/stylist\/profile/` matched
+ * none of its 177 routes, so a screen it has was reported as one it lacks. The
+ * finding survived to the report and was withdrawn by the model that checks
+ * findings against the code — which is luck, not a mechanism, and a rerun could
+ * as easily keep it.
+ *
+ * A marketplace names its supply side whatever its industry names it. Matching
+ * one spelling and calling the rest absent is the failure mode this whole
+ * module is most prone to, because an absence is what it reports.
+ */
+const SUPPLY = 'stylist|provider|vendor|seller|host|pro|partner|merchant|artist|practitioner'
+const DEMAND = 'client|customer|buyer|guest|patient|member'
+
+/**
  * The loop, as primitives.
  *
  * Ordered supply → demand → matching → transaction → repeat, which is the order
@@ -77,8 +97,8 @@ export const PRIMITIVES: Primitive[] = [
     id: 'supply-profile',
     side: 'supply',
     name: 'A provider can describe themselves',
-    api: [/\/profile\b/, /stylist.?profile/i],
-    route: /\/stylist\/profile/,
+    api: [/\/profile\b/, new RegExp(`(${SUPPLY}).?profile`, 'i')],
+    route: new RegExp(`/(${SUPPLY})s?/profile`, 'i'),
     matters: 'Without a profile there is nothing for demand to choose between.',
   },
   {
@@ -102,8 +122,8 @@ export const PRIMITIVES: Primitive[] = [
     id: 'demand-discovery',
     side: 'demand',
     name: 'A customer can find a provider',
-    api: [/stylists\/available/, /\/search\b/, /\/browse\b/],
-    route: /\/(search|browse|discover|stylists)\b/,
+    api: [new RegExp(`(${SUPPLY})s/available`, 'i'), /\/search\b/, /\/browse\b/],
+    route: new RegExp(`/(search|browse|discover|explore|(${SUPPLY})s)\\b`, 'i'),
     matters: 'Demand that cannot find supply never becomes a booking, and never '
       + 'appears in any funnel as a loss.',
   },
@@ -111,8 +131,8 @@ export const PRIMITIVES: Primitive[] = [
     id: 'demand-profile-view',
     side: 'demand',
     name: 'A customer can look at a provider',
-    api: [/stylist.?profile/i],
-    route: /\/client\/stylist\//,
+    api: [new RegExp(`(${SUPPLY}).?profile`, 'i')],
+    route: new RegExp(`/(${DEMAND})/(${SUPPLY})s?/|/(${SUPPLY})s/[^/]`, 'i'),
     matters: 'Choosing needs something to look at.',
   },
   {
@@ -127,7 +147,7 @@ export const PRIMITIVES: Primitive[] = [
     id: 'match-relationship',
     side: 'matching',
     name: 'The pairing is recorded',
-    api: [/stylist-client/, /relationship/i],
+    api: [new RegExp(`(${SUPPLY})-(${DEMAND})`, 'i'), /relationship/i],
     route: null,
     matters: 'Repeat business needs the pair to persist beyond one booking.',
   },
@@ -151,7 +171,10 @@ export const PRIMITIVES: Primitive[] = [
     id: 'txn-cancel',
     side: 'transaction',
     name: 'A booking can be cancelled, and by whom is recorded',
-    api: [/client_cancelled/, /stylist_cancelled/],
+    api: [
+      new RegExp(`(${DEMAND})_cancell?ed`, 'i'),
+      new RegExp(`(${SUPPLY})_cancell?ed`, 'i'),
+    ],
     route: null,
     matters: 'Who cancelled is the difference between a supply problem and a demand one.',
   },
