@@ -413,6 +413,12 @@ const RULES: Rule[] = [
  * known here. Vague and true beats specific and invented.
  */
 const CATEGORY_FALLBACK: Record<ReportCategory, { area: string; stake: string }> = {
+  marketing_opportunity: {
+    area: 'what the product can already do to reach people, and what it would need before it '
+      + 'could tell whether any of it works',
+    stake: 'whether growth is something that can be measured and improved on purpose, or only '
+      + 'guessed at',
+  },
   error_log: {
     area: 'how the product behaves when something goes wrong, and what gets written down '
       + 'when it does',

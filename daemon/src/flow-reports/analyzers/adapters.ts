@@ -29,6 +29,7 @@ import { analyseJourneys } from '../../integrations/poschi/journeys/analyse.js'
 import { analyseCompliance } from '../../integrations/poschi/compliance/analyse.js'
 import { analyseSecurity } from '../../integrations/poschi/security/analyse.js'
 import { analyseLocal } from '../../integrations/poschi/product/fromLocal.js'
+import { marketingOpportunityAnalyzer } from './marketing.js'
 import { analyseErrorHandling } from './errorLog.js'
 import { analyseCompetitiveGaps } from './competitive.js'
 import { sectionScore } from '../report/summarize.js'
@@ -718,5 +719,6 @@ export function allAnalyzers(): SectionAnalyzer[] {
     competitiveGapsAnalyzer(),
     complianceAnalyzer(),
     securityQaAnalyzer(),
+    marketingOpportunityAnalyzer(),
   ]
 }

@@ -40,11 +40,13 @@ export const REPORT_CATEGORIES = [
   'competitive_gaps',
   'compliance',
   'security_qa',
+  'marketing_opportunity',
 ] as const
 
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number]
 
 export const CATEGORY_LABEL: Record<ReportCategory, string> = {
+  marketing_opportunity: 'Marketing opportunity scan',
   error_log: 'Error log & reports',
   product_intel: 'Product intel',
   engineering_quality: 'Engineering quality',
@@ -117,6 +119,22 @@ export const CATEGORY_SCOPE: Record<ReportCategory, CategoryScope> = {
     excludes: 'Pricing, plans, fees and terms configured in the dashboard of a payment processor '
       + 'rather than in code. This section is also not scored and does not count towards the '
       + 'overall figure, because an opportunity is not damage.',
+  },
+  marketing_opportunity: {
+    covers: 'What the product can already do about its own distribution: sharing surfaces, invite '
+      + 'and referral paths, an account holder\'s own way to promote themselves, return visits and '
+      + 'reactivation, campaigns, attribution, growth events, marketing consent, and whether '
+      + 'anything can be varied to test it. Each capability is reported as present, partly '
+      + 'present, absent or not checkable, with the files that decided it.',
+    // Every noun here is deliberately generic. This text prints in every
+    // report, and the vocabulary guard exists because one product's words —
+    // "booking", "provider" — read as nonsense in a report about another.
+    excludes: 'Whether any of it works. Nothing here observes a user, so this establishes that a '
+      + 'mechanism exists and never that it produces traffic, signups, orders or revenue — every '
+      + 'expected effect is written as a hypothesis. It also excludes the metadata itself, which '
+      + 'the SEO section measures, and pricing, which Monetization covers; this section reads both '
+      + 'rather than restating either. Campaign sends, opens and clicks live in an email service '
+      + 'and are not read.',
   },
   seo: {
     covers: 'How this product appears to a search engine, to a social card and to an AI '

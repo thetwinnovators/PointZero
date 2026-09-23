@@ -51,17 +51,19 @@ const HEAVY_WEIGHT = 2
  * Sections that never count towards the overall figure.
  *
  * The number at the top of the report is a health score — how sound is what has
- * been built. Monetization does not answer that. It reports opportunity: an
- * audience nobody charges, a per-use cost nobody meters, a term nobody offers.
- * A product that has built one revenue stream and not a second is not damaged,
- * and averaging that judgement into the health figure pulls it down for a
- * commercial decision rather than for anything wrong with the code.
+ * been built. Two sections do not answer that, and both report opportunity
+ * instead: Monetization on an audience nobody charges and a per-use cost nobody
+ * meters, Marketing opportunity on ways to reach people the product has not
+ * built. A product that has built one revenue stream and not a second, or that
+ * has no referral programme, is not damaged — and averaging either judgement
+ * into the health figure pulls it down for a commercial decision rather than for
+ * anything wrong with the code.
  *
  * Enforced here rather than left to the section returning null, because that is
  * a property of one analyser today and this is the decision. A future change
  * that gives the section a score should not silently put it back in the average.
  */
-const NOT_IN_OVERALL = new Set(['monetization'])
+const NOT_IN_OVERALL = new Set(['monetization', 'marketing_opportunity'])
 
 /**
  * A section's score, or null when there is nothing to score.

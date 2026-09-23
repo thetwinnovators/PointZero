@@ -36,6 +36,7 @@ import { analyseMonetization, type MonetizationReport } from '../monetization/an
 import { analyseSeo, type SeoReport } from '../seo/analyse.js'
 import { analyseMarketplace, type MarketplaceReport } from '../marketplace/analyse.js'
 import { analyseJourneys, type JourneyReport } from '../journeys/analyse.js'
+import { analyseMarketing, type MarketingReport } from '../marketing/analyse.js'
 
 const FILE = 'poschi-analyses.json'
 
@@ -79,6 +80,7 @@ export interface StoredAnalyses {
   journeys: JourneyReport
   compliance: ComplianceReport
   security: SecurityReport
+  marketing: MarketingReport
   /** Path -> content hash, so the next run can say what moved. */
   fingerprint: Fingerprint
   /** What moved since the previous run. Empty lists with `comparedTo: null` on
@@ -184,6 +186,19 @@ export function runAnalyses(
       // extensions only, and the security pass needs supabase/config.toml plus the
       // docs and scripts a pasted key actually lands in.
       security: analyseSecurity(src.files, { root }),
+      // Reads the router and the metadata the passes above already established,
+      // so this section can never disagree with Product intel about how many
+      // screens are public or with SEO about what a shared link looks like.
+      marketing: analyseMarketing(src.files, {
+        publicRouteCount: publicRoutes,
+        hasLinkPreviewMeta: Array.isArray((seo as any).facts?.openGraph)
+          ? (seo as any).facts.openGraph.length > 0
+          : null,
+        hasCanonical: typeof (seo as any).facts?.canonical === 'boolean'
+          ? (seo as any).facts.canonical
+          : null,
+        stale: quality.stale,
+      }),
       fingerprint,
       changes: diffFingerprints(previous?.fingerprint ?? null, fingerprint, previous?.at ?? null),
     },
