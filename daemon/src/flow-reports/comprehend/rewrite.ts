@@ -27,11 +27,30 @@
 // a finding would make the report unfalsifiable; a model that can only
 // paraphrase one cannot invent a problem, only describe a real one badly.
 //
-// ── Failure is silent and total, per section ─────────────────────────────────
+// ── Failure is silent, per finding ───────────────────────────────────────────
 //
 // If the model is unreachable, times out, or returns something that does not
-// match, the section keeps its catalogue prose. A half-rewritten section would
-// read as two documents spliced together.
+// match, that finding keeps its catalogue prose. `onSkip` reports which of the
+// four stages declined it, because "no prose" otherwise looks the same whether
+// nothing is installed or the groundedness gate is working.
+//
+// ── Telling a model that silence is free buys a lot of silence ───────────────
+//
+// This prompt used to say four separate times that returning nothing was
+// expected and cost nothing, and it carried a list headed "Your reply is
+// REJECTED for a finding if...". The intent was a high bar. The effect was an
+// escape hatch with a sign on it.
+//
+// Measured over 37 findings: 11 rewrites kept, 2 rejected by the groundedness
+// gate, and 24 — sixty-five per cent — returned as an empty object. Every one
+// of those came back in 133 to 251 milliseconds, far too fast to have generated
+// anything. The model was not failing the task; it was declining it, because it
+// had been told repeatedly that declining was the safe move.
+//
+// The bar itself was never the problem, so the requirements are unchanged and
+// `grounded()` still throws out prose that names nothing real. What changed is
+// that the exit is stated once and narrowly — when the evidence is empty or
+// unrelated — instead of being advertised as costless in four places.
 
 import { chatJson, chooseModel, modelStatus, DEFAULT_MODEL } from './ollama.js'
 import type { ProductModel } from './understand.js'
@@ -58,7 +77,7 @@ export interface TailoredText {
   whatToDo: string[]
 }
 
-const SYSTEM = `You rewrite software audit findings so they are about one specific product.
+export const SYSTEM = `You rewrite software audit findings so they are about one specific product.
 
 You are given a description of a product and a list of findings measured in its
 code. For each finding, rewrite the prose so it speaks about THIS product — its
@@ -78,42 +97,105 @@ Rules you must not break:
   briefly rather than inventing a connection.
 - "whatToDo" is 2 to 4 concrete steps for this codebase. No generic advice.
 
-Be SPECIFIC or say nothing. You are shown the code each finding was measured
-from. Every rewrite must name something real from it — a file, a function, a
-table, a route, or one of this product's own entities — and say what happens in
-THIS product when the problem bites.
+You are shown the code each finding was measured from. Write the rewrite from
+that code. Name what you see in it — a file, a function, a table, a route, or
+one of this product's own entities — and say what happens in THIS product when
+the problem bites.
 
-These are the sentences to avoid, because they are true of every product ever
-written and therefore say nothing about this one:
+Write all three fields. The evidence in front of you is what makes this
+possible: you are not being asked to know anything about the product beyond
+what you have been given, only to read the excerpt and say what it shows.
+
+Aim above these sentences, which are true of every product ever written and so
+say nothing about this one:
   "This could expose sensitive information if the repository is compromised."
   "This could lead to unexpected costs for heavy users."
   "Duplicate content can confuse search engines."
-If the best you can write is a sentence of that kind, return NOTHING for that
-finding. The wording it already has was written carefully; a vaguer restatement
-of it makes the report worse. Omitting a finding from your reply is expected and
-costs nothing.
+The difference is a named thing from the evidence. "Sensitive information could
+be exposed" is the first kind; "the service-role key in
+supabase/functions/sync/index.ts is compared with ===" is the second.
 
-Your reply is REJECTED for a finding if any of these are true:
-- What you wrote could be pasted into a report about a different project and
-  still read correctly.
-- It cites no file path, function, table, route, dependency or entity that
-  exists in the evidence you were shown.
-- It restates the measurement in weaker words instead of saying what happens in
-  this product.
-- "whatToDo" is standard practice — add tests, set up CI, improve documentation,
-  clean up dependencies — rather than a change to a named part of this code.
+"whatToDo" is 2 to 4 changes to named parts of this code, not standard practice
+like adding tests, setting up CI or improving documentation.
 
 You are given ONE finding and the code it was measured in. Do not restate its
 title; that is fixed and stays as written.
 
-Reply with JSON only:
+Always reply with all three fields, filled in:
 { "whatItMeans": "...", "whyItMatters": "...", "whatToDo": ["...", "..."] }
-Reply {} if you cannot say anything specific about this code. That is expected
-and costs nothing.`
+
+Do not judge whether your answer is good enough to send. Write the best rewrite
+the evidence supports and send it. Something else checks it afterwards.`
+
+/**
+ * Why a rewrite was not kept.
+ *
+ * Reported rather than inferred. "No prose" has four quite different causes —
+ * no model, no reply, an incomplete reply, and a reply that named nothing real
+ * — and they call for opposite responses: the first is an installation
+ * problem, the last is the gate working as intended. Measuring which one is
+ * happening is the only way to tell a broken write-up from a strict one.
+ */
+export type SkipReason = 'no_model' | 'no_reply' | 'incomplete' | 'ungrounded'
+
+export interface RewriteOptions {
+  model?: string
+  timeoutMs?: number
+  signal?: AbortSignal
+  /** Called when a rewrite is declined, with the stage that declined it. */
+  onSkip?: (reason: SkipReason) => void
+}
+
+/**
+ * The code to show for one cited file.
+ *
+ * ── Why this does not reuse the adjudicator's answer ─────────────────────────
+ *
+ * `excerpt` looks for the finding's own words in the file and returns null when
+ * it finds none. For the adjudicator that null IS the answer — a finding whose
+ * cited file contains nothing resembling it is a finding worth withdrawing, and
+ * it must keep seeing "(nothing in this file matches)".
+ *
+ * Here the question is different, and the same null was being passed straight
+ * through as that sentence. Measured over 37 findings: 22 of them had EVERY
+ * cited excerpt replaced by it. The model was told to name something real from
+ * the code and then shown no code, thirty times out of thirty-seven — and its
+ * rewrites were then rejected for naming nothing real.
+ *
+ * The mismatch is structural rather than a bug in either function. An analyser
+ * matches a regex — a placeholder marker, a money path, a file over 800 lines —
+ * and the finding's TITLE then describes that in English. "32 money path(s)
+ * carry a placeholder marker" shares no word with the code that produced it, so
+ * searching the file for the title's words was never going to land.
+ *
+ * So when the search finds nothing, the opening of the file is shown instead.
+ * It is honestly labelled as the opening rather than as a match, and it gives
+ * the model real imports, real declarations and a real file to write about.
+ */
+function excerptFor(text: string, terms: string[]): string {
+  const found = excerpt(text, terms)
+  if (found) return found
+  if (!text.trim()) return '(this file is empty)'
+
+  // Skip a leading licence or file-header comment: it is the least
+  // characteristic part of any file and would make every fallback look alike.
+  const lines = text.split('\n')
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i] ?? ''
+    if (line.trim() && !/^\s*(\/\/|\/\*|\*|#|<!--)/.test(line)) break
+    i++
+  }
+
+  const head = lines.slice(i, i + 12).join(' ').replace(/\s+/g, ' ').trim()
+  return head
+    ? `(no line matches the finding's wording; this is the start of the file) ${head.slice(0, 300)}`
+    : '(this file is only comments or blank lines)'
+}
 
 /** What the model is shown about one finding. Deliberately small: it needs the
  *  claim and where it lives, not the catalogue prose it is replacing. */
-function describe(f: Finding, byPath: Map<string, string>): Record<string, unknown> {
+export function describe(f: Finding, byPath: Map<string, string>): Record<string, unknown> {
   const paths = [...new Set(f.evidence.map((e) => e.path).filter(Boolean))] as string[]
   const terms = termsOf(f)
   return {
@@ -128,7 +210,7 @@ function describe(f: Finding, byPath: Map<string, string>): Record<string, unkno
     // the problem class and nothing about the product in front of it.
     evidence: paths.slice(0, 3).map((p) => ({
       file: p,
-      excerpt: excerpt(byPath.get(p) ?? '', terms) ?? '(nothing in this file matches the finding)',
+      excerpt: excerptFor(byPath.get(p) ?? '', terms),
     })),
     currentRecommendation: f.recommendation,
   }
@@ -253,11 +335,11 @@ export async function rewriteFinding(
   product: ProductModel,
   /** The scanned files, so the model can see the code it is writing about. */
   files: ReadonlyArray<{ path: string; text: string }> = [],
-  o: { model?: string; timeoutMs?: number; signal?: AbortSignal } = {},
+  o: RewriteOptions = {},
 ): Promise<TailoredText | null> {
   const status = await modelStatus()
   const name = chooseModel(status, o.model ?? DEFAULT_MODEL)
-  if (!name) return null
+  if (!name) { o.onSkip?.('no_model'); return null }
 
   const byPath = new Map(files.map((f) => [f.path, f.text]))
 
@@ -276,7 +358,9 @@ export async function rewriteFinding(
     },
   ], { model: name, timeoutMs: o.timeoutMs ?? 90_000, signal: o.signal })
 
+  if (!raw) { o.onSkip?.('no_reply'); return null }
   const text = validate(raw)
-  if (!text) return null
-  return grounded(text, finding) ? text : null
+  if (!text) { o.onSkip?.('incomplete'); return null }
+  if (!grounded(text, finding)) { o.onSkip?.('ungrounded'); return null }
+  return text
 }

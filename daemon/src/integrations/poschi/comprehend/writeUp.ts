@@ -113,6 +113,15 @@ export interface SectionProgress {
   written: number
   withdrawn: number
   ms: number
+  /**
+   * Why the rest produced nothing, counted by stage.
+   *
+   * "No prose" has four causes that call for opposite responses — no model
+   * installed, no reply, an incomplete reply, and a reply that named nothing
+   * real — and a single missing-count cannot tell a broken write-up from a
+   * strict one. Kept per section so the page can say which it was.
+   */
+  skipped: Record<string, number>
 }
 
 export interface WriteUp {
@@ -203,10 +212,14 @@ export async function writeUpAnalyses(
     }
 
     let written = 0
+    const skipped: Record<string, number> = {}
     for (const f of findings) {
       if (o.signal?.aborted) break
       if (out.withdrawn[f.id]) continue
-      const text = await rewriteFinding(f, product, files, o)
+      const text = await rewriteFinding(f, product, files, {
+        ...o,
+        onSkip: (reason) => { skipped[reason] = (skipped[reason] ?? 0) + 1 },
+      })
       if (text) { out.tailored[f.id] = text; written++ }
     }
 
@@ -217,6 +230,7 @@ export async function writeUpAnalyses(
       written,
       withdrawn,
       ms: Date.now() - t0,
+      skipped,
     }
     out.sections.push(progress)
     o.onSection?.(progress, out)
