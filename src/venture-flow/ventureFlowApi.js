@@ -49,3 +49,37 @@ export const migrateItems = (items)     => call('/migrate',     { method: 'POST'
 // research. Radar signals/clusters ride along (localStorage-only data the
 // daemon can't reach itself). 404s on pre-scout daemon builds.
 export const scoutIdeas   = (extras = {}) => call('/scout',     { method: 'POST', body: extras })
+
+/**
+ * The sprint as a PDF, rendered by the daemon.
+ *
+ * Not through `call`, which parses JSON and would throw the bytes away. The
+ * export used to be built here in the browser and handed to the print dialog;
+ * it is rendered server-side now, through the same Playwright pipeline and the
+ * same brand as the repository report, so what comes back is a finished file
+ * rather than an invitation to print one.
+ */
+export async function exportSprintPdf(id) {
+  const token = await getToken()
+  const headers = {}
+  if (token) headers['authorization'] = `Bearer ${token}`
+  let res = await fetch(`${BASE}/items/${id}/export-pdf`, { headers })
+  if (res.status === 401) {
+    _tokenCache = null
+    const fresh = await getToken()
+    res = await fetch(`${BASE}/items/${id}/export-pdf`, {
+      headers: fresh ? { authorization: `Bearer ${fresh}` } : {},
+    })
+  }
+  if (!res.ok) {
+    // The daemon sends JSON on failure and a PDF on success, so the message is
+    // worth reading rather than reporting the status alone.
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = await res.json()
+      if (body?.error) detail = body.error
+    } catch { /* not JSON — the status is all there is */ }
+    throw new Error(detail)
+  }
+  return res.blob()
+}

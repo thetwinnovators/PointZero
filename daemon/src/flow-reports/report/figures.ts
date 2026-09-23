@@ -28,6 +28,17 @@ const GLYPHS: Record<string, string> = {
   competitive_gaps: 'M4 12h6m4 0h6M9 7l-5 5 5 5m6-10 5 5-5 5',
   compliance: 'M12 2 4 6v6c0 5 3.4 8.9 8 10 4.6-1.1 8-5 8-10V6l-8-4Zm-3 9 2.5 2.5L16 9',
   security_qa: 'M5 11V8a7 7 0 0 1 14 0v3M4 11h16v10H4V11Zm8 4v3',
+
+  // ── Not section names ──
+  //
+  // The three above the line are one per report section. These three are marks
+  // used inside a document — beside a wedge, a thing to settle, a test that
+  // says a step is done — and they are here rather than fetched because these
+  // documents render in a headless browser with no network, where an icon font
+  // from a CDN prints as an empty box.
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
+  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.3-4.3',
+  check: 'm20 6-11 11-5-5',
 }
 
 /** Empty string for an unknown name, so a caller can interpolate it without

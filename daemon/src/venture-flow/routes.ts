@@ -48,6 +48,38 @@ export function registerVentureFlowRoutes(
     return item
   })
 
+  /**
+   * The sprint as a PDF, rendered here rather than in the browser.
+   *
+   * The export used to build HTML in the SPA and leave the reader at their
+   * browser's print dialog, which produces a different file on every machine
+   * and cannot do a full-bleed cover or an embedded typeface. The data is
+   * already here, so this renders it the way the repository report is
+   * rendered — same brand, same fonts, same page box.
+   */
+  app.get('/venture-flow/items/:id/export-pdf', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const item = svc.getItem((req.params as any).id)
+    if (!item) return reply.code(404).send({ error: 'not found' })
+
+    // Loaded here rather than at module scope: it pulls in Playwright, and a
+    // daemon that cannot start because a browser is missing is worse than an
+    // export that fails with a message saying so.
+    const { renderSprintPdf } = await import('./report/sprintPdf.js')
+    try {
+      const bytes = await renderSprintPdf(item as never)
+      const name = String((item as any).conceptTitle ?? (item as any).title ?? 'sprint')
+        .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+      return reply
+        .header('content-type', 'application/pdf')
+        .header('content-disposition', `attachment; filename="${name}-sprint.pdf"`)
+        .send(bytes)
+    } catch (err: any) {
+      req.log.error({ err }, 'venture-flow pdf export failed')
+      return reply.code(500).send({ error: String(err?.message ?? err) })
+    }
+  })
+
   app.put('/venture-flow/items/:id', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const body = req.body as any

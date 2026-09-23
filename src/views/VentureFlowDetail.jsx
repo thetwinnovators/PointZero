@@ -9,6 +9,7 @@ import {
 import Breadcrumb from '../components/ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../venture-flow/ventureFlowStorage.js'
 import { runVentureFlow } from '../venture-flow/ventureFlowRunner.js'
+import { exportSprintPdf } from '../venture-flow/ventureFlowApi.js'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../venture-flow/sprintChatBridge.js'
 import { streamChat } from '../lib/llm/ollama.js'
 import { searchSearxng } from '../lib/search/searxng.js'
@@ -957,132 +958,45 @@ export default function VentureFlowDetail() {
     }
   }
 
+  /**
+   * The sprint as a PDF.
+   *
+   * ── Why this no longer builds the document here ────────────────────────────
+   *
+   * It used to assemble Georgia-serif HTML from the markdown summary, drop it
+   * in a Blob and open a tab, leaving the reader at their browser's print
+   * dialog. That produces a different file on every machine — system fonts,
+   * whatever paper size is set, headers the browser adds — and it cannot do a
+   * full-bleed cover or embed a typeface.
+   *
+   * The sprint already lives in the daemon, so the daemon renders it: same
+   * brand, same fonts, same Playwright pipeline as the repository report. What
+   * arrives is a finished file.
+   */
   async function handleExportPDF() {
     if (!item || exporting) return
     setExporting(true)
     try {
-      const md    = buildMarkdownSummary(item)
-      const title = item.conceptTitle || item.title || 'Sprint Report'
-
-      // ── Inline markdown → HTML converter ────────────────────────────────────
-      // Handles what buildMarkdownSummary emits, which since the discovery and
-      // competitive-research sections were added includes TABLES (the anti-goal
-      // guardrail grid, research source lists) and bullets nested more than one
-      // level deep (the futures wheel's 1st/2nd/3rd-order chains). Both used to
-      // fall through to <p> and print as raw pipe characters.
-      function mdToHtml(src) {
-        const esc    = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        const inline = (s) => esc(s)
-          .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-          .replace(/_\((.+?)\)_/g,   '<em>($1)</em>')
-          .replace(/\*(.+?)\*/g,      '<em>$1</em>')
-          .replace(/`(.+?)`/g,        '<code>$1</code>')
-
-        const isTableRow = (l) => /^\s*\|.*\|\s*$/.test(l)
-        const isDivider  = (l) => /^\s*\|[\s:|-]+\|\s*$/.test(l)
-        const cellsOf    = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
-
-        const lines = src.split('\n')
-        let out = ''; let listTag = null; const items = []
-
-        function flushList() {
-          if (!listTag) return
-          out += `<${listTag}>${items.join('')}</${listTag}>`
-          listTag = null; items.length = 0
-        }
-
-        for (let i = 0; i < lines.length; i++) {
-          const raw = lines[i]
-
-          // Tables: a run of pipe rows, optionally with a header divider.
-          if (isTableRow(raw)) {
-            flushList()
-            const block = []
-            while (i < lines.length && isTableRow(lines[i])) block.push(lines[i++])
-            i--
-            const hasHeader = block.length > 1 && isDivider(block[1])
-            const head = hasHeader ? block[0] : null
-            const body = block.filter((l, n) => !isDivider(l) && !(hasHeader && n === 0))
-            let html = '<table>'
-            if (head) html += `<thead><tr>${cellsOf(head).map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead>`
-            html += `<tbody>${body.map((r) => `<tr>${cellsOf(r).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
-            out += html
-            continue
-          }
-
-          if (raw.startsWith('#### ')) { flushList(); out += `<h4>${inline(raw.slice(5))}</h4>`; continue }
-          if (raw.startsWith('### '))  { flushList(); out += `<h3>${inline(raw.slice(4))}</h3>`; continue }
-          if (raw.startsWith('## '))   { flushList(); out += `<h2>${inline(raw.slice(3))}</h2>`; continue }
-          if (raw.startsWith('# '))    { flushList(); out += `<h1>${inline(raw.slice(2))}</h1>`; continue }
-
-          // Lists at any indent depth — indent drives the left margin so the
-          // futures wheel's causal nesting survives into print.
-          const liM = raw.match(/^(\s*)(?:[-*]|\d+\.)\s+(.+)$/)
-          if (liM) {
-            const depth  = Math.floor(liM[1].length / 2)
-            const ordered = /^\s*\d+\./.test(raw)
-            const tag    = ordered ? 'ol' : 'ul'
-            if (listTag !== tag) { flushList(); listTag = tag }
-            const style = depth > 0 ? ` style="margin-left:${depth * 1.4}em"` : ''
-            items.push(`<li${style}>${inline(liM[2])}</li>`)
-            continue
-          }
-
-          flushList()
-          out += raw.trim() === '' ? '<div style="height:10px"></div>' : `<p>${inline(raw)}</p>`
-        }
-        flushList()
-        return out
-      }
-
-      const bodyHtml = mdToHtml(md)
-
-      // Build the full HTML document. The auto-print listener fires once
-      // fonts/layout are ready so the user sees the print dialog immediately.
-      const parts = [
-        '<!DOCTYPE html>',
-        '<html lang="en">',
-        '<head>',
-        '<meta charset="utf-8">',
-        `<title>${title}</title>`,
-        '<style>',
-        '* { box-sizing: border-box; margin: 0; padding: 0 }',
-        'body { font-family: Georgia, serif; font-size: 13px; line-height: 1.75; color: #1a1a1a; max-width: 720px; margin: 40px auto; padding: 0 24px }',
-        'h1 { font-size: 24px; font-weight: 700; border-bottom: 2px solid #222; padding-bottom: 10px; margin-bottom: 22px }',
-        'h2 { font-size: 16px; font-weight: 700; border-bottom: 1px solid #ddd; padding-bottom: 4px; margin: 26px 0 10px }',
-        'h3 { font-size: 14px; font-weight: 600; color: #444; margin: 18px 0 6px }',
-        'h4 { font-size: 12.5px; font-weight: 600; color: #555; margin: 14px 0 4px }',
-        'p  { margin: 6px 0 }',
-        'ul, ol { margin: 4px 0 10px 22px }',
-        'li { margin: 3px 0 }',
-        'strong { font-weight: 600 }',
-        'code { font-family: "SF Mono", Consolas, monospace; font-size: 11.5px; background: #f4f4f4; padding: 1px 4px; border-radius: 3px }',
-        'table { border-collapse: collapse; width: 100%; margin: 10px 0 14px; font-size: 11.5px }',
-        'th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top }',
-        'th { background: #f2f2f2; font-weight: 600 }',
-        'tbody tr:nth-child(even) { background: #fafafa }',
-        '@media print { body { margin: 20px auto } h2 { page-break-after: avoid } table, tr { page-break-inside: avoid } }',
-        '</style>',
-        '</head>',
-        `<body>${bodyHtml}</body>`,
-        '</html>',
-      ]
-      const html = parts.join('\n')
-
-      // Use a Blob URL so no document.write() is needed
-      const blob    = new Blob([html], { type: 'text/html' })
-      const blobUrl = URL.createObjectURL(blob)
-      const win     = window.open(blobUrl, '_blank', 'width=860,height=960,scrollbars=yes')
-      if (!win) {
-        URL.revokeObjectURL(blobUrl)
-        showToast({ severity: 'info', title: 'Pop-up blocked', body: 'Allow pop-ups for this site, then try again.' })
-        return
-      }
-      // Revoke after the browser has had enough time to load the page
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
-      showToast({ severity: 'success', title: 'Print / Save as PDF', body: 'Use your browser\'s print dialog to save as PDF.' })
+      const blob = await exportSprintPdf(item.id)
+      const name = (item.conceptTitle || item.title || 'sprint')
+        .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${name}-sprint.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      // Long enough for the download to have started; revoking immediately
+      // cancels it in some browsers.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      showToast({ severity: 'success', title: 'Report saved', body: `${name}-sprint.pdf` })
     } catch (err) {
-      showToast({ severity: 'error', title: 'Export failed', body: err?.message ?? 'Could not generate the report.' })
+      showToast({
+        severity: 'error',
+        title: 'Export failed',
+        body: err?.message ?? 'The daemon could not render the report.',
+      })
     } finally {
       setExporting(false)
     }
