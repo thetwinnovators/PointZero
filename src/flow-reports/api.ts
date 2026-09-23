@@ -396,8 +396,26 @@ export const CATEGORY_LABEL: Record<string, string> = {
   competitive_gaps: 'Competitive gaps',
   compliance: 'Compliance',
   security_qa: 'Security QA',
+  marketing_opportunity: 'Marketing opportunity scan',
 }
 
+/**
+ * The sections, in the order the report presents them.
+ *
+ * ── This list is a copy, and it went stale ───────────────────────────────────
+ *
+ * The daemon has its own in `flow-reports/types.ts` and that one is canonical:
+ * it decides which analysers run. This one decides what the page draws.
+ *
+ * When the Marketing opportunity scan was added to the daemon, this was not
+ * touched, and the two consequences were different shapes of wrong. The report
+ * view falls back to the raw id, so a finished section appeared under the
+ * heading "marketing_opportunity". The progress checklist during a run iterates
+ * THIS list, so the section never appeared at all — it ran, it finished, and
+ * nothing on the page said either.
+ *
+ * A test asserts the two lists match, because nothing else will.
+ */
 export const REPORT_CATEGORIES = Object.keys(CATEGORY_LABEL)
 
 export const STATUS_LABEL: Record<string, string> = {
