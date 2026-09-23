@@ -93,17 +93,32 @@ function deriveType(f: Finding): FindingType {
 }
 
 /**
- * Rough cost to act.
+ * Rough cost to act, where the evidence supports a guess at all.
  *
  * From the shape of the evidence rather than from the subject: a finding that
  * names one file is usually one file's worth of work, and one that names
  * fifteen is a change across the codebase whatever it is about. A gap is
  * bumped up a band because building something absent costs more than correcting
  * something present.
+ *
+ * ── Nothing cited means nothing known ────────────────────────────────────────
+ *
+ * The first version read zero files as "medium", then bumped gaps a band, so
+ * every clean absence came out `high`. That is not a cautious estimate, it is
+ * an estimate made from no information and printed with the same confidence as
+ * one made from fifteen files — and it reversed the plain meaning of findings
+ * whose own recommendation began "this is the cheapest kind of work there is".
+ * An absence cites few files precisely because the thing is absent, so the
+ * count is not evidence about it either way.
+ *
+ * So: nothing cited, nothing said. The finding carries no effort, the report
+ * says the cost was not established, and the analyser that knows better can
+ * set `effort` itself — which several now do.
  */
-function deriveEffort(f: Finding, type: FindingType): Effort {
+function deriveEffort(f: Finding, type: FindingType): Effort | undefined {
   const files = new Set(f.evidence.map((e) => e.path).filter(Boolean)).size
-  const base: Effort = files === 0 ? 'medium' : files <= 2 ? 'low' : files <= 8 ? 'medium' : 'high'
+  if (files === 0) return undefined
+  const base: Effort = files <= 2 ? 'low' : files <= 8 ? 'medium' : 'high'
   if (type !== 'gap' && type !== 'opportunity') return base
   return base === 'low' ? 'medium' : 'high'
 }
@@ -122,11 +137,14 @@ const EFFORT_SCORE: Record<Effort, number> = { low: 2, medium: 5, high: 8 }
  * finding, and printing 0 would say somebody did and found none.
  */
 function deriveDimensions(f: Finding, type: FindingType): Finding['dimensions'] {
-  const effort = deriveEffort(f, type)
+  const effort = f.effort ?? deriveEffort(f, type)
   const d: NonNullable<Finding['dimensions']> = {
     impact: SEVERITY_IMPACT[f.severity] ?? 1,
-    effort: EFFORT_SCORE[effort],
   }
+
+  // Absent rather than zero, for the same reason as `securityImportance`
+  // below: nobody sized this, and 0 would say somebody did and found it free.
+  if (effort) d.effort = EFFORT_SCORE[effort]
 
   if (f.category === 'security_qa' || f.category === 'compliance') {
     d.securityImportance = SEVERITY_IMPACT[f.severity] ?? 1

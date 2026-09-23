@@ -27,7 +27,7 @@
 // would be guessing. It is dropped and the rest of the finding stands.
 
 import type {
-  Confidence, Evidence, Finding, ReportCategory, Severity,
+  Confidence, Effort, Evidence, Finding, ReportCategory, Severity,
 } from '../types.js'
 
 /** The shape seven of the eight analysers share. The extra fields each module
@@ -154,8 +154,18 @@ export function normalizeCommonFinding(
     claudeCodePrompts: promptsFrom(f.prompt, f.title, f.next, files),
     // An absence is precisely what a stale checkout invalidates.
     requiresManualValidation: f.isAbsence,
+    // Read off the extras, like `side` and `role`. Only the analyser that did
+    // the measuring can say what a finding costs to act on: from here, "built
+    // but unreachable" and "not built at all" cite the same kind of file list
+    // and look identical. An analyser that says nothing gets nothing — the
+    // classifier will decide, or decline to.
+    ...(effortOf(f.effort) ? { effort: effortOf(f.effort) } : {}),
   }
 }
+
+const EFFORTS = new Set(['low', 'medium', 'high'])
+const effortOf = (v: unknown): Effort | undefined =>
+  typeof v === 'string' && EFFORTS.has(v) ? v as Effort : undefined
 
 export function normalizeSecurityFinding(f: PoschiSecurityFinding): Finding {
   const paths = f.components.filter(isRelative)

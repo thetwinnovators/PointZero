@@ -46,6 +46,9 @@ export interface MarketFinding {
   next: string
   isAbsence: boolean
   prompt?: string | null
+  /** Roughly what acting on this costs, where this module can say and nothing
+   *  downstream could work it out. Absent means unsized, never small. */
+  effort?: 'low' | 'medium' | 'high'
 }
 
 export interface Primitive {
@@ -258,6 +261,12 @@ export function analyseMarketplace(
         + 'anything is built.',
       next: 'Confirm whether a screen already uses it. If not, this is the cheapest kind of work '
         + 'there is: the capability exists and needs a way in.',
+      // Said on the finding as well as in the comment above, because the report
+      // reads the field and not the comment. Nothing downstream can work this
+      // out: the files cited here are the capability that already exists, so a
+      // reader counting them measures what is built rather than what is left to
+      // do, and concludes the opposite of the truth.
+      effort: 'low',
       isAbsence: false,
       prompt: null,
     })
@@ -280,6 +289,10 @@ export function analyseMarketplace(
       next: 'Decide whether it belongs in the product. Some marketplaces work without it — one '
         + 'where every booking is arranged between two people who already know each other needs no '
         + 'discovery — and that is a business model rather than a gap.',
+      // The other half of the comparison this module opens with: unreachable is
+      // cheap, absent is not. Said on the finding because it cites no files —
+      // there are none to cite — so nothing downstream could work it out.
+      effort: 'high',
       isAbsence: true,
       prompt: null,
     })

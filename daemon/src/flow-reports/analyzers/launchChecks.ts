@@ -31,6 +31,7 @@
 // nobody.
 
 import type { PoschiCommonFinding } from './normalize.js'
+import type { Effort } from '../types.js'
 
 export interface SourceFile { path: string; text: string }
 
@@ -110,6 +111,42 @@ interface Missing {
   files?: string[]
 }
 
+/**
+ * What a check costs to act on, where the check can honestly say.
+ *
+ * ── Why a table, and why it is short ─────────────────────────────────────────
+ *
+ * Every absence here cites no file, because the thing is absent — so nothing
+ * downstream can tell "add four meta tags" from "build an availability system".
+ * Left to a guess they came out identical, and the plan printed "a change to
+ * how something is built" over work its own recommendation called minutes.
+ *
+ * Each entry below is a size the check's own `next` already asserts: SEO-002
+ * says "is the whole job", SEO-004 says one image generates every size, TEL-002
+ * says one button is enough to start. Nothing here is a new judgement — it is
+ * the sentence already printed, in a field the report can read.
+ *
+ * An id missing from this table is unsized on purpose, and QUA-002 is the case
+ * worth keeping in mind: its recommendation is "turn it on and read the errors
+ * before fixing any of them — the count tells you whether this is an afternoon
+ * or a project". A check that says it cannot size the work must not be given a
+ * size here, and the plan says "effort not established" rather than inventing
+ * one.
+ */
+const EFFORT: Record<string, Effort> = {
+  'LX-QUA-001': 'low',  // "the cheapest documentation in a codebase"
+  'LX-TEL-001': 'medium', // three or four events, instrumented end to end
+  'LX-TEL-002': 'low',  // "One button that opens a form ... is enough to start"
+  'LX-SEO-001': 'low',  // a robots.txt and a sitemap
+  'LX-SEO-002': 'low',  // "One Organization ... block on the landing page is the whole job"
+  'LX-SEO-003': 'low',  // a manifest file
+  'LX-SEO-004': 'low',  // "One square image at 512px generates every size that is needed"
+  'LX-SEO-005': 'low',  // "Set it from the current path"
+  'LX-JRN-001': 'medium', // one identity provider, integrated
+  'LX-JRN-002': 'low',  // "Say what goes here and give the button"
+  'LX-JRN-003': 'low',  // "Reserve the space the content will take"
+}
+
 function toFinding(m: Missing): PoschiCommonFinding {
   return {
     id: m.id,
@@ -128,6 +165,8 @@ function toFinding(m: Missing): PoschiCommonFinding {
     next: m.next,
     isAbsence: true,
     prompt: m.prompt ?? null,
+    // Omitted, not defaulted, for a check the table does not size.
+    ...(EFFORT[m.id] ? { effort: EFFORT[m.id] } : {}),
   }
 }
 

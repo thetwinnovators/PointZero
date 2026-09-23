@@ -117,6 +117,32 @@ describe('effort, from the shape of the evidence', () => {
     expect(defect).toBe('low')
     expect(gap).toBe('medium')
   })
+
+  // ── The one that was wrong ──
+  //
+  // An absence cites no file because the thing is absent, so the count is not
+  // evidence of size. Read as "medium" and then bumped a band for being a gap,
+  // every clean absence came out `high` — an estimate from no information,
+  // printed as confidently as one from fifteen files, over findings whose own
+  // recommendation began "this is the cheapest kind of work there is".
+  it('says nothing about the size of a finding that cites no file', () => {
+    expect(classifyFinding(withFiles(0)).effort).toBeUndefined()
+    expect(classifyFinding(withFiles(0, { requiresManualValidation: true })).effort)
+      .toBeUndefined()
+  })
+
+  it('leaves the effort dimension out rather than scoring it zero', () => {
+    expect(classifyFinding(withFiles(0)).dimensions).not.toHaveProperty('effort')
+  })
+
+  // The analyser did the measuring and is the only thing that can know. A
+  // capability that is built but unreachable cites the files that implement
+  // it, so counting them measures what exists rather than what is left to do.
+  it('defers to an analyser that sized the work itself', () => {
+    expect(classifyFinding(withFiles(15, { effort: 'low' })).effort).toBe('low')
+    expect(classifyFinding(withFiles(0, { effort: 'high' })).dimensions?.effort)
+      .toBe(8)
+  })
 })
 
 describe('dimensions say unknown rather than zero', () => {

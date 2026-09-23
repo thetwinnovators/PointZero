@@ -72,6 +72,23 @@ describe('the marketplace loop', () => {
     expect(find(r.findings, 'missing-supply-availability')?.severity).toBe('high')
     expect(find(r.findings, 'missing-repeat-rebooking')?.severity).toBe('medium')
   })
+
+  // ── The comparison this module opens with, in a field ──
+  //
+  // "A thing that exists and is unreachable is cheaper to fix than a thing that
+  // does not exist" was true in a comment and invisible everywhere else. Only
+  // this module can say it: an unsurfaced primitive cites the files that
+  // implement it, so anything counting them downstream measures what is built
+  // rather than what is left to do, and concludes the opposite.
+  it('says a built-but-unreachable capability is the cheap case', () => {
+    const r = analyseMarketplace(API, { routes: ROUTES })
+    expect(find(r.findings, 'unsurfaced-demand-discovery')?.effort).toBe('low')
+  })
+
+  it('says a capability nothing implements is the expensive one', () => {
+    const r = analyseMarketplace(API, { routes: ROUTES })
+    expect(find(r.findings, 'missing-supply-availability')?.effort).toBe('high')
+  })
 })
 
 describe('the measurement hazard', () => {

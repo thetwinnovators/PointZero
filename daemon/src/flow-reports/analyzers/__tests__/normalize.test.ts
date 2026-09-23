@@ -106,6 +106,25 @@ describe('prompts', () => {
   })
 })
 
+describe('effort, where the analyser said one', () => {
+  // The only thing that can size an absence is the analyser that looked for
+  // it. From here, "built but unreachable" and "never built" cite the same
+  // kind of empty file list and are indistinguishable.
+  it('carries a size the analyser stated', () => {
+    expect(normalizeCommonFinding(common({ effort: 'low' }), 'seo').effort).toBe('low')
+  })
+
+  it('invents none where the analyser was silent', () => {
+    expect(normalizeCommonFinding(common(), 'seo').effort).toBeUndefined()
+  })
+
+  // The extras channel is untyped, so a typo must not become a size.
+  it('ignores a value that is not a size', () => {
+    expect(normalizeCommonFinding(common({ effort: 'trivial' }), 'seo').effort).toBeUndefined()
+    expect(normalizeCommonFinding(common({ effort: 3 }), 'seo').effort).toBeUndefined()
+  })
+})
+
 describe('what a stale checkout invalidates', () => {
   it('marks an absence as needing manual validation', () => {
     expect(normalizeCommonFinding(common({ isAbsence: true }), 'seo').requiresManualValidation)
