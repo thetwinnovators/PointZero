@@ -315,7 +315,16 @@ export function qualityChecks(files: SourceFile[]): PoschiCommonFinding[] {
   const code = codeOf(files)
   const ts = code.filter((f) => /\.tsx?$/i.test(f.path))
 
-  const envExample = hasPath(files, /(^|\/)\.env\.(example|sample|template)$/i)
+  // ── Anything between `.env` and `.example` still documents the variables ──
+  //
+  // This matched the three exact names and nothing else, so POSCHI's
+  // `.env.prod.local.example` did not count and the report said no example file
+  // existed. Projects name these per environment all the time. A typed manifest
+  // counts too: `vite-env.d.ts` declaring every VITE_ variable tells the next
+  // person what to set as well as a sample file does, and in a TypeScript
+  // project it is the more reliable of the two because the compiler checks it.
+  const envExample = hasPath(files, /(^|\/)\.env\b[^/]*\.(example|sample|template)$/i)
+    || hasPath(files, /(^|\/)(vite-env|env)\.d\.ts$/i)
   const readsEnv = someFile(code, /process\.env\.|import\.meta\.env\./)
 
   // A wildcard type on a boundary is where type safety actually stops.

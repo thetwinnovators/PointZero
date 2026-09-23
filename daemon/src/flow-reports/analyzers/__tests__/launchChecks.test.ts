@@ -154,3 +154,41 @@ describe('what a check says about itself', () => {
     expect(ids(all)).toEqual([])
   })
 })
+
+describe('what counts as documenting the environment', () => {
+  const readsEnv = f('src/lib/db.ts', 'export const url = import.meta.env.VITE_SUPABASE_URL')
+
+  it('fires when nothing documents the variables', () => {
+    expect(ids(qualityChecks([readsEnv]))).toContain('LX-QUA-001')
+  })
+
+  it('accepts the three conventional names', () => {
+    for (const name of ['.env.example', '.env.sample', '.env.template']) {
+      expect(ids(qualityChecks([readsEnv, f(name, 'VITE_SUPABASE_URL=')])), name)
+        .not.toContain('LX-QUA-001')
+    }
+  })
+
+  // ── The one that was wrong on a real repository ──
+  //
+  // POSCHI keeps `.env.prod.local.example`, so the exact-name match found
+  // nothing and the report said no example file existed. Projects name these
+  // per environment all the time.
+  it('accepts an example named for an environment', () => {
+    expect(ids(qualityChecks([readsEnv, f('.env.prod.local.example', 'VITE_SUPABASE_URL=')])))
+      .not.toContain('LX-QUA-001')
+  })
+
+  // A typed manifest tells the next person what to set as well as a sample file
+  // does, and in a TypeScript project the compiler checks it.
+  it('accepts a typed environment declaration', () => {
+    const decl = f('src/vite-env.d.ts', 'interface ImportMetaEnv {\n  readonly VITE_SUPABASE_URL: string\n}')
+    expect(ids(qualityChecks([readsEnv, decl]))).not.toContain('LX-QUA-001')
+  })
+
+  // Not every file with "env" in the name is a manifest of what to set.
+  it('is not satisfied by an ordinary file mentioning the environment', () => {
+    expect(ids(qualityChecks([readsEnv, f('src/environment.ts', 'export const mode = "dev"')])))
+      .toContain('LX-QUA-001')
+  })
+})
