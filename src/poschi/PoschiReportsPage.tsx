@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   FileText, Bug, Layers, Wrench, CreditCard, RefreshCw, Download, FileDown, AlertTriangle, Share2,
-  Network, Route as RouteIcon, Compass, Scale, ShieldAlert,
-  Copy, Check,
+  Network, Route as RouteIcon, Compass, Scale, ShieldAlert, Megaphone,
+  Copy, Check, ChevronDown, ChevronRight,
 } from 'lucide-react'
+import {
+  SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_LABEL, SEVERITY_ORDER,
+} from '../flow-reports/api.js'
 import ErrorChecklistPage from './ErrorChecklistPage.js'
 
 /**
@@ -28,7 +31,7 @@ import ErrorChecklistPage from './ErrorChecklistPage.js'
  */
 
 type TabId = 'errors' | 'product' | 'quality' | 'money' | 'seo' | 'market' | 'journeys'
-  | 'venture' | 'compliance' | 'security'
+  | 'venture' | 'compliance' | 'security' | 'marketing'
 
 /** Tab id -> the report kind the daemon renders. They differ where a tab is
  *  named for what a reader calls it and the report for what it analyses. */
@@ -48,6 +51,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Bug }> = [
   { id: 'venture', label: 'Competitive gaps', icon: Compass },
   { id: 'compliance', label: 'Compliance', icon: Scale },
   { id: 'security', label: 'Security QA', icon: ShieldAlert },
+  { id: 'marketing', label: 'Marketing opportunity scan', icon: Megaphone },
 ]
 
 interface Finding {
@@ -167,6 +171,45 @@ interface Analyses {
     findings: Finding[]
     journeys: Array<{ role: string; steps: Array<{ stage: string; name: string; routes: string[]; missing: boolean }> }>
   }
+  marketing?: MarketingView
+}
+
+/** The Marketing opportunity scan, as the daemon returns it. Optional on the
+ *  type because a stored analysis written before this section existed has no
+ *  marketing key, and an older file must not blank the page. */
+interface MarketingView {
+  capabilities: Array<{
+    id: string
+    label: string
+    status: 'present' | 'partial' | 'missing' | 'unverified'
+    found: Array<{ label: string; files: string[]; count: number }>
+    absent: string[]
+    unverifiedBecause?: string
+  }>
+  opportunities: Array<{
+    id: string
+    title: string
+    priority: 'P0' | 'P1' | 'P2' | 'P3'
+    classification: string
+    observed: string
+    evidence: string[]
+    serves: string
+    hypothesis: string
+    cheapestNextAction: string
+    successMetric: string
+    guardrailMetric: string
+    prompt?: string
+    resolution?: { mustLearn: string; ownerRole: string; questions: string[]; safeNextStep: string }
+  }>
+  measurementGaps: string[]
+  notRecommended: Array<{ idea: string; because: string }>
+  limitations: string[]
+}
+
+/** Priority reads as a severity in the row header, so one ramp covers the page
+ *  rather than a reader holding two rankings in their head. */
+const PRIORITY_SEVERITY: Record<string, string> = {
+  P0: 'high', P1: 'medium', P2: 'low', P3: 'info',
 }
 
 async function daemonInfo(): Promise<{ port: number; token: string } | null> {
@@ -477,6 +520,129 @@ function FindingCard({ f }: { f: Finding }) {
   )
 }
 
+/**
+ * The Marketing opportunity scan.
+ *
+ * The capability map comes first and the opportunities second, because an
+ * opportunity only means something against the capability it was read from.
+ * A row marked "not checkable" is kept visually distinct from "absent": the
+ * first says nobody looked, and every recommendation built on a missing
+ * capability would be wrong in the same direction if it were really unknown.
+ */
+function MarketingSection({ m }: { m: MarketingView }) {
+  const TONE: Record<string, string> = {
+    present: 'border-teal-400/30 text-teal-200/80',
+    partial: 'border-amber-400/40 text-amber-300',
+    missing: 'border-rose-400/30 text-rose-300/80',
+    unverified: 'border-white/20 text-white/40',
+  }
+  const WORD: Record<string, string> = {
+    present: 'present', partial: 'partly present', missing: 'absent', unverified: 'not checkable',
+  }
+  const present = m.capabilities.filter((c) => c.status === 'present').length
+
+  return (
+    <div className="space-y-2.5">
+      <div className="glass-panel mb-1 rounded-lg p-4">
+        <div className="mb-2 text-[11px] uppercase tracking-wide text-white/35">
+          Capability map — {present} of {m.capabilities.length} present
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {m.capabilities.map((c) => (
+            <span
+              key={c.id}
+              title={c.found.length > 0
+                ? c.found.map((f) => `${f.label} (${f.count})`).join(' · ')
+                : c.unverifiedBecause ?? `Not found: ${c.absent.join('; ')}`}
+              className={`rounded border px-2 py-1 text-[11px] ${TONE[c.status]}`}
+            >
+              {c.label}
+              <span className="ml-1 text-white/30">{WORD[c.status]}</span>
+            </span>
+          ))}
+        </div>
+        <p className="mt-2.5 text-[11px] leading-relaxed text-white/35">
+          Each capability was read from code shapes — a call, an identifier, an import, a URL — and
+          never from an English word in a comment, so a plan written down somewhere is not counted
+          as a shipped feature. Nothing here says any of it works: that is behaviour, and behaviour
+          is not in a repository.
+        </p>
+      </div>
+
+      {m.opportunities.map((o) => (
+        <div key={o.id} className="glass-panel rounded-lg p-4">
+          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+            <Chip value={PRIORITY_SEVERITY[o.priority]} scale="severity" />
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-white/35">
+              {o.priority} · {o.classification.replace(/_/g, ' ')}
+            </span>
+            <span className="font-mono text-[10.5px] text-white/25">{o.id}</span>
+          </div>
+          <div className="text-[13px] font-medium text-white/90">{o.title}</div>
+          <p className="mt-1 text-[12px] leading-relaxed text-white/55">{o.observed}</p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">
+            <span className="text-white/60">Hypothesis.</span> {o.hypothesis}
+          </p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-white/45">
+            <span className="text-white/60">Cheapest next action.</span> {o.cheapestNextAction}
+          </p>
+          {o.evidence.length > 0 && (
+            <p className="mt-1.5 font-mono text-[10.5px] leading-relaxed text-white/30">
+              {o.evidence.join(' · ')}
+            </p>
+          )}
+          {o.resolution && (
+            <div className="mt-2.5 rounded border border-white/10 p-2.5">
+              <div className="text-[10px] uppercase tracking-wide text-white/35">
+                What has to be learned first
+              </div>
+              <p className="mt-1 text-[12px] leading-relaxed text-white/55">
+                {o.resolution.mustLearn}
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {o.resolution.questions.map((q, i) => (
+                  <li key={i} className="text-[11.5px] leading-relaxed text-white/40">· {q}</li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-white/40">
+                <span className="text-white/55">Owner.</span> {o.resolution.ownerRole}{' '}
+                <span className="text-white/55">Safe next step.</span> {o.resolution.safeNextStep}
+              </p>
+            </div>
+          )}
+          {o.prompt && <CopyPrompt text={o.prompt} />}
+        </div>
+      ))}
+
+      {m.notRecommended.length > 0 && (
+        <div className="glass-panel rounded-lg p-4">
+          <div className="text-[11px] uppercase tracking-wide text-white/35">
+            Deliberately not recommended
+          </div>
+          <ul className="mt-2 space-y-1.5">
+            {m.notRecommended.map((n, i) => (
+              <li key={i} className="text-[12px] leading-relaxed text-white/45">
+                <span className="text-white/75">{n.idea}.</span> {n.because}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="glass-panel rounded-lg border-white/10 p-4">
+        <div className="text-[11px] uppercase tracking-wide text-white/35">
+          What this cannot establish
+        </div>
+        <ul className="mt-2 space-y-1.5">
+          {[...m.limitations, ...m.measurementGaps].map((l, i) => (
+            <li key={i} className="text-[12px] leading-relaxed text-white/45">{l}</li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 function Empty({ what }: { what: string }) {
   return (
     <div className="glass-panel rounded-lg p-5">
@@ -619,135 +785,52 @@ export default function PoschiReportsPage() {
   const security = analysed ? (data as Analyses).security : null
   const Icon = TABS.find((t) => t.id === tab)!.icon
 
-  return (
-    <div className="p-6">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
-            <FileText size={20} className="text-[color:var(--color-creator)]" />
-            POSCHI Reports
-          </h1>
-          <p className="mt-1 text-[13px] text-white/45">
-            Eight readings of one product. Six are derived from the codebase, the error log is live,
-            and the venture loop reads signals rather than files.
-          </p>
-        </div>
+  /**
+   * Findings per severity for one reading, for its row in the accordion.
+   *
+   * A row with no counts is not necessarily empty — the error log is live and
+   * counts its own items, and a reading nobody has run has nothing to count.
+   * Those say so in `sectionStatus` instead of showing a misleading zero.
+   */
+  const severityCounts = (id: TabId): Record<string, number> => {
+    const a = analysed ? (data as Analyses) : null
+    const list: Array<{ severity?: string }> =
+      id === 'product' ? a?.opportunities ?? []
+      : id === 'quality' ? a?.quality.findings ?? []
+      : id === 'money' ? a?.monetization.findings ?? []
+      : id === 'seo' ? a?.seo.findings ?? []
+      : id === 'market' ? a?.marketplace.findings ?? []
+      : id === 'journeys' ? a?.journeys.findings ?? []
+      : id === 'compliance' ? a?.compliance.findings ?? []
+      : id === 'security' ? a?.security.findings ?? []
+      : id === 'venture' ? (venture?.gaps ?? []).map(() => ({ severity: 'medium' }))
+      : id === 'marketing'
+        ? (a?.marketing?.opportunities ?? []).map((o) => ({ severity: PRIORITY_SEVERITY[o.priority] }))
+      : []
 
-        {tab !== 'errors' && (
-          <div className="flex flex-col items-end gap-1.5">
-            <div className="flex gap-2">
-              <button
-                onClick={tab === 'venture' ? runVenture : run}
-                disabled={tab === 'venture' ? runningVenture : running}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
-                  text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
-                  disabled:opacity-50"
-              >
-                <RefreshCw
-                  size={13}
-                  className={(tab === 'venture' ? runningVenture : running) ? 'animate-spin' : ''}
-                />
-                {tab === 'venture'
-                  ? runningVenture ? 'Reading the signals…' : venture ? 'Re-run the loop' : 'Run the loop'
-                  : running ? 'Reading the checkout…' : analysed ? 'Re-run' : 'Run the analysis'}
-              </button>
-              {/* Two formats, two buttons. A single button with a dropdown
-                  hides that Markdown is the one that still works when the PDF
-                  renderer will not start — and that is exactly when somebody
-                  needs to find it. */}
-              {(tab === 'venture' ? !!venture : analysed) && ([
-                { format: 'pdf' as const, label: 'PDF', busy: 'Rendering…', icon: Download },
-                { format: 'markdown' as const, label: 'Markdown', busy: 'Writing…', icon: FileDown },
-              ]).map(({ format, label, busy, icon: ButtonIcon }) => {
-                const kind = PDF_KIND[tab] ?? tab
-                const mine = downloading === `${kind}:${format}`
-                return (
-                  <button
-                    key={format}
-                    onClick={() => download(kind, format)}
-                    disabled={downloading !== null}
-                    title={format === 'markdown'
-                      ? 'The same report as text — searchable, quotable, and the prompts can be '
-                        + 'copied out of it'
-                      : 'The same report as a document to send'}
-                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
-                      text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
-                      disabled:opacity-50"
-                  >
-                    <ButtonIcon size={13} className={mine ? 'animate-pulse' : ''} />
-                    {mine ? busy : label}
-                  </button>
-                )
-              })}
-            </div>
-            {/* The provenance line, on every tab that has one. Four readings of
-                one moment are only comparable if that moment is stated. The
-                venture loop states a different moment, because it is one. */}
-            {tab === 'venture' ? venture && (
-              <span className="text-[11px] text-white/35">
-                {venture.gaps.length} gaps · {venture.considered} considered ·{' '}
-                {venture.ranAt.slice(0, 10)}
-              </span>
-            ) : analysed && (
-              <span className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1
-                text-[11px] text-white/35">
-                {editingRoot ? (
-                  <input
-                    autoFocus
-                    value={root}
-                    onChange={(e) => setRoot(e.target.value)}
-                    onBlur={() => setEditingRoot(false)}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setEditingRoot(false) }}
-                    spellCheck={false}
-                    className="w-[22rem] max-w-full rounded border border-white/20 bg-white/[0.04]
-                      px-2 py-1 font-mono text-[11px] text-white/75 outline-none
-                      focus:border-white/40"
-                  />
-                ) : (
-                  <button
-                    onClick={() => setEditingRoot(true)}
-                    title="The folder these readings come from. Click to point it somewhere else."
-                    className="font-mono text-white/45 underline decoration-white/15
-                      underline-offset-2 transition-colors hover:text-white/75"
-                  >
-                    {root || (data as Analyses).root}
-                  </button>
-                )}
-                <span>
-                  · {(data as Analyses).filesScanned} of {(data as Analyses).filesTotal} files ·{' '}
-                  {(data as Analyses).analysedAt.slice(0, 10)}
-                  {(data as Analyses).changes && <> · {changeLine((data as Analyses).changes!)}</>}
-                </span>
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+    const out: Record<string, number> = {}
+    for (const f of list) {
+      const sev = f.severity ?? 'info'
+      out[sev] = (out[sev] ?? 0) + 1
+    }
+    return out
+  }
 
-      {/* ── Tabs, down the left ───────────────────────────────────────────────
-          Nine readings wrapped onto two rows as a strip and the second row read
-          as a different kind of thing. Down the side they are one list, each
-          label on one line, and the list has room to grow. */}
-      <div className="flex items-start gap-5">
-        <nav className="sticky top-4 w-52 shrink-0 space-y-0.5">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex w-full items-center gap-2.5 rounded-lg border-l-2 px-3 py-2
-                text-left text-[12px] font-medium transition-colors ${tab === t.id
-                  ? 'border-[color:var(--color-creator)] bg-white/[0.04] text-white'
-                  : 'border-transparent text-white/40 hover:bg-white/[0.02] hover:text-white/70'}`}
-            >
-              <t.icon size={13} className="shrink-0" />
-              <span className="min-w-0 truncate">{t.label}</span>
-            </button>
-          ))}
-        </nav>
+  /** The line under a row's title. Says which of "not run", "nothing found"
+   *  and "live" applies, because a silent row reads as a clean one. */
+  const sectionStatus = (id: TabId): string => {
+    if (id === 'errors') return 'Live feed'
+    if (id === 'venture') return venture ? 'Completed' : 'Not run'
+    if (!analysed) return 'Not run'
+    if (id === 'marketing' && !(data as Analyses).marketing) return 'Not in this analysis — re-run'
+    return 'Completed'
+  }
 
-        {/* min-w-0 so a wide table inside a tab cannot push the nav off-screen. */}
-        <div className="min-w-0 flex-1">
-
+  // The content for whichever reading is open. Declared here rather than inline
+  // so the accordion can render it beneath the row that asked for it; nothing
+  // inside it changed when the layout did.
+  const body = (
+    <>
       {error && (
         <div className="mb-4 rounded-lg border border-amber-400/25 bg-amber-400/5 px-3 py-2.5">
           <p className="text-[12px] text-amber-200/85">The analysis could not run.</p>
@@ -990,6 +1073,22 @@ export default function PoschiReportsPage() {
         </div>
       )}
 
+      {tab === 'marketing' && analysed && !(data as Analyses).marketing && (
+        <div className="glass-panel rounded-lg p-6 text-center">
+          <p className="text-[13px] text-white/60">
+            This analysis predates the Marketing opportunity scan.
+          </p>
+          <p className="mx-auto mt-1 max-w-2xl text-[12px] leading-relaxed text-white/40">
+            Re-run the analysis and it will appear. Nothing is wrong with the stored result — it
+            simply has no marketing key, and showing an empty section would read as "nothing found".
+          </p>
+        </div>
+      )}
+
+      {tab === 'marketing' && analysed && (data as Analyses).marketing && (
+        <MarketingSection m={(data as Analyses).marketing!} />
+      )}
+
       {tab === 'money' && analysed && (
         <div className="space-y-2.5">
           {(data as Analyses).monetization.surfaceWithoutCollection && (
@@ -1004,7 +1103,188 @@ export default function PoschiReportsPage() {
         </div>
       )}
 
+    </>
+  )
+
+  return (
+    <div className="p-6">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
+            <FileText size={20} className="text-[color:var(--color-creator)]" />
+            POSCHI Reports
+          </h1>
+          <p className="mt-1 text-[13px] text-white/45">
+            Eight readings of one product. Six are derived from the codebase, the error log is live,
+            and the venture loop reads signals rather than files.
+          </p>
         </div>
+
+        {tab !== 'errors' && (
+          <div className="flex flex-col items-end gap-1.5">
+            <div className="flex gap-2">
+              <button
+                onClick={tab === 'venture' ? runVenture : run}
+                disabled={tab === 'venture' ? runningVenture : running}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                  text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+                  disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={13}
+                  className={(tab === 'venture' ? runningVenture : running) ? 'animate-spin' : ''}
+                />
+                {tab === 'venture'
+                  ? runningVenture ? 'Reading the signals…' : venture ? 'Re-run the loop' : 'Run the loop'
+                  : running ? 'Reading the checkout…' : analysed ? 'Re-run' : 'Run the analysis'}
+              </button>
+              {/* Two formats, two buttons. A single button with a dropdown
+                  hides that Markdown is the one that still works when the PDF
+                  renderer will not start — and that is exactly when somebody
+                  needs to find it. */}
+              {(tab === 'venture' ? !!venture : analysed) && ([
+                { format: 'pdf' as const, label: 'PDF', busy: 'Rendering…', icon: Download },
+                { format: 'markdown' as const, label: 'Markdown', busy: 'Writing…', icon: FileDown },
+              ]).map(({ format, label, busy, icon: ButtonIcon }) => {
+                const kind = PDF_KIND[tab] ?? tab
+                const mine = downloading === `${kind}:${format}`
+                return (
+                  <button
+                    key={format}
+                    onClick={() => download(kind, format)}
+                    disabled={downloading !== null}
+                    title={format === 'markdown'
+                      ? 'The same report as text — searchable, quotable, and the prompts can be '
+                        + 'copied out of it'
+                      : 'The same report as a document to send'}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                      text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white
+                      disabled:opacity-50"
+                  >
+                    <ButtonIcon size={13} className={mine ? 'animate-pulse' : ''} />
+                    {mine ? busy : label}
+                  </button>
+                )
+              })}
+            </div>
+            {/* The provenance line, on every tab that has one. Four readings of
+                one moment are only comparable if that moment is stated. The
+                venture loop states a different moment, because it is one. */}
+            {tab === 'venture' ? venture && (
+              <span className="text-[11px] text-white/35">
+                {venture.gaps.length} gaps · {venture.considered} considered ·{' '}
+                {venture.ranAt.slice(0, 10)}
+              </span>
+            ) : analysed && (
+              <span className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1
+                text-[11px] text-white/35">
+                {editingRoot ? (
+                  <input
+                    autoFocus
+                    value={root}
+                    onChange={(e) => setRoot(e.target.value)}
+                    onBlur={() => setEditingRoot(false)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') setEditingRoot(false) }}
+                    spellCheck={false}
+                    className="w-[22rem] max-w-full rounded border border-white/20 bg-white/[0.04]
+                      px-2 py-1 font-mono text-[11px] text-white/75 outline-none
+                      focus:border-white/40"
+                  />
+                ) : (
+                  <button
+                    onClick={() => setEditingRoot(true)}
+                    title="The folder these readings come from. Click to point it somewhere else."
+                    className="font-mono text-white/45 underline decoration-white/15
+                      underline-offset-2 transition-colors hover:text-white/75"
+                  >
+                    {root || (data as Analyses).root}
+                  </button>
+                )}
+                <span>
+                  · {(data as Analyses).filesScanned} of {(data as Analyses).filesTotal} files ·{' '}
+                  {(data as Analyses).analysedAt.slice(0, 10)}
+                  {(data as Analyses).changes && <> · {changeLine((data as Analyses).changes!)}</>}
+                </span>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── Tabs, down the left ───────────────────────────────────────────────
+          Nine readings wrapped onto two rows as a strip and the second row read
+          as a different kind of thing. Down the side they are one list, each
+          label on one line, and the list has room to grow. */}
+      {/* ── One row per reading, expanded in place ────────────────────────────
+          The same shape Flow Reports uses. A left rail showed one reading at a
+          time and gave no indication of what the other nine held, so a section
+          with four high findings looked exactly like an empty one until it was
+          clicked. Here every row carries its own counts. */}
+      <div className="space-y-2">
+        {TABS.map((t) => {
+          const counts = severityCounts(t.id)
+          const total = Object.values(counts).reduce((n, v) => n + v, 0)
+          const openHere = tab === t.id
+          return (
+            <div
+              key={t.id}
+              className="overflow-hidden rounded-xl border border-white/10
+                bg-[color:var(--color-bg-glass)]"
+            >
+              <button
+                onClick={() => setTab(t.id)}
+                aria-expanded={openHere}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left
+                  transition-colors hover:bg-white/[0.04]"
+              >
+                <span
+                  className="h-7 w-[3px] shrink-0 rounded-full"
+                  style={{ background: SECTION_ACCENT }}
+                />
+                {openHere
+                  ? <ChevronDown size={14} className="shrink-0 text-white/35" />
+                  : <ChevronRight size={14} className="shrink-0 text-white/35" />}
+                <t.icon size={13} className="shrink-0 text-white/45" />
+
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-medium">{t.label}</span>
+                  <span className="block truncate text-[11.5px] text-white/35">
+                    {sectionStatus(t.id)}
+                    {total > 0 && ` · ${total} finding${total === 1 ? '' : 's'}`}
+                  </span>
+                </span>
+
+                {/* Counts per severity, so a row says what kind of trouble it
+                    is rather than only how much. */}
+                <span className="hidden shrink-0 gap-2 sm:flex">
+                  {SEVERITY_ORDER.map((sev) => {
+                    const n = counts[sev] ?? 0
+                    if (n === 0) return null
+                    const chip = SEVERITY_CHIP[sev]
+                    return (
+                      <span
+                        key={sev}
+                        className="rounded px-2 py-0.5 text-[11px] font-medium"
+                        style={{
+                          background: chip.bg,
+                          color: chip.fg,
+                          ...(chip.ring ? { boxShadow: `inset 0 0 0 1px ${chip.ring}` } : {}),
+                        }}
+                      >
+                        {n} {SEVERITY_LABEL[sev].toLowerCase()}
+                      </span>
+                    )
+                  })}
+                </span>
+              </button>
+
+              {/* min-w-0 so a wide table inside a reading cannot widen the row. */}
+              {openHere && (
+                <div className="min-w-0 border-t border-white/[0.08] p-4">{body}</div>
+              )}
+            </div>
+          )
+        })}
       </div>
     </div>
   )
