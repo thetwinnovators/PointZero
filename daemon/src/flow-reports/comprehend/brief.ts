@@ -106,6 +106,31 @@ Reply with JSON only:
  */
 const INTERNALS = new Set(['data_architecture', 'engineering_quality'])
 
+/** Build scripts, tooling and configuration — code that ships to nobody. */
+const TOOLING = /(^|\/)(scripts?|tools?|bin|build|config|\.github|\.husky)\//i
+const TOOLING_FILE = /\.(config|rc)\.[jt]sx?$|\.(sh|ps1|bat|cmd|mjs|ya?ml|toml|ini)$/i
+
+/**
+ * Whether every file this finding cites is something only the team ever opens.
+ *
+ * The category alone was too coarse. `error_log` holds both "a component throws
+ * and the person sees a blank page", which somebody plainly experiences, and
+ * "catch blocks discard the error they caught", whose three cited files were
+ * all build scripts. Told the second was user-facing, the model wrote a
+ * customer an email beginning "We've noticed that an unexpected issue occurred
+ * in your account" and going on to say "we're updating our codebase to handle
+ * errors more effectively" — a release note about a change to a deploy script,
+ * addressed to somebody booking an appointment.
+ *
+ * A finding citing nothing is not excluded: no paths is no evidence either way,
+ * and the wrong call there costs two calls rather than a page of invention.
+ */
+function toolingOnly(f: Finding): boolean {
+  const paths = f.evidence.map((e) => e.path).filter(Boolean) as string[]
+  if (paths.length === 0) return false
+  return paths.every((p) => TOOLING.test(p) || TOOLING_FILE.test(p))
+}
+
 // ── One question per call, again ─────────────────────────────────────────────
 //
 // Asked for the journey and the words together, the model returned the journey
@@ -291,6 +316,10 @@ const ANNOUNCEMENT = new RegExp(
   + '|you can now\\b'
   + '|as part of our (?:ongoing )?commitment'
   + '|new features?:'
+  // Nobody using a product is told about its source. Copy that says this is
+  // addressed to the wrong reader whatever sentence it opened with.
+  + '|our (?:codebase|repository|source code)'
+  + '|(?:updating|improving|refactoring) our (?:code|codebase|system)'
   + ')', 'i')
 
 /**
@@ -350,7 +379,7 @@ export async function briefFor(
 
   // Only where somebody sees something change. A database index has no flow and
   // no copy, and a model asked for them anyway will produce some.
-  if (!INTERNALS.has(f.category) && !o.signal?.aborted) {
+  if (!INTERNALS.has(f.category) && !toolingOnly(f) && !o.signal?.aborted) {
     try {
       Object.assign(brief, await surfaceOf(f, brief.intent, name, o))
     } catch {

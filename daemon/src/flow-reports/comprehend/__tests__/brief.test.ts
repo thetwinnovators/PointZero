@@ -244,3 +244,56 @@ describe('the copy is a message, not a release note', () => {
     expect((await briefFor(finding(), PRODUCT))!.copy?.lines).toHaveLength(3)
   })
 })
+
+describe('work nobody using the product ever sees', () => {
+  const inScripts = (paths: string[]) => finding({
+    category: 'error_log',
+    title: 'Catch blocks that discard the error they caught',
+    evidence: paths.map((path) => ({ kind: 'file' as const, path, description: 'd' })),
+  })
+
+  // ── The category alone was too coarse ──
+  //
+  // `error_log` holds both "a component throws and the person sees a blank
+  // page" and "catch blocks in build scripts swallow errors". Told the second
+  // was user-facing, the model wrote a customer an email opening "We've noticed
+  // that an unexpected issue occurred in your account" and explaining that
+  // "we're updating our codebase" — a release note about a deploy script, sent
+  // to somebody booking an appointment.
+  it('asks for no words when every cited file is a build script', async () => {
+    chatJson.mockResolvedValueOnce(good)
+    const b = (await briefFor(inScripts([
+      'scripts/android-prune-assets.mjs',
+      'scripts/check-deploy-target.mjs',
+      'tools/mint-credential.ts',
+    ]), PRODUCT))!
+    expect(chatJson).toHaveBeenCalledTimes(1)
+    expect(b.copy).toBeUndefined()
+  })
+
+  it('still asks when one of the cited files ships to people', async () => {
+    both()
+    await briefFor(inScripts(['scripts/build.mjs', 'src/pages/Booking.tsx']), PRODUCT)
+    expect(chatJson).toHaveBeenCalledTimes(3)
+  })
+
+  // No paths is no evidence either way, and the wrong call there costs two
+  // calls rather than a page of invention.
+  it('still asks when the finding cites nothing at all', async () => {
+    both()
+    await briefFor(finding({ evidence: [] }), PRODUCT)
+    expect(chatJson).toHaveBeenCalledTimes(3)
+  })
+
+  it('throws away copy that tells a customer about the source code', async () => {
+    both(good, flowReply, {
+      moment: 'After an error is caught.',
+      title: 'Notice',
+      lines: [
+        'Dear [First Name],',
+        "To serve you better, we're updating our codebase to handle errors more effectively.",
+      ],
+    })
+    expect((await briefFor(finding(), PRODUCT))!.copy).toBeUndefined()
+  })
+})
