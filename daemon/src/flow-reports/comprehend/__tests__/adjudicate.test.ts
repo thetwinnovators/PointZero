@@ -172,3 +172,49 @@ describe('finding the evidence inside a file', () => {
     expect(excerpt('a\n\n   subscription\t\tb', ['subscription'], 60)).not.toMatch(/\n/)
   })
 })
+
+// The prompt has always said to keep an absence, and the model withdrew them
+// anyway: two of its rules collide on exactly this case, because a finding that
+// reports something missing IS "a finding that assumes a capability the product
+// does not have". Measured on a real report, nine went that way in one run, and
+// the reasons were agreements wearing a rejection — "Make provider signup
+// measurable" struck with "the evidence does not support that this product can
+// currently measure provider signup funnels", which is the finding restated.
+describe('an absence is never withdrawn', () => {
+  const absence = (id: string) => finding(id, {
+    title: 'No error reporting integration was found',
+    requiresManualValidation: true,
+  })
+
+  it('ignores a withdrawal aimed at one', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [{ id: 'a', reason: 'the evidence does not support that this product reports errors' }],
+    })
+    expect((await run([absence('a'), finding('b')])).has('a')).toBe(false)
+  })
+
+  it('still withdraws an ordinary finding in the same section', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [
+        { id: 'a', reason: 'agreeing with the absence' },
+        { id: 'b', reason: 'the match is the word unsubscribe in a mailing list' },
+      ],
+    })
+    const v = await run([absence('a'), finding('b'), finding('c'), finding('d')])
+    expect(v.has('a')).toBe(false)
+    expect(v.has('b')).toBe(true)
+  })
+
+  // The share guard counts what actually gets withdrawn, so absences removed
+  // from the verdict must not push a section over it and void the rest.
+  it('does not let a struck absence count towards the withdrawal cap', async () => {
+    chatJson.mockResolvedValue({
+      withdraw: [
+        { id: 'a', reason: 'x' }, { id: 'b', reason: 'x' }, { id: 'c', reason: 'x' },
+        { id: 'd', reason: 'a real one' },
+      ],
+    })
+    const v = await run([absence('a'), absence('b'), absence('c'), finding('d'), finding('e')])
+    expect(v.has('d')).toBe(true)
+  })
+})

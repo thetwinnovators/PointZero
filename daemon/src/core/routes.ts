@@ -40,6 +40,11 @@ import {
 import {
   appendHealth, readHealth, scoreOf, overallOf, type HealthPoint,
 } from '../integrations/poschi/score/history.js'
+import {
+  writeUpAnalyses, readWriteUp, writeWriteUp, isCurrent, type WriteUp,
+} from '../integrations/poschi/comprehend/writeUp.js'
+import { readLocalSource } from '../integrations/poschi/product/localRepo.js'
+
 
 /**
  * Bumped when a change to an analyser would move a score on its own.
@@ -81,7 +86,7 @@ function securityMeta(stored: { root: string; analysedAt: string; security: { sc
   }
 }
 
-import { readLocalSource } from '../integrations/poschi/product/localRepo.js'
+
 import { runVentureLoop } from '../integrations/poschi/venture/analyse.js'
 import { readStoredVenture, writeStoredVenture } from '../integrations/poschi/venture/store.js'
 import {
@@ -1251,11 +1256,99 @@ export function registerCoreRoutes(app: FastifyInstance, deps: CoreRouteDeps): v
     // The current point is computed rather than read from the history, so the
     // figure on screen always describes the analysis on screen even when the
     // history is empty or was written by an older version.
-    return { ...stored, health: healthFrom(stored), history }
+    // Only when it belongs to this analysis. A stale write-up is withheld
+    // rather than shown against numbers it was not written about.
+    const w = readWriteUp(deps.configDir ?? '')
+    return {
+      ...stored,
+      health: healthFrom(stored),
+      history,
+      writeUp: isCurrent(w, stored) ? w : null,
+      writeUpStale: Boolean(w && !isCurrent(w, stored)),
+    }
   })
 
   // One PDF route for the three, because they differ only in which renderer
   // runs and a route per report would be three ways to get the same 404.
+  /**
+   * The model reads the findings and writes them up.
+   *
+   * Returns immediately and runs behind the request. A write-up over seven
+   * readings is minutes of model time, and holding an HTTP connection open for
+   * it means a refresh loses the work; the progress is written to disk after
+   * every section instead, so the page can follow it and a browser that goes
+   * away changes nothing.
+   */
+  let writeUpAbort: AbortController | null = null
+
+  app.post('/os/poschi/analyses/writeup', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const configDir = deps.configDir ?? ''
+    const stored = readStoredAnalyses(configDir)
+    if (!stored) {
+      reply.code(400)
+      return { error: 'Nothing has been analysed yet, so there is nothing to write up.' }
+    }
+    if (writeUpAbort) {
+      reply.code(409)
+      return { error: 'A write-up is already running.' }
+    }
+
+    const ac = new AbortController()
+    writeUpAbort = ac
+    const started: WriteUp = {
+      forAnalysisAt: stored.analysedAt,
+      startedAt: new Date().toISOString(),
+      completedAt: null,
+      status: 'running',
+      tailored: {},
+      withdrawn: {},
+      sections: [],
+    }
+    // Written before the first section so a page that asks straight away is
+    // told it is running rather than that nothing exists.
+    writeWriteUp(configDir, started)
+
+    const src = readLocalSource(stored.root)
+    void writeUpAnalyses(stored, src.files, {
+      signal: ac.signal,
+      // After every section, not at the end: a run that dies on section six
+      // should leave five sections of prose behind rather than nothing.
+      onSection: (_p, partial) => { try { writeWriteUp(configDir, partial) } catch { /* progress only */ } },
+    })
+      .then((w) => writeWriteUp(configDir, w))
+      .catch((e: unknown) => {
+        writeWriteUp(configDir, {
+          ...started,
+          completedAt: new Date().toISOString(),
+          status: 'failed',
+          error: e instanceof Error ? e.message : String(e),
+        })
+      })
+      .finally(() => { writeUpAbort = null })
+
+    reply.code(202)
+    return { ok: true, startedAt: started.startedAt, forAnalysisAt: stored.analysedAt }
+  })
+
+  app.get('/os/poschi/analyses/writeup', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const configDir = deps.configDir ?? ''
+    const stored = readStoredAnalyses(configDir)
+    const w = readWriteUp(configDir)
+    // A write-up made from an older analysis is reported as stale rather than
+    // shown beside newer numbers, where it would describe findings that may no
+    // longer exist.
+    return { writeUp: w, current: isCurrent(w, stored), running: writeUpAbort !== null }
+  })
+
+  app.post('/os/poschi/analyses/writeup/cancel', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    if (!writeUpAbort) return { ok: true, wasRunning: false }
+    writeUpAbort.abort()
+    return { ok: true, wasRunning: true }
+  })
+
   app.get<{ Params: { kind: string } }>('/os/poschi/analyses/:kind/pdf', async (req, reply) => {
     if (!requireAuth(req, reply)) return
 

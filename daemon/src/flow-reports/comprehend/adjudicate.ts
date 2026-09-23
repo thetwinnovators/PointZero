@@ -62,7 +62,9 @@ of plainly not supported:
 - The match is in configuration or tooling unrelated to the product's behaviour
   (a continuous-integration setting, a lockfile, a code comment).
 - The match is a label in documentation or a design mock rather than code that runs.
-- The finding assumes a capability the product does not have.
+- The finding describes behaviour of a feature that is not in this product at all
+  (a claim about the refund flow, in a product with no refunds anywhere).
+  This is NOT the same as a finding that simply reports something missing.
 
 Keep the finding when:
 - The evidence supports it, even partially.
@@ -210,6 +212,28 @@ export async function adjudicateSection(
   ], { model: name, timeoutMs: o.timeoutMs ?? 180_000, signal: o.signal })
 
   const verdicts = validate(raw, new Set(findings.map((f) => f.id)))
+
+  // ── An absence is never withdrawn by this pass ────────────────────────────
+  //
+  // The instructions say to keep one and the model kept withdrawing them
+  // anyway, because two of the rules collide on exactly this case: a finding
+  // that reports something missing IS "a finding that assumes a capability the
+  // product does not have", and that bullet won every time.
+  //
+  // Measured on a real report, the withdrawals it produced were agreements
+  // wearing a rejection: the finding "Make provider signup measurable" was
+  // struck with the reason "the evidence does not support that this product can
+  // currently measure provider signup funnels" — which is the finding, restated.
+  // Nine findings went that way in one run.
+  //
+  // It is also not a judgement the model is equipped to make. An absence was
+  // produced by a detector that searched the whole repository and found
+  // nothing; this pass sees excerpts of the files that matched some of the
+  // finding's words. Absence of evidence in that sample is not evidence the
+  // detector was wrong, so the honest answer is the one the prompt already
+  // asks for and this now guarantees.
+  const absences = new Set(findings.filter((f) => f.requiresManualValidation).map((f) => f.id))
+  for (const id of absences) verdicts.delete(id)
 
   if (verdicts.size > findings.length * MAX_WITHDRAWN_SHARE) return new Map()
   return verdicts
