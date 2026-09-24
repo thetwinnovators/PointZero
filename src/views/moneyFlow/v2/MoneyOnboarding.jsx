@@ -19,8 +19,6 @@ import AddAnotherButton from '../../../components/moneyFlow/v2/AddAnotherButton.
 import RoundGraph from '../../../components/moneyFlow/v2/RoundGraph.jsx'
 import Autocomplete from '../../../components/moneyFlow/v2/Autocomplete.jsx'
 import CoachNote from '../../../components/moneyFlow/v2/CoachNote.jsx'
-import { openChatProactive } from '../../../lib/chatPanelState.js'
-import { getUserName } from '../../../lib/money/userName.js'
 import { BILL_PRESETS, SUBSCRIPTION_PRESETS, GOAL_PRESETS } from '../../../lib/money/presets.js'
 import { OPTIONAL_SECTIONS, useEnabledSections, setSectionEnabled } from '../../../lib/money/sections.js'
 import { setOnboarded } from '../../../lib/money/onboarding.js'
@@ -73,12 +71,6 @@ const estSubs = (list) => list.reduce((a, s) => a + (SUB_EST[s] ?? 12), 0)
 // Onboarding cadences → the store's PAY_PERIODS cadence keys. 'yearly' has no
 // per-paycheck representation; income is stored monthly in that case.
 const CADENCE_MAP = { weekly: 'weekly', biweekly: 'biweekly', twice_month: 'semimonthly', monthly: 'monthly' }
-
-// Opening message the real Flow AI chat shows when the user arrives at onboarding.
-// Friendly, contextual, and action-oriented — leads straight into Step 1.
-const ONBOARDING_WELCOME = (name) =>
-  `Hi${name ? ` ${name}` : ''}! I'm here to help you set up your money. ` +
-  `Let's start with what you bring home after taxes — set the amount and how often you're paid, then add any other income sources.`
 
 function Toggle({ on, onChange }) {
   return (
@@ -230,12 +222,15 @@ export default function MoneyOnboarding() {
   // hasFiredRef prevents double-firing from two sources:
   //   1. React StrictMode cleanup-remount cycle (ref persists across it)
   //   2. The MoneyShell <Navigate> redirect causing a brief pre-redirect mount
-  const hasFiredRef = useRef(false)
-  useEffect(() => {
-    if (hasFiredRef.current) return
-    hasFiredRef.current = true
-    openChatProactive(ONBOARDING_WELCOME(getUserName()))
-  }, [])
+  // ── This used to open the chat and leave a message in it ──
+  //
+  // The quick chat is one thread shared by every page, so the greeting it
+  // pushed here outlived the visit: somebody who passed through onboarding once
+  // found "let's set up your money" waiting for them on Token Flow, on Flow
+  // Reports, everywhere. A page may greet you while you are on it; it may not
+  // put words in a panel that follows you around the app.
+  //
+  // The step copy on this screen already says what to do, so nothing is lost.
 
   const next = () => setStepIdx((i) => Math.min(i + 1, STEPS.length - 1))
   const back = () => setStepIdx((i) => Math.max(i - 1, 0))

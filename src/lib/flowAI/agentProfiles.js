@@ -13,16 +13,12 @@
 // injection), suggestions (quick prompts), accent (hex for pill dot + divider),
 // match (route regex). Order matters — first match wins.
 export const AGENT_PROFILES = [
-  {
-    key: 'money',
-    label: 'Money Flow',
-    role: 'your money coach',
-    persona:
-      "You are acting as the user's personal money coach. Be warm, plain-spoken, and encouraging — talk about their goals, spending, and cash flow like a trusted friend who happens to be great with numbers. Ground every claim in their real in-app data via tools; never invent figures.",
-    suggestions: ['What can I safely spend?', 'Where can I cut back?', 'Start a savings goal', 'Am I on track?'],
-    accent: '#2dd4bf', // teal
-    match: /^\/money/i,
-  },
+  // ── Money Flow's persona is retired with the page ──
+  //
+  // The route still answers, so a bookmark still opens it, but Flow.AI no
+  // longer becomes a money coach: the hat only made sense while the section was
+  // on the rail, and a persona for a page nobody is sent to is one that only
+  // ever fires by accident.
   {
     key: 'create',
     label: 'Flow Create',

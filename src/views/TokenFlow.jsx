@@ -26,6 +26,7 @@ import {
   Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2, Upload, Download,
 } from 'lucide-react'
 import { showToast } from '../notifications/toastStore.js'
+import { buildStandaloneHtml } from './tokenFlow/standalone.js'
 
 /**
  * Per-million-token prices, input side.
@@ -41,16 +42,16 @@ import { showToast } from '../notifications/toastStore.js'
  * `cacheRead` is a tenth of input, which is Anthropic's published ratio for a
  * cache hit.
  */
-const RATES_CHECKED = '2026-06-24'
+export const RATES_CHECKED = '2026-06-24'
 
-const MODELS = [
+export const MODELS = [
   { id: 'opus-5',    label: 'Claude Opus 5',    input: 5.00,  output: 25.00 },
   { id: 'sonnet-5',  label: 'Claude Sonnet 5',  input: 3.00,  output: 15.00 },
   { id: 'haiku-4-5', label: 'Claude Haiku 4.5', input: 1.00,  output: 5.00  },
   { id: 'fable-5',   label: 'Claude Fable 5',   input: 10.00, output: 50.00 },
 ]
 
-const CACHE_READ_RATIO = 0.1
+export const CACHE_READ_RATIO = 0.1
 
 /**
  * Characters per token.
@@ -60,7 +61,7 @@ const CACHE_READ_RATIO = 0.1
  * question this page answers — is this paste small, large, or absurd — does not
  * turn on it.
  */
-const CHARS_PER_TOKEN = 3.7
+export const CHARS_PER_TOKEN = 3.7
 
 const estimateTokens = (text) =>
   (!text || !text.trim()) ? 0 : Math.max(1, Math.ceil(text.length / CHARS_PER_TOKEN))
@@ -73,7 +74,7 @@ const estimateTokens = (text) =>
  * tokens has to be much better than these to come out ahead, and these are
  * deterministic, instant and free.
  */
-const MODES = [
+export const MODES = [
   {
     id: 'terse',
     // ── Named for what you pasted, not for what the code does ──
@@ -354,15 +355,61 @@ export default function TokenFlow() {
     showToast({ severity: 'success', title: 'Saved', body: name })
   }
 
+  /**
+   * The whole tool, as one file.
+   *
+   * Built from the app's own tables, so the copy somebody carries to a tablet
+   * cannot price a model this page has dropped. It is stamped with today's
+   * date, because a file that lives on a device for a year should be able to
+   * say how old its prices are.
+   */
+  function downloadStandalone() {
+    const html = buildStandaloneHtml({
+      models: MODELS,
+      ratesChecked: RATES_CHECKED,
+      charsPerToken: CHARS_PER_TOKEN,
+      cacheReadRatio: CACHE_READ_RATIO,
+      generatedAt: new Date().toISOString().slice(0, 10),
+    })
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'token-flow.html'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    showToast({
+      severity: 'success',
+      title: 'token-flow.html saved',
+      body: 'One file — open it on any device. No install, no network.',
+    })
+  }
+
   return (
     <div className="page-transition flex flex-col flex-1 min-h-0">
       <div className="px-6 pt-6 pb-4">
-        <h1 className="text-2xl font-light tracking-tight flex items-center gap-2.5">
-          <Calculator size={20} className="text-[color:var(--color-success)]" />
-          Token Flow
-        </h1>
+        <div className="flex items-start justify-between gap-4">
+          <h1 className="text-2xl font-light tracking-tight flex items-center gap-2.5">
+            <Calculator size={20} className="text-[color:var(--color-success)]" />
+            Token Flow
+          </h1>
+          <button
+            onClick={downloadStandalone}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors flex-shrink-0"
+            style={{
+              background: 'var(--color-bg-glass)',
+              border: '1px solid var(--color-border-subtle)',
+              color: 'var(--color-text-secondary)',
+            }}
+            title="Download this tool as a single HTML file — works offline, on any device."
+          >
+            <Download size={13} />
+            Take it with you
+          </button>
+        </div>
         <p className="text-[13px] text-[color:var(--color-text-tertiary)] mt-1">
-          Count what a prompt costs before you send it, then cut it down and see what you saved.
+          See what a prompt costs before you send, then convert it and see what you saved.
           Everything here runs in this browser — nothing is uploaded, nothing is stored.
         </p>
       </div>
