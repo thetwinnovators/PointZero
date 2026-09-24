@@ -60,6 +60,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
     --line: rgba(255,255,255,0.08); --line-2: rgba(255,255,255,0.11);
     --ok: #2dd4bf; --warn: #fbbf24; --accent: #d946ef; --info: #a5b4fc; --danger: #f87171;
     --radius: 9px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -108,7 +109,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
     width: 100%; height: 280px; resize: vertical;
     background: var(--input); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 12px; color: var(--text);
-    font: 400 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font: 400 12px/1.65 var(--mono);
     outline: none;
   }
   textarea:focus { border-color: var(--accent); }
@@ -120,7 +121,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
            padding: 14px; }
   .stat .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em;
              color: var(--text-3); font-weight: 600; }
-  .stat .v { font-size: 19px; font-weight: 600; margin-top: 4px;
+  .stat .v { font-size: 19px; font-weight: 600; margin-top: 4px; font-family: var(--mono);
              font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
   .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }

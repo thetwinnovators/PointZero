@@ -91,6 +91,45 @@ const REWRITE_ID = 'flowai'
 const TEXT_FIELD_BG = '#000'
 
 /**
+ * The panel's own background, taken from the left rail.
+ *
+ * The stat rows were on `--color-bg-glass`, a translucent white that lifts them
+ * off the panel. Matching the navigation instead sets them back into it, which
+ * is the right reading: they are a readout, not a control.
+ */
+const READOUT_BG = 'var(--color-bg-rail)'
+
+/**
+ * The small actions in a panel header.
+ *
+ * They were bare text with a hover colour — indistinguishable from a label
+ * until you happened to point at one, which is how "Load a sample" and "Save"
+ * went unnoticed. This is the same treatment as "Take it with you" at the top
+ * of the page, so every control on the page is recognisable as one by its
+ * shape rather than by its behaviour on hover.
+ */
+function ToolButton({ onClick, disabled, title, children, icon: Icon, danger }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium
+        transition-colors flex-shrink-0 disabled:opacity-30 disabled:cursor-not-allowed
+        ${danger ? 'hover:!text-[color:var(--color-danger)]' : ''}`}
+      style={{
+        background: 'var(--color-bg-glass)',
+        border: '1px solid var(--color-border-subtle)',
+        color: 'var(--color-text-secondary)',
+      }}
+    >
+      {Icon && <Icon size={12} />}
+      {children}
+    </button>
+  )
+}
+
+/**
  * The four ways to make a prompt smaller.
  *
  * Each is a text transform that runs here, in the browser, on text the user
@@ -230,8 +269,11 @@ function Stat({ label, value, colour, hint }) {
       <div className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-text-tertiary)] font-semibold">
         {label}
       </div>
+      {/* Mono, like the boxes the numbers are counted from. Six figures of
+          currency in a proportional face makes the decimal wander between the
+          three columns; here they line up and a changing digit stays put. */}
       <div
-        className="text-[19px] font-semibold tabular-nums mt-1 truncate"
+        className="text-[19px] font-semibold font-mono tabular-nums mt-1 truncate"
         style={{ color: colour ?? 'var(--color-text-primary)' }}
         title={hint}
       >
@@ -494,28 +536,25 @@ export default function TokenFlow() {
                   className="hidden"
                   onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = '' }}
                 />
-                <button
+                <ToolButton
                   onClick={() => fileRef.current?.click()}
-                  className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
+                  icon={Upload}
                   title="Read a file from this machine. It is read in the browser and never uploaded."
                 >
-                  <Upload size={12} />
                   Open a file
-                </button>
-                <button
+                </ToolButton>
+                <ToolButton
                   onClick={() => { setRaw(SAMPLE); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
-                  className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
                 >
                   Load a sample
-                </button>
+                </ToolButton>
                 {raw && (
-                  <button
+                  <ToolButton
                     onClick={() => { setRaw(''); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
-                    className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-danger)] transition-colors"
+                    icon={Trash2}
                     title="Clear"
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                    danger
+                  />
                 )}
               </div>
             </div>
@@ -555,7 +594,7 @@ export default function TokenFlow() {
 
             <div
               className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
-              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+              style={{ background: READOUT_BG, border: '1px solid var(--color-border-subtle)' }}
             >
               <Stat label="Tokens" value={fmtTokens(stats.inTok)} hint={`${raw.length.toLocaleString()} characters`} />
               <Stat label="If sent new" value={fmtCost(stats.inCost)} colour="var(--color-warning)" />
@@ -568,8 +607,57 @@ export default function TokenFlow() {
             </div>
 
             <div>
-              <div className="text-[11px] text-[color:var(--color-text-tertiary)] mb-2">
-                What did you paste?
+              {/* ── The primary option, above the four ──
+                  It is not one of them and never joins the grid: those answer
+                  "what did you paste", run instantly, and all four ship in the
+                  download. This reads the prompt rather than its shape, needs
+                  Ollama, and stays in the app. Violet rather than any of the
+                  four colours, and filled rather than outlined, so it reads as
+                  the recommended route rather than a fifth of a set. */}
+              <button
+                onClick={runRewrite}
+                disabled={busy || !OLLAMA_CONFIG.enabled}
+                title={OLLAMA_CONFIG.enabled
+                  ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
+                  : 'Ollama is switched off — turn it on in the gear menu'}
+                className="w-full p-3 rounded-lg text-left flex items-start gap-2.5 transition-colors hover:brightness-125 disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  // A tint rather than a fill. Saturated violet at full strength
+                  // was the brightest thing on a page of dark panels and pulled
+                  // the eye off the text boxes, which are what you came to read.
+                  // Muted keeps it the one coloured surface here — enough to be
+                  // the primary route without shouting over everything.
+                  background: OLLAMA_CONFIG.enabled
+                    ? 'linear-gradient(135deg, rgba(134,59,255,0.20) 0%, rgba(168,85,247,0.12) 100%)'
+                    : 'var(--color-bg-glass)',
+                  border: `1px solid ${modeId === REWRITE_ID ? 'rgba(167,139,250,0.75)' : 'rgba(134,59,255,0.38)'}`,
+                }}
+              >
+                {busy
+                  ? <Loader2 size={14} className="animate-spin flex-shrink-0 mt-0.5" style={{ color: '#a78bfa' }} />
+                  : <Sparkles size={14} className="flex-shrink-0 mt-0.5" style={{ color: '#a78bfa' }} />}
+                <span className="min-w-0">
+                  <span className="block text-[12px] font-semibold" style={{ color: '#c4b5fd' }}>
+                    {busy ? 'Flow AI is rewriting it…' : 'Let Flow AI rewrite it'}
+                  </span>
+                  <span
+                    className="block text-[10.5px] leading-snug mt-0.5"
+                    style={{ color: 'var(--color-text-tertiary)' }}
+                  >
+                    {OLLAMA_CONFIG.enabled
+                      ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
+                        + 'machine; slower than the four below, and the only one that can change your meaning.'
+                      : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
+                  </span>
+                </span>
+              </button>
+
+              {rewrite && !rewrite.ok && (
+                <p className="mt-2 text-[11px] text-amber-400/90">{rewrite.reason}</p>
+              )}
+
+              <div className="text-[11px] text-[color:var(--color-text-tertiary)] mt-4 mb-2">
+                Or do it yourself — what did you paste?
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {MODES.map((m) => {
@@ -600,47 +688,6 @@ export default function TokenFlow() {
                   )
                 })}
               </div>
-
-              {/* ── The fifth way, which is not a transform ──
-                  Set apart from the four because it behaves differently in
-                  every way that matters: it takes seconds, it needs Ollama, it
-                  is the only one that reads your prompt rather than its shape,
-                  and it is the only one that can come back wrong in a way you
-                  cannot see by reading it. */}
-              <button
-                onClick={runRewrite}
-                disabled={busy || !OLLAMA_CONFIG.enabled}
-                title={OLLAMA_CONFIG.enabled
-                  ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
-                  : 'Ollama is switched off — turn it on in the gear menu'}
-                className="mt-2 w-full p-3 rounded-lg text-left flex items-start gap-2.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  background: modeId === REWRITE_ID ? 'var(--color-bg-glass-strong)' : 'var(--color-bg-glass)',
-                  border: `1px solid ${modeId === REWRITE_ID ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
-                }}
-              >
-                {busy
-                  ? <Loader2 size={14} className="animate-spin flex-shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
-                  : <Sparkles size={14} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />}
-                <span className="min-w-0">
-                  <span
-                    className="block text-[12px] font-semibold"
-                    style={{ color: modeId === REWRITE_ID ? 'var(--color-accent)' : 'var(--color-text-primary)' }}
-                  >
-                    {busy ? 'Flow AI is rewriting it…' : 'Or let Flow AI rewrite it'}
-                  </span>
-                  <span className="block text-[10.5px] leading-snug text-[color:var(--color-text-tertiary)] mt-0.5">
-                    {OLLAMA_CONFIG.enabled
-                      ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
-                        + 'machine; slower than the four above, and the only one that can change your meaning.'
-                      : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
-                  </span>
-                </span>
-              </button>
-
-              {rewrite && !rewrite.ok && (
-                <p className="mt-2 text-[11px] text-amber-400/90">{rewrite.reason}</p>
-              )}
             </div>
           </div>
 
@@ -663,23 +710,21 @@ export default function TokenFlow() {
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <button
+                <ToolButton
                   onClick={copyOut}
                   disabled={!out}
-                  className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-30"
+                  icon={copied ? Check : Copy}
                 >
-                  {copied ? <Check size={12} className="text-[color:var(--color-success)]" /> : <Copy size={12} />}
                   {copied ? 'Copied' : 'Copy'}
-                </button>
-                <button
+                </ToolButton>
+                <ToolButton
                   onClick={downloadOut}
                   disabled={!out}
-                  className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-30"
+                  icon={Download}
                   title="Save the trimmed text as a file"
                 >
-                  <Download size={12} />
                   Save
-                </button>
+                </ToolButton>
               </div>
             </div>
 
@@ -688,7 +733,7 @@ export default function TokenFlow() {
               readOnly
               placeholder="Pick one of the four modes on the left and the compressed version lands here."
               spellCheck={false}
-              className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none"
+              className="w-full flex-1 min-h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none"
               style={{
                 background: TEXT_FIELD_BG,
                 border: '1px solid var(--color-border-subtle)',
@@ -698,7 +743,7 @@ export default function TokenFlow() {
 
             <div
               className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
-              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+              style={{ background: READOUT_BG, border: '1px solid var(--color-border-subtle)' }}
             >
               <Stat label="Tokens now" value={fmtTokens(stats.outTok)} colour={out ? 'var(--color-success)' : undefined} />
               <Stat label="Tokens saved" value={fmtTokens(stats.saved)} />
