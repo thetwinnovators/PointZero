@@ -257,6 +257,35 @@ export function migrate(loaded) {
       incomeSource: { ...ob.incomeSource, takeHomePerPaycheck: null },
     }
   }
+
+  // ── Flow Academy lessons are never gated ───────────────────────────────────
+  // Earlier builds opened lesson 1 and locked the rest until each quiz was
+  // passed. Courses generated then still carry status 'locked' on disk, which
+  // would leave a saved syllabus greyed out for good. Reading ahead is allowed
+  // now, so a stored 'locked' becomes 'unlocked'.
+  //
+  // Idempotent — nothing writes 'locked' any more, so the second pass finds
+  // nothing. Additive — 'passed' and bestScore are left exactly as they are, and
+  // courses with no locked lesson keep their identity rather than being cloned.
+  const courses = out.courses
+  if (courses && typeof courses === 'object') {
+    let unlockedAny = false
+    const next = {}
+    for (const [id, course] of Object.entries(courses)) {
+      const lessons = course?.lessons
+      if (!Array.isArray(lessons) || !lessons.some((l) => l?.status === 'locked')) {
+        next[id] = course
+        continue
+      }
+      unlockedAny = true
+      next[id] = {
+        ...course,
+        lessons: lessons.map((l) => (l?.status === 'locked' ? { ...l, status: 'unlocked' } : l)),
+      }
+    }
+    if (unlockedAny) out.courses = next
+  }
+
   return out
 }
 

@@ -1,15 +1,17 @@
-﻿import { Lock, CheckCircle, Circle, Clock, BookOpen, Target } from 'lucide-react'
+﻿import { CheckCircle, Circle, Clock, BookOpen, Target } from 'lucide-react'
 import { computePercentComplete } from '../quizEngine.js'
 
 function LessonIcon({ status }) {
-  if (status === 'passed')   return <CheckCircle size={18} className="text-emerald-500 flex-shrink-0" />
-  if (status === 'unlocked') return <Circle       size={18} className="text-teal-500 flex-shrink-0" />
-  return <Lock size={16} className="text-slate-300 flex-shrink-0" />
+  if (status === 'passed') return <CheckCircle size={18} className="text-emerald-500 flex-shrink-0" />
+  return <Circle size={18} className="text-teal-500 flex-shrink-0" />
 }
 
 export default function SyllabusView({ course, onOpenLesson }) {
   const pct = computePercentComplete(course)
-  const nextLesson = course.lessons.find((l) => l.status === 'unlocked')
+  // Every lesson is open, so "continue" means the first one not yet passed —
+  // which is not always the next one in order, since lessons can be taken out
+  // of sequence.
+  const nextLesson = course.lessons.find((l) => l.status !== 'passed')
 
   return (
     <div className="max-w-2xl">
@@ -100,16 +102,12 @@ export default function SyllabusView({ course, onOpenLesson }) {
         </h3>
         <div className="space-y-2">
           {course.lessons.map((lesson, i) => {
-            const clickable = lesson.status !== 'locked'
             return (
               <button
                 key={lesson.id}
-                onClick={() => clickable && onOpenLesson(course.id, lesson.id)}
-                disabled={!clickable}
+                onClick={() => onOpenLesson(course.id, lesson.id)}
                 className={`w-full text-left flex items-start gap-4 p-4 rounded-lg border transition-all ${
-                  !clickable
-                    ? 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'
-                    : lesson.status === 'passed'
+                  lesson.status === 'passed'
                     ? 'border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 hover:border-emerald-300'
                     : 'border-slate-200 bg-white/70 hover:border-teal-300 hover:bg-teal-50/40 shadow-xs'
                 }`}
@@ -119,9 +117,7 @@ export default function SyllabusView({ course, onOpenLesson }) {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-3">
-                    <p className={`text-sm font-semibold truncate ${
-                      !clickable ? 'text-slate-400' : 'text-slate-900'
-                    }`}>
+                    <p className="text-sm font-semibold truncate text-slate-900">
                       {i + 1}. {lesson.title}
                     </p>
                     {lesson.bestScore !== null && (

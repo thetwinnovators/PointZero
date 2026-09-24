@@ -199,7 +199,8 @@ function CourseCard({ course, onOpen }) {
         {/* ── Lesson dots + score ── */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            {/* One dot per lesson — filled=passed, ring=unlocked, dark=locked */}
+            {/* One dot per lesson — filled=passed, ring=still to do. Every
+                lesson is open, so there is no third, dimmer state. */}
             {course.lessons.map((l) => (
               <div
                 key={l.id}
@@ -208,12 +209,8 @@ function CourseCard({ course, onOpen }) {
                 style={{
                   width:  l.status === 'passed' ? 8 : 6,
                   height: l.status === 'passed' ? 8 : 6,
-                  background:
-                    l.status === 'passed'   ? 'var(--color-success)' :
-                    l.status === 'unlocked' ? 'transparent' :
-                    'var(--color-border-subtle)',
-                  border:
-                    l.status === 'unlocked' ? '1.5px solid rgba(45,212,191,0.45)' : 'none',
+                  background: l.status === 'passed' ? 'var(--color-success)' : 'transparent',
+                  border:     l.status === 'passed' ? 'none' : '1.5px solid rgba(45,212,191,0.45)',
                 }}
               />
             ))}
@@ -405,9 +402,8 @@ export default function AcademyHome() {
             result={nav.quizResult}
             onRetry={() => openQuiz(nav.courseId, nav.lessonId)}
             onContinue={() => {
-              const nextLesson = course.lessons.find(
-                (l) => l.order > lesson.order && (l.status === 'unlocked' || l.status === 'passed'),
-              )
+              // Simply the next lesson in the syllabus — none of them are gated.
+              const nextLesson = course.lessons.find((l) => l.order > lesson.order)
               if (nextLesson) {
                 openLesson(nav.courseId, nextLesson.id)
               } else {

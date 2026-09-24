@@ -103,17 +103,18 @@ export function parseImportedPackage(rawText, opts = {}) {
     return { ok: false, error: e.message }
   }
 
-  // Apply progress or reset to fresh
+  // Apply the sender's progress, or reset to fresh. Either way every lesson
+  // arrives open — an imported syllabus is readable end to end from the moment
+  // it lands, and a package built by an older version that still marks lessons
+  // 'locked' is normalised here rather than carried into the store.
+  //
+  // As before, any recorded score counts as passed; the package carries the
+  // number, not whether it cleared the lesson's passing mark.
   const senderProgress = !startFresh && bool(pkg.includeProgress) && pkg.progress
-  for (let i = 0; i < lessons.length; i++) {
-    const l = lessons[i]
-    if (senderProgress) {
-      l.status    = num(l.order, i) === 0 ? 'unlocked' : (pkg.progress?.lessonScores?.[l.id] != null ? 'passed' : 'locked')
-      l.bestScore = pkg.progress?.lessonScores?.[l.id] ?? null
-    } else {
-      l.status    = i === 0 ? 'unlocked' : 'locked'
-      l.bestScore = null
-    }
+  for (const l of lessons) {
+    const score = senderProgress ? (pkg.progress?.lessonScores?.[l.id] ?? null) : null
+    l.status    = score != null ? 'passed' : 'unlocked'
+    l.bestScore = score
   }
 
   const course = {

@@ -135,13 +135,21 @@ var O=JSON.parse(document.getElementById('__o__').textContent);
 var guided=O.viewerMode==='guided';
 var S={view:'syllabus',li:0,ans:{},sub:{},scores:{},unlocked:{}};
 
+/* Guided viewers work through the course one lesson at a time; read-only
+   viewers get all of it at once. The gate is derived from recorded scores
+   rather than from a lesson status, because the app that builds these packages
+   no longer locks anything and so never writes one. */
 C.lessons.forEach(function(l){
-  if(!guided||l.status==='unlocked'||l.status==='passed')S.unlocked[l.id]=true;
   if(l.bestScore!=null){
     var ps=(l.quiz&&l.quiz.passingScore)||70;
     S.scores[l.id]={score:l.bestScore,passed:l.bestScore>=ps};
     S.sub[l.id]=true;
   }
+});
+C.lessons.forEach(function(l,i){
+  var done=S.scores[l.id]&&S.scores[l.id].passed;
+  if(!guided||i===0||done)S.unlocked[l.id]=true;
+  if(guided&&done&&C.lessons[i+1])S.unlocked[C.lessons[i+1].id]=true;
 });
 
 function pct(){

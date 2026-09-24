@@ -28,8 +28,9 @@ function shapeLessonForExport(lesson, includeProgress) {
     base.bestScore       = lesson.bestScore       ?? null
     base.lastAttemptAt   = lesson.lastAttemptAt   ?? null
   } else {
-    // Reset progress — first lesson unlocked, rest locked
-    base.status        = lesson.order === 0 ? 'unlocked' : 'locked'
+    // Reset progress. Every lesson still ships open — a guided viewer works out
+    // its own sequence from the scores it records, so there is nothing to lock.
+    base.status        = 'unlocked'
     base.bestScore     = null
     base.lastAttemptAt = null
   }

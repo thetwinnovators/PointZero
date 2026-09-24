@@ -142,7 +142,12 @@ export async function generateCourseSyllabus(topic, goal) {
     const raw = await chatJson(syllabusMessages(String(topic).trim(), goal), { temperature: 0.3 })
     if (!raw || !raw.title || !Array.isArray(raw.lessons)) return null
 
-    // Attach stable ids, order indexes, and initial lock/unlock status to each lesson.
+    // Attach stable ids and order indexes to each lesson.
+    //
+    // Every lesson starts available. The syllabus is a plan you can read in any
+    // order — skim lesson 5 before committing to the course, or come back to
+    // lesson 2 after the quiz on 3 showed you what you were missing. `status`
+    // records whether a lesson has been passed, not whether you may open it.
     const ts = Date.now().toString(36)
     const lessons = raw.lessons.map((l, i) => ({
       id: `l_${ts}_${i}_${Math.random().toString(36).slice(2, 5)}`,
@@ -150,7 +155,7 @@ export async function generateCourseSyllabus(topic, goal) {
       order: i,
       summary: String(l.summary || ''),
       objectives: Array.isArray(l.objectives) ? l.objectives : [],
-      status: i === 0 ? 'unlocked' : 'locked',
+      status: 'unlocked',
       // Content fields — populated by generateLessonContent on first open:
       explanation: null,
       examples: null,

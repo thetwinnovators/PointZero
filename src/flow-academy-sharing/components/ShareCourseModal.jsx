@@ -255,7 +255,7 @@ export default function ShareCourseModal({ open, course, onClose }) {
               icon={includeProgress ? Unlock : Lock}
               label="Include my progress"
               hint={includeProgress
-                ? 'Recipient starts with your quiz scores and unlock state'
+                ? 'Recipient starts with your quiz scores'
                 : 'Recipient starts fresh from lesson 1'}
               checked={includeProgress}
               onChange={setInclude}

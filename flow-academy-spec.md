@@ -18,7 +18,7 @@ The feature should support:
 - lesson-by-lesson progression
 - optional supporting video links when helpful
 - end-of-lesson multiple choice quizzes
-- a 70 percent mastery threshold before unlocking the next lesson
+- a 70 percent mastery threshold for marking a lesson passed
 - retry flow for failed quizzes
 - completed-course saving and tracking [cite:1534][cite:1525][cite:1527]
 
@@ -48,12 +48,13 @@ That means each lesson must have:
 
 ### Learning flow
 
-1. User opens the first lesson.
+1. User opens a lesson. Any lesson is open at any time — the order below is the
+   recommended path, not a gate.
 2. Flow AI presents the lesson in beginner-friendly language.
 3. If useful, Flow AI shows an optional video resource link.
 4. User reaches the end-of-lesson quiz.
 5. User answers 6 to 10 multiple-choice questions.
-6. If score is 70 percent or higher, the next lesson unlocks.
+6. If score is 70 percent or higher, the lesson is marked passed.
 7. If score is below 70 percent, the learner gets a recap and can retry.
 
 ### Completion flow
@@ -115,7 +116,10 @@ interface LearningLesson {
   recap: string
   videoLinks?: VideoResource[]
   quiz: LessonQuiz
-  status: 'locked' | 'unlocked' | 'passed'
+  // 'unlocked' = available and not yet passed. Lessons are never gated; the
+  // field records progress, not permission. ('locked' is retired — the store
+  // migration rewrites any that survive on disk.)
+  status: 'unlocked' | 'passed'
 }
 
 interface VideoResource {
@@ -228,7 +232,7 @@ Suggested generation pipeline:
    - key vocabulary
    - estimated course duration
 4. User approves or starts the course.
-5. Lessons unlock in sequence.
+5. Every lesson is open; the syllabus suggests an order.
 6. Quiz results update progress.
 7. Course completes and moves to Completed tab.
 
@@ -284,7 +288,7 @@ Recommended layout:
 - **Left rail or top progress bar**
   - course title
   - lesson list
-  - locked/unlocked/passed state
+  - passed / still to do state
 - **Main content area**
   - syllabus or lesson content
   - video resources
@@ -302,7 +306,6 @@ Track these states:
 
 - course created
 - syllabus generated
-- lesson unlocked
 - lesson viewed
 - quiz attempted
 - lesson passed
@@ -314,7 +317,6 @@ Store progress fields such as:
 interface CourseProgress {
   courseId: string
   completedLessonIds: string[]
-  unlockedLessonIds: string[]
   quizAttempts: {
     lessonId: string
     score: number

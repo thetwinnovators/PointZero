@@ -15,11 +15,9 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
     const newBest = Math.max(prevBest, score)
 
     if (passed) {
+      // Only this lesson changes. The next one was already open — passing a quiz
+      // records progress, it does not hand out permission.
       updateLesson(course.id, lesson.id, { status: 'passed', bestScore: newBest, lastAttemptAt: now })
-      const nextLesson = course.lessons.find((l) => l.order === lesson.order + 1)
-      if (nextLesson && nextLesson.status === 'locked') {
-        updateLesson(course.id, nextLesson.id, { status: 'unlocked' })
-      }
       const allPassed = course.lessons.every((l) => l.id === lesson.id || l.status === 'passed')
       if (allPassed) updateCourse(course.id, { status: 'completed', completedAt: now })
     } else {

@@ -189,9 +189,11 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
       const courseToAdd = {
         ...parseResult.course,
         status: 'in_progress',
-        lessons: parseResult.course.lessons.map((l, i) => ({
+        // Starting fresh clears the scores, not the access — lessons are never
+        // gated. Keeping the parsed status otherwise preserves what was passed.
+        lessons: parseResult.course.lessons.map((l) => ({
           ...l,
-          status:        startFresh ? (i === 0 ? 'unlocked' : 'locked') : l.status,
+          status:        startFresh ? 'unlocked' : l.status,
           bestScore:     startFresh ? null : l.bestScore,
           lastAttemptAt: startFresh ? null : l.lastAttemptAt,
         })),
