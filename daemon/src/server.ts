@@ -54,6 +54,7 @@ import { IdeaScout } from './venture-flow/ideaScout.js'
 import { getEnv } from './envConfig.js'
 import { VentureFlowService } from './venture-flow/ventureFlowService.js'
 import { registerVentureFlowRoutes } from './venture-flow/routes.js'
+import { registerFlowAcademyRoutes } from './flow-academy/routes.js'
 import { KnowledgeService } from './knowledge/knowledgeService.js'
 import { registerKnowledgeRoutes } from './knowledge/routes.js'
 import { createGoogleDriveAdapter } from './adapters/googleDriveOAuthAdapter.js'
@@ -273,6 +274,11 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
   registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
+
+  // ── Flow Academy ──────────────────────────────────────────────────────────
+  // No service and no table: courses live in the browser, so the one route
+  // here renders a lesson posted to it and stores nothing.
+  registerFlowAcademyRoutes(app, requireAuth)
 
   // ── Knowledge (documents + folders — SQLite persistence Phase 1) ──────────
   // Own DB file like flow-trade; rolling backups land in CONFIG_DIR/backups.

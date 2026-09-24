@@ -1,9 +1,13 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
 import { Highlight, themes } from 'prism-react-renderer'
-import { Loader2, BookOpen, Target, Lightbulb, RotateCcw, Play, FileText } from 'lucide-react'
+import {
+  Loader2, BookOpen, Target, Lightbulb, RotateCcw, Play, FileText,
+  ChevronLeft, ChevronRight, Download,
+} from 'lucide-react'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { generateLessonContent } from '../courseGenerator.js'
+import { downloadLessonPdf } from '../lessonPdfApi.js'
 import VideoPlayerModal from '../../components/content/VideoPlayerModal.jsx'
 import ArticleReader from '../../components/content/ArticleReader.jsx'
 
@@ -266,13 +270,72 @@ function useRelatedItems(course, lesson) {
   }, [saves, course.topic, course.title, lesson.title, lesson.objectives, lesson.summary, lesson.explanation, lesson.glossary])
 }
 
-export default function LessonView({ course, lesson, onTakeQuiz }) {
+/**
+ * Previous and next, by position in the syllabus.
+ *
+ * Both are plain links to a neighbouring lesson. Nothing here consults
+ * `status`: the quiz records what you scored, it does not decide where you may
+ * go, and a reader who wants to see how lesson 4 ends before starting lesson 3
+ * is allowed to.
+ */
+export function LessonNav({ course, lesson, onOpenLesson }) {
+  const ordered = [...course.lessons].sort((a, b) => a.order - b.order)
+  const at = ordered.findIndex((l) => l.id === lesson.id)
+  const prev = at > 0 ? ordered[at - 1] : null
+  const next = at >= 0 && at < ordered.length - 1 ? ordered[at + 1] : null
+  if (!prev && !next) return null
+
+  const side = 'flex-1 min-w-0 flex items-center gap-2.5 p-3.5 rounded-lg border border-slate-200 '
+    + 'bg-white/70 hover:border-teal-300 hover:bg-teal-50/40 transition-all text-left'
+
+  return (
+    <div className="mt-3 flex items-stretch gap-3">
+      {prev ? (
+        <button onClick={() => onOpenLesson(prev.id)} className={side}>
+          <ChevronLeft size={15} className="text-slate-400 flex-shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-widest text-slate-400">Previous</span>
+            <span className="block text-sm font-medium text-slate-800 truncate">{prev.order + 1}. {prev.title}</span>
+          </span>
+        </button>
+      ) : <div className="flex-1" />}
+      {next ? (
+        <button onClick={() => onOpenLesson(next.id)} className={`${side} justify-end text-right`}>
+          <span className="min-w-0">
+            <span className="block text-[10px] font-semibold uppercase tracking-widest text-slate-400">Next</span>
+            <span className="block text-sm font-medium text-slate-800 truncate">{next.order + 1}. {next.title}</span>
+          </span>
+          <ChevronRight size={15} className="text-slate-400 flex-shrink-0" />
+        </button>
+      ) : <div className="flex-1" />}
+    </div>
+  )
+}
+
+export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson }) {
   const { updateLesson, updateCourse } = useStoreActions()
   const [generating, setGenerating] = useState(false)
   const [genError, setGenError] = useState(null)
   const relatedItems = useRelatedItems(course, lesson)
   const [openVideo, setOpenVideo]     = useState(null)
   const [openArticle, setOpenArticle] = useState(null)
+  const [pdfBusy, setPdfBusy]         = useState(false)
+  const [pdfError, setPdfError]       = useState(null)
+
+  // The daemon renders the file; the browser only asks for it and saves it.
+  // Failures here are almost always "the daemon is not running", which is worth
+  // saying in those words rather than as a status code.
+  async function downloadPdf() {
+    setPdfBusy(true)
+    setPdfError(null)
+    try {
+      await downloadLessonPdf(course, lesson)
+    } catch (err) {
+      setPdfError(`Could not build the PDF — ${err?.message ?? err}`)
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   function openItem(item) {
     if (item.type === 'video') setOpenVideo(item)
@@ -398,11 +461,31 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
   return (
     <div className="max-w-2xl">
       {/* Lesson header */}
-      <div className="mb-7">
-        <p className="text-xs font-semibold text-teal-600 uppercase tracking-widest mb-1.5">
-          Lesson {lesson.order + 1} of {course.lessons.length}
-        </p>
-        <h2 className="text-2xl font-bold text-slate-900">{lesson.title}</h2>
+      <div className="mb-7 flex items-start justify-between gap-5">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-teal-600 uppercase tracking-widest mb-1.5">
+            Lesson {lesson.order + 1} of {course.lessons.length}
+          </p>
+          <h2 className="text-2xl font-bold text-slate-900">{lesson.title}</h2>
+        </div>
+        {/* The whole lesson as a file. Rendered by the daemon so it comes out
+            the same on every machine, in the design Flow Reports and Venture
+            Flow use. */}
+        <div className="flex-shrink-0 text-right">
+          <button
+            onClick={downloadPdf}
+            disabled={pdfBusy}
+            title="The lesson, its examples, the quiz and the answer key as a PDF"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white/70 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40 transition-all disabled:opacity-50 disabled:cursor-wait"
+          >
+            {pdfBusy
+              ? <><Loader2 size={13} className="animate-spin" /> Building the PDF…</>
+              : <><Download size={13} /> Download as PDF</>}
+          </button>
+          {pdfError && (
+            <p className="mt-1.5 text-[11px] text-amber-600 max-w-[46ch]">{pdfError}</p>
+          )}
+        </div>
       </div>
 
       {/* What you will learn */}
@@ -568,6 +651,11 @@ export default function LessonView({ course, lesson, onTakeQuiz }) {
           Take the lesson quiz — {lesson.quiz.questions.length} questions
         </button>
       )}
+
+      {/* Move between lessons without going back to the syllabus first. The
+          quiz is beside these, not in front of them — reading on is a decision
+          the reader makes, not something the quiz grants. */}
+      {onOpenLesson && <LessonNav course={course} lesson={lesson} onOpenLesson={onOpenLesson} />}
 
       {/* Content modals — rendered via portal at document.body */}
       {openVideo   && <VideoPlayerModal item={openVideo}   onClose={() => setOpenVideo(null)} />}

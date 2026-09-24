@@ -30,6 +30,12 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
     : []
 
   const allNowPassed = course.lessons.every((l) => l.id === lesson.id ? passed : l.status === 'passed')
+  // Whether there is a lesson after this one at all — which is a different
+  // question from whether every lesson has been passed. Passing the last lesson
+  // of a course with an unfinished lesson 2 used to offer "Continue to next
+  // lesson" and then quietly land back on the syllabus, because there was no
+  // next lesson to continue to.
+  const hasNext = course.lessons.some((l) => l.order > lesson.order)
 
   return (
     <div className="max-w-2xl">
@@ -78,32 +84,40 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
         </div>
       )}
 
-      {/* Actions */}
+      {/* Actions
+          ────────────────────────────────────────────────────────────────────
+          Moving on is not a reward for passing. The primary button is whatever
+          is genuinely the best next step — retry after a miss, the next lesson
+          after a pass — but the course stays open either way, so a failed quiz
+          still offers the way forward rather than making the recap the only
+          door. */}
       <div className="flex flex-col gap-3">
-        {passed && !allNowPassed && (
+        {passed ? (
           <button
-            onClick={onContinue}
+            onClick={allNowPassed ? onBackToSyllabus : hasNext ? onContinue : onBackToSyllabus}
             className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
           >
-            Continue to next lesson <ArrowRight size={14} />
+            {allNowPassed
+              ? 'View completed course'
+              : hasNext
+              ? <>Continue to next lesson <ArrowRight size={14} /></>
+              : 'Pick your next lesson'}
           </button>
-        )}
-        {passed && allNowPassed && (
-          <button
-            onClick={onBackToSyllabus}
-            className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
-            style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
-          >
-            View completed course
-          </button>
-        )}
-        {!passed && (
+        ) : (
           <button
             onClick={onRetry}
             className="w-full py-3.5 rounded-lg text-sm font-semibold bg-slate-800 text-white flex items-center justify-center gap-2 hover:bg-slate-900 transition-colors"
           >
             <RotateCcw size={14} /> Review lesson and retry quiz
+          </button>
+        )}
+        {!passed && hasNext && (
+          <button
+            onClick={onContinue}
+            className="w-full py-3 rounded-lg text-sm font-semibold border border-slate-200 bg-white/70 text-slate-700 flex items-center justify-center gap-2 hover:border-teal-300 hover:bg-teal-50/40 transition-all"
+          >
+            Go on to the next lesson anyway <ArrowRight size={14} />
           </button>
         )}
         <button

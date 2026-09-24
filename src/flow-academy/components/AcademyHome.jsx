@@ -373,6 +373,7 @@ export default function AcademyHome() {
             course={course}
             lesson={lesson}
             onTakeQuiz={() => openQuiz(nav.courseId, nav.lessonId)}
+            onOpenLesson={(lessonId) => openLesson(nav.courseId, lessonId)}
           />
         </CourseFrame>
       )
