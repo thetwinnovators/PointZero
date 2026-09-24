@@ -23,7 +23,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import {
-  Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2, Upload,
+  Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2, Upload, Download,
 } from 'lucide-react'
 import { showToast } from '../notifications/toastStore.js'
 
@@ -319,6 +319,41 @@ export default function TokenFlow() {
     }
   }
 
+  /**
+   * The trimmed text, as a file.
+   *
+   * ── The name carries where it came from ──────────────────────────────────
+   *
+   * A file called `output.md` in a downloads folder is a file nobody can place
+   * a week later. Where a file was opened, the download keeps its name and its
+   * extension and marks it: `CLAUDE.md` comes back as `CLAUDE.trimmed.md`, so
+   * it sorts beside the original and cannot be mistaken for it.
+   *
+   * The extension follows the source rather than always being `.md`, because
+   * the thing that went in might have been TypeScript or a log, and a `.md`
+   * suffix on either is a small lie that breaks an editor's syntax colouring.
+   */
+  function downloadOut() {
+    if (!out) return
+    const src = loaded?.name ?? ''
+    const dot = src.lastIndexOf('.')
+    const name = dot > 0
+      ? `${src.slice(0, dot)}.trimmed${src.slice(dot)}`
+      : `token-flow-trimmed-${new Date().toISOString().slice(0, 10)}.md`
+
+    const url = URL.createObjectURL(new Blob([out], { type: 'text/plain;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    // Long enough for the download to have started; revoking at once cancels
+    // it in some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    showToast({ severity: 'success', title: 'Saved', body: name })
+  }
+
   return (
     <div className="page-transition flex flex-col flex-1 min-h-0">
       <div className="px-6 pt-6 pb-4">
@@ -470,14 +505,25 @@ export default function TokenFlow() {
                   </span>
                 )}
               </div>
-              <button
-                onClick={copyOut}
-                disabled={!out}
-                className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-30"
-              >
-                {copied ? <Check size={12} className="text-[color:var(--color-success)]" /> : <Copy size={12} />}
-                {copied ? 'Copied' : 'Copy'}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={copyOut}
+                  disabled={!out}
+                  className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-30"
+                >
+                  {copied ? <Check size={12} className="text-[color:var(--color-success)]" /> : <Copy size={12} />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                <button
+                  onClick={downloadOut}
+                  disabled={!out}
+                  className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-30"
+                  title="Save the trimmed text as a file"
+                >
+                  <Download size={12} />
+                  Save
+                </button>
+              </div>
             </div>
 
             <textarea
