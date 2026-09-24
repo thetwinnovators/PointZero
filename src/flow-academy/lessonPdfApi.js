@@ -69,15 +69,53 @@ function lessonPayload(course, lesson) {
   }
 }
 
-/** The lesson as PDF bytes. Throws with the daemon's own message on failure. */
-export async function exportLessonPdf(course, lesson) {
-  const body = JSON.stringify(lessonPayload(course, lesson))
+/**
+ * The whole course: every lesson's material, and no quizzes.
+ *
+ * Same trimming as above, plus each lesson's body — which is the bulk of what
+ * travels. The quiz is left out here rather than dropped at the far end: the
+ * document does not print it, so there is no reason for it to be sent.
+ */
+function coursePayload(course) {
+  return {
+    course: {
+      id: course.id,
+      title: course.title,
+      topic: course.topic,
+      goal: course.goal,
+      summary: course.summary,
+      objectives: course.objectives,
+      keyVocabulary: course.keyVocabulary,
+      estimatedDurationMinutes: course.estimatedDurationMinutes,
+      createdAt: course.createdAt,
+      status: course.status,
+      lessons: (course.lessons ?? []).map((l) => ({
+        id: l.id,
+        title: l.title,
+        order: l.order,
+        summary: l.summary,
+        objectives: l.objectives,
+        explanation: l.explanation,
+        examples: l.examples,
+        recap: l.recap,
+        glossary: l.glossary,
+        status: l.status,
+        bestScore: l.bestScore,
+        lastAttemptAt: l.lastAttemptAt,
+      })),
+    },
+  }
+}
+
+/** POST a payload and return the PDF bytes, with the daemon's own error text. */
+async function postForPdf(path, payload) {
+  const body = JSON.stringify(payload)
 
   async function attempt() {
     const token = await getToken()
     const headers = { 'content-type': 'application/json' }
     if (token) headers['authorization'] = `Bearer ${token}`
-    return fetch(`${BASE}/lesson/export-pdf`, { method: 'POST', headers, body })
+    return fetch(`${BASE}${path}`, { method: 'POST', headers, body })
   }
 
   let res = await attempt()
@@ -97,15 +135,35 @@ export async function exportLessonPdf(course, lesson) {
   return res.blob()
 }
 
-/** Save the returned bytes under a name that says which lesson it is. */
-export async function downloadLessonPdf(course, lesson) {
-  const blob = await exportLessonPdf(course, lesson)
-  const slug = (s) => String(s ?? '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()
-  const name = [slug(course.title), slug(lesson.title)].filter(Boolean).join('-').slice(0, 80) || 'lesson'
+const slug = (s) =>
+  String(s ?? '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()
+
+function save(blob, filename) {
   const url = URL.createObjectURL(blob)
-  const a = Object.assign(document.createElement('a'), { href: url, download: `${name}.pdf` })
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   document.body.appendChild(a)
   a.click()
   a.remove()
   URL.revokeObjectURL(url)
+}
+
+/** The lesson as PDF bytes. Throws with the daemon's own message on failure. */
+export const exportLessonPdf = (course, lesson) =>
+  postForPdf('/lesson/export-pdf', lessonPayload(course, lesson))
+
+/** The course as PDF bytes — the lesson plan, without the quizzes. */
+export const exportCoursePdf = (course) =>
+  postForPdf('/course/export-pdf', coursePayload(course))
+
+/** Save the returned bytes under a name that says which lesson it is. */
+export async function downloadLessonPdf(course, lesson) {
+  const blob = await exportLessonPdf(course, lesson)
+  const name = [slug(course.title), slug(lesson.title)].filter(Boolean).join('-').slice(0, 80)
+  save(blob, `${name || 'lesson'}.pdf`)
+}
+
+/** Save the whole course, named so it is not mistaken for a single lesson. */
+export async function downloadCoursePdf(course) {
+  const blob = await exportCoursePdf(course)
+  save(blob, `${slug(course.title).slice(0, 70) || 'course'}-lesson-plan.pdf`)
 }

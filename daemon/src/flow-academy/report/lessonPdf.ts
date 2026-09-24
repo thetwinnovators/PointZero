@@ -15,17 +15,18 @@
 // faces, same Playwright renderer, same page box. A reader with all three on a
 // desk should not be able to tell they came from different generators.
 //
-// ── The diagrams are derived, not invented ───────────────────────────────────
+// ── The figures are about the subject, and still derived ─────────────────────
 //
-// Three figures, and each one is a view of something already in the lesson:
-// where it sits in the syllabus, which of its own terms it discusses together,
-// and which terms its quiz actually names. None of them asks a model for a
-// picture of the topic. That would look better and mean nothing — a diagram a
-// reader cannot check is decoration with a caption, and in a document somebody
-// is studying from it is worse than decoration, because it will be believed.
+// They live in `topicFigures.ts`. The first set described this document — which
+// lessons existed, which words shared a paragraph — and taught nobody anything;
+// a reader studying cessions needs a picture of a cession. What replaced them
+// is built from the lesson's own terms, in the lesson's own order, with the
+// lesson's own definitions, illustrated with Lucide artwork matched by keyword.
+// Nothing asks a model for a drawing: a picture a reader cannot check is worse
+// than none in a document somebody studies from, because it gets believed.
 //
-// Every caption therefore says what the figure was built from, in the figure,
-// so the claim travels with the picture when the page is photocopied.
+// Every caption still says what its figure was built from, so the claim travels
+// with the picture when the page is photocopied.
 //
 // ── It prints the lesson, and only the lesson ────────────────────────────────
 //
@@ -41,7 +42,7 @@ import {
   BORDER_DARK, BORDER_LIGHT, WASH,
   HEADING_STACK, BODY_STACK, MONO_STACK,
 } from '../../flow-reports/brand.js'
-import { icon } from '../../flow-reports/report/figures.js'
+import { conceptFlow, courseTrack, iconSvg, FIGURE_CSS } from './topicFigures.js'
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 //
@@ -191,15 +192,6 @@ const dateOf = (v: unknown): string => {
   return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '—'
 }
 
-/** Two lines of at most `per` characters, for a label under a diagram node. */
-function wrap2(s: string, per: number): [string, string] {
-  if (s.length <= per) return [s, '']
-  const cut = s.lastIndexOf(' ', per)
-  const at = cut > per * 0.5 ? cut : per
-  const rest = s.slice(at).trim()
-  return [s.slice(0, at).trim(), rest.length > per ? `${rest.slice(0, per - 1)}…` : rest]
-}
-
 // ── The vocabulary the lesson actually defines ───────────────────────────────
 
 export interface Term { term: string; definition: string }
@@ -230,202 +222,17 @@ export function termsOf(course: Course, lesson: Lesson): Term[] {
     .slice(0, 12)
 }
 
-/** Paragraphs of the body, lowercased, for co-occurrence. */
-const prosePartsOf = (lesson: Lesson): string[] =>
-  segments(str(lesson.explanation)).filter((s) => s.type === 'prose')
-    .map((s) => s.content.toLowerCase())
 
 // ── Figures ──────────────────────────────────────────────────────────────────
+//
+// They live in `topicFigures.ts` and they are about the subject rather than
+// about this document. The set that used to be here — a ring of which words
+// shared a paragraph, a grid of which words a quiz named — was checkable and
+// taught nobody anything: a reader studying cessions needs a picture of a
+// cession, not a fact about paragraph two.
 
-/**
- * Where this lesson sits in the course.
- *
- * A locator, not a progress bar. It shows the syllabus order and marks the
- * lessons whose quiz has been passed — and it marks nothing as unavailable,
- * because nothing is.
- */
-export function courseTrack(course: Course, lesson: Lesson): string {
-  const lessons = [...arr<Lesson>(course.lessons)].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-  if (lessons.length < 2) return ''
+export { courseTrack, conceptFlow, courseMap, iconFor, iconSvg } from './topicFigures.js'
 
-  // The track is drawn across 250 units but the box around it is wider on both
-  // sides. The first and last labels are centred on nodes at the ends, so they
-  // hang past the track — in the box as first drawn, "Introduction to Loop
-  // Engineering" lost its "In" and the last lesson lost its closing word.
-  // Widening the viewBox gives the overhang somewhere to go without pulling the
-  // nodes inwards and squeezing every label in the middle.
-  const W = 250
-  const pad = 16
-  const step = (W - pad * 2) / Math.max(1, lessons.length - 1)
-  const y = 15
-  const per = Math.min(30, Math.max(10, Math.floor(step / 2.05)))
-  const bleed = Math.ceil(per * 1.0)
-
-  const nodes = lessons.map((l, i) => {
-    const x = pad + i * step
-    const here = l.id === lesson.id
-    const passed = l.status === 'passed'
-    const stroke = here ? BOLT_VIOLET : passed ? TEAL_ON_LIGHT : BORDER_LIGHT
-    const fill = here ? BOLT_VIOLET : passed ? TEAL_ON_LIGHT : '#fff'
-    const [a, b] = wrap2(str(l.title), per)
-    return `<g>
-      <circle cx="${x.toFixed(1)}" cy="${y}" r="${here ? 4 : 3}"
-        fill="${fill}" stroke="${stroke}" stroke-width="0.8"/>
-      ${passed && !here
-    ? `<path d="M${(x - 1.5).toFixed(1)} ${y} l1.2 1.2 l2.2 -2.4" stroke="#fff"
-          stroke-width="0.7" fill="none" stroke-linecap="round"/>` : ''}
-      <text x="${x.toFixed(1)}" y="${y - 6}" font-size="4" text-anchor="middle"
-        font-family="${HEADING_STACK}" font-weight="600"
-        fill="${here ? BOLT_VIOLET : INK_TERTIARY}">${(l.order ?? i) + 1}</text>
-      <text x="${x.toFixed(1)}" y="${y + 8}" font-size="3.6" text-anchor="middle"
-        font-family="${BODY_STACK}" fill="${here ? INK : INK_TERTIARY}">${esc(a)}</text>
-      ${b ? `<text x="${x.toFixed(1)}" y="${y + 12.4}" font-size="3.6" text-anchor="middle"
-        font-family="${BODY_STACK}" fill="${here ? INK : INK_TERTIARY}">${esc(b)}</text>` : ''}
-    </g>`
-  }).join('')
-
-  const passedCount = lessons.filter((l) => l.status === 'passed').length
-
-  return `<figure class="diagram">
-  <svg viewBox="${-bleed} 0 ${W + bleed * 2} 32" width="100%" role="img"
-    aria-label="Lesson ${(lesson.order ?? 0) + 1} of ${lessons.length} in ${esc(str(course.title))}">
-    <line x1="${pad}" y1="${y}" x2="${W - pad}" y2="${y}"
-      stroke="${BORDER_LIGHT}" stroke-width="0.6"/>
-    ${nodes}
-  </svg>
-  <figcaption>The syllabus in the order it was written. The filled marker is this lesson; a tick
-    is a quiz already passed (${passedCount} of ${lessons.length}). Nothing on this track is
-    closed — the order is the course's suggestion, not a sequence you have to earn.</figcaption>
-</figure>`
-}
-
-/**
- * The lesson's own terms, and which of them it discusses together.
- *
- * A line is drawn between two terms that appear in the same paragraph of the
- * explanation. That is all it claims, and the caption says so: co-occurrence is
- * not causation, not hierarchy and not dependency. A map that implied any of
- * those would be inventing a structure the lesson never stated — and a learner
- * revising from it would learn the invention.
- */
-export function conceptMap(course: Course, lesson: Lesson): string {
-  const terms = termsOf(course, lesson)
-  if (terms.length < 3) return ''
-
-  const paras = prosePartsOf(lesson)
-  const shown = terms.slice(0, 9)
-  const hit = shown.map((t) => paras.map((p) => p.includes(t.term.toLowerCase())))
-
-  const links: Array<[number, number]> = []
-  for (let i = 0; i < shown.length; i++) {
-    for (let j = i + 1; j < shown.length; j++) {
-      if (paras.some((_, p) => hit[i]![p] && hit[j]![p])) links.push([i, j])
-    }
-  }
-
-  const W = 250, H = 104, cx = 125, cy = 52, r = 31
-  const pos = shown.map((_, i) => {
-    const a = (i / shown.length) * Math.PI * 2 - Math.PI / 2
-    return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, a }
-  })
-
-  const edges = links.map(([i, j]) =>
-    `<line x1="${pos[i]!.x.toFixed(1)}" y1="${pos[i]!.y.toFixed(1)}"
-       x2="${pos[j]!.x.toFixed(1)}" y2="${pos[j]!.y.toFixed(1)}"
-       stroke="${BOLT_VIOLET}" stroke-width="0.35" stroke-opacity="0.45"/>`).join('')
-
-  const nodes = shown.map((t, i) => {
-    const p = pos[i]!
-    const c = Math.cos(p.a)
-    const anchor = c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle'
-    const lx = p.x + c * 5.5
-    const ly = p.y + Math.sin(p.a) * 5.5 + (Math.abs(c) > 0.25 ? 1.2 : Math.sin(p.a) > 0 ? 3.4 : -1.4)
-    const label = t.term.length > 22 ? `${t.term.slice(0, 21)}…` : t.term
-    return `<g>
-      <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.2"
-        fill="#fff" stroke="${BOLT_VIOLET}" stroke-width="0.7"/>
-      <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" font-size="4.1" text-anchor="${anchor}"
-        font-family="${BODY_STACK}" fill="${INK_SECONDARY}">${esc(label)}</text>
-    </g>`
-  }).join('')
-
-  const caption = links.length > 0
-    ? `Each circle is a term this lesson defines. A line means the two appear in the same
-       paragraph of the explanation — they were introduced together. It does not mean one
-       causes, contains or comes before the other; the lesson did not say that, so neither
-       does this.`
-    : `Each circle is a term this lesson defines. There are no lines because no two of them
-       share a paragraph — this lesson introduces its vocabulary one idea at a time.`
-
-  return `<figure class="diagram">
-  <svg viewBox="0 0 ${W} ${H}" width="100%" role="img"
-    aria-label="Key terms of ${esc(str(lesson.title))} and the paragraphs they share">
-    ${edges}${nodes}
-  </svg>
-  <figcaption>${caption}</figcaption>
-</figure>`
-}
-
-/**
- * Which terms the quiz names.
- *
- * Deterministic to the letter: a dot is a term whose text occurs in the
- * question or one of its options. It is a map of the quiz's surface, not of
- * what the quiz understands — the caption has to say that, because a learner
- * who reads an empty column as "not examined" will skip the term.
- */
-export function quizCoverage(course: Course, lesson: Lesson): string {
-  const questions = arr<QuizQuestion>(lesson.quiz?.questions)
-  const terms = termsOf(course, lesson).slice(0, 8)
-  if (questions.length === 0 || terms.length < 2) return ''
-
-  const rows = questions.length
-  const labelH = 34
-  const rowH = 8
-  const H = labelH + rows * rowH + 4
-  const left = 16
-  // Spread across the width rather than bunching at the left margin: a lesson
-  // with four terms was drawing a grid in the first third of the page with two
-  // thirds of white beside it, which reads as a cropped figure.
-  const colW = Math.min(40, (250 - left - 6) / terms.length)
-
-  const cols = terms.map((t, i) => {
-    const x = left + colW * (i + 0.5)
-    const label = t.term.length > 17 ? `${t.term.slice(0, 16)}…` : t.term
-    return `<text x="${x.toFixed(1)}" y="${labelH - 4}" font-size="3.9" text-anchor="start"
-      font-family="${BODY_STACK}" fill="${INK_SECONDARY}"
-      transform="rotate(-52 ${x.toFixed(1)} ${labelH - 4})">${esc(label)}</text>`
-  }).join('')
-
-  const cells = questions.map((q, r) => {
-    const y = labelH + r * rowH + rowH / 2
-    const hay = `${str(q.question)} ${arr<string>(q.options).join(' ')}`.toLowerCase()
-    const dots = terms.map((t, i) => {
-      const x = left + colW * (i + 0.5)
-      return hay.includes(t.term.toLowerCase())
-        ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.7" fill="${BOLT_VIOLET}"/>`
-        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.7" fill="none"
-             stroke="${BORDER_LIGHT}" stroke-width="0.4"/>`
-    }).join('')
-    return `<g>
-      <line x1="${left - 3}" y1="${(y + rowH / 2).toFixed(1)}" x2="${(left + colW * terms.length).toFixed(1)}"
-        y2="${(y + rowH / 2).toFixed(1)}" stroke="${BORDER_LIGHT}" stroke-width="0.3"/>
-      <text x="0" y="${(y + 1.4).toFixed(1)}" font-size="4" font-family="${BODY_STACK}"
-        fill="${INK_TERTIARY}">Q${r + 1}</text>
-      ${dots}
-    </g>`
-  }).join('')
-
-  return `<figure class="diagram">
-  <svg viewBox="0 0 250 ${H}" width="100%" role="img"
-    aria-label="Which key terms each quiz question names">
-    ${cols}${cells}
-  </svg>
-  <figcaption>A filled dot means the question or one of its answers uses that term word for
-    word. An empty dot means it does not — which is not the same as the idea going untested,
-    because a question can examine a concept without naming it.</figcaption>
-</figure>`
-}
 
 // ── Sections ─────────────────────────────────────────────────────────────────
 
@@ -466,69 +273,103 @@ function coverPage(doc: LessonDoc, generatedAt: string): string {
 }
 
 /** What the lesson set out to teach, and where it sits. */
-function teaches(doc: LessonDoc): Section {
-  const { course, lesson } = doc
-  const objectives = arr<string>(lesson.objectives).map(str).filter(Boolean)
-  const goal = str(course.goal)
+// ── Blocks ───────────────────────────────────────────────────────────────────
+//
+// Each returns the content of one part of a lesson and nothing around it — no
+// heading, no page break. A single-lesson export gives each block a page of its
+// own; a whole-course export runs them together under one heading per lesson.
+// Keeping the content here and the chrome at the call site is what stops the
+// two documents drifting into saying different things about the same lesson.
 
-  return {
-    title: 'What this lesson teaches',
-    lede: str(lesson.summary),
-    body: `${objectives.length
-      ? `<div class="callout">${icon('target', 4.6, ACCENT_ON_LIGHT)}
-        <div><span class="callout-k">By the end of this lesson</span>
-        <ul class="objectives">${objectives.map((o) => `<li>${rich(o)}</li>`).join('')}</ul></div></div>`
-      : '<p class="absent">This lesson records no objectives of its own.</p>'}
-    ${goal ? `<p class="goal"><span class="callout-k">The goal you gave the course</span>${rich(goal)}</p>` : ''}
-    ${courseTrack(course, lesson)}`,
+/** What the lesson set out to teach. */
+export function objectivesBlock(lesson: Lesson): string {
+  const objectives = arr<string>(lesson.objectives).map(str).filter(Boolean)
+  if (objectives.length === 0) {
+    return '<p class="absent">This lesson records no objectives of its own.</p>'
   }
+  return `<div class="callout">${iconSvg('target', 4.6, ACCENT_ON_LIGHT)}
+    <div><span class="callout-k">By the end of this lesson</span>
+    <ul class="objectives">${objectives.map((o) => `<li>${rich(o)}</li>`).join('')}</ul></div></div>`
 }
 
 /** The lesson body, as written, with its code set as code. */
-function theLesson(doc: LessonDoc): Section {
-  const { course, lesson } = doc
+export function bodyBlock(course: Course, lesson: Lesson): string {
   const body = str(lesson.explanation)
-  if (!body) {
-    return {
-      title: 'The lesson',
-      lede: '',
-      body: absent('This lesson has no explanation yet.'),
-    }
-  }
+  if (!body) return absent('This lesson has no explanation yet.')
+
   const terms = termsOf(course, lesson).map((t) => t.term)
   const html = segments(body).map((s) => s.type === 'code'
     ? `<pre>${esc(s.content)}</pre>`
     : `<p>${markTerms(rich(s.content), terms)}</p>`).join('')
-
-  return { title: 'The lesson', lede: '', body: `<div class="prose">${html}</div>` }
+  return `<div class="prose">${html}</div>`
 }
 
 /** The vocabulary, and the map of which terms travel together. */
-function ideas(doc: LessonDoc): Section | null {
-  const { course, lesson } = doc
+export function ideasBlock(course: Course, lesson: Lesson): string {
   const terms = termsOf(course, lesson)
-  if (terms.length === 0) return null
+  if (terms.length === 0) return ''
 
+  const flow = conceptFlow(terms, str(lesson.explanation))
   const defined = terms.filter((t) => t.definition)
-  const table = defined.length
+
+  // The flow already carries each term with its definition. Printing the table
+  // underneath as well said everything twice on one page — so the table is the
+  // fallback for when the figure could not be drawn, not its companion.
+  if (flow) {
+    const rest = defined.filter((t) => !flow.includes(`>${esc(t.term)}<`))
+    return flow + (rest.length
+      ? `<table class="kv">${rest.map((t) =>
+        `<tr><th>${esc(t.term)}</th><td>${rich(t.definition)}</td></tr>`).join('')}</table>`
+      : '')
+  }
+
+  return defined.length
     ? `<table class="kv">${defined.map((t) =>
       `<tr><th>${esc(t.term)}</th><td>${rich(t.definition)}</td></tr>`).join('')}</table>`
     : `<div class="addresses">${terms.map((t) =>
       `<span class="pill">${esc(t.term)}</span>`).join('')}</div>
        <p class="absent">These are the course's key words that appear in this lesson. The lesson
        itself did not define them, so no definitions are printed here.</p>`
+}
 
+/** The recap, on its own. */
+export function recapBlock(lesson: Lesson): string {
+  const recap = str(lesson.recap)
+  return recap ? `<div class="note"><span class="note-k">Quick recap</span>${rich(recap)}</div>` : ''
+}
+
+// ── Sections of the single-lesson document ───────────────────────────────────
+
+function teaches(doc: LessonDoc): Section {
+  const { course, lesson } = doc
+  const goal = str(course.goal)
+  return {
+    title: 'What this lesson teaches',
+    lede: str(lesson.summary),
+    body: `${objectivesBlock(lesson)}
+    ${goal ? `<p class="goal"><span class="callout-k">The goal you gave the course</span>${rich(goal)}</p>` : ''}
+    ${courseTrack(course, lesson)}`,
+  }
+}
+
+function theLesson(doc: LessonDoc): Section {
+  return { title: 'The lesson', lede: '', body: bodyBlock(doc.course, doc.lesson) }
+}
+
+function ideas(doc: LessonDoc): Section | null {
+  const terms = termsOf(doc.course, doc.lesson)
+  if (terms.length === 0) return null
   return {
     title: 'How the ideas connect',
     lede: `${terms.length} term${terms.length === 1 ? '' : 's'} this lesson treats as vocabulary.`,
-    body: `${conceptMap(course, lesson)}${table}`,
+    body: ideasBlock(doc.course, doc.lesson),
   }
 }
 
 /** The worked examples, each with its code where there is any. */
-function examples(doc: LessonDoc): Section | null {
-  const raw = arr<unknown>(doc.lesson.examples)
-  if (raw.length === 0) return null
+export function examplesBlock(lesson: Lesson): string {
+  const raw = arr<unknown>(lesson.examples)
+  if (raw.length === 0) return ''
 
   const cards = raw.map((ex, i) => {
     let description = ''
@@ -556,6 +397,11 @@ function examples(doc: LessonDoc): Section | null {
     </div>`
   }).filter(Boolean).join('')
 
+  return cards
+}
+
+function examplesSection(doc: LessonDoc): Section | null {
+  const cards = examplesBlock(doc.lesson)
   if (!cards) return null
   return {
     title: 'Worked examples',
@@ -567,7 +413,7 @@ function examples(doc: LessonDoc): Section | null {
 /** The recap, then the questions — without their answers. */
 function recapAndQuiz(doc: LessonDoc): Section | null {
   const { course, lesson } = doc
-  const recap = str(lesson.recap)
+  const recap = recapBlock(lesson)
   const questions = arr<QuizQuestion>(lesson.quiz?.questions)
   if (!recap && questions.length === 0) return null
 
@@ -584,10 +430,8 @@ function recapAndQuiz(doc: LessonDoc): Section | null {
       ? `${questions.length} question${questions.length === 1 ? '' : 's'}. ${pass}% to pass — `
         + 'and the rest of the course stays open either way.'
       : '',
-    body: `${recap ? `<div class="note"><span class="note-k">Quick recap</span>${rich(recap)}</div>` : ''}
-    ${questions.length
-      ? `${qs}${quizCoverage(course, lesson)}`
-      : absent('This lesson has no quiz yet.')}`,
+    body: `${recap}
+    ${questions.length ? qs : absent('This lesson has no quiz yet.')}`,
   }
 }
 
@@ -602,7 +446,7 @@ function answerKey(doc: LessonDoc): Section | null {
     const answer = options[at] ?? ''
     return `<div class="a">
       <div class="a-h"><span class="q-n">${i + 1}</span>${rich(str(q.question))}</div>
-      <div class="a-v">${icon('check', 4.2, TEAL_ON_LIGHT)}
+      <div class="a-v">${iconSvg('circle-check', 4.2, TEAL_ON_LIGHT)}
         <span>${answer ? rich(answer) : '<span class="dim">This question records no answer.</span>'}</span></div>
       ${str(q.explanation) ? `<p class="a-w">${rich(str(q.explanation))}</p>` : ''}
     </div>`
@@ -617,22 +461,15 @@ function answerKey(doc: LessonDoc): Section | null {
 
 // ── The document ─────────────────────────────────────────────────────────────
 
-export function renderLessonHtml(
-  doc: LessonDoc,
-  generatedAt = new Date().toISOString().slice(0, 10),
-): string {
-  const font = flowAgentFontFace()
-  const sections = [
-    teaches(doc), theLesson(doc), ideas(doc), examples(doc), recapAndQuiz(doc), answerKey(doc),
-  ].filter((s): s is Section => s !== null)
-
-  const head = (n: number, s: Section): string =>
-    `<div class="sec-head"><div class="sec-n">${String(n).padStart(2, '0')}</div>`
-    + `<h1 class="page-title">${esc(s.title)}</h1></div>`
-    + (s.lede ? `<p class="page-lede">${rich(s.lede)}</p>` : '')
-
-  return `<!doctype html><html><head><meta charset="utf-8"><style>
-${font.css}
+/**
+ * The stylesheet both documents are set in.
+ *
+ * Shared rather than copied. A lesson exported on its own and the same lesson
+ * inside its course have to look like one thing, and the surest way to make
+ * them stop is to keep the rules in two files.
+ */
+export function documentCss(): string {
+  return `${flowAgentFontFace().css}
 @page { size: 297mm 210mm; margin: 15mm 20mm 14mm; }
 @page cover { margin: 0; }
 * { box-sizing: border-box; }
@@ -743,9 +580,46 @@ ol.q-o li { margin: 0 0 1.2mm; }
   font-size: 10.2pt; color: ${TEAL_ON_LIGHT}; font-weight: 600; }
 .a-w { margin: 2mm 0 0 9mm; font-size: 9.6pt; color: ${INK_SECONDARY}; max-width: 170mm;
   font-weight: 400; }
+
+/* A whole-course export runs the parts of a lesson together under one heading
+   rather than giving each a page, so the parts are marked by a rule instead of
+   a break. Four lessons at six pages each is a document nobody carries. */
+h2.block { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt; color: ${INK};
+  margin: 8mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1px solid ${BORDER_LIGHT};
+  max-width: 205mm; break-after: avoid; }
+.lesson-state { font-size: 8.4pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; margin: 0 0 5mm; }
+.lesson-state .passed { color: ${TEAL_ON_LIGHT}; }
+  border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; align-items: baseline; }
+.toc-n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${INK_TERTIARY}; }
+.toc-t { font-size: 10.4pt; }
+.toc-s { font-size: 9.2pt; color: ${INK_SECONDARY}; margin-top: 0.8mm; }
+.toc-v { font-size: 8.6pt; color: ${INK_TERTIARY}; text-align: right; }
+.toc-v.passed { color: ${TEAL_ON_LIGHT}; }
+${FIGURE_CSS}`
+}
+
+/** A section heading and its lede, which travel together across a page break. */
+export const sectionHead = (n: string, title: string, lede: string): string =>
+  `<div class="sec-head"><div class="sec-n">${esc(n)}</div>`
+  + `<h1 class="page-title">${esc(title)}</h1></div>`
+  + (lede ? `<p class="page-lede">${rich(lede)}</p>` : '')
+
+export function renderLessonHtml(
+  doc: LessonDoc,
+  generatedAt = new Date().toISOString().slice(0, 10),
+): string {
+  const sections = [
+    teaches(doc), theLesson(doc), ideas(doc), examplesSection(doc),
+    recapAndQuiz(doc), answerKey(doc),
+  ].filter((s): s is Section => s !== null)
+
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+${documentCss()}
 </style></head><body>
 ${coverPage(doc, generatedAt)}
-${sections.map((s, i) => `<section>${head(i + 1, s)}${s.body}</section>`).join('\n')}
+${sections.map((s, i) => `<section>${
+  sectionHead(String(i + 1).padStart(2, '0'), s.title, s.lede)}${s.body}</section>`).join('\n')}
 </body></html>`
 }
 

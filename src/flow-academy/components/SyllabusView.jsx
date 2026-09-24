@@ -1,5 +1,6 @@
 ﻿import { CheckCircle, Circle, Clock, BookOpen, Target } from 'lucide-react'
 import { computePercentComplete } from '../quizEngine.js'
+import CourseDownload from './CourseDownload.jsx'
 
 function LessonIcon({ status }) {
   if (status === 'passed') return <CheckCircle size={18} className="text-emerald-500 flex-shrink-0" />
@@ -49,16 +50,17 @@ export default function SyllabusView({ course, onOpenLesson }) {
         </div>
       )}
 
-      {/* Start / Continue button */}
+      {/* Start / Continue, and the whole thing as a file */}
       {nextLesson && (
         <button
           onClick={() => onOpenLesson(course.id, nextLesson.id)}
-          className="mb-8 inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+          className="mb-4 inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
           style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
         >
           {pct === 0 ? 'Start Lesson 1' : `Continue — ${nextLesson.title}`}
         </button>
       )}
+      <CourseDownload course={course} />
 
       {/* What you will learn */}
       {course.objectives.length > 0 && (

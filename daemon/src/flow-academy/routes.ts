@@ -51,4 +51,37 @@ export function registerFlowAcademyRoutes(
       return reply.code(500).send({ error: String(err?.message ?? err) })
     }
   })
+
+  /**
+   * A whole course as a lesson plan — every lesson, no quizzes.
+   *
+   * A separate route rather than a flag on the one above, because it is a
+   * different document: the lesson export is one lesson with its quiz and
+   * answer key, this is the material without either.
+   */
+  app.post('/flow-academy/course/export-pdf', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+
+    const course = (req.body as { course?: unknown } | undefined)?.course
+    if (!course || typeof course !== 'object') {
+      return reply.code(400).send({ error: 'a course object is required' })
+    }
+    if (!Array.isArray((course as any).lessons) || (course as any).lessons.length === 0) {
+      return reply.code(400).send({ error: 'the course has no lessons to print' })
+    }
+
+    const { renderCoursePdf } = await import('./report/coursePdf.js')
+    try {
+      const bytes = await renderCoursePdf(course as never)
+      const name = String((course as any).title ?? '')
+        .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 70)
+      return reply
+        .header('content-type', 'application/pdf')
+        .header('content-disposition', `attachment; filename="${name || 'course'}-lesson-plan.pdf"`)
+        .send(bytes)
+    } catch (err: any) {
+      req.log.error({ err }, 'flow-academy course pdf export failed')
+      return reply.code(500).send({ error: String(err?.message ?? err) })
+    }
+  })
 }

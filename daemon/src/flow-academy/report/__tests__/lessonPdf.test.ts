@@ -6,18 +6,20 @@
 // with no body exports as a lesson with no body, and a section with nothing in
 // it is left out rather than padded.
 //
-// The second is the figures. Each one is derived from the lesson, and each
-// caption states what from. That is the whole reason they are trustworthy — a
-// concept map that quietly started implying dependency, or a coverage grid whose
-// empty cells started reading as "untested", would be a picture a learner
-// believes and cannot check. The captions are asserted here for that reason;
-// they are load-bearing, not decoration.
+// The second is the figures. They are about the subject now rather than about
+// the document, but they are still built only from what the lesson wrote — its
+// terms, its order, its definitions — and each caption states what from. That is
+// the whole reason they can be trusted. A flow that quietly started implying one
+// idea causes the next would be a picture a learner believes and cannot check,
+// so those captions are asserted here: they are load-bearing, not decoration.
 
 import { describe, it, expect } from 'vitest'
 import {
-  renderLessonHtml, termsOf, courseTrack, conceptMap, quizCoverage,
+  renderLessonHtml, termsOf, courseTrack, conceptFlow, iconFor, iconSvg,
   type Course, type Lesson,
 } from '../lessonPdf.js'
+import { inLessonOrder } from '../topicFigures.js'
+import { LUCIDE } from '../icons.js'
 
 const course: Course = {
   id: 'course_1',
@@ -33,8 +35,8 @@ const course: Course = {
   ],
 }
 
-// Paragraph 1 names two terms; paragraph 2 names the third on its own; the
-// last block is code. That shape is what the co-occurrence figure is read on.
+// Three terms introduced in a definite order, and a block of code at the end.
+// The order is what the concept flow is read on.
 const lesson: Lesson = {
   id: 'l2',
   title: 'Designing Loops with Triggers',
@@ -192,71 +194,129 @@ describe('the key terms', () => {
 
 // ── The figures ──────────────────────────────────────────────────────────────
 
+describe('choosing an icon for an idea', () => {
+  it('picks one that matches what the words mean', () => {
+    expect(iconFor('cession', 'Risk transferred from the cedent to the reinsurer'))
+      .toBe('arrow-right-left')
+    expect(iconFor('settlement', 'The payout once a claim is agreed')).toBe('banknote')
+    expect(iconFor('stop rule', 'A condition that ends the run')).toBe('circle-stop')
+    expect(iconFor('verifier', 'A check on what the loop produced')).toBe('circle-check')
+  })
+
+  // Longest keyword wins, so a term is not captured by a short word that
+  // happens to sit inside it.
+  it('prefers the more specific match', () => {
+    expect(iconFor('settlement procedure')).toBe('banknote')
+  })
+
+  // A plain substring test put a document icon on "key performance indicators",
+  // because per-FORM-ance contains `form`. A keyword has to begin a word.
+  it('does not match a keyword buried inside a longer word', () => {
+    expect(iconFor('key performance indicators (KPIs)',
+      'Measurable variables used to evaluate a process')).toBe('chart-column')
+    expect(iconFor('performance')).toBeNull()
+  })
+
+  // The stems still have to work, which is the whole reason only the start is
+  // anchored: `regulat` has to reach regulatory, `verif` has to reach verifier.
+  it('still matches a keyword that only starts the word', () => {
+    expect(iconFor('regulatory')).toBe('scale')
+    expect(iconFor('verifier')).toBe('circle-check')
+    expect(iconFor('calculations')).toBe('calculator')
+  })
+
+  // The words a subject is actually taught in.
+  it('reads the vocabulary of a real course', () => {
+    expect(iconFor('cession', 'A formal transfer of risk to another entity'))
+      .toBe('arrow-right-left')
+    expect(iconFor('premium', 'The fee paid by the ceding company')).toBe('coins')
+    expect(iconFor('contract', 'A legal agreement between the parties')).toBe('handshake')
+    expect(iconFor('reinsurance', 'Insurance an insurer buys against its own risk')).toBe('shield')
+  })
+
+  // A decorative icon on a term it does not describe is worse than a blank: a
+  // reader assumes the icons carry meaning and reads one in.
+  it('returns nothing rather than a default when nothing fits', () => {
+    expect(iconFor('zzzqux', 'wibble frobnitz')).toBeNull()
+    expect(iconFor('')).toBeNull()
+  })
+
+  it('draws with the real Lucide artwork', () => {
+    // The first path of Lucide's own circle-check, verbatim.
+    expect(LUCIDE['circle-check']).toContain('<circle cx="12" cy="12" r="10"/>')
+    expect(iconSvg('circle-check', 4, '#000')).toContain('stroke="#000"')
+    expect(iconSvg(null, 4, '#000')).toBe('')
+    expect(iconSvg('not-an-icon', 4, '#000')).toBe('')
+  })
+})
+
+describe('the concept flow', () => {
+  const terms = termsOf(course, lesson)
+  const fig = conceptFlow(terms, lesson.explanation ?? '')
+
+  // The order a reader will meet them, which is the lesson's order and not the
+  // glossary's.
+  it('runs the ideas in the order the lesson introduces them', () => {
+    expect(inLessonOrder(terms, lesson.explanation ?? '').map((t) => t.term))
+      .toEqual(['trigger', 'verifier', 'stop rule'])
+  })
+
+  it('carries each idea with the definition the lesson gave it', () => {
+    expect(fig).toContain('A condition that starts the loop.')
+    expect(fig).toContain('A check on what the loop produced.')
+  })
+
+  it('illustrates them rather than numbering them', () => {
+    // trigger → zap, verifier → circle-check, stop rule → circle-stop.
+    expect(fig).toContain(LUCIDE['zap'])
+    expect(fig).toContain(LUCIDE['circle-check'])
+    expect(fig).toContain(LUCIDE['circle-stop'])
+  })
+
+  // The one claim this figure could make and must not.
+  it('says the arrows are reading order, not cause', () => {
+    expect(fig).toMatch(/in the order it introduces them/)
+    expect(fig).toMatch(/does not claim one causes the next/)
+  })
+
+  it('says so when it could not illustrate everything', () => {
+    const odd = [{ term: 'wibble', definition: 'zzz' }, { term: 'frobnitz', definition: 'qqq' }]
+    expect(conceptFlow(odd, 'wibble then frobnitz')).toMatch(/carry no icon/)
+  })
+
+  it('is left out when there is not enough to lay out', () => {
+    expect(conceptFlow([{ term: 'trigger', definition: 'x' }], 'a trigger')).toBe('')
+  })
+})
+
 describe('where this lesson sits', () => {
   const fig = courseTrack(course, lesson)
 
-  it('marks the lesson being read and counts what has been passed', () => {
-    expect(fig).toContain('Lesson 2 of 3')
-    expect(fig).toContain('1 of 3')
+  // Which icon a title earns is a judgement the keyword table makes, and
+  // arguing with it in a test pins an opinion rather than a property. What
+  // matters is that the node is a picture of the lesson at all.
+  it('marks each lesson with what it is about, not a bare number', () => {
+    expect(fig).toMatch(/<g transform="translate\(/)
+    expect(fig).toContain(LUCIDE['zap'])          // "Designing Loops with Triggers"
+    expect(fig).toContain(LUCIDE['circle-check']) // "Implementing Verifiers"
   })
 
-  // The figure is a locator. The moment it starts drawing lessons as closed it
-  // is telling the reader something the app stopped doing.
+  it('counts what has been passed and marks the lesson being read', () => {
+    expect(fig).toMatch(/1 of 3/)
+    expect(fig).toMatch(/heavier ring is this lesson/)
+  })
+
+  // The figure is a locator. The moment it draws a lesson as closed it is
+  // telling the reader something the app stopped doing.
   it('says the track is not a sequence to be earned', () => {
-    expect(fig).toMatch(/Nothing on this track is\s+closed/)
+    expect(fig).toMatch(/Nothing here is closed/)
+  })
+
+  it('drops the "this lesson" note when there is no current lesson', () => {
+    expect(courseTrack(course, null)).not.toMatch(/heavier ring/)
   })
 
   it('is left out of a course with a single lesson', () => {
     expect(courseTrack({ ...course, lessons: [course.lessons![0]!] }, lesson)).toBe('')
-  })
-})
-
-describe('the concept map', () => {
-  const fig = conceptMap(course, lesson)
-
-  it('draws one line for the one pair of terms that share a paragraph', () => {
-    // trigger + verifier are in paragraph one; "stop rule" is alone in two.
-    expect(fig.match(/stroke-opacity="0\.45"/g) ?? []).toHaveLength(1)
-  })
-
-  // The single most dangerous thing this figure could do is imply an ordering
-  // the lesson never claimed.
-  it('states that a line is co-occurrence and not causation', () => {
-    expect(fig).toMatch(/appear in the same\s+paragraph/)
-    expect(fig).toMatch(/does not mean one\s+causes, contains or comes before the other/)
-  })
-
-  it('says so plainly when no two terms share a paragraph', () => {
-    const apart = {
-      ...lesson,
-      explanation: 'A trigger starts it.\n\nA verifier checks it.\n\nA stop rule ends it.',
-    }
-    const out = conceptMap(course, apart)
-    expect(out).toMatch(/no lines because no two of them\s+share a paragraph/)
-    expect(out).not.toMatch(/stroke-opacity/)
-  })
-
-  it('is left out when there is not enough vocabulary to map', () => {
-    expect(conceptMap(course, { ...lesson, glossary: { trigger: 'x' }, explanation: 'A trigger.' })).toBe('')
-  })
-})
-
-describe('the quiz coverage grid', () => {
-  const fig = quizCoverage(course, lesson)
-
-  it('fills a dot only where the question names the term', () => {
-    const filled = (fig.match(/fill="#863bff"/g) ?? []).length
-    // q1 names "trigger"; q2 names "stop rule". Nothing else matches.
-    expect(filled).toBe(2)
-  })
-
-  // An empty cell is the easiest thing in the document to misread, and the
-  // misreading — "this term is not on the quiz, skip it" — costs the reader.
-  it('says an empty dot is not the same as an untested idea', () => {
-    expect(fig).toMatch(/not the same as the idea going untested/)
-  })
-
-  it('is left out when there is no quiz', () => {
-    expect(quizCoverage(course, { ...lesson, quiz: null })).toBe('')
   })
 })
