@@ -52,7 +52,10 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   :root {
     --bg: #05070f; --deep: #0b0d18;
     --glass: rgba(255,255,255,0.04); --glass-2: rgba(255,255,255,0.06);
-    --input: rgba(255,255,255,0.05);
+    /* Black, matching the app. Only the two text boxes use it, and a
+       translucent white behind a full-height block of monospace reads as pale
+       grey rather than as a field. */
+    --input: #000;
     --text: rgba(255,255,255,0.92); --text-2: rgba(255,255,255,0.62); --text-3: rgba(255,255,255,0.38);
     --line: rgba(255,255,255,0.08); --line-2: rgba(255,255,255,0.11);
     --ok: #2dd4bf; --warn: #fbbf24; --accent: #d946ef; --info: #a5b4fc; --danger: #f87171;

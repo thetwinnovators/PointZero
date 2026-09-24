@@ -24,9 +24,12 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2, Upload, Download,
+  Sparkles, Loader2, TriangleAlert,
 } from 'lucide-react'
 import { showToast } from '../notifications/toastStore.js'
 import { buildStandaloneHtml } from './tokenFlow/standalone.js'
+import { rewritePrompt } from './tokenFlow/rewrite.js'
+import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
 
 /**
  * Per-million-token prices, input side.
@@ -65,6 +68,27 @@ export const CHARS_PER_TOKEN = 3.7
 
 const estimateTokens = (text) =>
   (!text || !text.trim()) ? 0 : Math.max(1, Math.ceil(text.length / CHARS_PER_TOKEN))
+
+/**
+ * The model rewrite, which is not one of the four modes.
+ *
+ * Deliberately outside `MODES`: those answer "what did you paste", they run
+ * instantly, and every one of them is in the downloadable copy. This answers a
+ * different question, takes seconds, needs Ollama running, and stays in the
+ * app — so it is kept out of the list the standalone build reads rather than
+ * bolted into it with a flag.
+ */
+const REWRITE_ID = 'flowai'
+
+/**
+ * The two text boxes, which are black rather than the app's input colour.
+ *
+ * `--color-bg-input` is a translucent white — right for a one-line field sitting
+ * on a panel, wrong for a full-height box of monospace, where it reads as pale
+ * grey and takes the contrast off the text. Named here so both boxes cannot
+ * drift apart, and kept out of the token so the change stays in this page.
+ */
+const TEXT_FIELD_BG = '#000'
 
 /**
  * The four ways to make a prompt smaller.
@@ -221,8 +245,15 @@ export default function TokenFlow() {
   const [raw, setRaw] = useState('')
   const [out, setOut] = useState('')
   const [modeId, setModeId] = useState(null)
-  const [modelId, setModelId] = useState('sonnet-5')
+  // The most expensive model anyone here is likely to send to, which is the one
+  // worth being shown by default: an estimate that opens on a cheaper model
+  // flatters the paste, and a reader who never touches the row reads a number
+  // that is low rather than one that is high.
+  const [modelId, setModelId] = useState('opus-5')
   const [copied, setCopied] = useState(false)
+  // What the last model rewrite produced, and what the check made of it.
+  const [rewrite, setRewrite] = useState(null)
+  const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(null)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef(null)
@@ -306,7 +337,41 @@ export default function TokenFlow() {
       return
     }
     setModeId(m.id)
+    setRewrite(null)
     setOut(m.run(raw))
+  }
+
+  /**
+   * The model's turn.
+   *
+   * Everything the four transforms produce can be checked by reading it. This
+   * cannot — a rewrite that dropped a requirement still reads like a good
+   * prompt — so what comes back is checked for the literals it was supposed to
+   * keep, and the answer to that check is shown beside the result rather than
+   * used to decide for the reader. The output lands in the same panel as every
+   * other mode: nothing is sent anywhere, and nothing replaces what you typed.
+   */
+  async function runRewrite() {
+    if (!raw.trim()) {
+      showToast({ severity: 'info', title: 'Nothing to rewrite', body: 'Paste a prompt first.' })
+      return
+    }
+    setBusy(true)
+    setRewrite(null)
+    setModeId(null)
+    try {
+      const res = await rewritePrompt(raw)
+      if (!res.ok) {
+        setRewrite(res)
+        showToast({ severity: 'warning', title: 'No rewrite', body: res.reason })
+        return
+      }
+      setOut(res.text)
+      setModeId(REWRITE_ID)
+      setRewrite(res)
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function copyOut() {
@@ -438,14 +503,14 @@ export default function TokenFlow() {
                   Open a file
                 </button>
                 <button
-                  onClick={() => { setRaw(SAMPLE); setOut(''); setModeId(null); setLoaded(null) }}
+                  onClick={() => { setRaw(SAMPLE); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
                   className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
                 >
                   Load a sample
                 </button>
                 {raw && (
                   <button
-                    onClick={() => { setRaw(''); setOut(''); setModeId(null); setLoaded(null) }}
+                    onClick={() => { setRaw(''); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
                     className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-danger)] transition-colors"
                     title="Clear"
                   >
@@ -457,7 +522,7 @@ export default function TokenFlow() {
 
             <textarea
               value={raw}
-              onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null); setLoaded(null) }}
+              onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
               onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => {
@@ -469,7 +534,11 @@ export default function TokenFlow() {
               spellCheck={false}
               className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none transition-colors focus:border-[color:var(--color-accent)]"
               style={{
-                background: 'var(--color-bg-input)',
+                // Black rather than the app's input token, which is a
+                // translucent white and reads as pale grey against the panel.
+                // Overridden here rather than changed at the token, which would
+                // repaint every input in FlowAgent to fix two boxes.
+                background: TEXT_FIELD_BG,
                 border: `1px solid ${dragging ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
                 color: 'var(--color-text-primary)',
               }}
@@ -531,6 +600,47 @@ export default function TokenFlow() {
                   )
                 })}
               </div>
+
+              {/* ── The fifth way, which is not a transform ──
+                  Set apart from the four because it behaves differently in
+                  every way that matters: it takes seconds, it needs Ollama, it
+                  is the only one that reads your prompt rather than its shape,
+                  and it is the only one that can come back wrong in a way you
+                  cannot see by reading it. */}
+              <button
+                onClick={runRewrite}
+                disabled={busy || !OLLAMA_CONFIG.enabled}
+                title={OLLAMA_CONFIG.enabled
+                  ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
+                  : 'Ollama is switched off — turn it on in the gear menu'}
+                className="mt-2 w-full p-3 rounded-lg text-left flex items-start gap-2.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  background: modeId === REWRITE_ID ? 'var(--color-bg-glass-strong)' : 'var(--color-bg-glass)',
+                  border: `1px solid ${modeId === REWRITE_ID ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
+                }}
+              >
+                {busy
+                  ? <Loader2 size={14} className="animate-spin flex-shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />
+                  : <Sparkles size={14} className="flex-shrink-0 mt-0.5" style={{ color: 'var(--color-accent)' }} />}
+                <span className="min-w-0">
+                  <span
+                    className="block text-[12px] font-semibold"
+                    style={{ color: modeId === REWRITE_ID ? 'var(--color-accent)' : 'var(--color-text-primary)' }}
+                  >
+                    {busy ? 'Flow AI is rewriting it…' : 'Or let Flow AI rewrite it'}
+                  </span>
+                  <span className="block text-[10.5px] leading-snug text-[color:var(--color-text-tertiary)] mt-0.5">
+                    {OLLAMA_CONFIG.enabled
+                      ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
+                        + 'machine; slower than the four above, and the only one that can change your meaning.'
+                      : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
+                  </span>
+                </span>
+              </button>
+
+              {rewrite && !rewrite.ok && (
+                <p className="mt-2 text-[11px] text-amber-400/90">{rewrite.reason}</p>
+              )}
             </div>
           </div>
 
@@ -580,7 +690,7 @@ export default function TokenFlow() {
               spellCheck={false}
               className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none"
               style={{
-                background: 'var(--color-bg-input)',
+                background: TEXT_FIELD_BG,
                 border: '1px solid var(--color-border-subtle)',
                 color: out ? 'var(--color-success)' : 'var(--color-text-tertiary)',
               }}
@@ -595,11 +705,64 @@ export default function TokenFlow() {
               <Stat label="Saved per send" value={fmtCost(stats.savedCost)} colour="var(--color-success)" />
             </div>
 
+            {/* What the check made of the rewrite. Shown, not acted on: a
+                dropped number is fatal to one prompt and irrelevant to the
+                next, and only the person who wrote it knows which. */}
+            {rewrite && rewrite.ok && (rewrite.missing.length > 0 || rewrite.grew) && (
+              <div
+                className="rounded-lg p-3 text-[11.5px] leading-relaxed flex gap-2.5"
+                style={{
+                  background: 'rgba(251,191,36,0.07)',
+                  border: '1px solid rgba(251,191,36,0.28)',
+                  color: 'var(--color-text-secondary)',
+                }}
+              >
+                <TriangleAlert size={14} className="flex-shrink-0 mt-0.5" style={{ color: '#fbbf24' }} />
+                <div className="min-w-0">
+                  {rewrite.grew && (
+                    <div className="mb-1.5">
+                      This came back <strong>longer than what you pasted</strong>. Send the original.
+                    </div>
+                  )}
+                  {rewrite.missing.length > 0 && (
+                    <>
+                      <div>
+                        {rewrite.missing.length} thing{rewrite.missing.length === 1 ? '' : 's'} in your
+                        prompt {rewrite.missing.length === 1 ? 'is' : 'are'} not in the rewrite:
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        {rewrite.missing.slice(0, 14).map((lit) => (
+                          <code
+                            key={lit}
+                            className="px-1.5 py-0.5 rounded text-[10.5px] font-mono"
+                            style={{ background: 'var(--color-bg-input)', color: 'var(--color-text-primary)' }}
+                          >
+                            {lit}
+                          </code>
+                        ))}
+                        {rewrite.missing.length > 14 && (
+                          <span className="text-[10.5px] self-center">
+                            and {rewrite.missing.length - 14} more
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div
               className="rounded-lg p-3 text-[11.5px] leading-relaxed"
               style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-tertiary)' }}
             >
-              {mode ? mode.hint : 'Each mode is a plain text transform. Read what it produced before you send it — none of them understands your prompt, they only recognise its shape.'}
+              {modeId === REWRITE_ID
+                ? 'Flow AI rewrote this on your machine. It is the only mode here that understands '
+                  + 'your prompt — which is also why it is the only one that can change what you '
+                  + 'asked for. Read it against the original before you send it.'
+                : mode
+                  ? mode.hint
+                  : 'Each mode is a plain text transform. Read what it produced before you send it — none of them understands your prompt, they only recognise its shape.'}
             </div>
           </div>
         </div>
