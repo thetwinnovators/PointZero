@@ -620,37 +620,41 @@ export default function TokenFlow() {
                 title={OLLAMA_CONFIG.enabled
                   ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
                   : 'Ollama is switched off — turn it on in the gear menu'}
-                className="w-full p-3 rounded-lg text-left flex items-start gap-2.5 transition-colors hover:brightness-125 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={{
-                  // A tint rather than a fill. Saturated violet at full strength
-                  // was the brightest thing on a page of dark panels and pulled
-                  // the eye off the text boxes, which are what you came to read.
-                  // Muted keeps it the one coloured surface here — enough to be
-                  // the primary route without shouting over everything.
+                  // The teal-to-indigo Flow.AI gradient, same as "Enhance with
+                  // Flow.AI" in Venture Flow — the app already has a colour that
+                  // means "this one asks the model", and inventing a second
+                  // makes the reader learn it twice.
+                  //
+                  // At the same SIZE, too, which is the part that matters. The
+                  // same fill across a full-width bar was read as too bright
+                  // twice, and it was not the hue: a 630px slab of it carries
+                  // about four times the weight of the 169px button it was
+                  // drawn for. Small and bright reads as a button; large and
+                  // bright reads as an alert.
                   background: OLLAMA_CONFIG.enabled
-                    ? 'linear-gradient(135deg, rgba(134,59,255,0.20) 0%, rgba(168,85,247,0.12) 100%)'
+                    ? 'linear-gradient(135deg, rgba(20,184,166,0.9) 0%, rgba(99,102,241,0.9) 100%)'
                     : 'var(--color-bg-glass)',
-                  border: `1px solid ${modeId === REWRITE_ID ? 'rgba(167,139,250,0.75)' : 'rgba(134,59,255,0.38)'}`,
+                  color: OLLAMA_CONFIG.enabled ? '#fff' : 'var(--color-text-tertiary)',
+                  border: `1px solid ${modeId === REWRITE_ID ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)'}`,
                 }}
               >
                 {busy
-                  ? <Loader2 size={14} className="animate-spin flex-shrink-0 mt-0.5" style={{ color: '#a78bfa' }} />
-                  : <Sparkles size={14} className="flex-shrink-0 mt-0.5" style={{ color: '#a78bfa' }} />}
-                <span className="min-w-0">
-                  <span className="block text-[12px] font-semibold" style={{ color: '#c4b5fd' }}>
-                    {busy ? 'Flow AI is rewriting it…' : 'Let Flow AI rewrite it'}
-                  </span>
-                  <span
-                    className="block text-[10.5px] leading-snug mt-0.5"
-                    style={{ color: 'var(--color-text-tertiary)' }}
-                  >
-                    {OLLAMA_CONFIG.enabled
-                      ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
-                        + 'machine; slower than the four below, and the only one that can change your meaning.'
-                      : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
-                  </span>
-                </span>
+                  ? <Loader2 size={12} className="animate-spin flex-shrink-0" />
+                  : <Sparkles size={12} className="flex-shrink-0" />}
+                {busy ? 'Flow AI is rewriting it…' : 'Let Flow AI rewrite it'}
               </button>
+
+              {/* The explanation sits outside the button now. Inside, it forced
+                  the button to full width to hold it — which is what made the
+                  fill too heavy in the first place. */}
+              <p className="text-[10.5px] leading-snug text-[color:var(--color-text-tertiary)] mt-2 max-w-[62ch]">
+                {OLLAMA_CONFIG.enabled
+                  ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
+                    + 'machine; slower than the four below, and the only one that can change your meaning.'
+                  : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
+              </p>
 
               {rewrite && !rewrite.ok && (
                 <p className="mt-2 text-[11px] text-amber-400/90">{rewrite.reason}</p>
