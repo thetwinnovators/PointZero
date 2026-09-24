@@ -21,9 +21,9 @@
 // not close enough to bill anyone. The page says that where the number is,
 // rather than in a footnote — a number presented as exact is acted on as exact.
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
-  Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2,
+  Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2, Upload,
 } from 'lucide-react'
 import { showToast } from '../notifications/toastStore.js'
 
@@ -173,6 +173,28 @@ FAIL src/auth/jwt.test.ts
 
 Please explain all your thinking and provide the fix. Thank you so much!`
 
+/**
+ * How much text this will read from disk.
+ *
+ * Two megabytes is roughly half a million tokens — far past anything worth
+ * sending, and already enough to make the count take a visible moment. Beyond
+ * it the answer is "too much" whatever the exact number, so reading further
+ * buys nothing.
+ */
+const MAX_FILE_BYTES = 2 * 1024 * 1024
+
+/** Text this page can actually count. Advisory: a file picked past the filter,
+ *  or dropped, is still checked for binary content after it is read. */
+const ACCEPT = [
+  '.md', '.mdx', '.txt', '.rst', '.log', '.csv', '.json', '.yaml', '.yml', '.toml', '.xml',
+  '.js', '.jsx', '.ts', '.tsx', '.py', '.rb', '.go', '.rs', '.java', '.kt', '.swift',
+  '.c', '.h', '.cpp', '.cs', '.php', '.sh', '.ps1', '.sql', '.html', '.css', '.scss',
+].join(',')
+
+const fmtBytes = (n) => (n >= 1024 * 1024
+  ? `${(n / 1024 / 1024).toFixed(1)} MB`
+  : `${Math.max(1, Math.round(n / 1024))} KB`)
+
 const fmtTokens = (n) => n.toLocaleString()
 const fmtCost = (n) => `$${n.toFixed(4)}`
 
@@ -200,8 +222,62 @@ export default function TokenFlow() {
   const [modeId, setModeId] = useState(null)
   const [modelId, setModelId] = useState('sonnet-5')
   const [copied, setCopied] = useState(false)
+  const [loaded, setLoaded] = useState(null)
+  const [dragging, setDragging] = useState(false)
+  const fileRef = useRef(null)
 
   const model = MODELS.find((m) => m.id === modelId) ?? MODELS[1]
+
+  /**
+   * A file, read here and never sent.
+   *
+   * `FileReader` reads from the user's disk into this tab. Nothing is uploaded
+   * — which is the whole promise of this page, and is why a file picker is
+   * safe to offer at all: the alternative on most tools is a server round trip
+   * to count characters.
+   */
+  function loadFile(file) {
+    if (!file) return
+
+    // ── Two refusals, both with the number in them ──
+    //
+    // A 40MB log is about eleven million tokens. Reading it would lock the tab
+    // for seconds to tell somebody what they already know, so the limit is
+    // stated rather than enforced silently.
+    if (file.size > MAX_FILE_BYTES) {
+      showToast({
+        severity: 'error',
+        title: 'That file is too big to count here',
+        body: `${fmtBytes(file.size)} — the limit is ${fmtBytes(MAX_FILE_BYTES)}, which is already `
+          + `around ${fmtTokens(Math.round(MAX_FILE_BYTES / CHARS_PER_TOKEN))} tokens.`,
+      })
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onerror = () => showToast({
+      severity: 'error', title: 'Could not read that file', body: file.name,
+    })
+    reader.onload = () => {
+      const text = String(reader.result ?? '')
+      // A PDF or an image read as text is a screen of replacement characters
+      // and a token count that means nothing. Better to say so.
+      if (text.includes('\u0000') || /�{4,}/.test(text.slice(0, 4000))) {
+        showToast({
+          severity: 'error',
+          title: 'That looks like a binary file',
+          body: 'This counts text — a document, a source file, a log. A PDF or an image has to be '
+            + 'converted to text first.',
+        })
+        return
+      }
+      setRaw(text)
+      setOut('')
+      setModeId(null)
+      setLoaded({ name: file.name, bytes: file.size })
+    }
+    reader.readAsText(file)
+  }
 
   // Recomputed from the text on every keystroke rather than stored: there is
   // no state here that the textareas do not already hold, and a cached count
@@ -263,16 +339,31 @@ export default function TokenFlow() {
           <div className="glass-panel p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] font-semibold">What you were going to send</div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={ACCEPT}
+                  className="hidden"
+                  onChange={(e) => { loadFile(e.target.files?.[0]); e.target.value = '' }}
+                />
                 <button
-                  onClick={() => { setRaw(SAMPLE); setOut(''); setModeId(null) }}
+                  onClick={() => fileRef.current?.click()}
+                  className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
+                  title="Read a file from this machine. It is read in the browser and never uploaded."
+                >
+                  <Upload size={12} />
+                  Open a file
+                </button>
+                <button
+                  onClick={() => { setRaw(SAMPLE); setOut(''); setModeId(null); setLoaded(null) }}
                   className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
                 >
                   Load a sample
                 </button>
                 {raw && (
                   <button
-                    onClick={() => { setRaw(''); setOut(''); setModeId(null) }}
+                    onClick={() => { setRaw(''); setOut(''); setModeId(null); setLoaded(null) }}
                     className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-danger)] transition-colors"
                     title="Clear"
                   >
@@ -284,16 +375,32 @@ export default function TokenFlow() {
 
             <textarea
               value={raw}
-              onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null) }}
-              placeholder="Paste a prompt, a file, a git log, terminal output — anything you were about to put in front of the model."
+              onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null); setLoaded(null) }}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setDragging(false)
+                loadFile(e.dataTransfer?.files?.[0])
+              }}
+              placeholder="Paste a prompt, a file, a git log, terminal output — or drop a file here."
               spellCheck={false}
               className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none transition-colors focus:border-[color:var(--color-accent)]"
               style={{
                 background: 'var(--color-bg-input)',
-                border: '1px solid var(--color-border-subtle)',
+                border: `1px solid ${dragging ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
                 color: 'var(--color-text-primary)',
               }}
             />
+
+            {loaded && (
+              <div className="flex items-center gap-2 text-[11px] text-[color:var(--color-text-tertiary)] -mt-2">
+                <FileText size={11} />
+                <span className="truncate" title={loaded.name}>{loaded.name}</span>
+                <span className="tabular-nums">· {fmtBytes(loaded.bytes)}</span>
+                <span className="ml-auto">read in this browser, not uploaded</span>
+              </div>
+            )}
 
             <div
               className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
