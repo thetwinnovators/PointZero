@@ -22,6 +22,13 @@
 // solution LAST — after the evidence that earns it, and carrying a diagram,
 // because the shape of a thing is read faster than it is described.
 //
+// The discovery interview sits third, right behind the framing it produced. It
+// used to be one entry among seven in the appendix, which put the longest piece
+// of reasoning the sprint holds six sections away from the claims derived from
+// it — the pain points are read out of those answers, the score weighs those
+// pains, and the verdict follows the score. A reader deciding whether to
+// believe page one has to be able to reach what page one was built on.
+//
 // ── It says only what the sprint said ────────────────────────────────────────
 //
 // Nothing here is generated at export time. Every section is a view of stage
@@ -228,6 +235,106 @@ function proseOf(v: unknown): string {
     .filter(Boolean).join(' ')
 }
 
+/**
+ * One question from the discovery interview, and the answer it got.
+ *
+ * The stage writes a regular shape — a numbered heading, a bold question that
+ * opens with the lens it is asking through, then the answer as markdown:
+ *
+ *     ### Q1:
+ *     **WHO: What specific pain points do batch developers experience?**
+ *
+ *     - **Batch Developers:**
+ *       - Frequent delays …
+ */
+export interface DiscoveryQA { n: string; label: string; question: string; answer: string }
+
+/**
+ * The interview, split back into the exchanges it was written as.
+ *
+ * Returns nothing when the text has no numbered questions to split on, which is
+ * the case when somebody typed their own answers straight into the box. The
+ * caller prints the whole thing as prose then — losing the structure is far
+ * better than losing the content.
+ */
+export function parseDiscovery(raw: unknown): DiscoveryQA[] {
+  const text = str(raw)
+  if (!text) return []
+
+  const chunks = text.split(/^[ \t]*#{1,6}[ \t]*Q[ \t]*(\d+)[ \t]*[:.]?[ \t]*$/gim)
+  if (chunks.length < 3) return []
+
+  const out: DiscoveryQA[] = []
+  for (let i = 1; i < chunks.length; i += 2) {
+    const body = (chunks[i + 1] ?? '').trim()
+    if (!body) continue
+
+    let label = ''
+    let question = ''
+    let answer = body
+
+    // The question is the first bold run. Everything after it is the answer.
+    const bold = body.match(/^\*\*([\s\S]+?)\*\*/)
+    if (bold) {
+      const q = bold[1]!.trim()
+      // "WHO: …", "CURRENT STATE: …" — the lens the question asks through.
+      const lens = q.match(/^([A-Z][A-Z \-/&]{1,28}):\s*([\s\S]+)$/)
+      if (lens) { label = lens[1]!.trim(); question = lens[2]!.trim() } else { question = q }
+      answer = body.slice(bold[0].length).trim()
+    }
+
+    out.push({ n: chunks[i]!, label, question, answer })
+  }
+  return out
+}
+
+/**
+ * The discovery interview, printed as the exchange it was.
+ *
+ * ── Why it is here and not buried in the appendix ────────────────────────────
+ *
+ * It was already in the export — as one more entry in "Curated information and
+ * data", six sections back, rendered as an undifferentiated wall of markdown.
+ * That is the wrong place for it twice over. It is the longest piece of
+ * reasoning the sprint holds, and every stage after it is derived from it: the
+ * pain points are read out of these answers, the scoring weighs those pains,
+ * and the verdict follows the score. A reader who wants to know whether to
+ * believe the recommendation has to be able to read what it was built on.
+ *
+ * ── And it says where the answers came from ──────────────────────────────────
+ *
+ * The answers are written in the target user's voice, by Flow.AI unless
+ * somebody typed over them. That has to be on the page. A document that
+ * presents a model's impression of a batch developer as though it were an
+ * interview with one is the most misleading thing this export could do — the
+ * reader would weigh it as field evidence, and the whole chain above rests on
+ * it.
+ */
+function discovery(it: SprintItem): string {
+  const raw = str(it.problemDiscovery)
+  const head = pageHead('03', 'The discovery interview',
+    'Answered in the target user\'s voice — by Flow.AI unless somebody typed over it. These are '
+    + 'stated experience, not observed behaviour, and every stage below is derived from them.')
+
+  if (!raw) {
+    return pageHead('03', 'The discovery interview', '')
+      + absent('The discovery stage writes this interview.')
+  }
+
+  const qas = parseDiscovery(raw)
+  if (qas.length === 0) {
+    // Typed in by hand, with no question headings to split on.
+    return `${head}<div class="doc"><div class="doc-b">${markdownToHtml(raw)}</div></div>`
+  }
+
+  return head + qas.map((qa) => `<div class="qa">
+    <div class="qa-h"><span class="qa-n">Q${esc(qa.n)}</span>${
+  qa.label ? `<span class="qa-k">${esc(qa.label)}</span>` : ''}</div>
+    ${qa.question ? `<p class="qa-q">${rich(qa.question)}</p>` : ''}
+    <div class="doc-b qa-a">${markdownToHtml(qa.answer)}</div>
+  </div>`).join('')
+}
+
 /** What the sprint was asked to look at, and who it concerns. */
 function framing(it: SprintItem): string {
   const s1 = (it.stage1 ?? {}) as Record<string, unknown>
@@ -285,7 +392,6 @@ function framing(it: SprintItem): string {
  */
 function curated(it: SprintItem): string {
   const docs: Array<[string, string]> = ([
-    ['Problem discovery', str(it.problemDiscovery)],
     ['Intent-driven discovery', str(it.intentDiscovery)],
     ['Competitive research', str(it.competitiveResearch)],
     ['AI-enhanced concept', str(it.aiConcept)],
@@ -295,11 +401,11 @@ function curated(it: SprintItem): string {
   ] as Array<[string, string]>).filter((d) => d[1].length > 0)
 
   if (docs.length === 0) {
-    return pageHead('07', 'Curated information and data', '')
+    return pageHead('08', 'Curated information and data', '')
       + absent('The long-form stages — discovery, competitive research, the PRD — write these.')
   }
 
-  return `${pageHead('07', 'Curated information and data',
+  return `${pageHead('08', 'Curated information and data',
     `${docs.length} long-form ${docs.length === 1 ? 'document' : 'documents'} the sprint produced, `
     + 'carried through in full rather than summarised.')}
   ${docs.map(([name, body]) => `<div class="doc">
@@ -312,7 +418,7 @@ function curated(it: SprintItem): string {
 function painPoints(it: SprintItem): string {
   const pains = arr<Record<string, unknown>>(it.stage2)
   if (pains.length === 0) {
-    return pageHead('03', 'What people hit', '') + absent('Pain points come from the discovery stage.')
+    return pageHead('04', 'What people hit', '') + absent('Pain points come from the discovery stage.')
   }
   const rows = pains.map((p) => {
     const sev = str(p['severity']).toLowerCase()
@@ -331,7 +437,7 @@ function painPoints(it: SprintItem): string {
     return m
   }, {})
 
-  return `${pageHead('03', 'What people hit', `${pains.length} pain points, as the sprint recorded them.`)}
+  return `${pageHead('04', 'What people hit', `${pains.length} pain points, as the sprint recorded them.`)}
   <div class="chips">${Object.entries(bySev).map(([k, n]) =>
     `<div class="chip"><span class="dot" style="background:${PAIN_COLOUR[k] ?? INK_TERTIARY}"></span>
       <span class="n">${n}</span><span class="l">${esc(k)}</span></div>`).join('')}</div>
@@ -356,7 +462,7 @@ function preparation(it: SprintItem): string {
     : arr<unknown>(it.assumptions)
 
   if (assumptions.length === 0) {
-    return pageHead('04', 'Before you build', '')
+    return pageHead('05', 'Before you build', '')
       + absent('Assumptions come from the synthesis stage.')
   }
 
@@ -369,7 +475,7 @@ function preparation(it: SprintItem): string {
       dependency. An assumption carried into a build is a decision nobody made.</div></div></li>`
   }).join('')
 
-  return `${pageHead('04', 'Before you build',
+  return `${pageHead('05', 'Before you build',
     'Each of these is something the sprint assumed rather than established. They are the '
     + 'preparation: the work that decides whether the rest is worth doing.')}
   <ol class="steps">${steps}</ol>`
@@ -380,7 +486,7 @@ function execution(it: SprintItem): string {
   const s6 = (it.stage6 ?? {}) as Record<string, unknown>
   const plan = arr<unknown>(s6['next30Days'])
   if (plan.length === 0) {
-    return pageHead('05', 'Execution', '') + absent('The 30-day plan comes from the synthesis stage.')
+    return pageHead('06', 'Execution', '') + absent('The 30-day plan comes from the synthesis stage.')
   }
 
   const steps = plan.map((p, i) => {
@@ -398,7 +504,7 @@ function execution(it: SprintItem): string {
         <span><strong>Done when</strong> ${rich(test)}</span></div>` : ''}</div></li>`
   }).join('')
 
-  return `${pageHead('05', 'Execution',
+  return `${pageHead('06', 'Execution',
     `The first thirty days, as the sprint set them out. ${plan.length} steps, in order.`)}
   <ol class="steps">${steps}</ol>`
 }
@@ -411,7 +517,7 @@ function scoring(it: SprintItem): string {
   const names = Object.keys(pillars)
 
   if (criteria.length === 0 && names.length === 0) {
-    return pageHead('06', 'How it scored', '') + absent('Scoring comes from the evaluation stage.')
+    return pageHead('07', 'How it scored', '') + absent('Scoring comes from the evaluation stage.')
   }
 
   // A bar per pillar, drawn rather than described: the shape of a lopsided
@@ -441,7 +547,7 @@ function scoring(it: SprintItem): string {
     <td class="sub">${esc(c['rationale'])}</td>
   </tr>`).join('')
 
-  return `${pageHead('06', 'How it scored',
+  return `${pageHead('07', 'How it scored',
     'The numbers behind the verdict. A pillar is a weighted view of the concept; the criteria '
     + 'below it are what the model actually rated.')}
   ${bars ? `<div class="bars">${bars}</div>` : ''}
@@ -469,7 +575,7 @@ function scoring(it: SprintItem): string {
 function solution(it: SprintItem): string {
   const concepts = arr<Record<string, unknown>>(it.stage3)
   if (concepts.length === 0) {
-    return pageHead('08', 'The solution', '') + absent('Concepts come from the ideation stage.')
+    return pageHead('09', 'The solution', '') + absent('Concepts come from the ideation stage.')
   }
   const pains = arr<Record<string, unknown>>(it.stage2)
   const painTitle = (id: string): string =>
@@ -492,7 +598,7 @@ function solution(it: SprintItem): string {
     `<span class="pill">${esc(painTitle(id))}</span>`).join('')}</div>` : ''}
   </div>`).join('')
 
-  return `${pageHead('08', 'The solution',
+  return `${pageHead('09', 'The solution',
     'Read last, on purpose: a proposal met before the evidence is a pitch, and met after it is '
     + 'a conclusion.')}
   ${solutionDiagram(str(lead['title']), addressed.map(painTitle), str(it.wedge))}
@@ -553,7 +659,7 @@ export function solutionDiagram(concept: string, pains: string[], outcome: strin
 export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOString().slice(0, 10)): string {
   const font = flowAgentFontFace()
   const sections = [
-    recommendation(it), framing(it), painPoints(it),
+    recommendation(it), framing(it), discovery(it), painPoints(it),
     preparation(it), execution(it), scoring(it), curated(it), solution(it),
   ]
 
@@ -691,6 +797,7 @@ ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding:
 .doc-b p { margin: 0 0 2.6mm; }
 .doc-b ul, .doc-b ol { margin: 0 0 3mm; padding-left: 5mm; }
 .doc-b li { margin: 0 0 1.2mm; }
+.doc-b li > ul, .doc-b li > ol { margin: 1mm 0 1.5mm; }
 .doc-b table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 0 0 4mm; }
 .doc-b th { text-align: left; font-size: 7.4pt; letter-spacing: .12em; text-transform: uppercase;
   color: ${INK_TERTIARY}; border-bottom: 1px solid ${INK}; padding: 0 2.5mm 1.5mm 0; }
@@ -700,6 +807,20 @@ ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding:
   color: ${INK_SECONDARY}; }
 .doc-b pre { background: ${WASH}; padding: 3mm; font-size: 8.4pt; white-space: pre-wrap;
   overflow-wrap: anywhere; }
+/* Question and answer. A question stays with the start of its answer, but the
+   block as a whole is allowed to break: some answers run half a page, and
+   refusing to split them would leave the page before mostly empty. */
+.qa { border-top: 1px solid ${BORDER_LIGHT}; padding: 4.5mm 0; max-width: 205mm; }
+.qa-h { display: flex; align-items: baseline; gap: 3mm; break-after: avoid; }
+.qa-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11.5pt;
+  color: ${INK_TERTIARY}; }
+.qa-k { font-size: 7.4pt; letter-spacing: .16em; text-transform: uppercase;
+  color: ${ACCENT_ON_LIGHT}; font-weight: 600; }
+.qa-q { font-size: 11pt; font-weight: 600; line-height: 1.5; margin: 1.5mm 0 3mm;
+  max-width: 180mm; break-after: avoid; }
+.qa-a { color: ${INK_SECONDARY}; }
+.qa-a > *:last-child { margin-bottom: 0; }
+
 .concept { border-top: 1px solid ${BORDER_LIGHT}; padding: 4mm 0; break-inside: avoid; }
 .concept.lead { border-top: 2px solid ${INK}; }
 .concept-h { display: flex; align-items: baseline; gap: 3mm; font-size: 11.5pt; }

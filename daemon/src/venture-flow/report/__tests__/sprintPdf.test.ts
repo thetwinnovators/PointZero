@@ -6,7 +6,9 @@
 // nothing prints as absent rather than being filled in.
 
 import { describe, it, expect } from 'vitest'
-import { renderSprintHtml, solutionDiagram, type SprintItem } from '../sprintPdf.js'
+import {
+  renderSprintHtml, solutionDiagram, parseDiscovery, type SprintItem,
+} from '../sprintPdf.js'
 
 const full: SprintItem = {
   id: 'vf_test',
@@ -141,5 +143,126 @@ describe('the diagram', () => {
   it('says the arrow is a claim rather than a measurement', () => {
     const svg = solutionDiagram('X', ['a pain'], 'a wedge')
     expect(svg).toMatch(/claim the sprint made, not a result it measured/)
+  })
+})
+
+// ── The discovery interview ──────────────────────────────────────────────────
+//
+// It was in the export before this, as one entry among seven in the appendix,
+// printed as an undifferentiated wall of markdown six sections behind the
+// claims built on it. Two things have to hold now: the exchange is readable as
+// an exchange, and the page says where the answers came from. Everything in the
+// report above it — the pains, the score, the verdict — is derived from these
+// answers, so a reader who takes them for field research will over-trust the
+// whole chain.
+
+const TRANSCRIPT = `### Q1:
+**WHO: What specific pain points do batch developers and DBAs experience?**
+
+- **Batch Developers:**
+  - Frequent delays from manual error handling.
+- **DBAs:**
+  - Data inconsistencies that require updates in the batch processes.
+
+### Q2:
+**CURRENT STATE: How do current batch flows impact audit accuracy?**
+
+Files move by FTP, which is unreliable and slow.
+
+### Q3:
+**What would good look like a year from now?**
+
+One place to see every run.`
+
+describe('reading the interview back', () => {
+  const qas = parseDiscovery(TRANSCRIPT)
+
+  it('splits it into the exchanges it was written as', () => {
+    expect(qas.map((q) => q.n)).toEqual(['1', '2', '3'])
+  })
+
+  it('keeps the lens the question asks through, apart from the question', () => {
+    expect(qas[0]!.label).toBe('WHO')
+    expect(qas[0]!.question).toBe(
+      'What specific pain points do batch developers and DBAs experience?')
+    expect(qas[1]!.label).toBe('CURRENT STATE')
+  })
+
+  it('reads a question that carries no lens', () => {
+    expect(qas[2]!.label).toBe('')
+    expect(qas[2]!.question).toBe('What would good look like a year from now?')
+  })
+
+  it('keeps the whole answer, including its markdown', () => {
+    expect(qas[0]!.answer).toContain('- **Batch Developers:**')
+    expect(qas[0]!.answer).toContain('Frequent delays from manual error handling.')
+    expect(qas[0]!.answer, 'the question is not repeated inside its own answer')
+      .not.toContain('What specific pain points')
+  })
+
+  // Somebody typing straight into the box writes no headings. Losing the
+  // structure is fine; losing the content is not.
+  it('gives back nothing for free-form text, so the caller prints it whole', () => {
+    expect(parseDiscovery('We spoke to three teams. They all said the same thing.')).toEqual([])
+    expect(parseDiscovery('')).toEqual([])
+    expect(parseDiscovery(null)).toEqual([])
+  })
+})
+
+describe('the discovery section', () => {
+  const html = renderSprintHtml({ ...full, problemDiscovery: TRANSCRIPT }, '2026-09-23')
+
+  // Anchored on the heading markup, not the words: the stylesheet above the
+  // body talks about questions and answers too, and matching prose found a CSS
+  // comment and read the section as coming first.
+  const titleAt = (t: string) => html.indexOf(`class="page-title">${t}<`)
+
+  it('has a section of its own, behind the problem it framed', () => {
+    expect(titleAt('The problem')).toBeGreaterThan(-1)
+    expect(titleAt('The problem')).toBeLessThan(titleAt('The discovery interview'))
+    expect(titleAt('The discovery interview')).toBeLessThan(titleAt('What people hit'))
+  })
+
+  it('prints every question and every answer', () => {
+    expect(html).toContain('What specific pain points do batch developers and DBAs experience?')
+    expect(html).toContain('Frequent delays from manual error handling.')
+    expect(html).toContain('How do current batch flows impact audit accuracy?')
+    expect(html).toContain('Files move by FTP')
+    expect(html).toContain('One place to see every run.')
+  })
+
+  // The answers group complaints under the persona that has them, indented one
+  // level. The markdown renderer only matched a list item at the start of a
+  // line, so those indented lines fell through to the paragraph branch and a
+  // real answer — three personas, three complaints each — printed as one run-on
+  // line with its hyphens still attached.
+  it('keeps a complaint under the persona it belongs to', () => {
+    expect(html).toContain('<li><strong>Batch Developers:</strong><ul>'
+      + '<li>Frequent delays from manual error handling.</li></ul></li>')
+    expect(html, 'a sub-item still carrying its marker never became a list item')
+      .not.toMatch(/<p>[^<]*- Frequent delays/)
+  })
+
+  // The single most important sentence on the page.
+  it('says the answers are written in the user\'s voice, not gathered from one', () => {
+    expect(html).toMatch(/Answered in the target user's voice/)
+    expect(html).toMatch(/stated experience, not observed behaviour/)
+  })
+
+  it('does not also print it in the appendix', () => {
+    expect(html.match(/Frequent delays from manual error handling\./g) ?? []).toHaveLength(1)
+    expect(html).not.toContain('>Problem discovery<')
+  })
+
+  it('prints free-form answers whole when there are no questions to split on', () => {
+    const typed = renderSprintHtml(
+      { ...full, problemDiscovery: 'We spoke to three teams; all said the same.' }, '2026-09-23')
+    expect(typed).toContain('We spoke to three teams')
+  })
+
+  it('says so when the sprint never ran the interview', () => {
+    const none = renderSprintHtml({ ...full, problemDiscovery: '' }, '2026-09-23')
+    expect(none).toContain('The discovery interview')
+    expect(none).toContain('The discovery stage writes this interview.')
   })
 })
