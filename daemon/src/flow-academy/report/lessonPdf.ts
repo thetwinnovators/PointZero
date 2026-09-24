@@ -42,7 +42,7 @@ import {
   BORDER_DARK, BORDER_LIGHT, WASH,
   HEADING_STACK, BODY_STACK, MONO_STACK,
 } from '../../flow-reports/brand.js'
-import { conceptFlow, courseTrack, iconSvg, FIGURE_CSS } from './topicFigures.js'
+import { conceptFlow, courseTrack, iconFor, iconSvg, FIGURE_CSS } from './topicFigures.js'
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 //
@@ -154,22 +154,29 @@ function segments(raw: string): Segment[] {
 }
 
 /**
- * The first mention of each key term, marked.
+ * The first mention of each key term, marked — and reported.
  *
- * On screen a term carries a dashed underline and reveals its definition on
- * hover. Hover does not survive printing, so the mark here points at the key
- * terms table instead: the reader sees which words the lesson treats as
- * vocabulary and knows there is somewhere to look them up.
+ * On screen a term carries a dashed underline and gives up its definition on
+ * hover. Paper has no hover, and the first version of this document printed the
+ * underline anyway: a reader met an underlined word, learned that it mattered,
+ * and was told nothing else. A mark that raises a question it does not answer
+ * is worse than no mark.
+ *
+ * So it returns which terms it marked, and the caller sets each definition in
+ * the margin beside the paragraph that introduced it. `pending` is shared
+ * across the whole body so a term is marked at its first appearance and left
+ * alone afterwards — the note belongs where the reader first meets the word,
+ * not on every page that repeats it.
  *
  * It walks tags rather than running a replace over the whole string, so a term
  * that also appears in a class name or inside a code span is left alone.
  */
-function markTerms(html: string, terms: string[]): string {
-  if (terms.length === 0) return html
-  const pending = new Set(terms.map((t) => t.toLowerCase()))
+function markTerms(html: string, pending: Set<string>): { html: string; marked: string[] } {
+  if (pending.size === 0) return { html, marked: [] }
+  const marked: string[] = []
   let inCode = 0
 
-  return html.split(/(<[^>]+>)/).map((part) => {
+  const out = html.split(/(<[^>]+>)/).map((part) => {
     if (part.startsWith('<')) {
       if (/^<code[\s>]/i.test(part)) inCode++
       else if (/^<\/code>/i.test(part)) inCode = Math.max(0, inCode - 1)
@@ -182,9 +189,12 @@ function markTerms(html: string, terms: string[]): string {
       if (!re.test(text)) continue
       text = text.replace(re, '<span class="term">$1</span>')
       pending.delete(term)
+      marked.push(term)
     }
     return text
   }).join('')
+
+  return { html: out, marked }
 }
 
 const dateOf = (v: unknown): string => {
@@ -292,16 +302,48 @@ export function objectivesBlock(lesson: Lesson): string {
     <ul class="objectives">${objectives.map((o) => `<li>${rich(o)}</li>`).join('')}</ul></div></div>`
 }
 
-/** The lesson body, as written, with its code set as code. */
+/**
+ * The lesson body, as written, with its code set as code and its vocabulary
+ * defined in the margin.
+ *
+ * The prose keeps to a readable measure and the definitions take the space
+ * beside it — which is why the body is set narrow on a landscape page in the
+ * first place. A term is defined once, next to the paragraph that introduces
+ * it, so a reader never has to hold an unexplained word until a later page.
+ *
+ * Only terms the lesson actually defined are marked. Underlining a word this
+ * document cannot explain would put the reader back where they started.
+ */
 export function bodyBlock(course: Course, lesson: Lesson): string {
   const body = str(lesson.explanation)
   if (!body) return absent('This lesson has no explanation yet.')
 
-  const terms = termsOf(course, lesson).map((t) => t.term)
-  const html = segments(body).map((s) => s.type === 'code'
-    ? `<pre>${esc(s.content)}</pre>`
-    : `<p>${markTerms(rich(s.content), terms)}</p>`).join('')
-  return `<div class="prose">${html}</div>`
+  const defined = termsOf(course, lesson).filter((t) => t.definition)
+  const byKey = new Map(defined.map((t) => [t.term.toLowerCase(), t]))
+  const pending = new Set(byKey.keys())
+
+  const rows = segments(body).map((s) => {
+    if (s.type === 'code') return `<div class="para code"><pre>${esc(s.content)}</pre></div>`
+
+    const { html, marked } = markTerms(rich(s.content), pending)
+    // Down the margin in the order the sentence uses them. `markTerms` works
+    // longest-first so a short term is not matched inside a longer one, which
+    // left a paragraph reading "a trigger … a verifier" beside notes that read
+    // verifier, trigger.
+    const here = s.content.toLowerCase()
+    const notes = [...marked].sort((a, b) => here.indexOf(a) - here.indexOf(b)).map((key) => {
+      const t = byKey.get(key)!
+      return `<div class="sidenote">
+        <div class="sidenote-t">${iconSvg(iconFor(t.term, t.definition), 3.6, BOLT_VIOLET)}
+          <span>${esc(t.term)}</span></div>
+        <div class="sidenote-d">${esc(t.definition)}</div>
+      </div>`
+    }).join('')
+
+    return `<div class="para"><p>${html}</p><aside>${notes}</aside></div>`
+  }).join('')
+
+  return `<div class="prose">${rows}</div>`
 }
 
 /** The vocabulary, and the map of which terms travel together. */
@@ -525,10 +567,19 @@ h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt
 
 /* The body sets narrower than the page. 175mm of 10pt prose on a landscape
    sheet is about 110 characters a line, which is roughly twice what anyone
-   reads comfortably; the figures take the width instead. */
-.prose { max-width: 168mm; }
+   reads comfortably — and the space that buys is where the definitions go.
+   Each paragraph is a row: prose on the left, the terms it introduces on the
+   right, level with the sentence that used them. */
+.para { display: grid; grid-template-columns: 168mm 1fr; gap: 7mm;
+  align-items: start; break-inside: avoid; }
+.para.code { break-inside: auto; }
 .prose p { margin: 0 0 4mm; font-size: 10.5pt; line-height: 1.72; }
 .term { border-bottom: 0.4mm dotted ${BOLT_VIOLET}; }
+.sidenote { border-left: 0.5mm solid ${BOLT_VIOLET}; padding-left: 3mm;
+  margin: 0 0 3.5mm; break-inside: avoid; }
+.sidenote-t { display: flex; align-items: center; gap: 1.5mm;
+  font-family: ${HEADING_STACK}; font-weight: 600; font-size: 9.2pt; color: ${INK}; }
+.sidenote-d { font-size: 8.5pt; line-height: 1.5; color: ${INK_SECONDARY}; margin-top: 1mm; }
 code { font-family: ${MONO_STACK}; font-size: 9.2pt; background: ${WASH};
   padding: 0.3mm 1mm; border-radius: 0.6mm; }
 pre { font-family: ${MONO_STACK}; background: ${WASH}; padding: 3.5mm 4mm; font-size: 8.6pt;

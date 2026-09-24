@@ -192,6 +192,47 @@ describe('the key terms', () => {
   })
 })
 
+// ── The definitions, where the reader meets the word ─────────────────────────
+//
+// The first version underlined a term and said nothing more. On screen the
+// underline gives up its definition on hover; on paper it raised a question the
+// page did not answer, and the answer was two sections away.
+
+describe('the definitions in the margin', () => {
+  it('sets each term beside the paragraph that introduces it', () => {
+    // Paragraph one introduces trigger and verifier; paragraph two, stop rule.
+    const paras = html.split('<div class="para"')
+    const first = paras.find((p) => p.includes('A <span class="term">trigger</span> starts'))!
+    expect(first).toContain('A condition that starts the loop.')
+    expect(first).toContain('A check on what the loop produced.')
+    expect(first, 'stop rule belongs to the paragraph that introduces it')
+      .not.toContain('A condition that ends the run.')
+
+    const second = paras.find((p) => p.includes('ends the run'))!
+    expect(second).toContain('A condition that ends the run.')
+  })
+
+  it('runs them down the margin in the order the sentence uses them', () => {
+    const first = html.split('<div class="para"')
+      .find((p) => p.includes('A <span class="term">trigger</span> starts'))!
+    expect(first.indexOf('>trigger<')).toBeLessThan(first.indexOf('>verifier<'))
+  })
+
+  it('defines a term once, not everywhere it is repeated', () => {
+    expect(html.match(/A condition that starts the loop\./g) ?? []).toHaveLength(2) // note + flow
+    expect(html.match(/class="sidenote-d"/g) ?? []).toHaveLength(3)
+  })
+
+  // An underline this document cannot explain puts the reader back where they
+  // started, so a term with no definition gets no mark.
+  it('does not underline a word it has no definition for', () => {
+    const legacy = renderLessonHtml({ course, lesson: { ...lesson, glossary: null } }, '2026-09-24')
+    expect(legacy).toContain('trigger')            // the course vocabulary is still listed
+    expect(legacy).not.toContain('class="term"')   // but nothing in the prose is marked
+    expect(legacy).not.toContain('class="sidenote"')
+  })
+})
+
 // ── The figures ──────────────────────────────────────────────────────────────
 
 describe('choosing an icon for an idea', () => {
