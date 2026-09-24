@@ -76,10 +76,18 @@ const estimateTokens = (text) =>
 const MODES = [
   {
     id: 'terse',
-    label: 'Terseness',
+    // ── Named for what you pasted, not for what the code does ──
+    //
+    // These were called Terseness, Code prune, Terminal scrub and Rules file.
+    // Every one of those names describes the transform, so choosing between
+    // them meant knowing what each transform was — and the only place that was
+    // written was a `title` attribute, which nobody hovers. The bold word says
+    // what kind of text this is for; the line under it says what it removes.
+    label: 'A prompt',
+    sub: 'Cuts filler, asks for terse replies',
     icon: Zap,
     colour: 'var(--color-success)',
-    blurb: 'Strips the pleasantries and the preamble, and tells the model to skip its own.',
+    blurb: 'For instructions you wrote. Strips the pleasantries and the preamble, and tells the model to skip its own.',
     hint: 'Conversational filler removed and a terse-output instruction prepended.',
     run: (raw) => {
       const body = raw
@@ -97,10 +105,11 @@ const MODES = [
   },
   {
     id: 'code',
-    label: 'Code prune',
+    label: 'Source code',
+    sub: 'Drops comments, blank lines, logging',
     icon: Scissors,
     colour: 'var(--color-accent)',
-    blurb: 'Drops comments, blank lines and debug logging from pasted source.',
+    blurb: 'For a file or a snippet. Drops comments, blank lines and debug logging.',
     hint: 'Comments, blank lines and console statements removed.',
     run: (raw) => raw
       .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -111,10 +120,11 @@ const MODES = [
   },
   {
     id: 'cli',
-    label: 'Terminal scrub',
+    label: 'Terminal output',
+    sub: 'Drops colour codes and git/npm noise',
     icon: Terminal,
     colour: 'var(--color-info)',
-    blurb: 'Removes colour codes and the boilerplate git and npm print around the part you care about.',
+    blurb: 'For a pasted shell session. Removes colour codes and the boilerplate git and npm print around the part you care about — errors are kept.',
     hint: 'Escape codes and git/npm boilerplate removed; errors kept.',
     run: (raw) => raw
       // eslint-disable-next-line no-control-regex
@@ -128,10 +138,11 @@ const MODES = [
   },
   {
     id: 'rules',
-    label: 'Rules file',
+    label: 'A rules file',
+    sub: 'Flattens to bullets so it caches well',
     icon: FileText,
     colour: 'var(--color-warning)',
-    blurb: 'Rewrites instructions as dense bullets, which is the shape a cached preamble wants.',
+    blurb: 'For a CLAUDE.md or similar standing instructions. Rewrites them as dense bullets, which is the shape a cached preamble wants.',
     hint: 'Flattened to bullets for a stable, cacheable preamble.',
     run: (raw) => {
       const lines = raw.split('\n').map((l) => l.trim())
@@ -300,7 +311,7 @@ export default function TokenFlow() {
 
             <div>
               <div className="text-[11px] text-[color:var(--color-text-tertiary)] mb-2">
-                Cut it down
+                What did you paste?
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {MODES.map((m) => {
@@ -311,15 +322,22 @@ export default function TokenFlow() {
                       key={m.id}
                       onClick={() => runMode(m)}
                       title={m.blurb}
-                      className="p-2.5 rounded-lg text-[11.5px] font-medium flex flex-col items-center gap-1.5 transition-colors"
+                      className="p-3 rounded-lg text-left flex flex-col gap-1.5 transition-colors"
                       style={{
                         background: active ? 'var(--color-bg-glass-strong)' : 'var(--color-bg-glass)',
                         border: `1px solid ${active ? m.colour : 'var(--color-border-subtle)'}`,
-                        color: active ? m.colour : 'var(--color-text-secondary)',
                       }}
                     >
-                      <Icon size={14} style={{ color: m.colour }} />
-                      {m.label}
+                      <span
+                        className="flex items-center gap-1.5 text-[12px] font-semibold"
+                        style={{ color: active ? m.colour : 'var(--color-text-primary)' }}
+                      >
+                        <Icon size={13} style={{ color: m.colour }} />
+                        {m.label}
+                      </span>
+                      <span className="text-[10.5px] leading-snug text-[color:var(--color-text-tertiary)]">
+                        {m.sub}
+                      </span>
                     </button>
                   )
                 })}
