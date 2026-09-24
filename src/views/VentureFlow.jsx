@@ -1,7 +1,7 @@
 // src/views/VentureFlow.jsx
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy, HelpCircle, Layers, LayoutGrid, List, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Telescope, Plus, RefreshCw, Trash2, PenLine, Search, Sparkles, FileText, ExternalLink, RotateCcw, Copy, HelpCircle, Layers, LayoutGrid, List, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react'
 import { ContextMenu } from '../components/ui/ContextMenu.jsx'
 import { useContextMenu } from '../hooks/useContextMenu.js'
 import { usePaged } from '../hooks/usePaged.js'
@@ -124,6 +124,99 @@ function itemVerdict(item) {
   return computeVerdict(item)
 }
 
+/**
+ * What the two kinds of badge mean.
+ *
+ * ── Why a card carries two of them ───────────────────────────────────────────
+ *
+ * They answer different questions and are easy to read as one: the pill says
+ * how far the SPRINT got, the block says what its SCORECARD concluded. A run
+ * can be Complete and still say Drop, and nothing on the card explained that.
+ *
+ * ── Driven by the same tables the badges are ─────────────────────────────────
+ *
+ * The labels and colours below come from STATUS_BADGE and VERDICT_BADGE rather
+ * than being written out again, so a legend that disagrees with the thing it
+ * explains is not a state this file can reach. The thresholds are quoted from
+ * `computeVerdict`, which is where they are actually decided.
+ */
+const VERDICT_RULE = {
+  BUILD:    'composite 70+, no pillar under 4, and most pillars carry evidence that is not the model\'s own',
+  VALIDATE: 'composite 55+ with no pillar at or below 2 — also where Build\'s numbers are met but the evidence is the model\'s own',
+  PARK:     'composite between 45 and 55',
+  DROP:     'composite under 45, or any pillar at or below 2',
+}
+
+const STATUS_RULE = {
+  draft:    'submitted, not yet run',
+  running:  'the sprint is generating now',
+  complete: 'every stage produced output',
+  partial:  'some stages produced nothing',
+  failed:   'the run stopped on an error',
+  legacy:   'created before the staged sprint existed',
+}
+
+function BadgeLegend({ children }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      {/* The toggle shares a line with whatever the caller puts on the right;
+          the panel below spans the full width. Nesting the whole thing inside
+          the toolbar row left the view toggle floating against a tall panel. */}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-1.5 text-[11px] text-white/35 hover:text-white/60 transition-colors"
+        >
+          <HelpCircle size={11} />
+          What the badges mean
+          <ChevronDown size={11} className={open ? 'rotate-180 transition-transform' : 'transition-transform'} />
+        </button>
+        {children}
+      </div>
+
+      {open && (
+        <div
+          className="mt-3 grid gap-x-8 gap-y-4 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))] rounded-lg p-4"
+          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--color-border)' }}
+        >
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.16em] text-white/30 font-semibold mb-2">
+              How far the sprint got
+            </div>
+            <ul className="flex flex-col gap-1.5">
+              {Object.entries(STATUS_RULE).map(([k, rule]) => (
+                <li key={k} className="flex items-baseline gap-2">
+                  <StatusBadge status={k} />
+                  <span className="text-[11.5px] text-white/50 leading-relaxed">{rule}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.16em] text-white/30 font-semibold mb-2">
+              What the scorecard concluded
+            </div>
+            <ul className="flex flex-col gap-1.5">
+              {Object.keys(VERDICT_BADGE).map((k) => (
+                <li key={k} className="flex items-baseline gap-2">
+                  <VerdictBadge verdictInfo={{ verdict: k, rationale: '' }} />
+                  <span className="text-[11.5px] text-white/50 leading-relaxed">{VERDICT_RULE[k]}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-white/30 mt-2.5 leading-relaxed">
+              A sprint can be Complete and still say Drop. The pill is about the run;
+              the block is about the idea.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function VerdictBadge({ verdictInfo }) {
   if (!verdictInfo) return null
   const v = VERDICT_BADGE[verdictInfo.verdict]
@@ -141,16 +234,19 @@ function VerdictBadge({ verdictInfo }) {
 
 // ── SubmitCard ─────────────────────────────────────────────────────────────────
 
+/** No min-height of its own: the grid stretches every cell to the tallest in
+ *  the row, and a 160px floor made this the one card that did not match the
+ *  others when a row happened to be shorter than that. */
 function SubmitCard({ onSubmit }) {
   return (
     <div
       onClick={onSubmit}
-      className="glass-panel p-5 flex flex-col items-center justify-center gap-4 cursor-pointer transition-shadow hover:[box-shadow:0_8px_40px_rgba(99,102,241,0.18),inset_0_1px_0_var(--color-bg-glass-strong)] min-h-[160px]"
-      style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)', border: '1px dashed rgba(99,102,241,0.25)' }}
+      className="rounded-[9px] p-5 flex flex-col items-center justify-center gap-4 cursor-pointer transition-colors hover:border-indigo-400/40"
+      style={{ background: 'transparent', border: '1px dashed rgba(99,102,241,0.25)' }}
     >
       <div
         className="w-12 h-12 rounded-xl flex items-center justify-center"
-        style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)' }}
+        style={{ border: '1px solid rgba(99,102,241,0.25)' }}
       >
         <Plus size={22} className="text-indigo-400" />
       </div>
@@ -343,44 +439,69 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
       data-fm-entity-id={item.id}
       data-fm-entity-label={item.conceptTitle || item.title}
     >
-      {/* Title */}
-      <div className="flex-1 min-w-0">
-        <div className="font-semibold text-[21px] text-white/90 leading-snug">
-          {item.conceptTitle || item.title}
-        </div>
-      </div>
+      {/* ── One skeleton for every card ──────────────────────────────────────
+          Badges, then title, then the body. A scored idea and a draft used to
+          be built differently — the draft had no disc, so its summary ran the
+          full width and its card came out half the height of the one beside
+          it. Nothing lined up across a row, and the eye had to find the title
+          again on every card. Same three bands now, whatever the card holds. */}
 
-      {/* Status + verdict + delete */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <StatusBadge status={item.status} />
-          <VerdictBadge verdictInfo={itemVerdict(item)} />
+      {/* Band 1 — the score and the state, together on the top line.
+          The disc used to sit in a left column beside the summary, which meant
+          a scored card and a draft were different shapes: the draft's text ran
+          the full width and the scored card's had whatever the 110px disc left
+          it. Up here it costs the text nothing, and every card below this line
+          is built the same way. */}
+      <div className="flex items-center gap-2.5 min-h-[44px]">
+        {/* Reading order, left to right: the number, then what it means, then
+            where the run got to. Pushed to the right of the card it floated
+            over the title with its label crossing the title's first line, and
+            the gap between it and the badges read as two unrelated corners
+            rather than one header. */}
+        {item.compositeScore != null && (
+          <IsometricDiscScore score={item.compositeScore} size={44} />
+        )}
+
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <StatusBadge status={item.status} />
+            <VerdictBadge verdictInfo={itemVerdict(item)} />
+          </div>
+          {item.compositeScore != null && (
+            <span
+              className="text-[9.5px] font-semibold uppercase tracking-[0.14em] leading-none"
+              style={{ color: scoreColor(item.compositeScore) }}
+            >
+              {scoreLabel(item.compositeScore)}
+            </span>
+          )}
         </div>
+
         <Button
           variant="ghost"
           size="sm"
           icon={Trash2}
           onClick={(e) => { e.stopPropagation(); onDelete(item.id) }}
-          className="opacity-0 group-hover:opacity-100 transition-opacity"
+          className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 ml-auto"
           title="Delete"
         />
       </div>
 
-      {(item.shortSummary || item.compositeScore != null) && (
-        <div className="flex items-start gap-5">
-          {item.compositeScore != null && (
-            <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
-              <span className="text-[10px] uppercase tracking-widest text-white/25 font-semibold">Idea Score</span>
-              <IsometricDiscScore score={item.compositeScore} size={110} />
-              <span className="text-[11px] font-semibold" style={{ color: scoreColor(item.compositeScore) }}>
-                {scoreLabel(item.compositeScore)}
-              </span>
-            </div>
-          )}
-          {item.shortSummary && (
-            <p className="flex-1 text-[12px] text-white/65 leading-relaxed pt-1">{item.shortSummary}</p>
-          )}
-        </div>
+      {/* Band 2 — the name. Clamped to two lines and reserving both, because a
+          three-line title pushed everything under it down and a one-line title
+          left a hole where the next card had text. */}
+      <div
+        className="font-semibold text-[16px] text-white/90 leading-snug line-clamp-2 min-h-[42px]"
+        title={item.conceptTitle || item.title}
+      >
+        {item.conceptTitle || item.title}
+      </div>
+
+      {/* Band 3 — what it is, at the full width of the card on every card. */}
+      {item.shortSummary && (
+        <p className="text-[12.5px] text-white/60 leading-relaxed line-clamp-4">
+          {item.shortSummary}
+        </p>
       )}
 
       {item.status === 'running' && item.runLogs?.length > 0 && (
@@ -877,8 +998,10 @@ export default function VentureFlow() {
             onReject={rejectProposal}
             onDefer={deferProposal}
           />
-          <div className="flex items-center justify-end mb-3">
-            <ViewToggle view={view} onChange={changeView} />
+          <div className="mb-3">
+            <BadgeLegend>
+              <ViewToggle view={view} onChange={changeView} />
+            </BadgeLegend>
           </div>
 
           {/* The grid below is sized by the space it actually has, not by the
@@ -888,7 +1011,14 @@ export default function VentureFlow() {
               title wrapped one word per line. `auto-fit` with a floor asks the
               only question that matters: how many 240px cards fit here. */}
           {view === 'card' ? (
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(240px,1fr))]">
+            // ── 340, not 240 ────────────────────────────────────────────────
+            // At 240 a wide screen fitted seven columns, and after the card's
+            // padding and the 110px score disc the summary had about seventy
+            // pixels of it — two words to a line, fifteen lines deep. The
+            // content decides the column, not the other way round: 340 leaves
+            // the summary around thirty characters a line beside the disc,
+            // which is the width it was written for.
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
               <SubmitCard onSubmit={() => setTab('submit')} />
               {paged.slice.map((item) => (
                 <VentureCard
