@@ -13,6 +13,7 @@ export const VIEW_REGISTRY = [
   { match: /^\/workflows$/, key: 'workflows', name: 'Workflows', purpose: 'Library of automated multi-step flows. Some are auto-run, some manual.' },
   { match: /^\/content-drafts$/, key: 'content-drafts', name: 'Flow Drafts', purpose: 'Output bin for AI-generated articles, posts, images, videos.' },
   { match: /^\/venture-flow$/, key: 'venture-flow', name: 'Venture Flow', purpose: 'Innovation sprint workspace — multi-stage validation of new business ideas.' },
+  { match: /^\/token-flow$/, key: 'token-flow', name: 'Token Flow', purpose: 'Estimates what a prompt costs in input tokens before it is sent, and what four local compression modes — terseness, code prune, terminal scrub, rules file — save. Runs entirely in the browser.' },
   { match: /^\/venture-flow\/[^/]+\/print\/.*$/, key: 'venture-flow-print', name: 'Venture Flow Print', purpose: 'Print view for venture sprint/user-test/PRD.' },
   { match: /^\/venture-flow\/[^/]+$/, key: 'venture-flow-detail', name: 'Venture Flow Detail', purpose: 'Single venture deep-dive across stages.' },
   { match: /^\/documents$/, key: 'documents', name: 'My Documents', purpose: 'All saved + generated documents with folder organization.' },

@@ -1,0 +1,436 @@
+// src/views/TokenFlow.jsx
+//
+// What a prompt costs, and what it costs after you cut it down.
+//
+// ── What this is, and what it deliberately is not ─────────────────────────────
+//
+// The design this came from was a cost-guardrail dashboard: budgets, a daemon
+// on port 9411, simulated traffic, project caps, a killswitch. None of that is
+// here, because none of it is measured — it was a mock with invented numbers,
+// and a page that shows a fabricated daily spend beside a real token count
+// teaches a reader to trust neither.
+//
+// What IS honest is the converter: you paste text, it counts, you compress it,
+// it counts again. Every number on this page is computed from text the user
+// supplied, in the browser, and nothing is stored or sent anywhere.
+//
+// ── The token count is an estimate and says so ───────────────────────────────
+//
+// A real count needs the model's tokeniser. This divides characters by a
+// constant, which is close enough to decide whether a paste is 2k or 60k and
+// not close enough to bill anyone. The page says that where the number is,
+// rather than in a footnote — a number presented as exact is acted on as exact.
+
+import { useMemo, useState } from 'react'
+import {
+  Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2,
+} from 'lucide-react'
+import { showToast } from '../notifications/toastStore.js'
+
+/**
+ * Per-million-token prices, input side.
+ *
+ * ── Why these carry a date ───────────────────────────────────────────────────
+ *
+ * The design this came from priced Claude 3.7 Sonnet and Claude 3 Opus, models
+ * that were current when it was written and are not now. Prices move and models
+ * are replaced, so the table says when it was last checked and the page prints
+ * that beside the estimate. A cost calculator whose rates are silently two
+ * years stale is worse than one that admits it might be.
+ *
+ * `cacheRead` is a tenth of input, which is Anthropic's published ratio for a
+ * cache hit.
+ */
+const RATES_CHECKED = '2026-06-24'
+
+const MODELS = [
+  { id: 'opus-5',    label: 'Claude Opus 5',    input: 5.00,  output: 25.00 },
+  { id: 'sonnet-5',  label: 'Claude Sonnet 5',  input: 3.00,  output: 15.00 },
+  { id: 'haiku-4-5', label: 'Claude Haiku 4.5', input: 1.00,  output: 5.00  },
+  { id: 'fable-5',   label: 'Claude Fable 5',   input: 10.00, output: 50.00 },
+]
+
+const CACHE_READ_RATIO = 0.1
+
+/**
+ * Characters per token.
+ *
+ * A rough constant for mixed prose and code. Deliberately one number rather
+ * than a per-language table: the extra precision would be invented, and the
+ * question this page answers — is this paste small, large, or absurd — does not
+ * turn on it.
+ */
+const CHARS_PER_TOKEN = 3.7
+
+const estimateTokens = (text) =>
+  (!text || !text.trim()) ? 0 : Math.max(1, Math.ceil(text.length / CHARS_PER_TOKEN))
+
+/**
+ * The four ways to make a prompt smaller.
+ *
+ * Each is a text transform that runs here, in the browser, on text the user
+ * pasted. None of them calls a model: a compressor that spends tokens to save
+ * tokens has to be much better than these to come out ahead, and these are
+ * deterministic, instant and free.
+ */
+const MODES = [
+  {
+    id: 'terse',
+    label: 'Terseness',
+    icon: Zap,
+    colour: 'var(--color-success)',
+    blurb: 'Strips the pleasantries and the preamble, and tells the model to skip its own.',
+    hint: 'Conversational filler removed and a terse-output instruction prepended.',
+    run: (raw) => {
+      const body = raw
+        .replace(/\b(hello|hi) claude[,!.]?/gi, '')
+        .replace(/\b(could|can) you please\b/gi, '')
+        .replace(/\bi (would like|want) you to\b/gi, '')
+        .replace(/\bplease\b/gi, '')
+        .replace(/\bthank you so much\b[.!]?/gi, '')
+        .replace(/\bmake sure to\b|\bbe careful to\b|\bkeep in mind that\b/gi, 'Constraint:')
+        .replace(/\bplease explain (all )?your (thought process|thinking)( and)?\b/gi, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+      return `[TERSE]\n- Code and diffs only\n- No preamble, no closing remarks\n\n${body}`
+    },
+  },
+  {
+    id: 'code',
+    label: 'Code prune',
+    icon: Scissors,
+    colour: 'var(--color-accent)',
+    blurb: 'Drops comments, blank lines and debug logging from pasted source.',
+    hint: 'Comments, blank lines and console statements removed.',
+    run: (raw) => raw
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/.*$/gm, '$1')
+      .replace(/console\.(log|debug|info|warn)\([^)]*\);?/g, '')
+      .replace(/^\s*[\r\n]/gm, '')
+      .trim(),
+  },
+  {
+    id: 'cli',
+    label: 'Terminal scrub',
+    icon: Terminal,
+    colour: 'var(--color-info)',
+    blurb: 'Removes colour codes and the boilerplate git and npm print around the part you care about.',
+    hint: 'Escape codes and git/npm boilerplate removed; errors kept.',
+    run: (raw) => raw
+      // eslint-disable-next-line no-control-regex
+      .replace(/\u001B\[[0-9;]*[a-zA-Z]/g, '')
+      .replace(/^npm (notice|WARN).*$/gm, '')
+      .replace(/^On branch .*$/gm, '')
+      .replace(/^Your branch is up to date.*$/gm, '')
+      .replace(/^\s*\(use "git .*\)$/gm, '')
+      .replace(/^\s*$\n/gm, '')
+      .trim(),
+  },
+  {
+    id: 'rules',
+    label: 'Rules file',
+    icon: FileText,
+    colour: 'var(--color-warning)',
+    blurb: 'Rewrites instructions as dense bullets, which is the shape a cached preamble wants.',
+    hint: 'Flattened to bullets for a stable, cacheable preamble.',
+    run: (raw) => {
+      const lines = raw.split('\n').map((l) => l.trim())
+        .filter((l) => l.length > 0 && !l.startsWith('# '))
+      return `# Project instructions\n${lines.map((l) => (l.startsWith('-') ? l : `- ${l}`)).join('\n')}`
+    },
+  },
+]
+
+const SAMPLE = `Hello Claude! Could you please take a look at our git status and test results below?
+I would like you to carefully analyze what happened and fix the failing test in our auth module.
+
+$ git status
+On branch main
+Your branch is up to date with 'origin/main'.
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+\tmodified:   src/auth/jwt.ts
+\tmodified:   package-lock.json
+
+$ npm test
+npm WARN deprecated inflight@1.0.6: This module is not supported
+FAIL src/auth/jwt.test.ts
+  ● Token Validation › expired token should reject with 401
+    Expected: 401
+    Received: 500
+
+Please explain all your thinking and provide the fix. Thank you so much!`
+
+const fmtTokens = (n) => n.toLocaleString()
+const fmtCost = (n) => `$${n.toFixed(4)}`
+
+/** One number and its name. The unit lives with the number, never in a key. */
+function Stat({ label, value, colour, hint }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-text-tertiary)] font-semibold">
+        {label}
+      </div>
+      <div
+        className="text-[19px] font-semibold tabular-nums mt-1 truncate"
+        style={{ color: colour ?? 'var(--color-text-primary)' }}
+        title={hint}
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+
+export default function TokenFlow() {
+  const [raw, setRaw] = useState('')
+  const [out, setOut] = useState('')
+  const [modeId, setModeId] = useState(null)
+  const [modelId, setModelId] = useState('sonnet-5')
+  const [copied, setCopied] = useState(false)
+
+  const model = MODELS.find((m) => m.id === modelId) ?? MODELS[1]
+
+  // Recomputed from the text on every keystroke rather than stored: there is
+  // no state here that the textareas do not already hold, and a cached count
+  // is a count that can disagree with what is on screen.
+  const stats = useMemo(() => {
+    const inTok = estimateTokens(raw)
+    const outTok = estimateTokens(out)
+    const saved = out ? Math.max(0, inTok - outTok) : 0
+    return {
+      inTok,
+      outTok,
+      saved,
+      savedPct: inTok > 0 && out ? Math.round((saved / inTok) * 100) : 0,
+      inCost: (inTok / 1e6) * model.input,
+      cachedCost: (inTok / 1e6) * model.input * CACHE_READ_RATIO,
+      savedCost: (saved / 1e6) * model.input,
+    }
+  }, [raw, out, model])
+
+  const mode = MODES.find((m) => m.id === modeId)
+
+  function runMode(m) {
+    if (!raw.trim()) {
+      showToast({ severity: 'info', title: 'Nothing to compress', body: 'Paste a prompt, some code, or terminal output first.' })
+      return
+    }
+    setModeId(m.id)
+    setOut(m.run(raw))
+  }
+
+  async function copyOut() {
+    if (!out) return
+    try {
+      await navigator.clipboard.writeText(out)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1600)
+    } catch {
+      showToast({ severity: 'error', title: 'Could not copy', body: 'Your browser blocked clipboard access.' })
+    }
+  }
+
+  return (
+    <div className="page-transition flex flex-col flex-1 min-h-0">
+      <div className="px-6 pt-6 pb-4">
+        <h1 className="text-2xl font-light tracking-tight flex items-center gap-2.5">
+          <Calculator size={20} className="text-[color:var(--color-success)]" />
+          Token Flow
+        </h1>
+        <p className="text-[13px] text-[color:var(--color-text-tertiary)] mt-1">
+          Count what a prompt costs before you send it, then cut it down and see what you saved.
+          Everything here runs in this browser — nothing is uploaded, nothing is stored.
+        </p>
+      </div>
+
+      <div className="px-6 pb-6 flex-1 min-h-0">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(420px,1fr))]">
+
+          {/* ── Input ── */}
+          <div className="glass-panel p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[13px] font-semibold">What you were going to send</div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { setRaw(SAMPLE); setOut(''); setModeId(null) }}
+                  className="text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
+                >
+                  Load a sample
+                </button>
+                {raw && (
+                  <button
+                    onClick={() => { setRaw(''); setOut(''); setModeId(null) }}
+                    className="text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-danger)] transition-colors"
+                    title="Clear"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <textarea
+              value={raw}
+              onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null) }}
+              placeholder="Paste a prompt, a file, a git log, terminal output — anything you were about to put in front of the model."
+              spellCheck={false}
+              className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none transition-colors focus:border-[color:var(--color-accent)]"
+              style={{
+                background: 'var(--color-bg-input)',
+                border: '1px solid var(--color-border-subtle)',
+                color: 'var(--color-text-primary)',
+              }}
+            />
+
+            <div
+              className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+            >
+              <Stat label="Tokens" value={fmtTokens(stats.inTok)} hint={`${raw.length.toLocaleString()} characters`} />
+              <Stat label="If sent new" value={fmtCost(stats.inCost)} colour="var(--color-warning)" />
+              <Stat
+                label="If cache hits"
+                value={fmtCost(stats.cachedCost)}
+                colour="var(--color-success)"
+                hint="A cache read is a tenth of the input price."
+              />
+            </div>
+
+            <div>
+              <div className="text-[11px] text-[color:var(--color-text-tertiary)] mb-2">
+                Cut it down
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {MODES.map((m) => {
+                  const Icon = m.icon
+                  const active = modeId === m.id
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => runMode(m)}
+                      title={m.blurb}
+                      className="p-2.5 rounded-lg text-[11.5px] font-medium flex flex-col items-center gap-1.5 transition-colors"
+                      style={{
+                        background: active ? 'var(--color-bg-glass-strong)' : 'var(--color-bg-glass)',
+                        border: `1px solid ${active ? m.colour : 'var(--color-border-subtle)'}`,
+                        color: active ? m.colour : 'var(--color-text-secondary)',
+                      }}
+                    >
+                      <Icon size={14} style={{ color: m.colour }} />
+                      {m.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ── Output ── */}
+          <div className="glass-panel p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-[13px] font-semibold flex items-center gap-2">
+                What you could send instead
+                {out && stats.savedPct > 0 && (
+                  <span
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"
+                    style={{
+                      background: 'rgba(45,212,191,0.12)',
+                      color: 'var(--color-success)',
+                      border: '1px solid rgba(45,212,191,0.25)',
+                    }}
+                  >
+                    −{stats.savedPct}%
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={copyOut}
+                disabled={!out}
+                className="flex items-center gap-1.5 text-[11px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-30"
+              >
+                {copied ? <Check size={12} className="text-[color:var(--color-success)]" /> : <Copy size={12} />}
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+
+            <textarea
+              value={out}
+              readOnly
+              placeholder="Pick one of the four modes on the left and the compressed version lands here."
+              spellCheck={false}
+              className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none"
+              style={{
+                background: 'var(--color-bg-input)',
+                border: '1px solid var(--color-border-subtle)',
+                color: out ? 'var(--color-success)' : 'var(--color-text-tertiary)',
+              }}
+            />
+
+            <div
+              className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)' }}
+            >
+              <Stat label="Tokens now" value={fmtTokens(stats.outTok)} colour={out ? 'var(--color-success)' : undefined} />
+              <Stat label="Tokens saved" value={fmtTokens(stats.saved)} />
+              <Stat label="Saved per send" value={fmtCost(stats.savedCost)} colour="var(--color-success)" />
+            </div>
+
+            <div
+              className="rounded-lg p-3 text-[11.5px] leading-relaxed"
+              style={{ background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-tertiary)' }}
+            >
+              {mode ? mode.hint : 'Each mode is a plain text transform. Read what it produced before you send it — none of them understands your prompt, they only recognise its shape.'}
+            </div>
+          </div>
+        </div>
+
+        {/* ── The model and what it costs ── */}
+        <div className="glass-panel p-5 mt-4">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div>
+              <div className="text-[13px] font-semibold">Priced against</div>
+              <div className="text-[11.5px] text-[color:var(--color-text-tertiary)] mt-0.5">
+                Input tokens only. Output is priced separately and cannot be known before the model replies.
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {MODELS.map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setModelId(m.id)}
+                  className="px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors"
+                  style={{
+                    background: modelId === m.id ? 'var(--color-bg-glass-strong)' : 'transparent',
+                    border: `1px solid ${modelId === m.id ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
+                    color: modelId === m.id ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+                  }}
+                >
+                  {m.label}
+                  <span className="text-[color:var(--color-text-tertiary)] ml-1.5 tabular-nums">
+                    ${m.input.toFixed(2)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* ── Said where the numbers are, not in a footnote ──
+              A token count presented without its error bar gets acted on as
+              exact, and this one is characters divided by a constant. */}
+          <div
+            className="mt-4 pt-4 text-[11.5px] leading-relaxed text-[color:var(--color-text-tertiary)]"
+            style={{ borderTop: '1px solid var(--color-border-subtle)' }}
+          >
+            Token counts are an estimate — roughly {CHARS_PER_TOKEN} characters each, which is close
+            enough to tell a small paste from an expensive one and not close enough to bill anyone.
+            The real count comes from the model&apos;s own tokeniser. Prices are per million input
+            tokens and were last checked on {RATES_CHECKED}; they move, so confirm them before you
+            plan around a number here.
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

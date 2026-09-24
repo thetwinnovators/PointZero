@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
-  Wallet, Radar, Bug, FileSearch,
+  Radar, Bug, FileSearch, Calculator,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -23,7 +23,10 @@ const NAV_GROUPS = [
     { to: '/documents', label: 'My Documents', icon: FileText },
   ],
   [
-    { to: '/money-flow',  label: 'Money Flow',  icon: Wallet     },
+    // Money Flow is hidden rather than removed: its routes still answer, so a
+    // bookmark or a link from elsewhere still opens it. It is off the rail
+    // because it is not what this app is for at the moment.
+    { to: '/token-flow',    label: 'Token Flow',    icon: Calculator },
     { to: '/flow-trade',    label: 'Flow Trade',    icon: TrendingUp },
     { to: '/globe',       label: 'Flow Globe',  icon: Globe      },
     { to: '/create',      label: 'Flow Create', icon: Wand2      },

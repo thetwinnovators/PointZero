@@ -125,6 +125,19 @@ export const PAGE_REGISTRY = [
     description:  'Startup idea tracker and opportunity pipeline.',
   },
   {
+    id:           'token-flow',
+    label:        'Token Flow',
+    path:         '/token-flow',
+    section:      'intelligence',
+    navStatus:    'nav',
+    isInNav:      true,
+    parentId:     null,
+    navPath:      ['/', '/token-flow'],
+    sourceFile:   'src/views/TokenFlow.jsx',
+    description:  'Counts what a prompt costs before it is sent, and what four compression modes save. '
+      + 'Entirely local — no network, no storage; the token count is an estimate from character length.',
+  },
+  {
     id:           'venture-flow-detail',
     label:        'Venture Detail',
     path:         '/venture-flow/:id',
