@@ -31,28 +31,37 @@ const NAV_GROUPS = [
     { to: '/globe',       label: 'Flow Globe',  icon: Globe      },
     { to: '/create',      label: 'Flow Create', icon: Wand2      },
   ],
+  // ── The places that accumulate something ──
+  //
+  // Everything above is a tool you open, use and leave: a cost, a chart, an
+  // image. These five hold work that builds up between visits — a watchlist, a
+  // report, a sprint, a course — and are the ones you come back to rather than
+  // reach for. Kept together, and directly under Token Flow, so the rail reads
+  // as tools first and workspaces after.
   [
-    { to: '/workflows',      label: 'Workflows',      icon: Zap       },
-    { to: '/content-drafts', label: 'Flow Drafts', icon: FileEdit  },
-    { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope },
-  ],
-  [
-    { to: '/education',    label: 'Flow Academy', icon: GraduationCap },
-    { to: '/code-academy', label: 'Flow Code',    icon: Code2         },
-    { to: '/chat',         label: 'Ask Flow.AI',  icon: Bot           },
-  ],
-  [
-    { to: '/agent-watch',   label: 'Agent Watch',    icon: Radar    },
+    { to: '/agent-watch',    label: 'Agent Watch',    icon: Radar      },
     // Any repository on this machine, as opposed to POSCHI Reports below,
     // which is one product FlowAgent already knows about.
-    { to: '/flow-reports',  label: 'Flow Reports',   icon: FileSearch },
+    { to: '/flow-reports',   label: 'Flow Reports',   icon: FileSearch },
+    { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope  },
+    { to: '/education',      label: 'Flow Academy',   icon: GraduationCap },
     { to: '/poschi/reports', label: 'POSCHI Reports', icon: FileText,
       // The badge still counts open ERRORS rather than reports. The count is
       // the point of a worklist — a page you have to open to find out whether
       // there is anything on it is a page nobody opens — and the error log is
       // the tab with work in it.
       badgeKey: 'poschiOpen', badgeVariant: 'danger' },
-    { to: '/signals',       label: 'Latest Signals', icon: Activity },
+  ],
+  [
+    { to: '/workflows',      label: 'Workflows',   icon: Zap      },
+    { to: '/content-drafts', label: 'Flow Drafts', icon: FileEdit },
+  ],
+  [
+    { to: '/code-academy', label: 'Flow Code',   icon: Code2 },
+    { to: '/chat',         label: 'Ask Flow.AI', icon: Bot   },
+  ],
+  [
+    { to: '/signals', label: 'Latest Signals', icon: Activity },
   ],
 ]
 
