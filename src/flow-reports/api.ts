@@ -105,7 +105,14 @@ export interface ReportSummary {
   couldNotVerify: string[]
   filesScanned: number
   filesSkipped: number
+  /** What a person closed by hand, and the figure the scan itself produced.
+   *  Kept apart from `overallScore` so a number somebody improved by ticking a
+   *  box is never shown as one a scan measured. Absent until something is
+   *  marked. */
+  resolved?: { count: number; scoreAsMeasured: number | null }
 }
+
+export type FindingStatus = 'open' | 'accepted_risk' | 'resolved' | 'not_applicable'
 
 export interface ReportArtifact {
   /**
@@ -310,6 +317,29 @@ export const getRun = (runId: string) =>
 
 export const cancelRun = (runId: string) =>
   json<{ ok: true }>(`/flow-reports/runs/${runId}/cancel`, { method: 'POST' })
+
+/**
+ * Mark a finding resolved, or put it back.
+ *
+ * Returns the whole run rather than the new score, because a decision moves the
+ * section's number, the overall number and the counts at the top, and a caller
+ * patching three of those by hand would eventually patch two. The daemon
+ * recomputes and this replaces what is on screen with the result.
+ *
+ * `key` is the finding's title, lower-cased and trimmed — the same identity the
+ * report de-duplicates on. Scoped to this run: it says work was done, and only
+ * a later scan can confirm that.
+ */
+export const setFindingStatus = (
+  runId: string, category: string, key: string, status: FindingStatus,
+) =>
+  json<{ run: FlowReportRun; running: boolean }>(
+    `/flow-reports/runs/${runId}/findings/status`,
+    { method: 'POST', body: JSON.stringify({ category, key, status }) },
+  )
+
+/** The identity a decision is hung on. Mirrors `findingKey` in the daemon. */
+export const findingKey = (f: { title: string }): string => f.title.trim().toLowerCase()
 
 export const runLog = async (runId: string): Promise<RunLogEvent[]> =>
   (await json<{ events: RunLogEvent[] }>(`/flow-reports/runs/${runId}/log`)).events

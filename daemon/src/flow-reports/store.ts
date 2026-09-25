@@ -22,10 +22,11 @@ import Database from 'better-sqlite3'
 import { initFlowReportDb } from './db.js'
 import type { Comprehension } from './comprehend/understand.js'
 import {
-  ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS,
+  ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS, findingKey,
   type AnalysisSettings, type AnalysisError, type AnalysisWarning,
-  type FlowReportProject, type FlowReportRun, type ReportArtifact,
-  type ReportSectionResult, type ReportSummary, type RunEvent, type RunStatus,
+  type FindingStatus, type FlowReportProject, type FlowReportRun,
+  type ReportArtifact, type ReportSectionResult, type ReportSummary,
+  type RunEvent, type RunStatus,
 } from './types.js'
 
 /** What the index page is allowed to see. No path, by construction. */
@@ -152,10 +153,12 @@ export class FlowReportStore {
       const delSections = this.db.prepare('DELETE FROM flow_report_sections WHERE run_id = ?')
       const delArtifacts = this.db.prepare('DELETE FROM flow_report_artifacts WHERE run_id = ?')
       const delEvents = this.db.prepare('DELETE FROM flow_report_events WHERE run_id = ?')
+      const delStatus = this.db.prepare('DELETE FROM flow_report_finding_status WHERE run_id = ?')
       for (const r of runs) {
         delSections.run(r.id)
         delArtifacts.run(r.id)
         delEvents.run(r.id)
+        delStatus.run(r.id)
       }
       this.db.prepare('DELETE FROM flow_report_runs WHERE project_id = ?').run(projectId)
       this.db.prepare('DELETE FROM flow_report_projects WHERE id = ?').run(projectId)
@@ -191,8 +194,20 @@ export class FlowReportStore {
       .all(id) as any[]
     // Ordered by the canonical category list rather than by insert order, so a
     // report reads the same however the analysers happened to finish.
+    // Decisions made by hand, laid over the analysis as it was stored. Applied
+    // on the way out rather than written into the findings blob: the blob is
+    // what the run measured, and re-reading it must not be able to lose a
+    // decision or to disguise one as something an analyser found.
+    const decided = this.findingStatuses(id)
     const sections = sectionRows
       .map((s) => this.toSection(s))
+      .map((s) => (decided.size === 0 ? s : {
+        ...s,
+        findings: s.findings.map((f) => {
+          const status = decided.get(`${s.category}::${findingKey(f)}`)
+          return status ? { ...f, status } : f
+        }),
+      }))
       .sort((a, b) =>
         REPORT_CATEGORIES.indexOf(a.category) - REPORT_CATEGORIES.indexOf(b.category))
 
@@ -219,6 +234,44 @@ export class FlowReportStore {
       createdAt: new Date(Number(row.created_at)).toISOString(),
       updatedAt: new Date(Number(row.updated_at)).toISOString(),
     }
+  }
+
+  // ── Decisions about a finding ─────────────────────────────────────────────
+  //
+  // Scoped to one run by the primary key, which is the contract this feature
+  // makes: marking something resolved says work was done, and only a fresh scan
+  // can confirm that. So it changes this report and reaches neither the scans
+  // before it nor the ones after.
+
+  /** Every decision on this run, keyed `category::findingKey`. */
+  findingStatuses(runId: string): Map<string, FindingStatus> {
+    const rows = this.db
+      .prepare('SELECT category, finding_key, status FROM flow_report_finding_status WHERE run_id = ?')
+      .all(runId) as Array<{ category: string; finding_key: string; status: string }>
+    return new Map(rows.map((r) => [`${r.category}::${r.finding_key}`, r.status as FindingStatus]))
+  }
+
+  /**
+   * Record a decision, or withdraw one.
+   *
+   * `open` deletes the row rather than storing it. Absence already means open,
+   * and two ways to spell the same state is how a filter starts disagreeing
+   * with a count.
+   */
+  setFindingStatus(
+    runId: string, category: string, key: string, status: FindingStatus,
+  ): void {
+    if (status === 'open') {
+      this.db.prepare(`DELETE FROM flow_report_finding_status
+        WHERE run_id = ? AND category = ? AND finding_key = ?`).run(runId, category, key)
+      return
+    }
+    this.db.prepare(`
+      INSERT INTO flow_report_finding_status (run_id, category, finding_key, status, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (run_id, category, finding_key)
+      DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at
+    `).run(runId, category, key, status, Date.now())
   }
 
   listRuns(projectId: string, limit = 20): FlowReportRun[] {
@@ -254,6 +307,19 @@ export class FlowReportStore {
   }
 
   // ── Sections ──────────────────────────────────────────────────────────────
+
+  /**
+   * The score alone, when a decision changed the arithmetic and nothing else.
+   *
+   * Deliberately not `saveSection`: that writes `findings_json` as well, which
+   * would fold a person's decision into the stored analysis. The findings blob
+   * has to keep saying what the run measured, so the decision stays in its own
+   * table and only the derived number is written back.
+   */
+  setSectionScore(runId: string, category: string, score: number | null): void {
+    this.db.prepare('UPDATE flow_report_sections SET score = ? WHERE run_id = ? AND category = ?')
+      .run(score === null ? null : score, runId, category)
+  }
 
   /** Upserts, so a section can be written when it starts and again when it
    *  finishes without the run accumulating two versions of it. */

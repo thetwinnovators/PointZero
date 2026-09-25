@@ -87,6 +87,26 @@ const TABLES = [
     message    TEXT NOT NULL,
     created_at INTEGER NOT NULL
   )`,
+
+  // What a person decided about a finding, kept apart from the finding itself.
+  //
+  // An overlay rather than a column on the analysis: the findings blob is what
+  // the run measured, and a decision made afterwards is a different kind of
+  // fact. Keeping them separate means re-reading a run cannot lose a decision,
+  // and a decision cannot be mistaken for something an analyser found.
+  //
+  // Keyed by run, so it applies to this report and to no other. That is the
+  // whole contract: a later scan measures the repository again and knows
+  // nothing about what was ticked here, which is correct — resolving a finding
+  // is a claim about work done, and only a fresh scan can confirm it.
+  `CREATE TABLE IF NOT EXISTS flow_report_finding_status (
+    run_id      TEXT NOT NULL,
+    category    TEXT NOT NULL,
+    finding_key TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    updated_at  INTEGER NOT NULL,
+    PRIMARY KEY (run_id, category, finding_key)
+  )`,
 ]
 
 const INDEXES = [

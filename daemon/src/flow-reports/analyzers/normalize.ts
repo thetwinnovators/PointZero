@@ -26,6 +26,7 @@
 // and is useless on another machine, and guessing the relative form from it
 // would be guessing. It is dropped and the rest of the finding stands.
 
+import { findingKey } from '../types.js'
 import type {
   Confidence, Effort, Evidence, Finding, ReportCategory, Severity,
 } from '../types.js'
@@ -224,7 +225,10 @@ export function collate(findings: Finding[]): Finding[] {
 
   const byKey = new Map<string, Finding>()
   for (const f of findings) {
-    const key = `${f.category}::${f.title.trim().toLowerCase()}`
+    // Through `findingKey`, because the same pair is what a person's resolve
+    // decision is hung on. If the two spellings drifted, resolving a finding
+    // would silently stop matching the finding it was resolved against.
+    const key = `${f.category}::${findingKey(f)}`
     const existing = byKey.get(key)
     if (!existing) { byKey.set(key, f); continue }
 

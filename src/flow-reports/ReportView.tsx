@@ -27,18 +27,31 @@ import {
 } from 'lucide-react'
 import {
   CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
-  STATUS_LABEL, scoreBand,
-  type Finding, type FlowReportRun, type ReportSection, type Severity,
+  STATUS_LABEL, findingKey, scoreBand, setFindingStatus,
+  type Finding, type FindingStatus, type FlowReportRun, type ReportSection, type Severity,
 } from './api.js'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 
-export default function ReportView({ run }: { run: FlowReportRun }) {
+export default function ReportView({ run, onRunChange }: {
+  run: FlowReportRun
+  /** Given only for a finished run. The daemon recomputes the scores and hands
+   *  back the whole run, so the page replaces what it holds rather than
+   *  patching a number in three places and eventually missing one. */
+  onRunChange?: (run: FlowReportRun) => void
+}) {
   const [open, setOpen] = useState<string | null>(
     // The worst-scoring section with findings, opened by default — the page
     // should answer "where is the problem" before anybody clicks.
     [...run.sections]
       .filter((s) => s.findings.length > 0)
       .sort((a, b) => (a.score ?? 101) - (b.score ?? 101))[0]?.category ?? null)
+
+  const resolve = onRunChange
+    ? async (f: Finding, next: FindingStatus) => {
+      const res = await setFindingStatus(run.id, f.category, findingKey(f), next)
+      onRunChange(res.run)
+    }
+    : undefined
 
   return (
     <div className="space-y-5">
@@ -51,6 +64,7 @@ export default function ReportView({ run }: { run: FlowReportRun }) {
             section={s}
             expanded={open === s.category}
             onToggle={() => setOpen(open === s.category ? null : s.category)}
+            onResolve={resolve}
           />
         ))}
       </div>
@@ -104,6 +118,26 @@ function Summary({ run }: { run: FlowReportRun }) {
             <span className="text-white/50">How this score was calculated.</span>{' '}
             {s.scoreExplanation}
           </p>
+          {/* A score somebody improved by ticking a box is not the same fact as
+              a score a scan produced, so the measured figure stays on screen
+              beside it. Without this the number would silently become a record
+              of what was claimed rather than of what was found. */}
+          {s.resolved && (
+            <p className="mt-2 text-[11.5px] leading-relaxed"
+              style={{ color: 'rgba(110,231,183,0.75)' }}>
+              <span className="font-medium">
+                {s.resolved.count} finding{s.resolved.count === 1 ? '' : 's'} marked resolved
+                {' '}by hand.
+              </span>{' '}
+              <span className="text-white/40">
+                {s.resolved.scoreAsMeasured === null
+                  ? 'The scan itself produced no overall score.'
+                  : `This run measured ${s.resolved.scoreAsMeasured}. `}
+                Marking something resolved records that work was done; it is not a measurement,
+                and only a new scan can confirm it. It applies to this report alone.
+              </span>
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 gap-4">
@@ -157,10 +191,11 @@ function Summary({ run }: { run: FlowReportRun }) {
   )
 }
 
-function SectionBlock({ section, expanded, onToggle }: {
+function SectionBlock({ section, expanded, onToggle, onResolve }: {
   section: ReportSection
   expanded: boolean
   onToggle: () => void
+  onResolve?: (f: Finding, next: FindingStatus) => Promise<void>
 }) {
   const accent = SECTION_ACCENT
   const band = scoreBand(section.score)
@@ -254,7 +289,13 @@ function SectionBlock({ section, expanded, onToggle }: {
           {section.findings.length > 0 && (
             <div className="mt-4 space-y-3">
               {section.findings.map((f, i) => (
-                <FindingBlock key={f.id} finding={f} index={i + 1} accent={accent} />
+                <FindingBlock
+                  key={findingKey(f)}
+                  finding={f}
+                  index={i + 1}
+                  accent={accent}
+                  onResolve={onResolve}
+                />
               ))}
             </div>
           )}
@@ -321,12 +362,16 @@ function Part({ label, accent, children }: {
   )
 }
 
-function FindingBlock({ finding: f, index, accent }: {
+function FindingBlock({ finding: f, index, accent, onResolve }: {
   finding: Finding
   index: number
   accent: string
+  /** Absent while a run is still going: there is nothing settled to resolve. */
+  onResolve?: (f: Finding, next: FindingStatus) => Promise<void>
 }) {
   const [copied, setCopied] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+  const done = f.status === 'resolved'
   const located = f.evidence.filter((e) => e.path)
   const unlocated = f.evidence.filter((e) => !e.path)
   const shared = new Set(located.map((e) => e.description.trim()))
@@ -340,25 +385,72 @@ function FindingBlock({ finding: f, index, accent }: {
     } catch { /* clipboard denied; the text is selectable either way */ }
   }
 
+  const toggle = async () => {
+    if (!onResolve || saving) return
+    setSaving(true)
+    try { await onResolve(f, done ? 'open' : 'resolved') } finally { setSaving(false) }
+  }
+
   return (
-    <div className="rounded-lg border border-white/8 bg-black/20 p-4">
+    <div
+      className="rounded-lg border p-4 transition-colors"
+      style={{
+        // Dimmed rather than hidden or moved. A resolved finding is still part
+        // of what the run found, and a report that removed it would be a report
+        // that quietly disagrees with the one exported yesterday.
+        borderColor: done ? 'rgba(52,211,153,0.28)' : 'rgba(255,255,255,0.08)',
+        background: done ? 'rgba(16,185,129,0.05)' : 'rgba(0,0,0,0.2)',
+        opacity: done ? 0.72 : 1,
+      }}
+    >
       <div className="flex items-start gap-2.5">
         <span className="mt-[5px] h-2 w-2 shrink-0 rounded-sm"
-          style={{ background: SEVERITY_COLOUR[f.severity] }} />
+          style={{ background: done ? 'rgba(52,211,153,0.9)' : SEVERITY_COLOUR[f.severity] }} />
         <div className="min-w-0 flex-1">
           {/* The measured title, always. The model used to rewrite this too
               and made it worse every time — a sentence that says what is wrong
               became a label. */}
           <h4 className="text-[13px] font-medium leading-snug"
-            style={{ color: SEVERITY_COLOUR[f.severity] }}>
+            style={{
+              color: done ? 'rgba(255,255,255,0.55)' : SEVERITY_COLOUR[f.severity],
+              textDecoration: done ? 'line-through' : undefined,
+            }}>
             {index}. {f.title}
           </h4>
           {/* Severity has the colour; confidence has words. */}
           <p className="mt-0.5 text-[11.5px] text-white/40">
             {SEVERITY_LABEL[f.severity]} · Confidence: {f.confidence}
             {f.requiresManualValidation && ' · Requires manual validation'}
+            {done && ' · Marked resolved — not counted in the score'}
           </p>
         </div>
+
+        {/* ── Resolved ──
+            It records that a person says the work was done. It is not a
+            measurement and nothing here pretends otherwise: the score moves,
+            the figure the scan produced stays beside it at the top, and only a
+            fresh scan can confirm any of it. Reversible, because the most
+            likely mistake is ticking the wrong one. */}
+        {onResolve && (
+          <button
+            onClick={toggle}
+            disabled={saving}
+            title={done
+              ? 'Put this back. It counts towards the score again.'
+              : 'Record that this is dealt with. It stops counting towards the score '
+                + 'for this report only — a later scan measures the code again.'}
+            className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px]
+              font-medium transition-colors disabled:opacity-40"
+            style={{
+              border: `1px solid ${done ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.14)'}`,
+              background: done ? 'rgba(16,185,129,0.14)' : 'transparent',
+              color: done ? 'rgb(110,231,183)' : 'rgba(255,255,255,0.55)',
+            }}
+          >
+            <Check size={12} />
+            {saving ? 'Saving…' : done ? 'Resolved' : 'Resolve'}
+          </button>
+        )}
       </div>
 
       {/* ── Two columns, for the same reason the PDF has them ──────────────

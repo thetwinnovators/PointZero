@@ -26,7 +26,29 @@ import type { TailoredText } from './comprehend/rewrite.js'
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
 export type Confidence = 'high' | 'medium' | 'low'
-export type FindingStatus = 'open' | 'accepted_risk' | 'resolved' | 'not_applicable'
+/** Ordered so the list and the type cannot drift; the type is read off it. */
+export const FINDING_STATUSES = ['open', 'accepted_risk', 'resolved', 'not_applicable'] as const
+export type FindingStatus = (typeof FINDING_STATUSES)[number]
+
+/** The statuses that mean the finding is no longer counted as damage. */
+export const CLOSED_STATUSES: readonly FindingStatus[] = ['resolved', 'not_applicable']
+
+/**
+ * A finding's identity inside one run.
+ *
+ * The title rather than `id`, because the title is what the system already
+ * treats as identity: `collate` de-duplicates on category and lower-cased
+ * title, so two findings that share one cannot both survive into a report. An
+ * `id` is only unique within the analyser that wrote it, and two analysers can
+ * and do use the same short name.
+ *
+ * Used to hang a person's decision — resolved, not applicable — on a finding
+ * without rewriting the stored analysis. Keeping the key derivable from the
+ * finding means nothing has to be migrated into the findings themselves.
+ */
+export function findingKey(f: { title: string }): string {
+  return f.title.trim().toLowerCase()
+}
 
 /** The sections a run covers. Ordered as the report presents them. */
 export const REPORT_CATEGORIES = [
@@ -537,6 +559,30 @@ export interface ReportSummary {
   severityCounts: Record<Severity, number>
   filesScanned: number
   filesSkipped: number
+  /**
+   * What a person has closed by hand in this report, and what it did to the
+   * number.
+   *
+   * ── Kept beside the score rather than folded into it ─────────────────────
+   *
+   * A score improved by somebody ticking a box is not the same fact as a score
+   * improved by a second scan, and a report that presented them identically
+   * would be the least trustworthy thing in this feature. So `overallScore`
+   * moves — that is the point of the button — and the figure it was measured
+   * at is kept here beside it, with the count that explains the difference.
+   *
+   * `scoreExplanation` is never rewritten: it describes the run as analysed,
+   * and this is printed next to it.
+   *
+   * Absent when nothing has been marked, so an untouched report carries no
+   * trace of a feature it did not use.
+   */
+  resolved?: {
+    /** How many findings are marked resolved or not applicable. */
+    count: number
+    /** The overall score as the run measured it, before any of that. */
+    scoreAsMeasured: number | null
+  }
 }
 
 export interface AnalysisSettings {

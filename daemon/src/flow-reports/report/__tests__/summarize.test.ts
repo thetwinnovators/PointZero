@@ -12,8 +12,10 @@
 //     problems and one with forty both read as 0.
 
 import { describe, it, expect } from 'vitest'
-import { sectionScore, summarizeRun } from '../summarize.js'
-import type { Finding, ReportSectionResult, Severity } from '../../types.js'
+import { sectionScore, summarizeRun, rescoreAfterDecisions } from '../summarize.js'
+import type {
+  Finding, ReportSectionResult, ReportSummary, Severity,
+} from '../../types.js'
 
 const finding = (severity: Severity, over: Partial<Finding> = {}): Finding => ({
   id: `f-${Math.random().toString(36).slice(2, 8)}`,
@@ -27,6 +29,125 @@ const finding = (severity: Severity, over: Partial<Finding> = {}): Finding => ({
 const section = (over: Partial<ReportSectionResult> = {}): ReportSectionResult => ({
   category: 'security_qa', status: 'completed', score: 80,
   summary: '', findings: [], limitations: [], ...over,
+})
+
+// ── Resolving a finding ──────────────────────────────────────────────────────
+//
+// A person can mark a finding resolved, and the score moves. That is a claim
+// about work done rather than a measurement, so the thing these tests guard is
+// the distinction: the number changes, and what the scan measured is still on
+// the record beside it. A version that simply overwrote the score would turn
+// the report into a record of what was claimed.
+
+describe('a finding somebody has marked resolved', () => {
+  it('stops counting as damage', () => {
+    const open = [finding('high'), finding('high')]
+    const half = [finding('high'), finding('high', { status: 'resolved' })]
+    expect(sectionScore(half)!).toBeGreaterThan(sectionScore(open)!)
+  })
+
+  it('leaves a section clean when every damaging finding is closed', () => {
+    expect(sectionScore([finding('high', { status: 'resolved' })])).toBe(100)
+  })
+
+  // `not_applicable` is the same kind of decision — it says the finding does
+  // not bear on this project — so it closes too.
+  it('closes for not applicable as well as resolved', () => {
+    expect(sectionScore([finding('critical', { status: 'not_applicable' })])).toBe(100)
+  })
+
+  // The one that must NOT: accepting a risk is a decision to live with it, not
+  // a claim that it is gone. A score that rose because somebody acknowledged a
+  // problem would be worth nothing.
+  it('still counts a risk somebody merely accepted', () => {
+    expect(sectionScore([finding('high', { status: 'accepted_risk' })]))
+      .toBe(sectionScore([finding('high')]))
+  })
+
+  // "Nothing here was scoreable" is a statement about the analysis. It must not
+  // become a score because somebody ticked a box, nor stay null once a section
+  // that WAS scoreable has been cleared.
+  it('does not invent a score for a section that had none to give', () => {
+    expect(sectionScore([])).toBeNull()
+    expect(sectionScore([finding('info', { status: 'resolved' })])).toBeNull()
+  })
+})
+
+describe('rescoring after a decision', () => {
+  const summary = (over: Partial<ReportSummary> = {}): ReportSummary => ({
+    overallScore: 40,
+    scoreExplanation: 'As measured.',
+    narrative: 'What the run found.',
+    priorities: ['a'], quickWins: [], longerTerm: [],
+    couldNotVerify: ['Nothing was executed.'],
+    severityCounts: { critical: 0, high: 2, medium: 0, low: 0, info: 0 },
+    filesScanned: 100, filesSkipped: 5,
+    ...over,
+  })
+
+  const twoHighs = [section({
+    category: 'security_qa',
+    findings: [finding('high'), finding('high', { title: 'Another high finding' })],
+  })]
+
+  it('raises the section score when one is resolved', () => {
+    const before = rescoreAfterDecisions(twoHighs, summary())
+    const after = rescoreAfterDecisions(
+      [{ ...twoHighs[0]!, findings: [
+        twoHighs[0]!.findings[0]!,
+        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const },
+      ] }],
+      summary(),
+    )
+    expect(after.sections[0]!.score!).toBeGreaterThan(before.sections[0]!.score!)
+  })
+
+  // The point of the whole thing: the measured figure survives.
+  it('keeps the score the scan produced', () => {
+    const { summary: s } = rescoreAfterDecisions(
+      [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map(
+        (f) => ({ ...f, status: 'resolved' as const })) }],
+      summary({ overallScore: 40 }),
+    )
+    expect(s.resolved).toEqual({ count: 2, scoreAsMeasured: 40 })
+  })
+
+  // Through any number of later changes. Recomputing it from the previous
+  // summary each time would let it drift to whatever the last click produced.
+  it('keeps pointing at the original scan across repeated changes', () => {
+    const closed = [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map(
+      (f) => ({ ...f, status: 'resolved' as const })) }]
+    const once = rescoreAfterDecisions(closed, summary({ overallScore: 40 }))
+    const twice = rescoreAfterDecisions(closed, once.summary)
+    expect(twice.summary.resolved?.scoreAsMeasured).toBe(40)
+  })
+
+  it('says nothing at all when nothing has been marked', () => {
+    expect(rescoreAfterDecisions(twoHighs, summary()).summary.resolved).toBeUndefined()
+  })
+
+  // The narrative and the explanation describe the run as analysed. A button
+  // must not rewrite them — that is what `resolved` is printed beside them for.
+  it('does not touch the prose written about the run', () => {
+    const before = summary()
+    const { summary: after } = rescoreAfterDecisions(twoHighs, before)
+    expect(after.narrative).toBe(before.narrative)
+    expect(after.scoreExplanation).toBe(before.scoreExplanation)
+    expect(after.couldNotVerify).toEqual(before.couldNotVerify)
+    expect(after.filesScanned).toBe(before.filesScanned)
+  })
+
+  // The row of counts at the top has to agree with the score beside it.
+  it('counts only what is still open', () => {
+    const { summary: after } = rescoreAfterDecisions(
+      [{ ...twoHighs[0]!, findings: [
+        twoHighs[0]!.findings[0]!,
+        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const },
+      ] }],
+      summary(),
+    )
+    expect(after.severityCounts.high).toBe(1)
+  })
 })
 
 describe('a section score that keeps distinguishing', () => {

@@ -39,11 +39,12 @@ import { readArtifact, writeArtifact, type WrittenArtifact } from './report/arti
 import { sectionMetrics } from './report/metrics.js'
 import { allAnalyzers } from './analyzers/adapters.js'
 import { describePlainly, isGenericReading, actionSteps } from './report/plainLanguage.js'
+import { rescoreAfterDecisions, sectionScore } from './report/summarize.js'
 import type { AnalysisJobManager } from './jobManager.js'
 import type { FlowReportStore } from './store.js'
 import {
-  CATEGORY_LABEL, DEFAULT_SETTINGS,
-  type AnalysisSettings, type FlowReportRun, type ReportCategory,
+  CATEGORY_LABEL, DEFAULT_SETTINGS, FINDING_STATUSES, findingKey,
+  type AnalysisSettings, type FindingStatus, type FlowReportRun, type ReportCategory,
 } from './types.js'
 
 /** Directories nobody is choosing as a repository, and that cost seconds to
@@ -353,6 +354,58 @@ export function registerFlowReportRoutes(
     const run = store.getRun((req.params as any).id)
     if (!run) return reply.code(404).send({ error: 'not found' })
     return { run: enrich(run), running: manager.isRunning(run.id) }
+  })
+
+  /**
+   * Mark a finding resolved, or put it back.
+   *
+   * ── What this does and does not claim ──────────────────────────────────────
+   *
+   * It records that a person says work was done, on this report only. It is not
+   * a measurement and the report does not present it as one: the score moves,
+   * the figure the scan produced is kept beside it, and only a fresh scan can
+   * confirm that anything actually changed. Nothing here reaches the runs
+   * before this one or the ones after.
+   */
+  app.post('/flow-reports/runs/:id/findings/status', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    const body = (req.body ?? {}) as { category?: string; key?: string; status?: string }
+    const status = String(body.status ?? '') as FindingStatus
+    if (!(FINDING_STATUSES as readonly string[]).includes(status)) {
+      return reply.code(400).send({ error: `status must be one of ${FINDING_STATUSES.join(', ')}` })
+    }
+
+    // Checked against the run rather than taken on trust, so a key that matches
+    // nothing cannot be stored and then silently do nothing for ever.
+    const section = run.sections.find((s) => s.category === body.category)
+    const key = String(body.key ?? '')
+    if (!section || !section.findings.some((f) => findingKey(f) === key)) {
+      return reply.code(404).send({ error: 'no finding in this run matches that key' })
+    }
+
+    store.setFindingStatus(id, section.category, key, status)
+
+    // Re-read so the decision just written is applied by the same path every
+    // other reader uses, rather than being patched onto the copy in hand.
+    const after = store.getRun(id)!
+    if (after.summary) {
+      const { sections, summary } = rescoreAfterDecisions(after.sections, after.summary)
+      for (const s of sections) store.setSectionScore(id, s.category, s.score)
+      store.updateRun(id, { summary })
+    } else {
+      // A run that never produced a summary — cancelled, or failed early — can
+      // still have its section scores kept in step with what was decided.
+      for (const s of after.sections) {
+        store.setSectionScore(id, s.category, sectionScore(s.findings))
+      }
+    }
+
+    const fresh = store.getRun(id)!
+    return { run: enrich(fresh), running: manager.isRunning(id) }
   })
 
   app.post('/flow-reports/runs/:id/cancel', async (req, reply) => {

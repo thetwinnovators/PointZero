@@ -23,8 +23,8 @@
 // withheld entirely rather than computed from two of ten.
 
 import {
-  CATEGORY_LABEL, type Finding, type ReportSectionResult, type ReportSummary,
-  type Severity,
+  CATEGORY_LABEL, CLOSED_STATUSES,
+  type Finding, type ReportSectionResult, type ReportSummary, type Severity,
 } from '../types.js'
 import type { SkippedEntry } from '../scanner/scan.js'
 import type { SkipKind } from '../scanner/ignorePolicy.js'
@@ -72,9 +72,22 @@ const NOT_IN_OVERALL = new Set(['monetization', 'marketing_opportunity'])
  * section holding only observations has not established anything to score.
  */
 export function sectionScore(findings: Finding[]): number | null {
-  const damaging = findings.filter((f) => f.severity !== 'info')
-  if (damaging.length === 0) return null
-  const damage = damaging.reduce((n, f) => n + WEIGHT[f.severity], 0)
+  // Null means "nothing here was scoreable", which is a statement about the
+  // analysis and must not change because somebody ticked a box. So it is
+  // decided before any decision is applied.
+  const scorable = findings.filter((f) => f.severity !== 'info')
+  if (scorable.length === 0) return null
+
+  // A finding marked resolved or not applicable stops counting as damage.
+  // `accepted_risk` deliberately still counts: accepting a risk is a decision
+  // to live with it, not a claim that it is gone, and a score that improved
+  // because somebody acknowledged a problem would be worth nothing.
+  //
+  // With everything closed the damage is zero and the curve returns 100 on its
+  // own — no special case, and a section that was assessed and then cleared
+  // reads as clean rather than reverting to "insufficient evidence".
+  const live = scorable.filter((f) => !CLOSED_STATUSES.includes(f.status))
+  const damage = live.reduce((n, f) => n + WEIGHT[f.severity], 0)
   return Math.max(0, Math.min(100, Math.round((100 * DECAY) / (DECAY + damage))))
 }
 
@@ -284,5 +297,69 @@ export function summarizeRun(
     severityCounts,
     filesScanned: facts.filesScanned,
     filesSkipped: facts.filesSkipped,
+  }
+}
+
+/**
+ * The numbers again, after somebody marked something resolved.
+ *
+ * ── Why this is not just `summarizeRun` a second time ────────────────────────
+ *
+ * `summarizeRun` needs the facts of the scan — how many files it read, what it
+ * could not read, whether it was truncated — and those belong to the run and
+ * are not all kept on the summary. Calling it again with invented facts would
+ * quietly rewrite the "what could not be verified" list, which is the part of
+ * the report that must never move because of a button.
+ *
+ * So this recomputes the figures a decision can legitimately change, and copies
+ * everything else across untouched. `narrative` and `scoreExplanation` describe
+ * the run as analysed and are left exactly as they were written; what the
+ * decisions did is carried separately, in `resolved`, so the two can be told
+ * apart on the page.
+ *
+ * `scoreAsMeasured` is preserved from the previous summary rather than
+ * recomputed, so it keeps pointing at the original scan through any number of
+ * later changes.
+ */
+export function rescoreAfterDecisions(
+  sections: ReportSectionResult[],
+  previous: ReportSummary,
+): { sections: ReportSectionResult[]; summary: ReportSummary } {
+  const rescored = sections.map((s) => ({ ...s, score: sectionScore(s.findings) }))
+  const all = rescored.flatMap((s) => s.findings)
+  const closed = all.filter((f) => CLOSED_STATUSES.includes(f.status))
+
+  // Counted over what is still open, so the row of numbers at the top agrees
+  // with the score beside it.
+  const live = all.filter((f) => !CLOSED_STATUSES.includes(f.status))
+  const severityCounts = SEVERITY_ORDER.reduce((acc, s) => {
+    acc[s] = live.filter((f) => f.severity === s).length
+    return acc
+  }, {} as Record<Severity, number>)
+
+  const eligible = rescored.filter((s) => !NOT_IN_OVERALL.has(s.category))
+  const scored = eligible.filter((s) => typeof s.score === 'number')
+  const totalWeight = scored.reduce(
+    (n, s) => n + (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0)
+  const enough = scored.length >= Math.max(2, Math.ceil(eligible.length / 3))
+
+  const overallScore = enough && totalWeight > 0
+    ? Math.round(scored.reduce(
+      (n, s) => n + s.score! * (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0) / totalWeight)
+    : null
+
+  return {
+    sections: rescored,
+    summary: {
+      ...previous,
+      overallScore,
+      severityCounts,
+      resolved: closed.length === 0
+        ? undefined
+        : {
+          count: closed.length,
+          scoreAsMeasured: previous.resolved?.scoreAsMeasured ?? previous.overallScore,
+        },
+    },
   }
 }

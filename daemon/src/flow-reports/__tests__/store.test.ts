@@ -16,7 +16,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FlowReportStore } from '../store.js'
-import { DEFAULT_SETTINGS, ANALYSIS_VERSION, type ReportSectionResult } from '../types.js'
+import {
+  DEFAULT_SETTINGS, ANALYSIS_VERSION, type Finding, type ReportSectionResult,
+} from '../types.js'
 
 let dir: string
 let store: FlowReportStore
@@ -407,5 +409,95 @@ describe('reopening the database', () => {
     store.close()
     store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
     expect(store.getProject(p.id)?.name).toBe('My App')
+  })
+})
+
+// ── A decision about a finding ───────────────────────────────────────────────
+//
+// Marking something resolved says work was done. It is a different kind of fact
+// from anything an analyser produced, so it is stored apart from the analysis
+// and laid over it on the way out. Two properties carry the feature:
+//
+//   1. It reaches this run and no other. A later scan measures the repository
+//      again and knows nothing about what was ticked here — which is right,
+//      because only a scan can confirm the work.
+//   2. It never edits the stored findings. The blob has to keep saying what the
+//      run measured, or the report stops being a record of the scan.
+
+describe('resolving a finding', () => {
+  const f = (title: string): Finding => ({
+    id: 'x', category: 'security_qa', title,
+    summary: 's', severity: 'high', confidence: 'high', status: 'open',
+    impact: 'i', recommendation: 'r', rationale: 'ra',
+    evidence: [], claudeCodePrompts: [],
+  })
+
+  const withFinding = (title = 'A service key is compared with string equality') => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveSection(run.id, {
+      category: 'security_qa', status: 'completed', score: 40,
+      summary: '', findings: [f(title)], limitations: [],
+    })
+    return { runId: run.id, projectId: p.id, key: title.toLowerCase() }
+  }
+
+  it('comes back on the finding it was made against', () => {
+    const { runId, key } = withFinding()
+    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    expect(store.getRun(runId)!.sections[0]!.findings[0]!.status).toBe('resolved')
+  })
+
+  it('can be withdrawn, and leaves no row behind when it is', () => {
+    const { runId, key } = withFinding()
+    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    store.setFindingStatus(runId, 'security_qa', key, 'open')
+    expect(store.getRun(runId)!.sections[0]!.findings[0]!.status).toBe('open')
+    // Absence already means open. Storing it as well is how a filter starts
+    // disagreeing with a count.
+    expect(store.findingStatuses(runId).size).toBe(0)
+  })
+
+  // The contract, stated in the user's words: this report only.
+  it('does not reach another run of the same project', () => {
+    const { runId, projectId, key } = withFinding()
+    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+
+    const later = store.createRun(projectId)
+    store.saveSection(later.id, {
+      category: 'security_qa', status: 'completed', score: 40,
+      summary: '', findings: [f('A service key is compared with string equality')],
+      limitations: [],
+    })
+    expect(store.getRun(later.id)!.sections[0]!.findings[0]!.status).toBe('open')
+  })
+
+  // The stored analysis is what the run measured and must not acquire a
+  // decision made afterwards.
+  it('does not write itself into the stored findings', () => {
+    const { runId, key } = withFinding()
+    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    // Closed again: an open handle on Windows keeps the temp directory locked
+    // and the teardown then fails on a test that actually passed.
+    const db = new Database(join(dir, 'flow-reports.db'))
+    const raw = db.prepare('SELECT findings_json FROM flow_report_sections WHERE run_id = ?')
+      .get(runId) as { findings_json: string }
+    db.close()
+    expect(JSON.parse(raw.findings_json)[0].status).toBe('open')
+  })
+
+  it('survives a restart', () => {
+    const { runId, key } = withFinding()
+    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    store.close()
+    store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+    expect(store.getRun(runId)!.sections[0]!.findings[0]!.status).toBe('resolved')
+  })
+
+  it('goes when the project does', () => {
+    const { runId, projectId, key } = withFinding()
+    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    store.deleteProject(projectId)
+    expect(store.findingStatuses(runId).size).toBe(0)
   })
 })

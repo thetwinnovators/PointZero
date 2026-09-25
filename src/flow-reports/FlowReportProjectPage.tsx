@@ -384,7 +384,10 @@ export default function FlowReportProjectPage() {
         <Notices run={run} />
       )}
 
-      {run && !live && <ReportView run={run} />}
+      {/* `!live` already means the run is finished, which is also the only time
+          resolving makes sense — there is nothing settled to mark while the
+          analysers are still writing findings. */}
+      {run && !live && <ReportView run={run} onRunChange={setRun} />}
 
       {run && (
         <DiagnosticLog

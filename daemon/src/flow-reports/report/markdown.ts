@@ -512,6 +512,19 @@ export function renderReportMarkdown(run: FlowReportRun, meta: MarkdownMeta): st
     out.push('')
     out.push(`*How this score was calculated.* ${summary.scoreExplanation}`)
     out.push('')
+    // An exported report that showed an adjusted score without saying it was
+    // adjusted would be the same number presented as two different facts. The
+    // figure the scan produced travels with it.
+    if (summary.resolved) {
+      const { count, scoreAsMeasured } = summary.resolved
+      out.push(`*${count} finding${count === 1 ? ' has' : 's have'} been marked resolved by hand.* `
+        + (scoreAsMeasured === null
+          ? 'The scan itself produced no overall score. '
+          : `This run measured **${scoreAsMeasured} / 100**. `)
+        + 'Marking a finding resolved records that work was done; it is not a measurement, and '
+        + 'only a new scan can confirm it.')
+      out.push('')
+    }
     out.push('| Severity | Count |')
     out.push('| --- | --- |')
     for (const s of ['critical', 'high', 'medium', 'low', 'info'] as Severity[]) {
