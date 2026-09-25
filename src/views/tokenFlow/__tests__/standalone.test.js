@@ -49,7 +49,9 @@ describe('it is one file, and it opens', () => {
   // checked rather than only the one in the fetch, because the risk is a later
   // edit adding a font or a ping, not this call changing.
   it('can reach loopback and nowhere else', () => {
-    const urls = html.match(/https?:\/\/[^\s"'`)<>]+/g) ?? []
+    const urls = (html.match(/https?:\/\/[^\s"'`)<>]+/g) ?? [])
+      // The SVG namespace is an identifier, not an address — nothing fetches it.
+      .filter((u) => u !== 'http://www.w3.org/2000/svg')
     for (const u of urls) {
       expect(u, `${u} is not on this machine`)
         .toMatch(/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/)
@@ -201,5 +203,19 @@ describe('the model rewrite in the download', () => {
 
   it('says a rewrite can change the meaning, where the button is', () => {
     expect(html).toMatch(/the only one that can change your meaning/)
+  })
+})
+
+// The guide has to be true about the file it ships inside. It told readers to
+// "put its name in the box on the button above", and there is no box — the
+// model name is a constant, deliberately, so nothing can repoint it.
+describe('the guide describes this file, not a plan for one', () => {
+  it('does not send the reader looking for controls that are not there', () => {
+    expect(html).not.toMatch(/box on the button above/)
+    expect(html).toMatch(/there is no\s+box here to point it at another/)
+  })
+
+  it('names the model it actually asks for', () => {
+    expect(html).toContain("var MODEL_NAME = 'qwen2.5:7b-instruct'")
   })
 })

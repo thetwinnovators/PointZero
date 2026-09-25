@@ -89,7 +89,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   .brand-tag { margin-left: auto; font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
                text-transform: uppercase; color: var(--text-3); }
   @media (max-width: 560px) { .brand-tag { display: none; } }
-  h1 { font-size: 24px; font-weight: 300; letter-spacing: -0.02em; margin: 0 0 6px;
+  h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px;
        display: flex; align-items: center; gap: 10px; }
   h1 svg { color: var(--ok); }
   .lede { font-size: 13px; color: var(--text-3); margin: 0 0 20px; max-width: 70ch; }
@@ -205,6 +205,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   .mode { text-align: left; flex-direction: column; align-items: stretch; gap: 6px;
           background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius);
           padding: 12px; min-height: 64px; }
+  .mode-i { color: var(--ok); flex-shrink: 0; }
   .mode .n { font-size: 12px; font-weight: 600; color: var(--text);
              display: flex; align-items: center; gap: 6px; }
   .mode .s { font-size: 10.5px; line-height: 1.35; color: var(--text-3); }
@@ -339,8 +340,9 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
     <div class="step"><span class="n">2</span><div>
       <b>Pull the model.</b>
       <pre>ollama pull qwen2.5:7b-instruct</pre>
-      Any chat model works — this one is small enough to be quick and good enough to follow
-      the instruction. Whatever you pull, put its name in the box on the button above.
+      Small enough to be quick, good enough to follow the instruction. This file asks for
+      <span class="mono">qwen2.5:7b-instruct</span> by name, so pull that one — there is no
+      box here to point it at another.
     </div></div>
 
     <div class="step"><span class="n">3</span><div>
@@ -397,6 +399,26 @@ python -m http.server 8000</pre>
   var CACHE_RATIO = ${cacheReadRatio};
   var MAX_BYTES = 2 * 1024 * 1024;
   var MODELS = [${modelRows}];
+
+  // Lucide, the same four the app draws, as inner markup. Teal for all of
+  // them: four hues made the row read as four categories rather than four
+  // variants of one, and no hue told you which was which anyway.
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  var ICONS = {
+    terse: [['path', { d: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z' }]],
+    code: [['circle', { cx: '6', cy: '6', r: '3' }],
+           ['path', { d: 'M8.12 8.12 12 12' }],
+           ['path', { d: 'M20 4 8.12 15.88' }],
+           ['circle', { cx: '6', cy: '18', r: '3' }],
+           ['path', { d: 'M14.8 14.8 20 20' }]],
+    cli: [['path', { d: 'M12 19h8' }], ['path', { d: 'm4 17 6-6-6-6' }]],
+    rules: [['path', { d: 'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z' }],
+            ['path', { d: 'M14 2v5a1 1 0 0 0 1 1h5' }],
+            ['path', { d: 'M10 9H8' }],
+            ['path', { d: 'M16 13H8' }],
+            ['path', { d: 'M16 17H8' }]]
+  };
 
   var MODES = [
     { id: 'terse', label: 'A prompt', sub: 'Cuts filler, asks for terse replies',
@@ -665,7 +687,22 @@ python -m http.server 8000</pre>
     b.className = 'mode';
     b.setAttribute('aria-pressed', 'false');
     b.title = m.sub;
-    var n = document.createElement('span'); n.className = 'n'; n.textContent = m.label;
+    var n = document.createElement('span'); n.className = 'n';
+    if (ICONS[m.id]) {
+      var ico = document.createElementNS(SVG_NS, 'svg');
+      ico.setAttribute('width', '13'); ico.setAttribute('height', '13');
+      ico.setAttribute('viewBox', '0 0 24 24'); ico.setAttribute('fill', 'none');
+      ico.setAttribute('stroke', 'currentColor'); ico.setAttribute('stroke-width', '2');
+      ico.setAttribute('stroke-linecap', 'round'); ico.setAttribute('stroke-linejoin', 'round');
+      ico.setAttribute('class', 'mode-i');
+      ICONS[m.id].forEach(function (part) {
+        var el = document.createElementNS(SVG_NS, part[0]);
+        for (var a in part[1]) el.setAttribute(a, part[1][a]);
+        ico.appendChild(el);
+      });
+      n.appendChild(ico);
+    }
+    n.appendChild(document.createTextNode(m.label));
     var sEl = document.createElement('span'); sEl.className = 's'; sEl.textContent = m.sub;
     b.appendChild(n); b.appendChild(sEl);
     b.addEventListener('click', function () {

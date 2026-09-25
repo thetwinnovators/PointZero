@@ -149,6 +149,18 @@ function ToolButton({ onClick, disabled, title, children, icon: Icon, danger }) 
 }
 
 /**
+ * One colour for all four modes.
+ *
+ * They had four — green, magenta, indigo, amber — one per card, which made the
+ * row read as four categories of thing rather than four variants of one. The
+ * hue never carried any meaning either: nothing told you amber was the rules
+ * file. Teal is what the rest of this page uses, so the icons stop competing
+ * with each other and the only coloured thing that means something is the
+ * card you have chosen.
+ */
+const MODE_COLOUR = 'var(--color-success)'
+
+/**
  * The four ways to make a prompt smaller.
  *
  * Each is a text transform that runs here, in the browser, on text the user
@@ -169,7 +181,7 @@ export const MODES = [
     label: 'A prompt',
     sub: 'Cuts filler, asks for terse replies',
     icon: Zap,
-    colour: 'var(--color-success)',
+    colour: MODE_COLOUR,
     blurb: 'For instructions you wrote. Strips the pleasantries and the preamble, and tells the model to skip its own.',
     hint: 'Conversational filler removed and a terse-output instruction prepended.',
     run: (raw) => {
@@ -191,7 +203,7 @@ export const MODES = [
     label: 'Source code',
     sub: 'Drops comments, blank lines, logging',
     icon: Scissors,
-    colour: 'var(--color-accent)',
+    colour: MODE_COLOUR,
     blurb: 'For a file or a snippet. Drops comments, blank lines and debug logging.',
     hint: 'Comments, blank lines and console statements removed.',
     run: (raw) => raw
@@ -206,7 +218,7 @@ export const MODES = [
     label: 'Terminal output',
     sub: 'Drops colour codes and git/npm noise',
     icon: Terminal,
-    colour: 'var(--color-info)',
+    colour: MODE_COLOUR,
     blurb: 'For a pasted shell session. Removes colour codes and the boilerplate git and npm print around the part you care about — errors are kept.',
     hint: 'Escape codes and git/npm boilerplate removed; errors kept.',
     run: (raw) => raw
@@ -224,7 +236,7 @@ export const MODES = [
     label: 'A rules file',
     sub: 'Flattens to bullets so it caches well',
     icon: FileText,
-    colour: 'var(--color-warning)',
+    colour: MODE_COLOUR,
     blurb: 'For a CLAUDE.md or similar standing instructions. Rewrites them as dense bullets, which is the shape a cached preamble wants.',
     hint: 'Flattened to bullets for a stable, cacheable preamble.',
     run: (raw) => {
@@ -516,7 +528,7 @@ export default function TokenFlow() {
     <div className="page-transition flex flex-col flex-1 min-h-0">
       <div className="px-6 pt-6 pb-4">
         <div className="flex items-start justify-between gap-4">
-          <h1 className="text-2xl font-light tracking-tight flex items-center gap-2.5">
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2.5">
             <Calculator size={20} className="text-[color:var(--color-success)]" />
             Token Flow
           </h1>
