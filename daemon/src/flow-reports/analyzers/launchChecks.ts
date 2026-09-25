@@ -56,6 +56,39 @@ const hasPath = (files: SourceFile[], p: RegExp): string | null =>
   files.find((f) => p.test(f.path))?.path ?? null
 
 /**
+ * Two signals, close enough together to be about each other.
+ *
+ * ── Why the same file is not good enough ─────────────────────────────────────
+ *
+ * Measured against this repository: a 2,000-line trading module was reported as
+ * building a token with `Math.random()`. It builds internal record ids with it,
+ * and the word that made it match — "secret" — is an API credential thirteen
+ * hundred lines away. Both signals were true and the finding was not.
+ *
+ * So a check that needs two things asks for them within a window of each other,
+ * which in practice means the same function. It is the same failure this file's
+ * header describes — a gate that matched a word rather than a thing the code
+ * does — arrived at from the other direction.
+ */
+function near(text: string, anchor: RegExp, context: RegExp, window = 300): boolean {
+  const scan = new RegExp(anchor.source, anchor.flags.includes('g')
+    ? anchor.flags : `${anchor.flags}g`)
+  for (let m = scan.exec(text); m !== null; m = scan.exec(text)) {
+    const from = Math.max(0, m.index - window)
+    if (context.test(text.slice(from, m.index + m[0].length + window))) return true
+    // A zero-length match would spin here for ever.
+    if (m.index === scan.lastIndex) scan.lastIndex += 1
+  }
+  return false
+}
+
+/** The files where two signals sit close enough together to be related. */
+const filesWhereNear = (
+  files: SourceFile[], anchor: RegExp, context: RegExp, cap = 3, window = 300,
+): string[] => files.filter((f) => near(f.text, anchor, context, window))
+  .map((f) => f.path).slice(0, cap)
+
+/**
  * Is a named service actually wired in, as opposed to mentioned?
  *
  * ── Why a bare name is not evidence ──────────────────────────────────────────
@@ -103,12 +136,22 @@ interface Missing {
   /** Null where a coding prompt is the wrong answer — a decision, a purchase,
    *  a conversation with a lawyer. */
   prompt?: string | null
-  /** True when the thing was not found. */
+  /** True when the check fires. */
   absent: boolean
   /** What was looked for, named so a reader can check the call. */
   lookedFor: string
   /** Where it was found, when something partial was. */
   files?: string[]
+  /**
+   * What made it fire.
+   *
+   * Most of these are absences and that is the default. Some are the opposite —
+   * source maps switched on, a weak hash, a secret in a Dockerfile — and those
+   * must not be described as "nothing matching this was found in the files that
+   * were read", which is what an absence prints. It is the same sentence
+   * inverted, and printed over a match it is simply false.
+   */
+  kind?: 'absence' | 'presence'
 }
 
 /**
@@ -148,22 +191,29 @@ const EFFORT: Record<string, Effort> = {
 }
 
 function toFinding(m: Missing): PoschiCommonFinding {
+  const presence = m.kind === 'presence'
   return {
     id: m.id,
     area: m.area,
     title: m.title,
     severity: m.severity,
-    // Every one of these is "nothing in the files matches", which is indicated
-    // rather than verified: a thing configured outside the repository, or in a
-    // dialect this does not read, is invisible to it.
+    // An absence is "nothing in the files matches", which is indicated rather
+    // than verified: a thing configured outside the repository, or in a dialect
+    // this does not read, is invisible to it. A presence is a line that is
+    // there and can be quoted, but what it is FOR is still an inference — a
+    // weak hash over a cache key is not a weak hash over a password — so
+    // neither is claimed as verified.
     confidence: 'indicated',
     detail: m.detail,
     files: m.files ?? [],
-    because: `An absence. Looked for ${m.lookedFor}, in the files that were scanned. `
-      + 'Something configured outside this repository — in a hosting dashboard, a CDN, or a '
-      + 'framework convention this does not recognise — would not appear here.',
+    because: presence
+      ? `Read from the files. Matched ${m.lookedFor}. What the match is used for is not `
+        + 'something a pattern can settle, so the lines are cited rather than judged.'
+      : `An absence. Looked for ${m.lookedFor}, in the files that were scanned. `
+        + 'Something configured outside this repository — in a hosting dashboard, a CDN, or a '
+        + 'framework convention this does not recognise — would not appear here.',
     next: m.next,
-    isAbsence: true,
+    isAbsence: !presence,
     prompt: m.prompt ?? null,
     // Omitted, not defaulted, for a check the table does not size.
     ...(EFFORT[m.id] ? { effort: EFFORT[m.id] } : {}),
@@ -786,6 +836,120 @@ export function securityChecks(files: SourceFile[]): PoschiCommonFinding[] {
   const headers = someFile(files, /X-Frame-Options|Content-Security-Policy|Referrer-Policy|X-Content-Type-Options|Strict-Transport-Security|helmet\(/i)
   const servesHttp = someFile(code, /\b(express\(|fastify\(|createServer|NextResponse|new Response\()/i)
 
+  // ── The eleven below ───────────────────────────────────────────────────────
+  //
+  // Each one names the thing it matched rather than a theme, for the reason
+  // written at the top of this file: a gate spelled as an English word has put
+  // untrue statements into this report four times, and every one of them read
+  // perfectly well.
+  //
+  // Where a check needs two facts to be true — a WebSocket server AND no
+  // authentication on it — both are required. A single-signal version of any of
+  // these fires on every repository that has ever mentioned the subject.
+
+  /** A hash that is broken for anything secret, where a secret is the subject.
+   *  SHA-1 over a file to make a cache key is fine and extremely common — this
+   *  analyser does it — so the file has to be about credentials as well. */
+  const WEAK_HASH = /createHash\s*\(\s*['"](?:md5|sha1)['"]|(?:from|require\()\s*['"](?:md5|js-md5|sha1|crypto-js\/md5)['"]/i
+  const SECRET_SUBJECT = /\b(password|passwd|pwd|secret|token|credential|api[_-]?key|session[_-]?id)\b/i
+  const weakHashFiles = filesWhereNear(code, WEAK_HASH, SECRET_SUBJECT, 3, 150)
+
+  /** A socket server, and anything that checks who opened the connection.
+   *  HTTP middleware does not run on an upgrade, so a product can be fully
+   *  guarded over REST and completely open over its socket. */
+  const wsServer = someFile(code, /new\s+WebSocket(?:\.Server|Server)\s*\(|(?:from|require\()\s*['"](?:ws|socket\.io)['"]|io\.on\s*\(\s*['"]connection['"]|\.on\s*\(\s*['"]upgrade['"]/i)
+  const wsAuth = someFile(code, /verifyClient|handshake\.auth|socket\.handshake|io\.use\s*\(|socket\.data\.user|\bwsAuth|authenticateSocket/i)
+
+  /** The Host header used to build something that is sent out. A password-reset
+   *  link built from it is a link an attacker chooses the domain of. */
+  const HOST_HEADER = /req(?:uest)?\.headers\s*(?:\[\s*['"]host['"]\s*\]|\.host)\b|headers\.get\s*\(\s*['"](?:x-forwarded-)?host['"]|x-forwarded-host/i
+  const BUILDS_LINK = /https?:\/\/\$\{|`https?:\/\/|sendMail|resetLink|verifyUrl|confirmUrl|callbackUrl/i
+  const hostHeaderFiles = filesWhereNear(code, HOST_HEADER, BUILDS_LINK, 3, 150)
+
+  /** A response marked cacheable by anything in front of it, in a file that
+   *  also reads who is asking. A shared cache does not know that two requests
+   *  with different cookies are different people. */
+  const PUBLIC_CACHE = /['"]?[Cc]ache-[Cc]ontrol['"]?\s*[:,]\s*['"][^'"]*\b(?:public|s-maxage)\b/
+  const READS_IDENTITY = /\b(authorization|getSession|getUser|currentUser|requireAuth|session\.user|req\.user)\b/i
+  const publicCacheFiles = filesWhereNear(code, PUBLIC_CACHE, READS_IDENTITY, 3, 150)
+
+  /** Input interpolated into a mail header rather than into the body. A newline
+   *  in a name field then adds a recipient nobody chose. */
+  const SENDS_MAIL = /\b(nodemailer|sendMail|sgMail|postmark|mailgun|ses\.sendEmail|resend\.emails\.send|@sendgrid)/i
+  const HEADER_FROM_INPUT = /\b(?:subject|replyTo|reply_to|cc|bcc|from|to)\s*:\s*(?:[`'"][^`'"]*\$\{|(?:req|request|body|input|params|query|form)\b)/i
+  const mailHeaderFiles = filesWhereNear(code, SENDS_MAIL, HEADER_FROM_INPUT, 3, 150)
+
+  /** Math.random() where the thing being made is meant to be unguessable. It is
+   *  seeded predictably and is not a secret generator; crypto.randomUUID and
+   *  randomBytes are, and are no harder to call. */
+  // What the value is ASSIGNED TO, rather than what the file mentions anywhere.
+  //
+  // Two earlier versions of this were wrong on this repository. Matching within
+  // a file flagged a 2,000-line trading module that builds record ids, because
+  // the word "secret" appeared thirteen hundred lines away. Matching within 300
+  // characters flagged another that builds an event id nine lines below a
+  // column named `api_key`. Both were Math.random doing exactly what it is for.
+  //
+  // The name being assigned is what actually separates them. `s?(?![a-z])`
+  // rather than a closing \b because the real spelling is camelCase —
+  // `inviteToken` failed a trailing boundary, so the check found nothing on
+  // precisely the code it exists for — and the lookahead still keeps
+  // "resetting" and "tokenizer" out.
+  // Case-SENSITIVE, and the first letter is the only one allowed to vary. With
+  // an /i flag `(?![a-z])` also rejects an uppercase letter — the class becomes
+  // case-insensitive along with everything else — so the lookahead threw out
+  // `inviteToken`, which is the exact spelling it was written to accept.
+  const WEAK_TOKEN = /\b(?:[Tt]oken|[Ii]nvit(?:e|ation)|[Rr]eset|[Vv]erification|[Oo]tp|[Nn]once|[Ss]ecret|[Aa]pi[_-]?[Kk]ey|[Ss]ession[_-]?[Ii]d|[Ss]hare[_-]?[Ll]ink|[Mm]agic[_-]?[Ll]ink)s?(?![a-z])[^=:;\n]{0,40}[=:]\s*[^;\n]{0,80}Math\.random\s*\(/
+  const weakTokenFiles = code.filter((f) => WEAK_TOKEN.test(f.text))
+    .map((f) => f.path).slice(0, 3)
+
+  /** A discount code path, and anything bounding how often a code can be used.
+   *  Without one, a code posted publicly is a code redeemed until somebody
+   *  notices the revenue. */
+  const hasPromoCodes = someFile(code, /\b(coupon|promo[_-]?code|promoCode|discount[_-]?code|discountCode|voucher|referral[_-]?code)\b/i)
+  const limitsRedemption = someFile(code, /\b(max_redemptions|maxRedemptions|redemption[_-]?limit|times_redeemed|timesRedeemed|usage[_-]?limit|usageLimit|redeemed_by|redeemedBy|once[_-]?per|one[_-]?per[_-]?customer)\b/i)
+
+  /** An account created by a seed or fixture with its password written beside
+   *  it. Seeds run against staging and production more often than anybody
+   *  intends, and the credential is in the repository either way. */
+  const seedFiles = files.filter((f) =>
+    /(^|\/)(seed|seeds|fixtures?|demo[-_]?data|sample[-_]?data)[^/]*\.[\w]+$|(^|\/)(seed|seeds|fixtures)\//i.test(f.path)
+    && !/__tests__|\.(test|spec)\./i.test(f.path))
+  // Two shapes, because seeds are written in both. The second is SQL, where the
+  // column and its value are far apart — a key/value pattern alone found
+  // nothing in a `seed.sql`, which is the commonest place for this to be.
+  const LITERAL_PASSWORD = /\b(?:password|passwd|pwd)\s*[:=]\s*['"][^'"\s]{4,}['"]/i
+  const SQL_SEEDED_PASSWORD = /insert\s+into[\s\S]{0,200}?\b(?:password|passwd|pwd)\b[\s\S]{0,200}?values\s*\([^)]*['"][^'"]{4,}['"]/i
+  const seededCredentialFiles = seedFiles
+    .filter((f) => LITERAL_PASSWORD.test(f.text) || SQL_SEEDED_PASSWORD.test(f.text))
+    .map((f) => f.path).slice(0, 3)
+
+  /** A database, and anything that says how it is copied. Nothing here can see
+   *  a managed provider's automatic backups, which is why the finding says so
+   *  rather than asserting there are none. */
+  const hasDatabase = files.some((f) => /(^|\/)(migrations?|supabase\/migrations)\//i.test(f.path))
+    || someFile(code, /(?:from|require\()\s*['"](?:pg|mysql2?|prisma|@prisma\/client|drizzle-orm|knex|typeorm|mongoose)['"]/i)
+  const OPS_FILE = /(^|\/)\.github\/workflows\/|(^|\/)(scripts?|ops|infra|deploy|terraform|ansible)\/|docker-compose|\.ya?ml$|Makefile|\.sh$/i
+  const describesBackup = files.some((f) => OPS_FILE.test(f.path)
+    && /\b(pg_dump|pgdump|mysqldump|mongodump|wal-?g|barman|litestream|restic|pitr|point[-_]?in[-_]?time|db[-_]?backup|backup[-_]?db|snapshot[-_]?db)\b/i.test(f.text))
+
+  /** A file handed out by a permanent public URL rather than a signed one that
+   *  expires. A link that never expires is a link that outlives the account it
+   *  belonged to. */
+  const PUBLIC_OBJECT_URL = /getPublicUrl\s*\(|\/storage\/v1\/object\/public\/|\.s3\.[\w-]*\.?amazonaws\.com\//i
+  const SIGNED_URL = /createSignedUrl|getSignedUrl|presign|signedUrl|signUrl/i
+  const publicObjectFiles = code.filter((f) => PUBLIC_OBJECT_URL.test(f.text))
+    .map((f) => f.path).slice(0, 3)
+  const signsUrls = someFile(code, SIGNED_URL)
+
+  /** A container image built with a credential baked into a layer. Every layer
+   *  is readable by anyone who can pull the image, and deleting the value in a
+   *  later layer does not remove it from the earlier one. */
+  const dockerFiles = files.filter((f) => /(^|\/)(Dockerfile[\w.-]*|docker-compose[\w.-]*\.ya?ml)$/i.test(f.path))
+  const DOCKER_SECRET = /^\s*(?:ENV|ARG)\s+\w*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|DSN|CONNECTION_STRING)\w*\s*[= ]\s*["']?[^\s"'$][^\s"']*/im
+  const dockerSecretFiles = dockerFiles.filter((f) => DOCKER_SECRET.test(f.text))
+    .map((f) => f.path).slice(0, 3)
+
   return collect([
     {
       id: 'LX-SEC-001',
@@ -808,6 +972,10 @@ export function securityChecks(files: SourceFile[]): PoschiCommonFinding[] {
       area: 'What ships to the browser',
       title: 'Source maps are enabled in the production build',
       severity: 'medium',
+      // A presence. It used to be declared as an absence and printed "nothing
+      // matching this was found in the files that were read" over a line that
+      // had been found — the same sentence inverted, and false.
+      kind: 'presence',
       absent: sourcemapsOn,
       lookedFor: 'sourcemap: true, productionBrowserSourceMaps, or a source-map devtool setting '
         + 'in the build configuration',
@@ -836,6 +1004,208 @@ export function securityChecks(files: SourceFile[]): PoschiCommonFinding[] {
         + 'them twice with different values is worse than adding them once.',
       prompt: null,
     },
+    {
+      id: 'LX-SEC-004',
+      area: 'How secrets are stored',
+      title: `${weakHashFiles.length} file(s) hash something secret with MD5 or SHA-1`,
+      severity: 'high',
+      kind: 'presence',
+      absent: weakHashFiles.length > 0,
+      files: weakHashFiles,
+      lookedFor: 'createHash("md5"), createHash("sha1") or an md5 package, in a file that also '
+        + 'mentions a password, token, secret, credential or API key',
+      detail: 'Both are fast by design and broken for this purpose: a consumer graphics card '
+        + 'tries billions of candidates a second against them, so a stolen table of MD5 password '
+        + 'hashes is a stolen table of passwords. Neither is a problem for a checksum, which is '
+        + 'why the file also has to be about credentials before this fires.',
+      next: 'For passwords use bcrypt, scrypt or Argon2 — algorithms that are deliberately slow '
+        + 'and salted per user. For tokens compare with a constant-time function rather than '
+        + 'hashing at all. Existing hashes have to be rehashed on next sign-in; they cannot be '
+        + 'converted.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-005',
+      area: 'Abuse of the doors',
+      title: 'A WebSocket server accepts connections with no check on who opened them',
+      severity: 'high',
+      absent: wsServer && !wsAuth,
+      lookedFor: 'verifyClient, an io.use() middleware, socket.handshake.auth, or a token read '
+        + 'during the connection',
+      detail: 'A socket server was found and nothing was found that establishes who is on the '
+        + 'other end. HTTP middleware does not run on a protocol upgrade, so a product can be '
+        + 'properly guarded over REST and completely open over its socket — and a socket usually '
+        + 'carries the live data, which is the part worth taking.',
+      next: 'Authenticate during the handshake, not after the first message: a connection that is '
+        + 'open while it decides whether to trust you is a connection that can already be sent '
+        + 'traffic. Reject rather than disconnect later.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-006',
+      area: 'What the server trusts',
+      title: `${hostHeaderFiles.length} file(s) build a link from the Host header`,
+      severity: 'medium',
+      kind: 'presence',
+      absent: hostHeaderFiles.length > 0,
+      files: hostHeaderFiles,
+      lookedFor: 'req.headers.host, headers.get("host") or x-forwarded-host, in a file that also '
+        + 'builds a URL or sends mail',
+      detail: 'The Host header is supplied by whoever is making the request, so a link built from '
+        + 'it is a link whose domain the requester chooses. Sent in a password-reset email that '
+        + 'is a working reset link pointing at somebody else\'s server, and the person clicking '
+        + 'it sees a message from you.',
+      next: 'Build outbound links from a configured base URL rather than from the request. If the '
+        + 'app genuinely serves several domains, check the header against a list of the ones it '
+        + 'serves before using it.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-007',
+      area: 'What sits in front of the server',
+      title: `${publicCacheFiles.length} response(s) are publicly cacheable and read who is asking`,
+      severity: 'high',
+      kind: 'presence',
+      absent: publicCacheFiles.length > 0,
+      files: publicCacheFiles,
+      lookedFor: 'a Cache-Control header containing public or s-maxage, in a file that also reads '
+        + 'a session, a user or an Authorization header',
+      detail: 'A shared cache — a CDN, a reverse proxy — stores one copy of a response and serves '
+        + 'it to everybody who asks for the same URL. It has no idea that two requests carrying '
+        + 'different cookies are different people. A page marked public that was built for one '
+        + 'account is then handed to the next person who asks.',
+      next: 'Mark anything that varies by user as private, no-store. Where a shared cache is '
+        + 'genuinely wanted, add a Vary on the header that distinguishes them and confirm the '
+        + 'CDN honours it — several ignore Vary on cookies.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-008',
+      area: 'What the server trusts',
+      title: `${mailHeaderFiles.length} file(s) put input into an email header`,
+      severity: 'medium',
+      kind: 'presence',
+      absent: mailHeaderFiles.length > 0,
+      files: mailHeaderFiles,
+      lookedFor: 'a subject, to, from, replyTo, cc or bcc field built from a template expression '
+        + 'or from a request, beside a mail-sending call',
+      detail: 'Headers are separated by newlines, so a newline inside a value ends that header and '
+        + 'begins another. A name field containing one adds a recipient, or a reply-to, that '
+        + 'nobody in your code chose — and the mail still goes out signed by your domain.',
+      next: 'Strip carriage returns and newlines from anything that reaches a header, or pass the '
+        + 'value in the body where it belongs. Most mail libraries do not do this for you.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-009',
+      area: 'How secrets are made',
+      title: `${weakTokenFiles.length} file(s) build a token or invite with Math.random`,
+      severity: 'high',
+      kind: 'presence',
+      absent: weakTokenFiles.length > 0,
+      files: weakTokenFiles,
+      lookedFor: 'Math.random(), in a file that also mentions a token, invite, reset, '
+        + 'verification, OTP, nonce or share link',
+      detail: 'Math.random is a fast generator for simulations and animation. It is seeded from '
+        + 'predictable state and its output can be reconstructed from a few observed values, so '
+        + 'an invite or reset link built from it is guessable by anybody who collects a handful '
+        + 'of them.',
+      next: 'Use crypto.randomUUID() or crypto.getRandomValues / randomBytes. They are in the '
+        + 'standard library, are the same length of call, and are the difference between a link '
+        + 'somebody can derive and one they cannot.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-010',
+      area: 'Abuse of the doors',
+      title: 'Discount codes exist with nothing limiting how often one can be used',
+      severity: 'medium',
+      absent: hasPromoCodes && !limitsRedemption,
+      lookedFor: 'a redemption ceiling, a per-customer limit, or a record of who has already '
+        + 'redeemed a code',
+      detail: 'A coupon or referral code path was found and nothing was found that bounds it. A '
+        + 'code shared once on a deals forum is then redeemed until somebody notices the revenue, '
+        + 'and per-account limits are what stop one person taking a first-order discount '
+        + 'repeatedly.',
+      next: 'Decide the two limits separately — how many times a code may be used in total, and '
+        + 'how many times by one account — and enforce both on the server. Where a payment '
+        + 'processor owns the coupon, it may already offer these; check before building them.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-011',
+      area: 'How secrets are stored',
+      title: `${seededCredentialFiles.length} seed or fixture file(s) create an account with a written-in password`,
+      severity: 'high',
+      kind: 'presence',
+      absent: seededCredentialFiles.length > 0,
+      files: seededCredentialFiles,
+      lookedFor: 'a password, passwd or pwd assigned a literal string, in a seed, fixture or '
+        + 'demo-data file — test files excluded',
+      detail: 'The credential is in the repository, in its history, and in every clone. Seeds are '
+        + 'also run against shared environments more often than anyone intends, so the account '
+        + 'tends to exist somewhere reachable — and seeded accounts are usually the ones with '
+        + 'administrative rights.',
+      next: 'Read the password from the environment at seed time, or generate one and print it '
+        + 'once. Then check whether the account already exists anywhere deployed, because '
+        + 'removing the line does not remove the account.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-012',
+      area: 'What happens when it goes wrong',
+      title: 'A database is used and nothing in the repository describes a backup',
+      severity: 'high',
+      absent: hasDatabase && !describesBackup,
+      lookedFor: 'pg_dump, mysqldump, mongodump, wal-g, litestream, restic, a point-in-time '
+        + 'setting, or a scheduled backup job — in a workflow, script, compose file or '
+        + 'infrastructure directory',
+      detail: 'Migrations or a database client were found and nothing was found that copies the '
+        + 'data anywhere. This is the one failure with no remedy after the fact: every other '
+        + 'finding in this report describes something that can be fixed once it happens.',
+      next: 'A managed database usually has automatic backups already, in which case the thing to '
+        + 'establish is the retention window and whether a restore has ever been attempted — an '
+        + 'untested backup is a hypothesis. If it is self-hosted, this is the first thing to add.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-013',
+      area: 'What is handed out',
+      title: `${publicObjectFiles.length} file(s) hand out stored files by permanent public URL`,
+      severity: 'medium',
+      kind: 'presence',
+      absent: publicObjectFiles.length > 0 && !signsUrls,
+      files: publicObjectFiles,
+      lookedFor: 'getPublicUrl, a /storage/v1/object/public/ path or a direct S3 URL, with no '
+        + 'createSignedUrl or getSignedUrl anywhere in the code',
+      detail: 'A public object URL works for anybody who has it, for as long as the object '
+        + 'exists. It outlives the session that produced it, the account it belonged to, and any '
+        + 'later decision to make the data private — and URLs leak through referrers, shared '
+        + 'screenshots and browser history.',
+      next: 'Sign the URLs and give them a short expiry. Where files are genuinely public — '
+        + 'marketing images, avatars — this is the right call and nothing needs doing; the '
+        + 'question is whether anything in that bucket is not.',
+      prompt: null,
+    },
+    {
+      id: 'LX-SEC-014',
+      area: 'How secrets are stored',
+      title: `${dockerSecretFiles.length} container file(s) set a secret-shaped value at build time`,
+      severity: 'high',
+      kind: 'presence',
+      absent: dockerSecretFiles.length > 0,
+      files: dockerSecretFiles,
+      lookedFor: 'an ENV or ARG line naming a KEY, SECRET, TOKEN, PASSWORD, CREDENTIAL, DSN or '
+        + 'connection string, with a value written beside it, in a Dockerfile or compose file',
+      detail: 'A value set in an image layer is readable by anybody who can pull the image — '
+        + '`docker history` prints it — and unsetting it in a later layer does not remove it from '
+        + 'the earlier one. A build argument is worse: it is recorded even when it is never used '
+        + 'at runtime.',
+      next: 'Pass secrets at run time through the environment or a secret mount, not at build '
+        + 'time. Anything already committed this way should be treated as disclosed and rotated, '
+        + 'because the image may have been pushed.',
+      prompt: null,
+    },
   ])
 }
 
@@ -855,6 +1225,28 @@ export function securityChecks(files: SourceFile[]): PoschiCommonFinding[] {
 //     judgements about an experience, measured by watching somebody use it.
 //   Whether LLM-written code calls methods that do not exist — decidable only
 //     against the installed version of each library, which this does not read.
+//
+// ── Four security questions that need a running system ──
+//
+// Asked for by name, and not answerable here. Each needs something outside the
+// repository, and the brief for this report is static analysis with no network
+// access — so the honest answer is to say which and why, rather than to ship a
+// check that looks at a filename and calls it evidence.
+//
+//   A public staging site — needs somebody to resolve and request a hostname.
+//   Secrets printed in build logs — needs the run output, which lives wherever
+//     the build runs and not in the repository. What IS checkable is a workflow
+//     that echoes a secret, and that is not yet written.
+//   Secrets inside a built container image — needs the image. The Dockerfile is
+//     read, and LX-SEC-014 reports a credential written into one, but a secret
+//     that arrives in a layer some other way is invisible from here.
+//   A metrics or admin endpoint reachable from outside — the route is often in
+//     the code, but whether it is exposed is a question about the deployment.
+//
+// Race conditions were asked for too and are partly approximable — a
+// read-modify-write with no transaction around it has a shape — but only
+// partly, and a check that finds a third of them while reading as though it
+// found all of them is worse than none. Not attempted.
 export const NOT_STATICALLY_CHECKABLE: string[] = [
   'Colour contrast against WCAG AA, which needs computed styles rather than source.',
   'Whether the build passes type checking and linting, and whether the tests pass: this '
@@ -863,4 +1255,12 @@ export const NOT_STATICALLY_CHECKABLE: string[] = [
   'Cross-browser and cross-device behaviour, which needs the running product.',
   'Whether generated code calls library methods that no longer exist, which is decidable only '
   + 'against the installed version of each dependency.',
+  'Whether a staging or preview site is publicly reachable, whether a metrics or admin endpoint '
+  + 'is exposed, and whether secrets appear in build logs or inside a built container image. Each '
+  + 'needs a running system, or the output of whatever runs the build, rather than the '
+  + 'repository. A credential written into a Dockerfile is reported; one that reaches an image '
+  + 'another way is not visible here.',
+  'Race conditions. A read-modify-write with no transaction around it has a recognisable shape, '
+  + 'but only some of them do, and a check that found a third of them while reading as though it '
+  + 'found all of them would be worse than none.',
 ]

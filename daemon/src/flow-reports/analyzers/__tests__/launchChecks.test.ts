@@ -192,3 +192,243 @@ describe('what counts as documenting the environment', () => {
       .toContain('LX-QUA-001')
   })
 })
+
+// ── The eleven security checks ───────────────────────────────────────────────
+//
+// Each has a positive and a negative, and the negative is the one that matters.
+// A check that fires on every repository that has ever mentioned its subject is
+// worse than no check: it teaches the reader to skim the section, and then the
+// one real finding goes past with the rest.
+//
+// The shape guarded here is the one this file's header describes — a gate
+// matching an English word rather than a thing the code does. SHA-1 over a file
+// to make a cache key is not weak hashing; `Math.random()` for a shuffle is not
+// a guessable token; the word "backup" in a comment is not a backup.
+
+describe('security checks', () => {
+  const sec = (fs: Array<{ path: string; text: string }>) => ids(securityChecks(fs))
+
+  describe('weak hashing, where the subject is a secret', () => {
+    it('fires on MD5 over a password', () => {
+      expect(sec([f('src/auth.ts', "const hash = createHash('md5').update(password).digest('hex')")]))
+        .toContain('LX-SEC-004')
+    })
+
+    // This analyser itself hashes files with SHA-1 to fingerprint them. A check
+    // that flagged that would flag most repositories, for nothing.
+    it('says nothing about a hash used as a cache key', () => {
+      expect(sec([f('src/fingerprint.ts', "createHash('sha1').update(file.text).digest('hex')")]))
+        .not.toContain('LX-SEC-004')
+    })
+
+    it('says nothing about a modern hash beside a password', () => {
+      expect(sec([f('src/auth.ts', "const hash = await bcrypt.hash(password, 12)")]))
+        .not.toContain('LX-SEC-004')
+    })
+  })
+
+  describe('a socket nobody checks', () => {
+    it('fires on a server with no handshake check', () => {
+      expect(sec([f('src/ws.ts', "import { WebSocketServer } from 'ws'\nconst wss = new WebSocketServer({ port: 8080 })")]))
+        .toContain('LX-SEC-005')
+    })
+
+    it('accepts one that authenticates during the handshake', () => {
+      expect(sec([
+        f('src/ws.ts', "import { WebSocketServer } from 'ws'\nconst wss = new WebSocketServer({ verifyClient: check })"),
+      ])).not.toContain('LX-SEC-005')
+    })
+
+    it('says nothing where there is no socket at all', () => {
+      expect(sec([f('src/a.ts', 'const x = 1')])).not.toContain('LX-SEC-005')
+    })
+  })
+
+  describe('a link built from the Host header', () => {
+    it('fires when the header reaches a URL', () => {
+      expect(sec([f('src/mail.ts', 'const link = `https://${req.headers.host}/reset/${token}`')]))
+        .toContain('LX-SEC-006')
+    })
+
+    // Reading the header to log it, or to route on it, is not the finding.
+    it('says nothing where the header is read but no link is built', () => {
+      expect(sec([f('src/log.ts', 'logger.info({ host: req.headers.host })')]))
+        .not.toContain('LX-SEC-006')
+    })
+  })
+
+  describe('a publicly cacheable response that knows who is asking', () => {
+    it('fires when both are in the same file', () => {
+      expect(sec([f('src/api/me.ts', "const user = await getUser(req)\nres.setHeader('Cache-Control', 'public, max-age=600')")]))
+        .toContain('LX-SEC-007')
+    })
+
+    it('says nothing about a public cache on something anonymous', () => {
+      expect(sec([f('src/api/pricing.ts', "res.setHeader('Cache-Control', 'public, max-age=600')")]))
+        .not.toContain('LX-SEC-007')
+    })
+
+    it('says nothing when the response is marked private', () => {
+      expect(sec([f('src/api/me.ts', "const user = await getUser(req)\nres.setHeader('Cache-Control', 'private, no-store')")]))
+        .not.toContain('LX-SEC-007')
+    })
+  })
+
+  describe('input in an email header', () => {
+    it('fires on a subject built from a template expression', () => {
+      expect(sec([f('src/mail.ts', "await sendMail({ to: user.email, subject: `Welcome ${name}` })")]))
+        .toContain('LX-SEC-008')
+    })
+
+    it('says nothing where the input goes in the body', () => {
+      expect(sec([f('src/mail.ts', "await sendMail({ to: 'ops@x.com', subject: 'Welcome', html: `<p>${name}</p>` })")]))
+        .not.toContain('LX-SEC-008')
+    })
+  })
+
+  describe('a token made with Math.random', () => {
+    it('fires where the thing being made is an invite', () => {
+      expect(sec([f('src/invite.ts', "const inviteToken = Math.random().toString(36).slice(2)")]))
+        .toContain('LX-SEC-009')
+    })
+
+    // A shuffle, a jitter, a random colour. None of them are secrets.
+    it('says nothing about Math.random used for anything else', () => {
+      expect(sec([f('src/ui.ts', 'const jitter = Math.random() * 200')]))
+        .not.toContain('LX-SEC-009')
+    })
+
+    it('accepts a token from the crypto API', () => {
+      expect(sec([f('src/invite.ts', 'const inviteToken = crypto.randomUUID()')]))
+        .not.toContain('LX-SEC-009')
+    })
+  })
+
+  describe('discount codes with no ceiling', () => {
+    it('fires where a code path has no limit', () => {
+      expect(sec([f('src/checkout.ts', 'const discountCode = body.discountCode\napplyDiscount(discountCode)')]))
+        .toContain('LX-SEC-010')
+    })
+
+    it('accepts a redemption limit', () => {
+      expect(sec([
+        f('src/checkout.ts', 'const discountCode = body.discountCode'),
+        f('src/coupon.ts', 'if (coupon.timesRedeemed >= coupon.maxRedemptions) throw new Error("used up")'),
+      ])).not.toContain('LX-SEC-010')
+    })
+  })
+
+  describe('a seeded account with its password written in', () => {
+    it('fires on a seed file', () => {
+      expect(sec([f('supabase/seed.sql', "insert into users (email, password) values ('admin@x.com', 'letmein123')")]))
+        .toContain('LX-SEC-011')
+    })
+
+    it('fires on a fixtures directory', () => {
+      expect(sec([f('db/fixtures/users.ts', "export const demo = { email: 'demo@x.com', password: 'demo1234' }")]))
+        .toContain('LX-SEC-011')
+    })
+
+    // A password in a test is a fake password for a test runner, not an account
+    // that exists anywhere.
+    it('says nothing about a password inside a test', () => {
+      expect(sec([f('src/__tests__/auth.test.ts', "const password = 'hunter2'")]))
+        .not.toContain('LX-SEC-011')
+    })
+
+    it('says nothing about a seed with no credential in it', () => {
+      expect(sec([f('db/seeds/plans.ts', "export const plans = [{ name: 'Pro', price: 20 }]")]))
+        .not.toContain('LX-SEC-011')
+    })
+  })
+
+  describe('a database with nothing that copies it', () => {
+    it('fires where migrations exist and no backup does', () => {
+      expect(sec([f('supabase/migrations/001_init.sql', 'create table users (id uuid primary key);')]))
+        .toContain('LX-SEC-012')
+    })
+
+    it('accepts a scheduled dump', () => {
+      expect(sec([
+        f('supabase/migrations/001_init.sql', 'create table users (id uuid primary key);'),
+        f('.github/workflows/backup.yml', 'run: pg_dump "$DATABASE_URL" | gzip > dump.gz'),
+      ])).not.toContain('LX-SEC-012')
+    })
+
+    // The word on its own proves nothing — this is the failure mode the whole
+    // file is written against.
+    it('is not satisfied by the word "backup" in application code', () => {
+      expect(sec([
+        f('supabase/migrations/001_init.sql', 'create table users (id uuid primary key);'),
+        f('src/ui/Settings.tsx', 'const label = "Backup your data"'),
+      ])).toContain('LX-SEC-012')
+    })
+
+    it('says nothing where there is no database', () => {
+      expect(sec([f('src/a.ts', 'const x = 1')])).not.toContain('LX-SEC-012')
+    })
+  })
+
+  describe('files handed out by permanent URL', () => {
+    it('fires where nothing signs a URL anywhere', () => {
+      expect(sec([f('src/files.ts', 'const { data } = supabase.storage.from("docs").getPublicUrl(path)')]))
+        .toContain('LX-SEC-013')
+    })
+
+    it('accepts a codebase that signs them', () => {
+      expect(sec([
+        f('src/files.ts', 'const { data } = supabase.storage.from("docs").getPublicUrl(path)'),
+        f('src/secure.ts', 'const { data } = await supabase.storage.from("docs").createSignedUrl(path, 60)'),
+      ])).not.toContain('LX-SEC-013')
+    })
+  })
+
+  describe('a secret baked into an image', () => {
+    it('fires on an ENV with a value', () => {
+      expect(sec([f('Dockerfile', 'FROM node:20\nENV DATABASE_PASSWORD=hunter2\nCMD ["node", "."]')]))
+        .toContain('LX-SEC-014')
+    })
+
+    it('fires on a build ARG', () => {
+      expect(sec([f('Dockerfile', 'ARG NPM_TOKEN=npm_xxxxxxxx')]))
+        .toContain('LX-SEC-014')
+    })
+
+    // The name without a value is how a variable is declared for run time,
+    // which is the thing being recommended rather than the thing being flagged.
+    it('says nothing about an ENV that only names the variable', () => {
+      expect(sec([f('Dockerfile', 'FROM node:20\nENV DATABASE_PASSWORD=$DATABASE_PASSWORD')]))
+        .not.toContain('LX-SEC-014')
+    })
+  })
+
+  // ── How a finding describes itself ──
+  //
+  // Half of these fire on something found rather than on something missing, and
+  // an absence and a presence are not the same sentence. Printed as an absence,
+  // a match reads "nothing matching this was found in the files that were
+  // read" — over a line that was found.
+  describe('a presence is not described as an absence', () => {
+    const found = securityChecks([
+      f('src/auth.ts', "const hash = createHash('md5').update(password).digest('hex')"),
+    ])
+
+    it('marks it as a presence', () => {
+      const weak = found.find((c) => c.id === 'LX-SEC-004')!
+      expect(weak.isAbsence).toBe(false)
+      expect(weak.because).toMatch(/Read from the files\. Matched/)
+      expect(weak.because).not.toMatch(/An absence/)
+    })
+
+    it('still marks a genuine absence as one', () => {
+      const missing = securityChecks([f('src/api.ts', 'app.post("/login", handler)')])
+        .find((c) => c.id === 'LX-SEC-001')!
+      expect(missing.isAbsence).toBe(true)
+      expect(missing.because).toMatch(/An absence/)
+    })
+
+    it('cites the files it matched, so the call can be checked', () => {
+      expect(found.find((c) => c.id === 'LX-SEC-004')!.files).toContain('src/auth.ts')
+    })
+  })
+})
