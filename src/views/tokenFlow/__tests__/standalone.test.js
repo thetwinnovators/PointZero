@@ -482,6 +482,15 @@ describe('the model rewrite in the download', () => {
     expect(html).toContain("$('ai-s').textContent")
   })
 
+  // Red, not teal. Teal is this file's "this is fine", and a control that
+  // cannot run is not fine — keeping the recommending colour on it reads as a
+  // button somebody should keep pressing.
+  it('turns the rewrite button red past the limit', () => {
+    expect(html).toContain('.ai.over')
+    expect(html).toMatch(/\$\('ai'\)\.className = over \? 'ai over' : 'ai'/)
+    expect(html).toMatch(/\.ai\.over \{[\s\S]{0,140}rgba\(248,113,113/)
+  })
+
   it('disables the rewrite button past the limit, rather than failing on press', () => {
     expect(html).toMatch(/\$\('ai'\)\.disabled = over/)
     expect(html).toContain('Too long for Flow AI')

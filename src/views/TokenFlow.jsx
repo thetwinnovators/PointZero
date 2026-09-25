@@ -739,21 +739,39 @@ export default function TokenFlow() {
                   // carries, so the button can take the full width — which is
                   // what it wanted all along — without shouting over the two
                   // text boxes that are the reason anyone is here.
-                  background: OLLAMA_CONFIG.enabled
-                    ? 'linear-gradient(135deg, rgba(20,184,166,0.18) 0%, rgba(99,102,241,0.18) 100%)'
-                    : 'var(--color-bg-glass)',
-                  border: `1px solid ${modeId === REWRITE_ID ? 'rgba(45,212,191,0.65)' : 'rgba(45,212,191,0.3)'}`,
+                  // Red once the paste is past the ceiling. Teal is this
+                  // product's "this is fine" and the button is not fine — it
+                  // cannot run at all — so keeping the recommending colour on
+                  // a control that refuses to work reads as a button somebody
+                  // should keep pressing.
+                  background: overAiLimit
+                    ? 'var(--color-danger-bg)'
+                    : OLLAMA_CONFIG.enabled
+                      ? 'linear-gradient(135deg, rgba(20,184,166,0.18) 0%, rgba(99,102,241,0.18) 100%)'
+                      : 'var(--color-bg-glass)',
+                  border: `1px solid ${overAiLimit
+                    ? 'var(--color-danger-border)'
+                    : modeId === REWRITE_ID ? 'rgba(45,212,191,0.65)' : 'rgba(45,212,191,0.3)'}`,
                   // Neutral, not teal. A shadow tinted the same hue as the thing
                   // casting it reads as light coming off the surface rather than
                   // the surface sitting above the panel — which is why the
                   // borrowed one glowed. Black at two offsets is a drop shadow.
                   boxShadow: '0 1px 2px rgba(0,0,0,0.30), 0 3px 8px rgba(0,0,0,0.32)',
-                  color: OLLAMA_CONFIG.enabled ? 'rgba(94,234,212,0.9)' : 'var(--color-text-tertiary)',
+                  color: overAiLimit
+                    ? 'var(--color-danger)'
+                    : OLLAMA_CONFIG.enabled
+                      ? 'rgba(94,234,212,0.9)' : 'var(--color-text-tertiary)',
                 }}
               >
+                {/* Sparkles is the mark for "a model will do something here".
+                    On a button that cannot run it promises the opposite of
+                    what the label says, so past the ceiling it becomes the
+                    same triangle the count carries. */}
                 {busy
                   ? <Loader2 size={13} className="animate-spin flex-shrink-0 mt-0.5" />
-                  : <Sparkles size={13} className="flex-shrink-0 mt-0.5" />}
+                  : overAiLimit
+                    ? <TriangleAlert size={13} className="flex-shrink-0 mt-0.5" />
+                    : <Sparkles size={13} className="flex-shrink-0 mt-0.5" />}
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-semibold">
                     {busy

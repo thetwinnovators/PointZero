@@ -209,6 +209,12 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   /* not-allowed rather than wait: this is disabled for a paste that is too long
      as well as for one that is in flight, and "wait" on the first is a lie. */
   .ai:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+  /* Red once the paste is past the ceiling. Teal is this file's "this is fine"
+     and the button is not fine — it cannot run at all — so keeping the
+     recommending colour on a control that refuses to work reads as a button
+     somebody should keep pressing. */
+  .ai.over { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.25);
+             color: #f87171; opacity: 1; }
   .ai-t { font-size: 12.5px; font-weight: 600; }
   .ai-s { font-size: 10.5px; line-height: 1.45; color: var(--text-3); font-weight: 400; }
 
@@ -1119,6 +1125,7 @@ python -m http.server 8000</pre>
     lim.appendChild(document.createTextNode(raw.length.toLocaleString() + ' / '
       + REWRITE_MAX_CHARS.toLocaleString() + ' chars'));
     $('ai').disabled = over;
+    $('ai').className = over ? 'ai over' : 'ai';
     $('ai-t').textContent = over ? 'Too long for Flow AI' : 'Let a local model rewrite it';
     // The ceiling is part of what the button offers, so it is on the button
     // rather than only in the message somebody gets after passing it.
