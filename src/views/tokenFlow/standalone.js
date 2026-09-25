@@ -192,8 +192,10 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   .stat .v { font-size: 19px; font-weight: 600; margin-top: 4px; font-family: var(--mono);
              font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .stat .sub { font-size: 10px; margin-top: 4px; font-family: var(--mono);
-               font-variant-numeric: tabular-nums; color: var(--text-3); }
+               font-variant-numeric: tabular-nums; color: var(--text-3);
+               display: flex; align-items: center; gap: 4px; }
   .stat .sub.over { color: var(--warn); }
+  .stat .sub svg { flex-shrink: 0; }
 
   /* The model button. Same muted teal as the app's: a solid fill at this width
      reads as an alert rather than a control. */
@@ -1090,8 +1092,32 @@ python -m http.server 8000</pre>
     var over = raw.length > REWRITE_MAX_CHARS;
     var lim = $('aiLimit');
     lim.className = over ? 'sub over' : 'sub';
-    lim.textContent = raw.length.toLocaleString() + ' / '
-      + REWRITE_MAX_CHARS.toLocaleString() + ' chars';
+    lim.textContent = '';
+    // A mark, not just a colour. Amber on its own says "this is different" and
+    // leaves the reader to work out whether that is a warning — and says
+    // nothing at all to anybody who cannot separate it from the grey. Built as
+    // nodes, like every other icon here — this file never assigns markup as a
+    // string, and a test fails if it starts.
+    if (over) {
+      var warn = document.createElementNS(SVG_NS, 'svg');
+      warn.setAttribute('width', '11'); warn.setAttribute('height', '11');
+      warn.setAttribute('viewBox', '0 0 24 24'); warn.setAttribute('fill', 'none');
+      warn.setAttribute('stroke', 'currentColor'); warn.setAttribute('stroke-width', '2');
+      warn.setAttribute('stroke-linecap', 'round'); warn.setAttribute('stroke-linejoin', 'round');
+      warn.setAttribute('aria-hidden', 'true');
+      [
+        'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3',
+        'M12 9v4',
+        'M12 17h.01',
+      ].forEach(function (d) {
+        var p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('d', d);
+        warn.appendChild(p);
+      });
+      lim.appendChild(warn);
+    }
+    lim.appendChild(document.createTextNode(raw.length.toLocaleString() + ' / '
+      + REWRITE_MAX_CHARS.toLocaleString() + ' chars'));
     $('ai').disabled = over;
     $('ai-t').textContent = over ? 'Too long for Flow AI' : 'Let a local model rewrite it';
     // The ceiling is part of what the button offers, so it is on the button

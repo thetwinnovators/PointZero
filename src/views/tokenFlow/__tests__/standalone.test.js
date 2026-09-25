@@ -467,6 +467,14 @@ describe('the model rewrite in the download', () => {
     expect(html).toContain('.stat .sub.over')
   })
 
+  // A mark as well as a colour. Amber alone says "this is different" and leaves
+  // the reader to work out whether that is a warning — and says nothing at all
+  // to somebody who cannot separate it from the grey.
+  it('marks the over-limit count with a warning sign, not only a colour', () => {
+    expect(html).toContain('m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3')
+    expect(html).toMatch(/if \(over\) \{[\s\S]{0,200}createElementNS/)
+  })
+
   // On the button too, and before it is pressed. The ceiling is part of what
   // the button offers, not a correction issued afterwards.
   it('states the limit on the button while it is still usable', () => {

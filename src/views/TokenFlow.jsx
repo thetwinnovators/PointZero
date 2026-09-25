@@ -300,7 +300,7 @@ const fmtCost = (n) => `$${n.toFixed(4)}`
  * needs to know before they act cannot live in a tooltip: it is invisible on a
  * touch screen and invisible to anybody who does not happen to hover.
  */
-function Stat({ label, value, colour, hint, sub, subColour }) {
+function Stat({ label, value, colour, hint, sub, subColour, subAlert }) {
   return (
     <div className="min-w-0">
       <div className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-text-tertiary)] font-semibold">
@@ -318,10 +318,15 @@ function Stat({ label, value, colour, hint, sub, subColour }) {
       </div>
       {sub && (
         <div
-          className="text-[10px] font-mono tabular-nums mt-1 truncate"
+          className="text-[10px] font-mono tabular-nums mt-1 flex items-center gap-1"
           style={{ color: subColour ?? 'var(--color-text-tertiary)' }}
         >
-          {sub}
+          {/* A mark, not just a colour. Amber alone says "this is different"
+              and leaves the reader to work out whether that is a warning or a
+              second kind of number — and it says nothing at all to anybody who
+              cannot separate it from the grey. */}
+          {subAlert && <TriangleAlert size={11} className="flex-shrink-0" />}
+          <span className="truncate">{sub}</span>
         </div>
       )}
     </div>
@@ -689,6 +694,7 @@ export default function TokenFlow() {
                   hint={`${raw.length.toLocaleString()} characters`}
                   sub={`${raw.length.toLocaleString()} / ${aiLimit.toLocaleString()} chars`}
                   subColour={overAiLimit ? 'var(--color-warning)' : undefined}
+                  subAlert={overAiLimit}
                 />
                 <Stat label="If sent new" value={fmtCost(stats.inCost)} colour="var(--color-warning)" />
                 <Stat
