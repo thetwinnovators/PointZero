@@ -109,10 +109,74 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE flow_report_runs ADD COLUMN comprehension_json TEXT`,
 ]
 
+/**
+ * Migrations that change stored data rather than the schema, and must run
+ * exactly once.
+ *
+ * ── Why these cannot go in the list above ────────────────────────────────────
+ *
+ * The schema migrations are re-run on every startup and rely on SQLite
+ * rejecting the duplicate — `ADD COLUMN` on a column that exists throws, and
+ * the throw is the idempotence. A data migration has no such protection: an
+ * UPDATE that turns a setting off is perfectly happy to run again next startup,
+ * and would then undo a choice the user had made in between. Silently, and once
+ * per restart.
+ *
+ * So each one is recorded when it runs and never runs again. The record lives
+ * in a table of its own rather than in `PRAGMA user_version`, because the
+ * pragma is one number for the whole database file and this is not the only
+ * feature that stores things in it — claiming it here would put a trap under
+ * the next module that reaches for it.
+ *
+ * Append only. The index in this array is the identity, so an entry may never
+ * be removed or reordered.
+ */
+const DATA_MIGRATIONS: Array<(db: Database.Database) => void> = [
+  // 0. Documentation stopped being read by default.
+  //
+  // The analysers match patterns over whatever they are handed, and prose about
+  // code contains the words being searched for. Reading documentation produced
+  // "49 money path(s) carry a placeholder marker" out of a report's own
+  // sentences — and the reports being read were FlowAgent's, kept in docs/, so
+  // each run quoted the last one back.
+  //
+  // Changing the default only helps projects created afterwards: a project
+  // carries its own settings, and every existing one has the old value written
+  // into it. This brings those across, once. A project turned back on after
+  // this point stays on, which is the whole reason for the marker table.
+  (db) => {
+    db.prepare(`
+      UPDATE flow_report_projects
+         SET settings_json = json_set(settings_json, '$.includeDocs', json('false')),
+             updated_at = ?
+       WHERE json_extract(settings_json, '$.includeDocs') = 1
+    `).run(Date.now())
+  },
+]
+
 export function initFlowReportDb(db: Database.Database): void {
   for (const sql of TABLES) db.prepare(sql).run()
   for (const sql of INDEXES) db.prepare(sql).run()
   for (const sql of MIGRATIONS) {
     try { db.prepare(sql).run() } catch { /* column already exists — safe to ignore */ }
   }
+
+  db.prepare(`CREATE TABLE IF NOT EXISTS flow_report_data_migrations (
+    id         INTEGER PRIMARY KEY,
+    applied_at INTEGER NOT NULL
+  )`).run()
+
+  const done = db.prepare('SELECT id FROM flow_report_data_migrations').all() as Array<{ id: number }>
+  const applied = new Set(done.map((r) => r.id))
+  const mark = db.prepare('INSERT INTO flow_report_data_migrations (id, applied_at) VALUES (?, ?)')
+
+  DATA_MIGRATIONS.forEach((migrate, id) => {
+    if (applied.has(id)) return
+    // One transaction per migration: a failure leaves that one unrecorded and
+    // unapplied rather than half-applied and marked done.
+    db.transaction(() => {
+      migrate(db)
+      mark.run(id, Date.now())
+    })()
+  })
 }

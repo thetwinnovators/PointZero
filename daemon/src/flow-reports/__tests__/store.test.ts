@@ -40,6 +40,90 @@ const project = (over: Partial<Parameters<FlowReportStore['createProject']>[0]> 
     ...over,
   })
 
+// ── Bringing existing projects across when a default changes ─────────────────
+//
+// A project carries its own settings, so changing DEFAULT_SETTINGS only reaches
+// projects created afterwards. Documentation stopped being read by default
+// because analysers were matching prose — a report kept in docs/ was being read
+// back in as evidence for itself — and the projects that had been producing
+// those reports are exactly the ones that would not have been fixed.
+//
+// The risk on the other side is a migration that runs on every startup and
+// quietly reverts a choice the user made in between, once per restart. That is
+// what the marker table exists to prevent, and it is what the second test here
+// is actually guarding.
+describe('a project that predates the documentation default', () => {
+  /**
+   * A project as a build from before this change left it.
+   *
+   * The marker is cleared afterwards because the store under test applies the
+   * migration the first time it opens a database — which here is the empty one
+   * the fixture made, before this project existed. Clearing it is what makes
+   * the next open the *first* one to see this data, which is the situation on
+   * a real machine: a database full of projects, opened by a new build.
+   */
+  const legacy = (includeDocs: boolean) => {
+    const p = project()
+    store.updateSettings(p.id, { ...DEFAULT_SETTINGS, includeDocs })
+    store.close()
+    const raw = new Database(join(dir, 'flow-reports.db'))
+    raw.prepare('DELETE FROM flow_report_data_migrations').run()
+    raw.close()
+    store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+    return p.id
+  }
+
+  const reopen = () => {
+    store.close()
+    store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+  }
+
+  it('stops reading documentation, without being opened and re-saved by hand', () => {
+    // `legacy` replaces `store`, so it has to run before the lookup is written.
+    const id = legacy(true)
+    expect(store.getProject(id)!.settings.includeDocs).toBe(false)
+  })
+
+  it('leaves the rest of that project\'s settings exactly as they were', () => {
+    const p = project()
+    store.updateSettings(p.id, {
+      ...DEFAULT_SETTINGS, includeDocs: true, depth: 'deep',
+      includeTests: false, customIgnore: ['vendor/**'],
+    })
+    store.close()
+    const raw = new Database(join(dir, 'flow-reports.db'))
+    raw.prepare('DELETE FROM flow_report_data_migrations').run()
+    raw.close()
+    store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+
+    const s = store.getProject(p.id)!.settings
+    expect(s.depth).toBe('deep')
+    expect(s.includeTests).toBe(false)
+    expect(s.customIgnore).toEqual(['vendor/**'])
+    expect(s.includeDocs).toBe(false)
+  })
+
+  // The failure the marker table exists for. Without it this migration is an
+  // UPDATE that runs at every startup, and a user who deliberately turns
+  // documentation back on finds it off again after the next restart — with
+  // nothing to tell them why.
+  it('does not undo a deliberate choice to turn it back on', () => {
+    const id = legacy(true)
+    expect(store.getProject(id)!.settings.includeDocs).toBe(false)
+
+    store.updateSettings(id, { ...DEFAULT_SETTINGS, includeDocs: true })
+    reopen()
+    expect(store.getProject(id)!.settings.includeDocs, 'the migration ran a second time').toBe(true)
+    reopen()
+    expect(store.getProject(id)!.settings.includeDocs).toBe(true)
+  })
+
+  it('leaves a project that already had it off alone', () => {
+    const id = legacy(false)
+    expect(store.getProject(id)!.settings.includeDocs).toBe(false)
+  })
+})
+
 describe('projects', () => {
   it('creates and reads one back', () => {
     const p = project()
