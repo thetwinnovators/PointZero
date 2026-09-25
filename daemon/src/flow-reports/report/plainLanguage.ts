@@ -148,7 +148,11 @@ const RULES: Rule[] = [
     }),
   },
   {
-    match: /row.level security|rls|no policy|policies/i,
+    // `rls` unbounded matches the "RLs" in "URLs", which is a word that turns
+    // up in titles about hardcoded links and would have printed a paragraph
+    // about database row policies over them. `row.level` keeps its wildcard
+    // deliberately: it spans the hyphen, the space and the underscore.
+    match: /row.level security|\brls\b|no policy|policies/i,
     say: () => ({
       what: 'The database has been told to restrict who can see which rows, but the rules '
         + 'saying who may see what are not present in the files that were read.',
@@ -304,13 +308,27 @@ const RULES: Rule[] = [
     }),
   },
   {
+    // Both findings share a title stem, and this asserted the good one for
+    // either: "The document language is not declared" was printed under "The
+    // pages state which language they are written in." The plain reading said
+    // the opposite of the finding it was explaining. Read off the title the way
+    // the terms-and-privacy rule below does.
     match: /document language|lang attribute/i,
-    say: () => ({
-      what: 'The pages state which language they are written in.',
-      soWhat: 'Screen readers use this to choose a voice, and browsers use it to offer '
-        + 'translation. It is a small correctness detail that is in place.',
-      ifIgnored: 'Nothing needs to happen here.',
-    }),
+    say: (f) => (/\bno\b|not |missing|absent/i.test(f.title)
+      ? {
+        what: 'The pages do not state which language they are written in.',
+        soWhat: 'Screen readers use this to choose a voice, and browsers use it to offer '
+          + 'translation. Without it a screen reader guesses, and reads the page in the '
+          + 'wrong accent or the wrong language entirely.',
+        ifIgnored: 'The product stays harder to use for people who rely on a screen reader, '
+          + 'for the sake of one attribute.',
+      }
+      : {
+        what: 'The pages state which language they are written in.',
+        soWhat: 'Screen readers use this to choose a voice, and browsers use it to offer '
+          + 'translation. It is a small correctness detail that is in place.',
+        ifIgnored: 'Nothing needs to happen here.',
+      }),
   },
 
   // ── The product itself ──
@@ -362,6 +380,12 @@ const RULES: Rule[] = [
     }),
   },
   {
+    // Scoped, because the claim is a compliance one — that the renewal terms
+    // are not shown before somebody agrees — and `subscription` alone matched
+    // monetization findings that only counted subscription routes. An inventory
+    // of endpoints cannot support a statement about what a signup screen
+    // displays, and printed under one it reads as though it did.
+    category: 'compliance',
     match: /renewal terms|subscription|auto.renew/i,
     say: () => ({
       what: 'The product charges people again on a schedule. Nothing in the code shows the '
@@ -409,7 +433,25 @@ const RULES: Rule[] = [
     }),
   },
   {
-    match: /age|date of birth|minor/i,
+    // ── Bounded, and confined to the section it belongs to ──
+    //
+    // This was `/age|date of birth|minor/i`, unscoped, and it matched the "age"
+    // inside "pages". A monetization finding titled "19 monetization
+    // endpoint(s) and page(s)", whose evidence was a list of invoice and
+    // checkout routes, was printed under "The signup asks for an age or a date
+    // of birth" — a claim about children's data attached to a billing
+    // inventory, at high confidence, with nothing in the evidence supporting
+    // it. "minor" had the same fault from the other direction: it is an
+    // ordinary word for "small", so any finding calling something minor
+    // acquired a COPPA paragraph.
+    //
+    // Two changes, and the second is the one that matters. The boundaries stop
+    // this regex matching inside a longer word. The category stops any future
+    // sloppiness here reaching a finding from another section at all — this
+    // sentence is only ever true of the compliance analyser's age-gate finding,
+    // so it has no business being reachable from anywhere else.
+    category: 'compliance',
+    match: /\bages?\b|\bdate of birth\b|\bdob\b|\bminors\b/i,
     say: () => ({
       what: 'The signup asks for an age or a date of birth.',
       soWhat: 'Collecting it brings obligations about children\'s data that do not apply to '
