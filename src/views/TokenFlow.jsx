@@ -28,7 +28,7 @@ import {
 } from 'lucide-react'
 import { showToast } from '../notifications/toastStore.js'
 import { buildStandaloneHtml } from './tokenFlow/standalone.js'
-import { rewritePrompt } from './tokenFlow/rewrite.js'
+import { rewritePrompt, charBudget } from './tokenFlow/rewrite.js'
 import { OLLAMA_CONFIG } from '../lib/llm/ollamaConfig.js'
 
 /**
@@ -293,8 +293,14 @@ const fmtBytes = (n) => (n >= 1024 * 1024
 const fmtTokens = (n) => n.toLocaleString()
 const fmtCost = (n) => `$${n.toFixed(4)}`
 
-/** One number and its name. The unit lives with the number, never in a key. */
-function Stat({ label, value, colour, hint }) {
+/**
+ * One number and its name. The unit lives with the number, never in a key.
+ *
+ * `hint` is a tooltip and `sub` is a line under the number. A limit somebody
+ * needs to know before they act cannot live in a tooltip: it is invisible on a
+ * touch screen and invisible to anybody who does not happen to hover.
+ */
+function Stat({ label, value, colour, hint, sub, subColour }) {
   return (
     <div className="min-w-0">
       <div className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--color-text-tertiary)] font-semibold">
@@ -310,6 +316,14 @@ function Stat({ label, value, colour, hint }) {
       >
         {value}
       </div>
+      {sub && (
+        <div
+          className="text-[10px] font-mono tabular-nums mt-1 truncate"
+          style={{ color: subColour ?? 'var(--color-text-tertiary)' }}
+        >
+          {sub}
+        </div>
+      )}
     </div>
   )
 }
@@ -401,6 +415,13 @@ export default function TokenFlow() {
       savedCost: (saved / 1e6) * model.input,
     }
   }, [raw, out, model])
+
+  // How long a paste Flow AI can take, read from the context window the adapter
+  // will actually use. Computed at render rather than memoised on mount: the
+  // window is a runtime setting, and a ceiling shown from a stale copy of it
+  // would be a number the button then disagrees with.
+  const aiLimit = Math.round(charBudget(OLLAMA_CONFIG.numCtx))
+  const overAiLimit = raw.length > aiLimit
 
   const mode = MODES.find((m) => m.id === modeId)
 
@@ -658,7 +679,17 @@ export default function TokenFlow() {
                 className="grid grid-cols-3 gap-4 px-3.5 py-3"
                 style={{ background: READOUT_BG, borderTop: '1px solid var(--color-border-subtle)' }}
               >
-                <Stat label="Tokens" value={fmtTokens(stats.inTok)} hint={`${raw.length.toLocaleString()} characters`} />
+                {/* The rewrite has a ceiling, and it used to announce itself
+                    only as a refusal after the button was pressed. Past it the
+                    local model is not given the instruction at all, so this is
+                    a number somebody needs before they act, not after. */}
+                <Stat
+                  label="Tokens"
+                  value={fmtTokens(stats.inTok)}
+                  hint={`${raw.length.toLocaleString()} characters`}
+                  sub={`${raw.length.toLocaleString()} / ${aiLimit.toLocaleString()} chars`}
+                  subColour={overAiLimit ? 'var(--color-warning)' : undefined}
+                />
                 <Stat label="If sent new" value={fmtCost(stats.inCost)} colour="var(--color-warning)" />
                 <Stat
                   label="If cache hits"
@@ -679,10 +710,16 @@ export default function TokenFlow() {
                   the recommended route rather than a fifth of a set. */}
               <button
                 onClick={runRewrite}
-                disabled={busy || !OLLAMA_CONFIG.enabled}
-                title={OLLAMA_CONFIG.enabled
-                  ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
-                  : 'Ollama is switched off — turn it on in the gear menu'}
+                // Over the ceiling the call cannot work — the instruction is
+                // evicted from the context window before the model sees it — so
+                // the button says so instead of accepting a press and refusing.
+                disabled={busy || !OLLAMA_CONFIG.enabled || overAiLimit}
+                title={!OLLAMA_CONFIG.enabled
+                  ? 'Ollama is switched off — turn it on in the gear menu'
+                  : overAiLimit
+                    ? `Too long for the local model: ${raw.length.toLocaleString()} characters, `
+                      + `and it has room for about ${aiLimit.toLocaleString()}`
+                    : 'Flow AI rewrites the prompt on this machine, keeping what it asks for'}
                 className="flex w-full items-start gap-2 px-4 py-3 rounded-lg text-left transition-transform hover:-translate-y-[1px] active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={{
                   // "Reevaluate with Flow.AI" from Venture Flow's feasibility
@@ -713,7 +750,9 @@ export default function TokenFlow() {
                   : <Sparkles size={13} className="flex-shrink-0 mt-0.5" />}
                 <span className="min-w-0">
                   <span className="block text-[12.5px] font-semibold">
-                    {busy ? 'Flow AI is rewriting it…' : 'Let Flow AI rewrite it'}
+                    {busy
+                      ? 'Flow AI is rewriting it…'
+                      : overAiLimit ? 'Too long for Flow AI' : 'Let Flow AI rewrite it'}
                   </span>
                   {/* Back inside the button, where it started. What made the
                       first version too heavy was the width, not the words: it
@@ -726,10 +765,18 @@ export default function TokenFlow() {
                     className="block text-[10.5px] leading-snug mt-0.5"
                     style={{ color: 'var(--color-text-tertiary)' }}
                   >
-                    {OLLAMA_CONFIG.enabled
-                      ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
-                        + 'machine, and it is the only one that can change your meaning.'
-                      : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
+                    {!OLLAMA_CONFIG.enabled
+                      ? 'Needs Ollama, which is switched off. Turn it on in the gear menu.'
+                      : overAiLimit
+                        ? `${raw.length.toLocaleString()} characters, and the local model has room `
+                          + `for about ${aiLimit.toLocaleString()}. Run one of the four modes below `
+                          + 'first, then rewrite what those leave you.'
+                        // The ceiling is part of what the button offers, so it
+                        // is stated here and not only once somebody has gone
+                        // past it.
+                        : 'Keeps what you asked for, drops what you did not need to say. Runs on this '
+                          + 'machine, and it is the only one that can change your meaning. '
+                          + `Takes up to ${aiLimit.toLocaleString()} characters.`}
                   </span>
                 </span>
               </button>

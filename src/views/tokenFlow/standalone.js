@@ -191,6 +191,9 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
              color: var(--text-3); font-weight: 600; }
   .stat .v { font-size: 19px; font-weight: 600; margin-top: 4px; font-family: var(--mono);
              font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .stat .sub { font-size: 10px; margin-top: 4px; font-family: var(--mono);
+               font-variant-numeric: tabular-nums; color: var(--text-3); }
+  .stat .sub.over { color: var(--warn); }
 
   /* The model button. Same muted teal as the app's: a solid fill at this width
      reads as an alert rather than a control. */
@@ -201,7 +204,9 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
         box-shadow: 0 1px 2px rgba(0,0,0,0.30), 0 3px 8px rgba(0,0,0,0.32);
         cursor: pointer; transition: transform .12s ease; }
   .ai:hover { transform: translateY(-1px); }
-  .ai:disabled { opacity: .55; cursor: wait; transform: none; }
+  /* not-allowed rather than wait: this is disabled for a paste that is too long
+     as well as for one that is in flight, and "wait" on the first is a lie. */
+  .ai:disabled { opacity: .55; cursor: not-allowed; transform: none; }
   .ai-t { font-size: 12.5px; font-weight: 600; }
   .ai-s { font-size: 10.5px; line-height: 1.45; color: var(--text-3); font-weight: 400; }
 
@@ -481,7 +486,10 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
           <span class="right">read on this device, not uploaded</span>
         </div>
         <div class="stats">
-          <div class="stat"><div class="k">Tokens</div><div class="v" id="inTok">0</div></div>
+          <!-- The rewrite has a ceiling, and it used to announce itself only as
+               a refusal after the button was pressed. Shown here instead. -->
+          <div class="stat"><div class="k">Tokens</div><div class="v" id="inTok">0</div>
+            <div class="sub" id="aiLimit"></div></div>
           <div class="stat"><div class="k">If sent new</div><div class="v" id="inCost" style="color:var(--warn)">$0.0000</div></div>
           <div class="stat"><div class="k">If cache hits</div><div class="v" id="cacheCost" style="color:var(--ok)">$0.0000</div></div>
         </div>
@@ -1076,6 +1084,26 @@ python -m http.server 8000</pre>
     $('copy').disabled = !out;
     $('save').disabled = !out;
 
+    // The rewrite ceiling, beside the count it constrains. Past it the local
+    // model is not given the instruction at all, so the button says so rather
+    // than taking a press and refusing.
+    var over = raw.length > REWRITE_MAX_CHARS;
+    var lim = $('aiLimit');
+    lim.className = over ? 'sub over' : 'sub';
+    lim.textContent = raw.length.toLocaleString() + ' / '
+      + REWRITE_MAX_CHARS.toLocaleString() + ' chars';
+    $('ai').disabled = over;
+    $('ai-t').textContent = over ? 'Too long for Flow AI' : 'Let a local model rewrite it';
+    // The ceiling is part of what the button offers, so it is on the button
+    // rather than only in the message somebody gets after passing it.
+    $('ai-s').textContent = over
+      ? raw.length.toLocaleString() + ' characters, and the local model has room for about '
+        + REWRITE_MAX_CHARS.toLocaleString() + '. Run one of the four modes below first, then '
+        + 'rewrite what those leave you.'
+      : 'Keeps what you asked for, drops what you did not need to say. Runs on this machine, '
+        + 'and it is the only one that can change your meaning. Takes up to '
+        + REWRITE_MAX_CHARS.toLocaleString() + ' characters.';
+
     // Dimmed and flat until there is something in it — a panel of zeroes at
     // full strength reads as a result rather than as a waiting room.
     var panel = $('outpanel');
@@ -1369,8 +1397,9 @@ python -m http.server 8000</pre>
       showSetup(6);
       probe();
     }).then(function () {
-      btn.disabled = false;
-      $('ai-t').textContent = 'Let a local model rewrite it';
+      // Through render(), which reads the ceiling. Re-enabling the button here
+      // directly would switch on one the length check had just switched off.
+      render();
     });
   });
 

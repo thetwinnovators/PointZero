@@ -454,6 +454,34 @@ describe('the model rewrite in the download', () => {
     expect(html).toMatch(/Too long for the local model/)
     expect(html).toMatch(/Run one of the four modes/)
   })
+
+  // ── The ceiling is shown, not only enforced ──
+  //
+  // It used to announce itself as a refusal after the button was pressed, which
+  // is the one moment the reader can do nothing with it. It sits beside the
+  // count it constrains now, and the button stops offering a call that cannot
+  // work rather than accepting the press and apologising.
+  it('shows the limit beside the token count', () => {
+    expect(html).toContain('id="aiLimit"')
+    expect(html).toMatch(/REWRITE_MAX_CHARS\.toLocaleString\(\) \+ ' chars'/)
+    expect(html).toContain('.stat .sub.over')
+  })
+
+  // On the button too, and before it is pressed. The ceiling is part of what
+  // the button offers, not a correction issued afterwards.
+  it('states the limit on the button while it is still usable', () => {
+    expect(html).toMatch(/Takes up to '\s*\+\s*REWRITE_MAX_CHARS\.toLocaleString\(\) \+ ' characters/)
+    expect(html).toContain("$('ai-s').textContent")
+  })
+
+  it('disables the rewrite button past the limit, rather than failing on press', () => {
+    expect(html).toMatch(/\$\('ai'\)\.disabled = over/)
+    expect(html).toContain('Too long for Flow AI')
+    // Re-enabled through render(), which re-reads the ceiling — setting it
+    // directly after a rewrite would switch on a button the length just
+    // switched off.
+    expect(html).not.toMatch(/btn\.disabled = false;\s*\$\('ai-t'\)/)
+  })
 })
 
 // The guide has to be true about the file it ships inside. It told readers to
