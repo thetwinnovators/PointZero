@@ -24,7 +24,7 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   Calculator, Copy, Check, Scissors, Terminal, FileText, Zap, Trash2, Upload, Download,
-  Sparkles, Loader2, TriangleAlert,
+  Sparkles, Loader2, TriangleAlert, ArrowRight,
 } from 'lucide-react'
 import { showToast } from '../notifications/toastStore.js'
 import { buildStandaloneHtml } from './tokenFlow/standalone.js'
@@ -521,8 +521,11 @@ export default function TokenFlow() {
         </p>
       </div>
 
-      <div className="px-6 pb-6 flex-1 min-h-0">
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(420px,1fr))]">
+      {/* A container query rather than a viewport one: the panels sit inside a
+          left rail and, half the time, a chat panel, so how much room they have
+          has little to do with how wide the window is. */}
+      <div className="px-6 pb-6 flex-1 min-h-0 @container">
+        <div className="grid gap-4 grid-cols-1 @[900px]:[grid-template-columns:minmax(420px,1fr)_auto_minmax(420px,1fr)]">
 
           {/* ── Input ── */}
           <div className="glass-panel p-5 flex flex-col gap-4">
@@ -620,7 +623,7 @@ export default function TokenFlow() {
                 title={OLLAMA_CONFIG.enabled
                   ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
                   : 'Ollama is switched off — turn it on in the gear menu'}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                className="inline-flex items-start gap-2 px-4 py-3 rounded-lg text-left max-w-[26rem] shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={{
                   // The teal-to-indigo Flow.AI gradient, same as "Enhance with
                   // Flow.AI" in Venture Flow — the app already has a colour that
@@ -641,20 +644,27 @@ export default function TokenFlow() {
                 }}
               >
                 {busy
-                  ? <Loader2 size={12} className="animate-spin flex-shrink-0" />
-                  : <Sparkles size={12} className="flex-shrink-0" />}
-                {busy ? 'Flow AI is rewriting it…' : 'Let Flow AI rewrite it'}
+                  ? <Loader2 size={13} className="animate-spin flex-shrink-0 mt-0.5" />
+                  : <Sparkles size={13} className="flex-shrink-0 mt-0.5" />}
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-semibold">
+                    {busy ? 'Flow AI is rewriting it…' : 'Let Flow AI rewrite it'}
+                  </span>
+                  {/* Back inside the button, where it started. What made the
+                      first version too heavy was the width, not the words: it
+                      stretched the fill across the whole panel. Capped, it is a
+                      button carrying its own caption. */}
+                  <span
+                    className="block text-[10.5px] leading-snug mt-0.5"
+                    style={{ color: OLLAMA_CONFIG.enabled ? 'rgba(255,255,255,0.78)' : 'var(--color-text-tertiary)' }}
+                  >
+                    {OLLAMA_CONFIG.enabled
+                      ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
+                        + 'machine, and it is the only one that can change your meaning.'
+                      : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
+                  </span>
+                </span>
               </button>
-
-              {/* The explanation sits outside the button now. Inside, it forced
-                  the button to full width to hold it — which is what made the
-                  fill too heavy in the first place. */}
-              <p className="text-[10.5px] leading-snug text-[color:var(--color-text-tertiary)] mt-2 max-w-[62ch]">
-                {OLLAMA_CONFIG.enabled
-                  ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
-                    + 'machine; slower than the four below, and the only one that can change your meaning.'
-                  : 'Needs Ollama, which is switched off. Turn it on in the gear menu.'}
-              </p>
 
               {rewrite && !rewrite.ok && (
                 <p className="mt-2 text-[11px] text-amber-400/90">{rewrite.reason}</p>
@@ -693,6 +703,28 @@ export default function TokenFlow() {
                 })}
               </div>
             </div>
+          </div>
+
+          {/* ── Which way the text goes ──
+              Points right beside the panels and down when they stack, which is
+              the only orientation that is ever true. It lights up once there is
+              something in the output, so it reads as a state and not a label. */}
+          <div className="flex items-center justify-center" aria-hidden="true">
+            <span
+              className="flex items-center justify-center w-8 h-8 rounded-full transition-colors"
+              style={{
+                background: 'var(--color-bg-glass)',
+                border: `1px solid ${out ? 'var(--color-success)' : 'var(--color-border-subtle)'}`,
+              }}
+            >
+              <ArrowRight
+                size={15}
+                // Tailwind 4 sets the standalone `rotate` property, which
+                // `transition-transform` does not cover.
+                className="rotate-90 @[900px]:rotate-0 transition-colors"
+                style={{ color: out ? 'var(--color-success)' : 'var(--color-text-tertiary)' }}
+              />
+            </span>
           </div>
 
           {/* ── Output ── */}
