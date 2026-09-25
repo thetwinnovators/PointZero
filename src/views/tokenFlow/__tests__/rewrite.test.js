@@ -16,15 +16,82 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const chatJson = vi.hoisted(() => vi.fn())
-const config = vi.hoisted(() => ({ enabled: true }))
+const config = vi.hoisted(() => ({ enabled: true, numCtx: 4096 }))
 vi.mock('../../../lib/llm/ollama.js', () => ({ chatJson }))
 vi.mock('../../../lib/llm/ollamaConfig.js', () => ({ OLLAMA_CONFIG: config }))
 
-import { literalsIn, missingFrom, rewritePrompt } from '../rewrite.js'
+import { literalsIn, missingFrom, rewritePrompt, charBudget } from '../rewrite.js'
 
 beforeEach(() => {
   chatJson.mockReset()
   config.enabled = true
+  config.numCtx = 4096
+})
+
+// ── The size limit, and why it is not optional ───────────────────────────────
+//
+// Ollama does not refuse a conversation that overflows the context window — it
+// evicts the oldest tokens to make it fit, and the instruction is what sits at
+// the front. Past that point the model is handed bare text with `format: 'json'`
+// still set, and it stops rewriting and starts extracting fields.
+//
+// Observed against a running qwen2.5:7b-instruct at num_ctx 4096: 12,000
+// characters came back as a rewrite; 40,000 came back as
+// `{"section": 1, "file": "src/features/mod1.ts", "retryCount": 1}` — valid
+// JSON with no `prompt` in it. The only thing the reader saw was "the model
+// returned nothing usable", which told them nothing about what to do next.
+//
+// So the length is checked before the call, not diagnosed after it.
+
+describe('how much it will take', () => {
+  it('leaves room for the answer, not just the question', () => {
+    // Half the window at most, because the instruction permits an unchanged
+    // prompt to come back — so the reply can be as long as the original.
+    expect(charBudget(4096)).toBeLessThan(4096 * 3.7 / 2)
+    expect(charBudget(4096)).toBeGreaterThan(0)
+  })
+
+  it('grows with the window, since the window is what constrains it', () => {
+    expect(charBudget(8192)).toBeGreaterThan(charBudget(4096))
+  })
+
+  it('falls back to the same default the adapter does', () => {
+    expect(charBudget(0)).toBe(charBudget(4096))
+    expect(charBudget(undefined)).toBe(charBudget(4096))
+  })
+
+  it('refuses an oversized paste instead of sending it and guessing after', async () => {
+    const huge = 'x'.repeat(Math.ceil(charBudget(4096)) + 1)
+    const res = await rewritePrompt(huge)
+    expect(res.ok).toBe(false)
+    expect(chatJson, 'nothing should have been sent').not.toHaveBeenCalled()
+  })
+
+  // A refusal that does not say what to do is a dead end. The four modes exist
+  // precisely to make a paste small enough for this, so it points at them.
+  it('says how long it is, how long it can take, and what to do next', async () => {
+    const huge = 'x'.repeat(40_000)
+    const { reason } = await rewritePrompt(huge)
+    expect(reason).toMatch(/40,000/)
+    expect(reason).toMatch(/\d,\d{3}/)          // the budget, as a number
+    expect(reason).toMatch(/modes/)
+  })
+
+  it('lets through what fits', async () => {
+    chatJson.mockResolvedValue({ prompt: 'ok' })
+    const res = await rewritePrompt('x'.repeat(Math.floor(charBudget(4096)) - 10))
+    expect(res.ok).toBe(true)
+    expect(chatJson).toHaveBeenCalled()
+  })
+
+  // The adapter clamps every request to OLLAMA_CONFIG.numCtx, so naming a
+  // larger number here only made the code read as though it got one.
+  it('does not ask for a context window it cannot be given', async () => {
+    chatJson.mockResolvedValue({ prompt: 'ok' })
+    await rewritePrompt('short enough')
+    const [, opts] = chatJson.mock.calls[0]
+    expect(opts.num_ctx).toBeUndefined()
+  })
 })
 
 // ── What counts as something that must survive ───────────────────────────────

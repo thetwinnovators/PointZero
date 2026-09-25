@@ -115,8 +115,8 @@ const READOUT_BG = 'var(--color-bg-rail)'
  * spill out of the box it is painted in. A square element bigger than the
  * column can, and the overflow falls behind the panel edges where it belongs.
  */
-const GAP_GLOW = 'radial-gradient(circle at center, rgba(45,212,191,0.13) 0%, '
-  + 'rgba(45,212,191,0.045) 42%, transparent 70%)'
+const GAP_GLOW = 'radial-gradient(circle at center, rgba(45,212,191,0.085) 0%, '
+  + 'rgba(45,212,191,0.028) 42%, transparent 72%)'
 
 /**
  * The small actions in a panel header.
@@ -555,11 +555,27 @@ export default function TokenFlow() {
       {/* A container query rather than a viewport one: the panels sit inside a
           left rail and, half the time, a chat panel, so how much room they have
           has little to do with how wide the window is. */}
-      <div className="px-6 pb-6 flex-1 min-h-0 @container">
-        <div className="grid gap-4 grid-cols-1 @[900px]:[grid-template-columns:minmax(420px,1fr)_auto_minmax(420px,1fr)]">
+      <div className="px-6 pb-6 flex-1 min-h-0 @container flex flex-col overflow-y-auto">
+        {/* `flex-1` and deliberately no `min-h-0`.
+            Growing is what makes the tool fill the window: spare height goes to
+            the grid, the row stretches, the panels stretch, and the text boxes
+            take up the slack — they are the only flexible thing in a panel.
+            Not shrinking is what stops it breaking. A flex item without
+            `min-h-0` will not go below its content, and a grid box shorter than
+            its rows does not squeeze them — it lets them spill over whatever
+            comes next, which put the modes on top of the panel below. So when
+            there genuinely is not room, this stays its own size and the area
+            above scrolls. The text boxes' floor is what keeps that rare. */}
+        <div className="grid gap-4 grid-cols-1 flex-1 isolate @[900px]:[grid-template-columns:minmax(420px,1fr)_auto_minmax(420px,1fr)]">
 
           {/* ── Input ── */}
-          <div className="glass-panel p-5 flex flex-col gap-1">
+          {/* No `min-h-0` on the panel, deliberately. Its automatic minimum is
+              its content — the header, the field at its own floor, the buttons
+              and the modes — and that floor is what stops it collapsing under
+              them when the column is narrow and both panels have to stack. The
+              area above scrolls instead, which is the right answer when there
+              genuinely is not room. */}
+          <div className="glass-panel p-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] font-semibold">What you were going to send</div>
               <div className="flex items-center gap-3">
@@ -593,19 +609,15 @@ export default function TokenFlow() {
               </div>
             </div>
 
-            <textarea
-              value={raw}
-              onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
-              onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragging(false)
-                loadFile(e.dataTransfer?.files?.[0])
-              }}
-              placeholder="Paste a prompt, a file, a git log, terminal output — or drop a file here."
-              spellCheck={false}
-              className="w-full h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none transition-colors focus:border-[color:var(--color-accent)]"
+            {/* ── The field and its readout, in one box ──
+                A textarea cannot hold anything, so the count cannot literally
+                go inside it. The border comes off the textarea and onto a
+                wrapper instead, and both sit within that — which is the thing
+                the eye was after: one object with the text at the top and what
+                it costs along the bottom, rather than a box and a tray under
+                it. `focus-within` carries the focus ring the textarea gave up. */}
+            <div
+              className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden transition-colors focus-within:border-[color:var(--color-accent)]"
               style={{
                 // Black rather than the app's input token, which is a
                 // translucent white and reads as pale grey against the panel.
@@ -613,31 +625,48 @@ export default function TokenFlow() {
                 // repaint every input in FlowAgent to fix two boxes.
                 background: TEXT_FIELD_BG,
                 border: `1px solid ${dragging ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
-                color: 'var(--color-text-primary)',
               }}
-            />
-
-            {loaded && (
-              <div className="flex items-center gap-2 text-[11px] text-[color:var(--color-text-tertiary)] -mt-2">
-                <FileText size={11} />
-                <span className="truncate" title={loaded.name}>{loaded.name}</span>
-                <span className="tabular-nums">· {fmtBytes(loaded.bytes)}</span>
-                <span className="ml-auto">read in this browser, not uploaded</span>
-              </div>
-            )}
-
-            <div
-              className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
-              style={{ background: READOUT_BG, border: '1px solid var(--color-border-subtle)' }}
             >
-              <Stat label="Tokens" value={fmtTokens(stats.inTok)} hint={`${raw.length.toLocaleString()} characters`} />
-              <Stat label="If sent new" value={fmtCost(stats.inCost)} colour="var(--color-warning)" />
-              <Stat
-                label="If cache hits"
-                value={fmtCost(stats.cachedCost)}
-                colour="var(--color-success)"
-                hint="A cache read is a tenth of the input price."
+              <textarea
+                value={raw}
+                onChange={(e) => { setRaw(e.target.value); setOut(''); setModeId(null); setLoaded(null); setRewrite(null) }}
+                onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDragging(false)
+                  loadFile(e.dataTransfer?.files?.[0])
+                }}
+                placeholder="Paste a prompt, a file, a git log, terminal output — or drop a file here."
+                spellCheck={false}
+                // A floor, not a size: tall enough to still be a text box on a
+                // short window, low enough that the page fits on one.
+                className="w-full flex-1 min-h-20 p-3 text-[12px] font-mono leading-relaxed resize-none outline-none bg-transparent block"
+                style={{ color: 'var(--color-text-primary)' }}
               />
+
+              {loaded && (
+                <div className="flex items-center gap-2 px-3 pb-2 text-[11px] text-[color:var(--color-text-tertiary)]">
+                  <FileText size={11} />
+                  <span className="truncate" title={loaded.name}>{loaded.name}</span>
+                  <span className="tabular-nums">· {fmtBytes(loaded.bytes)}</span>
+                  <span className="ml-auto">read in this browser, not uploaded</span>
+                </div>
+              )}
+
+              <div
+                className="grid grid-cols-3 gap-4 px-3.5 py-3"
+                style={{ background: READOUT_BG, borderTop: '1px solid var(--color-border-subtle)' }}
+              >
+                <Stat label="Tokens" value={fmtTokens(stats.inTok)} hint={`${raw.length.toLocaleString()} characters`} />
+                <Stat label="If sent new" value={fmtCost(stats.inCost)} colour="var(--color-warning)" />
+                <Stat
+                  label="If cache hits"
+                  value={fmtCost(stats.cachedCost)}
+                  colour="var(--color-success)"
+                  hint="A cache read is a tenth of the input price."
+                />
+              </div>
             </div>
 
             <div>
@@ -753,7 +782,7 @@ export default function TokenFlow() {
             aria-hidden="true"
           >
             <span
-              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] rounded-full"
+              className="pointer-events-none absolute left-1/2 top-1/2 -z-10 -translate-x-1/2 -translate-y-1/2 w-[680px] h-[680px] rounded-full"
               style={{ background: GAP_GLOW }}
             />
             <span
@@ -779,7 +808,7 @@ export default function TokenFlow() {
               has not happened yet, and at full strength a panel of zeroes reads
               as a result rather than as a waiting room. */}
           <div
-            className="glass-panel p-5 flex flex-col gap-1 transition-opacity duration-200"
+            className="glass-panel p-5 flex flex-col gap-2 transition-opacity duration-200"
             style={{
               opacity: out ? 1 : 0.5,
               // Flat and empty while it waits: no lift, no fill, just the
@@ -824,26 +853,30 @@ export default function TokenFlow() {
               </div>
             </div>
 
-            <textarea
-              value={out}
-              readOnly
-              placeholder="Pick one of the four modes on the left and the compressed version lands here."
-              spellCheck={false}
-              className="w-full flex-1 min-h-64 rounded-lg p-3 text-[12px] font-mono leading-relaxed resize-none outline-none"
-              style={{
-                background: TEXT_FIELD_BG,
-                border: '1px solid var(--color-border-subtle)',
-                color: out ? 'var(--color-success)' : 'var(--color-text-tertiary)',
-              }}
-            />
-
+            {/* Same shape as the input: one box, text above, counts along the
+                bottom. `flex-1` moves to the wrapper so the box fills the panel
+                and the textarea grows inside it. */}
             <div
-              className="grid grid-cols-3 gap-4 rounded-lg p-3.5"
-              style={{ background: READOUT_BG, border: '1px solid var(--color-border-subtle)' }}
+              className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden"
+              style={{ background: TEXT_FIELD_BG, border: '1px solid var(--color-border-subtle)' }}
             >
-              <Stat label="Tokens now" value={fmtTokens(stats.outTok)} colour={out ? 'var(--color-success)' : undefined} />
-              <Stat label="Tokens saved" value={fmtTokens(stats.saved)} />
-              <Stat label="Saved per send" value={fmtCost(stats.savedCost)} colour="var(--color-success)" />
+              <textarea
+                value={out}
+                readOnly
+                placeholder="Pick one of the four modes on the left and the compressed version lands here."
+                spellCheck={false}
+                className="w-full flex-1 min-h-20 p-3 text-[12px] font-mono leading-relaxed resize-none outline-none bg-transparent block"
+                style={{ color: out ? 'var(--color-success)' : 'var(--color-text-tertiary)' }}
+              />
+
+              <div
+                className="grid grid-cols-3 gap-4 px-3.5 py-3"
+                style={{ background: READOUT_BG, borderTop: '1px solid var(--color-border-subtle)' }}
+              >
+                <Stat label="Tokens now" value={fmtTokens(stats.outTok)} colour={out ? 'var(--color-success)' : undefined} />
+                <Stat label="Tokens saved" value={fmtTokens(stats.saved)} />
+                <Stat label="Saved per send" value={fmtCost(stats.savedCost)} colour="var(--color-success)" />
+              </div>
             </div>
 
             {/* What the check made of the rewrite. Shown, not acted on: a

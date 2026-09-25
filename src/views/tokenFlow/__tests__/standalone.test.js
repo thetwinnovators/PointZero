@@ -45,19 +45,40 @@ describe('it is one file, and it opens', () => {
   //
   // This asserted there was no `fetch` at all, which was a simpler claim and is
   // no longer true: the rewrite button calls Ollama. What has to stay true is
-  // that loopback is the only place this file can reach. Every URL in it is
-  // checked rather than only the one in the fetch, because the risk is a later
-  // edit adding a font or a ping, not this call changing.
+  // that loopback is the only place this file *requests* anything from. Every
+  // URL in it is checked rather than only the one in the fetch, because the
+  // risk is a later edit adding a font or a ping, not this call changing.
+  //
+  // One exception, listed by hand: the setup guide links to Ollama's download
+  // page. A link is not a request — the page fetches nothing from it, and it
+  // only goes anywhere if the reader clicks it. Allowing the host outright
+  // would let a later edit put a tracking pixel on the same domain, so the
+  // exact URL is named and the next one has to be argued for here.
+  const CLICKABLE = ['https://ollama.com/download']
+
   it('can reach loopback and nowhere else', () => {
     const urls = (html.match(/https?:\/\/[^\s"'`)<>]+/g) ?? [])
       // The SVG namespace is an identifier, not an address — nothing fetches it.
       .filter((u) => u !== 'http://www.w3.org/2000/svg')
     for (const u of urls) {
+      if (CLICKABLE.includes(u)) continue
       expect(u, `${u} is not on this machine`)
         .toMatch(/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/)
     }
     expect(urls.some((u) => u.includes('11434')), 'the Ollama address is present').toBe(true)
     expect(html).not.toMatch(/XMLHttpRequest|navigator\.sendBeacon|new WebSocket|EventSource/)
+  })
+
+  // The distinction the exception above rests on. If this ever fails, the file
+  // has started talking to something that is not on this machine.
+  it('the one address off this machine is a link, never a request', () => {
+    expect(html).toContain('href="https://ollama.com/download"')
+    expect(html).toContain('rel="noopener noreferrer"')
+    for (const u of CLICKABLE) {
+      expect(html, `${u} appears in a fetch`).not.toMatch(
+        new RegExp(`fetch\\(\\s*['"\`]?${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+      expect(html, `${u} appears in a src=`).not.toContain(`src="${u}"`)
+    }
   })
 
   // A field for the host would turn "nothing leaves this machine" into a lie
@@ -114,13 +135,25 @@ describe('it says what the app says', () => {
   })
 })
 
+// The brand used to sit in a header above the title. It came off: the app has
+// no lockup above its page titles either — the left rail carries the mark — so
+// a header here was the download wearing something the page it copies does not.
+// The footer is where the brand lives now, which is also where the app's is.
 describe('the branding travels with it', () => {
-  it('carries the FlowAgent mark and name', () => {
+  it('carries the FlowAgent mark and name, in the footer', () => {
     expect(html).toContain('FlowAgent')
-    expect(html).toContain('Personal Intelligence')
     // The bolt, as the same path the reports are stamped with.
     expect(html).toContain('M25.946 44.938c-.664.845-2.021.375-2.021-.698')
     expect(html).toContain('#863bff')
+    expect(html).toContain('&copy; 2026 The Twinnovators')
+    expect(html).toContain('Think deeper. Move faster. Stay ahead.')
+  })
+
+  it('opens on the title, with no lockup above it', () => {
+    expect(html).not.toMatch(/class="brand/)
+    // The title is the first thing in the body, and the mark is below the fold.
+    expect(html.indexOf('<h1>')).toBeLessThan(html.indexOf('<div class="foot-bar">'))
+    expect(html).toMatch(/<div class="wrap">\s*<h1>/)
   })
 })
 
@@ -175,11 +208,217 @@ describe('the guide for connecting a model', () => {
   it('is reachable before it is needed and opens itself when it is', () => {
     expect(html).toContain('id="setup-open"')
     expect(html).toContain('How do I connect a model?')
-    expect(html).toMatch(/\.catch\(function \(\) \{[\s\S]{0,200}showSetup\(\)/)
+    expect(html).toMatch(/\.catch\(function \(\) \{[\s\S]{0,300}showSetup\(6\)/)
   })
 
   it('starts hidden, so it is not a wall of setup above the tool', () => {
-    expect(html).toContain('<div class="panel setup" id="setup" hidden>')
+    expect(html).toContain('<div class="modal" id="setup" hidden>')
+  })
+
+  // ── Six steps, one at a time ──
+  //
+  // All of it on one screen buried the step that actually catches people —
+  // serving the file — in the middle of a wall. Split, the reader meets one
+  // thing at a time and the walkthrough can open itself on the relevant one.
+  it('is six panes with a way forward, back and straight to one', () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      expect(html, `pane ${n} is missing`).toContain(`data-pane="${n}"`)
+      expect(html, `step ${n} is missing from the indicator`).toContain(`data-go="${n}"`)
+    }
+    expect(html).not.toContain('data-pane="7"')
+    expect(html).toContain('id="setup-next"')
+    expect(html).toContain('id="setup-back"')
+    expect(html).toContain('var SETUP_STEPS = 6')
+    expect(html).toContain('Step 1 of 6')
+  })
+
+  it('shows one pane at a time', () => {
+    expect(html).toContain('<div class="pane" data-pane="1">')
+    for (const n of [2, 3, 4, 5, 6]) {
+      expect(html).toContain(`<div class="pane" data-pane="${n}" hidden>`)
+    }
+  })
+
+  // ── Doing and checking are separate steps ──
+  //
+  // The failures are quiet: Ollama installs without obviously starting, a pull
+  // ends without saying so. An instruction followed by a step that proves it is
+  // the difference between "it did not work" and knowing which half failed.
+  it('follows each instruction with a step that proves it', () => {
+    expect(html).toContain('Check the install worked')
+    expect(html).toContain('Check the model is there')
+    expect(html).toContain('ollama --version')
+    expect(html).toContain('ollama list')
+    // And says what to do when the proof fails, rather than only what success
+    // looks like.
+    expect(html).toMatch(/If it says the command is not found/)
+    expect(html).toMatch(/If the list is empty or the name is missing/)
+  })
+
+  // The head holds the steps and the foot holds the buttons, so neither can be
+  // scrolled away from on a long step.
+  it('keeps the steps and the buttons fixed while the step scrolls', () => {
+    expect(html).toContain('<div class="sheet-head">')
+    expect(html).toContain('<div class="sheet-body">')
+    expect(html).toMatch(/\.sheet-body \{ flex: 1; min-height: 0; overflow-y: auto/)
+    expect(html).toMatch(/\.sheet-head \{ flex-shrink: 0/)
+    expect(html).toMatch(/\.sheet-nav \{ flex-shrink: 0/)
+    // The sheet itself must not scroll, or the fixed parts travel with it.
+    expect(html).toMatch(/\.sheet \{[\s\S]{0,600}overflow: hidden/)
+  })
+
+  // Retyping "qwen2.5:7b-instruct" by eye is how a walkthrough produces a typo
+  // it then blames the reader for.
+  it('lets every command be copied rather than retyped', () => {
+    const blocks = (html.match(/<div class="cmd">/g) ?? []).length
+    const buttons = (html.match(/<button class="copy"/g) ?? []).length
+    expect(blocks).toBeGreaterThanOrEqual(6)
+    expect(buttons, 'every command block has a copy button').toBe(blocks)
+    expect(html).toContain('navigator.clipboard.writeText')
+    // The block whose first line is a placeholder copies only the real command.
+    expect(html).toContain('data-copy="python -m http.server 8000"')
+    expect(html).toContain("pre.getAttribute('data-copy') || pre.textContent")
+  })
+
+  // A page opened by double-clicking is not a secure context, so the modern
+  // clipboard call is *rejected* there — and that reader is precisely the one
+  // this guide exists for. A swallowed rejection left the button silent and the
+  // clipboard empty, which is the worst of the three outcomes.
+  it('falls back when the clipboard call is refused, rather than failing quietly', () => {
+    expect(html).toMatch(/writeText\(text\)\.then\(said, legacy\)/)
+    expect(html).toContain("document.execCommand('copy')")
+    expect(html).not.toMatch(/writeText\(text\)\.then\(said, function \(\) \{\}\)/)
+  })
+
+  // A progress indicator that does not show progress is decoration. Steps
+  // behind the reader read as done, which is also what fills the rail.
+  it('marks the steps behind as done, not merely not-current', () => {
+    expect(html).toMatch(/i < setupStep \? ' done'/)
+    expect(html).toContain('.prog .pstep.done .dot')
+    expect(html).toContain("aria-current")
+  })
+
+  it('closes the way a modal is expected to', () => {
+    expect(html).toMatch(/e\.key === 'Escape'/)
+    expect(html).toMatch(/e\.target === \$\('setup'\)/)
+  })
+})
+
+// ── Made to be read ──────────────────────────────────────────────────────────
+//
+// The tool is dark and stays dark. The walkthrough is the one place somebody
+// reads several paragraphs and copies commands out of a box, and that is worth
+// a light sheet and a larger body size on its own terms.
+
+describe('the walkthrough is legible', () => {
+  it('gives the sheet its own light palette, without touching the page', () => {
+    expect(html).toMatch(/\.sheet \{[\s\S]{0,400}background: #fff/)
+    expect(html).toMatch(/--s-text: #/)
+    // The page around it is untouched.
+    expect(html).toMatch(/--bg:/)
+  })
+
+  it('sets body copy to 14px', () => {
+    expect(html).toMatch(/\.sheet \{[\s\S]{0,500}font-size: 14px/)
+  })
+
+  it('hands over the download rather than naming a site to go and find', () => {
+    expect(html).toMatch(/<a class="cta" href="https:\/\/ollama\.com\/download"/)
+    expect(html).toContain('Download Ollama')
+    expect(html).toContain('target="_blank"')
+  })
+})
+
+// The pictures are drawn in the file, like everything else in it. A remote SVG
+// would be the first thing this page ever loaded from the network.
+describe('the diagrams', () => {
+  it('draws one for every step, inline', () => {
+    expect((html.match(/<figure class="dg">/g) ?? []).length).toBe(6)
+    expect(html).not.toMatch(/<img[^>]+src=/i)
+    expect(html).not.toMatch(/<use[^>]+href="http/i)
+  })
+
+  // Each carries a description, because a diagram nobody can see is not an
+  // explanation — and this one is load-bearing.
+  it('says in words what each one shows', () => {
+    const described = (html.match(/aria-label="[^"]*\./g) ?? []).length
+    expect(described, 'every figure describes itself').toBeGreaterThanOrEqual(6)
+  })
+
+  // The two checking steps show the terminal they are about to be looked at in,
+  // so the reply can be recognised rather than parsed.
+  it('shows the reply each check should produce', () => {
+    expect((html.match(/<div class="term"/g) ?? []).length).toBe(2)
+    expect(html).toContain('ollama version is 0.x.x')
+    expect(html).toMatch(/class="l hit">qwen2\.5:7b-instruct/)
+  })
+
+  // The picture that earns its place: the same file, refused from disk and
+  // allowed over localhost, side by side.
+  it('draws the refusal that catches everybody', () => {
+    expect(html).toMatch(/file:\/\/\/…\/token-flow\.html/)
+    expect(html).toContain('http://localhost:8000')
+    expect(html).toMatch(/403 Forbidden/)
+  })
+})
+
+// ── What the machine can and cannot be asked ─────────────────────────────────
+//
+// A page gets one narrow window onto the hardware — a WebGL renderer string —
+// and browsers are entitled to withhold it. Everything beyond that (video
+// memory, which drive holds the models, what Ollama actually chose) is not
+// readable from here, and the guide's value depends on it not pretending
+// otherwise. These tests pin the honesty, not the wording.
+
+describe('the hardware check', () => {
+  it('reads the renderer the browser offers, and nothing it does not', () => {
+    expect(html).toContain('WEBGL_debug_renderer_info')
+    expect(html).toContain('UNMASKED_RENDERER_WEBGL')
+  })
+
+  it('recognises the cards that change the answer', () => {
+    expect(html).toMatch(/nvidia\|geforce\|rtx\|gtx/)
+    expect(html).toMatch(/radeon/)
+    expect(html).toMatch(/intel\|iris\|uhd/)
+    expect(html).toContain('apple')
+  })
+
+  // The failure mode worth guarding: a blank read turning into a verdict.
+  it('says it was told nothing rather than inventing a verdict', () => {
+    expect(html).toContain('The browser did not report a graphics card.')
+    expect(html).toMatch(/says nothing about the hardware/)
+  })
+
+  // It defers to the one thing that actually knows.
+  it('sends the reader to Ollama for the answer it cannot have', () => {
+    expect(html).toContain('ollama ps')
+    expect(html).toMatch(/PROCESSOR/)
+  })
+
+  // ── The drive ──
+  //
+  // No browser exposes which disk Ollama's models sit on, so the guide must not
+  // read as though it looked. What it can say — and what people are actually
+  // hitting — is paging once VRAM runs out.
+  it('warns about the drive without claiming to have checked one', () => {
+    expect(html).toContain('OLLAMA_MODELS')
+    expect(html).toMatch(/page file on the system drive/)
+    expect(html).toMatch(/decides how long the first rewrite waits, not how fast the rest are/)
+  })
+})
+
+describe('the connection check', () => {
+  it('asks the same host the rewrite button asks', () => {
+    expect(html).toContain("fetch(OLLAMA + '/api/tags')")
+    expect(html).toContain('id="probe"')
+  })
+
+  // Three outcomes that need different actions, told apart rather than merged
+  // into "it did not work".
+  it('tells the three failures apart', () => {
+    expect(html).toMatch(/res\.status === 403/)
+    expect(html).toContain('is not installed.')
+    expect(html).toMatch(/Nothing answered on/)
   })
 })
 
@@ -203,6 +442,17 @@ describe('the model rewrite in the download', () => {
 
   it('says a rewrite can change the meaning, where the button is', () => {
     expect(html).toMatch(/the only one that can change your meaning/)
+  })
+
+  // The same guard the app grew, for the same reason: past the context window
+  // Ollama drops the instruction rather than refusing the call, and what comes
+  // back is field extraction rather than a rewrite. The download has no way to
+  // read the window, so it assumes Ollama's 4096 default.
+  it('refuses a paste too long for the window instead of sending it', () => {
+    expect(html).toContain('var REWRITE_MAX_CHARS')
+    expect(html).toMatch(/raw\.length > REWRITE_MAX_CHARS/)
+    expect(html).toMatch(/Too long for the local model/)
+    expect(html).toMatch(/Run one of the four modes/)
   })
 })
 

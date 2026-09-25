@@ -34,6 +34,38 @@
 import { chatJson } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 
+// The same estimate the rest of the page prices with. Kept as a local number
+// rather than imported from `TokenFlow.jsx`, which imports this module.
+const CHARS_PER_TOKEN = 3.7
+
+/** Roughly what the instruction around the prompt costs, in tokens. */
+const INSTRUCTION_TOKENS = 320
+
+/**
+ * How long a paste this can actually rewrite, in characters.
+ *
+ * ── Why a limit exists at all ────────────────────────────────────────────────
+ *
+ * Ollama does not refuse a conversation too long for its context window — it
+ * drops the oldest tokens until it fits. The instruction sits at the front, so
+ * an oversized paste evicts the instruction and leaves the model holding bare
+ * text with `format: 'json'` still set. It stops rewriting and starts
+ * extracting: a 40,000-character paste at num_ctx 4096 came back as
+ * `{"section": 1, "file": "src/features/mod1.ts", "retryCount": 1}` — valid
+ * JSON, no `prompt` key, and the only thing the reader saw was "the model
+ * returned nothing usable".
+ *
+ * Half the remaining window is held back for the answer. The instruction says
+ * a prompt that is already terse should come back unchanged, so the rewrite
+ * can legitimately be as long as the original; budget for that and a long
+ * result gets cut off mid-sentence instead.
+ */
+export function charBudget(numCtx) {
+  const window = Number(numCtx) > 0 ? Number(numCtx) : 4096
+  const forText = Math.floor((window - INSTRUCTION_TOKENS) / 2)
+  return Math.max(0, forText) * CHARS_PER_TOKEN
+}
+
 /**
  * The parts of a prompt where a change is a change of meaning.
  *
@@ -182,11 +214,23 @@ export async function rewritePrompt(raw, opts = {}) {
     return fail('Flow AI is switched off. Turn Ollama on in the gear menu to use this.')
   }
 
+  // Checked here rather than discovered afterwards: past this length the model
+  // is not given the instruction at all, and what comes back is not a rewrite.
+  const budget = charBudget(OLLAMA_CONFIG.numCtx)
+  if (text.length > budget) {
+    return fail(
+      `Too long for the local model — ${text.length.toLocaleString()} characters, and it has room `
+      + `for about ${Math.round(budget).toLocaleString()}. Run one of the four modes below first, `
+      + 'then rewrite what those leave you.')
+  }
+
   let res
   try {
     res = await chatJson(instruction(text), {
       temperature: 0,
-      num_ctx: 8192,
+      // No num_ctx: the adapter clamps every request to OLLAMA_CONFIG.numCtx
+      // anyway, and omitting it asks for exactly that ceiling. Naming a bigger
+      // number here only made the code look like it got one.
       signal: opts.signal,
     })
   } catch {
@@ -199,7 +243,9 @@ export async function rewritePrompt(raw, opts = {}) {
 
   const rewritten = typeof res.prompt === 'string' ? res.prompt.trim() : ''
   if (!rewritten) {
-    return fail('The model returned nothing usable. Your prompt is untouched.')
+    // Valid JSON, but not a rewrite. Saying which is the difference between a
+    // reader trying again and a reader assuming the feature is broken.
+    return fail('The model replied, but not with a rewrite. Your prompt is untouched — try again.')
   }
 
   return {
