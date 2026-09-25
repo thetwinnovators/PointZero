@@ -559,7 +559,7 @@ export default function TokenFlow() {
         <div className="grid gap-4 grid-cols-1 @[900px]:[grid-template-columns:minmax(420px,1fr)_auto_minmax(420px,1fr)]">
 
           {/* ── Input ── */}
-          <div className="glass-panel p-5 flex flex-col gap-4">
+          <div className="glass-panel p-5 flex flex-col gap-1">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] font-semibold">What you were going to send</div>
               <div className="flex items-center gap-3">
@@ -749,7 +749,7 @@ export default function TokenFlow() {
               the only orientation that is ever true. It lights up once there is
               something in the output, so it reads as a state and not a label. */}
           <div
-            className="relative flex items-center justify-center min-h-14 @[900px]:w-20 @[900px]:min-h-0"
+            className="relative flex items-center justify-center min-h-12 @[900px]:w-10 @[900px]:min-h-0"
             aria-hidden="true"
           >
             <span
@@ -779,7 +779,7 @@ export default function TokenFlow() {
               has not happened yet, and at full strength a panel of zeroes reads
               as a result rather than as a waiting room. */}
           <div
-            className="glass-panel p-5 flex flex-col gap-4 transition-opacity duration-200"
+            className="glass-panel p-5 flex flex-col gap-1 transition-opacity duration-200"
             style={{
               opacity: out ? 1 : 0.5,
               // Flat and empty while it waits: no lift, no fill, just the

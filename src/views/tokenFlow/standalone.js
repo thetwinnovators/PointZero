@@ -102,7 +102,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   /* On a pseudo-element wider than the column, because a background cannot
      spill out of its own box: painted on the column, the circle was cropped
      square at 80px and read as a rounded rectangle. */
-  .arrow { display: flex; align-items: center; justify-content: center; width: 80px;
+  .arrow { display: flex; align-items: center; justify-content: center; width: 40px;
            position: relative; }
   .arrow::before { content: ''; position: absolute; left: 50%; top: 50%;
                    width: 460px; height: 460px; margin: -230px 0 0 -230px;
@@ -118,12 +118,12 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   @media (max-width: 900px) {
     .grid { grid-template-columns: 1fr; }
     /* Down is the only orientation that is true once they stack. */
-    .arrow { width: auto; min-height: 56px; }
+    .arrow { width: auto; min-height: 48px; }
     .arrow span { rotate: 90deg; }
   }
 
   .panel { background: var(--glass); border: 1px solid var(--line-2); border-radius: var(--radius);
-           padding: 20px; display: flex; flex-direction: column; gap: 16px;
+           padding: 20px; display: flex; flex-direction: column; gap: 4px;
            box-shadow: inset 0 1px 0 var(--glass-2); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
