@@ -615,7 +615,12 @@ export default function TokenFlow() {
                 <ToolButton
                   onClick={() => fileRef.current?.click()}
                   icon={Upload}
-                  title="Read a file from this machine. It is read in the browser and never uploaded."
+                  // The two rules a person can break, in the order they break
+                  // them: the wrong kind of file, and too much of it. Both were
+                  // only stated in the refusal afterwards.
+                  title={`Read a text file from this machine — source, config, Markdown, CSV or a `
+                    + `log, up to ${fmtBytes(MAX_FILE_BYTES)}. It is read in the browser and never `
+                    + 'uploaded.'}
                 >
                   Open a file
                 </ToolButton>
@@ -663,7 +668,13 @@ export default function TokenFlow() {
                   setDragging(false)
                   loadFile(e.dataTransfer?.files?.[0])
                 }}
-                placeholder="Paste a prompt, a file, a git log, terminal output — or drop a file here."
+                // The second line is the part a tooltip could not carry: it is
+                // visible on a touch screen, visible to somebody who never
+                // hovers, and it is on screen at the moment the box is empty —
+                // which is the moment somebody is deciding what to put in it.
+                placeholder={'Paste a prompt, a file, a git log, terminal output — or drop a file here.'
+                  + `\n\nText files only — source, config, Markdown, CSV, logs. Up to `
+                  + `${fmtBytes(MAX_FILE_BYTES)}. A PDF or an image has to be converted to text first.`}
                 spellCheck={false}
                 // A floor, not a size: tall enough to still be a text box on a
                 // short window, low enough that the page fits on one.

@@ -482,13 +482,15 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
         <div class="title">What you were going to send</div>
         <div style="display:flex;gap:12px;align-items:center">
           <input id="file" type="file" hidden>
-          <button id="open" class="tool" title="Read a file from this device. It never leaves it.">Open a file</button>
+          <button id="open" class="tool" title="Read a text file from this device — source, config, Markdown, CSV or a log, up to 2 MB. It never leaves it.">Open a file</button>
           <button id="clear" class="tool" title="Clear">Clear</button>
         </div>
       </div>
       <div class="field grow" id="rawfield">
         <textarea id="raw" spellcheck="false"
-          placeholder="Paste a prompt, a file, a git log, terminal output — or drop a file here."></textarea>
+          placeholder="Paste a prompt, a file, a git log, terminal output — or drop a file here.
+
+Text files only — source, config, Markdown, CSV, logs. Up to 2 MB. A PDF or an image has to be converted to text first."></textarea>
         <div class="file" id="fileline" hidden>
           <span id="filename"></span><span id="filesize"></span>
           <span class="right">read on this device, not uploaded</span>
