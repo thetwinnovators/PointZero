@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { initFlowReportDb } from './db.js'
 import type { Comprehension } from './comprehend/understand.js'
+import { rescoreAfterDecisions } from './report/summarize.js'
 import {
   ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS, findingKey,
   type AnalysisSettings, type AnalysisError, type AnalysisWarning,
@@ -215,6 +216,15 @@ export class FlowReportStore {
       .prepare('SELECT * FROM flow_report_artifacts WHERE run_id = ? ORDER BY created_at')
       .all(id) as any[]).map((a) => this.toArtifact(a))
 
+    const stored = parse<ReportSummary | null>(row.summary_json, null)
+    // The scores follow the decisions, and like the decisions they are derived
+    // here rather than written down. What is in the database stays the number
+    // the run measured — which is also what makes withdrawing a decision put
+    // the original back, with nothing to remember.
+    const adjusted = decided.size === 0
+      ? { sections, summary: stored }
+      : rescoreAfterDecisions(sections, stored)
+
     return {
       id: row.id,
       projectId: row.project_id,
@@ -225,9 +235,9 @@ export class FlowReportStore {
       completedAt: iso(numberOrNull(row.completed_at)),
       durationMs: numberOrNull(row.duration_ms),
       analysisVersion: row.analysis_version,
-      summary: parse<ReportSummary | null>(row.summary_json, null),
+      summary: adjusted.summary,
       comprehension: parse<Comprehension | null>(row.comprehension_json, null),
-      sections,
+      sections: adjusted.sections,
       warnings: parse<AnalysisWarning[]>(row.warnings_json, []),
       errors: parse<AnalysisError[]>(row.errors_json, []),
       artifacts,
@@ -307,19 +317,6 @@ export class FlowReportStore {
   }
 
   // ── Sections ──────────────────────────────────────────────────────────────
-
-  /**
-   * The score alone, when a decision changed the arithmetic and nothing else.
-   *
-   * Deliberately not `saveSection`: that writes `findings_json` as well, which
-   * would fold a person's decision into the stored analysis. The findings blob
-   * has to keep saying what the run measured, so the decision stays in its own
-   * table and only the derived number is written back.
-   */
-  setSectionScore(runId: string, category: string, score: number | null): void {
-    this.db.prepare('UPDATE flow_report_sections SET score = ? WHERE run_id = ? AND category = ?')
-      .run(score === null ? null : score, runId, category)
-  }
 
   /** Upserts, so a section can be written when it starts and again when it
    *  finishes without the run accumulating two versions of it. */

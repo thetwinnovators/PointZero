@@ -301,7 +301,49 @@ export function summarizeRun(
 }
 
 /**
+ * Section scores after a decision, leaving alone everything a decision did not
+ * touch.
+ *
+ * ── Only what it touched ─────────────────────────────────────────────────────
+ *
+ * The first version recomputed every section and wrote all of them back, which
+ * quietly rewrote numbers nobody had touched. Two ways it went wrong, both seen
+ * on a real report:
+ *
+ *   - Five sections the run had deliberately left unscored — shown as "—" —
+ *     acquired scores, and three of those then entered the overall average.
+ *     Resolving one compliance finding moved the headline figure through
+ *     sections that had nothing to do with it.
+ *   - A section nobody decided anything in is not a place a recomputation
+ *     belongs at all. Its number is what the run measured, and only a new run
+ *     may change it.
+ *
+ * So a section is recomputed when it holds a decision, and a stored null stays
+ * null: marking a finding resolved cannot turn "this was not scored" into a
+ * score.
+ */
+export function rescoreSections(sections: ReportSectionResult[]): ReportSectionResult[] {
+  return sections.map((s) => {
+    const touched = s.findings.some((f) => CLOSED_STATUSES.includes(f.status))
+    if (!touched || s.score === null) return s
+    return { ...s, score: sectionScore(s.findings) }
+  })
+}
+
+/**
  * The numbers again, after somebody marked something resolved.
+ *
+ * ── Derived on read, never written down ─────────────────────────────────────
+ *
+ * This is applied when a run is loaded and its result is not stored. The score
+ * in the database goes on being the one the run measured, for the same reason
+ * the findings blob goes on saying what the run found: a decision is a
+ * different kind of fact, and folding it into the measurement means the
+ * measurement is gone.
+ *
+ * It also makes undo work. An earlier version wrote the adjusted scores back,
+ * and withdrawing a decision then left the section holding the number the
+ * decision had produced — there was nothing left to recompute it from.
  *
  * ── Why this is not just `summarizeRun` a second time ────────────────────────
  *
@@ -323,9 +365,10 @@ export function summarizeRun(
  */
 export function rescoreAfterDecisions(
   sections: ReportSectionResult[],
-  previous: ReportSummary,
-): { sections: ReportSectionResult[]; summary: ReportSummary } {
-  const rescored = sections.map((s) => ({ ...s, score: sectionScore(s.findings) }))
+  previous: ReportSummary | null,
+): { sections: ReportSectionResult[]; summary: ReportSummary | null } {
+  const rescored = rescoreSections(sections)
+  if (!previous) return { sections: rescored, summary: null }
   const all = rescored.flatMap((s) => s.findings)
   const closed = all.filter((f) => CLOSED_STATUSES.includes(f.status))
 

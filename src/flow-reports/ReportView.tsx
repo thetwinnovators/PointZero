@@ -124,7 +124,7 @@ function Summary({ run }: { run: FlowReportRun }) {
               of what was claimed rather than of what was found. */}
           {s.resolved && (
             <p className="mt-2 text-[11.5px] leading-relaxed"
-              style={{ color: 'rgba(110,231,183,0.75)' }}>
+              style={{ color: 'var(--color-success)' }}>
               <span className="font-medium">
                 {s.resolved.count} finding{s.resolved.count === 1 ? '' : 's'} marked resolved
                 {' '}by hand.
@@ -398,14 +398,19 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
         // Dimmed rather than hidden or moved. A resolved finding is still part
         // of what the run found, and a report that removed it would be a report
         // that quietly disagrees with the one exported yesterday.
-        borderColor: done ? 'rgba(52,211,153,0.28)' : 'rgba(255,255,255,0.08)',
-        background: done ? 'rgba(16,185,129,0.05)' : 'rgba(0,0,0,0.2)',
+        //
+        // The app's teal, through its own tokens, rather than a green mixed
+        // here. Teal is what this product already means by "this is fine" —
+        // it is the top score band and the `low` severity — and a second green
+        // beside it would read as a different idea.
+        borderColor: done ? 'var(--color-success-border)' : 'rgba(255,255,255,0.08)',
+        background: done ? 'rgba(45,212,191,0.05)' : 'rgba(0,0,0,0.2)',
         opacity: done ? 0.72 : 1,
       }}
     >
       <div className="flex items-start gap-2.5">
         <span className="mt-[5px] h-2 w-2 shrink-0 rounded-sm"
-          style={{ background: done ? 'rgba(52,211,153,0.9)' : SEVERITY_COLOUR[f.severity] }} />
+          style={{ background: done ? 'var(--color-success)' : SEVERITY_COLOUR[f.severity] }} />
         <div className="min-w-0 flex-1">
           {/* The measured title, always. The model used to rewrite this too
               and made it worse every time — a sentence that says what is wrong
@@ -442,9 +447,10 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
             className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px]
               font-medium transition-colors disabled:opacity-40"
             style={{
-              border: `1px solid ${done ? 'rgba(52,211,153,0.4)' : 'rgba(255,255,255,0.14)'}`,
-              background: done ? 'rgba(16,185,129,0.14)' : 'transparent',
-              color: done ? 'rgb(110,231,183)' : 'rgba(255,255,255,0.55)',
+              border: `1px solid ${done
+                ? 'var(--color-success-border)' : 'rgba(255,255,255,0.14)'}`,
+              background: done ? 'var(--color-success-bg)' : 'transparent',
+              color: done ? 'var(--color-success)' : 'rgba(255,255,255,0.55)',
             }}
           >
             <Check size={12} />

@@ -500,4 +500,49 @@ describe('resolving a finding', () => {
     store.deleteProject(projectId)
     expect(store.findingStatuses(runId).size).toBe(0)
   })
+
+  // ── The score is derived on read, not written down ──
+  //
+  // An earlier version wrote the adjusted score back into the section row. Two
+  // things broke, and the second is why this is tested here rather than in the
+  // summariser: withdrawing a decision left the section holding the number the
+  // decision had produced, because there was nothing left to recompute it from.
+  describe('the score it produces', () => {
+    const scored = () => {
+      const p = project()
+      const run = store.createRun(p.id)
+      store.saveSection(run.id, {
+        category: 'security_qa', status: 'completed', score: 63,
+        summary: '', limitations: [],
+        findings: [f('One'), f('Two')],
+      })
+      return run.id
+    }
+
+    it('rises when a finding is resolved', () => {
+      const runId = scored()
+      store.setFindingStatus(runId, 'security_qa', 'one', 'resolved')
+      expect(store.getRun(runId)!.sections[0]!.score!).toBeGreaterThan(63)
+    })
+
+    // The one that was broken.
+    it('goes back to what the run measured when the decision is withdrawn', () => {
+      const runId = scored()
+      store.setFindingStatus(runId, 'security_qa', 'one', 'resolved')
+      store.setFindingStatus(runId, 'security_qa', 'one', 'open')
+      expect(store.getRun(runId)!.sections[0]!.score).toBe(63)
+    })
+
+    // Because the stored number is never overwritten, it is still there to go
+    // back to.
+    it('leaves the measured score in the database untouched', () => {
+      const runId = scored()
+      store.setFindingStatus(runId, 'security_qa', 'one', 'resolved')
+      const db = new Database(join(dir, 'flow-reports.db'))
+      const row = db.prepare('SELECT score FROM flow_report_sections WHERE run_id = ?')
+        .get(runId) as { score: number }
+      db.close()
+      expect(row.score).toBe(63)
+    })
+  })
 })

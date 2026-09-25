@@ -91,15 +91,19 @@ describe('rescoring after a decision', () => {
   })]
 
   it('raises the section score when one is resolved', () => {
-    const before = rescoreAfterDecisions(twoHighs, summary())
-    const after = rescoreAfterDecisions(
-      [{ ...twoHighs[0]!, findings: [
+    // Against the score the run would have measured, not against the fixture's
+    // stored number — a section with no decision in it is deliberately left
+    // alone now, so comparing the two `rescoreAfterDecisions` calls would be
+    // comparing a recomputed score with an untouched one.
+    const measured = sectionScore(twoHighs[0]!.findings)!
+    const { sections: out } = rescoreAfterDecisions(
+      [{ ...twoHighs[0]!, score: measured, findings: [
         twoHighs[0]!.findings[0]!,
         { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const },
       ] }],
       summary(),
     )
-    expect(after.sections[0]!.score!).toBeGreaterThan(before.sections[0]!.score!)
+    expect(out[0]!.score!).toBeGreaterThan(measured)
   })
 
   // The point of the whole thing: the measured figure survives.
@@ -109,7 +113,7 @@ describe('rescoring after a decision', () => {
         (f) => ({ ...f, status: 'resolved' as const })) }],
       summary({ overallScore: 40 }),
     )
-    expect(s.resolved).toEqual({ count: 2, scoreAsMeasured: 40 })
+    expect(s!.resolved).toEqual({ count: 2, scoreAsMeasured: 40 })
   })
 
   // Through any number of later changes. Recomputing it from the previous
@@ -119,11 +123,61 @@ describe('rescoring after a decision', () => {
       (f) => ({ ...f, status: 'resolved' as const })) }]
     const once = rescoreAfterDecisions(closed, summary({ overallScore: 40 }))
     const twice = rescoreAfterDecisions(closed, once.summary)
-    expect(twice.summary.resolved?.scoreAsMeasured).toBe(40)
+    expect(twice.summary!.resolved?.scoreAsMeasured).toBe(40)
   })
 
   it('says nothing at all when nothing has been marked', () => {
-    expect(rescoreAfterDecisions(twoHighs, summary()).summary.resolved).toBeUndefined()
+    expect(rescoreAfterDecisions(twoHighs, summary()).summary!.resolved).toBeUndefined()
+  })
+
+  // ── What a decision may not reach ──
+  //
+  // Seen on a real report: resolving one compliance finding recomputed every
+  // section, gave scores to five that the run had deliberately left unscored,
+  // and three of those then entered the overall average — so the headline
+  // figure moved through sections that had nothing to do with the decision.
+
+  it('leaves a section nobody decided anything in exactly as the run measured it', () => {
+    const untouched = section({
+      category: 'seo',
+      // Deliberately disagreeing with what the curve would produce, so the test
+      // fails if the number is recomputed rather than preserved.
+      score: 12,
+      findings: [finding('low', { category: 'seo' })],
+    })
+    const touched = section({
+      category: 'security_qa',
+      findings: [finding('high', { status: 'resolved' })],
+    })
+    const { sections: out } = rescoreAfterDecisions([untouched, touched], summary())
+    expect(out.find((s) => s.category === 'seo')!.score).toBe(12)
+  })
+
+  // A person marking a finding resolved cannot turn "this was not scored" into
+  // a score — and a section that is null is one the run chose not to score.
+  it('does not give a score to a section the run left unscored', () => {
+    const unscored = section({
+      category: 'competitive_gaps',
+      score: null,
+      findings: [finding('high', { category: 'competitive_gaps', status: 'resolved' })],
+    })
+    const { sections: out } = rescoreAfterDecisions([unscored], summary())
+    expect(out[0]!.score).toBeNull()
+  })
+
+  // The consequence the overall figure cares about: a section that was not
+  // scored stays out of the average.
+  it('does not let an unscored section into the overall average', () => {
+    const base = [
+      section({ category: 'security_qa', score: 80, findings: [finding('medium')] }),
+      section({ category: 'error_log', score: 80, findings: [finding('medium', { category: 'error_log' })] }),
+      section({ category: 'competitive_gaps', score: null, findings: [
+        finding('high', { category: 'competitive_gaps', status: 'resolved' }),
+      ] }),
+    ]
+    const { summary: after } = rescoreAfterDecisions(base, summary())
+    // 80 and 80, both heavy, with the unscored one absent rather than 100.
+    expect(after!.overallScore).toBe(80)
   })
 
   // The narrative and the explanation describe the run as analysed. A button
@@ -131,10 +185,10 @@ describe('rescoring after a decision', () => {
   it('does not touch the prose written about the run', () => {
     const before = summary()
     const { summary: after } = rescoreAfterDecisions(twoHighs, before)
-    expect(after.narrative).toBe(before.narrative)
-    expect(after.scoreExplanation).toBe(before.scoreExplanation)
-    expect(after.couldNotVerify).toEqual(before.couldNotVerify)
-    expect(after.filesScanned).toBe(before.filesScanned)
+    expect(after!.narrative).toBe(before.narrative)
+    expect(after!.scoreExplanation).toBe(before.scoreExplanation)
+    expect(after!.couldNotVerify).toEqual(before.couldNotVerify)
+    expect(after!.filesScanned).toBe(before.filesScanned)
   })
 
   // The row of counts at the top has to agree with the score beside it.
@@ -146,7 +200,7 @@ describe('rescoring after a decision', () => {
       ] }],
       summary(),
     )
-    expect(after.severityCounts.high).toBe(1)
+    expect(after!.severityCounts.high).toBe(1)
   })
 })
 

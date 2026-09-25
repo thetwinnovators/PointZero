@@ -39,7 +39,6 @@ import { readArtifact, writeArtifact, type WrittenArtifact } from './report/arti
 import { sectionMetrics } from './report/metrics.js'
 import { allAnalyzers } from './analyzers/adapters.js'
 import { describePlainly, isGenericReading, actionSteps } from './report/plainLanguage.js'
-import { rescoreAfterDecisions, sectionScore } from './report/summarize.js'
 import type { AnalysisJobManager } from './jobManager.js'
 import type { FlowReportStore } from './store.js'
 import {
@@ -389,21 +388,10 @@ export function registerFlowReportRoutes(
 
     store.setFindingStatus(id, section.category, key, status)
 
-    // Re-read so the decision just written is applied by the same path every
-    // other reader uses, rather than being patched onto the copy in hand.
-    const after = store.getRun(id)!
-    if (after.summary) {
-      const { sections, summary } = rescoreAfterDecisions(after.sections, after.summary)
-      for (const s of sections) store.setSectionScore(id, s.category, s.score)
-      store.updateRun(id, { summary })
-    } else {
-      // A run that never produced a summary — cancelled, or failed early — can
-      // still have its section scores kept in step with what was decided.
-      for (const s of after.sections) {
-        store.setSectionScore(id, s.category, sectionScore(s.findings))
-      }
-    }
-
+    // Nothing else to write. Reading a run applies the decisions and derives
+    // the scores from them, so the database keeps the numbers the run measured
+    // and this hands back the adjusted view by the same path the page, the
+    // Markdown and the PDF all use.
     const fresh = store.getRun(id)!
     return { run: enrich(fresh), running: manager.isRunning(id) }
   })
