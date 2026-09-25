@@ -640,7 +640,11 @@ export default function TokenFlow() {
                     ? 'linear-gradient(135deg, rgba(20,184,166,0.18) 0%, rgba(99,102,241,0.18) 100%)'
                     : 'var(--color-bg-glass)',
                   border: `1px solid ${modeId === REWRITE_ID ? 'rgba(45,212,191,0.65)' : 'rgba(45,212,191,0.3)'}`,
-                  boxShadow: '0 2px 8px rgba(20,184,166,0.1)',
+                  // Neutral, not teal. A shadow tinted the same hue as the thing
+                  // casting it reads as light coming off the surface rather than
+                  // the surface sitting above the panel — which is why the
+                  // borrowed one glowed. Black at two offsets is a drop shadow.
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.30), 0 3px 8px rgba(0,0,0,0.32)',
                   color: OLLAMA_CONFIG.enabled ? 'rgba(94,234,212,0.9)' : 'var(--color-text-tertiary)',
                 }}
               >
