@@ -34,6 +34,57 @@ export type FindingStatus = (typeof FINDING_STATUSES)[number]
 export const CLOSED_STATUSES: readonly FindingStatus[] = ['resolved', 'not_applicable']
 
 /**
+ * A decision somebody recorded about a finding, and why.
+ *
+ * ── The reason is the record ─────────────────────────────────────────────────
+ *
+ * A resolution with no reason is indistinguishable from a mis-click, and it
+ * survives into scans run months later where nobody remembers either way. So
+ * the reason is required, and a resolution without one does not close anything:
+ * the finding stays active and asks to be looked at. That rule is enforced in
+ * `isClosedBy` below rather than in the route, so every reader applies it —
+ * a row that somehow lacks a reason cannot quietly suppress a finding.
+ *
+ * ── It outlives the run it was made in ───────────────────────────────────────
+ *
+ * Kept against the project rather than the run, so a rescan of the same
+ * repository finds it. What it is matched on is the analyser's own finding id
+ * within its section, which survives a finding's wording changing — a count
+ * going from 58 files to 61 is the same finding with a new number.
+ *
+ * `titleWhenResolved` is kept so that change can still be seen. A resolution
+ * whose finding now reads differently stays in force but is marked, because the
+ * evidence moving under a reason is exactly when somebody should reread it.
+ */
+export interface FindingResolution {
+  /** Never `open`: an open finding has no resolution record. */
+  status: Exclude<FindingStatus, 'open'>
+  /** Why it was closed. Never empty — see `isClosedBy`. */
+  reason: string
+  /** The finding's title when the reason was written. */
+  titleWhenResolved: string
+  resolvedAt: string
+  /** Null on a single-user installation, which has nobody to attribute it to. */
+  resolvedBy: string | null
+  lastEditedAt: string | null
+  lastEditedBy: string | null
+  /** Set on the way out when the finding's title has moved since the reason was
+   *  written. Derived, never stored. */
+  titleChanged?: boolean
+}
+
+/**
+ * Whether a resolution actually closes a finding.
+ *
+ * One place, because the score, the counts, the exports and the page all have
+ * to agree about it. A record with a blank reason is not a resolution — it is
+ * an unfinished one — and the finding it names stays active.
+ */
+export function isClosedBy(r: FindingResolution | null | undefined): boolean {
+  return Boolean(r && r.reason.trim() && CLOSED_STATUSES.includes(r.status))
+}
+
+/**
  * A finding's identity inside one run.
  *
  * The title rather than `id`, because the title is what the system already
@@ -416,6 +467,9 @@ export interface Finding {
   severity: Severity
   confidence: Confidence
   status: FindingStatus
+  /** The decision recorded against this finding, if there is one. Laid on when
+   *  a run is read; never part of what an analyser produces. */
+  resolution?: FindingResolution
   impact: string
   recommendation: string
   rationale: string

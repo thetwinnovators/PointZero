@@ -42,7 +42,7 @@ import { describePlainly, isGenericReading, actionSteps } from './report/plainLa
 import type { AnalysisJobManager } from './jobManager.js'
 import type { FlowReportStore } from './store.js'
 import {
-  CATEGORY_LABEL, DEFAULT_SETTINGS, FINDING_STATUSES, findingKey,
+  CATEGORY_LABEL, DEFAULT_SETTINGS, FINDING_STATUSES,
   type AnalysisSettings, type FindingStatus, type FlowReportRun, type ReportCategory,
 } from './types.js'
 
@@ -356,15 +356,21 @@ export function registerFlowReportRoutes(
   })
 
   /**
-   * Mark a finding resolved, or put it back.
+   * Resolve a finding, edit the reason on one already resolved, or reopen it.
    *
-   * ── What this does and does not claim ──────────────────────────────────────
+   * ── What this records, and what it does not claim ──────────────────────────
    *
-   * It records that a person says work was done, on this report only. It is not
-   * a measurement and the report does not present it as one: the score moves,
-   * the figure the scan produced is kept beside it, and only a fresh scan can
-   * confirm that anything actually changed. Nothing here reaches the runs
-   * before this one or the ones after.
+   * That a person says work was done, and why. It is not a measurement and the
+   * report never presents it as one: the score moves, the figure the scan
+   * produced is kept beside it, and only a fresh scan can confirm that anything
+   * actually changed.
+   *
+   * The reason is required and is checked here as well as in the browser, so
+   * the rule holds for anything that reaches this endpoint. A resolution with
+   * no reason is a mis-click that outlives everyone's memory of it.
+   *
+   * Held against the project, so the next scan of the same repository inherits
+   * it rather than asking the same questions again.
    */
   app.post('/flow-reports/runs/:id/findings/status', async (req, reply) => {
     if (!requireAuth(req, reply)) return
@@ -372,23 +378,46 @@ export function registerFlowReportRoutes(
     const run = store.getRun(id)
     if (!run) return reply.code(404).send({ error: 'not found' })
 
-    const body = (req.body ?? {}) as { category?: string; key?: string; status?: string }
+    const body = (req.body ?? {}) as {
+      category?: string; findingId?: string; status?: string; reason?: string
+    }
     const status = String(body.status ?? '') as FindingStatus
     if (!(FINDING_STATUSES as readonly string[]).includes(status)) {
       return reply.code(400).send({ error: `status must be one of ${FINDING_STATUSES.join(', ')}` })
     }
 
-    // Checked against the run rather than taken on trust, so a key that matches
+    // Checked against the run rather than taken on trust, so an id that matches
     // nothing cannot be stored and then silently do nothing for ever.
     const section = run.sections.find((s) => s.category === body.category)
-    const key = String(body.key ?? '')
-    if (!section || !section.findings.some((f) => findingKey(f) === key)) {
-      return reply.code(404).send({ error: 'no finding in this run matches that key' })
+    const finding = section?.findings.find((f) => f.id === String(body.findingId ?? ''))
+    if (!section || !finding) {
+      return reply.code(404).send({ error: 'no finding in this run matches that id' })
     }
 
-    store.setFindingStatus(id, section.category, key, status)
+    if (status === 'open') {
+      store.reopenFinding(run.projectId, section.category, finding.id)
+      return { run: enrich(store.getRun(id)!), running: manager.isRunning(id) }
+    }
 
-    // Nothing else to write. Reading a run applies the decisions and derives
+    const reason = String(body.reason ?? '').trim()
+    if (!reason) {
+      return reply.code(400).send({ error: 'A resolution reason is required.' })
+    }
+
+    store.saveResolution({
+      projectId: run.projectId,
+      category: section.category,
+      findingId: finding.id,
+      status,
+      reason,
+      title: finding.title,
+      // Null on a single-user installation, which has nobody to attribute it
+      // to. Recorded rather than invented: a name made up here would be worse
+      // than no name at all.
+      by: null,
+    })
+
+    // Nothing else to write. Reading a run applies the resolutions and derives
     // the scores from them, so the database keeps the numbers the run measured
     // and this hands back the adjusted view by the same path the page, the
     // Markdown and the PDF all use.

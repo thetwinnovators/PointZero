@@ -26,6 +26,23 @@ const finding = (severity: Severity, over: Partial<Finding> = {}): Finding => ({
   evidence: [], claudeCodePrompts: [], ...over,
 })
 
+/**
+ * A resolution with a reason, which is what actually closes a finding.
+ *
+ * Setting `status` alone is not enough and must not be: a record with a blank
+ * reason is an unfinished resolution, and `isClosedBy` is the one place that
+ * decides. These fixtures go through the same door the product does.
+ */
+const because = (status: 'resolved' | 'not_applicable' | 'accepted_risk' = 'resolved') => ({
+  status,
+  reason: 'Replaced with timingSafeEqual in #412.',
+  titleWhenResolved: 'A high finding',
+  resolvedAt: '2026-09-25T04:00:00.000Z',
+  resolvedBy: null,
+  lastEditedAt: null,
+  lastEditedBy: null,
+})
+
 const section = (over: Partial<ReportSectionResult> = {}): ReportSectionResult => ({
   category: 'security_qa', status: 'completed', score: 80,
   summary: '', findings: [], limitations: [], ...over,
@@ -42,25 +59,35 @@ const section = (over: Partial<ReportSectionResult> = {}): ReportSectionResult =
 describe('a finding somebody has marked resolved', () => {
   it('stops counting as damage', () => {
     const open = [finding('high'), finding('high')]
-    const half = [finding('high'), finding('high', { status: 'resolved' })]
+    const half = [finding('high'), finding('high', { status: 'resolved', resolution: because() })]
     expect(sectionScore(half)!).toBeGreaterThan(sectionScore(open)!)
   })
 
   it('leaves a section clean when every damaging finding is closed', () => {
-    expect(sectionScore([finding('high', { status: 'resolved' })])).toBe(100)
+    expect(sectionScore([finding('high', { status: 'resolved', resolution: because() })])).toBe(100)
   })
 
   // `not_applicable` is the same kind of decision — it says the finding does
   // not bear on this project — so it closes too.
   it('closes for not applicable as well as resolved', () => {
-    expect(sectionScore([finding('critical', { status: 'not_applicable' })])).toBe(100)
+    expect(sectionScore([finding('critical', { status: 'not_applicable', resolution: because('not_applicable') })])).toBe(100)
+  })
+
+  // The reason is what makes a resolution one. A record with a blank reason is
+  // a mis-click that outlives everyone's memory of it, and it must not be able
+  // to move a score — which is why `isClosedBy` decides here and not only on
+  // the page.
+  it('does not close a finding whose reason is blank', () => {
+    const blank = { ...because(), reason: '   ' }
+    expect(sectionScore([finding('high', { status: 'resolved', resolution: blank })]))
+      .toBe(sectionScore([finding('high')]))
   })
 
   // The one that must NOT: accepting a risk is a decision to live with it, not
   // a claim that it is gone. A score that rose because somebody acknowledged a
   // problem would be worth nothing.
   it('still counts a risk somebody merely accepted', () => {
-    expect(sectionScore([finding('high', { status: 'accepted_risk' })]))
+    expect(sectionScore([finding('high', { status: 'accepted_risk', resolution: because('accepted_risk') })]))
       .toBe(sectionScore([finding('high')]))
   })
 
@@ -69,7 +96,7 @@ describe('a finding somebody has marked resolved', () => {
   // that WAS scoreable has been cleared.
   it('does not invent a score for a section that had none to give', () => {
     expect(sectionScore([])).toBeNull()
-    expect(sectionScore([finding('info', { status: 'resolved' })])).toBeNull()
+    expect(sectionScore([finding('info', { status: 'resolved', resolution: because() })])).toBeNull()
   })
 })
 
@@ -99,7 +126,7 @@ describe('rescoring after a decision', () => {
     const { sections: out } = rescoreAfterDecisions(
       [{ ...twoHighs[0]!, score: measured, findings: [
         twoHighs[0]!.findings[0]!,
-        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const },
+        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const, resolution: because() },
       ] }],
       summary(),
     )
@@ -110,7 +137,7 @@ describe('rescoring after a decision', () => {
   it('keeps the score the scan produced', () => {
     const { summary: s } = rescoreAfterDecisions(
       [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map(
-        (f) => ({ ...f, status: 'resolved' as const })) }],
+        (f) => ({ ...f, status: 'resolved' as const, resolution: because() })) }],
       summary({ overallScore: 40 }),
     )
     expect(s!.resolved).toEqual({ count: 2, scoreAsMeasured: 40 })
@@ -120,7 +147,7 @@ describe('rescoring after a decision', () => {
   // summary each time would let it drift to whatever the last click produced.
   it('keeps pointing at the original scan across repeated changes', () => {
     const closed = [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map(
-      (f) => ({ ...f, status: 'resolved' as const })) }]
+      (f) => ({ ...f, status: 'resolved' as const, resolution: because() })) }]
     const once = rescoreAfterDecisions(closed, summary({ overallScore: 40 }))
     const twice = rescoreAfterDecisions(closed, once.summary)
     expect(twice.summary!.resolved?.scoreAsMeasured).toBe(40)
@@ -147,7 +174,7 @@ describe('rescoring after a decision', () => {
     })
     const touched = section({
       category: 'security_qa',
-      findings: [finding('high', { status: 'resolved' })],
+      findings: [finding('high', { status: 'resolved', resolution: because() })],
     })
     const { sections: out } = rescoreAfterDecisions([untouched, touched], summary())
     expect(out.find((s) => s.category === 'seo')!.score).toBe(12)
@@ -159,7 +186,7 @@ describe('rescoring after a decision', () => {
     const unscored = section({
       category: 'competitive_gaps',
       score: null,
-      findings: [finding('high', { category: 'competitive_gaps', status: 'resolved' })],
+      findings: [finding('high', { category: 'competitive_gaps', status: 'resolved', resolution: because() })],
     })
     const { sections: out } = rescoreAfterDecisions([unscored], summary())
     expect(out[0]!.score).toBeNull()
@@ -172,7 +199,7 @@ describe('rescoring after a decision', () => {
       section({ category: 'security_qa', score: 80, findings: [finding('medium')] }),
       section({ category: 'error_log', score: 80, findings: [finding('medium', { category: 'error_log' })] }),
       section({ category: 'competitive_gaps', score: null, findings: [
-        finding('high', { category: 'competitive_gaps', status: 'resolved' }),
+        finding('high', { category: 'competitive_gaps', status: 'resolved', resolution: because() }),
       ] }),
     ]
     const { summary: after } = rescoreAfterDecisions(base, summary())
@@ -196,7 +223,7 @@ describe('rescoring after a decision', () => {
     const { summary: after } = rescoreAfterDecisions(
       [{ ...twoHighs[0]!, findings: [
         twoHighs[0]!.findings[0]!,
-        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const },
+        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const, resolution: because() },
       ] }],
       summary(),
     )

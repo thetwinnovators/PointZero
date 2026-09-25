@@ -23,11 +23,11 @@ import { initFlowReportDb } from './db.js'
 import type { Comprehension } from './comprehend/understand.js'
 import { rescoreAfterDecisions } from './report/summarize.js'
 import {
-  ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS, findingKey,
+  ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS, isClosedBy,
   type AnalysisSettings, type AnalysisError, type AnalysisWarning,
-  type FindingStatus, type FlowReportProject, type FlowReportRun,
-  type ReportArtifact, type ReportSectionResult, type ReportSummary,
-  type RunEvent, type RunStatus,
+  type FindingResolution, type FindingStatus, type FlowReportProject,
+  type FlowReportRun, type ReportArtifact, type ReportSectionResult,
+  type ReportSummary, type RunEvent, type RunStatus,
 } from './types.js'
 
 /** What the index page is allowed to see. No path, by construction. */
@@ -154,13 +154,12 @@ export class FlowReportStore {
       const delSections = this.db.prepare('DELETE FROM flow_report_sections WHERE run_id = ?')
       const delArtifacts = this.db.prepare('DELETE FROM flow_report_artifacts WHERE run_id = ?')
       const delEvents = this.db.prepare('DELETE FROM flow_report_events WHERE run_id = ?')
-      const delStatus = this.db.prepare('DELETE FROM flow_report_finding_status WHERE run_id = ?')
       for (const r of runs) {
         delSections.run(r.id)
         delArtifacts.run(r.id)
         delEvents.run(r.id)
-        delStatus.run(r.id)
       }
+      this.db.prepare('DELETE FROM flow_report_resolutions WHERE project_id = ?').run(projectId)
       this.db.prepare('DELETE FROM flow_report_runs WHERE project_id = ?').run(projectId)
       this.db.prepare('DELETE FROM flow_report_projects WHERE id = ?').run(projectId)
     })
@@ -195,18 +194,31 @@ export class FlowReportStore {
       .all(id) as any[]
     // Ordered by the canonical category list rather than by insert order, so a
     // report reads the same however the analysers happened to finish.
-    // Decisions made by hand, laid over the analysis as it was stored. Applied
-    // on the way out rather than written into the findings blob: the blob is
-    // what the run measured, and re-reading it must not be able to lose a
-    // decision or to disguise one as something an analyser found.
-    const decided = this.findingStatuses(id)
+    // Resolutions made by hand, laid over the analysis as it was stored.
+    // Applied on the way out rather than written into the findings blob: the
+    // blob is what the run measured, and re-reading it must not be able to lose
+    // a decision or to disguise one as something an analyser found.
+    //
+    // Read against the project, so a rescan inherits what was decided about the
+    // last one. A record whose reason is empty is attached but does not close
+    // the finding — `isClosedBy` decides that, in one place, so the score, the
+    // counts and the page cannot disagree about it.
+    const decided = this.resolutions(row.project_id)
     const sections = sectionRows
       .map((s) => this.toSection(s))
       .map((s) => (decided.size === 0 ? s : {
         ...s,
         findings: s.findings.map((f) => {
-          const status = decided.get(`${s.category}::${findingKey(f)}`)
-          return status ? { ...f, status } : f
+          const r = decided.get(`${s.category}::${f.id}`)
+          if (!r) return f
+          return {
+            ...f,
+            // Marked when the finding now reads differently from when the
+            // reason was written. The evidence moving under a resolution is
+            // exactly when somebody should reread it.
+            resolution: { ...r, titleChanged: r.titleWhenResolved !== f.title },
+            status: isClosedBy(r) ? r.status : ('open' as const),
+          }
         }),
       }))
       .sort((a, b) =>
@@ -246,42 +258,80 @@ export class FlowReportStore {
     }
   }
 
-  // ── Decisions about a finding ─────────────────────────────────────────────
+  // ── Resolutions ───────────────────────────────────────────────────────────
   //
-  // Scoped to one run by the primary key, which is the contract this feature
-  // makes: marking something resolved says work was done, and only a fresh scan
-  // can confirm that. So it changes this report and reaches neither the scans
-  // before it nor the ones after.
+  // Held against the project, so a rescan of the same repository finds them.
+  // Matched on the analyser's finding id within its section, which survives the
+  // wording of a finding changing — a count going from 58 files to 61 is the
+  // same finding with a new number, and being asked to re-justify it every scan
+  // would make the feature useless.
 
-  /** Every decision on this run, keyed `category::findingKey`. */
-  findingStatuses(runId: string): Map<string, FindingStatus> {
-    const rows = this.db
-      .prepare('SELECT category, finding_key, status FROM flow_report_finding_status WHERE run_id = ?')
-      .all(runId) as Array<{ category: string; finding_key: string; status: string }>
-    return new Map(rows.map((r) => [`${r.category}::${r.finding_key}`, r.status as FindingStatus]))
+  /** Every resolution for a project, keyed `category::findingId`. */
+  resolutions(projectId: string): Map<string, FindingResolution> {
+    const rows = this.db.prepare(`SELECT category, finding_id, status, reason,
+        title_when_resolved, resolved_at, resolved_by, last_edited_at, last_edited_by
+      FROM flow_report_resolutions WHERE project_id = ?`).all(projectId) as Array<{
+      category: string; finding_id: string; status: string; reason: string
+      title_when_resolved: string; resolved_at: number; resolved_by: string | null
+      last_edited_at: number | null; last_edited_by: string | null
+    }>
+    return new Map(rows.map((r) => [`${r.category}::${r.finding_id}`, {
+      status: r.status as Exclude<FindingStatus, 'open'>,
+      reason: r.reason,
+      titleWhenResolved: r.title_when_resolved,
+      resolvedAt: new Date(Number(r.resolved_at)).toISOString(),
+      resolvedBy: r.resolved_by,
+      lastEditedAt: r.last_edited_at === null ? null : new Date(Number(r.last_edited_at)).toISOString(),
+      lastEditedBy: r.last_edited_by,
+    }]))
   }
 
   /**
-   * Record a decision, or withdraw one.
+   * Record a resolution, or edit the reason on one that exists.
    *
-   * `open` deletes the row rather than storing it. Absence already means open,
-   * and two ways to spell the same state is how a filter starts disagreeing
-   * with a count.
+   * One row per finding per project, so editing updates rather than
+   * accumulating — `resolved_at` and who made it survive the edit, and only the
+   * reason and the "last edited" pair move. A reader needs both dates: when the
+   * call was made, and when the account of it was last revised.
    */
-  setFindingStatus(
-    runId: string, category: string, key: string, status: FindingStatus,
-  ): void {
-    if (status === 'open') {
-      this.db.prepare(`DELETE FROM flow_report_finding_status
-        WHERE run_id = ? AND category = ? AND finding_key = ?`).run(runId, category, key)
+  saveResolution(input: {
+    projectId: string
+    category: string
+    findingId: string
+    status: Exclude<FindingStatus, 'open'>
+    reason: string
+    title: string
+    by?: string | null
+  }): void {
+    const now = Date.now()
+    const existing = this.db.prepare(
+      'SELECT 1 FROM flow_report_resolutions WHERE project_id = ? AND category = ? AND finding_id = ?',
+    ).get(input.projectId, input.category, input.findingId)
+
+    if (existing) {
+      this.db.prepare(`UPDATE flow_report_resolutions
+        SET status = ?, reason = ?, title_when_resolved = ?, last_edited_at = ?, last_edited_by = ?
+        WHERE project_id = ? AND category = ? AND finding_id = ?`)
+        .run(input.status, input.reason, input.title, now, input.by ?? null,
+          input.projectId, input.category, input.findingId)
       return
     }
+
     this.db.prepare(`
-      INSERT INTO flow_report_finding_status (run_id, category, finding_key, status, updated_at)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT (run_id, category, finding_key)
-      DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at
-    `).run(runId, category, key, status, Date.now())
+      INSERT INTO flow_report_resolutions
+        (project_id, category, finding_id, status, reason, title_when_resolved,
+         resolved_at, resolved_by, last_edited_at, last_edited_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)
+    `).run(input.projectId, input.category, input.findingId, input.status, input.reason,
+      input.title, now, input.by ?? null)
+  }
+
+  /** Reopen a finding: the record goes, because a withdrawn resolution is not
+   *  a resolution with a different status — it is the absence of one. */
+  reopenFinding(projectId: string, category: string, findingId: string): void {
+    this.db.prepare(`DELETE FROM flow_report_resolutions
+      WHERE project_id = ? AND category = ? AND finding_id = ?`)
+      .run(projectId, category, findingId)
   }
 
   listRuns(projectId: string, limit = 20): FlowReportRun[] {

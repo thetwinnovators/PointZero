@@ -63,6 +63,21 @@ export interface Finding {
   // second implementation of "what does this mean", and the screen and the PDF
   // would eventually disagree with nothing to flag it. Optional because an
   // older daemon will not send them.
+  /** The decision recorded against this finding, if there is one. Carried
+   *  across scans of the same repository. A record whose `reason` is blank does
+   *  not close the finding — it is an unfinished resolution, and the page asks
+   *  for the reason that was never given. */
+  resolution?: {
+    status: string
+    reason: string
+    titleWhenResolved: string
+    resolvedAt: string
+    resolvedBy: string | null
+    lastEditedAt: string | null
+    lastEditedBy: string | null
+    /** True when the finding's wording has moved since the reason was written. */
+    titleChanged?: boolean
+  }
   plain?: PlainLanguage
   /** The same finding written for this product by the local model. Prose
    *  only — it cannot change the severity, the evidence or the claim, and
@@ -331,15 +346,12 @@ export const cancelRun = (runId: string) =>
  * a later scan can confirm that.
  */
 export const setFindingStatus = (
-  runId: string, category: string, key: string, status: FindingStatus,
+  runId: string, category: string, findingId: string, status: FindingStatus, reason?: string,
 ) =>
   json<{ run: FlowReportRun; running: boolean }>(
     `/flow-reports/runs/${runId}/findings/status`,
-    { method: 'POST', body: JSON.stringify({ category, key, status }) },
+    { method: 'POST', body: JSON.stringify({ category, findingId, status, reason }) },
   )
-
-/** The identity a decision is hung on. Mirrors `findingKey` in the daemon. */
-export const findingKey = (f: { title: string }): string => f.title.trim().toLowerCase()
 
 export const runLog = async (runId: string): Promise<RunLogEvent[]> =>
   (await json<{ events: RunLogEvent[] }>(`/flow-reports/runs/${runId}/log`)).events

@@ -23,7 +23,7 @@
 // withheld entirely rather than computed from two of ten.
 
 import {
-  CATEGORY_LABEL, CLOSED_STATUSES,
+  CATEGORY_LABEL, isClosedBy,
   type Finding, type ReportSectionResult, type ReportSummary, type Severity,
 } from '../types.js'
 import type { SkippedEntry } from '../scanner/scan.js'
@@ -78,15 +78,16 @@ export function sectionScore(findings: Finding[]): number | null {
   const scorable = findings.filter((f) => f.severity !== 'info')
   if (scorable.length === 0) return null
 
-  // A finding marked resolved or not applicable stops counting as damage.
-  // `accepted_risk` deliberately still counts: accepting a risk is a decision
-  // to live with it, not a claim that it is gone, and a score that improved
-  // because somebody acknowledged a problem would be worth nothing.
+  // A finding closed by a resolution stops counting as damage. `isClosedBy`
+  // decides, so the rule that a blank reason closes nothing is applied here as
+  // well as on the page — a record with no reason must not be able to move a
+  // score quietly. `accepted_risk` deliberately still counts: accepting a risk
+  // is a decision to live with it, not a claim that it is gone.
   //
   // With everything closed the damage is zero and the curve returns 100 on its
   // own — no special case, and a section that was assessed and then cleared
   // reads as clean rather than reverting to "insufficient evidence".
-  const live = scorable.filter((f) => !CLOSED_STATUSES.includes(f.status))
+  const live = scorable.filter((f) => !isClosedBy(f.resolution))
   const damage = live.reduce((n, f) => n + WEIGHT[f.severity], 0)
   return Math.max(0, Math.min(100, Math.round((100 * DECAY) / (DECAY + damage))))
 }
@@ -324,7 +325,7 @@ export function summarizeRun(
  */
 export function rescoreSections(sections: ReportSectionResult[]): ReportSectionResult[] {
   return sections.map((s) => {
-    const touched = s.findings.some((f) => CLOSED_STATUSES.includes(f.status))
+    const touched = s.findings.some((f) => isClosedBy(f.resolution))
     if (!touched || s.score === null) return s
     return { ...s, score: sectionScore(s.findings) }
   })
@@ -370,11 +371,11 @@ export function rescoreAfterDecisions(
   const rescored = rescoreSections(sections)
   if (!previous) return { sections: rescored, summary: null }
   const all = rescored.flatMap((s) => s.findings)
-  const closed = all.filter((f) => CLOSED_STATUSES.includes(f.status))
+  const closed = all.filter((f) => isClosedBy(f.resolution))
 
   // Counted over what is still open, so the row of numbers at the top agrees
   // with the score beside it.
-  const live = all.filter((f) => !CLOSED_STATUSES.includes(f.status))
+  const live = all.filter((f) => !isClosedBy(f.resolution))
   const severityCounts = SEVERITY_ORDER.reduce((acc, s) => {
     acc[s] = live.filter((f) => f.severity === s).length
     return acc

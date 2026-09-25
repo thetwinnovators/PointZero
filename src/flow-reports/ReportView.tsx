@@ -27,7 +27,7 @@ import {
 } from 'lucide-react'
 import {
   CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
-  STATUS_LABEL, findingKey, scoreBand, setFindingStatus,
+  STATUS_LABEL, scoreBand, setFindingStatus,
   type Finding, type FindingStatus, type FlowReportRun, type ReportSection, type Severity,
 } from './api.js'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
@@ -47,8 +47,8 @@ export default function ReportView({ run, onRunChange }: {
       .sort((a, b) => (a.score ?? 101) - (b.score ?? 101))[0]?.category ?? null)
 
   const resolve = onRunChange
-    ? async (f: Finding, next: FindingStatus) => {
-      const res = await setFindingStatus(run.id, f.category, findingKey(f), next)
+    ? async (f: Finding, next: FindingStatus, reason?: string) => {
+      const res = await setFindingStatus(run.id, f.category, f.id, next, reason)
       onRunChange(res.run)
     }
     : undefined
@@ -84,6 +84,11 @@ function Summary({ run }: { run: FlowReportRun }) {
   return (
     <div className="rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)] p-5">
       <div className="flex flex-wrap items-start gap-6">
+        {/* The score and what it is made of, in one column. They are the same
+            reading twice — the number, and the findings it was computed from —
+            and set apart they read as two unrelated figures with a paragraph
+            wedged between them. */}
+        <div className="flex shrink-0 flex-col items-center gap-4">
         {/* The app's own ring, not a second one drawn here. Money Flow and
             Venture Flow both show a score this way, and a third dial that did
             the same job differently would be the odd one out rather than a
@@ -109,6 +114,24 @@ function Summary({ run }: { run: FlowReportRun }) {
             <span className="mt-1.5 text-[12px] font-medium" style={{ color: band.colour }}>
               {band.word}
             </span>
+          </div>
+        </div>
+
+          <div className="flex gap-4">
+            {SEVERITY_ORDER.map((sev) => {
+              const n = s.severityCounts?.[sev] ?? 0
+              return (
+                <div key={sev} className="text-center">
+                  <div className="text-[20px] font-semibold leading-none"
+                    style={{ color: n > 0 ? SEVERITY_COLOUR[sev] : 'rgba(255,255,255,.2)' }}>
+                    {n}
+                  </div>
+                  <div className="mt-1.5 text-[9.5px] uppercase tracking-wider text-white/30">
+                    {SEVERITY_LABEL[sev]}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </div>
 
@@ -140,22 +163,6 @@ function Summary({ run }: { run: FlowReportRun }) {
           )}
         </div>
 
-        <div className="flex shrink-0 gap-4">
-          {SEVERITY_ORDER.map((sev) => {
-            const n = s.severityCounts?.[sev] ?? 0
-            return (
-              <div key={sev} className="text-center">
-                <div className="text-[20px] font-semibold leading-none"
-                  style={{ color: n > 0 ? SEVERITY_COLOUR[sev] : 'rgba(255,255,255,.2)' }}>
-                  {n}
-                </div>
-                <div className="mt-1.5 text-[9.5px] uppercase tracking-wider text-white/30">
-                  {SEVERITY_LABEL[sev]}
-                </div>
-              </div>
-            )
-          })}
-        </div>
       </div>
 
       <div className="mt-5 grid gap-4 border-t border-white/8 pt-4 md:grid-cols-3">
@@ -195,7 +202,7 @@ function SectionBlock({ section, expanded, onToggle, onResolve }: {
   section: ReportSection
   expanded: boolean
   onToggle: () => void
-  onResolve?: (f: Finding, next: FindingStatus) => Promise<void>
+  onResolve?: (f: Finding, next: FindingStatus, reason?: string) => Promise<void>
 }) {
   const accent = SECTION_ACCENT
   const band = scoreBand(section.score)
@@ -290,7 +297,7 @@ function SectionBlock({ section, expanded, onToggle, onResolve }: {
             <div className="mt-4 space-y-3">
               {section.findings.map((f, i) => (
                 <FindingBlock
-                  key={findingKey(f)}
+                  key={f.id}
                   finding={f}
                   index={i + 1}
                   accent={accent}
@@ -367,11 +374,22 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
   index: number
   accent: string
   /** Absent while a run is still going: there is nothing settled to resolve. */
-  onResolve?: (f: Finding, next: FindingStatus) => Promise<void>
+  onResolve?: (f: Finding, next: FindingStatus, reason?: string) => Promise<void>
 }) {
   const [copied, setCopied] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
-  const done = f.status === 'resolved'
+  // The box is open while a reason is being written or revised. `reason` holds
+  // the draft; `touched` is what turns the requirement into a visible error,
+  // so an untouched empty box is not shouted at before anybody has typed.
+  const [editing, setEditing] = useState(false)
+  const [reason, setReason] = useState('')
+  const [touched, setTouched] = useState(false)
+
+  const r = f.resolution
+  const done = f.status === 'resolved' || f.status === 'not_applicable'
+  // A record with no reason is an unfinished resolution, not a resolved
+  // finding. It keeps its place and asks for the reason that was never given.
+  const needsReason = Boolean(r) && !r!.reason.trim()
   const located = f.evidence.filter((e) => e.path)
   const unlocated = f.evidence.filter((e) => !e.path)
   const shared = new Set(located.map((e) => e.description.trim()))
@@ -385,10 +403,28 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
     } catch { /* clipboard denied; the text is selectable either way */ }
   }
 
-  const toggle = async () => {
+  const openBox = () => {
+    setReason(r?.reason ?? '')
+    setTouched(false)
+    setEditing(true)
+  }
+
+  const save = async () => {
+    setTouched(true)
+    // Guarded here as well as by the disabled button, because a form that only
+    // validates on the control can be submitted by keyboard.
+    if (!onResolve || saving || !reason.trim()) return
+    setSaving(true)
+    try {
+      await onResolve(f, 'resolved', reason.trim())
+      setEditing(false)
+    } finally { setSaving(false) }
+  }
+
+  const reopen = async () => {
     if (!onResolve || saving) return
     setSaving(true)
-    try { await onResolve(f, done ? 'open' : 'resolved') } finally { setSaving(false) }
+    try { await onResolve(f, 'open') } finally { setSaving(false) }
   }
 
   return (
@@ -426,38 +462,156 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
           <p className="mt-0.5 text-[11.5px] text-white/40">
             {SEVERITY_LABEL[f.severity]} · Confidence: {f.confidence}
             {f.requiresManualValidation && ' · Requires manual validation'}
-            {done && ' · Marked resolved — not counted in the score'}
+            {done && ' · Resolved — not counted in the score'}
+            {needsReason && ' · Resolved before a reason was required'}
           </p>
         </div>
 
-        {/* ── Resolved ──
-            It records that a person says the work was done. It is not a
-            measurement and nothing here pretends otherwise: the score moves,
+        {/* ── Resolve ──
+            It records that a person says the work was done, and why. It is not
+            a measurement and nothing here pretends otherwise: the score moves,
             the figure the scan produced stays beside it at the top, and only a
             fresh scan can confirm any of it. Reversible, because the most
-            likely mistake is ticking the wrong one. */}
-        {onResolve && (
-          <button
-            onClick={toggle}
-            disabled={saving}
-            title={done
-              ? 'Put this back. It counts towards the score again.'
-              : 'Record that this is dealt with. It stops counting towards the score '
-                + 'for this report only — a later scan measures the code again.'}
-            className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px]
-              font-medium transition-colors disabled:opacity-40"
-            style={{
-              border: `1px solid ${done
-                ? 'var(--color-success-border)' : 'rgba(255,255,255,0.14)'}`,
-              background: done ? 'var(--color-success-bg)' : 'transparent',
-              color: done ? 'var(--color-success)' : 'rgba(255,255,255,0.55)',
-            }}
-          >
-            <Check size={12} />
-            {saving ? 'Saving…' : done ? 'Resolved' : 'Resolve'}
-          </button>
+            likely mistake is resolving the wrong one. */}
+        {onResolve && !editing && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              onClick={openBox}
+              disabled={saving}
+              title={done
+                ? 'Read or revise the reason this was resolved.'
+                : 'Record that this is dealt with, and why. A reason is required.'}
+              className="flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px]
+                font-medium transition-colors disabled:opacity-40"
+              style={{
+                border: `1px solid ${done
+                  ? 'var(--color-success-border)' : 'rgba(255,255,255,0.14)'}`,
+                background: done ? 'var(--color-success-bg)' : 'transparent',
+                color: done ? 'var(--color-success)' : 'rgba(255,255,255,0.55)',
+              }}
+            >
+              <Check size={12} />
+              {done ? 'Resolved' : needsReason ? 'Add a reason' : 'Resolve'}
+            </button>
+            {(done || needsReason) && (
+              <button
+                onClick={reopen}
+                disabled={saving}
+                title="Reopen this finding. The reason is discarded and it counts again."
+                className="rounded-md border border-white/14 px-2.5 py-1 text-[11px] font-medium
+                  text-white/45 transition-colors hover:text-white/80 disabled:opacity-40"
+              >
+                {saving ? 'Saving…' : 'Reopen'}
+              </button>
+            )}
+          </div>
         )}
       </div>
+
+      {/* ── The reason ──
+          Required, and required by more than a disabled button: the daemon
+          refuses a blank one too, so the rule holds for anything that reaches
+          it. What the box is for is a sentence somebody reading this in six
+          months can act on, which is why the placeholder asks for evidence
+          rather than for a word. */}
+      {editing && (
+        <div className="mt-3 rounded-lg border border-white/10 bg-black/25 p-3">
+          <label className="block text-[11px] font-medium text-white/60" htmlFor={`r-${f.id}`}>
+            Why is this resolved?
+          </label>
+          <textarea
+            id={`r-${f.id}`}
+            value={reason}
+            autoFocus
+            // Touched on the first keystroke as well as on blur: somebody who
+            // types a reason and then clears it has been in the field, and the
+            // requirement should go red rather than back to grey.
+            onChange={(e) => { setReason(e.target.value); setTouched(true) }}
+            onBlur={() => setTouched(true)}
+            rows={3}
+            placeholder="What was changed, where, and how it was checked — enough for somebody
+              rereading this in six months."
+            className="mt-1.5 w-full resize-y rounded-md border bg-black/40 px-2.5 py-2
+              text-[12px] leading-relaxed text-white/85 outline-none placeholder:text-white/25"
+            style={{
+              borderColor: touched && !reason.trim()
+                ? 'var(--color-danger-border)' : 'rgba(255,255,255,0.12)',
+            }}
+          />
+          {/* Always shown while the box is empty, not only once something has
+              been tried. The save button is disabled until a reason is typed,
+              and a disabled button with no explanation beside it is a dead end
+              — the reader is left guessing what the control wants. It turns red
+              once they have been in the field and left it empty, so it reads as
+              a requirement first and a complaint second. */}
+          {!reason.trim() && (
+            <p
+              className="mt-1.5 text-[11.5px]"
+              style={{ color: touched ? 'var(--color-danger)' : 'rgba(255,255,255,0.35)' }}
+            >
+              A resolution reason is required.
+            </p>
+          )}
+          <div className="mt-2.5 flex items-center gap-2">
+            <button
+              onClick={save}
+              disabled={saving || !reason.trim()}
+              className="rounded-md px-3 py-1 text-[11.5px] font-medium transition-colors
+                disabled:cursor-not-allowed disabled:opacity-40"
+              style={{
+                border: '1px solid var(--color-success-border)',
+                background: 'var(--color-success-bg)',
+                color: 'var(--color-success)',
+              }}
+            >
+              {saving ? 'Saving…' : r?.reason.trim() ? 'Save reason' : 'Resolve'}
+            </button>
+            <button
+              onClick={() => setEditing(false)}
+              disabled={saving}
+              className="rounded-md px-3 py-1 text-[11.5px] font-medium text-white/45
+                transition-colors hover:text-white/80 disabled:opacity-40"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* The reason as it stands, with who and when. A resolution nobody can
+          read is the same as one nobody wrote. */}
+      {r && !editing && (
+        <div
+          className="mt-3 rounded-lg border p-3"
+          style={{
+            borderColor: needsReason
+              ? 'var(--color-warning-border)' : 'var(--color-success-border)',
+            background: needsReason ? 'var(--color-warning-bg)' : 'rgba(45,212,191,0.06)',
+          }}
+        >
+          <p className="text-[12px] leading-relaxed text-white/80">
+            {r.reason.trim() || 'No reason was recorded, so this finding still counts. '
+              + 'It was resolved before a reason was required — add one to close it again.'}
+          </p>
+          <p className="mt-1.5 text-[11px] text-white/35">
+            Resolved {new Date(r.resolvedAt).toLocaleString()}
+            {r.resolvedBy ? ` by ${r.resolvedBy}` : ''}
+            {r.lastEditedAt
+              ? ` · reason last edited ${new Date(r.lastEditedAt).toLocaleString()}${
+                r.lastEditedBy ? ` by ${r.lastEditedBy}` : ''}`
+              : ''}
+          </p>
+          {/* Evidence moving under a reason is exactly when somebody should
+              reread it, so the change is said out loud rather than left to be
+              noticed. */}
+          {r.titleChanged && (
+            <p className="mt-1.5 text-[11.5px]" style={{ color: 'var(--color-warning)' }}>
+              This finding has changed since the reason was written — it read
+              “{r.titleWhenResolved}”. Worth checking the reason still holds.
+            </p>
+          )}
+        </div>
+      )}
 
       {/* ── Two columns, for the same reason the PDF has them ──────────────
           A finding runs to six labelled parts, and at full panel width each one

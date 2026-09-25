@@ -88,24 +88,37 @@ const TABLES = [
     created_at INTEGER NOT NULL
   )`,
 
-  // What a person decided about a finding, kept apart from the finding itself.
+  // What a person decided about a finding, and why.
   //
   // An overlay rather than a column on the analysis: the findings blob is what
   // the run measured, and a decision made afterwards is a different kind of
   // fact. Keeping them separate means re-reading a run cannot lose a decision,
   // and a decision cannot be mistaken for something an analyser found.
   //
-  // Keyed by run, so it applies to this report and to no other. That is the
-  // whole contract: a later scan measures the repository again and knows
-  // nothing about what was ticked here, which is correct — resolving a finding
-  // is a claim about work done, and only a fresh scan can confirm it.
-  `CREATE TABLE IF NOT EXISTS flow_report_finding_status (
-    run_id      TEXT NOT NULL,
-    category    TEXT NOT NULL,
-    finding_key TEXT NOT NULL,
-    status      TEXT NOT NULL,
-    updated_at  INTEGER NOT NULL,
-    PRIMARY KEY (run_id, category, finding_key)
+  // Keyed by PROJECT, not by run. A resolution is a claim about work done on a
+  // repository, and it has to be there the next time that repository is read —
+  // otherwise every rescan asks the same twenty questions again. Matched on the
+  // analyser's own finding id within its section, which survives the finding's
+  // wording changing; `title_when_resolved` keeps the old wording so a reader
+  // can be told when it has moved.
+  //
+  // `reason` is NOT NULL because a resolution without one is a mis-click that
+  // outlives everyone's memory of it. The rows carried over from the run-scoped
+  // table that came before this are the one exception, and they are stored with
+  // an empty reason on purpose: an empty reason closes nothing, so those
+  // findings come back for review rather than staying silently suppressed.
+  `CREATE TABLE IF NOT EXISTS flow_report_resolutions (
+    project_id            TEXT NOT NULL,
+    category              TEXT NOT NULL,
+    finding_id            TEXT NOT NULL,
+    status                TEXT NOT NULL,
+    reason                TEXT NOT NULL,
+    title_when_resolved   TEXT NOT NULL,
+    resolved_at           INTEGER NOT NULL,
+    resolved_by           TEXT,
+    last_edited_at        INTEGER,
+    last_edited_by        TEXT,
+    PRIMARY KEY (project_id, category, finding_id)
   )`,
 ]
 
@@ -171,6 +184,62 @@ const DATA_MIGRATIONS: Array<(db: Database.Database) => void> = [
              updated_at = ?
        WHERE json_extract(settings_json, '$.includeDocs') = 1
     `).run(Date.now())
+  },
+
+  // 1. Resolutions moved from the run to the project, and grew a reason.
+  //
+  // The table before this one was keyed by run and held a status and nothing
+  // else. Those decisions are carried across rather than dropped — somebody
+  // sat and made them — but they arrive with an empty reason, because there
+  // was never a reason to carry and inventing one would be the worst thing
+  // this code could do.
+  //
+  // An empty reason closes nothing. So those findings come back as active, with
+  // the record still attached, and the page asks for the reason that was never
+  // given. That is the honest outcome: the alternative is a finding suppressed
+  // for a purpose nobody can now state.
+  //
+  // The finding id is looked up from the run the decision was made in, by
+  // matching the title it was keyed on. A decision whose finding can no longer
+  // be found is dropped: there is nothing left for it to describe.
+  (db) => {
+    const exists = db.prepare(
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'flow_report_finding_status'`,
+    ).get()
+    if (!exists) return
+
+    const old = db.prepare(`SELECT run_id, category, finding_key, status, updated_at
+      FROM flow_report_finding_status`).all() as Array<{
+      run_id: string; category: string; finding_key: string; status: string; updated_at: number
+    }>
+
+    const runProject = db.prepare('SELECT project_id FROM flow_report_runs WHERE id = ?')
+    const sectionFindings = db.prepare(
+      'SELECT findings_json FROM flow_report_sections WHERE run_id = ? AND category = ?')
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO flow_report_resolutions
+        (project_id, category, finding_id, status, reason, title_when_resolved,
+         resolved_at, resolved_by, last_edited_at, last_edited_by)
+      VALUES (?, ?, ?, ?, '', ?, ?, NULL, NULL, NULL)
+    `)
+
+    for (const row of old) {
+      const project = runProject.get(row.run_id) as { project_id: string } | undefined
+      if (!project) continue
+      const section = sectionFindings.get(row.run_id, row.category) as
+        { findings_json: string } | undefined
+      if (!section) continue
+      let found: { id?: string; title?: string } | undefined
+      try {
+        found = (JSON.parse(section.findings_json) as Array<{ id?: string; title?: string }>)
+          .find((f) => String(f.title ?? '').trim().toLowerCase() === row.finding_key)
+      } catch { continue }
+      if (!found?.id || !found.title) continue
+      insert.run(project.project_id, row.category, found.id, row.status, found.title,
+        row.updated_at)
+    }
+
+    db.prepare('DROP TABLE flow_report_finding_status').run()
   },
 ]
 

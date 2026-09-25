@@ -412,132 +412,247 @@ describe('reopening the database', () => {
   })
 })
 
-// ── A decision about a finding ───────────────────────────────────────────────
+// ── Resolutions ──────────────────────────────────────────────────────────────
 //
-// Marking something resolved says work was done. It is a different kind of fact
-// from anything an analyser produced, so it is stored apart from the analysis
-// and laid over it on the way out. Two properties carry the feature:
+// Marking a finding resolved says work was done, and says why. It is a
+// different kind of fact from anything an analyser produced, so it lives apart
+// from the analysis and is laid over it on the way out.
 //
-//   1. It reaches this run and no other. A later scan measures the repository
-//      again and knows nothing about what was ticked here — which is right,
-//      because only a scan can confirm the work.
-//   2. It never edits the stored findings. The blob has to keep saying what the
+// Four properties carry the feature, and each is here because getting it wrong
+// is silent:
+//
+//   1. A reason is required. A resolution without one is a mis-click that
+//      outlives everyone's memory of it, so an empty reason closes nothing and
+//      the finding comes back for review.
+//   2. It survives a rescan. It is held against the project and matched on the
+//      analyser's finding id, so a new run of the same repository inherits it
+//      instead of asking the same twenty questions again.
+//   3. Editing revises the record. One row per finding, so a reason can be
+//      corrected without the history splitting into two accounts of it.
+//   4. It never edits the stored findings. The blob has to keep saying what the
 //      run measured, or the report stops being a record of the scan.
 
 describe('resolving a finding', () => {
-  const f = (title: string): Finding => ({
-    id: 'x', category: 'security_qa', title,
+  const f = (id: string, title: string): Finding => ({
+    id, category: 'security_qa', title,
     summary: 's', severity: 'high', confidence: 'high', status: 'open',
     impact: 'i', recommendation: 'r', rationale: 'ra',
     evidence: [], claudeCodePrompts: [],
   })
 
-  const withFinding = (title = 'A service key is compared with string equality') => {
+  /** A project with one run holding one high finding. */
+  const setup = (title = 'A service key is compared with string equality') => {
     const p = project()
     const run = store.createRun(p.id)
     store.saveSection(run.id, {
       category: 'security_qa', status: 'completed', score: 40,
-      summary: '', findings: [f(title)], limitations: [],
+      summary: '', findings: [f('weak-compare', title)], limitations: [],
     })
-    return { runId: run.id, projectId: p.id, key: title.toLowerCase() }
+    return { projectId: p.id, runId: run.id, title }
   }
 
-  it('comes back on the finding it was made against', () => {
-    const { runId, key } = withFinding()
-    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
-    expect(store.getRun(runId)!.sections[0]!.findings[0]!.status).toBe('resolved')
-  })
-
-  it('can be withdrawn, and leaves no row behind when it is', () => {
-    const { runId, key } = withFinding()
-    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
-    store.setFindingStatus(runId, 'security_qa', key, 'open')
-    expect(store.getRun(runId)!.sections[0]!.findings[0]!.status).toBe('open')
-    // Absence already means open. Storing it as well is how a filter starts
-    // disagreeing with a count.
-    expect(store.findingStatuses(runId).size).toBe(0)
-  })
-
-  // The contract, stated in the user's words: this report only.
-  it('does not reach another run of the same project', () => {
-    const { runId, projectId, key } = withFinding()
-    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
-
-    const later = store.createRun(projectId)
-    store.saveSection(later.id, {
-      category: 'security_qa', status: 'completed', score: 40,
-      summary: '', findings: [f('A service key is compared with string equality')],
-      limitations: [],
+  const resolve = (projectId: string, reason: string, title: string) =>
+    store.saveResolution({
+      projectId, category: 'security_qa', findingId: 'weak-compare',
+      status: 'resolved', reason, title,
     })
-    expect(store.getRun(later.id)!.sections[0]!.findings[0]!.status).toBe('open')
+
+  const findingIn = (runId: string) => store.getRun(runId)!.sections[0]!.findings[0]!
+
+  it('comes back on the finding it was made against, with its reason', () => {
+    const { projectId, runId, title } = setup()
+    resolve(projectId, 'Swapped for timingSafeEqual in #412.', title)
+    const got = findingIn(runId)
+    expect(got.status).toBe('resolved')
+    expect(got.resolution?.reason).toBe('Swapped for timingSafeEqual in #412.')
+    expect(got.resolution?.resolvedAt).toBeTruthy()
   })
 
-  // The stored analysis is what the run measured and must not acquire a
-  // decision made afterwards.
+  // Property 1. The rule lives in `isClosedBy`, so it holds for the score and
+  // the counts too, not only for what the page draws.
+  it('does not close a finding when the reason is empty', () => {
+    const { projectId, runId, title } = setup()
+    resolve(projectId, '   ', title)
+    const got = findingIn(runId)
+    expect(got.status, 'a blank reason must leave the finding active').toBe('open')
+    // The record is still attached, so the page can say one was started.
+    expect(got.resolution).toBeTruthy()
+  })
+
+  // Property 2, and the reason the key is the finding id rather than its title.
+  describe('a later scan of the same repository', () => {
+    const rescan = (projectId: string, title: string) => {
+      const run = store.createRun(projectId)
+      store.saveSection(run.id, {
+        category: 'security_qa', status: 'completed', score: 40,
+        summary: '', findings: [f('weak-compare', title)], limitations: [],
+      })
+      return run.id
+    }
+
+    it('inherits the resolution', () => {
+      const { projectId, title } = setup()
+      resolve(projectId, 'Fixed in #412.', title)
+      const later = rescan(projectId, title)
+      expect(findingIn(later).status).toBe('resolved')
+      expect(findingIn(later).resolution?.reason).toBe('Fixed in #412.')
+    })
+
+    // A count moving is the same finding with a new number. Being asked to
+    // re-justify it every scan would make the feature useless.
+    it('still matches when the finding\'s wording has changed', () => {
+      const { projectId, title } = setup('58 file(s) over 800 lines')
+      resolve(projectId, 'Agreed as acceptable for generated screens.', title)
+      const later = rescan(projectId, '61 file(s) over 800 lines')
+      expect(findingIn(later).status).toBe('resolved')
+    })
+
+    // But the change is visible, because evidence moving under a reason is
+    // exactly when somebody should reread it.
+    it('says so when the wording has changed since the reason was written', () => {
+      const { projectId, title } = setup('58 file(s) over 800 lines')
+      resolve(projectId, 'Acceptable.', title)
+      const later = rescan(projectId, '61 file(s) over 800 lines')
+      expect(findingIn(later).resolution?.titleChanged).toBe(true)
+      expect(findingIn(later).resolution?.titleWhenResolved).toBe('58 file(s) over 800 lines')
+    })
+
+    it('leaves it alone when the wording is the same', () => {
+      const { projectId, title } = setup()
+      resolve(projectId, 'Fixed.', title)
+      expect(findingIn(rescan(projectId, title)).resolution?.titleChanged).toBe(false)
+    })
+
+    // Another repository's decisions are not this one's.
+    it('does not reach a different project', () => {
+      const { projectId, title } = setup()
+      resolve(projectId, 'Fixed.', title)
+      const other = store.createProject({
+        name: 'Another', repositoryDisplayName: 'other',
+        repositoryPath: 'C:/Users/someone/code/other', settings: DEFAULT_SETTINGS,
+      })
+      const run = store.createRun(other.id)
+      store.saveSection(run.id, {
+        category: 'security_qa', status: 'completed', score: 40,
+        summary: '', findings: [f('weak-compare', title)], limitations: [],
+      })
+      expect(findingIn(run.id).status).toBe('open')
+    })
+  })
+
+  // Property 3.
+  describe('editing the reason', () => {
+    it('revises the record rather than adding a second one', () => {
+      const { projectId, runId, title } = setup()
+      resolve(projectId, 'First account.', title)
+      resolve(projectId, 'Second, better account.', title)
+      expect(store.resolutions(projectId).size).toBe(1)
+      expect(findingIn(runId).resolution?.reason).toBe('Second, better account.')
+    })
+
+    it('keeps when it was resolved, and records when it was last edited', () => {
+      const { projectId, runId, title } = setup()
+      resolve(projectId, 'First account.', title)
+      const first = findingIn(runId).resolution!
+      expect(first.lastEditedAt).toBeNull()
+
+      resolve(projectId, 'Second account.', title)
+      const second = findingIn(runId).resolution!
+      expect(second.resolvedAt, 'the original decision keeps its date').toBe(first.resolvedAt)
+      expect(second.lastEditedAt).toBeTruthy()
+    })
+  })
+
+  // Property 4, and reopening.
+  it('can be reopened, leaving no record behind', () => {
+    const { projectId, runId, title } = setup()
+    resolve(projectId, 'Fixed.', title)
+    store.reopenFinding(projectId, 'security_qa', 'weak-compare')
+    expect(findingIn(runId).status).toBe('open')
+    expect(findingIn(runId).resolution).toBeUndefined()
+    expect(store.resolutions(projectId).size).toBe(0)
+  })
+
   it('does not write itself into the stored findings', () => {
-    const { runId, key } = withFinding()
-    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    const { projectId, runId, title } = setup()
+    resolve(projectId, 'Fixed.', title)
     // Closed again: an open handle on Windows keeps the temp directory locked
     // and the teardown then fails on a test that actually passed.
     const db = new Database(join(dir, 'flow-reports.db'))
     const raw = db.prepare('SELECT findings_json FROM flow_report_sections WHERE run_id = ?')
       .get(runId) as { findings_json: string }
     db.close()
-    expect(JSON.parse(raw.findings_json)[0].status).toBe('open')
+    const stored = JSON.parse(raw.findings_json)[0]
+    expect(stored.status).toBe('open')
+    expect(stored.resolution).toBeUndefined()
   })
 
   it('survives a restart', () => {
-    const { runId, key } = withFinding()
-    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    const { projectId, runId, title } = setup()
+    resolve(projectId, 'Fixed in #412.', title)
     store.close()
     store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
-    expect(store.getRun(runId)!.sections[0]!.findings[0]!.status).toBe('resolved')
+    expect(findingIn(runId).resolution?.reason).toBe('Fixed in #412.')
   })
 
   it('goes when the project does', () => {
-    const { runId, projectId, key } = withFinding()
-    store.setFindingStatus(runId, 'security_qa', key, 'resolved')
+    const { projectId, title } = setup()
+    resolve(projectId, 'Fixed.', title)
     store.deleteProject(projectId)
-    expect(store.findingStatuses(runId).size).toBe(0)
+    expect(store.resolutions(projectId).size).toBe(0)
   })
 
-  // ── The score is derived on read, not written down ──
+  // ── The score it produces ──
   //
-  // An earlier version wrote the adjusted score back into the section row. Two
-  // things broke, and the second is why this is tested here rather than in the
-  // summariser: withdrawing a decision left the section holding the number the
-  // decision had produced, because there was nothing left to recompute it from.
+  // Derived on read, never written down. An earlier version wrote the adjusted
+  // score back into the section row, and withdrawing a decision then left the
+  // section holding the number the decision had produced.
   describe('the score it produces', () => {
-    const scored = () => {
+    const twoFindings = () => {
       const p = project()
       const run = store.createRun(p.id)
       store.saveSection(run.id, {
         category: 'security_qa', status: 'completed', score: 63,
         summary: '', limitations: [],
-        findings: [f('One'), f('Two')],
+        findings: [f('one', 'One'), f('two', 'Two')],
       })
-      return run.id
+      return { projectId: p.id, runId: run.id }
     }
 
     it('rises when a finding is resolved', () => {
-      const runId = scored()
-      store.setFindingStatus(runId, 'security_qa', 'one', 'resolved')
+      const { projectId, runId } = twoFindings()
+      store.saveResolution({
+        projectId, category: 'security_qa', findingId: 'one',
+        status: 'resolved', reason: 'Done.', title: 'One',
+      })
       expect(store.getRun(runId)!.sections[0]!.score!).toBeGreaterThan(63)
     })
 
-    // The one that was broken.
-    it('goes back to what the run measured when the decision is withdrawn', () => {
-      const runId = scored()
-      store.setFindingStatus(runId, 'security_qa', 'one', 'resolved')
-      store.setFindingStatus(runId, 'security_qa', 'one', 'open')
+    it('does not move for a resolution with no reason', () => {
+      const { projectId, runId } = twoFindings()
+      store.saveResolution({
+        projectId, category: 'security_qa', findingId: 'one',
+        status: 'resolved', reason: '', title: 'One',
+      })
       expect(store.getRun(runId)!.sections[0]!.score).toBe(63)
     })
 
-    // Because the stored number is never overwritten, it is still there to go
-    // back to.
+    it('goes back to what the run measured when the finding is reopened', () => {
+      const { projectId, runId } = twoFindings()
+      store.saveResolution({
+        projectId, category: 'security_qa', findingId: 'one',
+        status: 'resolved', reason: 'Done.', title: 'One',
+      })
+      store.reopenFinding(projectId, 'security_qa', 'one')
+      expect(store.getRun(runId)!.sections[0]!.score).toBe(63)
+    })
+
     it('leaves the measured score in the database untouched', () => {
-      const runId = scored()
-      store.setFindingStatus(runId, 'security_qa', 'one', 'resolved')
+      const { projectId, runId } = twoFindings()
+      store.saveResolution({
+        projectId, category: 'security_qa', findingId: 'one',
+        status: 'resolved', reason: 'Done.', title: 'One',
+      })
       const db = new Database(join(dir, 'flow-reports.db'))
       const row = db.prepare('SELECT score FROM flow_report_sections WHERE run_id = ?')
         .get(runId) as { score: number }

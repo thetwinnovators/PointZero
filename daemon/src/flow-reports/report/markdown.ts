@@ -96,6 +96,33 @@ function findingBlock(f: Finding, index: number): string {
     + (f.requiresManualValidation ? ' · **Requires manual validation**' : ''))
   out.push('')
 
+  // A resolved finding travels with the reason it was resolved for. Exporting
+  // it without one would hand somebody a document in which a finding is closed
+  // and nothing says why — which is the state this whole feature exists to stop
+  // the product being in.
+  if (f.resolution) {
+    const r = f.resolution
+    const when = new Date(r.resolvedAt).toISOString().slice(0, 16).replace('T', ' ')
+    if (r.reason.trim()) {
+      out.push(`> **Resolved** ${when}${r.resolvedBy ? ` by ${r.resolvedBy}` : ''}`
+        + (r.lastEditedAt
+          ? `, reason last edited ${new Date(r.lastEditedAt).toISOString().slice(0, 16).replace('T', ' ')}`
+          : '')
+        + `. Not counted towards the score.`)
+      out.push('>')
+      out.push(`> ${r.reason.trim()}`)
+      if (r.titleChanged) {
+        out.push('>')
+        out.push(`> This finding has changed since that was written — it read `
+          + `"${r.titleWhenResolved}". Worth checking the reason still holds.`)
+      }
+    } else {
+      out.push(`> **Marked resolved ${when}, with no reason recorded.** It still counts `
+        + 'towards the score: a resolution nobody can read is one nobody can check.')
+    }
+    out.push('')
+  }
+
   // Lifted from the sentences below; adds nothing that is not already stated
   // there. The PDF turns this line into a callout strip.
   const figures = metricsFor(f)
