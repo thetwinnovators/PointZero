@@ -100,6 +100,20 @@ const TEXT_FIELD_BG = '#000'
 const READOUT_BG = 'var(--color-bg-rail)'
 
 /**
+ * The two panels, lit from behind.
+ *
+ * `.glass-panel`'s own shadow, plus a wide teal bloom at low alpha. It is set
+ * here rather than on the class because it is this page's idea — Token Flow is
+ * the one screen where teal means something throughout, and putting the glow on
+ * every panel in FlowAgent would make it mean nothing.
+ *
+ * The inset highlight is repeated because an inline `boxShadow` replaces the
+ * rule outright rather than adding to it; dropping it flattened the top edge.
+ */
+const PANEL_GLOW = '0 8px 40px rgba(0,0,0,0.45), 0 0 60px -18px rgba(45,212,191,0.28), '
+  + 'inset 0 1px 0 rgba(255,255,255,0.06)'
+
+/**
  * The small actions in a panel header.
  *
  * They were bare text with a hover colour — indistinguishable from a label
@@ -528,7 +542,7 @@ export default function TokenFlow() {
         <div className="grid gap-4 grid-cols-1 @[900px]:[grid-template-columns:minmax(420px,1fr)_auto_minmax(420px,1fr)]">
 
           {/* ── Input ── */}
-          <div className="glass-panel p-5 flex flex-col gap-4">
+          <div className="glass-panel p-5 flex flex-col gap-4" style={{ boxShadow: PANEL_GLOW }}>
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] font-semibold">What you were going to send</div>
               <div className="flex items-center gap-3">
@@ -735,8 +749,21 @@ export default function TokenFlow() {
             </span>
           </div>
 
-          {/* ── Output ── */}
-          <div className="glass-panel p-5 flex flex-col gap-4">
+          {/* ── Output ──
+              Dimmed until there is something in it. Everything here — the
+              counts, the saving, the two buttons — is about a conversion that
+              has not happened yet, and at full strength a panel of zeroes reads
+              as a result rather than as a waiting room. */}
+          <div
+            className="glass-panel p-5 flex flex-col gap-4 transition-opacity duration-200"
+            style={{
+              opacity: out ? 1 : 0.5,
+              // Unlit while it waits. A panel with nothing in it should not be
+              // glowing off the page — dimmed but still lit reads as broken
+              // rather than as not started.
+              boxShadow: out ? PANEL_GLOW : 'none',
+            }}
+          >
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] font-semibold flex items-center gap-2">
                 What you could send instead
@@ -873,7 +900,9 @@ export default function TokenFlow() {
                   className="px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors"
                   style={{
                     background: modelId === m.id ? 'var(--color-bg-glass-strong)' : 'transparent',
-                    border: `1px solid ${modelId === m.id ? 'var(--color-accent)' : 'var(--color-border-subtle)'}`,
+                    // Teal, which is now the one accent on this page. Magenta
+                    // here was the last thing pulling in a second direction.
+                    border: `1px solid ${modelId === m.id ? 'var(--color-success)' : 'var(--color-border-subtle)'}`,
                     color: modelId === m.id ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                   }}
                 >

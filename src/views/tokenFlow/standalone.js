@@ -10,10 +10,15 @@
 //
 // ── The three rules this file follows ────────────────────────────────────────
 //
-// No network. Not a font, not a stylesheet, not a script. A tool whose point is
-// "nothing leaves this machine" cannot open a connection to prove it, and one
-// that needs a CDN is one that stops working on a plane. Everything is inline
-// and it runs from a `file://` URL.
+// Nothing leaves this machine. Not a font, not a stylesheet, not a script: one
+// that needs a CDN is one that stops working on a plane, so everything is
+// inline and it runs from a `file://` URL.
+//
+// The promise used to be "no network at all", which was simpler and is no
+// longer true: the rewrite button talks to Ollama on 127.0.0.1. That is still
+// nothing leaving the machine, and it is the narrower claim the tests now pin —
+// a fetch to anywhere that is not loopback fails the suite. The wider claim was
+// worth giving up for the one feature the four regexes cannot do.
 //
 // No framework. The app version is React; this is a few hundred lines of plain
 // DOM. Shipping React to run four regexes would be most of the file, and would
@@ -61,6 +66,9 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
     --ok: #2dd4bf; --warn: #fbbf24; --accent: #d946ef; --info: #a5b4fc; --danger: #f87171;
     --radius: 9px;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    /* The app's left rail. Its readouts sit on this rather than on glass,
+       which sets them into the panel instead of lifting them off it. */
+    --rail: rgba(11,13,24,0.72);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -86,12 +94,26 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   h1 svg { color: var(--ok); }
   .lede { font-size: 13px; color: var(--text-3); margin: 0 0 20px; max-width: 70ch; }
 
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
-  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .grid { display: grid; gap: 16px;
+          grid-template-columns: minmax(420px, 1fr) auto minmax(420px, 1fr); }
+  .arrow { display: flex; align-items: center; justify-content: center; }
+  .arrow span { width: 32px; height: 32px; border-radius: 50%; display: flex;
+                align-items: center; justify-content: center; background: var(--glass);
+                border: 1px solid var(--line); color: var(--text-3);
+                transition: border-color .2s, color .2s; }
+  .arrow.on span { border-color: var(--ok); color: var(--ok); }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    /* Down is the only orientation that is true once they stack. */
+    .arrow span { rotate: 90deg; }
+  }
 
+  /* Lit from behind, the same teal bloom the app's panels carry. */
   .panel { background: var(--glass); border: 1px solid var(--line-2); border-radius: var(--radius);
            padding: 20px; display: flex; flex-direction: column; gap: 16px;
-           box-shadow: inset 0 1px 0 var(--glass-2); }
+           box-shadow: 0 8px 40px rgba(0,0,0,0.45),
+                       0 0 60px -18px rgba(45,212,191,0.28),
+                       inset 0 1px 0 var(--glass-2); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 
@@ -105,8 +127,14 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   button:hover:not(:disabled) { color: var(--text); }
   button:disabled { opacity: 0.3; cursor: default; }
 
+  /* The small panel actions. Bare text with a hover colour is
+     indistinguishable from a label until you happen to point at one. */
+  .tool { background: var(--glass); border: 1px solid var(--line); color: var(--text-2);
+          padding: 6px 10px; font-weight: 500; }
+  .tool:hover:not(:disabled) { border-color: rgba(45,212,191,0.35); }
+
   textarea {
-    width: 100%; height: 280px; resize: vertical;
+    width: 100%; min-height: 280px; flex: 1; resize: vertical;
     background: var(--input); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 12px; color: var(--text);
     font: 400 12px/1.65 var(--mono);
@@ -117,12 +145,50 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   textarea.drag { border-color: var(--accent); }
 
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
-           background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius);
+           background: var(--rail); border: 1px solid var(--line); border-radius: var(--radius);
            padding: 14px; }
   .stat .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em;
              color: var(--text-3); font-weight: 600; }
   .stat .v { font-size: 19px; font-weight: 600; margin-top: 4px; font-family: var(--mono);
              font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+  /* The model button. Same muted teal as the app's: a solid fill at this width
+     reads as an alert rather than a control. */
+  .ai { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+        width: 100%; padding: 12px 16px; text-align: left; border-radius: var(--radius);
+        background: linear-gradient(135deg, rgba(20,184,166,0.18) 0%, rgba(99,102,241,0.18) 100%);
+        border: 1px solid rgba(45,212,191,0.3); color: rgba(94,234,212,0.9);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.30), 0 3px 8px rgba(0,0,0,0.32);
+        cursor: pointer; transition: transform .12s ease; }
+  .ai:hover { transform: translateY(-1px); }
+  .ai:disabled { opacity: .55; cursor: wait; transform: none; }
+  .ai-t { font-size: 12.5px; font-weight: 600; }
+  .ai-s { font-size: 10.5px; line-height: 1.45; color: var(--text-3); font-weight: 400; }
+
+  /* What the check found. Shown, never acted on — a dropped number is fatal to
+     one prompt and irrelevant to the next. */
+  .warn { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius); font-size: 11.5px;
+          line-height: 1.5; background: rgba(251,191,36,0.07);
+          border: 1px solid rgba(251,191,36,0.28); color: var(--text-2); }
+  .warn code { font-family: var(--mono); font-size: 10.5px; background: var(--input);
+               color: var(--text); padding: 1px 5px; border-radius: 4px;
+               display: inline-block; margin: 3px 3px 0 0; }
+
+  .setup-link { margin-top: 8px; font-size: 11px; color: var(--text-3);
+                text-decoration: underline; text-underline-offset: 3px; }
+  .setup-link:hover { color: var(--ok); }
+
+  .setup { margin-top: 16px; }
+  .setup[hidden] { display: none; }
+  .setup .step { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start;
+                 padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px;
+                 line-height: 1.6; }
+  .setup .step .n { font-weight: 700; color: var(--ok); font-size: 12px; padding-top: 2px; }
+  .setup pre { font-family: var(--mono); font-size: 11.5px; background: var(--input);
+               border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px;
+               margin: 7px 0; overflow-x: auto; color: var(--text); white-space: pre-wrap; }
+  .setup pre i { color: var(--text-3); font-style: italic; }
+  .mono { font-family: var(--mono); font-size: .92em; color: var(--text); }
 
   .modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
   .mode { text-align: left; flex-direction: column; align-items: stretch; gap: 6px;
@@ -148,7 +214,7 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   .models { display: flex; gap: 6px; flex-wrap: wrap; }
   .model { font-size: 11.5px; padding: 8px 12px; border-radius: 7px;
            border: 1px solid var(--line); color: var(--text-2); background: none; }
-  .model[aria-pressed="true"] { border-color: var(--accent); color: var(--text); background: var(--glass-2); }
+  .model[aria-pressed="true"] { border-color: var(--ok); color: var(--text); background: var(--glass-2); }
   .model .p { color: var(--text-3); margin-left: 6px; font-variant-numeric: tabular-nums; }
 
   .foot { margin-top: 16px; }
@@ -176,7 +242,8 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   <h1>Token Flow</h1>
   <p class="lede">
     See what a prompt costs before you send, then convert it and see what you saved.
-    This is one file — it runs from your disk, needs no network, and stores nothing.
+    This is one file — it runs from your disk and stores nothing. The only thing it ever
+    talks to is a model on this machine, and only when you ask it to.
   </p>
 
   <div class="grid">
@@ -185,8 +252,8 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
         <div class="title">What you were going to send</div>
         <div style="display:flex;gap:12px;align-items:center">
           <input id="file" type="file" hidden>
-          <button id="open" title="Read a file from this device. It never leaves it.">Open a file</button>
-          <button id="clear" title="Clear">Clear</button>
+          <button id="open" class="tool" title="Read a file from this device. It never leaves it.">Open a file</button>
+          <button id="clear" class="tool" title="Clear">Clear</button>
         </div>
       </div>
       <textarea id="raw" spellcheck="false"
@@ -201,17 +268,33 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
         <div class="stat"><div class="k">If cache hits</div><div class="v" id="cacheCost" style="color:var(--ok)">$0.0000</div></div>
       </div>
       <div>
-        <div class="small" style="margin-bottom:8px">What did you paste?</div>
+        <button id="ai" class="ai">
+          <span class="ai-t" id="ai-t">Let a local model rewrite it</span>
+          <span class="ai-s" id="ai-s">Keeps what you asked for, drops what you did not need to say.
+            Runs on this machine, and it is the only one that can change your meaning.</span>
+        </button>
+        <div class="warn" id="lost" hidden></div>
+        <button id="setup-open" class="setup-link">How do I connect a model?</button>
+
+        <div class="small" style="margin-top:16px;margin-bottom:8px">
+          Or do it yourself — what did you paste?
+        </div>
         <div class="modes" id="modes"></div>
       </div>
     </div>
 
-    <div class="panel">
+    <div class="arrow" id="arrow" aria-hidden="true"><span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+    </span></div>
+
+    <div class="panel" id="outpanel">
       <div class="row">
         <div class="title">What you could send instead <span class="pill" id="pct" hidden></span></div>
         <div style="display:flex;gap:12px;align-items:center">
-          <button id="copy" disabled>Copy</button>
-          <button id="save" disabled>Save</button>
+          <button id="copy" class="tool" disabled>Copy</button>
+          <button id="save" class="tool" disabled>Save</button>
         </div>
       </div>
       <textarea id="out" readonly spellcheck="false"
@@ -223,6 +306,56 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
       </div>
       <div class="note" id="hint">Each mode is a plain text transform. Read what it produced before you
         send it — none of them understands your prompt, they only recognise its shape.</div>
+    </div>
+  </div>
+
+  <div class="panel setup" id="setup" hidden>
+    <div class="row">
+      <div class="title">Connect a local model</div>
+      <button id="setup-x" class="tool" title="Hide">Hide</button>
+    </div>
+    <p class="small" style="margin:8px 0 14px">
+      The four modes above are text transforms — they recognise the shape of what you pasted,
+      not what it says. A model can do better: it can rewrite the prompt and keep what it asks
+      for. That needs <b>Ollama</b> running on this machine. Nothing is sent anywhere else, and
+      this file has no way to send it anywhere else.
+    </p>
+
+    <div class="step"><span class="n">1</span><div>
+      <b>Install Ollama</b> from <span class="mono">ollama.com</span>, and start it.
+    </div></div>
+
+    <div class="step"><span class="n">2</span><div>
+      <b>Pull the model.</b>
+      <pre>ollama pull qwen2.5:7b-instruct</pre>
+      Any chat model works — this one is small enough to be quick and good enough to follow
+      the instruction. Whatever you pull, put its name in the box on the button above.
+    </div></div>
+
+    <div class="step"><span class="n">3</span><div>
+      <b>Open this file over <span class="mono">localhost</span>, not by double-clicking it.</b>
+      <p class="small" style="margin:6px 0">
+        This is the step that catches people out. A page opened straight from disk has no
+        origin — the browser sends <span class="mono">Origin: null</span> — and Ollama answers
+        it with <span class="mono">403 Forbidden</span>. Served from a folder it has a real
+        origin, and Ollama allows <span class="mono">localhost</span> out of the box, so
+        nothing needs reconfiguring.
+      </p>
+      <pre>cd <i>the folder holding this file</i>
+python -m http.server 8000</pre>
+      <p class="small" style="margin:6px 0">
+        Then open <span class="mono">http://localhost:8000/token-flow.html</span>. Any static
+        server does — <span class="mono">npx serve .</span> if you have Node.
+      </p>
+    </div></div>
+
+    <div class="small" style="border-top:1px solid var(--line);padding-top:12px;margin-top:4px">
+      <b>If you would rather keep opening the file directly</b>, you can tell Ollama to accept
+      the origin-less page instead:
+      <pre>OLLAMA_ORIGINS="null" ollama serve</pre>
+      Setting it to <span class="mono">*</span> also works, and lets <i>any</i> website you
+      visit reach your Ollama — a much bigger door than this needs. Serving the file is the
+      safer of the two.
     </div>
   </div>
 
@@ -300,8 +433,79 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
       } },
   ];
 
+  // ── The model, if there is one ──
+  //
+  // Loopback only. The address is a constant rather than a field because a box
+  // that lets you point this at a remote host is a box that turns "nothing
+  // leaves this machine" into a lie the first time somebody fills it in.
+  var OLLAMA = 'http://127.0.0.1:11434';
+  var MODEL_NAME = 'qwen2.5:7b-instruct';
+
+  // The parts of a prompt where a change is a change of meaning. Same set the
+  // app checks; see src/views/tokenFlow/rewrite.js for why each one is here.
+  var PATTERNS = [
+    /\`([^\`\\n]{1,120})\`/g,
+    /"([^"\\n]{2,120})"/g,
+    /'([^'\\n]{2,120})'/g,
+    /\\b(https?:\\/\\/[^\\s)<>"']+)/g,
+    /(?:^|[\\s(])([\\w.-]+\\/[\\w./-]+\\.\\w{1,6})\\b/g,
+    /\\b([\\w-]+\\.(?:js|jsx|ts|tsx|py|rb|go|rs|java|json|ya?ml|toml|md|sql|sh|css|html))\\b/gi,
+    /\\b(\\d+(?:\\.\\d+)?%?)\\b/g,
+    /\\b([A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*(?:\\(\\))?)\\b/g,
+    /\\b([a-z]+_[a-z0-9_]+)\\b/gi,
+    /\\b([A-Z][A-Z0-9_]{2,})\\b/g
+  ];
+  var IGNORE = ['HTTP','HTTPS','JSON','HTML','CSS','API','URL','SQL','PDF','CSV','XML',
+                'YAML','AND','NOT','THE','FOR','YOU','ALL','ANY','USE','ADD'];
+
+  function literalsIn(text) {
+    var src = String(text == null ? '' : text);
+    if (!src.trim()) return [];
+    var seen = {}, found = [];
+    PATTERNS.forEach(function (re) {
+      re.lastIndex = 0;
+      var m;
+      while ((m = re.exec(src)) !== null) {
+        var v = String(m[1] == null ? '' : m[1]).trim();
+        if (!v || v.length > 120) continue;
+        if (v.length < 2 && !/^\\d$/.test(v)) continue;
+        if (IGNORE.indexOf(v.toUpperCase()) !== -1) continue;
+        var key = v.toLowerCase();
+        if (seen[key]) continue;
+        seen[key] = 1;
+        found.push({ v: v, at: m.index });
+      }
+    });
+    var ordered = found.sort(function (a, b) { return a.at - b.at; })
+      .map(function (x) { return x.v; });
+    // "src/a.ts" and "a.ts" both match; reporting both says one thing twice.
+    return ordered.filter(function (v) {
+      return !ordered.some(function (o) {
+        return o !== v && o.length > v.length &&
+          o.toLowerCase().slice(-v.length) === v.toLowerCase();
+      });
+    });
+  }
+
+  // Plain containment, except for numbers: "15 seconds" contains "5", and
+  // reading that as the threshold surviving is the one way this check could
+  // reassure somebody wrongly.
+  function kept(hay, lit) {
+    var n = lit.toLowerCase();
+    if (!/^\\d+(?:\\.\\d+)?%?$/.test(n)) return hay.indexOf(n) !== -1;
+    var esc = n.replace(/[.*+?^\${}()|[\\]\\\\]/g, '\\\\$&');
+    return new RegExp('(^|[^0-9.])' + esc + '([^0-9.]|$)').test(hay);
+  }
+
+  function missingFrom(original, rewritten) {
+    var hay = String(rewritten == null ? '' : rewritten).toLowerCase();
+    var all = literalsIn(original);
+    if (!hay.trim()) return all;
+    return all.filter(function (l) { return !kept(hay, l); });
+  }
+
   var $ = function (id) { return document.getElementById(id); };
-  var modelId = ${JSON.stringify(models[1] ? models[1].id : models[0].id)};
+  var modelId = ${JSON.stringify(models[0].id)};
   var modeId = null;
   var loaded = null;
 
@@ -335,7 +539,113 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
 
     $('copy').disabled = !out;
     $('save').disabled = !out;
+
+    // Dimmed and flat until there is something in it — a panel of zeroes at
+    // full strength reads as a result rather than as a waiting room.
+    var panel = $('outpanel');
+    panel.style.opacity = out ? '1' : '0.5';
+    panel.style.boxShadow = out ? '' : 'none';
+    $('arrow').className = out ? 'arrow on' : 'arrow';
   }
+
+  // ── The model ──
+  //
+  // The whole reason the setup guide exists. A page opened straight from disk
+  // sends \`Origin: null\`, which Ollama answers with 403 — so the failure a
+  // reader will actually hit is not "no model", it is "you double-clicked the
+  // file". The guide says that in those words, and opens itself the first time
+  // the call fails rather than waiting to be found.
+  function showSetup() {
+    $('setup').hidden = false;
+    $('setup').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function showLost(list, grew) {
+    var box = $('lost');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    if (!list.length && !grew) { box.hidden = true; return; }
+    if (grew) {
+      var g = document.createElement('div');
+      g.textContent = 'This came back longer than what you pasted. Send the original.';
+      box.appendChild(g);
+    }
+    if (list.length) {
+      var head = document.createElement('div');
+      head.style.marginTop = grew ? '6px' : '0';
+      head.textContent = list.length + ' thing' + (list.length === 1 ? '' : 's') +
+        ' in your prompt ' + (list.length === 1 ? 'is' : 'are') + ' not in the rewrite:';
+      box.appendChild(head);
+      list.slice(0, 14).forEach(function (l) {
+        var c = document.createElement('code'); c.textContent = l; box.appendChild(c);
+      });
+      if (list.length > 14) {
+        var more = document.createElement('span');
+        more.textContent = ' and ' + (list.length - 14) + ' more';
+        box.appendChild(more);
+      }
+    }
+    box.hidden = false;
+  }
+
+  $('ai').addEventListener('click', function () {
+    var raw = $('raw').value;
+    if (!raw.trim()) { toast('Paste something first, or open a file.'); return; }
+
+    var btn = $('ai');
+    btn.disabled = true;
+    $('ai-t').textContent = 'Rewriting…';
+    $('lost').hidden = true;
+
+    fetch(OLLAMA + '/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL_NAME,
+        stream: false,
+        format: 'json',
+        options: { temperature: 0 },
+        messages: [
+          { role: 'system', content: 'You rewrite prompts so they cost fewer tokens. You never ' +
+            'change what is being asked. You reply with JSON only.' },
+          { role: 'user', content:
+            'Rewrite the prompt below so it uses fewer tokens and asks for exactly the same thing.\\n\\n' +
+            'Keep:\\n- every instruction, question, constraint and requirement\\n' +
+            '- every name, number, file path, identifier and quoted string, character for character\\n' +
+            '- the order the requirements are given in\\n\\n' +
+            'Remove:\\n- greetings, thanks, apologies and hedging\\n' +
+            '- context restated more than once\\n- words that carry no requirement\\n\\n' +
+            'Do not answer the prompt. Do not add a requirement it does not state. Do not replace ' +
+            'a specific with a general word. If the prompt is already terse, return it unchanged.\\n\\n' +
+            'Return exactly: {"prompt": "<the rewritten prompt>"}\\n\\n' +
+            '--- PROMPT BEGINS ---\\n' + raw + '\\n--- PROMPT ENDS ---' }
+        ]
+      })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      var body = data && data.message && data.message.content;
+      var parsed = null;
+      try { parsed = JSON.parse(body); } catch (e) { parsed = null; }
+      var text = parsed && typeof parsed.prompt === 'string' ? parsed.prompt.trim() : '';
+      if (!text) { toast('The model returned nothing usable. Your prompt is untouched.'); return; }
+      $('out').value = text;
+      $('hint').textContent = 'A local model rewrote this. It is the only mode here that ' +
+        'understands your prompt — which is also why it is the only one that can change what ' +
+        'you asked for. Read it against the original before you send it.';
+      showLost(missingFrom(raw, text), text.length >= raw.length);
+      render();
+    }).catch(function () {
+      toast('Could not reach a model on this machine.');
+      showSetup();
+    }).then(function () {
+      btn.disabled = false;
+      $('ai-t').textContent = 'Let a local model rewrite it';
+    });
+  });
+
+  $('setup-x').addEventListener('click', function () { $('setup').hidden = true; });
+  $('setup-open').addEventListener('click', showSetup);
 
   // ── Modes ──
   MODES.forEach(function (m) {
