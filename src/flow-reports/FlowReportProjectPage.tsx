@@ -21,7 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileDown, Info,
-  Loader2, Play, Settings2, Square, Terminal,
+  Loader2, Play, Settings2, Square, Terminal, X,
 } from 'lucide-react'
 import ReportView from './ReportView.js'
 import {
@@ -482,28 +482,112 @@ function LiveRun({ run, running }: { run: FlowReportRun; running: boolean }) {
 
 /** Warnings and errors, printed rather than folded away. A run that completed
  *  with warnings and shows no warnings is a run that lied. */
+/**
+ * What a run could not do, and a way to put it away.
+ *
+ * ── Dismissed, not deleted ───────────────────────────────────────────────────
+ *
+ * These say things like "the findings below are the general wording, because
+ * the model produced no description to write them against". Somebody rereading
+ * the report a week later needs to be able to find that out, so a dismissal
+ * leaves a line saying how many are hidden and restores them on a click. A
+ * notice that could be buried without a trace is a notice that can mislead, and
+ * these are exactly the ones that would.
+ *
+ * ── Kept per run, in this browser ────────────────────────────────────────────
+ *
+ * Keyed by run id, so putting away one report's notices says nothing about the
+ * next run's — a new scan that fails the same way should say so again. Stored
+ * rather than held in state because the alternative is a notice that comes back
+ * on every reload, which is the thing being complained about.
+ *
+ * Keyed by the text as well, not by position: a run re-read with one fewer
+ * warning would otherwise shift the indices and hide the wrong one.
+ */
+const noticeStoreKey = (runId: string) => `flowagent.flow-reports.notices-dismissed.${runId}`
+
+function readDismissed(runId: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(noticeStoreKey(runId))
+    return new Set(raw ? JSON.parse(raw) as string[] : [])
+  } catch {
+    // Private window, blocked storage, or unparseable. Showing every notice is
+    // the safe direction to fail in.
+    return new Set()
+  }
+}
+
+function writeDismissed(runId: string, keys: Set<string>): void {
+  try {
+    localStorage.setItem(noticeStoreKey(runId), JSON.stringify([...keys]))
+  } catch { /* the dismissal still holds for this session */ }
+}
+
+interface Notice { kind: 'error' | 'warning'; stage: string; message: string }
+const noticeKey = (n: Notice) => `${n.kind}:${n.stage}:${n.message}`
+
 function Notices({ run }: { run: FlowReportRun }) {
+  const [dismissed, setDismissed] = useState<Set<string>>(() => readDismissed(run.id))
+  const [showHidden, setShowHidden] = useState(false)
+
+  // Each run has its own. Switching between them in the picker must not carry
+  // one report's dismissals onto another.
+  useEffect(() => {
+    setDismissed(readDismissed(run.id))
+    setShowHidden(false)
+  }, [run.id])
+
+  const notices: Notice[] = [
+    ...run.errors.map((e) => ({ kind: 'error' as const, stage: e.stage, message: e.message })),
+    ...run.warnings.map((w) => ({ kind: 'warning' as const, stage: w.stage, message: w.message })),
+  ]
+  const hiddenCount = notices.filter((n) => dismissed.has(noticeKey(n))).length
+  const visible = showHidden ? notices : notices.filter((n) => !dismissed.has(noticeKey(n)))
+
+  const put = (next: Set<string>) => { setDismissed(next); writeDismissed(run.id, next) }
+  const dismiss = (n: Notice) => put(new Set(dismissed).add(noticeKey(n)))
+
   return (
     <div className="mb-5 space-y-2">
-      {run.errors.map((e, i) => (
-        <div key={`e${i}`} className="flex items-start gap-2.5 rounded-lg border
-          border-[color:var(--color-danger-border)] bg-[color:var(--color-danger-bg)] px-4 py-2.5">
-          <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[color:var(--color-danger)]" />
-          <p className="text-[12px] leading-relaxed text-white/75">
-            <span className="text-white/45">{e.stage}</span> — {e.message}
-          </p>
-        </div>
-      ))}
-      {run.warnings.map((w, i) => (
-        <div key={`w${i}`} className="flex items-start gap-2.5 rounded-lg border
-          border-[color:var(--color-warning-border)] bg-[color:var(--color-warning-bg)]
-          px-4 py-2.5">
-          <Info size={13} className="mt-0.5 shrink-0 text-[color:var(--color-warning)]" />
-          <p className="text-[12px] leading-relaxed text-white/75">
-            <span className="text-white/45">{w.stage}</span> — {w.message}
-          </p>
-        </div>
-      ))}
+      {visible.map((n) => {
+        const danger = n.kind === 'error'
+        return (
+          <div
+            key={noticeKey(n)}
+            className={`flex items-start gap-2.5 rounded-lg border px-4 py-2.5 ${danger
+              ? 'border-[color:var(--color-danger-border)] bg-[color:var(--color-danger-bg)]'
+              : 'border-[color:var(--color-warning-border)] bg-[color:var(--color-warning-bg)]'}`}
+          >
+            {danger
+              ? <AlertTriangle size={13} className="mt-0.5 shrink-0 text-[color:var(--color-danger)]" />
+              : <Info size={13} className="mt-0.5 shrink-0 text-[color:var(--color-warning)]" />}
+            <p className="flex-1 text-[12px] leading-relaxed text-white/75">
+              <span className="text-white/45">{n.stage}</span> — {n.message}
+            </p>
+            <button
+              onClick={() => dismiss(n)}
+              title="Dismiss this notice for this report"
+              aria-label="Dismiss"
+              className="-mr-1 mt-px shrink-0 rounded p-0.5 text-white/30 transition-colors
+                hover:bg-white/8 hover:text-white/70"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )
+      })}
+
+      {hiddenCount > 0 && (
+        <button
+          onClick={() => setShowHidden(!showHidden)}
+          className="text-[11.5px] text-white/35 underline underline-offset-2
+            transition-colors hover:text-white/70"
+        >
+          {showHidden
+            ? 'Hide dismissed notices again'
+            : `${hiddenCount} dismissed notice${hiddenCount === 1 ? '' : 's'} — show`}
+        </button>
+      )}
     </div>
   )
 }
