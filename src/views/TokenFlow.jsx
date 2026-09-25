@@ -623,24 +623,25 @@ export default function TokenFlow() {
                 title={OLLAMA_CONFIG.enabled
                   ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
                   : 'Ollama is switched off — turn it on in the gear menu'}
-                className="flex w-full max-w-[34rem] items-start gap-2 px-4 py-3 rounded-lg text-left shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                className="flex w-full items-start gap-2 px-4 py-3 rounded-lg text-left transition-transform hover:-translate-y-[1px] active:translate-y-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={{
-                  // The teal-to-indigo Flow.AI gradient, same as "Enhance with
-                  // Flow.AI" in Venture Flow — the app already has a colour that
-                  // means "this one asks the model", and inventing a second
-                  // makes the reader learn it twice.
+                  // "Reevaluate with Flow.AI" from Venture Flow's feasibility
+                  // table: the teal-to-indigo Flow.AI gradient at a tenth of the
+                  // strength, a teal keyline, and teal type.
                   //
-                  // At the same SIZE, too, which is the part that matters. The
-                  // same fill across a full-width bar was read as too bright
-                  // twice, and it was not the hue: a 630px slab of it carries
-                  // about four times the weight of the 169px button it was
-                  // drawn for. Small and bright reads as a button; large and
-                  // bright reads as an alert.
+                  // This is the pairing the brightness problem was asking for.
+                  // The solid fill reads as an alert at any size much past a
+                  // small button, because a saturated block is the loudest thing
+                  // on a page of dark panels. At 18% it is a tint the panel
+                  // carries, so the button can take the full width — which is
+                  // what it wanted all along — without shouting over the two
+                  // text boxes that are the reason anyone is here.
                   background: OLLAMA_CONFIG.enabled
-                    ? 'linear-gradient(135deg, rgba(20,184,166,0.9) 0%, rgba(99,102,241,0.9) 100%)'
+                    ? 'linear-gradient(135deg, rgba(20,184,166,0.18) 0%, rgba(99,102,241,0.18) 100%)'
                     : 'var(--color-bg-glass)',
-                  color: OLLAMA_CONFIG.enabled ? '#fff' : 'var(--color-text-tertiary)',
-                  border: `1px solid ${modeId === REWRITE_ID ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.18)'}`,
+                  border: `1px solid ${modeId === REWRITE_ID ? 'rgba(45,212,191,0.65)' : 'rgba(45,212,191,0.3)'}`,
+                  boxShadow: '0 2px 8px rgba(20,184,166,0.1)',
+                  color: OLLAMA_CONFIG.enabled ? 'rgba(94,234,212,0.9)' : 'var(--color-text-tertiary)',
                 }}
               >
                 {busy
@@ -654,9 +655,12 @@ export default function TokenFlow() {
                       first version too heavy was the width, not the words: it
                       stretched the fill across the whole panel. Capped, it is a
                       button carrying its own caption. */}
+                  {/* Neutral rather than teal: two lines of saturated colour is
+                      harder to read than one, and the title already carries the
+                      hue that says which button this is. */}
                   <span
                     className="block text-[10.5px] leading-snug mt-0.5"
-                    style={{ color: OLLAMA_CONFIG.enabled ? 'rgba(255,255,255,0.78)' : 'var(--color-text-tertiary)' }}
+                    style={{ color: 'var(--color-text-tertiary)' }}
                   >
                     {OLLAMA_CONFIG.enabled
                       ? 'Keeps what you asked for, drops what you did not need to say. Runs on this '
