@@ -623,7 +623,7 @@ export default function TokenFlow() {
                 title={OLLAMA_CONFIG.enabled
                   ? 'Flow AI rewrites the prompt on this machine, keeping what it asks for'
                   : 'Ollama is switched off — turn it on in the gear menu'}
-                className="inline-flex items-start gap-2 px-4 py-3 rounded-lg text-left max-w-[26rem] shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                className="flex w-full max-w-[34rem] items-start gap-2 px-4 py-3 rounded-lg text-left shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
                 style={{
                   // The teal-to-indigo Flow.AI gradient, same as "Enhance with
                   // Flow.AI" in Venture Flow — the app already has a colour that
