@@ -281,4 +281,45 @@ describe('settings that widen the scan', () => {
     expect(without.file('README.md', 'README.md', 10).skip).toBe(true)
     expect(policy({ includeDocs: true }).file('README.md', 'README.md', 10).skip).toBe(false)
   })
+
+  // ── The docs directory, not only the Markdown in it ────────────────────────
+  //
+  // Dropping `.md` alone leaves everything else a docs tree holds — exported
+  // HTML, sample JSON, a generated site — arriving at the analysers as source,
+  // and leaves the scan's file budget being spent listing it.
+  describe('a documentation directory', () => {
+    it('is skipped whole when documentation is excluded', () => {
+      const p = policy({ includeDocs: false })
+      expect(p.directory('docs', 'docs').skip).toBe(true)
+      expect(p.directory('documentation', 'documentation').skip).toBe(true)
+      // Including the things in it that are not Markdown.
+      expect(p.directory('docs', 'packages/web/docs').skip).toBe(true)
+    })
+
+    it('is read when the user asks for documentation', () => {
+      const p = policy({ includeDocs: true })
+      expect(p.directory('docs', 'docs').skip).toBe(false)
+    })
+
+    // The skip has to be attributable, like every other one: a reader comparing
+    // the exclusions against their own tree must find the rule that removed it.
+    it('says why, and under the label a reader can group on', () => {
+      const v = policy({ includeDocs: false }).directory('docs', 'docs')
+      expect(v.kind).toBe('docs')
+      expect(v.reason).toMatch(/documentation/i)
+      expect(policy({ includeDocs: false }).describe().defaults)
+        .toContain('docs, documentation (when documentation is excluded)')
+      expect(policy({ includeDocs: true }).describe().defaults)
+        .not.toContain('docs, documentation (when documentation is excluded)')
+    })
+
+    // `doc` is a real source directory in some projects. This module errs
+    // towards reading too much rather than too little.
+    it('does not guess at directories that only look like documentation', () => {
+      const p = policy({ includeDocs: false })
+      expect(p.directory('doc', 'doc').skip).toBe(false)
+      expect(p.directory('document', 'src/document').skip).toBe(false)
+      expect(p.directory('docsearch', 'src/docsearch').skip).toBe(false)
+    })
+  })
 })

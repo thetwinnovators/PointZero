@@ -545,7 +545,9 @@ function SettingsPanel({ settings, busy, onCancel, onSave }: {
   const [draft, setDraft] = useState<AnalysisSettings>(settings)
   const toggles: Array<[keyof AnalysisSettings, string, string]> = [
     ['includeTests', 'Read test files', 'Tests say what the project believes about itself.'],
-    ['includeDocs', 'Read documentation', 'Docs often describe what was intended rather than built.'],
+    ['includeDocs', 'Read documentation',
+      'Off by default. Prose about code quotes code, and an analyser reading it counts the '
+      + 'quotation — a report kept in docs/ was being read back in as evidence for itself.'],
     ['includeDependencyManifests', 'Read dependency manifests',
       'package.json and its equivalents, for what the project depends on.'],
     ['excludeGenerated', 'Skip generated files',

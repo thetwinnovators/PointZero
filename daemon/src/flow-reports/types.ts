@@ -542,6 +542,28 @@ export interface ReportSummary {
 export interface AnalysisSettings {
   depth: 'quick' | 'standard' | 'deep'
   includeTests: boolean
+  /**
+   * Read documentation as source. Off by default.
+   *
+   * ── Why the default changed ─────────────────────────────────────────────────
+   *
+   * The analysers match patterns over whatever files they are handed, and a
+   * Markdown file is mostly prose that quotes code. Run against a repository
+   * that keeps its reports in `docs/`, the monetization analyser reported "49
+   * money path(s) carry a placeholder marker" and cited lines like
+   *
+   *   docs/NEW-poschi-flowagent-report.md:1103 - 'src/…/ExceptionRadar.tsx:163
+   *   placeholder="e.g. known, price ids land with the new processor account"'
+   *
+   * which is not a money path. It is a sentence in a report, containing the
+   * words "placeholder" and "price" — and the report it came from was one of
+   * FlowAgent's own, so the tool was reading its findings back in as evidence
+   * for themselves and compounding the count on every run.
+   *
+   * Prose about code is not code. Documentation can still be read by turning
+   * this on, and when it is off the exclusion is named in the report's
+   * methodology like every other skip, so nothing is dropped silently.
+   */
   includeDocs: boolean
   includeDependencyManifests: boolean
   excludeGenerated: boolean
@@ -565,7 +587,7 @@ export interface AnalysisSettings {
 export const DEFAULT_SETTINGS: AnalysisSettings = {
   depth: 'standard',
   includeTests: true,
-  includeDocs: true,
+  includeDocs: false,
   includeDependencyManifests: true,
   excludeGenerated: true,
   customIgnore: [],

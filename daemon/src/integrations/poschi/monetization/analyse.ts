@@ -95,6 +95,31 @@ const PLACEHOLDER = /\b(demo|mock|placeholder|stub|dummy|for now|not implemented
 /** Words that make a file worth reading for money. */
 const MONEY_WORDS = /(subscription|billing|invoice|payment|checkout|transaction|plan|pricing|revenue)/i
 
+/**
+ * Prose, which quotes code without being code.
+ *
+ * A money path is something that runs. A Markdown file that discusses one is
+ * not, and it matches the same patterns far more readily — it is mostly words,
+ * and the words it uses are the ones being searched for.
+ *
+ * Measured: run against a repository keeping its reports in `docs/`, this
+ * reported "49 money path(s) carry a placeholder marker" on lines like
+ * `docs/…report.md:1103 - 'src/…/ExceptionRadar.tsx:163 placeholder="e.g.
+ * known, price ids land with the new processor account"'`. That is a sentence
+ * about a form field. Worse, the reports it was reading were this tool's own
+ * output, so each run quoted the last one back and the count grew by itself.
+ *
+ * Scanning is configured to skip documentation now, so in the normal case these
+ * files never arrive. This is the guard for the case where somebody turns that
+ * back on — reading the docs is a reasonable thing to want, and it should not
+ * silently re-introduce a fault in the money findings.
+ *
+ * A denylist rather than a list of code extensions: an allowlist that forgets a
+ * language stops reporting real placeholders in it, and that is the direction
+ * this must not fail in.
+ */
+const PROSE_FILE = /\.(md|mdx|markdown|rst|adoc|txt)$/i
+
 function linesOf(f: SourceFile): string[] {
   return f.text.split('\n')
 }
@@ -136,6 +161,7 @@ export function analyseMonetization(
   for (const f of files) {
     const ls = linesOf(f)
     const moneyFile = MONEY_WORDS.test(f.path) || MONEY_WORDS.test(f.text)
+    const prose = PROSE_FILE.test(f.path)
 
     for (let i = 0; i < ls.length; i += 1) {
       const line = ls[i]!
@@ -143,9 +169,11 @@ export function analyseMonetization(
       if (WEBHOOK.test(line) && !webhooks.includes(f.path)) webhooks.push(f.path)
       if (PRICE.test(line) && !priceSites.includes(f.path)) priceSites.push(f.path)
 
-      // A placeholder only counts where money is the subject. "demo" in a
-      // component name says nothing about whether the product charges.
-      if (moneyFile && PLACEHOLDER.test(line) && /\b(amount|price|charge|payment|subscription|transaction)\b/i.test(line)) {
+      // A placeholder only counts where money is the subject, and where the
+      // file is something that runs. "demo" in a component name says nothing
+      // about whether the product charges, and neither does a report quoting
+      // one back.
+      if (moneyFile && !prose && PLACEHOLDER.test(line) && /\b(amount|price|charge|payment|subscription|transaction)\b/i.test(line)) {
         placeholders.push({ path: f.path, line: i + 1, snippet: snippet(line) })
       }
 

@@ -142,6 +142,25 @@ const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i
 const TEST_FILE = /(^|\/)(__tests__|__mocks__|test|tests|spec|e2e|cypress)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$/i
 const DOC_FILE = /\.(md|mdx|markdown|rst|adoc|txt)$/i
 
+/**
+ * A documentation directory, skipped whole when documentation is excluded.
+ *
+ * The extension test above is not enough on its own. A docs folder holds more
+ * than Markdown — exported HTML, diagrams, sample JSON, a generated site — and
+ * every one of those reaches an analyser as source if only the `.md` files are
+ * dropped. Skipping the directory also means its contents are never listed,
+ * which is the difference between not reporting on a docs tree and spending the
+ * scan's file budget on one.
+ *
+ * Only these two names. `doc` is a real source directory in some projects, and
+ * this module errs towards reading too much rather than too little.
+ */
+const DOC_DIRS = new Set(['docs', 'documentation'])
+
+/** Named in the methodology beside the directory list, so a reader comparing
+ *  the exclusions against their own tree finds every rule. */
+const DOC_DIR_LABEL = 'docs, documentation (when documentation is excluded)'
+
 export interface IgnoreFileSource {
   /** `.gitignore` or `.flowagentignore` — printed in the skip reason so a
    *  reader can tell which file removed something. */
@@ -304,6 +323,14 @@ export function buildIgnorePolicy(o: IgnorePolicyOptions = {}): IgnorePolicy {
             + 'reading them would analyse the same source once per branch.',
         }
       }
+      if (!includeDocs && DOC_DIRS.has(name.toLowerCase())) {
+        return {
+          skip: true,
+          kind: 'docs',
+          reason: `${name} holds documentation, which is excluded by the analysis settings. `
+            + 'Prose about code quotes code, and an analyser reading it counts the quotation.',
+        }
+      }
       if (excludeGenerated && GENERATED_DIRS.has(name)) {
         return { skip: true, kind: 'directory', reason: `${name} holds generated output, excluded by default.` }
       }
@@ -375,7 +402,10 @@ export function buildIgnorePolicy(o: IgnorePolicyOptions = {}): IgnorePolicy {
 
     describe() {
       return {
-        defaults: [...DEFAULT_SKIP_DIRS, NESTED_CHECKOUT_LABEL, SHAPE_LABEL],
+        defaults: [
+          ...DEFAULT_SKIP_DIRS, NESTED_CHECKOUT_LABEL, SHAPE_LABEL,
+          ...(includeDocs ? [] : [DOC_DIR_LABEL]),
+        ],
         sources: [...new Set(rules.map((r) => r.source))],
         custom: [...(o.customIgnore ?? [])],
       }

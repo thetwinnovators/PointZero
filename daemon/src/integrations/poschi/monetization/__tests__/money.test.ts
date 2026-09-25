@@ -21,6 +21,53 @@ const SURFACE = [
   f('src/pages/TransactionHistory.tsx', 'fetch("/functions/v1/x/transactions/" + userId)'),
 ]
 
+// ── A money path is something that runs ──────────────────────────────────────
+//
+// Run against a repository that keeps its reports in `docs/`, this reported "49
+// money path(s) carry a placeholder marker" and cited lines like
+// `docs/…report.md:1103 - 'src/…/ExceptionRadar.tsx:163 placeholder="e.g.
+// known, price ids land with the new processor account"'` — a sentence about a
+// form field, not a payment path. The reports it was reading were this tool's
+// own output, so every run quoted the last one back and the count grew by
+// itself: a high-severity finding manufactured out of its own prose.
+//
+// Scanning skips documentation now. This is the guard for somebody turning that
+// back on, which is a reasonable thing to want and must not bring the fault
+// with it.
+describe('placeholders are read from code, not from writing about code', () => {
+  const PROSE = 'A line quoted from a report: '
+    + 'src/components/admin/ExceptionRadar.tsx:163 placeholder="e.g. known, price ids land '
+    + 'with the new processor account". Also: TODO wire the subscription amount.'
+
+  it('does not count a placeholder quoted in a document', () => {
+    for (const path of ['docs/report.md', 'NOTES.markdown', 'a/b/audit.mdx', 'plan.txt']) {
+      const r = analyseMonetization([f(path, PROSE)], { pkg: { dependencies: {} } })
+      expect(r.surfaces.placeholders, `${path} was counted as a money path`).toHaveLength(0)
+      expect(find(r, 'placeholder-money')).toBeUndefined()
+    }
+  })
+
+  it('still counts the same words in something that runs', () => {
+    const r = analyseMonetization(
+      [f('src/billing/charge.ts', 'const amount = 0 // TODO placeholder until the processor lands')],
+      { pkg: { dependencies: {} } },
+    )
+    expect(r.surfaces.placeholders).toHaveLength(1)
+    expect(find(r, 'placeholder-money')?.severity).toBe('high')
+  })
+
+  // The narrow claim: only the placeholder count changed. A charge call or a
+  // price written in a document was never what this finding rested on, and
+  // widening the exclusion would be a different change with its own risks.
+  it('leaves the other inventories alone', () => {
+    const r = analyseMonetization(
+      [f('docs/guide.md', 'await stripe.paymentIntents.create({ amount })\nconst price = 20')],
+      { pkg: { dependencies: {} } },
+    )
+    expect(r.surfaces.chargeSites).toHaveLength(1)
+  })
+})
+
 describe('does money move', () => {
   it('reports a surface with nothing collecting it', () => {
     const r = analyseMonetization(SURFACE, { pkg: { dependencies: { react: '^19' } } })
