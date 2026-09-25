@@ -100,18 +100,23 @@ const TEXT_FIELD_BG = '#000'
 const READOUT_BG = 'var(--color-bg-rail)'
 
 /**
- * The two panels, lit from behind.
+ * The light between the panels, rather than around them.
  *
- * `.glass-panel`'s own shadow, plus a wide teal bloom at low alpha. It is set
- * here rather than on the class because it is this page's idea — Token Flow is
- * the one screen where teal means something throughout, and putting the glow on
- * every panel in FlowAgent would make it mean nothing.
+ * A glow on each panel outlined two boxes; this fills the space they are
+ * separated by, which is the thing actually worth drawing — the whole page is
+ * one movement from the left box to the right one, and the gap is where that
+ * happens. Radial so it works whichever way the panels sit: a beam drawn
+ * vertically would be lying the moment they stack.
  *
- * The inset highlight is repeated because an inline `boxShadow` replaces the
- * rule outright rather than adding to it; dropping it flattened the top edge.
+ * It is painted on its own square element rather than on the column, and that
+ * is not incidental. The column is 85px wide and as tall as the panels: an
+ * ellipse stretched to fill it, which is a stripe down the page, and a circle
+ * wider than 85px was cropped square at the sides, because a background cannot
+ * spill out of the box it is painted in. A square element bigger than the
+ * column can, and the overflow falls behind the panel edges where it belongs.
  */
-const PANEL_GLOW = '0 8px 40px rgba(0,0,0,0.45), 0 0 60px -18px rgba(45,212,191,0.28), '
-  + 'inset 0 1px 0 rgba(255,255,255,0.06)'
+const GAP_GLOW = 'radial-gradient(circle at center, rgba(45,212,191,0.13) 0%, '
+  + 'rgba(45,212,191,0.045) 42%, transparent 70%)'
 
 /**
  * The small actions in a panel header.
@@ -542,7 +547,7 @@ export default function TokenFlow() {
         <div className="grid gap-4 grid-cols-1 @[900px]:[grid-template-columns:minmax(420px,1fr)_auto_minmax(420px,1fr)]">
 
           {/* ── Input ── */}
-          <div className="glass-panel p-5 flex flex-col gap-4" style={{ boxShadow: PANEL_GLOW }}>
+          <div className="glass-panel p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] font-semibold">What you were going to send</div>
               <div className="flex items-center gap-3">
@@ -731,9 +736,16 @@ export default function TokenFlow() {
               Points right beside the panels and down when they stack, which is
               the only orientation that is ever true. It lights up once there is
               something in the output, so it reads as a state and not a label. */}
-          <div className="flex items-center justify-center" aria-hidden="true">
+          <div
+            className="relative flex items-center justify-center min-h-14 @[900px]:w-20 @[900px]:min-h-0"
+            aria-hidden="true"
+          >
             <span
-              className="flex items-center justify-center w-8 h-8 rounded-full transition-colors"
+              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[460px] h-[460px] rounded-full"
+              style={{ background: GAP_GLOW }}
+            />
+            <span
+              className="relative flex items-center justify-center w-8 h-8 rounded-full transition-colors"
               style={{
                 background: 'var(--color-bg-glass)',
                 border: `1px solid ${out ? 'var(--color-success)' : 'var(--color-border-subtle)'}`,
@@ -758,10 +770,11 @@ export default function TokenFlow() {
             className="glass-panel p-5 flex flex-col gap-4 transition-opacity duration-200"
             style={{
               opacity: out ? 1 : 0.5,
-              // Unlit while it waits. A panel with nothing in it should not be
-              // glowing off the page — dimmed but still lit reads as broken
-              // rather than as not started.
-              boxShadow: out ? PANEL_GLOW : 'none',
+              // Flat and empty while it waits: no lift, no fill, just the
+              // keyline. A panel that is dimmed but still raised and still
+              // filled reads as broken rather than as not started.
+              boxShadow: out ? undefined : 'none',
+              background: out ? undefined : 'transparent',
             }}
           >
             <div className="flex items-center justify-between gap-3">

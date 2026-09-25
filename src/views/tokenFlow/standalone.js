@@ -96,7 +96,20 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
 
   .grid { display: grid; gap: 16px;
           grid-template-columns: minmax(420px, 1fr) auto minmax(420px, 1fr); }
-  .arrow { display: flex; align-items: center; justify-content: center; }
+  /* The light goes between the panels, not around them: the page is one
+     movement from the left box to the right one, and this is where it happens.
+     Radial so it holds whichever way they sit. */
+  /* On a pseudo-element wider than the column, because a background cannot
+     spill out of its own box: painted on the column, the circle was cropped
+     square at 80px and read as a rounded rectangle. */
+  .arrow { display: flex; align-items: center; justify-content: center; width: 80px;
+           position: relative; }
+  .arrow::before { content: ''; position: absolute; left: 50%; top: 50%;
+                   width: 460px; height: 460px; margin: -230px 0 0 -230px;
+                   border-radius: 50%; pointer-events: none;
+                   background: radial-gradient(circle at center, rgba(45,212,191,0.13) 0%,
+                               rgba(45,212,191,0.045) 42%, transparent 70%); }
+  .arrow span { position: relative; }
   .arrow span { width: 32px; height: 32px; border-radius: 50%; display: flex;
                 align-items: center; justify-content: center; background: var(--glass);
                 border: 1px solid var(--line); color: var(--text-3);
@@ -105,15 +118,13 @@ export function buildStandaloneHtml({ models, ratesChecked, charsPerToken, cache
   @media (max-width: 900px) {
     .grid { grid-template-columns: 1fr; }
     /* Down is the only orientation that is true once they stack. */
+    .arrow { width: auto; min-height: 56px; }
     .arrow span { rotate: 90deg; }
   }
 
-  /* Lit from behind, the same teal bloom the app's panels carry. */
   .panel { background: var(--glass); border: 1px solid var(--line-2); border-radius: var(--radius);
            padding: 20px; display: flex; flex-direction: column; gap: 16px;
-           box-shadow: 0 8px 40px rgba(0,0,0,0.45),
-                       0 0 60px -18px rgba(45,212,191,0.28),
-                       inset 0 1px 0 var(--glass-2); }
+           box-shadow: inset 0 1px 0 var(--glass-2); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 
@@ -545,6 +556,7 @@ python -m http.server 8000</pre>
     var panel = $('outpanel');
     panel.style.opacity = out ? '1' : '0.5';
     panel.style.boxShadow = out ? '' : 'none';
+    panel.style.background = out ? '' : 'transparent';
     $('arrow').className = out ? 'arrow on' : 'arrow';
   }
 
