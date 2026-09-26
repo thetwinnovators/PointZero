@@ -27,7 +27,14 @@ import type { TailoredText } from './comprehend/rewrite.js'
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
 export type Confidence = 'high' | 'medium' | 'low'
 /** Ordered so the list and the type cannot drift; the type is read off it. */
-export const FINDING_STATUSES = ['open', 'accepted_risk', 'resolved', 'not_applicable'] as const
+// `noted` is a response on record with nothing settled: a finding somebody has
+// written about and not closed. It exists because saveResolution excludes
+// 'open' — reopening deletes the row — so without it there was no way to attach
+// an account to a finding that is still open, and a third of a typical response
+// document says exactly that. It is not in CLOSED_STATUSES, so it closes
+// nothing and the scoring code needed no change to accommodate it.
+export const FINDING_STATUSES =
+  ['open', 'noted', 'accepted_risk', 'resolved', 'not_applicable'] as const
 export type FindingStatus = (typeof FINDING_STATUSES)[number]
 
 /** The statuses that mean the finding is no longer counted as damage. */

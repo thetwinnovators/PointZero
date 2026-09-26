@@ -37,6 +37,7 @@ import type { FastifyInstance } from 'fastify'
 import { openRepository } from './scanner/boundary.js'
 import { readArtifact, removeArtifact, writeArtifact, type WrittenArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
+import { previewResponseDocument } from './responseImport.js'
 import { allAnalyzers } from './analyzers/adapters.js'
 import { describePlainly, isGenericReading, actionSteps } from './report/plainLanguage.js'
 import type { AnalysisJobManager } from './jobManager.js'
@@ -499,6 +500,89 @@ export function registerFlowReportRoutes(
    * reads it back. `runId` says which run to recompute and hand back, nothing
    * more.
    */
+  /**
+   * Read a response document against this run and say what it would change.
+   *
+   * Reads nothing from disk and writes nothing. The document arrives as text
+   * that the browser read with FileReader, so the daemon gains no filesystem
+   * surface — its rules say it reads only inside the selected repository root,
+   * and a file somebody picked from anywhere else would be an exception to that
+   * for no gain.
+   */
+  app.post('/flow-reports/runs/:id/responses/preview', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    const text = String(((req.body ?? {}) as { text?: string }).text ?? '')
+    if (!text.trim()) return reply.code(400).send({ error: 'The file was empty.' })
+
+    return { preview: previewResponseDocument(text, run) }
+  })
+
+  /**
+   * Apply the rows somebody accepted in the preview.
+   *
+   * Every row is re-checked against the run rather than trusted on the way back
+   * in. The preview's output has been through a browser and a person since it
+   * was produced, and a findingId matching nothing would otherwise be written
+   * and then sit there doing nothing for ever.
+   */
+  app.post('/flow-reports/runs/:id/responses/apply', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    const body = (req.body ?? {}) as {
+      sourceName?: string
+      rows?: Array<{ category?: string; findingId?: string; body?: string; status?: string }>
+    }
+    const incoming = Array.isArray(body.rows) ? body.rows : []
+    if (incoming.length === 0) return reply.code(400).send({ error: 'Nothing was selected.' })
+
+    const rows: Array<{
+      category: string; findingId: string; findingTitle: string
+      body: string; status: FindingStatus
+    }> = []
+
+    for (const row of incoming) {
+      const section = run.sections.find((s) => s.category === row.category)
+      const finding = section?.findings.find((f) => f.id === String(row.findingId ?? ''))
+      if (!section || !finding) {
+        return reply.code(404).send({
+          error: `no finding in this run matches ${row.category}/${row.findingId}`,
+        })
+      }
+      const text = String(row.body ?? '').trim()
+      if (!text) {
+        return reply.code(400).send({ error: `no response text for ${finding.title}` })
+      }
+      const status = String(row.status ?? 'noted') as FindingStatus
+      if (!(FINDING_STATUSES as readonly string[]).includes(status)) {
+        return reply.code(400).send({
+          error: `status must be one of ${FINDING_STATUSES.join(', ')}`,
+        })
+      }
+      rows.push({
+        category: section.category,
+        findingId: finding.id,
+        findingTitle: finding.title,
+        body: text,
+        status,
+      })
+    }
+
+    const applied = store.applyImport({
+      projectId: run.projectId,
+      sourceName: String(body.sourceName ?? 'an uploaded document'),
+      rows,
+    })
+
+    return { run: enrich(store.getRun(id)!), applied }
+  })
+
   app.patch('/flow-reports/responses/:responseId', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const responseId = (req.params as any).responseId as string

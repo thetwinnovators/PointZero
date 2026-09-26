@@ -21,10 +21,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileDown, Info,
-  Loader2, Play, Settings2, Square, Terminal, X,
+  FileUp, Loader2, Play, Settings2, Square, Terminal, X,
 } from 'lucide-react'
 import ReportView from './ReportView.js'
 import { RunPicker } from './RunHistory.js'
+import ResponseImport from './ResponseImport.js'
 import {
   cancelRun, deleteRun, downloadArtifact, getProject, getRun, listRuns, runLog, startRun,
   subscribeRun, updateProject,
@@ -42,6 +43,7 @@ export default function FlowReportProjectPage() {
   const [notFound, setNotFound] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [showSettings, setShowSettings] = useState(false)
+  const [showImport, setShowImport] = useState(false)
   const [log, setLog] = useState<RunLogEvent[] | null>(null)
 
   // Held in a ref so the poller and the stream can both see the current run id
@@ -237,6 +239,20 @@ export default function FlowReportProjectPage() {
             Settings
           </button>
 
+          {/* Beside the exports, because importing answers to a report is the
+              inverse of exporting it. Only for a finished run: there is nothing
+              to answer while one is still going. */}
+          {run && !live && (
+            <button
+              onClick={() => setShowImport((v) => !v)}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
+                text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white"
+            >
+              <FileUp size={13} />
+              Import responses
+            </button>
+          )}
+
           {live ? (
             <button
               onClick={() => void stop()}
@@ -331,6 +347,20 @@ export default function FlowReportProjectPage() {
             ))}
           </div>
         </details>
+      )}
+
+      {showImport && run && !live && (
+        <ResponseImport
+          run={run}
+          onClose={() => setShowImport(false)}
+          onApplied={(next, applied) => {
+            setRun(next)
+            setShowImport(false)
+            setError(applied === 0
+              ? 'Nothing was imported.'
+              : null)
+          }}
+        />
       )}
 
       {showSettings && project && (

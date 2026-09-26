@@ -299,6 +299,17 @@ function SectionBlock({
   const band = scoreBand(section.score)
   const failed = section.status === 'failed'
 
+  // Green only when every finding in the section is actually closed.
+  //
+  // Closed means resolved or not applicable. A finding carrying a response that
+  // does not close it — `noted`, for work somebody has written about and not
+  // finished — is not settled, and a bar that went green for it would say the
+  // section was done while its score still counted the finding against it. An
+  // empty section is not green either: nothing found is not the same as
+  // everything dealt with, and the score already says so.
+  const allSettled = section.findings.length > 0
+    && section.findings.every((f) => f.status === 'resolved' || f.status === 'not_applicable')
+
   return (
     <div className="overflow-hidden rounded-xl border border-white/10
       bg-[color:var(--color-bg-glass)]">
@@ -307,7 +318,11 @@ function SectionBlock({
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors
           hover:bg-white/4"
       >
-        <span className="h-7 w-[3px] shrink-0 rounded-full" style={{ background: accent }} />
+        <span
+          className="h-7 w-[3px] shrink-0 rounded-full"
+          style={{ background: allSettled ? 'var(--color-success)' : accent }}
+          title={allSettled ? 'Every finding in this section is closed' : undefined}
+        />
         {expanded
           ? <ChevronDown size={14} className="shrink-0 text-white/35" />
           : <ChevronRight size={14} className="shrink-0 text-white/35" />}
@@ -688,16 +703,31 @@ function FindingBlock({
       {!editing && (responses.length > 0 || r) && (
         <div
           className="mt-3 rounded-lg border p-3"
+          // Teal is what this product means by "this is fine", so it is kept for
+          // findings that are actually closed. One that has been answered and is
+          // still open gets the warning tone: it reads as dealt with otherwise,
+          // while its score still counts it.
           style={{
-            borderColor: needsReason
-              ? 'var(--color-warning-border)' : 'var(--color-success-border)',
-            background: needsReason ? 'var(--color-warning-bg)' : 'rgba(45,212,191,0.06)',
+            borderColor: done
+              ? 'var(--color-success-border)' : 'var(--color-warning-border)',
+            background: done ? 'rgba(45,212,191,0.06)' : 'var(--color-warning-bg)',
           }}
         >
           {needsReason && (
             <p className="text-[12px] leading-relaxed text-white/80">
               Nothing has been recorded for this, so it still counts. It was resolved
               before an account was required — add one to close it again.
+            </p>
+          )}
+
+          {/* Said plainly, because without it a section can look entirely dealt
+              with while its score still counts half of it. A response records
+              that somebody wrote about the finding; only resolving it, or
+              marking it not applicable, stops it counting. */}
+          {!needsReason && !done && responses.length > 0 && (
+            <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--color-warning)' }}>
+              Answered, but still open — this keeps counting towards the score until
+              it is resolved or marked not applicable.
             </p>
           )}
 

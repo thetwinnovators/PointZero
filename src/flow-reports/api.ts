@@ -131,7 +131,8 @@ export interface ReportSummary {
   resolved?: { count: number; scoreAsMeasured: number | null }
 }
 
-export type FindingStatus = 'open' | 'accepted_risk' | 'resolved' | 'not_applicable'
+export type FindingStatus =
+  'open' | 'noted' | 'accepted_risk' | 'resolved' | 'not_applicable'
 
 export interface ReportArtifact {
   /**
@@ -416,6 +417,52 @@ export const deleteResponse = (responseId: string, runId: string) =>
     { method: 'DELETE' },
   )
 
+// ── Importing a response document ────────────────────────────────────────────
+
+export interface ProposedResponse {
+  category: string
+  findingId: string
+  findingTitle: string
+  body: string
+  status: FindingStatus
+  /** The exact words the status was read from, so the preview shows its work. */
+  verdictText: string
+  verdictRule: string
+  categoryMismatch?: { documentSection: string; actual: string }
+}
+
+export interface ImportPreview {
+  documentTitle: string | null
+  proposals: ProposedResponse[]
+  unmatched: string[]
+  unanswered: number
+}
+
+/** Say what a document would change. Writes nothing. The file is read in the
+ *  browser and sent as text, so no path ever reaches the daemon. */
+export const previewResponses = async (runId: string, text: string): Promise<ImportPreview> =>
+  (await json<{ preview: ImportPreview }>(
+    `/flow-reports/runs/${runId}/responses/preview`,
+    { method: 'POST', body: JSON.stringify({ text }) },
+  )).preview
+
+/** Write the rows that survived the preview, in one transaction. */
+export const applyResponses = (
+  runId: string, sourceName: string, rows: ProposedResponse[],
+) =>
+  json<{ run: FlowReportRun; applied: number }>(
+    `/flow-reports/runs/${runId}/responses/apply`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        sourceName,
+        rows: rows.map((r) => ({
+          category: r.category, findingId: r.findingId, body: r.body, status: r.status,
+        })),
+      }),
+    },
+  )
+
 export const runLog = async (runId: string): Promise<RunLogEvent[]> =>
   (await json<{ events: RunLogEvent[] }>(`/flow-reports/runs/${runId}/log`)).events
 
@@ -540,6 +587,11 @@ export const STATUS_LABEL: Record<string, string> = {
   in_progress: 'Running',
   not_applicable: 'Not applicable',
   skipped: 'Skipped',
+  // Two statuses that can be stored against a finding without closing it.
+  // `accepted_risk` has been in the model since before responses existed and
+  // never had a label, so it printed as its own key wherever it appeared.
+  noted: 'Response on record',
+  accepted_risk: 'Risk accepted',
 }
 
 export const TERMINAL = new Set(

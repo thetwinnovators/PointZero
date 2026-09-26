@@ -223,6 +223,110 @@ export class FlowReportStore {
     ).run(body, Date.now(), by ?? null, id).changes > 0
   }
 
+  /**
+   * Set the status on a finding without touching any reason already written.
+   *
+   * `saveResolution` takes a reason and writes it on both paths, which is right
+   * when somebody typed one and wrong when the text lives in a response. This
+   * writes an empty reason on insert and leaves the column alone on update.
+   */
+  upsertResolutionStatus(input: {
+    projectId: string
+    category: string
+    findingId: string
+    status: Exclude<FindingStatus, 'open'>
+    title: string
+    by?: string | null
+  }): void {
+    const now = Date.now()
+    const existing = this.db.prepare(
+      'SELECT 1 FROM flow_report_resolutions WHERE project_id = ? AND category = ? AND finding_id = ?',
+    ).get(input.projectId, input.category, input.findingId)
+
+    if (existing) {
+      this.db.prepare(`UPDATE flow_report_resolutions
+        SET status = ?, title_when_resolved = ?, last_edited_at = ?, last_edited_by = ?
+        WHERE project_id = ? AND category = ? AND finding_id = ?`)
+        .run(input.status, input.title, now, input.by ?? null,
+          input.projectId, input.category, input.findingId)
+      return
+    }
+
+    this.db.prepare(`INSERT INTO flow_report_resolutions
+        (project_id, category, finding_id, status, reason, title_when_resolved,
+         resolved_at, resolved_by, last_edited_at, last_edited_by)
+      VALUES (?, ?, ?, ?, '', ?, ?, ?, NULL, NULL)`)
+      .run(input.projectId, input.category, input.findingId, input.status,
+        input.title, now, input.by ?? null)
+  }
+
+  /**
+   * Write a whole imported document at once.
+   *
+   * One transaction, because a half-applied import is a state nobody chose:
+   * some findings answered, some not, and no way to tell which without reading
+   * the document again beside the report.
+   *
+   * A row whose status closes the finding also writes a resolution. One that
+   * does not — `noted`, `accepted_risk` — records the account and leaves the
+   * finding where it is, which is what a response to open work is.
+   */
+  applyImport(input: {
+    projectId: string
+    sourceName: string
+    rows: Array<{
+      category: string
+      findingId: string
+      findingTitle: string
+      body: string
+      status: FindingStatus
+    }>
+    by?: string | null
+  }): number {
+    // One response per finding per document. A document that names the same
+    // finding twice — a summary table repeating a heading, a section covered in
+    // two places — would otherwise write the same account twice, and the second
+    // copy is not a second account of anything.
+    const seen = new Set<string>()
+    const rows = input.rows.filter((r) => {
+      const key = `${r.category}::${r.findingId}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+
+    const tx = this.db.transaction(() => {
+      for (const row of rows) {
+        this.addResponse({
+          projectId: input.projectId,
+          category: row.category,
+          findingId: row.findingId,
+          body: row.body,
+          source: 'imported',
+          sourceName: input.sourceName,
+          by: input.by ?? null,
+        })
+        if (row.status !== 'open') {
+          // `reason` is only supplied on an insert. Passing an empty string
+          // through saveResolution would blank the column on a resolution that
+          // already exists, and although nothing reads it any more — the text
+          // lives in the responses — overwriting what somebody wrote is not
+          // this code's business.
+          this.upsertResolutionStatus({
+            projectId: input.projectId,
+            category: row.category,
+            findingId: row.findingId,
+            status: row.status as Exclude<FindingStatus, 'open'>,
+            title: row.findingTitle,
+            by: input.by ?? null,
+          })
+        }
+      }
+      return rows.length
+    })
+    return tx()
+  }
+
   /** Returns whether anything went, so a route can answer 404 rather than
    *  reporting success for an id that names nothing. */
   deleteResponse(id: string): boolean {
