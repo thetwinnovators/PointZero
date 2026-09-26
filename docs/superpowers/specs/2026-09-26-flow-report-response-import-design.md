@@ -141,23 +141,78 @@ Markdown file to know what was said. Rejected for that reason, not on cost.
 
 ## What gets written
 
-One appended entry on the existing single resolution row, because the earlier
-resolution spec requires one record per finding that edits update rather than
-duplicate. `resolvedAt`/`resolvedBy` survive; `lastEditedAt`/`lastEditedBy` move.
+### Superseded: appending into one field
 
+An earlier draft appended each imported response into the single `reason` column
+under a dated separator. That is withdrawn. The requirement is that every
+response is **saved, editable and deletable individually**, and text appended
+into a blob cannot be any of those three — removing the third entry means
+hand-editing a field and hoping the separators still line up.
+
+### One record per response
+
+```sql
+CREATE TABLE flow_report_responses (
+  id           TEXT PRIMARY KEY,
+  project_id   TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  finding_id   TEXT NOT NULL,   -- findingKey: the lowercased title
+  body         TEXT NOT NULL,
+  source       TEXT NOT NULL,   -- 'typed' | 'imported'
+  source_name  TEXT,            -- the filename, when imported
+  created_at   INTEGER NOT NULL,
+  created_by   TEXT,
+  edited_at    INTEGER,
+  edited_by    TEXT
+)
 ```
-<existing reason, if any, unchanged>
 
-── Response imported 26 Sept 2026 from flowagent-response-2026-09-26.md ──
-<response body, verbatim>
-```
+Keyed on `(project_id, category, finding_id)` — the same identity as a
+resolution — so responses survive a rescan on exactly the same terms, which is
+what "persists" has to mean here. Indexed on those three.
 
-**Verbatim.** A summary of somebody's reasoning is not their reasoning, and the
-person reading this in six months is entitled to what was actually written. The
-separator names the file and the date so a later reader can tell an imported
-account from a typed one without being told.
+`source` is recorded because a reader is entitled to know whether an account was
+typed by the person in front of them or arrived in a file, and `source_name`
+says which file. Bodies are stored **verbatim**: a summary of somebody's
+reasoning is not their reasoning.
 
-If no reason exists yet, the same block is written without a leading blank line.
+### The reason column moves
+
+`flow_report_resolutions` keeps the status and the dates and **stops holding
+text**. Two places holding the same prose would drift, and the one that lost
+would be whichever the next reader happened not to open.
+
+`isClosedBy` currently requires a non-empty `reason`. It becomes: a closing
+status **and at least one response**. The rule the earlier spec set — that a
+finding cannot be resolved without a stated reason — is unchanged; it is now
+counted rather than measured by string length.
+
+A consequence, and it is the right one: **deleting the last response on a
+resolved finding reopens it.** A resolution with nothing said for it is exactly
+what the original spec forbade. The delete confirmation says so before it
+happens rather than letting the score move unannounced.
+
+### Migration
+
+Data migration 2, in the existing `DATA_MIGRATIONS` array: every
+`flow_report_resolutions` row with a non-empty reason becomes one
+`flow_report_responses` row — `source: 'typed'`, `created_at` from
+`resolved_at`, `edited_at` from `last_edited_at` — and the column is then left
+unused rather than dropped, so a mistake here is recoverable by reading it back.
+The 23 existing resolutions on this machine are real work and do not get
+rewritten in place.
+
+### Editing and deleting
+
+- **Edit** — `PATCH /responses/:id` replaces `body`, sets `edited_at`/`edited_by`.
+  `created_at` and `source` never move: an edited imported response is still an
+  imported response, and claiming otherwise would launder its provenance.
+- **Delete** — `DELETE /responses/:id`, one row, confirmed in the panel. If it
+  was the last one on a closed finding, the response goes and the finding
+  reopens, both stated in the confirmation.
+- Both are available whatever the source. An imported response is not a
+  second-class record; it is someone's account of work that happens to have
+  arrived in a file.
 
 ## Guarding against the wrong document
 
@@ -196,24 +251,39 @@ parses it.
 | File | Responsibility |
 |---|---|
 | `daemon/src/flow-reports/responseImport.ts` | Pure. Parse the document into sections and responses; normalise headings; match against a run; apply the verdict rules. Returns a proposed change set. Knows nothing about HTTP or the database. |
-| `daemon/src/flow-reports/store.ts` | Gains `applyResolutions(rows)` — the batch sibling of `saveResolution`, in one transaction. |
-| `daemon/src/flow-reports/routes.ts` | Two routes, below. |
+| `daemon/src/flow-reports/store.ts` | `responses(projectId)`, `addResponse`, `editResponse`, `deleteResponse`, and `applyImport(rows)` — the batch one, in a single transaction. |
+| `daemon/src/flow-reports/routes.ts` | Five routes, below. |
 | `src/flow-reports/ResponseImport.tsx` | File picker, preview table, apply. |
-| `src/flow-reports/api.ts` | `previewResponses()`, `applyResponses()`, plus `noted` in the status type and label. |
+| `src/flow-reports/ResponseList.tsx` | The thread on a finding: each response with its date, source, edit and delete. |
+| `src/flow-reports/api.ts` | `previewResponses()`, `applyResponses()`, `addResponse()`, `editResponse()`, `deleteResponse()`, plus `noted` in the status type and label. |
 
 ### Routes
 
 ```
-POST /flow-reports/runs/:id/responses/preview
+POST   /flow-reports/runs/:id/responses/preview
   body: { text: string, filename: string }
   →    { document: { title, sections }, rows: ProposedChange[], counts }
   Reads nothing, writes nothing.
 
-POST /flow-reports/runs/:id/responses/apply
+POST   /flow-reports/runs/:id/responses/apply
   body: { filename: string, rows: AcceptedChange[] }
   →    { run: FlowReportRun, applied: number }
   One transaction. Returns the recomputed run, as the status route does.
+
+POST   /flow-reports/runs/:id/responses
+  body: { category, findingId, body, status? }
+  →    { run: FlowReportRun }
+  One typed response. This is what the existing resolve panel becomes.
+
+PATCH  /flow-reports/responses/:id      body: { body }   → { run }
+DELETE /flow-reports/responses/:id                       → { run }
+  Both return the recomputed run: deleting the last response on a closed
+  finding reopens it, which moves the section score and the overall score.
 ```
+
+Edit and delete are keyed by response id alone and are not run-scoped —
+responses belong to the project, and a response added against one run is the
+same record when read from the next.
 
 `preview` is deliberately separate and side-effect free, so the expensive,
 irreversible half is a distinct act the user takes after seeing the cheap half.
@@ -270,14 +340,44 @@ Unit, `daemon/src/flow-reports/__tests__/responseImport.test.ts`:
 
 Store, in the existing store test file:
 
-- `applyResolutions` writes all rows or none
-- appending preserves `resolvedAt`/`resolvedBy` and moves `lastEditedAt`
+- `applyImport` writes all rows or none
+- a second response on a finding adds a record rather than replacing the first
+- responses are found again under the same key after a new run — the point of
+  "persists"
+- editing sets `edited_at` and leaves `created_at`, `source` and `source_name`
+  alone
+- deleting removes one response and leaves its siblings
+- deleting the **last** response on a closed finding reopens that finding, and
+  the section score returns to what it was before
 - a `noted` row leaves `isClosedBy` false and the section score unchanged
+- the migration moves 23-style existing reasons into responses without losing
+  `resolved_at` or `resolved_by`
 
 Route:
 
-- `preview` writes nothing — resolutions before and after are identical
+- `preview` writes nothing — responses before and after are identical
 - `apply` rejects a row whose finding is not in the run
+- `PATCH`/`DELETE` on a response id that does not exist give 404, not a silent
+  success
+
+## Scope note
+
+Requiring every response to be individually editable and deletable turned this
+from "an importer" into "an importer and a change to how a finding holds text".
+The second half touches the working resolve panel and migrates 23 existing
+records. It is the right shape — a finding accumulates accounts over months of
+rescans, and one blob cannot be edited entry by entry — but it is the larger
+half of the work and should be built first, with the importer on top of it.
+
+Suggested order:
+
+1. `flow_report_responses`, the migration, and `isClosedBy` counting responses
+2. The panel: a thread with add, edit and delete — no importer yet
+3. The parser and preview
+4. `noted`, and `accepted_risk` finally getting a label
+
+Stopping after 2 leaves the product better than it is now. Stopping after 3 is
+the feature as asked for.
 
 ## Open questions for review
 
@@ -287,3 +387,5 @@ Route:
    `noted`. Too conservative?
 3. **`accepted_risk` gaining a label and a rendering** is a side effect of this
    work. Worth doing here, or left alone?
+4. **Deleting the last response reopens the finding** — correct, or should the
+   resolution stand with nothing said for it?
