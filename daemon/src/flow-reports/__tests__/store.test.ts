@@ -264,6 +264,66 @@ describe('runs', () => {
   })
 })
 
+describe('deleting a run', () => {
+  it('takes the run and leaves the rest of the history', () => {
+    const p = project()
+    const keep = store.createRun(p.id)
+    const drop = store.createRun(p.id)
+
+    store.deleteRun(drop.id)
+
+    expect(store.getRun(drop.id)).toBeNull()
+    expect(store.listRuns(p.id).map((r) => r.id)).toEqual([keep.id])
+  })
+
+  it('repoints the project latest run rather than leaving it dangling', () => {
+    const p = project()
+    const first = store.createRun(p.id)
+    const latest = store.createRun(p.id)
+    expect(store.getProject(p.id)?.latestRunId).toBe(latest.id)
+
+    store.deleteRun(latest.id)
+
+    expect(store.getProject(p.id)?.latestRunId).toBe(first.id)
+  })
+
+  it('leaves the project with no latest run when the last one goes', () => {
+    const p = project()
+    const only = store.createRun(p.id)
+    store.deleteRun(only.id)
+    expect(store.getProject(p.id)?.latestRunId).toBeNull()
+  })
+
+  // Resolutions are keyed by project and finding, not by run — that is what
+  // carries them across a rescan. A run being deleted must not take the record
+  // of what somebody decided with it.
+  it('keeps the resolutions, which never belonged to the run', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.saveResolution({
+      projectId: p.id,
+      category: 'security_qa',
+      findingId: 'no robots.txt',
+      status: 'resolved',
+      reason: 'Added in commit 21a59a5.',
+      title: 'No robots.txt',
+    })
+
+    store.deleteRun(run.id)
+
+    expect(store.resolutions(p.id).get('security_qa::no robots.txt')?.reason)
+      .toBe('Added in commit 21a59a5.')
+  })
+
+  it('does nothing and does not throw for a run that is already gone', () => {
+    const p = project()
+    const run = store.createRun(p.id)
+    store.deleteRun(run.id)
+    expect(() => store.deleteRun(run.id)).not.toThrow()
+    expect(store.listRuns(p.id)).toHaveLength(0)
+  })
+})
+
 describe('sections', () => {
   const section = (over: Partial<ReportSectionResult> = {}): ReportSectionResult => ({
     category: 'security_qa',

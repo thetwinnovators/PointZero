@@ -35,7 +35,7 @@ import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, dirname, basename, parse } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { openRepository } from './scanner/boundary.js'
-import { readArtifact, writeArtifact, type WrittenArtifact } from './report/artifacts.js'
+import { readArtifact, removeArtifact, writeArtifact, type WrittenArtifact } from './report/artifacts.js'
 import { sectionMetrics } from './report/metrics.js'
 import { allAnalyzers } from './analyzers/adapters.js'
 import { describePlainly, isGenericReading, actionSteps } from './report/plainLanguage.js'
@@ -45,6 +45,13 @@ import {
   CATEGORY_LABEL, DEFAULT_SETTINGS, FINDING_STATUSES,
   type AnalysisSettings, type FindingStatus, type FlowReportRun, type ReportCategory,
 } from './types.js'
+
+/** A run in one of these has stopped for good, however it ended. Defined once:
+ *  the progress stream and the delete route both have to agree about what
+ *  "finished" means, and two copies of a list eventually become two lists. */
+const TERMINAL_RUN_STATUSES: ReadonlySet<string> = new Set([
+  'completed', 'completed_with_warnings', 'failed', 'cancelled',
+])
 
 /** Directories nobody is choosing as a repository, and that cost seconds to
  *  stat on Windows. Hidden by default rather than refused. */
@@ -425,6 +432,40 @@ export function registerFlowReportRoutes(
     return { run: enrich(fresh), running: manager.isRunning(id) }
   })
 
+  /**
+   * Delete a run that produced nothing.
+   *
+   * The rule is enforced here rather than by hiding a button: a run with a
+   * summary is a report somebody could still read, and the history line is
+   * drawn from those scores. Only a run that finished with no summary at all
+   * can go, which is the same set the list marks with a dash.
+   *
+   * A run still going is refused rather than deleted. The manager is writing to
+   * it, and pulling the rows out from under it would leave the half of the
+   * write that had not happened yet with nowhere to land.
+   */
+  app.delete('/flow-reports/runs/:id', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    if (manager.isRunning(id) || !TERMINAL_RUN_STATUSES.has(run.status)) {
+      return reply.code(409).send({ error: 'This run is still going. Cancel it first.' })
+    }
+    if (run.summary) {
+      return reply.code(409).send({
+        error: 'This run produced a report, so it is kept. Only runs that finished '
+          + 'with nothing can be removed.',
+      })
+    }
+
+    for (const reference of store.deleteRun(id)) {
+      try { removeArtifact(reference) } catch { /* the rows are gone either way */ }
+    }
+    return { ok: true }
+  })
+
   app.post('/flow-reports/runs/:id/cancel', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const id = (req.params as any).id as string
@@ -471,8 +512,7 @@ export function registerFlowReportRoutes(
     // empty bar for a run that is already three sections in.
     send({ runId: id, status: run.status, progress: run.progress, currentStage: run.currentStage })
 
-    const TERMINAL = new Set(['completed', 'completed_with_warnings', 'failed', 'cancelled'])
-    if (TERMINAL.has(run.status)) {
+    if (TERMINAL_RUN_STATUSES.has(run.status)) {
       reply.raw.end()
       return
     }
@@ -480,7 +520,7 @@ export function registerFlowReportRoutes(
     const unsub = manager.subscribe((e) => {
       if (e.runId !== id) return
       send(e)
-      if (e.status && TERMINAL.has(e.status)) reply.raw.end()
+      if (e.status && TERMINAL_RUN_STATUSES.has(e.status)) reply.raw.end()
     })
 
     req.raw.on('close', unsub)

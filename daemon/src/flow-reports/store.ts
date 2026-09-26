@@ -147,6 +147,47 @@ export class FlowReportStore {
 
   /** Removes the project and everything that belonged to it. There is no
    *  orphan state worth keeping: a run without its project cannot be read. */
+  /**
+   * Remove one run and everything that belongs only to it.
+   *
+   * Resolutions are not touched. They are keyed by project and finding title,
+   * not by run — that is what carries them across a rescan — so a run going
+   * away must not take the record of what was decided with it.
+   *
+   * `latest_run_id` is repointed rather than left dangling. A project whose
+   * latest run does not exist reads as a project that has never been run, and
+   * the next reader would have no way to tell that from the truth.
+   *
+   * Returns the artifact files that are now unreferenced, for the caller to
+   * remove from disk. They are not deleted here because a file cannot be put
+   * back if the transaction rolls back, and rows can.
+   */
+  deleteRun(id: string): string[] {
+    const files = (this.db.prepare(
+      'SELECT storage_reference FROM flow_report_artifacts WHERE run_id = ?',
+    ).all(id) as Array<{ storage_reference: string }>).map((r) => r.storage_reference)
+
+    const tx = this.db.transaction((runId: string) => {
+      const row = this.db.prepare('SELECT project_id FROM flow_report_runs WHERE id = ?')
+        .get(runId) as { project_id: string } | undefined
+      if (!row) return
+
+      this.db.prepare('DELETE FROM flow_report_sections WHERE run_id = ?').run(runId)
+      this.db.prepare('DELETE FROM flow_report_artifacts WHERE run_id = ?').run(runId)
+      this.db.prepare('DELETE FROM flow_report_events WHERE run_id = ?').run(runId)
+      this.db.prepare('DELETE FROM flow_report_runs WHERE id = ?').run(runId)
+
+      const latest = this.db.prepare(
+        'SELECT id FROM flow_report_runs WHERE project_id = ? ORDER BY created_at DESC LIMIT 1',
+      ).get(row.project_id) as { id: string } | undefined
+      this.db.prepare('UPDATE flow_report_projects SET latest_run_id = ? WHERE id = ? AND latest_run_id = ?')
+        .run(latest?.id ?? null, row.project_id, runId)
+    })
+    tx(id)
+
+    return files
+  }
+
   deleteProject(id: string): void {
     const tx = this.db.transaction((projectId: string) => {
       const runs = this.db.prepare('SELECT id FROM flow_report_runs WHERE project_id = ?')

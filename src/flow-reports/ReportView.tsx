@@ -34,7 +34,7 @@ import {
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
 import { RunHistoryList, RunTrend } from './RunHistory.js'
 
-export default function ReportView({ run, onRunChange, runs, onSelectRun }: {
+export default function ReportView({ run, onRunChange, runs, onSelectRun, onDeleteRun }: {
   run: FlowReportRun
   /** Given only for a finished run. The daemon recomputes the scores and hands
    *  back the whole run, so the page replaces what it holds rather than
@@ -45,6 +45,7 @@ export default function ReportView({ run, onRunChange, runs, onSelectRun }: {
    *  cannot select from is a list of dead labels. */
   runs?: FlowReportRun[]
   onSelectRun?: (id: string) => void
+  onDeleteRun?: (id: string) => void
 }) {
   const [open, setOpen] = useState<string | null>(
     // The worst-scoring section with findings, opened by default — the page
@@ -62,7 +63,9 @@ export default function ReportView({ run, onRunChange, runs, onSelectRun }: {
 
   return (
     <div className="space-y-5">
-      {run.summary && <Summary run={run} runs={runs} onSelectRun={onSelectRun} />}
+      {run.summary && (
+        <Summary run={run} runs={runs} onSelectRun={onSelectRun} onDeleteRun={onDeleteRun} />
+      )}
 
       <div className="space-y-2">
         {run.sections.map((s) => (
@@ -93,6 +96,7 @@ function Summary({ run, runs, onSelectRun }: {
   run: FlowReportRun
   runs?: FlowReportRun[]
   onSelectRun?: (id: string) => void
+  onDeleteRun?: (id: string) => void
 }) {
   const s = run.summary!
   const band = scoreBand(s.overallScore)
@@ -181,6 +185,7 @@ function Summary({ run, runs, onSelectRun }: {
                   runs={history.runs}
                   selected={run.id}
                   onSelect={history.onSelect}
+                  onDelete={onDeleteRun}
                 />
               </div>
             </>

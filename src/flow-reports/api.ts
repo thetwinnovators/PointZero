@@ -333,6 +333,17 @@ export const getRun = (runId: string) =>
 export const cancelRun = (runId: string) =>
   json<{ ok: true }>(`/flow-reports/runs/${runId}/cancel`, { method: 'POST' })
 
+/** Remove a run that finished with nothing to show. The daemon refuses a run
+ *  that produced a report or is still going, so the check below is which button
+ *  to draw, not whether the rule holds. */
+export const deleteRun = (runId: string) =>
+  json<{ ok: true }>(`/flow-reports/runs/${runId}`, { method: 'DELETE' })
+
+/** A run that finished and produced nothing: no report to lose, and the dash
+ *  the history list shows in place of a score. */
+export const isEmptyRun = (r: FlowReportRun): boolean =>
+  TERMINAL.has(r.status) && !r.summary
+
 /**
  * Mark a finding resolved, or put it back.
  *

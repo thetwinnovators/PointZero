@@ -6,8 +6,9 @@
 // at, and how did the score get here", and because the line and the list are
 // shown side by side and must never disagree about which runs exist.
 
-import { TERMINAL, type FlowReportRun } from './api.js'
-import { useId } from 'react'
+import { Trash2 } from 'lucide-react'
+import { isEmptyRun, TERMINAL, type FlowReportRun } from './api.js'
+import { useId, useState } from 'react'
 
 const RUN_STAMP: Intl.DateTimeFormatOptions =
   { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
@@ -265,17 +266,52 @@ export function RunTrend({ runs, selected, onSelect }: {
 // Every run, newest first, as the thing you actually click. It carries the
 // labels and the keyboard: the chart beside it plots the same runs and hands
 // selection here rather than offering a second set of controls.
-export function RunHistoryList({ runs, selected, onSelect }: {
+export function RunHistoryList({ runs, selected, onSelect, onDelete }: {
   runs: FlowReportRun[]
   selected: string | null
   onSelect: (id: string) => void
+  /** Offered only for runs that finished with nothing. The daemon enforces the
+   *  same rule, so leaving this out removes a control rather than a guard. */
+  onDelete?: (id: string) => void
 }) {
+  const [confirming, setConfirming] = useState<string | null>(null)
+
   return (
     <ul className="max-h-[180px] space-y-px overflow-y-auto pr-1">
       {runs.map((r) => {
         const on = r.id === selected
+
+        // Asked once, in the row itself. Deleting a run cannot be undone, and a
+        // control that removes something permanently on a single click sitting
+        // one pixel from the control that selects it is a mis-click waiting to
+        // happen.
+        if (confirming === r.id) {
+          return (
+            <li key={r.id}>
+              <div className="flex items-center gap-1.5 rounded-sm bg-white/[0.06] px-2 py-1 text-[11px]">
+                <span className="flex-1 truncate text-white/55">Remove for good?</span>
+                <button
+                  type="button"
+                  onClick={() => { setConfirming(null); onDelete?.(r.id) }}
+                  className="font-medium"
+                  style={{ color: 'var(--color-danger)' }}
+                >
+                  Remove
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(null)}
+                  className="text-white/40 transition-colors hover:text-white/70"
+                >
+                  No
+                </button>
+              </div>
+            </li>
+          )
+        }
+
         return (
-          <li key={r.id}>
+          <li key={r.id} className="group relative">
             <button
               type="button"
               onClick={() => onSelect(r.id)}
@@ -288,6 +324,22 @@ export function RunHistoryList({ runs, selected, onSelect }: {
               <span className="flex-1 truncate">{runStamp(r)}</span>
               <span className={on ? 'text-white/70' : 'text-white/30'}>{scoreMark(r)}</span>
             </button>
+
+            {/* Over the dash, because the only rows this appears on are the ones
+                whose score is a dash — there is no number here to cover up. */}
+            {onDelete && isEmptyRun(r) && (
+              <button
+                type="button"
+                onClick={() => setConfirming(r.id)}
+                title={`Remove the run of ${runStamp(r)}, which produced no report`}
+                aria-label={`Remove the run of ${runStamp(r)}`}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-white/30
+                  opacity-0 transition-opacity hover:text-[color:var(--color-danger)]
+                  focus:opacity-100 group-hover:opacity-100"
+              >
+                <Trash2 size={11} />
+              </button>
+            )}
           </li>
         )
       })}

@@ -26,7 +26,7 @@ import {
 import ReportView from './ReportView.js'
 import { RunPicker } from './RunHistory.js'
 import {
-  cancelRun, downloadArtifact, getProject, getRun, listRuns, runLog, startRun,
+  cancelRun, deleteRun, downloadArtifact, getProject, getRun, listRuns, runLog, startRun,
   subscribeRun, updateProject,
   CATEGORY_LABEL, REPORT_CATEGORIES, STATUS_LABEL, TERMINAL,
   type AnalysisSettings, type FlowReportProject, type FlowReportRun, type RunLogEvent,
@@ -398,6 +398,14 @@ export default function FlowReportProjectPage() {
           onRunChange={setRun}
           runs={runs}
           onSelectRun={(id) => void loadRuns(id)}
+          onDeleteRun={(id) => {
+            // No id passed to the reload: the run that was selected may be the
+            // one that just went, so the newest surviving run is chosen rather
+            // than asking for one that no longer exists.
+            void deleteRun(id)
+              .then(() => loadRuns())
+              .catch((e: Error) => setError(e.message))
+          }}
         />
       )}
 

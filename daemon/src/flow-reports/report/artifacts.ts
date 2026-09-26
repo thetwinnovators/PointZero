@@ -13,7 +13,7 @@
 // the database is an absolute path and a reference on its own reveals nothing.
 
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, rmdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import type { ReportArtifact, ReportCategory } from '../types.js'
@@ -103,4 +103,23 @@ export function readArtifact(storageReference: string): Buffer | null {
   const target = insideArtifactRoot(runId, rest[0]!)
   if (!existsSync(target)) return null
   return readFileSync(target)
+}
+
+/**
+ * Delete an artifact whose run has gone, by the same reference and through the
+ * same boundary check as reading one. A rendered report that outlives the run
+ * it describes is a file nothing points at and nobody will ever look for.
+ *
+ * Returns whether a file was removed. A reference with no file behind it is not
+ * an error: the point is that it is gone afterwards, and it already was.
+ */
+export function removeArtifact(storageReference: string): boolean {
+  const [runId, ...rest] = storageReference.split('/')
+  if (!runId || rest.length !== 1) return false
+  const target = insideArtifactRoot(runId, rest[0]!)
+  if (!existsSync(target)) return false
+  rmSync(target, { force: true })
+  // The run's own directory goes too, once the last file in it has.
+  try { rmdirSync(resolve(join(ARTIFACT_ROOT, runId))) } catch { /* not empty, or gone */ }
+  return true
 }
