@@ -528,7 +528,11 @@ function AppShell() {
       if (typeof path !== 'string' || !path.startsWith('/')) return
       navigate(path)
       cancelGlow?.()
-      cancelGlow = e.detail?.highlight ? glowRoute(path) : null
+      // `selector` points at something inside the page — a panel, a tab —
+      // rather than the rail entry. Without it the glow falls back to the rail.
+      cancelGlow = e.detail?.highlight
+        ? glowRoute(path, { selector: e.detail.selector })
+        : null
     }
     window.addEventListener('flowai:navigate', onNavigate)
     return () => {

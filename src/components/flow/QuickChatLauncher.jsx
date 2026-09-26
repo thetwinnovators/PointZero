@@ -478,7 +478,7 @@ export default function QuickChatLauncher() {
     const located = locateFromQuery(text)
     if (located) {
       window.dispatchEvent(new CustomEvent('flowai:navigate', {
-        detail: { path: located.route, highlight: true },
+        detail: { path: located.route, highlight: true, selector: located.selector },
       }))
       const reply = locationReply(located)
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])

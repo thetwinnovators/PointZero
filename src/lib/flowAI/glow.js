@@ -57,7 +57,7 @@ export function railSelector(route) {
 export function glowRoute(route, opts = {}) {
   if (typeof document === 'undefined' || !route) return () => {}
 
-  const selector = opts.selector ?? railSelector(route)
+  const selector = opts.selector || railSelector(route)
   const started = Date.now()
   let timer = null
   let cancelled = false

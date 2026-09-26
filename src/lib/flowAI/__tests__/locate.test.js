@@ -7,6 +7,9 @@
 import { describe, it, expect } from 'vitest'
 import { isLocationQuestion, locateFromQuery, locationReply, routeMapFromFeatures } from '../locate.js'
 import { FEATURES } from '../flowAgentKnowledgeBase.js'
+import { LANDMARKS } from '../landmarks.js'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 describe('recognising a question about where something is', () => {
   it.each([
@@ -84,5 +87,61 @@ describe('the route map the navigate action uses', () => {
       .filter((f) => !map[f.name.toLowerCase()])
       .map((f) => f.name)
     expect(missing).toEqual([])
+  })
+})
+
+// ── Landmarks: things inside a page ─────────────────────────────────────────
+//
+// "Where can I restart the daemon" has a real answer — a panel on the System
+// page — and used to get a lecture about systemctl. "Show me your Flow Trade
+// strategies" has one too, and used to land on the Flow Trade dashboard.
+
+describe('finding something inside a page', () => {
+  it.each([
+    ['where can I restart the daemon', '/system', 'daemon-controls'],
+    ['show me your Flow Trade strategies', '/flow-trade', 'flow-trade-strategies'],
+    ['where is my trade journal', '/flow-trade', 'flow-trade-journal'],
+    ['where is autopilot readiness', '/flow-trade', 'flow-trade-readiness'],
+  ])('%s → %s', (query, route, key) => {
+    const got = locateFromQuery(query)
+    expect(got.kind).toBe('landmark')
+    expect(got.route).toBe(route)
+    expect(got.selector).toBe(`[data-fm-landmark="${key}"]`)
+  })
+
+  // The ordering that matters. A landmark phrase contains a feature name, so
+  // checking features first would send somebody to the Flow Trade dashboard
+  // when they asked for the strategies inside it.
+  it('prefers the landmark over the feature whose name it contains', () => {
+    expect(locateFromQuery('show me your Flow Trade strategies').kind).toBe('landmark')
+    expect(locateFromQuery('take me to Flow Trade').kind).toBe('feature')
+  })
+
+  it('says what it found and what it is', () => {
+    expect(locationReply(locateFromQuery('where can I restart the daemon')))
+      .toMatch(/^Daemon controls — Start and stop the FlowAgent daemon/)
+  })
+})
+
+describe('every landmark points at something that renders', () => {
+  // A selector matching nothing fails silently — the glow simply never appears.
+  // These attributes are placed by hand in the views, so this is the thing that
+  // catches one being renamed or removed.
+  const sources = [
+    'src/views/SystemPanel.jsx',
+    'src/flow-trade/v2/V2Shell.jsx',
+  ].map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n')
+
+  it.each(LANDMARKS.map((l) => [l.key, l]))('%s has its anchor in the markup', (key, l) => {
+    const literal = `data-fm-landmark="${key}"`
+    // The Flow Trade tabs are anchored by a template, one per nav id.
+    const templated = key.startsWith('flow-trade-')
+      && sources.includes('data-fm-landmark={`flow-trade-${id}`}')
+      && sources.includes(`id: '${key.replace('flow-trade-', '')}'`)
+    expect(
+      sources.includes(literal) || templated,
+      `${key} has no data-fm-landmark anchor in the views, so its glow would never appear.`,
+    ).toBe(true)
+    expect(l.selector).toBe(`[data-fm-landmark="${key}"]`)
   })
 })

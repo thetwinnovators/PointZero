@@ -366,6 +366,8 @@ export function V2Shell() {
             <button
               key={id}
               onClick={() => navTo(id)}
+              // Anchors Flow AI's "show me X" glow. See lib/flowAI/landmarks.js.
+              data-fm-landmark={`flow-trade-${id}`}
               className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
                 active ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
               }`}

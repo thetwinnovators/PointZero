@@ -18,6 +18,7 @@
 // `data-fm-entity-id`, so there is nothing to add to the markup.
 
 import { FEATURES, featureFromQuery } from './flowAgentKnowledgeBase.js'
+import { landmarkFromQuery } from './landmarks.js'
 
 /**
  * Asking where something is, rather than what it is.
@@ -48,19 +49,42 @@ export function isLocationQuestion(query) {
  */
 export function locateFromQuery(query) {
   if (!isLocationQuestion(query)) return null
+
+  // Landmarks first. Their phrases are the more specific of the two — "Flow
+  // Trade strategies" contains "Flow Trade" — and sending somebody to the Flow
+  // Trade dashboard when they asked for strategies is the failure this exists
+  // to fix. Same for "restart the daemon", whose answer is a panel on the
+  // System page rather than a page of its own.
+  const landmark = landmarkFromQuery(query)
+  if (landmark) {
+    return {
+      kind: 'landmark',
+      landmark,
+      route: landmark.route,
+      selector: landmark.selector,
+      name: landmark.name,
+      what: landmark.what,
+    }
+  }
+
   const feature = featureFromQuery(query)
   if (!feature?.location?.route) return null
   return {
+    kind: 'feature',
     feature,
     route: feature.location.route,
     railLabel: feature.location.leftRailLabel ?? feature.name,
+    name: feature.name,
   }
 }
 
 /** What Flow AI says while it takes you there. Short: the navigation is the
  *  answer, and a paragraph explaining it would be read after arriving. */
-export function locationReply({ feature, railLabel }) {
-  return `${feature.name} is under ${railLabel} in the left rail — opening it now.`
+export function locationReply(located) {
+  if (located.kind === 'landmark') {
+    return `${located.name} — ${located.what} Opening it and lighting it up now.`
+  }
+  return `${located.name} is under ${located.railLabel} in the left rail — opening it now.`
 }
 
 /** Every route the app can be sent to, derived from the feature list.

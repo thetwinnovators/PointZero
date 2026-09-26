@@ -760,7 +760,7 @@ export default function SystemPanel() {
       )}
 
       {/* Controls */}
-      <div className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
+      <div data-fm-landmark="daemon-controls" className="rounded-lg border border-white/10 p-4 bg-white/[0.02]">
         <h3 className="text-xs font-semibold text-white/50 uppercase tracking-wider mb-3">Daemon controls</h3>
         <div className="flex flex-col gap-2">
         {/* Start */}
