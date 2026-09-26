@@ -605,7 +605,10 @@ export default function QuickChatLauncher() {
     // that..." style confirmations for every greeting.
     const intent = classifyIntent(text)
     const rc = getCurrentRouteContext()
-    let productKnowledge = buildProductKnowledgeBlock(rc)
+    // The question goes in too: somebody standing on one page routinely asks
+    // about another, and the route alone cannot tell the builder which
+    // feature to describe in full.
+    let productKnowledge = buildProductKnowledgeBlock(rc, { query: text })
     if (isMoneyFlowRoute(rc?.pathname)) {
       const profileBlock = buildMoneyFlowProfileBlock(moneyFlowOnboarding)
       const planBlock    = buildMoneyFlowPlanBlock(moneyFlowAdvisorPlan, moneyFlowGoals, moneyFlowCheckIns)

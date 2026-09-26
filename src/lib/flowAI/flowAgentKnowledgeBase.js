@@ -238,6 +238,82 @@ export const FEATURES = [
     cost: 'free',
   },
   {
+    key: 'flow-reports',
+    name: 'Flow Reports',
+    category: 'intelligence',
+    status: 'production',
+    purpose: 'Static analysis of a code repository on this machine. Point it at a folder and it reads the code and reports in fourteen sections, from error handling to security. It is about software quality — nothing to do with money, transactions or financial metrics.',
+    location: { route: '/flow-reports', leftRailLabel: 'Flow Reports' },
+    capabilities: [
+      'Reads a local folder and scores fourteen sections out of 100',
+      'Findings carry severity, confidence, evidence with file paths, and a recommendation',
+      'Responses: write an account of what was done about a finding, edit it, delete it',
+      'Import responses from a Markdown document that answers the report',
+      'Resolve a finding, mark it not applicable, or leave a response on record',
+      'Exports a Markdown and a PDF per run, plus one Markdown per section',
+      'Run history with a score trend; runs that produced nothing can be removed',
+    ],
+    inputs: ['A repository folder on this machine', 'A response document answering a previous report'],
+    outputs: ['Scored sections', 'Findings with evidence', 'Markdown and PDF reports'],
+    related: ['poschi-reports', 'flow-code', 'agent-watch'],
+    limitations: [
+      'Static analysis only — nothing in the repository is executed, installed or built',
+      'Reads only inside the folder chosen, never outside it',
+      'A score is a measurement; resolving a finding records a claim about work done, not a measurement',
+    ],
+    cost: 'free',
+  },
+  {
+    key: 'token-flow',
+    name: 'Token Flow',
+    category: 'tools',
+    status: 'production',
+    purpose: 'Counts the tokens in a piece of text and cuts it down so it fits a model context window. For trimming prompts and documents before sending them to an LLM — not a cryptocurrency or payments feature.',
+    location: { route: '/token-flow', leftRailLabel: 'Token Flow' },
+    capabilities: [
+      'Counts tokens and characters as you type or paste',
+      'Four reduction modes that shorten text deterministically',
+      'Optional rewrite by the local model, with a stated character limit',
+      'Upload a file instead of pasting',
+      'Runs standalone in a browser as well as inside FlowAgent',
+    ],
+    inputs: ['Pasted text', 'An uploaded text file'],
+    outputs: ['Token and character counts', 'Reduced or rewritten text'],
+    related: ['chat', 'documents'],
+    limitations: [
+      'The local model can only rewrite what fits its context window; the limit is shown on screen',
+    ],
+    cost: 'free',
+  },
+  {
+    key: 'poschi-reports',
+    name: 'POSCHI Reports',
+    category: 'intelligence',
+    status: 'production',
+    purpose: 'The reports FlowAgent produces about the POSCHI product specifically, kept apart from the general repository analysis.',
+    location: { route: '/poschi/reports', leftRailLabel: 'POSCHI Reports' },
+    capabilities: ['Lists POSCHI reports', 'Opens a report and its findings'],
+    inputs: ['POSCHI analysis runs'],
+    outputs: ['Reports and findings'],
+    related: ['flow-reports', 'agent-watch'],
+    limitations: [],
+    cost: 'free',
+  },
+  {
+    key: 'agent-watch',
+    name: 'Agent Watch',
+    category: 'intelligence',
+    status: 'production',
+    purpose: 'Watches what the background agents are doing — what has run, what is running and what they produced.',
+    location: { route: '/agent-watch', leftRailLabel: 'Agent Watch' },
+    capabilities: ['Shows agent activity', 'Surfaces what each run produced'],
+    inputs: ['Agent and daemon activity'],
+    outputs: ['Activity view'],
+    related: ['flow-reports', 'workflows', 'operator'],
+    limitations: [],
+    cost: 'free',
+  },
+  {
     key: 'flow-code',
     name: 'Flow Code',
     category: 'intelligence',
@@ -536,61 +612,131 @@ export const WHATS_NEW = `RECENT FLOWAGENT UPDATES (last 30 days):
 - .money CSS class moved to Roboto Mono (brand compliance)
 - V1 Money Flow surface removed — V2 is canonical at /money-flow`
 
+/**
+ * The feature a question is about, found by name in the text.
+ *
+ * Longest name first, so "Flow Reports" is not matched as "Flow" by something
+ * else, and word-bounded so "Flow Code" does not match inside "Flow Coder".
+ * Returns null when the question names nothing, which is the common case.
+ */
+export function featureFromQuery(query) {
+  const text = String(query || '').toLowerCase()
+  if (!text) return null
+  return [...FEATURES]
+    .sort((a, b) => b.name.length - a.name.length)
+    .find((f) => new RegExp(`\\b${f.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)
+      .test(text)) ?? null
+}
+
+/** One feature, in full. */
+function deepBlock(f, heading) {
+  return `${heading}
+Feature: ${f.name} (key: ${f.key}, status: ${f.status})
+Route: ${f.location.route ?? 'no route'}
+Purpose: ${f.purpose}
+Capabilities:
+${f.capabilities.map(c => `  - ${c}`).join('\n')}
+Inputs: ${f.inputs.join(' · ')}
+Outputs: ${f.outputs.join(' · ')}
+Related features: ${f.related.join(', ')}
+Limitations:
+${f.limitations.map(l => `  - ${l}`).join('\n')}${f.requires ? `\nRequires: ${f.requires.join(', ')}` : ''}`
+}
+
+/**
+ * What FlowAgent is, for a model answering questions about it.
+ *
+ * ── The list of features is never dropped ────────────────────────────────────
+ *
+ * An earlier version capped the block and, when over budget, rebuilt it without
+ * the one-line list of every feature. That list is the whole point: without it
+ * the model has no idea Flow Academy or Token Flow exist, and it answers from
+ * whatever documents retrieval happened to supply — which is how "Flow Reports"
+ * came back as a view of financial metrics and transactions. The list is the
+ * last thing to go, not the first. What gets trimmed instead is the deep
+ * context, which is a luxury beside knowing the thing exists at all.
+ *
+ * ── The question is read, not just the route ─────────────────────────────────
+ *
+ * Somebody standing on Flow Reports may ask about Flow Academy. Naming a
+ * feature in the question pulls that feature's full record in, so the answer
+ * comes from the record rather than from the name alone.
+ */
 export function buildProductKnowledgeBlock(routeContext, opts = {}) {
-  const maxLen = opts.maxLen ?? 3500
+  // The feature list alone is ~4,500 characters across 27 features, and it is
+  // the part that must never be dropped. The budget is set above it with room
+  // for one feature in full, rather than below it as the old 3,500 was.
+  const maxLen = opts.maxLen ?? 7500
 
   // Find the feature record matching the current page (by route or by viewKey)
   const here = FEATURES.find(f => f.location.route === routeContext?.pathname)
     ?? (routeContext?.viewKey ? FEATURES.find(f => f.key === routeContext.viewKey) : null)
 
+  const asked = featureFromQuery(opts.query)
+
   const currentPageBlock = here
-    ? `CURRENT PAGE — DEEP CONTEXT:
-Feature: ${here.name} (key: ${here.key}, status: ${here.status})
-Purpose: ${here.purpose}
-Capabilities:
-${here.capabilities.map(c => `  - ${c}`).join('\n')}
-Inputs: ${here.inputs.join(' · ')}
-Outputs: ${here.outputs.join(' · ')}
-Related features: ${here.related.join(', ')}
-Limitations:
-${here.limitations.map(l => `  - ${l}`).join('\n')}${here.requires ? `\nRequires: ${here.requires.join(', ')}` : ''}`
+    ? deepBlock(here, 'CURRENT PAGE — DEEP CONTEXT:')
     : `CURRENT PAGE: Unknown route (${routeContext?.pathname ?? 'unset'}). User may be on a transient or admin surface.`
 
-  const otherFeaturesBlock = FEATURES
-    .filter(f => f.key !== here?.key)
+  // The feature the question named, when it is not already the one in full.
+  const askedBlock = asked && asked.key !== here?.key
+    ? `\n${deepBlock(asked, 'THE FEATURE THIS QUESTION IS ABOUT:')}\n`
+    : ''
+
+  // Every feature, one line each, with nothing filtered out.
+  //
+  // Not even the one already described in full above. Filtering the current or
+  // asked-about feature out of this list saves a line and costs correctness:
+  // the deep blocks are the first thing trimmed when the budget is tight, so a
+  // feature excluded from here on the grounds that it appears above can end up
+  // in neither. A repeated line is cheap; a missing feature is the whole bug.
+  const allFeaturesBlock = FEATURES
     .map(f => `  - ${f.name} (${f.location.route ?? 'no route'}, ${f.status}): ${f.purpose}`)
     .join('\n')
 
-  let block =
-`FLOWAGENT PRODUCT KNOWLEDGE (you are the resident expert on this product):
+  // Named as what it is. This is not reference material handed to an outsider;
+  // it is the app describing itself to the part of itself that answers
+  // questions. The wording matters: "knowledge base" invited the model to treat
+  // it as another retrieved source and to say it had no document on a feature,
+  // with the feature described two lines above.
+  const head = `FLOWAGENT PRODUCT KNOWLEDGE — THIS IS SELF-KNOWLEDGE, NOT A DOCUMENT.
+You are part of FlowAgent. This is what you are part of. Answer questions about
+any of it directly and without hedging, the way somebody says what their own
+hands do. Never describe it as a document, and never say one is missing.
 
 ${PRODUCT_OVERVIEW.trim()}
-
-${currentPageBlock}
-
-OTHER FEATURES IN FLOWAGENT:
-${otherFeaturesBlock}
-
-${PRODUCT_CONSTRAINTS.trim()}
 `
 
-  // Append WHATS_NEW block before capping
-  block += `\n${WHATS_NEW}\n`
+  const featureList = `
+EVERY FEATURE IN FLOWAGENT:
+${allFeaturesBlock}
 
-  // Cap length — drop other-features block first if over budget
-  if (block.length > maxLen) {
-    block =
-`FLOWAGENT PRODUCT KNOWLEDGE (you are the resident expert on this product):
-
-${PRODUCT_OVERVIEW.trim()}
-
-${currentPageBlock}
-
-${PRODUCT_CONSTRAINTS.trim()}
-
-${WHATS_NEW}
+If a question names one of these, answer from this list and from any deep context
+above it. Never answer a question about a FlowAgent feature from retrieved
+documents or from general knowledge — the documents are the user's own research
+and say nothing about this product. If a feature is not listed here, say it is
+not a FlowAgent feature rather than describing what the name sounds like.
 `
+
+  const tail = `\n${PRODUCT_CONSTRAINTS.trim()}\n\n${WHATS_NEW}\n`
+
+  // Trimmed in order of what can be spared, and the feature list is never in
+  // that order. A model that does not know a feature exists invents one: that
+  // is how "Flow Reports" came back as a view of financial metrics.
+  //
+  // What was asked about outranks the page it was asked from. Somebody on Flow
+  // Reports asking about Token Flow wants Token Flow described, and the record
+  // for the page they happen to be standing on can go first.
+  const layers = [
+    () => head + currentPageBlock + '\n' + askedBlock + featureList + tail,
+    () => head + currentPageBlock + '\n' + askedBlock + featureList,
+    () => head + askedBlock + featureList + tail,
+    () => head + askedBlock + featureList,
+    () => head + featureList,
+  ]
+  for (const build of layers) {
+    const candidate = build()
+    if (candidate.length <= maxLen) return candidate
   }
-
-  return block
+  return layers[layers.length - 1]()
 }

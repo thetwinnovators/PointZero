@@ -665,8 +665,21 @@ export function registerFlowReportRoutes(
   app.post('/flow-reports/runs/:id/cancel', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const id = (req.params as any).id as string
-    if (!store.getRun(id)) return reply.code(404).send({ error: 'not found' })
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
     manager.cancel(id)
+
+    // A run this manager is not running cannot be stopped by asking it to stop.
+    // That is what left a spinner at 84% with a Cancel button that did nothing:
+    // the daemon had restarted, the job was gone, and only the row remained.
+    // Pressing Cancel on one of those now closes the row itself.
+    if (!manager.isRunning(id) && !TERMINAL_RUN_STATUSES.has(run.status)) {
+      store.updateRun(id, {
+        status: 'cancelled',
+        completedAt: new Date().toISOString(),
+      })
+    }
     return { ok: true }
   })
 

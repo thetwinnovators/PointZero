@@ -1543,7 +1543,8 @@ Be concrete, not generic. Reference the actual feature name.`
     // Compute allRecent BEFORE buildSystemMessage so we can pass recentMessages
     const allRecent = chatMessagesFor(convId) // includes the user msg we just added
     const rc = getCurrentRouteContext()
-    const productKnowledge = buildProductKnowledgeBlock(rc)
+    // The question as well as the route — see the note in the knowledge base.
+    const productKnowledge = buildProductKnowledgeBlock(rc, { query: text })
     const systemMessage = buildSystemMessage(
       retrieved, text, allMemory, allTopics, allNotes, resolvedIntent, folders,
       pipelineResult?.contextText ?? null,

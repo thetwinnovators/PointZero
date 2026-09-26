@@ -199,6 +199,39 @@ export class AnalysisJobManager {
     this.verifyAbsences = o.verifyAbsences ?? verifyAbsences
     this.locate = o.locate ?? insightFor
     this.writeBrief = o.writeBrief ?? briefFor
+    this.failRunsThatDidNotSurvive()
+  }
+
+  /**
+   * Close off runs left mid-flight by a process that is no longer here.
+   *
+   * A run lives in this manager's memory. When the daemon stops — a restart, a
+   * crash, a machine going to sleep — that memory goes and the work with it,
+   * but the row keeps whatever status it had. The page then shows a spinner at
+   * 84% for ever, and Cancel does nothing, because `cancel` looks for a job
+   * this manager is running and there is no such job. One of these had been
+   * sitting at "analyzing" for five days.
+   *
+   * Nothing here can tell whether the analysis was nearly done or had barely
+   * started, and inventing a result would be worse than admitting it stopped.
+   * So the run is marked failed, with an error saying exactly what happened.
+   */
+  private failRunsThatDidNotSurvive(): void {
+    for (const run of this.store.runsInFlight()) {
+      this.store.updateRun(run.id, {
+        status: 'failed',
+        completedAt: new Date().toISOString(),
+        errors: [
+          ...run.errors,
+          {
+            stage: run.currentStage ?? 'unknown',
+            message: 'The daemon stopped while this run was going. Whatever it had '
+              + 'not finished is gone, so the run is recorded as failed rather than '
+              + 'left appearing to run. Start another when you want one.',
+          },
+        ],
+      })
+    }
   }
 
   subscribe(fn: Subscriber): () => void {

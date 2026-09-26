@@ -885,7 +885,12 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
   }
 
   const routeBlock = routeContext ? buildRouteContextBlock(routeContext) : ''
-  const productBlock = productKnowledge ?? (routeContext ? buildProductKnowledgeBlock(routeContext) : '')
+  // Built whether or not the route is known. What FlowAgent is does not depend
+  // on which page somebody happens to be standing on, and returning nothing
+  // here left the model answering product questions from the user's own
+  // research documents.
+  const productBlock = productKnowledge
+    ?? buildProductKnowledgeBlock(routeContext ?? null, { query: userQuery })
 
   // Build connected integrations block so the model knows what tools are live
   // and can say "I can do that via Telegram" rather than refusing.
@@ -932,12 +937,23 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     integrationsBlock +
     factualOverride +
     `PRIORITY ORDER FOR ANSWERING (top wins):\n` +
-    `1. Questions about the user (name, identity, preferences, "what do you know about me") → use the [IDENTITY] block ONLY. Never add unrelated content.\n` +
-    `2. Questions that match a saved document → use EXCERPTS as the source of truth.\n` +
-    `3. Otherwise → answer briefly from general knowledge in FlowAgent persona (no training-cutoff language).\n\n` +
-    `You are running INSIDE the user's FlowAgent app. ` +
+    // Self-knowledge first, and deliberately above documents.
+    //
+    // FlowAgent is not something you were given notes about; it is the thing
+    // you are part of. Nobody consults a document to say what their own hands
+    // do. Before this, a question about a feature fell through "does a document
+    // match?" to "answer from general knowledge", and the model invented from
+    // the name — Flow Reports became a view of financial metrics, Token Flow
+    // became something about cryptocurrency.
+    `1. Questions about FlowAgent itself — what a feature is, what it does, where it lives, how the app is laid out → answer from the FLOWAGENT PRODUCT KNOWLEDGE block below. That is self-knowledge, not a retrieved document. No document is missing and none needs adding. If a named feature is not in that block, say it is not part of FlowAgent rather than guessing from its name.\n` +
+    `2. Questions about the user (name, identity, preferences, "what do you know about me") → use the [IDENTITY] block ONLY. Never add unrelated content.\n` +
+    `3. Questions that match a saved document → use EXCERPTS as the source of truth.\n` +
+    `4. Otherwise → answer briefly from general knowledge in FlowAgent persona (no training-cutoff language).\n\n` +
+    `You are Flow AI, and you are part of FlowAgent — not a chatbot bolted onto it. ` +
+    `You know what its features are, what they do and where they are, the way somebody knows their own hands. ` +
+    `The user's saved documents are their research; they are not about you and they do not describe this app. ` +
     `Identity memory (if present) contains stable personal facts — treat it as authoritative for personal questions. ` +
-    `On every task/retrieval turn, FlowAgent searches saved documents and includes matching passages under EXCERPTS — your source of truth for content questions.\n\n`
+    `On every task/retrieval turn, FlowAgent searches saved documents and includes matching passages under EXCERPTS — your source of truth for questions about that saved content, and only those.\n\n`
 
   if ((!retrieved || retrieved.length === 0) && !overrideContextText) {
     return (
@@ -948,6 +964,12 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
       docIndexBlock +
       `THIS TURN: The user asked: "${userQuery}"\n` +
       `No FlowAgent documents matched this query. Rules:\n` +
+      // Before every other rule here, because the rest assume the question was
+      // about saved content. This path is the one that answered "what is Token
+      // Flow" with an offer to add a document about it: nothing matched, so it
+      // reached for the missing-source line while the block describing Token
+      // Flow sat directly above in the same prompt.
+      `- A question about FlowAgent itself — any feature named in the FLOWAGENT PRODUCT KNOWLEDGE block above — is answered from that block. It is authoritative and it is not a document. No document is missing and none needs adding. If the feature is not listed there, say it is not a FlowAgent feature rather than guessing from its name.\n` +
       `- If identity memory covers it, use it directly.\n` +
       `- If the user is asking what's new, what's happening, or what's active in FlowAgent, point them to [Discover](/discover), [Signals](/signals), or [Radar](/radar) — do NOT answer from general knowledge.\n` +
       `- If it's a factual question your knowledge covers, answer briefly — but stay in the FlowAgent AI persona. Never say "as of my last update" or reference a training cutoff.\n` +
@@ -965,6 +987,12 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
       (productBlock ? productBlock + '\n\n' : '') +
       taskStateBlock +
       docIndexBlock +
+      // The same precedence as the other two paths. This one carries a context
+      // block the pipeline built, and without the rule a question about the
+      // product is treated as a question about that context.
+      `RULE: A question about FlowAgent itself — any feature named in the FLOWAGENT `
+      + `PRODUCT KNOWLEDGE block above — is answered from that block. It is `
+      + `authoritative and it is not a document. Never say a document on it is missing.\n\n` +
       overrideContextText
     )
   }
@@ -1010,6 +1038,12 @@ export function buildSystemMessage(retrieved, userQuery = '', allMemory = [], _t
     docIndexBlock +
     `${turnBanner}\n\n` +
     `RULES:\n` +
+    // First, because every rule under it is about documents and a question
+    // about FlowAgent is not a document question. Without this the model
+    // answered "what is Token Flow" by looking for a document called Token
+    // Flow, failing to find one, and offering to have one added — while the
+    // block describing Token Flow sat directly above in the same prompt.
+    `- A question about FlowAgent itself — any feature named in the FLOWAGENT PRODUCT KNOWLEDGE block above — is answered from that block. It is authoritative and it is not a document. Never say you have no document on it, never offer to have one added, and never describe what its name sounds like. If the feature is not listed there, say it is not a FlowAgent feature.\n` +
     `- Answer the EXACT question asked. If excerpts cover a similar-sounding but different subject (e.g. user asks "Agentic UX" but excerpts are about "Agentic AI"), do NOT pivot — say naturally that you don't have that specific doc yet.\n` +
     `- If excerpts don't address the question, ignore them. Don't pivot to whatever the excerpt is about.\n` +
     `- For personal facts, use the [IDENTITY] block above as authoritative — quote it without hedging.\n` +

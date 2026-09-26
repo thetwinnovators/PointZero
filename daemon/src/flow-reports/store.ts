@@ -609,6 +609,21 @@ export class FlowReportStore {
       .run(projectId, category, findingId)
   }
 
+  /**
+   * Runs whose status says they are still going.
+   *
+   * Asked once at startup, because a run only runs inside a process: if this
+   * one is starting, anything still marked in flight belongs to a process that
+   * is gone.
+   */
+  runsInFlight(): FlowReportRun[] {
+    const ids = this.db.prepare(
+      `SELECT id FROM flow_report_runs
+        WHERE status NOT IN ('completed', 'completed_with_warnings', 'failed', 'cancelled')`,
+    ).all() as Array<{ id: string }>
+    return ids.map((r) => this.getRun(r.id)).filter((r): r is FlowReportRun => r !== null)
+  }
+
   listRuns(projectId: string, limit = 20): FlowReportRun[] {
     const ids = this.db
       .prepare('SELECT id FROM flow_report_runs WHERE project_id = ? ORDER BY created_at DESC LIMIT ?')
