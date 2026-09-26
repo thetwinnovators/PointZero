@@ -64,9 +64,9 @@ export interface Finding {
   // would eventually disagree with nothing to flag it. Optional because an
   // older daemon will not send them.
   /** The decision recorded against this finding, if there is one. Carried
-   *  across scans of the same repository. A record whose `reason` is blank does
-   *  not close the finding — it is an unfinished resolution, and the page asks
-   *  for the reason that was never given. */
+   *  across scans of the same repository. A decision with no response against
+   *  it does not close the finding — it is an unfinished resolution, and the
+   *  page asks for the account that was never given. */
   resolution?: {
     status: string
     reason: string
@@ -78,6 +78,10 @@ export interface Finding {
     /** True when the finding's wording has moved since the reason was written. */
     titleChanged?: boolean
   }
+  /** Every account of what was done about this finding, oldest first. Present
+   *  whether or not anything was settled: a finding can be written about and
+   *  still be open. */
+  responses?: FindingResponse[]
   plain?: PlainLanguage
   /** The same finding written for this product by the local model. Prose
    *  only — it cannot change the severity, the evidence or the claim, and
@@ -365,6 +369,51 @@ export const setFindingStatus = (
   json<{ run: FlowReportRun; running: boolean }>(
     `/flow-reports/runs/${runId}/findings/status`,
     { method: 'POST', body: JSON.stringify({ category, findingId, status, reason }) },
+  )
+
+// ── Responses ────────────────────────────────────────────────────────────────
+//
+// A finding holds many accounts of what was done about it. Each one is its own
+// record so it can be read, revised and removed on its own, and each survives a
+// rescan because it is keyed to the project and the finding rather than the run.
+
+export interface FindingResponse {
+  id: string
+  body: string
+  /** Typed here, or read out of a document. An edit never turns one into the
+   *  other, so a reader can always tell where an account came from. */
+  source: 'typed' | 'imported'
+  sourceName: string | null
+  createdAt: string
+  createdBy: string | null
+  editedAt: string | null
+  editedBy: string | null
+}
+
+/** Add an account of what was done, and settle the status with it when one is
+ *  given. Omitting the status records the account and leaves the finding open,
+ *  which is what a note on work in progress is. */
+export const addResponse = (
+  runId: string, category: string, findingId: string, body: string, status?: FindingStatus,
+) =>
+  json<{ run: FlowReportRun; running: boolean }>(
+    `/flow-reports/runs/${runId}/responses`,
+    { method: 'POST', body: JSON.stringify({ category, findingId, body, status }) },
+  )
+
+export const editResponse = (responseId: string, runId: string, body: string) =>
+  json<{ run: FlowReportRun | null }>(
+    `/flow-reports/responses/${responseId}?runId=${encodeURIComponent(runId)}`,
+    { method: 'PATCH', body: JSON.stringify({ body }) },
+  )
+
+/** Removing the last response on a closed finding reopens it and moves the
+ *  score, which is why the recomputed run comes back rather than an
+ *  acknowledgement. */
+export const deleteResponse = (responseId: string, runId: string) =>
+  json<{ run: FlowReportRun | null }>(
+    `/flow-reports/responses/${responseId}?runId=${encodeURIComponent(runId)}`,
+    { method: 'DELETE' },
   )
 
 export const runLog = async (runId: string): Promise<RunLogEvent[]> =>

@@ -27,11 +27,12 @@ import {
 } from 'lucide-react'
 import {
   CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
-  STATUS_LABEL, scoreBand, setFindingStatus,
+  STATUS_LABEL, scoreBand, setFindingStatus, addResponse, editResponse, deleteResponse,
   type Finding, type FindingStatus, type FlowReportRun, type ReportSection,
   type ReportSummary, type Severity,
 } from './api.js'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
+import ResponseList from './ResponseList.js'
 import { RunHistoryList, RunTrend } from './RunHistory.js'
 
 export default function ReportView({ run, onRunChange, runs, onSelectRun, onDeleteRun }: {
@@ -56,8 +57,29 @@ export default function ReportView({ run, onRunChange, runs, onSelectRun, onDele
 
   const resolve = onRunChange
     ? async (f: Finding, next: FindingStatus, reason?: string) => {
-      const res = await setFindingStatus(run.id, f.category, f.id, next, reason)
+      // Resolving with a reason files that reason as a response; reopening has
+      // no reason to file. Both come back as a recomputed run.
+      const res = next === 'open' || !reason?.trim()
+        ? await setFindingStatus(run.id, f.category, f.id, next, reason)
+        : await addResponse(run.id, f.category, f.id, reason.trim(), next)
       onRunChange(res.run)
+    }
+    : undefined
+
+  // Both return the whole run, because removing the last response on a closed
+  // finding reopens it and moves two scores. Patching numbers here would be a
+  // second implementation of the rule that decides them.
+  const editOne = onRunChange
+    ? async (responseId: string, body: string) => {
+      const res = await editResponse(responseId, run.id, body)
+      if (res.run) onRunChange(res.run)
+    }
+    : undefined
+
+  const deleteOne = onRunChange
+    ? async (responseId: string) => {
+      const res = await deleteResponse(responseId, run.id)
+      if (res.run) onRunChange(res.run)
     }
     : undefined
 
@@ -75,6 +97,8 @@ export default function ReportView({ run, onRunChange, runs, onSelectRun, onDele
             expanded={open === s.category}
             onToggle={() => setOpen(open === s.category ? null : s.category)}
             onResolve={resolve}
+            onEditResponse={editOne}
+            onDeleteResponse={deleteOne}
           />
         ))}
       </div>
@@ -261,11 +285,15 @@ function Narrative({ summary: s }: { summary: ReportSummary }) {
   )
 }
 
-function SectionBlock({ section, expanded, onToggle, onResolve }: {
+function SectionBlock({
+  section, expanded, onToggle, onResolve, onEditResponse, onDeleteResponse,
+}: {
   section: ReportSection
   expanded: boolean
   onToggle: () => void
   onResolve?: (f: Finding, next: FindingStatus, reason?: string) => Promise<void>
+  onEditResponse?: (responseId: string, body: string) => Promise<void>
+  onDeleteResponse?: (responseId: string) => Promise<void>
 }) {
   const accent = SECTION_ACCENT
   const band = scoreBand(section.score)
@@ -365,6 +393,8 @@ function SectionBlock({ section, expanded, onToggle, onResolve }: {
                   index={i + 1}
                   accent={accent}
                   onResolve={onResolve}
+                  onEditResponse={onEditResponse}
+                  onDeleteResponse={onDeleteResponse}
                 />
               ))}
             </div>
@@ -432,12 +462,16 @@ function Part({ label, accent, children }: {
   )
 }
 
-function FindingBlock({ finding: f, index, accent, onResolve }: {
+function FindingBlock({
+  finding: f, index, accent, onResolve, onEditResponse, onDeleteResponse,
+}: {
   finding: Finding
   index: number
   accent: string
   /** Absent while a run is still going: there is nothing settled to resolve. */
   onResolve?: (f: Finding, next: FindingStatus, reason?: string) => Promise<void>
+  onEditResponse?: (responseId: string, body: string) => Promise<void>
+  onDeleteResponse?: (responseId: string) => Promise<void>
 }) {
   const [copied, setCopied] = useState<number | null>(null)
   const [saving, setSaving] = useState(false)
@@ -452,7 +486,11 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
   const done = f.status === 'resolved' || f.status === 'not_applicable'
   // A record with no reason is an unfinished resolution, not a resolved
   // finding. It keeps its place and asks for the reason that was never given.
-  const needsReason = Boolean(r) && !r!.reason.trim()
+  const responses = f.responses ?? []
+  // A decision with nothing said for it is an unfinished resolution. It keeps
+  // its place and asks for the account that was never given — the same rule as
+  // before, now counted rather than measured by the length of a string.
+  const needsReason = Boolean(r) && responses.length === 0
   const located = f.evidence.filter((e) => e.path)
   const unlocated = f.evidence.filter((e) => !e.path)
   const shared = new Set(located.map((e) => e.description.trim()))
@@ -641,9 +679,13 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
         </div>
       )}
 
-      {/* The reason as it stands, with who and when. A resolution nobody can
-          read is the same as one nobody wrote. */}
-      {r && !editing && (
+      {/* What has been said about this finding, and when it was decided. A
+          resolution nobody can read is the same as one nobody wrote.
+
+          The responses stand on their own rather than inside the decision
+          panel: a finding can be written about while it is still open, and
+          those notes are worth as much as the one that closed it. */}
+      {!editing && (responses.length > 0 || r) && (
         <div
           className="mt-3 rounded-lg border p-3"
           style={{
@@ -652,25 +694,34 @@ function FindingBlock({ finding: f, index, accent, onResolve }: {
             background: needsReason ? 'var(--color-warning-bg)' : 'rgba(45,212,191,0.06)',
           }}
         >
-          <p className="text-[12px] leading-relaxed text-white/80">
-            {r.reason.trim() || 'No reason was recorded, so this finding still counts. '
-              + 'It was resolved before a reason was required — add one to close it again.'}
-          </p>
-          <p className="mt-1.5 text-[11px] text-white/35">
-            Resolved {new Date(r.resolvedAt).toLocaleString()}
-            {r.resolvedBy ? ` by ${r.resolvedBy}` : ''}
-            {r.lastEditedAt
-              ? ` · reason last edited ${new Date(r.lastEditedAt).toLocaleString()}${
-                r.lastEditedBy ? ` by ${r.lastEditedBy}` : ''}`
-              : ''}
-          </p>
+          {needsReason && (
+            <p className="text-[12px] leading-relaxed text-white/80">
+              Nothing has been recorded for this, so it still counts. It was resolved
+              before an account was required — add one to close it again.
+            </p>
+          )}
+
+          <ResponseList
+            responses={responses}
+            closes={done}
+            onEdit={onEditResponse}
+            onDelete={onDeleteResponse}
+          />
+
+          {r && (
+            <p className="mt-2 text-[11px] text-white/35">
+              Resolved {new Date(r.resolvedAt).toLocaleString()}
+              {r.resolvedBy ? ` by ${r.resolvedBy}` : ''}
+            </p>
+          )}
+
           {/* Evidence moving under a reason is exactly when somebody should
               reread it, so the change is said out loud rather than left to be
               noticed. */}
-          {r.titleChanged && (
+          {r?.titleChanged && (
             <p className="mt-1.5 text-[11.5px]" style={{ color: 'var(--color-warning)' }}>
-              This finding has changed since the reason was written — it read
-              “{r.titleWhenResolved}”. Worth checking the reason still holds.
+              This finding has changed since the response was written — it read
+              “{r.titleWhenResolved}”. Worth checking it still holds.
             </p>
           )}
         </div>
