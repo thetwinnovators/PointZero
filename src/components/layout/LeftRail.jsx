@@ -22,46 +22,52 @@ const NAV_GROUPS = [
     { to: '/topics',    label: 'My Topics',    icon: BookOpen },
     { to: '/documents', label: 'My Documents', icon: FileText },
   ],
-  [
-    // Money Flow is hidden rather than removed: its routes still answer, so a
-    // bookmark or a link from elsewhere still opens it. It is off the rail
-    // because it is not what this app is for at the moment.
-    { to: '/token-flow',    label: 'Token Flow',    icon: Calculator },
-    { to: '/flow-trade',    label: 'Flow Trade',    icon: TrendingUp },
-    { to: '/globe',       label: 'Flow Globe',  icon: Globe      },
-    { to: '/create',      label: 'Flow Create', icon: Wand2      },
-  ],
-  // ── The places that accumulate something ──
+  // ── The order below is chosen, not grown ──
   //
-  // Everything above is a tool you open, use and leave: a cost, a chart, an
-  // image. These five hold work that builds up between visits — a watchlist, a
-  // report, a sprint, a course — and are the ones you come back to rather than
-  // reach for. Kept together, and directly under Token Flow, so the rail reads
-  // as tools first and workspaces after.
+  // Several of these groups hold one item. That is deliberate: a divider with a
+  // single thing under it separates it from what surrounds it, which is the
+  // point. Anyone tidying this later should move an item rather than merge a
+  // group to make the rail look even.
+  //
+  // Money Flow is hidden rather than removed: its routes still answer, so a
+  // bookmark or a link from elsewhere still opens it. It is off the rail
+  // because it is not what this app is for at the moment.
   [
-    { to: '/agent-watch',    label: 'Agent Watch',    icon: Radar      },
-    // Any repository on this machine, as opposed to POSCHI Reports below,
+    { to: '/token-flow', label: 'Token Flow', icon: Calculator },
+  ],
+  [
+    // Any repository on this machine, as opposed to POSCHI Reports beneath it,
     // which is one product FlowAgent already knows about.
     { to: '/flow-reports',   label: 'Flow Reports',   icon: FileSearch },
-    { to: '/venture-flow',   label: 'Venture Flow',   icon: Telescope  },
-    { to: '/education',      label: 'Flow Academy',   icon: GraduationCap },
     { to: '/poschi/reports', label: 'POSCHI Reports', icon: FileText,
       // The badge still counts open ERRORS rather than reports. The count is
       // the point of a worklist — a page you have to open to find out whether
       // there is anything on it is a page nobody opens — and the error log is
       // the tab with work in it.
       badgeKey: 'poschiOpen', badgeVariant: 'danger' },
+    { to: '/agent-watch',    label: 'Agent Watch',    icon: Radar },
   ],
   [
-    { to: '/workflows',      label: 'Workflows',   icon: Zap      },
-    { to: '/content-drafts', label: 'Flow Drafts', icon: FileEdit },
+    { to: '/venture-flow', label: 'Venture Flow', icon: Telescope     },
+    { to: '/education',    label: 'Flow Academy', icon: GraduationCap },
   ],
   [
-    { to: '/code-academy', label: 'Flow Code',   icon: Code2 },
-    { to: '/chat',         label: 'Ask Flow.AI', icon: Bot   },
+    { to: '/code-academy', label: 'Flow Code', icon: Code2 },
   ],
   [
-    { to: '/signals', label: 'Latest Signals', icon: Activity },
+    { to: '/chat', label: 'Ask Flow.AI', icon: Bot },
+  ],
+  [
+    { to: '/flow-trade', label: 'Flow Trade', icon: TrendingUp },
+    { to: '/globe',      label: 'Flow Globe', icon: Globe      },
+  ],
+  [
+    { to: '/create', label: 'Flow Create', icon: Wand2 },
+  ],
+  [
+    { to: '/workflows',      label: 'Workflows',      icon: Zap      },
+    { to: '/content-drafts', label: 'Flow Drafts',    icon: FileEdit },
+    { to: '/signals',        label: 'Latest Signals', icon: Activity },
   ],
 ]
 
