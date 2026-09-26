@@ -7,7 +7,7 @@
 // shown side by side and must never disagree about which runs exist.
 
 import { Trash2 } from 'lucide-react'
-import { isEmptyRun, TERMINAL, type FlowReportRun } from './api.js'
+import { isDeletableRun, isEmptyRun, TERMINAL, type FlowReportRun } from './api.js'
 import { useId, useState } from 'react'
 
 const RUN_STAMP: Intl.DateTimeFormatOptions =
@@ -286,13 +286,23 @@ export function RunHistoryList({ runs, selected, onSelect, onDelete }: {
         // one pixel from the control that selects it is a mis-click waiting to
         // happen.
         if (confirming === r.id) {
+          const score = r.summary?.overallScore
           return (
             <li key={r.id}>
               <div className="flex items-center gap-1.5 rounded-sm bg-white/[0.06] px-2 py-1 text-[11px]">
                 {/* Not truncated. The column is 190px and the question shares it
                     with two buttons, so "Remove for goo…" is what a clipped one
-                    reads as — the word that matters is the one that gets cut. */}
-                <span className="flex-1 leading-snug text-white/55">Remove for good?</span>
+                    reads as — the word that matters is the one that gets cut.
+                    A run that measured something says what goes with it, because
+                    a score and a point on the trend are not recoverable by
+                    anything except running the analysis again. */}
+                <span className="flex-1 leading-snug text-white/55">
+                  {isEmptyRun(r)
+                    ? 'Remove for good?'
+                    : score === null || score === undefined
+                      ? 'Remove this report for good?'
+                      : `Remove for good? This deletes the report and drops ${score} from the trend.`}
+                </span>
                 <button
                   type="button"
                   onClick={() => { setConfirming(null); onDelete?.(r.id) }}
@@ -328,13 +338,16 @@ export function RunHistoryList({ runs, selected, onSelect, onDelete }: {
               <span className={on ? 'text-white/70' : 'text-white/30'}>{scoreMark(r)}</span>
             </button>
 
-            {/* Over the dash, because the only rows this appears on are the ones
-                whose score is a dash — there is no number here to cover up. */}
-            {onDelete && isEmptyRun(r) && (
+            {/* Sits over the score, and only on hover: the number is what you
+                read the row for, and it is not worth covering except at the
+                moment you are reaching for the thing beside it. */}
+            {onDelete && isDeletableRun(r) && (
               <button
                 type="button"
                 onClick={() => setConfirming(r.id)}
-                title={`Remove the run of ${runStamp(r)}, which produced no report`}
+                title={isEmptyRun(r)
+                  ? `Remove the run of ${runStamp(r)}, which produced no report`
+                  : `Remove the run of ${runStamp(r)} and its report`}
                 aria-label={`Remove the run of ${runStamp(r)}`}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-white/30
                   opacity-0 transition-opacity hover:text-[color:var(--color-danger)]

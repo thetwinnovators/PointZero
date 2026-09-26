@@ -433,16 +433,18 @@ export function registerFlowReportRoutes(
   })
 
   /**
-   * Delete a run that produced nothing.
+   * Delete a run that has finished, whether or not it produced a report.
    *
-   * The rule is enforced here rather than by hiding a button: a run with a
-   * summary is a report somebody could still read, and the history line is
-   * drawn from those scores. Only a run that finished with no summary at all
-   * can go, which is the same set the list marks with a dash.
+   * An earlier version of this refused a run with a summary, on the grounds
+   * that a report somebody could still read and a point on the history line are
+   * worth keeping. That is a good argument for a warning and a bad one for a
+   * prohibition: it is their history, and a report kept against their wishes is
+   * not being kept for them. The warning lives in the confirmation instead.
    *
-   * A run still going is refused rather than deleted. The manager is writing to
-   * it, and pulling the rows out from under it would leave the half of the
-   * write that had not happened yet with nowhere to land.
+   * A run still going is still refused. The manager is writing to it, and
+   * pulling the rows out from under it would leave the half of the write that
+   * had not happened yet with nowhere to land — which is not a preference about
+   * what to keep, it is a broken write.
    */
   app.delete('/flow-reports/runs/:id', async (req, reply) => {
     if (!requireAuth(req, reply)) return
@@ -452,12 +454,6 @@ export function registerFlowReportRoutes(
 
     if (manager.isRunning(id) || !TERMINAL_RUN_STATUSES.has(run.status)) {
       return reply.code(409).send({ error: 'This run is still going. Cancel it first.' })
-    }
-    if (run.summary) {
-      return reply.code(409).send({
-        error: 'This run produced a report, so it is kept. Only runs that finished '
-          + 'with nothing can be removed.',
-      })
     }
 
     for (const reference of store.deleteRun(id)) {
