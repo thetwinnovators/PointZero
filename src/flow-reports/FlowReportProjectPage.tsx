@@ -402,9 +402,12 @@ export default function FlowReportProjectPage() {
             // No id passed to the reload: the run that was selected may be the
             // one that just went, so the newest surviving run is chosen rather
             // than asking for one that no longer exists.
+            // Named, because the banner sits at the top of the page and the row
+            // that failed is a long way down it. "Not Found" on its own reads as
+            // something the page did, not as the answer to a click.
             void deleteRun(id)
               .then(() => loadRuns())
-              .catch((e: Error) => setError(e.message))
+              .catch((e: Error) => setError(`That run could not be removed: ${e.message}`))
           }}
         />
       )}

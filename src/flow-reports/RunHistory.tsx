@@ -289,7 +289,10 @@ export function RunHistoryList({ runs, selected, onSelect, onDelete }: {
           return (
             <li key={r.id}>
               <div className="flex items-center gap-1.5 rounded-sm bg-white/[0.06] px-2 py-1 text-[11px]">
-                <span className="flex-1 truncate text-white/55">Remove for good?</span>
+                {/* Not truncated. The column is 190px and the question shares it
+                    with two buttons, so "Remove for goo…" is what a clipped one
+                    reads as — the word that matters is the one that gets cut. */}
+                <span className="flex-1 leading-snug text-white/55">Remove for good?</span>
                 <button
                   type="button"
                   onClick={() => { setConfirming(null); onDelete?.(r.id) }}
