@@ -23,6 +23,7 @@
 // deliberately absent from the list projection in `store.ts`, and nothing that
 // renders a report may read it.
 
+import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
 
 const TABLES = [
@@ -267,6 +268,46 @@ const DATA_MIGRATIONS: Array<(db: Database.Database) => void> = [
     }
 
     db.prepare('DROP TABLE flow_report_finding_status').run()
+  },
+
+  // 2. Reasons became responses.
+  //
+  // A finding can now hold many accounts of what was done about it, each one
+  // readable, editable and deletable on its own, which a single column of text
+  // could never be. The reasons already written are real work — seventeen of
+  // them on one project on the machine this was built on, several thousand
+  // characters each — so they are carried across as the first response on their
+  // finding, keeping when they were written and by whom.
+  //
+  // This migration is not optional and not cosmetic. `isClosedBy` now counts
+  // responses, so until these rows exist every finding closed by a reason reads
+  // as open and every score that a decision moved springs back. Running it is
+  // what makes that change invisible rather than destructive.
+  //
+  // Rows with an empty reason are skipped deliberately. They came from the
+  // run-scoped table that predates reasons entirely, and they are stored blank
+  // so that they close nothing and come back for review. Giving them a response
+  // would close findings nobody has ever written a word about.
+  //
+  // `reason` is left in the table rather than dropped. If this is wrong, the
+  // original text is still there to read.
+  (db) => {
+    const rows = db.prepare(`SELECT project_id, category, finding_id, reason,
+        resolved_at, resolved_by
+      FROM flow_report_resolutions WHERE TRIM(reason) <> ''`).all() as Array<{
+        project_id: string; category: string; finding_id: string; reason: string
+        resolved_at: number; resolved_by: string | null
+      }>
+
+    const insert = db.prepare(`INSERT INTO flow_report_responses
+        (id, project_id, category, finding_id, body, source, source_name,
+         created_at, created_by, edited_at, edited_by)
+      VALUES (?, ?, ?, ?, ?, 'typed', NULL, ?, ?, NULL, NULL)`)
+
+    for (const r of rows) {
+      insert.run(randomUUID(), r.project_id, r.category, r.finding_id,
+        r.reason, r.resolved_at, r.resolved_by)
+    }
   },
 ]
 

@@ -264,6 +264,43 @@ describe('runs', () => {
   })
 })
 
+// The reasons written before responses existed. This migration is what keeps
+// the change invisible: isClosedBy counts responses now, so without it every
+// finding closed by a reason would read as open and every score a decision
+// moved would spring back.
+describe('reasons written before responses existed', () => {
+  it('becomes a response, keeping when it was resolved and by whom', () => {
+    const p = project()
+    const raw = (store as unknown as { db: Database.Database }).db
+    raw.prepare(`INSERT INTO flow_report_resolutions
+        (project_id, category, finding_id, status, reason, title_when_resolved,
+         resolved_at, resolved_by, last_edited_at, last_edited_by)
+      VALUES (?, 'security_qa', 'no-robots-txt', 'resolved', 'Added in 21a59a5.',
+              'No robots.txt', 1700000000000, 'JenoU', NULL, NULL)`).run(p.id)
+    // Blank on purpose: carried from the run-scoped table that predates
+    // reasons, and left closing nothing so it comes back for review.
+    raw.prepare(`INSERT INTO flow_report_resolutions
+        (project_id, category, finding_id, status, reason, title_when_resolved,
+         resolved_at, resolved_by, last_edited_at, last_edited_by)
+      VALUES (?, 'compliance', 'age-gate', 'resolved', '',
+              'Age gate', 1700000000000, NULL, NULL, NULL)`).run(p.id)
+    raw.prepare('DELETE FROM flow_report_data_migrations').run()
+
+    // Reopened, which is what makes the migrations run again over this data.
+    store.close()
+    store = new FlowReportStore(new Database(join(dir, 'flow-reports.db')))
+
+    const said = store.responses(p.id)
+    const carried = said.get('security_qa::no-robots-txt')
+    expect(carried?.map((r) => r.body)).toEqual(['Added in 21a59a5.'])
+    expect(carried?.[0]?.createdBy).toBe('JenoU')
+    expect(carried?.[0]?.source).toBe('typed')
+    expect(carried?.[0]?.createdAt).toBe(new Date(1700000000000).toISOString())
+
+    expect(said.get('compliance::age-gate')).toBeUndefined()
+  })
+})
+
 describe('responses on a finding', () => {
   const at = { category: 'security_qa', findingId: 'no robots.txt' }
 
