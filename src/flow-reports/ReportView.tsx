@@ -2,7 +2,7 @@
 //
 // A finished run, on screen.
 //
-// ── All ten sections, always ─────────────────────────────────────────────────
+// ── All fourteen sections, always ───────────────────────────────────────────
 //
 // A section that found nothing, failed, or does not apply still gets a row and
 // still says which of those three it is. Hiding the empty ones would make a

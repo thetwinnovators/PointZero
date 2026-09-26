@@ -754,7 +754,11 @@ export const productIntelAnalyzer = (): SectionAnalyzer => ({
 })
 
 /**
- * All ten sections, in report order.
+ * The twelve analysed sections, in report order.
+ *
+ * Twelve, not the fourteen in REPORT_CATEGORIES: cross_domain and action_plan
+ * are derived from what these produce rather than read from the repository, so
+ * they have no analyser to register.
  *
  * The registry is the single place that says what a full run covers, so a
  * section cannot be added to the model and forgotten here.

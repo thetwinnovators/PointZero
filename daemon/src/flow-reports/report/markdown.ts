@@ -606,7 +606,7 @@ export function renderReportMarkdown(run: FlowReportRun, meta: MarkdownMeta): st
   out.push('---')
   out.push('')
 
-  // ── The ten sections, always all of them ──
+  // ── The fourteen sections, always all of them ──
   for (const s of sections) out.push(sectionBlock(s))
 
   // ── Appendix ──

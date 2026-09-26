@@ -114,7 +114,7 @@ export default function FlowReportsPage() {
             Flow Reports
           </h1>
           <p className="mt-1 max-w-3xl text-[13px] text-white/45">
-            Point FlowAgent at a folder on this machine and it reads the code — ten sections, from
+            Point FlowAgent at a folder on this machine and it reads the code — fourteen sections, from
             error handling to security. Nothing is executed, no dependency is installed, and no
             request leaves the machine.
           </p>

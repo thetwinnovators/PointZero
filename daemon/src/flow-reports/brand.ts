@@ -148,7 +148,7 @@ export const TEAL_ON_DARK = TEAL[400]
 /**
  * The accent for a section.
  *
- * There used to be ten of these, one per section. They are one now — see the
+ * There used to be one of these per section. They are one now — see the
  * note on the duotone above. A section is told apart by its number, its icon
  * and its name, which is how every other numbered document does it, and the
  * colour is free to mean something instead.

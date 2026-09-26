@@ -172,7 +172,7 @@ describe('the markdown', () => {
     expect(markdown).toMatch(/### Methodology/)
   })
 
-  // All ten, always. A section that failed and is simply absent from the
+  // All of them, always. A section that failed and is simply absent from the
   // document reads as a section with nothing wrong in it.
   // Not a fixed count: the eleventh section arrived and this kept passing
   // because it iterates the taxonomy. Named for the taxonomy rather than a

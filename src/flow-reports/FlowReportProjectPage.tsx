@@ -366,7 +366,7 @@ export default function FlowReportProjectPage() {
         <div className="rounded-xl border border-dashed border-white/12 px-8 py-12 text-center">
           <h2 className="text-[15px] font-semibold">Nothing has been read yet</h2>
           <p className="mx-auto mt-1.5 max-w-md text-[12.5px] text-white/45">
-            Run the analysis and FlowAgent will read the files in this folder, produce ten sections,
+            Run the analysis and FlowAgent will read the files in this folder, produce fourteen sections,
             and write a Markdown and a PDF report you can download.
           </p>
         </div>

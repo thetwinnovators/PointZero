@@ -186,7 +186,7 @@ export function summarizeRun(
   const totalWeight = scored.reduce(
     (n, s) => n + (HEAVY.has(s.category) ? HEAVY_WEIGHT : 1), 0)
 
-  // Two of ten sections is not a view of a repository. Below a third, the
+  // Two of fourteen sections is not a view of a repository. Below a third, the
   // number would be an average of whatever happened to work. Counted against
   // the sections that could have contributed, so excluding one does not make
   // the threshold harder to clear.

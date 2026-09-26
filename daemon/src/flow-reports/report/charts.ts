@@ -22,7 +22,7 @@
 // ── A chart repeats; it never introduces ─────────────────────────────────────
 //
 // Every value drawn here is one the prose also states. The point of a bar is
-// that comparing ten sections by eye is something prose is bad at, not that it
+// that comparing fourteen sections by eye is something prose is bad at, not that
 // carries information the sentences lack.
 
 import * as echarts from 'echarts'
@@ -188,7 +188,7 @@ export interface RankRow {
 }
 
 /**
- * The ten sections, ranked worst first.
+ * The sections that produced a score, ranked worst first.
  *
  * Worst first because the question a reader brings to this page is "where is
  * the problem", not "what is the alphabet". Unscored sections sit at the bottom

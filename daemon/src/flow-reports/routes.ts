@@ -433,6 +433,105 @@ export function registerFlowReportRoutes(
   })
 
   /**
+   * Add a response to a finding, and settle its status at the same time when
+   * one is given.
+   *
+   * The two travel together because they are one act for the person doing it:
+   * here is what I did, and it is resolved. Sending no status records the
+   * account and leaves the finding open, which is what a note on work in
+   * progress is.
+   *
+   * The finding is checked against the run rather than taken on trust, so an id
+   * matching nothing cannot be stored and then sit there doing nothing for ever.
+   */
+  app.post('/flow-reports/runs/:id/responses', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const id = (req.params as any).id as string
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'not found' })
+
+    const body = (req.body ?? {}) as {
+      category?: string; findingId?: string; body?: string; status?: string
+    }
+    const section = run.sections.find((s) => s.category === body.category)
+    const finding = section?.findings.find((f) => f.id === String(body.findingId ?? ''))
+    if (!section || !finding) {
+      return reply.code(404).send({ error: 'no finding in this run matches that id' })
+    }
+
+    const text = String(body.body ?? '').trim()
+    if (!text) return reply.code(400).send({ error: 'A resolution reason is required.' })
+
+    const status = body.status ? String(body.status) as FindingStatus : undefined
+    if (status && !(FINDING_STATUSES as readonly string[]).includes(status)) {
+      return reply.code(400).send({ error: `status must be one of ${FINDING_STATUSES.join(', ')}` })
+    }
+
+    store.addResponse({
+      projectId: run.projectId,
+      category: section.category,
+      findingId: finding.id,
+      body: text,
+      source: 'typed',
+    })
+
+    if (status && status !== 'open') {
+      store.saveResolution({
+        projectId: run.projectId,
+        category: section.category,
+        findingId: finding.id,
+        status: status as Exclude<FindingStatus, 'open'>,
+        // The text lives in the response now. This column is left empty rather
+        // than holding a second copy that would drift from it.
+        reason: '',
+        title: finding.title,
+      })
+    }
+
+    return { run: enrich(store.getRun(id)!), running: manager.isRunning(id) }
+  })
+
+  /**
+   * Revise the wording of one response.
+   *
+   * Keyed by response id alone: a response belongs to the project, and the one
+   * written against last week's run is the same record when this week's run
+   * reads it back. `runId` says which run to recompute and hand back, nothing
+   * more.
+   */
+  app.patch('/flow-reports/responses/:responseId', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const responseId = (req.params as any).responseId as string
+    const runId = String((req.query as any).runId ?? '')
+    const text = String(((req.body ?? {}) as { body?: string }).body ?? '').trim()
+    if (!text) return reply.code(400).send({ error: 'A resolution reason is required.' })
+    if (!store.editResponse(responseId, text)) {
+      return reply.code(404).send({ error: 'no such response' })
+    }
+    const run = store.getRun(runId)
+    return { run: run ? enrich(run) : null }
+  })
+
+  /**
+   * Remove one response.
+   *
+   * If it was the last one on a closed finding, that finding reopens. Nothing
+   * here does that deliberately — `isClosedBy` counts responses, so it follows
+   * — but it does mean the score moves, which is why the recomputed run goes
+   * back rather than an acknowledgement.
+   */
+  app.delete('/flow-reports/responses/:responseId', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const responseId = (req.params as any).responseId as string
+    const runId = String((req.query as any).runId ?? '')
+    if (!store.deleteResponse(responseId)) {
+      return reply.code(404).send({ error: 'no such response' })
+    }
+    const run = store.getRun(runId)
+    return { run: run ? enrich(run) : null }
+  })
+
+  /**
    * Delete a run that has finished, whether or not it produced a report.
    *
    * An earlier version of this refused a run with a summary, on the grounds
