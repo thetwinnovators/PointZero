@@ -92,7 +92,7 @@ export default function ReportView({ run, onRunChange, runs, onSelectRun, onDele
 // that is read a sentence at a time, and a third of the width is a bad column
 // for a paragraph. With a single run there is no trend and no history, so the
 // prose keeps its old place beside the score rather than leaving a gap there.
-function Summary({ run, runs, onSelectRun }: {
+function Summary({ run, runs, onSelectRun, onDeleteRun }: {
   run: FlowReportRun
   runs?: FlowReportRun[]
   onSelectRun?: (id: string) => void
