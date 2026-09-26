@@ -130,18 +130,43 @@ describe('every landmark points at something that renders', () => {
   const sources = [
     'src/views/SystemPanel.jsx',
     'src/flow-trade/v2/V2Shell.jsx',
+    'src/views/TokenFlow.jsx',
+    'src/views/Workflows.jsx',
+    'src/views/VentureFlow.jsx',
+    'src/views/GlobeView.jsx',
+    'src/views/Memory.jsx',
+    'src/components/ui/TabBar.jsx',
+    'src/flow-reports/FlowReportProjectPage.tsx',
+    'src/flow-reports/ReportView.tsx',
   ].map((f) => readFileSync(join(process.cwd(), f), 'utf8')).join('\n')
+
+  // Tab bars build their attribute from a template — `flow-trade-${id}` and so
+  // on — so a literal search will not find them. Both the template and the tab
+  // id are checked instead, which still fails if either is renamed.
+  const TEMPLATED = [
+    { prefix: 'flow-trade', tpl: 'data-fm-landmark={`flow-trade-${id}`}' },
+    { prefix: 'workflows', tpl: 'data-fm-landmark={`workflows-${t.id}`}' },
+    { prefix: 'venture-flow', tpl: 'data-fm-landmark={`venture-flow-${t.id}`}' },
+    { prefix: 'flow-globe', tpl: 'data-fm-landmark={`flow-globe-${id}`}' },
+    // Memory hands a prefix to the shared TabBar, which builds the attribute.
+    { prefix: 'knowledge-base', tpl: 'landmark="knowledge-base"' },
+  ]
 
   it.each(LANDMARKS.map((l) => [l.key, l]))('%s has its anchor in the markup', (key, l) => {
     const literal = `data-fm-landmark="${key}"`
-    // The Flow Trade tabs are anchored by a template, one per nav id.
-    const templated = key.startsWith('flow-trade-')
-      && sources.includes('data-fm-landmark={`flow-trade-${id}`}')
-      && sources.includes(`id: '${key.replace('flow-trade-', '')}'`)
+    const t = TEMPLATED.find((x) => key.startsWith(`${x.prefix}-`))
+    const templated = Boolean(t)
+      && sources.includes(t.tpl)
+      && sources.includes(`'${key.slice(t.prefix.length + 1)}'`)
     expect(
       sources.includes(literal) || templated,
       `${key} has no data-fm-landmark anchor in the views, so its glow would never appear.`,
     ).toBe(true)
     expect(l.selector).toBe(`[data-fm-landmark="${key}"]`)
+  })
+
+  it('has no two landmarks claiming the same key', () => {
+    const keys = LANDMARKS.map((l) => l.key)
+    expect(new Set(keys).size).toBe(keys.length)
   })
 })

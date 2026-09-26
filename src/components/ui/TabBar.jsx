@@ -8,8 +8,11 @@
 //   className — extra classes on the outer container
 //              Use "-mx-6 px-6" when the TabBar is inside a "p-6" content area
 //              so the border-b separator spans the full panel width.
+//   landmark — a prefix that anchors each tab for Flow AI's "show me X" glow,
+//              rendered as data-fm-landmark="<prefix>-<tab id>". Omitted where a
+//              tab bar has nothing anybody would ask to be shown.
 
-export default function TabBar({ tabs, value, onChange, className = '' }) {
+export default function TabBar({ tabs, value, onChange, className = '', landmark = null }) {
   return (
     <div className={`flex border-b border-[color:var(--color-border-subtle)] ${className}`}>
       {tabs.map(({ id, label, count, Icon, badge, disabled }) => (
@@ -17,6 +20,7 @@ export default function TabBar({ tabs, value, onChange, className = '' }) {
           key={id}
           onClick={() => !disabled && onChange(id)}
           disabled={disabled}
+          data-fm-landmark={landmark ? `${landmark}-${id}` : undefined}
           title={disabled ? 'Complete Problem Discovery to unlock this section' : undefined}
           className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
             disabled

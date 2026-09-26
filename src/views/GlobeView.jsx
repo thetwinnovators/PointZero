@@ -757,6 +757,7 @@ export default function GlobeView() {
             <button
               key={id}
               onClick={() => setActiveTab(id)}
+              data-fm-landmark={`flow-globe-${id}`}
               className={`relative flex-1 flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-medium transition-colors ${
                 activeTab === id ? 'text-white' : 'text-[color:var(--color-text-tertiary)] hover:text-white'
               }`}

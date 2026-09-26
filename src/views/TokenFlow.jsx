@@ -127,9 +127,12 @@ const GAP_GLOW = 'radial-gradient(circle at center, rgba(45,212,191,0.085) 0%, '
  * of the page, so every control on the page is recognisable as one by its
  * shape rather than by its behaviour on hover.
  */
-function ToolButton({ onClick, disabled, title, children, icon: Icon, danger }) {
+// `rest` is forwarded so callers can attach things this component has no
+// opinion about — data-fm-landmark, for one, which anchors Flow AI's glow.
+function ToolButton({ onClick, disabled, title, children, icon: Icon, danger, ...rest }) {
   return (
     <button
+      {...rest}
       onClick={onClick}
       disabled={disabled}
       title={title}
@@ -614,6 +617,7 @@ export default function TokenFlow() {
                 />
                 <ToolButton
                   onClick={() => fileRef.current?.click()}
+                  data-fm-landmark="token-flow-upload"
                   icon={Upload}
                   // The two rules a person can break, in the order they break
                   // them: the wrong kind of file, and too much of it. Both were

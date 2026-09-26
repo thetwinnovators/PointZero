@@ -190,7 +190,7 @@ function Summary({ run, runs, onSelectRun, onDeleteRun }: {
         {history
           ? (
             <>
-              <div className="min-w-[240px] flex-1">
+              <div className="min-w-[240px] flex-1" data-fm-landmark="score-trend">
                 <h4 className="mb-3 text-[11px] uppercase tracking-wider text-white/35">
                   Score trend
                 </h4>
@@ -201,7 +201,7 @@ function Summary({ run, runs, onSelectRun, onDeleteRun }: {
                 />
               </div>
 
-              <div className="w-[190px] shrink-0">
+              <div className="w-[190px] shrink-0" data-fm-landmark="score-history">
                 <h4 className="mb-2 text-[11px] uppercase tracking-wider text-white/35">
                   Score history
                 </h4>

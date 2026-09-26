@@ -163,6 +163,7 @@ export default function Memory() {
       </header>
 
       <TabBar
+        landmark="knowledge-base"
         tabs={TABS.map(t => ({
           ...t,
           count:

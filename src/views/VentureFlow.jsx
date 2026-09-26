@@ -938,6 +938,7 @@ export default function VentureFlow() {
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
+            data-fm-landmark={`venture-flow-${t.id}`}
             className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${
               tab === t.id
                 ? 'text-white'

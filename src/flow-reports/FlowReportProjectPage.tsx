@@ -232,6 +232,7 @@ export default function FlowReportProjectPage() {
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setShowSettings((v) => !v)}
+            data-fm-landmark="report-settings"
             className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
               text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white"
           >
@@ -245,6 +246,7 @@ export default function FlowReportProjectPage() {
           {run && !live && (
             <button
               onClick={() => setShowImport((v) => !v)}
+              data-fm-landmark="import-responses"
               className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2
                 text-[12px] text-white/70 transition-colors hover:border-white/30 hover:text-white"
             >
