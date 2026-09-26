@@ -170,11 +170,16 @@ export function RunTrend({ runs, selected, onSelect }: {
                   fill={`url(#rt-fill-${uid})`}
                 />
               ))}
+              {/* non-scaling-stroke, because the chart is stretched about four
+                  times wider than it is tall and a plain stroke is scaled with
+                  it: one width on the flat stretches, four times that down the
+                  steep ones. This keeps 1px meaning 1px along the whole line. */}
               {segments.map((pts) => (
                 <path
                   key={`line-${pts[0][0]}`}
                   d={trendSpline(pts)}
-                  fill="none" strokeWidth={1.5} strokeLinecap="round"
+                  fill="none" strokeWidth={1} strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
                   style={{ stroke: 'var(--color-accent)' }}
                 />
               ))}
