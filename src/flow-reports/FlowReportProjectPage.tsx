@@ -24,6 +24,7 @@ import {
   Loader2, Play, Settings2, Square, Terminal, X,
 } from 'lucide-react'
 import ReportView from './ReportView.js'
+import { RunPicker } from './RunHistory.js'
 import {
   cancelRun, downloadArtifact, getProject, getRun, listRuns, runLog, startRun,
   subscribeRun, updateProject,
@@ -349,7 +350,11 @@ export default function FlowReportProjectPage() {
         </div>
       )}
 
-      {runs.length > 1 && (
+      {/* The summary panel carries the chart and the list whenever it is on
+          screen, so this row is what is left for the runs that have no summary
+          to put them in: one still going, one that failed. Dropping it in those
+          states would make selecting such a run a way in with no way back. */}
+      {runs.length > 1 && !(run && !live && run.summary) && (
         <RunPicker
           runs={runs}
           selected={run?.id ?? null}
@@ -387,7 +392,14 @@ export default function FlowReportProjectPage() {
       {/* `!live` already means the run is finished, which is also the only time
           resolving makes sense — there is nothing settled to mark while the
           analysers are still writing findings. */}
-      {run && !live && <ReportView run={run} onRunChange={setRun} />}
+      {run && !live && (
+        <ReportView
+          run={run}
+          onRunChange={setRun}
+          runs={runs}
+          onSelectRun={(id) => void loadRuns(id)}
+        />
+      )}
 
       {run && (
         <DiagnosticLog
@@ -588,37 +600,6 @@ function Notices({ run }: { run: FlowReportRun }) {
             : `${hiddenCount} dismissed notice${hiddenCount === 1 ? '' : 's'} — show`}
         </button>
       )}
-    </div>
-  )
-}
-
-function RunPicker({ runs, selected, onSelect }: {
-  runs: FlowReportRun[]
-  selected: string | null
-  onSelect: (id: string) => void
-}) {
-  return (
-    <div className="mb-5 flex flex-wrap gap-1.5">
-      {runs.slice(0, 12).map((r) => {
-        const on = r.id === selected
-        const when = r.completedAt ?? r.startedAt ?? r.createdAt
-        return (
-          <button
-            key={r.id}
-            onClick={() => onSelect(r.id)}
-            className={`rounded-md border px-2.5 py-1.5 text-[11px] transition-colors ${
-              on
-                ? 'border-[color:var(--color-accent)] text-white'
-                : 'border-white/12 text-white/45 hover:border-white/25 hover:text-white/80'}`}
-          >
-            {new Date(when).toLocaleString(undefined,
-              { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            <span className="ml-1.5 text-white/30">
-              {r.summary?.overallScore ?? (TERMINAL.has(r.status) ? '—' : '…')}
-            </span>
-          </button>
-        )
-      })}
     </div>
   )
 }

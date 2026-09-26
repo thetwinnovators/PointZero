@@ -28,16 +28,23 @@ import {
 import {
   CATEGORY_LABEL, SECTION_ACCENT, SEVERITY_CHIP, SEVERITY_COLOUR, SEVERITY_LABEL, SEVERITY_ORDER,
   STATUS_LABEL, scoreBand, setFindingStatus,
-  type Finding, type FindingStatus, type FlowReportRun, type ReportSection, type Severity,
+  type Finding, type FindingStatus, type FlowReportRun, type ReportSection,
+  type ReportSummary, type Severity,
 } from './api.js'
 import FlowRing from '../components/moneyFlow/v2/FlowRing.jsx'
+import { RunHistoryList, RunTrend } from './RunHistory.js'
 
-export default function ReportView({ run, onRunChange }: {
+export default function ReportView({ run, onRunChange, runs, onSelectRun }: {
   run: FlowReportRun
   /** Given only for a finished run. The daemon recomputes the scores and hands
    *  back the whole run, so the page replaces what it holds rather than
    *  patching a number in three places and eventually missing one. */
   onRunChange?: (run: FlowReportRun) => void
+  /** Every run of this project, newest first, so the summary can show where
+   *  this score sits in the sequence. Both of these or neither: a history you
+   *  cannot select from is a list of dead labels. */
+  runs?: FlowReportRun[]
+  onSelectRun?: (id: string) => void
 }) {
   const [open, setOpen] = useState<string | null>(
     // The worst-scoring section with findings, opened by default — the page
@@ -55,7 +62,7 @@ export default function ReportView({ run, onRunChange }: {
 
   return (
     <div className="space-y-5">
-      {run.summary && <Summary run={run} />}
+      {run.summary && <Summary run={run} runs={runs} onSelectRun={onSelectRun} />}
 
       <div className="space-y-2">
         {run.sections.map((s) => (
@@ -72,7 +79,21 @@ export default function ReportView({ run, onRunChange }: {
   )
 }
 
-function Summary({ run }: { run: FlowReportRun }) {
+// ── Summary ──────────────────────────────────────────────────────────────────
+// Three columns when there is a history to show: the score, the shape it has
+// been making, and the runs it came from. They are the same subject at three
+// distances — what it is now, where it has been going, and which reading you
+// are looking at — so they belong in one band rather than scattered up the page.
+//
+// The prose moves under them in that case. It is the one part of this panel
+// that is read a sentence at a time, and a third of the width is a bad column
+// for a paragraph. With a single run there is no trend and no history, so the
+// prose keeps its old place beside the score rather than leaving a gap there.
+function Summary({ run, runs, onSelectRun }: {
+  run: FlowReportRun
+  runs?: FlowReportRun[]
+  onSelectRun?: (id: string) => void
+}) {
   const s = run.summary!
   const band = scoreBand(s.overallScore)
   const lists: Array<[string, string[]]> = [
@@ -80,6 +101,9 @@ function Summary({ run }: { run: FlowReportRun }) {
     ['Quick wins', s.quickWins],
     ['Longer-term', s.longerTerm],
   ]
+  const history = runs && runs.length > 1 && onSelectRun
+    ? { runs, onSelect: onSelectRun }
+    : null
 
   return (
     <div className="rounded-xl border border-white/10 bg-[color:var(--color-bg-glass)] p-5">
@@ -135,35 +159,37 @@ function Summary({ run }: { run: FlowReportRun }) {
           </div>
         </div>
 
-        <div className="min-w-[240px] flex-1">
-          <p className="text-[13px] leading-relaxed text-white/75">{s.narrative}</p>
-          <p className="mt-2 text-[11.5px] leading-relaxed text-white/35">
-            <span className="text-white/50">How this score was calculated.</span>{' '}
-            {s.scoreExplanation}
-          </p>
-          {/* A score somebody improved by ticking a box is not the same fact as
-              a score a scan produced, so the measured figure stays on screen
-              beside it. Without this the number would silently become a record
-              of what was claimed rather than of what was found. */}
-          {s.resolved && (
-            <p className="mt-2 text-[11.5px] leading-relaxed"
-              style={{ color: 'var(--color-success)' }}>
-              <span className="font-medium">
-                {s.resolved.count} finding{s.resolved.count === 1 ? '' : 's'} marked resolved
-                {' '}by hand.
-              </span>{' '}
-              <span className="text-white/40">
-                {s.resolved.scoreAsMeasured === null
-                  ? 'The scan itself produced no overall score.'
-                  : `This run measured ${s.resolved.scoreAsMeasured}. `}
-                Marking something resolved records that work was done; it is not a measurement,
-                and only a new scan can confirm it. It applies to this report alone.
-              </span>
-            </p>
-          )}
-        </div>
+        {history
+          ? (
+            <>
+              <div className="min-w-[240px] flex-1">
+                <h4 className="mb-3 text-[11px] uppercase tracking-wider text-white/35">
+                  Score trend
+                </h4>
+                <RunTrend
+                  runs={history.runs}
+                  selected={run.id}
+                  onSelect={history.onSelect}
+                />
+              </div>
+
+              <div className="w-[190px] shrink-0">
+                <h4 className="mb-2 text-[11px] uppercase tracking-wider text-white/35">
+                  Score history
+                </h4>
+                <RunHistoryList
+                  runs={history.runs}
+                  selected={run.id}
+                  onSelect={history.onSelect}
+                />
+              </div>
+            </>
+          )
+          : <div className="min-w-[240px] flex-1"><Narrative summary={s} /></div>}
 
       </div>
+
+      {history && <div className="mt-5"><Narrative summary={s} /></div>}
 
       <div className="mt-5 grid gap-4 border-t border-white/8 pt-4 md:grid-cols-3">
         {lists.map(([label, items]) => (
@@ -195,6 +221,38 @@ function Summary({ run }: { run: FlowReportRun }) {
         </details>
       )}
     </div>
+  )
+}
+
+function Narrative({ summary: s }: { summary: ReportSummary }) {
+  return (
+    <>
+      <p className="text-[13px] leading-relaxed text-white/75">{s.narrative}</p>
+      <p className="mt-2 text-[11.5px] leading-relaxed text-white/35">
+        <span className="text-white/50">How this score was calculated.</span>{' '}
+        {s.scoreExplanation}
+      </p>
+      {/* A score somebody improved by ticking a box is not the same fact as a
+          score a scan produced, so the measured figure stays on screen beside
+          it. Without this the number would silently become a record of what was
+          claimed rather than of what was found. */}
+      {s.resolved && (
+        <p className="mt-2 text-[11.5px] leading-relaxed"
+          style={{ color: 'var(--color-success)' }}>
+          <span className="font-medium">
+            {s.resolved.count} finding{s.resolved.count === 1 ? '' : 's'} marked resolved
+            {' '}by hand.
+          </span>{' '}
+          <span className="text-white/40">
+            {s.resolved.scoreAsMeasured === null
+              ? 'The scan itself produced no overall score.'
+              : `This run measured ${s.resolved.scoreAsMeasured}. `}
+            Marking something resolved records that work was done; it is not a measurement,
+            and only a new scan can confirm it. It applies to this report alone.
+          </span>
+        </p>
+      )}
+    </>
   )
 }
 
