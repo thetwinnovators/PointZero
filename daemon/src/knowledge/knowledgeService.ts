@@ -6,8 +6,11 @@
 // Items round-trip through raw_json — the service parses it back to the exact
 // frontend object; promoted columns are only a query/fallback layer.
 import Database from 'better-sqlite3'
-import { copyFileSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  closeSync, copyFileSync, mkdirSync, openSync, readdirSync, readSync, statSync, unlinkSync,
+} from 'node:fs'
+import { createHash } from 'node:crypto'
+import { basename, join } from 'node:path'
 import { initKnowledgeDb } from './db.js'
 
 /** Frontend document object: DocumentMeta + optional `content` body. */
@@ -43,6 +46,50 @@ export interface KnowledgeStatus {
 
 const BACKUP_KEEP = 7
 const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+/** The backups this owns. Named once so writing, listing and pruning cannot
+ *  disagree about which files are its own. */
+const BACKUP_FILE = /^knowledge-\d{8}-\d{4}\.db$/
+
+/**
+ * Whether two files hold the same bytes.
+ *
+ * Size first, which settles almost every real change without opening either
+ * one — a knowledge base that has gained a note is a different length. Only a
+ * size match is worth hashing for, and that is the case this exists to catch:
+ * a restart with nothing written since the last backup.
+ *
+ * Read in chunks rather than whole. These files are tens of megabytes today and
+ * the routine's whole job is to keep working as they grow; loading both into
+ * memory to compare them would make a backup the heaviest thing the daemon does
+ * on a restart.
+ */
+function sameContents(a: string, b: string): boolean {
+  try {
+    if (statSync(a).size !== statSync(b).size) return false
+    return hashFile(a) === hashFile(b)
+  } catch {
+    // Unreadable or vanished: fall through to taking the backup, which is the
+    // safe direction to be wrong in.
+    return false
+  }
+}
+
+function hashFile(path: string): string {
+  const h = createHash('sha256')
+  const fd = openSync(path, 'r')
+  try {
+    const buf = Buffer.allocUnsafe(1 << 20)
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null)
+      if (n <= 0) break
+      h.update(buf.subarray(0, n))
+    }
+  } finally {
+    closeSync(fd)
+  }
+  return h.digest('hex')
+}
 
 function parseJson(s: any, fallback: any): any {
   if (s == null) return fallback
@@ -312,16 +359,53 @@ export class KnowledgeService {
     if (typeof (this.backupTimer as any)?.unref === 'function') (this.backupTimer as any).unref()
   }
 
+  /** The newest existing backup by its stamp, or null when there are none. */
+  private newestBackup(): string | null {
+    if (!this.backupsDir) return null
+    try {
+      // The stamp sorts lexicographically as it does chronologically.
+      const files = readdirSync(this.backupsDir)
+        .filter((f) => BACKUP_FILE.test(f))
+        .sort()
+      const last = files[files.length - 1]
+      return last ? join(this.backupsDir, last) : null
+    } catch {
+      return null
+    }
+  }
+
   /**
    * Copy the live DB file to backupsDir/knowledge-YYYYMMDD-HHMM.db. A
    * wal_checkpoint(TRUNCATE) first folds the WAL into the main file so a plain
    * file copy is a complete snapshot. Prunes to the newest BACKUP_KEEP after.
+   *
+   * ── Unchanged means no copy ─────────────────────────────────────────────
+   *
+   * This runs once on construction and then daily, and construction happens on
+   * every daemon restart. Restart it seven times in a day without writing
+   * anything and the old version kept seven copies of one state — measured, on
+   * a real machine: seven files, 23.6 MB each, byte-identical, and between them
+   * they pushed the only real snapshot to the edge of a seven-deep window. A
+   * backup set that cannot survive a busy afternoon of restarts is not a backup
+   * set.
+   *
+   * So the live file is compared with the newest backup first, and a copy is
+   * only written when they differ. Returns the backup that now represents the
+   * current state either way — a skip is not a failure, and the caller should
+   * not have to tell them apart. `null` still means it did not happen.
    */
   backupNow(): string | null {
     if (!this.backupsDir || this.dbPath === ':memory:') return null
     try {
       this.db.pragma('wal_checkpoint(TRUNCATE)')
       mkdirSync(this.backupsDir, { recursive: true })
+
+      const newest = this.newestBackup()
+      if (newest && sameContents(this.dbPath, newest)) {
+        console.log(`[knowledge] backup skipped: unchanged since ${basename(newest)}`)
+        return newest
+      }
+
       const dest = join(this.backupsDir, `knowledge-${backupStamp()}.db`)
       copyFileSync(this.dbPath, dest)
       const pruned = this.pruneBackups()
@@ -338,7 +422,7 @@ export class KnowledgeService {
     if (!this.backupsDir) return 0
     try {
       const files = readdirSync(this.backupsDir)
-        .filter((f) => /^knowledge-\d{8}-\d{4}\.db$/.test(f))
+        .filter((f) => BACKUP_FILE.test(f))
         .sort() // stamp format sorts lexicographically == chronologically
       const excess = files.slice(0, Math.max(0, files.length - keep))
       for (const f of excess) unlinkSync(join(this.backupsDir, f))

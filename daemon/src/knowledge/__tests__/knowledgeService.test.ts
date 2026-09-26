@@ -1,6 +1,8 @@
 // daemon/src/knowledge/__tests__/knowledgeService.test.ts
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
+import {
+  mkdtempSync, mkdirSync, rmSync, writeFileSync, readdirSync, existsSync, unlinkSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { KnowledgeService } from '../knowledgeService.js'
@@ -258,5 +260,67 @@ describe('KnowledgeService backups (temp dir)', () => {
     const mem = new KnowledgeService(':memory:', { backupsDir: join(dir, 'backups') })
     expect(mem.backupNow()).toBeNull()
     mem.close()
+  })
+
+  // ── A copy of a copy is not a backup ───────────────────────────────────────
+  //
+  // `startBackups` takes one immediately and then daily, and construction
+  // happens on every daemon restart. Measured on a real machine after a busy
+  // afternoon: seven files, 23.6 MB each, all byte-identical, which is the
+  // whole seven-deep window spent on one state. Restarting is not a change.
+  describe('an unchanged database', () => {
+    const names = () => readdirSync(join(dir, 'backups'))
+      .filter((f) => f.startsWith('knowledge-')).sort()
+
+    it('is not copied a second time', () => {
+      svc.upsertDocument({ id: 'doc_a', title: 'a' })
+      const first = svc.backupNow()
+      const second = svc.backupNow()
+      expect(names()).toHaveLength(1)
+      // The same backup still represents the current state, so it is returned
+      // rather than null — a skip is not a failure.
+      expect(second).toBe(first)
+    })
+
+    // Asserted on the content rather than on the number of files: the stamp has
+    // minute resolution, so two backups in the same minute share a name and the
+    // second replaces the first. That is fine — the newer state wins — but it
+    // means counting files says nothing in a test that runs in milliseconds.
+    it('is copied again once something changes', () => {
+      svc.upsertDocument({ id: 'doc_a', title: 'a' })
+      const first = svc.backupNow()
+      const restoredFirst = new KnowledgeService(first!)
+      expect(restoredFirst.getDocument('doc_b')).toBeNull()
+      restoredFirst.close()
+
+      svc.upsertDocument({ id: 'doc_b', title: 'b' })
+      const again = svc.backupNow()
+      expect(again).toBeTruthy()
+      const restored = new KnowledgeService(again!)
+      expect(restored.getDocument('doc_b')!.title, 'the change was not captured').toBe('b')
+      restored.close()
+    })
+
+    // The point of the window is several distinct states to go back to. If a
+    // skip counted as a backup the window would still fill with one.
+    it('leaves the window holding distinct states', () => {
+      for (let i = 0; i < 5; i++) {
+        svc.upsertDocument({ id: `doc_${i}`, title: `t${i}` })
+        svc.backupNow()
+        svc.backupNow() // a restart with nothing written
+        svc.backupNow()
+      }
+      expect(names().length).toBeLessThanOrEqual(5)
+    })
+
+    it('takes the backup when it cannot tell, rather than skipping it', () => {
+      svc.upsertDocument({ id: 'doc_a', title: 'a' })
+      svc.backupNow()
+      // The newest backup goes missing between runs. Erring towards copying is
+      // the only safe direction for a backup routine to be wrong in.
+      for (const f of names()) unlinkSync(join(dir, 'backups', f))
+      expect(svc.backupNow()).toBeTruthy()
+      expect(names()).toHaveLength(1)
+    })
   })
 })
