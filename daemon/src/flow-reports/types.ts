@@ -97,11 +97,18 @@ export interface FindingResponse {
  * Whether a resolution actually closes a finding.
  *
  * One place, because the score, the counts, the exports and the page all have
- * to agree about it. A record with a blank reason is not a resolution — it is
- * an unfinished one — and the finding it names stays active.
+ * to agree about it. A resolution with nothing said for it is not a resolution
+ * — it is an unfinished one — and the finding it names stays active.
+ *
+ * That rule used to read "the reason is not blank". It now reads "at least one
+ * response exists", which is the same rule counted rather than measured by the
+ * length of a string, now that a finding holds many accounts rather than one.
  */
-export function isClosedBy(r: FindingResolution | null | undefined): boolean {
-  return Boolean(r && r.reason.trim() && CLOSED_STATUSES.includes(r.status))
+export function isClosedBy(
+  r: FindingResolution | null | undefined,
+  responseCount: number,
+): boolean {
+  return Boolean(r && responseCount > 0 && CLOSED_STATUSES.includes(r.status))
 }
 
 /**

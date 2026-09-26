@@ -358,7 +358,7 @@ describe('deleting a run', () => {
   it('keeps the resolutions, which never belonged to the run', () => {
     const p = project()
     const run = store.createRun(p.id)
-    store.saveResolution({
+    store.resolveWithReason({
       projectId: p.id,
       category: 'security_qa',
       findingId: 'no robots.txt',
@@ -570,7 +570,7 @@ describe('resolving a finding', () => {
   }
 
   const resolve = (projectId: string, reason: string, title: string) =>
-    store.saveResolution({
+    store.resolveWithReason({
       projectId, category: 'security_qa', findingId: 'weak-compare',
       status: 'resolved', reason, title,
     })
@@ -739,7 +739,7 @@ describe('resolving a finding', () => {
 
     it('rises when a finding is resolved', () => {
       const { projectId, runId } = twoFindings()
-      store.saveResolution({
+      store.resolveWithReason({
         projectId, category: 'security_qa', findingId: 'one',
         status: 'resolved', reason: 'Done.', title: 'One',
       })
@@ -748,7 +748,7 @@ describe('resolving a finding', () => {
 
     it('does not move for a resolution with no reason', () => {
       const { projectId, runId } = twoFindings()
-      store.saveResolution({
+      store.resolveWithReason({
         projectId, category: 'security_qa', findingId: 'one',
         status: 'resolved', reason: '', title: 'One',
       })
@@ -757,7 +757,7 @@ describe('resolving a finding', () => {
 
     it('goes back to what the run measured when the finding is reopened', () => {
       const { projectId, runId } = twoFindings()
-      store.saveResolution({
+      store.resolveWithReason({
         projectId, category: 'security_qa', findingId: 'one',
         status: 'resolved', reason: 'Done.', title: 'One',
       })
@@ -767,7 +767,7 @@ describe('resolving a finding', () => {
 
     it('leaves the measured score in the database untouched', () => {
       const { projectId, runId } = twoFindings()
-      store.saveResolution({
+      store.resolveWithReason({
         projectId, category: 'security_qa', findingId: 'one',
         status: 'resolved', reason: 'Done.', title: 'One',
       })

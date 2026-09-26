@@ -411,7 +411,7 @@ export function registerFlowReportRoutes(
       return reply.code(400).send({ error: 'A resolution reason is required.' })
     }
 
-    store.saveResolution({
+    store.resolveWithReason({
       projectId: run.projectId,
       category: section.category,
       findingId: finding.id,

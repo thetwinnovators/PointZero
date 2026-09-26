@@ -87,7 +87,7 @@ export function sectionScore(findings: Finding[]): number | null {
   // With everything closed the damage is zero and the curve returns 100 on its
   // own — no special case, and a section that was assessed and then cleared
   // reads as clean rather than reverting to "insufficient evidence".
-  const live = scorable.filter((f) => !isClosedBy(f.resolution))
+  const live = scorable.filter((f) => !isClosedBy(f.resolution, f.responses?.length ?? 0))
   const damage = live.reduce((n, f) => n + WEIGHT[f.severity], 0)
   return Math.max(0, Math.min(100, Math.round((100 * DECAY) / (DECAY + damage))))
 }
@@ -325,7 +325,7 @@ export function summarizeRun(
  */
 export function rescoreSections(sections: ReportSectionResult[]): ReportSectionResult[] {
   return sections.map((s) => {
-    const touched = s.findings.some((f) => isClosedBy(f.resolution))
+    const touched = s.findings.some((f) => isClosedBy(f.resolution, f.responses?.length ?? 0))
     if (!touched || s.score === null) return s
     return { ...s, score: sectionScore(s.findings) }
   })
@@ -371,11 +371,11 @@ export function rescoreAfterDecisions(
   const rescored = rescoreSections(sections)
   if (!previous) return { sections: rescored, summary: null }
   const all = rescored.flatMap((s) => s.findings)
-  const closed = all.filter((f) => isClosedBy(f.resolution))
+  const closed = all.filter((f) => isClosedBy(f.resolution, f.responses?.length ?? 0))
 
   // Counted over what is still open, so the row of numbers at the top agrees
   // with the score beside it.
-  const live = all.filter((f) => !isClosedBy(f.resolution))
+  const live = all.filter((f) => !isClosedBy(f.resolution, f.responses?.length ?? 0))
   const severityCounts = SEVERITY_ORDER.reduce((acc, s) => {
     acc[s] = live.filter((f) => f.severity === s).length
     return acc

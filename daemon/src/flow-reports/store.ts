@@ -328,20 +328,26 @@ export class FlowReportStore {
     // the finding — `isClosedBy` decides that, in one place, so the score, the
     // counts and the page cannot disagree about it.
     const decided = this.resolutions(row.project_id)
+    const said = this.responses(row.project_id)
     const sections = sectionRows
       .map((s) => this.toSection(s))
-      .map((s) => (decided.size === 0 ? s : {
+      .map((s) => (decided.size === 0 && said.size === 0 ? s : {
         ...s,
         findings: s.findings.map((f) => {
-          const r = decided.get(`${s.category}::${f.id}`)
-          if (!r) return f
+          const key = `${s.category}::${f.id}`
+          const r = decided.get(key)
+          const responses = said.get(key)
+          if (!r && !responses) return f
           return {
             ...f,
+            // Every account of what was done, carried whether or not anything
+            // was ever settled: a finding can be written about and still open.
+            ...(responses ? { responses } : {}),
             // Marked when the finding now reads differently from when the
             // reason was written. The evidence moving under a resolution is
             // exactly when somebody should reread it.
-            resolution: { ...r, titleChanged: r.titleWhenResolved !== f.title },
-            status: isClosedBy(r) ? r.status : ('open' as const),
+            ...(r ? { resolution: { ...r, titleChanged: r.titleWhenResolved !== f.title } } : {}),
+            status: isClosedBy(r, responses?.length ?? 0) ? r!.status : ('open' as const),
           }
         }),
       }))
@@ -448,6 +454,47 @@ export class FlowReportStore {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)
     `).run(input.projectId, input.category, input.findingId, input.status, input.reason,
       input.title, now, input.by ?? null)
+  }
+
+  /**
+   * Record a resolution and the reason given for it, where the reason becomes a
+   * response.
+   *
+   * This is what the Resolve button has always called. It stays because a
+   * finding is closed by having something said for it, and this is one act for
+   * the person doing it: here is what I did, and it is resolved.
+   *
+   * A reason that repeats the newest response is not stored twice — saving a
+   * resolution again without touching the text is not a second account of the
+   * work. Anything else is appended, which is how revising a reason now leaves
+   * the previous one readable instead of overwriting it.
+   */
+  resolveWithReason(input: {
+    projectId: string
+    category: string
+    findingId: string
+    status: Exclude<FindingStatus, 'open'>
+    reason: string
+    title: string
+    by?: string | null
+  }): void {
+    this.saveResolution(input)
+
+    const body = input.reason.trim()
+    if (!body) return
+
+    const existing = this.responses(input.projectId)
+      .get(`${input.category}::${input.findingId}`) ?? []
+    if (existing.length > 0 && existing[existing.length - 1]!.body === body) return
+
+    this.addResponse({
+      projectId: input.projectId,
+      category: input.category,
+      findingId: input.findingId,
+      body,
+      source: 'typed',
+      by: input.by ?? null,
+    })
   }
 
   /** Reopen a finding: the record goes, because a withdrawn resolution is not

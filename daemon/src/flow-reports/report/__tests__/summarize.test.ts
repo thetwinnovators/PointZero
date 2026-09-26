@@ -23,8 +23,31 @@ const finding = (severity: Severity, over: Partial<Finding> = {}): Finding => ({
   title: `A ${severity} finding`,
   summary: 's', severity, confidence: 'high', status: 'open',
   impact: 'i', recommendation: 'r', rationale: 'ra',
-  evidence: [], claudeCodePrompts: [], ...over,
+  evidence: [], claudeCodePrompts: [],
+  // A resolution closes a finding only when something has been said for it, so
+  // a fixture that carries one carries a response too unless a test is
+  // deliberately setting up the case where nothing was said.
+  ...(over.resolution && !over.responses ? { responses: [saidSomething] } : {}),
+  ...over,
 })
+
+const saidSomething = {
+  id: 'resp-1',
+  body: 'Replaced with timingSafeEqual in #412.',
+  source: 'typed' as const,
+  sourceName: null,
+  createdAt: '2026-09-25T04:00:00.000Z',
+  createdBy: null,
+  editedAt: null,
+  editedBy: null,
+}
+
+/** A finding closed the way the product closes one: a decision, and an account
+ *  of the work. Either on its own leaves it open, which is the rule these
+ *  fixtures exist to go through rather than around. */
+const closed = (
+  f: Finding, status: 'resolved' | 'not_applicable' = 'resolved',
+): Finding => ({ ...f, status, resolution: because(status), responses: [saidSomething] })
 
 /**
  * A resolution with a reason, which is what actually closes a finding.
@@ -77,9 +100,11 @@ describe('a finding somebody has marked resolved', () => {
   // a mis-click that outlives everyone's memory of it, and it must not be able
   // to move a score — which is why `isClosedBy` decides here and not only on
   // the page.
-  it('does not close a finding whose reason is blank', () => {
-    const blank = { ...because(), reason: '   ' }
-    expect(sectionScore([finding('high', { status: 'resolved', resolution: blank })]))
+  // The rule used to read "the reason is not blank". It now reads "something
+  // has been said", because a finding holds many responses rather than one
+  // string. Same rule, and it still has to hold.
+  it('does not close a finding with nothing said for it', () => {
+    expect(sectionScore([finding('high', { status: 'resolved', resolution: because(), responses: [] })]))
       .toBe(sectionScore([finding('high')]))
   })
 
@@ -126,7 +151,7 @@ describe('rescoring after a decision', () => {
     const { sections: out } = rescoreAfterDecisions(
       [{ ...twoHighs[0]!, score: measured, findings: [
         twoHighs[0]!.findings[0]!,
-        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const, resolution: because() },
+        closed(twoHighs[0]!.findings[1]!),
       ] }],
       summary(),
     )
@@ -136,8 +161,7 @@ describe('rescoring after a decision', () => {
   // The point of the whole thing: the measured figure survives.
   it('keeps the score the scan produced', () => {
     const { summary: s } = rescoreAfterDecisions(
-      [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map(
-        (f) => ({ ...f, status: 'resolved' as const, resolution: because() })) }],
+      [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map((f) => closed(f)) }],
       summary({ overallScore: 40 }),
     )
     expect(s!.resolved).toEqual({ count: 2, scoreAsMeasured: 40 })
@@ -146,10 +170,9 @@ describe('rescoring after a decision', () => {
   // Through any number of later changes. Recomputing it from the previous
   // summary each time would let it drift to whatever the last click produced.
   it('keeps pointing at the original scan across repeated changes', () => {
-    const closed = [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map(
-      (f) => ({ ...f, status: 'resolved' as const, resolution: because() })) }]
-    const once = rescoreAfterDecisions(closed, summary({ overallScore: 40 }))
-    const twice = rescoreAfterDecisions(closed, once.summary)
+    const both = [{ ...twoHighs[0]!, findings: twoHighs[0]!.findings.map((f) => closed(f)) }]
+    const once = rescoreAfterDecisions(both, summary({ overallScore: 40 }))
+    const twice = rescoreAfterDecisions(both, once.summary)
     expect(twice.summary!.resolved?.scoreAsMeasured).toBe(40)
   })
 
@@ -223,7 +246,7 @@ describe('rescoring after a decision', () => {
     const { summary: after } = rescoreAfterDecisions(
       [{ ...twoHighs[0]!, findings: [
         twoHighs[0]!.findings[0]!,
-        { ...twoHighs[0]!.findings[1]!, status: 'resolved' as const, resolution: because() },
+        closed(twoHighs[0]!.findings[1]!),
       ] }],
       summary(),
     )
