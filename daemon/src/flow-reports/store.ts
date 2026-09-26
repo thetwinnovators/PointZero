@@ -25,7 +25,7 @@ import { rescoreAfterDecisions } from './report/summarize.js'
 import {
   ANALYSIS_VERSION, REPORT_CATEGORIES, DEFAULT_SETTINGS, isClosedBy,
   type AnalysisSettings, type AnalysisError, type AnalysisWarning,
-  type FindingResolution, type FindingStatus, type FlowReportProject,
+  type FindingResolution, type FindingResponse, type FindingStatus, type FlowReportProject,
   type FlowReportRun, type ReportArtifact, type ReportSectionResult,
   type ReportSummary, type RunEvent, type RunStatus,
 } from './types.js'
@@ -147,6 +147,89 @@ export class FlowReportStore {
 
   /** Removes the project and everything that belonged to it. There is no
    *  orphan state worth keeping: a run without its project cannot be read. */
+  /**
+   * Every response on this project, grouped by `category::findingId`, oldest
+   * first inside each group.
+   *
+   * One query rather than one per finding: a report asks for all of them at
+   * once and a section has dozens.
+   */
+  responses(projectId: string): Map<string, FindingResponse[]> {
+    const rows = this.db.prepare(`SELECT id, category, finding_id, body, source, source_name,
+        created_at, created_by, edited_at, edited_by
+      FROM flow_report_responses WHERE project_id = ?
+      ORDER BY created_at ASC, rowid ASC`).all(projectId) as Array<{
+        id: string; category: string; finding_id: string; body: string
+        source: string; source_name: string | null
+        created_at: number; created_by: string | null
+        edited_at: number | null; edited_by: string | null
+      }>
+
+    const out = new Map<string, FindingResponse[]>()
+    for (const r of rows) {
+      const key = `${r.category}::${r.finding_id}`
+      const list = out.get(key) ?? []
+      list.push({
+        id: r.id,
+        body: r.body,
+        source: r.source === 'imported' ? 'imported' : 'typed',
+        sourceName: r.source_name,
+        createdAt: new Date(Number(r.created_at)).toISOString(),
+        createdBy: r.created_by,
+        editedAt: r.edited_at === null ? null : new Date(Number(r.edited_at)).toISOString(),
+        editedBy: r.edited_by,
+      })
+      out.set(key, list)
+    }
+    return out
+  }
+
+  addResponse(input: {
+    projectId: string
+    category: string
+    findingId: string
+    body: string
+    source: 'typed' | 'imported'
+    sourceName?: string | null
+    by?: string | null
+  }): FindingResponse {
+    const id = randomUUID()
+    const now = Date.now()
+    this.db.prepare(`INSERT INTO flow_report_responses
+        (id, project_id, category, finding_id, body, source, source_name,
+         created_at, created_by, edited_at, edited_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)`)
+      .run(id, input.projectId, input.category, input.findingId, input.body,
+        input.source, input.sourceName ?? null, now, input.by ?? null)
+
+    return {
+      id,
+      body: input.body,
+      source: input.source,
+      sourceName: input.sourceName ?? null,
+      createdAt: new Date(now).toISOString(),
+      createdBy: input.by ?? null,
+      editedAt: null,
+      editedBy: null,
+    }
+  }
+
+  /** Revise the wording. `source`, `source_name` and `created_at` never move:
+   *  an edited imported response is still an imported response, and saying
+   *  otherwise would launder where it came from. */
+  editResponse(id: string, body: string, by?: string | null): boolean {
+    return this.db.prepare(
+      'UPDATE flow_report_responses SET body = ?, edited_at = ?, edited_by = ? WHERE id = ?',
+    ).run(body, Date.now(), by ?? null, id).changes > 0
+  }
+
+  /** Returns whether anything went, so a route can answer 404 rather than
+   *  reporting success for an id that names nothing. */
+  deleteResponse(id: string): boolean {
+    return this.db.prepare('DELETE FROM flow_report_responses WHERE id = ?')
+      .run(id).changes > 0
+  }
+
   /**
    * Remove one run and everything that belongs only to it.
    *

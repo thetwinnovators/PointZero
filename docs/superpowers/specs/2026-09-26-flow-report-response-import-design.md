@@ -27,12 +27,30 @@ correct anything wrong, and apply the rest in one go.
 
 ## Matching
 
-### The title is the only key
+### The title matches; the id stores
 
-The resolution store already keys on `findingKey(f) = f.title.trim().toLowerCase()`,
-which is what makes a resolution survive a rescan. The importer uses the same
-key, so an imported response persists across scans on exactly the same terms as
-a typed one.
+Two different keys, and conflating them was an error in an earlier draft of this
+spec worth naming, because the mistake is easy to repeat.
+
+**Stored** resolutions and responses key on `f.id` — the analyser's own finding
+id, such as `age-gate` or `can-spam-unsubscribe`. `getRun` reads them back with
+`decided.get(\`${section.category}::${f.id}\`)`. That id is stable across runs:
+on the Chike_Creative_Space project, 15 of 17 resolutions written weeks earlier
+still matched findings in the newest run, and the two that did not name findings
+that run no longer produces.
+
+**Matched** document headings carry the finding's *title*, not its id — a
+response document says "No robots.txt", never `no-robots-txt`. So the importer
+normalises a heading, finds the finding in the run whose title matches, and then
+stores against **that finding's `f.id`**.
+
+The consequence for the parser: a title that matches no finding in this run
+cannot be imported at all, because there is no id to store it against. That is
+correct rather than a limitation — a response to a finding this run did not
+produce has nothing to attach to.
+
+(`findingKey()` still exists in `types.ts` and is used only by the migration
+that moved resolutions off the run-scoped table. It is not the storage key.)
 
 A heading is turned into a candidate key by stripping, in order:
 
@@ -156,7 +174,7 @@ CREATE TABLE flow_report_responses (
   id           TEXT PRIMARY KEY,
   project_id   TEXT NOT NULL,
   category     TEXT NOT NULL,
-  finding_id   TEXT NOT NULL,   -- findingKey: the lowercased title
+  finding_id   TEXT NOT NULL,   -- the analyser's finding id, e.g. 'age-gate'
   body         TEXT NOT NULL,
   source       TEXT NOT NULL,   -- 'typed' | 'imported'
   source_name  TEXT,            -- the filename, when imported

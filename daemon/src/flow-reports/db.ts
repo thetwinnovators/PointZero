@@ -120,6 +120,32 @@ const TABLES = [
     last_edited_by        TEXT,
     PRIMARY KEY (project_id, category, finding_id)
   )`,
+
+  // One row per response, rather than text appended into the resolution.
+  //
+  // Every response has to be readable, editable and deletable on its own, and
+  // text run together in one column is none of those — removing the third entry
+  // would mean editing a field and hoping the separators still lined up.
+  //
+  // Keyed like a resolution, on the finding as the report identifies it, so a
+  // response written against one run is still attached after the next scan.
+  //
+  // `source` is recorded because a reader is entitled to know whether an
+  // account was typed by the person in front of them or arrived in a file, and
+  // an edit never converts one into the other.
+  `CREATE TABLE IF NOT EXISTS flow_report_responses (
+    id           TEXT PRIMARY KEY,
+    project_id   TEXT NOT NULL,
+    category     TEXT NOT NULL,
+    finding_id   TEXT NOT NULL,
+    body         TEXT NOT NULL,
+    source       TEXT NOT NULL,
+    source_name  TEXT,
+    created_at   INTEGER NOT NULL,
+    created_by   TEXT,
+    edited_at    INTEGER,
+    edited_by    TEXT
+  )`,
 ]
 
 const INDEXES = [
@@ -130,6 +156,7 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS idx_frs_run_id             ON flow_report_sections(run_id)`,
   `CREATE INDEX IF NOT EXISTS idx_fra_run_id             ON flow_report_artifacts(run_id)`,
   `CREATE INDEX IF NOT EXISTS idx_fre_run_id_id          ON flow_report_events(run_id, id)`,
+  `CREATE INDEX IF NOT EXISTS idx_frsp_finding           ON flow_report_responses(project_id, category, finding_id)`,
 ]
 
 const MIGRATIONS: string[] = [

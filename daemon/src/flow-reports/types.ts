@@ -74,6 +74,26 @@ export interface FindingResolution {
 }
 
 /**
+ * One account of what was done about a finding.
+ *
+ * A finding has many, ordered oldest first: they read as a history, and the
+ * first thing said is what the rest answers.
+ */
+export interface FindingResponse {
+  id: string
+  body: string
+  /** Typed by hand, or read out of a document somebody uploaded. The two are
+   *  not the same kind of claim, and an edit never turns one into the other. */
+  source: 'typed' | 'imported'
+  /** The file it came from, when it was imported. Null when it was typed. */
+  sourceName: string | null
+  createdAt: string
+  createdBy: string | null
+  editedAt: string | null
+  editedBy: string | null
+}
+
+/**
  * Whether a resolution actually closes a finding.
  *
  * One place, because the score, the counts, the exports and the page all have
@@ -470,6 +490,9 @@ export interface Finding {
   /** The decision recorded against this finding, if there is one. Laid on when
    *  a run is read; never part of what an analyser produces. */
   resolution?: FindingResolution
+  /** Every account of what was done about it, oldest first. Laid on with the
+   *  resolution, and empty when nobody has written anything yet. */
+  responses?: FindingResponse[]
   impact: string
   recommendation: string
   rationale: string

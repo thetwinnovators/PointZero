@@ -264,6 +264,64 @@ describe('runs', () => {
   })
 })
 
+describe('responses on a finding', () => {
+  const at = { category: 'security_qa', findingId: 'no robots.txt' }
+
+  it('keeps every response rather than replacing the last', () => {
+    const p = project()
+    store.addResponse({ ...at, projectId: p.id, body: 'First pass.', source: 'typed' })
+    store.addResponse({ ...at, projectId: p.id, body: 'Second look.', source: 'typed' })
+
+    expect(store.responses(p.id).get('security_qa::no robots.txt')!.map((r) => r.body))
+      .toEqual(['First pass.', 'Second look.'])
+  })
+
+  it('records where a response came from', () => {
+    const p = project()
+    store.addResponse({
+      ...at, projectId: p.id, body: 'Added in 21a59a5.',
+      source: 'imported', sourceName: 'response.md',
+    })
+    const got = store.responses(p.id).get('security_qa::no robots.txt')![0]!
+    expect(got.source).toBe('imported')
+    expect(got.sourceName).toBe('response.md')
+  })
+
+  // An edit revises the wording. It does not change who said it or when, and it
+  // never turns an imported account into one somebody typed.
+  it('editing dates the revision and leaves the provenance alone', () => {
+    const p = project()
+    const made = store.addResponse({
+      ...at, projectId: p.id, body: 'Draft.', source: 'imported', sourceName: 'response.md',
+    })
+
+    expect(store.editResponse(made.id, 'Corrected.')).toBe(true)
+
+    const got = store.responses(p.id).get('security_qa::no robots.txt')![0]!
+    expect(got.body).toBe('Corrected.')
+    expect(got.editedAt).not.toBeNull()
+    expect(got.source).toBe('imported')
+    expect(got.sourceName).toBe('response.md')
+    expect(got.createdAt).toBe(made.createdAt)
+  })
+
+  it('deleting removes one and leaves its siblings', () => {
+    const p = project()
+    const first = store.addResponse({ ...at, projectId: p.id, body: 'One.', source: 'typed' })
+    store.addResponse({ ...at, projectId: p.id, body: 'Two.', source: 'typed' })
+
+    expect(store.deleteResponse(first.id)).toBe(true)
+
+    expect(store.responses(p.id).get('security_qa::no robots.txt')!.map((r) => r.body))
+      .toEqual(['Two.'])
+  })
+
+  it('says when an id named nothing, so a route can answer 404', () => {
+    expect(store.deleteResponse('no-such-id')).toBe(false)
+    expect(store.editResponse('no-such-id', 'anything')).toBe(false)
+  })
+})
+
 describe('deleting a run', () => {
   it('takes the run and leaves the rest of the history', () => {
     const p = project()
