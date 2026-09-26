@@ -148,11 +148,20 @@ export function RunTrend({ runs, selected, onSelect }: {
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id={`rt-fill-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              {/* userSpaceOnUse, so one ramp runs down the whole chart. The
+                  default measures each path against its own bounding box, which
+                  gave a short segment the same shading over a shorter drop —
+                  the same score coming out darker on one side of a gap than the
+                  other. Now the depth of the fill means one thing everywhere. */}
+              <linearGradient
+                id={`rt-fill-${uid}`}
+                gradientUnits="userSpaceOnUse"
+                x1="0" y1="0" x2="0" y2={TREND_VH}
+              >
                 <stop offset="0%"
-                  style={{ stopColor: 'var(--color-accent)', stopOpacity: 0.3 }} />
+                  style={{ stopColor: 'var(--color-accent)', stopOpacity: 0.18 }} />
                 <stop offset="100%"
-                  style={{ stopColor: 'var(--color-accent)', stopOpacity: 0.02 }} />
+                  style={{ stopColor: 'var(--color-accent)', stopOpacity: 0 }} />
               </linearGradient>
               <clipPath id={`rt-sweep-${uid}`}>
                 <rect x="0" y="0" height={TREND_VH} width="0">
