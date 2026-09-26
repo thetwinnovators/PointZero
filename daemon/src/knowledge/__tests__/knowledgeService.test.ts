@@ -5,7 +5,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { KnowledgeService } from '../knowledgeService.js'
+import { KnowledgeService, backupStamp } from '../knowledgeService.js'
 
 // A realistic frontend document object (DocumentMeta + content) — mirrors what
 // useStore.js addDocument() produces, including fields NOT promoted to columns
@@ -282,10 +282,8 @@ describe('KnowledgeService backups (temp dir)', () => {
       expect(second).toBe(first)
     })
 
-    // Asserted on the content rather than on the number of files: the stamp has
-    // minute resolution, so two backups in the same minute share a name and the
-    // second replaces the first. That is fine — the newer state wins — but it
-    // means counting files says nothing in a test that runs in milliseconds.
+    // Asserted on the content rather than on the number of files. The stamp
+    // reaches seconds, and a test runs well inside one.
     it('is copied again once something changes', () => {
       svc.upsertDocument({ id: 'doc_a', title: 'a' })
       const first = svc.backupNow()
@@ -311,6 +309,45 @@ describe('KnowledgeService backups (temp dir)', () => {
         svc.backupNow()
       }
       expect(names().length).toBeLessThanOrEqual(5)
+    })
+
+    // ── The stamp ──
+    //
+    // A minute was not enough to tell two backups apart: two inside one minute
+    // shared a name and the second silently replaced the first, costing a slot
+    // in the window with nothing said about it.
+    describe('the stamp a backup is filed under', () => {
+      const at = (h: number, m: number, s: number) =>
+        backupStamp(new Date(2026, 8, 25, h, m, s))
+
+      it('separates two backups inside the same minute', () => {
+        expect(at(18, 49, 3)).not.toBe(at(18, 49, 41))
+      })
+
+      it('still sorts chronologically as text', () => {
+        const order = [at(18, 49, 3), at(18, 49, 41), at(18, 50, 0), at(19, 0, 0)]
+        expect([...order].sort()).toEqual(order)
+      })
+
+      it('pads every field, so the widths never shift', () => {
+        expect(at(9, 5, 3)).toBe('20260925-090503')
+      })
+    })
+
+    // Backups written before the stamp carried seconds are still on disk. A
+    // pattern that only accepted the new shape would make them invisible —
+    // never pruned, and never compared against, so the next restart would copy
+    // on top of a state it already held.
+    it('still recognises backups named before seconds were added', () => {
+      const backups = join(dir, 'backups')
+      mkdirSync(backups, { recursive: true })
+      writeFileSync(join(backups, 'knowledge-20260925-1849.db'), 'old-short-form')
+      for (let i = 0; i < 8; i++) {
+        writeFileSync(join(backups, `knowledge-20260926-12000${i}.db`), 'x')
+      }
+      expect(svc.pruneBackups()).toBe(2)
+      // The oldest goes first, and the short form is treated as the oldest.
+      expect(existsSync(join(backups, 'knowledge-20260925-1849.db'))).toBe(false)
     })
 
     it('takes the backup when it cannot tell, rather than skipping it', () => {

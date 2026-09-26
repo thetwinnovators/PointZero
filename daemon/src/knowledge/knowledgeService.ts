@@ -47,9 +47,20 @@ export interface KnowledgeStatus {
 const BACKUP_KEEP = 7
 const BACKUP_INTERVAL_MS = 24 * 60 * 60 * 1000
 
-/** The backups this owns. Named once so writing, listing and pruning cannot
- *  disagree about which files are its own. */
-const BACKUP_FILE = /^knowledge-\d{8}-\d{4}\.db$/
+/**
+ * The backups this owns. Named once so writing, listing and pruning cannot
+ * disagree about which files are its own.
+ *
+ * Four digits or six: the stamp carries seconds now, and backups written before
+ * it did are still on disk. A pattern that only accepted the new shape would
+ * make the old files invisible — never pruned, and never compared against, so
+ * the next restart would copy on top of a state it already held.
+ *
+ * Sorting still works across both. The first four digits decide every
+ * comparison that matters, and where a minute is shared, `.` sorts before `0`,
+ * which puts the older short form first — as though it were written at :00.
+ */
+const BACKUP_FILE = /^knowledge-\d{8}-\d{4}(?:\d{2})?\.db$/
 
 /**
  * Whether two files hold the same bytes.
@@ -96,9 +107,18 @@ function parseJson(s: any, fallback: any): any {
   try { return JSON.parse(s) } catch { return fallback }
 }
 
-function backupStamp(d = new Date()): string {
+/**
+ * The name a backup is filed under: YYYYMMDD-HHMMSS.
+ *
+ * Seconds because a minute was not enough to tell two backups apart. Two inside
+ * the same minute shared a name and the second silently replaced the first,
+ * which cost a slot in the window without anybody being told. Exported so the
+ * format can be tested directly rather than by waiting for a clock to move.
+ */
+export function backupStamp(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`
+    + `-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
 }
 
 const countWords = (text: unknown): number =>
@@ -375,7 +395,7 @@ export class KnowledgeService {
   }
 
   /**
-   * Copy the live DB file to backupsDir/knowledge-YYYYMMDD-HHMM.db. A
+   * Copy the live DB file to backupsDir/knowledge-YYYYMMDD-HHMMSS.db. A
    * wal_checkpoint(TRUNCATE) first folds the WAL into the main file so a plain
    * file copy is a complete snapshot. Prunes to the newest BACKUP_KEEP after.
    *
