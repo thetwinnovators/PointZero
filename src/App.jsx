@@ -37,6 +37,7 @@ import useWakeWord from './lib/voice/useWakeWord.js'
 import { WAKE_WORD_CONFIG } from './lib/voice/wakeWordConfig.js'
 import { warmupOllama } from './lib/llm/ollama.js'
 import { initModelSelection } from './lib/flowAI/modelSelector.js'
+import { glowRoute } from './lib/flowAI/glow.js'
 
 // ─── Lazy route chunks ────────────────────────────────────────────────────────
 // Each view is fetched on first visit and cached for the session. This splits
@@ -514,13 +515,26 @@ function AppShell() {
   }, [])
 
   // Flow.AI "navigate" action — open any app route programmatically.
+  //
+  // `highlight` asks for the left rail entry to glow once it arrives, which is
+  // how "where is Token Flow" is answered: by showing where it hangs rather
+  // than describing the way there. The glow is cancelled if another navigation
+  // starts first, so a quick second question does not leave one hunting for an
+  // element on a page nobody is on any more.
   useEffect(() => {
+    let cancelGlow = null
     function onNavigate(e) {
       const path = e.detail?.path
-      if (typeof path === 'string' && path.startsWith('/')) navigate(path)
+      if (typeof path !== 'string' || !path.startsWith('/')) return
+      navigate(path)
+      cancelGlow?.()
+      cancelGlow = e.detail?.highlight ? glowRoute(path) : null
     }
     window.addEventListener('flowai:navigate', onNavigate)
-    return () => window.removeEventListener('flowai:navigate', onNavigate)
+    return () => {
+      window.removeEventListener('flowai:navigate', onNavigate)
+      cancelGlow?.()
+    }
   }, [navigate])
 
   // Smart Paste — global listener, shows popover for substantive pastes

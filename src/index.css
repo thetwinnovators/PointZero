@@ -1538,3 +1538,38 @@ button.glass-panel:not(:disabled):active {
 .dark-prose code   { color: #5eead4; background: rgba(255, 255, 255, 0.06); }
 .dark-prose blockquote { color: rgba(255, 255, 255, 0.60); border-color: rgba(255, 255, 255, 0.15); }
 .dark-prose hr     { border-color: rgba(255, 255, 255, 0.10); }
+
+/* ─── Flow AI: showing you where a thing lives ──────────────────────────────
+ *
+ * Applied to the left rail entry Flow AI has just taken you to, so the answer
+ * to "where is Token Flow" is visible rather than described. Blue, because
+ * every other signal in this product is already spoken for — magenta is the
+ * accent, teal means fine, amber warns and rose is severity. A fifth colour
+ * that means "look here" cannot be confused with any of them.
+ *
+ * It fades itself out. A highlight that stays becomes part of the furniture and
+ * stops pointing at anything.
+ */
+@keyframes fm-locate-glow {
+  0%   { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.00); outline-color: rgba(59, 130, 246, 0.00); }
+  12%  { box-shadow: 0 0 14px 4px rgba(59, 130, 246, 0.55); outline-color: rgba(96, 165, 250, 0.95); }
+  70%  { box-shadow: 0 0 14px 4px rgba(59, 130, 246, 0.40); outline-color: rgba(96, 165, 250, 0.85); }
+  100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.00); outline-color: rgba(59, 130, 246, 0.00); }
+}
+
+.fm-locate-glow {
+  outline: 2px solid rgba(59, 130, 246, 0);
+  outline-offset: 2px;
+  border-radius: 8px;
+  animation: fm-locate-glow 2.8s ease-out 1 both;
+}
+
+/* Someone who has asked for less motion still needs to be shown the thing, so
+ * the outline stays and only the pulsing goes. */
+@media (prefers-reduced-motion: reduce) {
+  .fm-locate-glow {
+    animation: none;
+    outline-color: rgba(96, 165, 250, 0.9);
+    box-shadow: 0 0 10px 3px rgba(59, 130, 246, 0.35);
+  }
+}

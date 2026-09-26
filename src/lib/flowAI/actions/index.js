@@ -15,6 +15,7 @@ import { flowTradeApi } from '../../../flow-trade/api.js'
 import { addRoute } from '../../../flow-globe/savedRoutes.js'
 import { addGlobePlace } from '../../../store/useStore.js'
 import { saveItem as saveVentureItem } from '../../../venture-flow/ventureFlowStorage.js'
+import { routeMapFromFeatures } from '../locate.js'
 
 // Geocode a free-text place name to coordinates via OpenStreetMap Nominatim
 // (same provider Flow Globe's MapSearch uses).
@@ -62,7 +63,15 @@ function resolveGoal(goals, name) {
 // Friendly view names → app routes for the `navigate` action. The intent model
 // picks a key from this list; the action resolves it to a path and the AppShell
 // listener performs the SPA navigation.
+//
+// Every feature's own route comes from the knowledge base rather than being
+// written here a second time. This map had drifted: Token Flow, Flow Reports,
+// Agent Watch and POSCHI Reports had all shipped and none of them could be
+// opened by asking, because nobody remembered to add a line here as well. The
+// entries below it are the ones with no feature record — sub-pages of Money
+// Flow, and aliases somebody might say.
 const ROUTE_MAP = {
+  ...routeMapFromFeatures(),
   home: '/', dashboard: '/money-flow', 'money flow': '/money-flow',
   accounts: '/money-flow/accounts', transactions: '/money-flow/transactions',
   expenses: '/money-flow/expenses', goals: '/money-flow/goals',

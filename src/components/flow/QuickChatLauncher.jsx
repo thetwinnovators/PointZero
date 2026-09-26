@@ -16,6 +16,7 @@ import { getCurrentRouteContext, useRouteContext } from '../../context/RouteCont
 import { getConversation, replaceConversation, getLastMessagePageKey } from '../../lib/flowAI/chatHistoryStore.js'
 import { getAgentProfile, getAgentPersonaBlock } from '../../lib/flowAI/agentProfiles.js'
 import { buildProductKnowledgeBlock, FEATURE_BY_KEY } from '../../lib/flowAI/flowAgentKnowledgeBase.js'
+import { locateFromQuery, locationReply } from '../../lib/flowAI/locate.js'
 import { pickJoke } from '../../lib/flowAI/pickJoke.js'
 import { canTellJoke, noteJokeShown, getLastJokeContext, getLastJokeAt, getVolleyDepth, registerLaughVolley, resetVolley, VOLLEY_CAP } from '../../lib/flowAI/jokeSession.js'
 import { reactToLaugh } from '../../lib/flowAI/reactToLaugh.js'
@@ -459,6 +460,27 @@ export default function QuickChatLauncher() {
         : 'your assistant inside FlowAgent'
       const where = getCurrentRouteContext()?.viewName ? ` You're on ${getCurrentRouteContext().viewName} right now, so I'm geared for that.` : ''
       const reply = `I'm Flow.AI, ${role}.${where} Tell me what you'd like to do.`
+      setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
+      setDraft('')
+      if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
+      else playResponseChime()
+      return
+    }
+
+    // "Where is X" — go there and put a light round it.
+    //
+    // Deterministic, like the identity answer above, and for a stronger reason:
+    // the route is already known exactly. Every feature has a name and a path,
+    // so matching one in a sentence is something a regular expression does
+    // correctly and instantly, where a local model does it slowly and sometimes
+    // invents a page. Asking to be shown where a thing lives should not cost a
+    // model call, and the answer is the navigation rather than the sentence.
+    const located = locateFromQuery(text)
+    if (located) {
+      window.dispatchEvent(new CustomEvent('flowai:navigate', {
+        detail: { path: located.route, highlight: true },
+      }))
+      const reply = locationReply(located)
       setMessages((m) => [...m, { role: 'user', content: text }, { role: 'assistant', content: reply }])
       setDraft('')
       if (VOICE_CONFIG.enabled) playTtsForReply(reply).catch(() => {})
