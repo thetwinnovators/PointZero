@@ -547,3 +547,34 @@ describe('what the scan did not read', () => {
     expect(() => summarizeRun([section()], base)).not.toThrow()
   })
 })
+
+// ── A decision that reopens a finding ────────────────────────────────────────
+//
+// The case the old `touched` test could not see. A section scored while its
+// findings were closed keeps that number; withdrawing the decisions leaves
+// nothing closed, and the score has to come back down rather than stand.
+describe('a section whose decisions were withdrawn', () => {
+  it('recomputes when a finding carries a response but is not closed', () => {
+    const answeredButOpen = finding('high', {
+      responses: [saidSomething],
+      // No resolution: written about, nothing settled.
+    })
+    const measured = sectionScore([finding('high')])!
+
+    const { sections } = rescoreAfterDecisions(
+      [section({ category: 'security_qa', score: 100, findings: [answeredButOpen] })],
+      {
+        overallScore: 100,
+        scoreExplanation: 'As measured.',
+        narrative: 'n',
+        priorities: [], quickWins: [], longerTerm: [],
+        couldNotVerify: [],
+        severityCounts: { critical: 0, high: 1, medium: 0, low: 0, info: 0 },
+        filesScanned: 10, filesSkipped: 0,
+      },
+    )
+
+    expect(sections[0]!.score).toBe(measured)
+    expect(sections[0]!.score).toBeLessThan(100)
+  })
+})

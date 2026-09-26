@@ -408,8 +408,25 @@ export function registerFlowReportRoutes(
     }
 
     const reason = String(body.reason ?? '').trim()
+
+    // A finding that already carries a response can change status without
+    // being made to say the same thing twice. The rule was ever "nothing is
+    // resolved without a stated reason", and a response is that statement —
+    // requiring a fresh one here would mean typing a second account of work
+    // that has already been written about, or leaving the status wrong.
     if (!reason) {
-      return reply.code(400).send({ error: 'A resolution reason is required.' })
+      if ((finding.responses ?? []).length === 0) {
+        return reply.code(400).send({ error: 'A resolution reason is required.' })
+      }
+      store.upsertResolutionStatus({
+        projectId: run.projectId,
+        category: section.category,
+        findingId: finding.id,
+        status,
+        title: finding.title,
+        by: null,
+      })
+      return { run: enrich(store.getRun(id)!), running: manager.isRunning(id) }
     }
 
     store.resolveWithReason({

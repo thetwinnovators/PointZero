@@ -310,6 +310,9 @@ function SectionBlock({
   const allSettled = section.findings.length > 0
     && section.findings.every((f) => f.status === 'resolved' || f.status === 'not_applicable')
 
+  /** Findings carrying at least one response. */
+  const answered = section.findings.filter((f) => (f.responses ?? []).length > 0).length
+
   return (
     <div className="overflow-hidden rounded-xl border border-white/10
       bg-[color:var(--color-bg-glass)]">
@@ -335,6 +338,10 @@ function SectionBlock({
             {STATUS_LABEL[section.status] ?? section.status}
             {section.findings.length > 0 && ` · ${section.findings.length} finding${
               section.findings.length === 1 ? '' : 's'}`}
+            {/* How much of this section has been written about, without opening
+                it. Findings rather than responses, because two responses on one
+                finding is not two findings answered. */}
+            {answered > 0 && ` · ${answered} answered`}
           </span>
         </span>
 
@@ -543,6 +550,14 @@ function FindingBlock({
     try { await onResolve(f, 'open') } finally { setSaving(false) }
   }
 
+  /** Settle a finding that already has an account, without asking for another
+   *  one. The daemon allows the reason to be absent in exactly this case. */
+  const settle = async (next: FindingStatus) => {
+    if (!onResolve || saving) return
+    setSaving(true)
+    try { await onResolve(f, next) } finally { setSaving(false) }
+  }
+
   return (
     <div
       className="rounded-lg border p-4 transition-colors"
@@ -723,12 +738,43 @@ function FindingBlock({
           {/* Said plainly, because without it a section can look entirely dealt
               with while its score still counts half of it. A response records
               that somebody wrote about the finding; only resolving it, or
-              marking it not applicable, stops it counting. */}
-          {!needsReason && !done && responses.length > 0 && (
-            <p className="text-[11.5px] leading-relaxed" style={{ color: 'var(--color-warning)' }}>
-              Answered, but still open — this keeps counting towards the score until
-              it is resolved or marked not applicable.
-            </p>
+              marking it not applicable, stops it counting.
+
+              The two buttons are here rather than only on the Resolve box: once
+              an account exists, settling the finding should not require writing
+              a second one. */}
+          {!done && responses.length > 0 && onResolve && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="flex-1 text-[11.5px] leading-relaxed"
+                style={{ color: 'var(--color-warning)' }}>
+                Answered, but still open — this keeps counting towards the score until
+                it is resolved or marked not applicable.
+              </p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void settle('resolved')}
+                className="rounded-md px-2.5 py-1 text-[11.5px] font-medium
+                  transition-colors disabled:opacity-40"
+                style={{
+                  border: '1px solid var(--color-success-border)',
+                  background: 'var(--color-success-bg)',
+                  color: 'var(--color-success)',
+                }}
+              >
+                {saving ? 'Saving…' : 'Mark resolved'}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void settle('not_applicable')}
+                className="rounded-md border border-white/15 px-2.5 py-1 text-[11.5px]
+                  text-white/60 transition-colors hover:border-white/30 hover:text-white
+                  disabled:opacity-40"
+              >
+                Not applicable
+              </button>
+            </div>
           )}
 
           <ResponseList

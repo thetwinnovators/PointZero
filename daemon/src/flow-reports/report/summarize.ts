@@ -325,7 +325,22 @@ export function summarizeRun(
  */
 export function rescoreSections(sections: ReportSectionResult[]): ReportSectionResult[] {
   return sections.map((s) => {
-    const touched = s.findings.some((f) => isClosedBy(f.resolution, f.responses?.length ?? 0))
+    // Any decision or account on this section, not just one that closes
+    // something.
+    //
+    // This used to ask whether anything was closed, and that was wrong in one
+    // direction it could not see. A section scored while its findings were
+    // closed carries that higher number; withdrawing those decisions leaves
+    // nothing closed, so the old test said "untouched" and the stale score
+    // stood — a section reading 100 with two unresolved findings under it. The
+    // next decision then made it recompute and the score fell, which looks like
+    // a penalty for resolving something.
+    //
+    // Recomputing whenever a section has been decided on at all is stable in
+    // both directions: with nothing closed the formula returns what the scan
+    // would have measured anyway.
+    const touched = s.findings.some((f) =>
+      f.resolution || (f.responses?.length ?? 0) > 0)
     if (!touched || s.score === null) return s
     return { ...s, score: sectionScore(s.findings) }
   })
