@@ -206,8 +206,10 @@ export function buildSpec(
       ? `From ${ds.sourceFileName}`
       : `From ${ds.name}`,
     methodologyNote: ds.transformations.length > 0
-      ? `${ds.transformations.length} transformation${ds.transformations.length === 1 ? '' : 's'} `
-        + 'were applied to the source data; each is listed in the data panel.'
+      ? (ds.transformations.length === 1
+        ? 'One transformation was applied to the source data; it is listed in the data panel.'
+        : `${ds.transformations.length} transformations were applied to the source data; each is `
+          + 'listed in the data panel.')
       : undefined,
   }
 

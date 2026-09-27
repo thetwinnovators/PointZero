@@ -414,3 +414,65 @@ export function recommendCharts(ds: Dataset): ChartRecommendation[] {
 export function bestChart(ds: Dataset): ChartRecommendation | null {
   return recommendCharts(ds)[0] ?? null
 }
+
+/** What a chart type needs that this dataset does not have. */
+export interface UnavailableChart {
+  chartType: ChartType
+  /** Plain language, naming the missing thing. */
+  reason: string
+}
+
+/** What each chart type requires, in the terms `describeShape` produces. */
+const REQUIREMENTS: Record<ChartType, (s: DataShape) => string | null> = {
+  bar: (s) => (s.categories.length > 0 && s.measures.length > 0
+    ? null : 'a column to group by and a number to measure'),
+  horizontalBar: (s) => REQUIREMENTS.bar(s),
+  groupedBar: (s) => (s.times.length > 0 && s.categories.length > 0 && s.measures.length > 0
+    ? null : 'a date, a column to split by and a number'),
+  stackedBar: (s) => (s.categories.length > 0 && s.measures.length > 0
+    ? null : 'a column to group by and a number to measure'),
+  stackedBar100: (s) => REQUIREMENTS.stackedBar(s),
+  line: (s) => (s.times.length > 0 && s.measures.length > 0
+    ? null : 'a date column and a number'),
+  multiLine: (s) => (s.times.length > 0 && s.categories.length > 0 && s.measures.length > 0
+    ? null : 'a date, a column to split by and a number'),
+  area: (s) => REQUIREMENTS.line(s),
+  stackedArea: (s) => REQUIREMENTS.multiLine(s),
+  scatter: (s) => (s.measures.length >= 2 ? null : 'two numeric columns'),
+  bubble: (s) => (s.measures.length >= 3
+    ? null : 'three numeric columns — two for the axes and one for the size'),
+  pie: (s) => REQUIREMENTS.bar(s),
+  donut: (s) => REQUIREMENTS.bar(s),
+  histogram: (s) => (s.measures.length > 0 ? null : 'a numeric column'),
+  heatmap: (s) => (s.categories.length >= 2 && s.measures.length > 0
+    ? null : 'two columns to group by and a number'),
+  treemap: (s) => REQUIREMENTS.bar(s),
+  funnel: (s) => REQUIREMENTS.bar(s),
+  kpi: (s) => (s.measures.length > 0 ? null : 'a numeric column'),
+  table: () => null,
+}
+
+/**
+ * The chart types this data cannot support, each saying what it would need.
+ *
+ * Offered so a search can reach every chart type rather than silently omitting
+ * the ones that do not fit. "Bubble needs three numeric columns and this has
+ * two" is something somebody can act on; a chart type that simply is not in the
+ * list looks like an application that does not have it.
+ */
+export function unavailableCharts(ds: Dataset): UnavailableChart[] {
+  const offered = new Set(recommendCharts(ds).map((r) => r.chartType))
+  const shape = describeShape(ds)
+  const out: UnavailableChart[] = []
+  for (const chartType of Object.keys(REQUIREMENTS) as ChartType[]) {
+    if (offered.has(chartType)) continue
+    const missing = REQUIREMENTS[chartType](shape)
+    out.push({
+      chartType,
+      reason: missing
+        ? `Needs ${missing}, which this data does not have.`
+        : 'Another chart reads this data better, so it is not suggested — but it can be built.',
+    })
+  }
+  return out
+}

@@ -18,7 +18,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 import {
-  AlertTriangle, ArrowRight, ClipboardPaste, FileSpreadsheet, Info, Loader2,
+  AlertTriangle, ArrowRight, BarChart3, ClipboardPaste, FileSpreadsheet, Info, Loader2,
   ShieldCheck, Upload, X,
 } from 'lucide-react'
 import {
@@ -76,19 +76,57 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
   const blocked = result?.warnings.some((w) => w.severity === 'error') ?? false
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-8" data-landmark="data-flow-setup">
-      <header className="mb-6">
-        <h1 className="text-[20px] font-semibold text-white/90">Data Flow</h1>
-        <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-white/50">
-          Bring a spreadsheet, a CSV or a JSON export. FlowAgent reads it, tells you what it
-          made of each column, and suggests the charts that suit the shape of it.
+    <div className="flex min-h-full flex-col" data-fm-feature="data-flow">
+      {/* ── Page header ── */}
+      <div className="flex-shrink-0 px-6 pb-3 pt-6">
+        <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
+          <BarChart3
+            size={20}
+            className="flex-shrink-0 text-[color:var(--color-topic)]"
+            aria-hidden="true"
+          />
+          Data Flow
+        </h1>
+        <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">
+          Bring a spreadsheet, a CSV or a JSON export — FlowAgent reads it, says what it made of
+          each column, and suggests the charts that suit the shape of it.
         </p>
-      </header>
+      </div>
 
+      {/* ── Source tabs — full-bleed, matching the other workspaces ── */}
+      <div
+        className="flex flex-shrink-0 items-center gap-0 border-b
+          border-[color:var(--color-border-subtle)] px-6"
+        data-fm-landmark="data-flow-source"
+      >
+        {(['upload', 'paste'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => { setMode(m); setFailure(null) }}
+            className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium
+              transition-colors ${mode === m
+                ? 'text-white'
+                : 'text-[color:var(--color-text-tertiary)] hover:text-white'}`}
+          >
+            {m === 'upload' ? <Upload size={13} /> : <ClipboardPaste size={13} />}
+            {m === 'upload' ? 'Upload a file' : 'Paste data'}
+            {mode === m && (
+              <span
+                className="pointer-events-none absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm"
+                style={{ background: 'linear-gradient(90deg, #818cf8, #6366f1)' }}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 px-6 py-6">
       {/* Said plainly and up front, because somebody about to paste a revenue
           table is entitled to know before they paste it. */}
-      <p className="mb-5 flex items-start gap-2 rounded-sm bg-white/[0.03] px-3 py-2
-        text-[11.5px] leading-relaxed text-white/45">
+      <p className="mb-5 flex items-start gap-2 rounded-lg border
+        border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] px-3 py-2
+        text-[12px] leading-relaxed text-[color:var(--color-text-secondary)]">
         <ShieldCheck size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--color-success)' }} />
         <span>
           The file is read here in your browser. Nothing is uploaded, and nothing is sent to a
@@ -96,43 +134,29 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
         </span>
       </p>
 
-      <div className="mb-4 flex gap-1">
-        {(['upload', 'paste'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => { setMode(m); setFailure(null) }}
-            className={`flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-[12px]
-              transition-colors ${mode === m
-                ? 'bg-white/[0.08] text-white/85'
-                : 'text-white/45 hover:bg-white/[0.04] hover:text-white/70'}`}
-          >
-            {m === 'upload' ? <Upload size={13} /> : <ClipboardPaste size={13} />}
-            {m === 'upload' ? 'Upload a file' : 'Paste data'}
-          </button>
-        ))}
-      </div>
-
       {mode === 'upload' ? (
         <div
           onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
           onDrop={(e) => { e.preventDefault(); setDragging(false); onFiles(e.dataTransfer.files) }}
-          className={`rounded-sm border border-dashed px-6 py-10 text-center transition-colors
-            ${dragging ? 'border-white/30 bg-white/[0.05]' : 'border-white/12 bg-white/[0.02]'}`}
+          className={`rounded-lg border border-dashed px-6 py-10 text-center transition-colors
+            ${dragging
+              ? 'border-[color:var(--color-border-strong)] bg-[color:var(--color-bg-glass-strong)]'
+              : 'border-[color:var(--color-border-default)] bg-[color:var(--color-bg-glass)]'}`}
         >
-          <FileSpreadsheet size={22} className="mx-auto mb-3 text-white/25" />
-          <p className="text-[12.5px] text-white/60">
+          <FileSpreadsheet size={22} className="mx-auto mb-3 text-[color:var(--color-text-tertiary)]" />
+          <p className="text-sm text-[color:var(--color-text-secondary)]">
             Drop a file here, or{' '}
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className="underline decoration-white/25 underline-offset-2 hover:text-white/85"
+              className="underline decoration-[color:var(--color-border-strong)] underline-offset-2
+                hover:text-white"
             >
               choose one
             </button>
           </p>
-          <p className="mt-1.5 text-[11px] text-white/30">
+          <p className="mt-1.5 text-[11.5px] text-[color:var(--color-text-tertiary)]">
             CSV, TSV, JSON or Excel, up to {MAX_BYTES / 1024 / 1024}MB
           </p>
           <input
@@ -153,16 +177,24 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
             spellCheck={false}
             rows={10}
             placeholder={'Region,Revenue,Month\nNorth,"$12,400",2026-01-15\nSouth,"$9,800",2026-01-15'}
-            className="w-full resize-y rounded-sm border border-white/10 bg-white/[0.04] px-3 py-2
-              font-mono text-[11.5px] leading-relaxed text-white/85 placeholder:text-white/20
-              focus:border-white/25 focus:outline-none"
+            className="w-full resize-y rounded-lg border border-[color:var(--color-border-default)]
+              bg-[color:var(--color-bg-input)] px-3 py-2 font-mono text-[12px] leading-relaxed
+              text-[color:var(--color-text-primary)]
+              placeholder:text-[color:var(--color-text-tertiary)]
+              focus:border-[color:var(--color-border-strong)] focus:outline-none"
           />
           <button
             type="button"
             disabled={text.trim() === '' || busy}
             onClick={() => void read(() => ingestText(text))}
-            className="mt-2 rounded-sm bg-white/[0.08] px-3 py-1.5 text-[12px] text-white/85
-              transition-colors hover:bg-white/[0.12] disabled:opacity-35"
+            className="mt-2 rounded-lg px-3.5 py-1.5 text-[12px] font-semibold
+              transition-transform hover:-translate-y-[1px] disabled:opacity-40
+              disabled:hover:translate-y-0"
+            style={{
+              background: 'rgba(99,102,241,0.14)',
+              border: '1px solid rgba(99,102,241,0.35)',
+              color: 'rgba(165,180,252,0.95)',
+            }}
           >
             Read this
           </button>
@@ -170,21 +202,23 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
       )}
 
       {busy && (
-        <p className="mt-4 flex items-center gap-2 text-[12px] text-white/50">
+        <p className="mt-4 flex items-center gap-2 text-[12px]
+          text-[color:var(--color-text-secondary)]">
           <Loader2 size={13} className="animate-spin" /> Reading…
         </p>
       )}
 
       {failure && (
         <div
-          className="mt-4 flex items-start gap-2 rounded-sm bg-white/[0.03] px-3 py-2.5"
+          className="mt-4 flex items-start gap-2 rounded-lg bg-[color:var(--color-bg-glass)] px-3 py-2.5"
           style={{ borderLeft: '2px solid var(--color-danger)' }}
           role="alert"
         >
           <AlertTriangle size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--color-danger)' }} />
           <div>
-            <p className="text-[12px] text-white/80">That could not be read.</p>
-            <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/50">{failure}</p>
+            <p className="text-[12.5px] text-[color:var(--color-text-primary)]">That could not be read.</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed
+              text-[color:var(--color-text-secondary)]">{failure}</p>
           </div>
         </div>
       )}
@@ -193,8 +227,8 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
         <section className="mt-6" aria-label="What FlowAgent read">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-[14px] font-medium text-white/85">{result.dataset.name}</h2>
-              <p className="mt-0.5 text-[11.5px] text-white/45">
+              <h2 className="text-[15px] font-semibold text-[color:var(--color-text-primary)]">{result.dataset.name}</h2>
+              <p className="mt-0.5 text-[12px] text-[color:var(--color-text-secondary)]">
                 {result.dataset.rowCount.toLocaleString()} rows,{' '}
                 {result.dataset.fields.length} columns. {describeRead(result)}
               </p>
@@ -202,8 +236,8 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
             <button
               type="button"
               onClick={() => { setResult(null); setFailure(null) }}
-              className="rounded-sm p-1 text-white/35 transition-colors hover:bg-white/[0.06]
-                hover:text-white/70"
+              className="rounded-lg p-1 text-[color:var(--color-text-tertiary)] transition-colors
+                hover:bg-[color:var(--color-bg-glass)] hover:text-white"
               aria-label="Discard this reading"
             >
               <X size={14} />
@@ -212,28 +246,28 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
 
           {/* What each column was taken to be. The first thing to check when a
               chart looks wrong, so it is the first thing shown. */}
-          <div className="mb-4 overflow-hidden rounded-sm border border-white/[0.07]">
+          <div className="mb-4 overflow-hidden rounded-lg border border-[color:var(--color-border-subtle)]">
             <table className="w-full border-collapse text-[11.5px]">
               <caption className="sr-only">
                 The type and role FlowAgent inferred for each column
               </caption>
               <thead>
-                <tr className="bg-white/[0.04]">
-                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-white/55">Column</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-white/55">Read as</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-white/55">Used for</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-white/55">Distinct</th>
-                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-white/55">Examples</th>
+                <tr className="bg-[color:var(--color-bg-glass)]">
+                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-[color:var(--color-text-secondary)]">Column</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-[color:var(--color-text-secondary)]">Read as</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-[color:var(--color-text-secondary)]">Used for</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-[color:var(--color-text-secondary)]">Distinct</th>
+                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium text-[color:var(--color-text-secondary)]">Examples</th>
                 </tr>
               </thead>
               <tbody>
                 {result.dataset.fields.map((f) => (
-                  <tr key={f.id} className="border-t border-white/[0.05]">
-                    <th scope="row" className="px-2.5 py-1.5 text-left font-normal text-white/75">
+                  <tr key={f.id} className="border-t border-[color:var(--color-border-subtle)]">
+                    <th scope="row" className="px-2.5 py-1.5 text-left font-normal text-[color:var(--color-text-primary)]">
                       {f.name}
                     </th>
-                    <td className="px-2.5 py-1.5 text-white/55">{TYPE_LABEL[f.type]}</td>
-                    <td className="px-2.5 py-1.5 text-white/40">
+                    <td className="px-2.5 py-1.5 text-[color:var(--color-text-secondary)]">{TYPE_LABEL[f.type]}</td>
+                    <td className="px-2.5 py-1.5 text-[color:var(--color-text-tertiary)]">
                       {f.role === 'measure' ? 'a value to measure'
                         : f.role === 'time' ? 'a time axis'
                         : f.role === 'identifier' ? 'a reference, never summed'
@@ -241,10 +275,10 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
                         : f.role === 'dimension' ? 'a label'
                         : 'not yet known'}
                     </td>
-                    <td className="px-2.5 py-1.5 tabular-nums text-white/40">
+                    <td className="px-2.5 py-1.5 tabular-nums text-[color:var(--color-text-tertiary)]">
                       {f.uniqueCount?.toLocaleString() ?? '—'}
                     </td>
-                    <td className="px-2.5 py-1.5 font-mono text-[10.5px] text-white/30">
+                    <td className="px-2.5 py-1.5 font-mono text-[11px] text-[color:var(--color-text-tertiary)]">
                       {(f.sampleValues ?? []).slice(0, 3).map(String).join(' · ') || '—'}
                     </td>
                   </tr>
@@ -257,18 +291,20 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
               this is the record of what the charted copy had done to it. */}
           {result.dataset.transformations.length > 0 && (
             <div className="mb-4">
-              <h3 className="mb-1.5 text-[12px] font-medium text-white/65">
+              <h3 className="mb-1.5 text-[13px] font-semibold text-[color:var(--color-text-primary)]">
                 What was changed to make it chartable
               </h3>
               <ul className="space-y-1">
                 {result.dataset.transformations.map((t) => (
-                  <li key={t.id} className="flex items-start gap-2 text-[11.5px] leading-relaxed text-white/45">
-                    <Info size={11} className="mt-[3px] shrink-0 text-white/25" />
+                  <li key={t.id} className="flex items-start gap-2 text-[12px] leading-relaxed
+                    text-[color:var(--color-text-secondary)]">
+                    <Info size={11} className="mt-[3px] shrink-0
+                      text-[color:var(--color-text-tertiary)]" />
                     <span>{t.description}</span>
                   </li>
                 ))}
               </ul>
-              <p className="mt-1.5 text-[11px] text-white/30">
+              <p className="mt-1.5 text-[11.5px] text-[color:var(--color-text-tertiary)]">
                 Your original rows are kept exactly as they arrived. These changes apply to the
                 copy the charts read.
               </p>
@@ -277,18 +313,19 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
 
           {result.warnings.length > 0 && (
             <div className="mb-4">
-              <h3 className="mb-1.5 text-[12px] font-medium text-white/65">
+              <h3 className="mb-1.5 text-[13px] font-semibold text-[color:var(--color-text-primary)]">
                 What to know before charting this
               </h3>
               <ul className="space-y-1.5">
                 {result.warnings.map((w) => (
                   <li
                     key={w.id}
-                    className="rounded-sm bg-white/[0.03] px-2.5 py-2"
+                    className="rounded-lg bg-[color:var(--color-bg-glass)] px-2.5 py-2"
                     style={{ borderLeft: `2px solid ${SEVERITY_STYLE[w.severity].color}` }}
                   >
-                    <p className="text-[12px] text-white/80">{w.title}</p>
-                    <p className="mt-0.5 text-[11.5px] leading-relaxed text-white/45">
+                    <p className="text-[12.5px] text-[color:var(--color-text-primary)]">{w.title}</p>
+                    <p className="mt-0.5 text-[12px] leading-relaxed
+                      text-[color:var(--color-text-secondary)]">
                       {w.description}
                     </p>
                   </li>
@@ -301,19 +338,25 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
             type="button"
             disabled={blocked}
             onClick={() => onReady(result)}
-            className="flex items-center gap-1.5 rounded-sm px-3.5 py-2 text-[12.5px]
-              text-white/90 transition-colors disabled:opacity-35"
-            style={{ background: blocked ? 'rgba(255,255,255,0.06)' : 'var(--color-accent)' }}
+            className="flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px]
+              font-semibold transition-transform hover:-translate-y-[1px] disabled:opacity-40
+              disabled:hover:translate-y-0"
+            style={blocked
+              ? { background: 'var(--color-bg-glass)', border: '1px solid var(--color-border-subtle)',
+                  color: 'var(--color-text-tertiary)' }
+              : { background: 'rgba(99,102,241,0.14)', border: '1px solid rgba(99,102,241,0.35)',
+                  color: 'rgba(165,180,252,0.95)' }}
           >
             Chart this <ArrowRight size={13} />
           </button>
           {blocked && (
-            <p className="mt-1.5 text-[11.5px] text-white/40">
+            <p className="mt-1.5 text-[12px] text-[color:var(--color-text-secondary)]">
               There is nothing here that can be charted. Fix what is listed above and read it again.
             </p>
           )}
         </section>
       )}
+      </div>
     </div>
   )
 }

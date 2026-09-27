@@ -2,30 +2,43 @@
 //
 // The charts, the reasons they were suggested, and what is true about them.
 //
-// ── A recommendation is shown with its reason, always ────────────────────────
+// ── Every option is on screen ────────────────────────────────────────────────
 //
-// The picker is not a grid of chart icons. Each option carries the sentence
-// saying why it suits this data, and the caveats saying what will read badly.
-// Somebody choosing a pie over a bar here is doing it knowing what the pie
-// costs, which is the whole point of the feature.
+// Not the best six with the rest behind a link. A picker that hides its options
+// makes somebody click to find out what they could have had, and the reasons are
+// the content here — hiding them hides the part worth reading.
+//
+// ── Including the ones that do not fit ───────────────────────────────────────
+//
+// Search reaches every chart type FlowAgent can draw, including the ones this
+// data cannot support, each saying what it would need. "Bubble needs three
+// numeric columns and this has two" is something somebody can act on; a chart
+// type simply missing from the list looks like an application that lacks it.
 //
 // ── Every chart says how it was made ─────────────────────────────────────────
 //
 // Underneath the drawing: what was filtered, folded, bucketed or dropped, taken
 // from `prepareData` rather than written by hand, so the note cannot drift from
-// the computation it describes.
+// the computation it describes. The same sentences travel with a copied chart.
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, ArrowLeft, Check, Download, Plus, Redo2, Trash2, Undo2, X,
+  AlertTriangle, ArrowLeft, BarChart3, Check, Code2, Copy, Download, FileText,
+  Plus, Redo2, Search, Share2, Trash2, Undo2, X,
 } from 'lucide-react'
 import { ChartRenderer } from './charts/ChartRenderer.js'
 import { ChartGlyph } from './charts/ChartGlyph.js'
-import { recommendCharts, type ChartRecommendation } from './charts/recommend.js'
+import {
+  recommendCharts, unavailableCharts,
+  type ChartRecommendation, type UnavailableChart,
+} from './charts/recommend.js'
 import { buildSpec } from './charts/buildSpec.js'
+import { prepareData } from './charts/prepareData.js'
 import { useDataFlow, useDataFlowActions } from './state/dataFlowStore.js'
 import { exportChartSvg, downloadText, exportDatasetCsv } from './export/exportChart.js'
-import type { ChartSpec } from './schemas/chartSpec.js'
+import { chartAsHtml, chartAsHtmlDocument, chartAsText, copyText } from './export/shareChart.js'
+import type { ChartSpec, ChartType } from './schemas/chartSpec.js'
+import type { Dataset } from './types/dataset.js'
 import type { ECharts } from 'echarts'
 
 const CHART_LABEL: Record<string, string> = {
@@ -35,6 +48,36 @@ const CHART_LABEL: Record<string, string> = {
   scatter: 'Scatter', bubble: 'Bubble', pie: 'Pie', donut: 'Donut',
   histogram: 'Histogram', heatmap: 'Heatmap', treemap: 'Treemap',
   funnel: 'Funnel', kpi: 'Single figure', table: 'Table',
+}
+
+/** Words that should find a chart type beyond its own name. */
+const SYNONYMS: Partial<Record<ChartType, string>> = {
+  bar: 'column compare ranking',
+  horizontalBar: 'column compare ranking sideways',
+  groupedBar: 'clustered side by side compare',
+  stackedBar: 'composition parts total',
+  stackedBar100: 'percentage share composition proportion',
+  line: 'trend time series over time',
+  multiLine: 'trend time series compare series',
+  area: 'trend filled volume over time',
+  stackedArea: 'composition over time total trend',
+  scatter: 'correlation relationship points xy',
+  bubble: 'correlation three variables size points',
+  pie: 'share proportion percentage parts of a whole',
+  donut: 'share proportion percentage ring',
+  histogram: 'distribution spread frequency buckets',
+  heatmap: 'matrix grid density intensity colour',
+  treemap: 'hierarchy nested area proportion',
+  funnel: 'stages conversion drop-off pipeline',
+  kpi: 'number figure metric single total',
+  table: 'grid rows values raw data',
+}
+
+const matches = (type: ChartType, query: string, extra = ''): boolean => {
+  const q = query.trim().toLowerCase()
+  if (q === '') return true
+  const hay = `${CHART_LABEL[type] ?? type} ${type} ${SYNONYMS[type] ?? ''} ${extra}`.toLowerCase()
+  return q.split(/\s+/).every((word) => hay.includes(word))
 }
 
 export interface DataFlowWorkspaceProps {
@@ -52,6 +95,10 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
     () => (dataset ? recommendCharts(dataset) : []),
     [dataset],
   )
+  const unavailable = useMemo(
+    () => (dataset ? unavailableCharts(dataset) : []),
+    [dataset],
+  )
 
   const add = useCallback((rec: ChartRecommendation) => {
     if (!dataset) return
@@ -65,22 +112,29 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
   if (!dataset) return null
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-landmark="data-flow-workspace">
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b
-        border-white/[0.06] px-5 py-3">
+    <div className="flex min-h-full flex-col" data-fm-feature="data-flow">
+      {/* ── Page header ── */}
+      <div className="flex flex-shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-6">
         <div className="min-w-0">
-          <h1 className="truncate text-[14px] font-medium text-white/85">{dataset.name}</h1>
-          <p className="text-[11px] text-white/40">
+          <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
+            <BarChart3
+              size={20}
+              className="flex-shrink-0 text-[color:var(--color-topic)]"
+              aria-hidden="true"
+            />
+            <span className="truncate">{dataset.name}</span>
+          </h1>
+          <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">
             {dataset.rowCount.toLocaleString()} rows · {dataset.fields.length} columns ·{' '}
             {state.charts.length} chart{state.charts.length === 1 ? '' : 's'}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex flex-shrink-0 items-center gap-1">
           <IconButton label="Undo" onClick={actions.undo} disabled={!canUndo}>
-            <Undo2 size={13} />
+            <Undo2 size={14} />
           </IconButton>
           <IconButton label="Redo" onClick={actions.redo} disabled={!canRedo}>
-            <Redo2 size={13} />
+            <Redo2 size={14} />
           </IconButton>
           <IconButton
             label="Download the data as CSV"
@@ -90,31 +144,36 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
               'text/csv',
             )}
           >
-            <Download size={13} />
+            <Download size={14} />
           </IconButton>
           <button
             type="button"
             onClick={onChangeData}
-            className="ml-1 flex items-center gap-1.5 rounded-sm px-2.5 py-1.5 text-[11.5px]
-              text-white/55 transition-colors hover:bg-white/[0.06] hover:text-white/85"
+            className="ml-1 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px]
+              text-[color:var(--color-text-secondary)] transition-colors
+              hover:bg-[color:var(--color-bg-glass)] hover:text-white"
           >
             <ArrowLeft size={12} /> Different data
           </button>
         </div>
-      </header>
+      </div>
 
       {state.lastRefusal && (
         <div
           role="alert"
-          className="flex shrink-0 items-start gap-2 bg-white/[0.03] px-5 py-2"
+          className="mx-6 mb-3 flex shrink-0 items-start gap-2 rounded-lg
+            bg-[color:var(--color-bg-glass)] px-3 py-2"
           style={{ borderLeft: '2px solid var(--color-danger)' }}
         >
           <AlertTriangle size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--color-danger)' }} />
           <div className="min-w-0 flex-1">
-            <p className="text-[11.5px] text-white/80">That change was not applied.</p>
+            <p className="text-[12px] text-[color:var(--color-text-primary)]">
+              That change was not applied.
+            </p>
             <ul className="mt-0.5 space-y-0.5">
               {state.lastRefusal.problems.map((p, i) => (
-                <li key={i} className="text-[11px] leading-relaxed text-white/50">{p.message}</li>
+                <li key={i} className="text-[11.5px] leading-relaxed
+                  text-[color:var(--color-text-secondary)]">{p.message}</li>
               ))}
             </ul>
           </div>
@@ -122,7 +181,8 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
             type="button"
             onClick={actions.dismissRefusal}
             aria-label="Dismiss"
-            className="rounded-sm p-0.5 text-white/35 hover:bg-white/[0.06] hover:text-white/70"
+            className="rounded p-0.5 text-[color:var(--color-text-tertiary)]
+              hover:bg-[color:var(--color-bg-glass)] hover:text-white"
           >
             <X size={12} />
           </button>
@@ -131,23 +191,24 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
 
       {orphanedCharts.length > 0 && (
         <div
-          className="shrink-0 bg-white/[0.03] px-5 py-2"
+          className="mx-6 mb-3 shrink-0 rounded-lg bg-[color:var(--color-bg-glass)] px-3 py-2"
           style={{ borderLeft: '2px solid var(--color-warning)' }}
         >
-          <p className="text-[11.5px] text-white/70">
+          <p className="text-[12px] text-[color:var(--color-text-primary)]">
             {orphanedCharts.length} chart{orphanedCharts.length === 1 ? '' : 's'} refer to columns
             this data does not have, so they are not drawn.
           </p>
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+      <div className="flex-1 px-6 pb-6">
         {state.charts.length === 0 ? (
           <Recommendations
             recommendations={recommendations}
+            unavailable={unavailable}
             onChoose={add}
             heading="Charts that suit this data"
-            note="Each one says why it fits, and what will read badly if you pick it."
+            note="Every option is here, best fit first. Each one says why it fits and what will read badly if you pick it."
           />
         ) : (
           <div className="space-y-5">
@@ -163,27 +224,36 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
             ))}
 
             {adding ? (
-              <div className="rounded-sm border border-white/[0.07] bg-white/[0.02] p-4">
+              <div className="rounded-lg border border-[color:var(--color-border-subtle)]
+                bg-[color:var(--color-bg-glass)] p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-[12.5px] font-medium text-white/75">Add another chart</h2>
+                  <h2 className="text-[13px] font-semibold text-[color:var(--color-text-primary)]">
+                    Add another chart
+                  </h2>
                   <button
                     type="button"
                     onClick={() => setAdding(false)}
                     aria-label="Cancel"
-                    className="rounded-sm p-1 text-white/35 hover:bg-white/[0.06] hover:text-white/70"
+                    className="rounded-lg p-1 text-[color:var(--color-text-tertiary)]
+                      hover:bg-[color:var(--color-bg-glass)] hover:text-white"
                   >
                     <X size={13} />
                   </button>
                 </div>
-                <Recommendations recommendations={recommendations} onChoose={add} compact />
+                <Recommendations
+                  recommendations={recommendations}
+                  unavailable={unavailable}
+                  onChoose={add}
+                />
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-sm border
-                  border-dashed border-white/12 py-3 text-[12px] text-white/45
-                  transition-colors hover:border-white/25 hover:text-white/70"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border
+                  border-dashed border-[color:var(--color-border-default)] py-3 text-[12px]
+                  text-[color:var(--color-text-secondary)] transition-colors
+                  hover:border-[color:var(--color-border-strong)] hover:text-white"
               >
                 <Plus size={13} /> Add a chart
               </button>
@@ -196,12 +266,13 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
 }
 
 function IconButton({
-  label, onClick, disabled, children,
+  label, onClick, disabled, children, active = false,
 }: {
   label: string
   onClick: () => void
   disabled?: boolean
   children: React.ReactNode
+  active?: boolean
 }) {
   return (
     <button
@@ -210,30 +281,41 @@ function IconButton({
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="rounded-sm p-1.5 text-white/50 transition-colors hover:bg-white/[0.06]
-        hover:text-white/85 disabled:opacity-25 disabled:hover:bg-transparent"
+      className={`rounded-lg p-1.5 transition-colors disabled:opacity-25
+        disabled:hover:bg-transparent ${active
+          ? 'bg-[color:var(--color-bg-glass-strong)] text-white'
+          : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-bg-glass)] hover:text-white'}`}
     >
       {children}
     </button>
   )
 }
 
-/** The picker. Reasons and caveats are the content, not a tooltip on it. */
+/** The picker. Reasons and caveats are the content, not a tooltip on it, and
+ *  everything is on screen — including what this data cannot support. */
 function Recommendations({
-  recommendations, onChoose, heading, note, compact = false,
+  recommendations, unavailable, onChoose, heading, note,
 }: {
   recommendations: ChartRecommendation[]
+  unavailable: UnavailableChart[]
   onChoose: (r: ChartRecommendation) => void
   heading?: string
   note?: string
-  compact?: boolean
 }) {
-  const [showAll, setShowAll] = useState(false)
-  const shown = showAll ? recommendations : recommendations.slice(0, compact ? 4 : 6)
+  const [query, setQuery] = useState('')
+
+  const shown = useMemo(
+    () => recommendations.filter((r) => matches(r.chartType, query, r.reason)),
+    [recommendations, query],
+  )
+  const blocked = useMemo(
+    () => unavailable.filter((u) => matches(u.chartType, query, u.reason)),
+    [unavailable, query],
+  )
 
   if (recommendations.length === 0) {
     return (
-      <p className="text-[12px] text-white/50">
+      <p className="text-[12.5px] text-[color:var(--color-text-secondary)]">
         There is nothing here that can be charted — no rows, or no column that can carry an axis
         or a value.
       </p>
@@ -241,121 +323,297 @@ function Recommendations({
   }
 
   return (
-    <div>
-      {heading && <h2 className="text-[14px] font-medium text-white/85">{heading}</h2>}
-      {note && <p className="mt-0.5 mb-3 text-[11.5px] text-white/45">{note}</p>}
-      <ul className="grid gap-2 sm:grid-cols-2">
-        {shown.map((rec, i) => (
-          <li key={`${rec.chartType}-${i}`}>
-            <button
-              type="button"
-              onClick={() => onChoose(rec)}
-              className="flex h-full w-full gap-3 rounded-sm border border-white/[0.07]
-                bg-white/[0.02] p-3 text-left transition-colors hover:border-white/20
-                hover:bg-white/[0.045] focus-visible:border-white/30 focus-visible:outline-none"
-            >
-              {/* A symbol of the chart's shape, not a preview of the result —
-                  see ChartGlyph for why that distinction matters. */}
-              <span className="mt-0.5 shrink-0 rounded-sm bg-white/[0.035] p-1.5">
-                <ChartGlyph type={rec.chartType} className="opacity-80" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                  <span className="text-[12.5px] font-medium text-white/85">
-                    {CHART_LABEL[rec.chartType] ?? rec.chartType}
-                  </span>
-                  {i === 0 && (
-                    <span
-                      className="shrink-0 rounded-sm px-1.5 py-0.5 text-[9.5px] uppercase tracking-wide"
-                      style={{ background: 'rgba(217,70,239,0.14)', color: 'var(--color-accent)' }}
-                    >
-                      Best fit
+    <div data-fm-landmark="data-flow-chart-picker">
+      {heading && (
+        <h2 className="text-[15px] font-semibold text-[color:var(--color-text-primary)]">
+          {heading}
+        </h2>
+      )}
+      {note && (
+        <p className="mt-0.5 text-[12px] text-[color:var(--color-text-secondary)]">{note}</p>
+      )}
+
+      <div className="relative my-3">
+        <Search
+          size={13}
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2
+            text-[color:var(--color-text-tertiary)]"
+          aria-hidden="true"
+        />
+        <label htmlFor="data-flow-chart-search" className="sr-only">Search chart types</label>
+        <input
+          id="data-flow-chart-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search chart types — try trend, share, distribution, correlation…"
+          className="w-full rounded-lg border border-[color:var(--color-border-default)]
+            bg-[color:var(--color-bg-input)] py-1.5 pl-8 pr-3 text-[12.5px]
+            text-[color:var(--color-text-primary)]
+            placeholder:text-[color:var(--color-text-tertiary)]
+            focus:border-[color:var(--color-border-strong)] focus:outline-none"
+        />
+      </div>
+
+      {shown.length === 0 && blocked.length === 0 && (
+        <p className="text-[12px] text-[color:var(--color-text-secondary)]">
+          No chart type matches “{query}”.
+        </p>
+      )}
+
+      {shown.length > 0 && (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {shown.map((rec, i) => (
+            <li key={`${rec.chartType}-${i}`}>
+              <button
+                type="button"
+                onClick={() => onChoose(rec)}
+                className="flex h-full w-full gap-3 rounded-lg border
+                  border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] p-3
+                  text-left transition-colors hover:border-[color:var(--color-border-strong)]
+                  hover:bg-[color:var(--color-bg-glass-strong)]
+                  focus-visible:border-[color:var(--color-border-strong)] focus-visible:outline-none"
+              >
+                {/* A symbol of the chart's shape, not a preview of the result —
+                    see ChartGlyph for why that distinction matters. */}
+                <span className="mt-0.5 shrink-0 rounded-lg bg-[color:var(--color-bg-glass)] p-1.5">
+                  <ChartGlyph type={rec.chartType} className="opacity-80" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="text-[13px] font-semibold
+                      text-[color:var(--color-text-primary)]">
+                      {CHART_LABEL[rec.chartType] ?? rec.chartType}
                     </span>
-                  )}
-                </span>
-                <span className="mt-1 block text-[11.5px] leading-relaxed text-white/50">
-                  {rec.reason}
-                </span>
-                {rec.caveats.map((c, j) => (
-                  <span
-                    key={j}
-                    className="mt-1.5 flex items-start gap-1.5 text-[11px] leading-relaxed text-white/38"
-                  >
-                    <AlertTriangle
-                      size={10}
-                      className="mt-[3px] shrink-0"
-                      style={{ color: 'var(--color-warning)' }}
-                    />
-                    {c}
+                    {rec === recommendations[0] && (
+                      <span
+                        className="shrink-0 rounded-full px-2 py-0.5 text-[9.5px] font-semibold
+                          uppercase tracking-wide"
+                        style={{
+                          background: 'rgba(217,70,239,0.14)',
+                          border: '1px solid rgba(217,70,239,0.3)',
+                          color: 'var(--color-accent)',
+                        }}
+                      >
+                        Best fit
+                      </span>
+                    )}
                   </span>
-                ))}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {!showAll && recommendations.length > shown.length && (
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          className="mt-2 text-[11.5px] text-white/40 underline decoration-white/20
-            underline-offset-2 hover:text-white/70"
-        >
-          Show the other {recommendations.length - shown.length}
-        </button>
+                  <span className="mt-1 block text-[12px] leading-relaxed
+                    text-[color:var(--color-text-secondary)]">
+                    {rec.reason}
+                  </span>
+                  {rec.caveats.map((c, j) => (
+                    <span
+                      key={j}
+                      className="mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed
+                        text-[color:var(--color-text-tertiary)]"
+                    >
+                      <AlertTriangle
+                        size={10}
+                        className="mt-[3px] shrink-0"
+                        style={{ color: 'var(--color-warning)' }}
+                      />
+                      {c}
+                    </span>
+                  ))}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {/* Present rather than omitted, so a chart type FlowAgent can draw is
+          never invisible — only explained. */}
+      {blocked.length > 0 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-[12px] font-semibold text-[color:var(--color-text-tertiary)]">
+            Not suggested for this data
+          </h3>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {blocked.map((u) => (
+              <li
+                key={u.chartType}
+                className="flex gap-3 rounded-lg border border-dashed
+                  border-[color:var(--color-border-subtle)] p-3 opacity-60"
+              >
+                <span className="mt-0.5 shrink-0 rounded-lg bg-[color:var(--color-bg-glass)] p-1.5">
+                  <ChartGlyph type={u.chartType} className="opacity-40" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold
+                    text-[color:var(--color-text-secondary)]">
+                    {CHART_LABEL[u.chartType] ?? u.chartType}
+                  </span>
+                  <span className="mt-1 block text-[12px] leading-relaxed
+                    text-[color:var(--color-text-tertiary)]">
+                    {u.reason}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
 }
 
+/** What the share menu offers, and whether it worked. */
+type ShareState = { open: boolean; done: string | null }
+
 function ChartCard({
   spec, dataset, selected, onSelect, onRemove,
 }: {
   spec: ChartSpec
-  dataset: NonNullable<ReturnType<typeof useDataFlow>['state']['dataset']>
+  dataset: Dataset
   selected: boolean
   onSelect: () => void
   onRemove: () => void
 }) {
   const [instance, setInstance] = useState<ECharts | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [share, setShare] = useState<ShareState>({ open: false, done: null })
+  const menu = useRef<HTMLDivElement | null>(null)
+
+  const data = useMemo(() => prepareData(spec, dataset), [spec, dataset])
+
+  // A menu that stays open after a click elsewhere is a menu in the way.
+  useEffect(() => {
+    if (!share.open) return
+    const close = (e: MouseEvent) => {
+      if (menu.current && !menu.current.contains(e.target as Node)) {
+        setShare({ open: false, done: null })
+      }
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [share.open])
+
+  const flash = useCallback((message: string) => {
+    setShare({ open: true, done: message })
+    setTimeout(() => setShare((s) => (s.done === message ? { open: false, done: null } : s)), 1400)
+  }, [])
+
+  const copy = useCallback(async (what: string, produce: () => string | null) => {
+    const text = produce()
+    if (!text) { flash('Nothing to copy for this chart'); return }
+    flash(await copyText(text) ? `${what} copied` : 'Could not reach the clipboard')
+  }, [flash])
+
+  const drawn = spec.chartType !== 'kpi' && spec.chartType !== 'table' && instance !== null
 
   return (
     <section
       onClick={onSelect}
-      className={`rounded-sm border bg-white/[0.02] p-4 transition-colors
-        ${selected ? 'border-white/20' : 'border-white/[0.07]'}`}
+      className={`rounded-lg border bg-[color:var(--color-bg-glass)] p-4 transition-colors
+        ${selected
+          ? 'border-[color:var(--color-border-strong)]'
+          : 'border-[color:var(--color-border-subtle)]'}`}
       aria-label={spec.title}
     >
       <div className="mb-1 flex items-start justify-end gap-1">
-        {instance && (
+        <div className="relative" ref={menu}>
           <IconButton
-            label="Download this chart as SVG"
-            onClick={() => {
-              const svg = exportChartSvg(instance, spec)
-              if (svg) downloadText(`${spec.title || 'chart'}.svg`, svg, 'image/svg+xml')
-            }}
+            label="Share this chart"
+            active={share.open}
+            onClick={() => setShare((s) => ({ open: !s.open, done: null }))}
           >
-            <Download size={13} />
+            <Share2 size={14} />
           </IconButton>
-        )}
+          {share.open && (
+            <div
+              className="absolute right-0 top-full z-20 mt-1 w-64 overflow-hidden rounded-lg border
+                border-[color:var(--color-border-default)] bg-[#0b0d18] py-1 shadow-xl"
+              role="menu"
+            >
+              {share.done ? (
+                <p className="px-3 py-2 text-[12px] text-[color:var(--color-text-primary)]">
+                  {share.done}
+                </p>
+              ) : (
+                <>
+                  <ShareItem
+                    icon={<Code2 size={13} />}
+                    label="Copy as HTML"
+                    hint="Self-contained — paste anywhere"
+                    disabled={!drawn}
+                    onClick={() => void copy('HTML', () =>
+                      instance ? chartAsHtml(instance, spec, data) : null)}
+                  />
+                  <ShareItem
+                    icon={<Copy size={13} />}
+                    label="Copy the SVG"
+                    hint="The picture on its own"
+                    disabled={!drawn}
+                    onClick={() => void copy('SVG', () =>
+                      instance ? exportChartSvg(instance, spec) : null)}
+                  />
+                  <ShareItem
+                    icon={<FileText size={13} />}
+                    label="Copy as text"
+                    hint="Title, summary and the numbers"
+                    onClick={() => void copy('Text', () => chartAsText(spec, data))}
+                  />
+                  <div className="my-1 h-px bg-[color:var(--color-border-subtle)]" />
+                  <ShareItem
+                    icon={<Download size={13} />}
+                    label="Download the SVG"
+                    disabled={!drawn}
+                    onClick={() => {
+                      const svg = instance ? exportChartSvg(instance, spec) : null
+                      if (svg) downloadText(`${spec.title || 'chart'}.svg`, svg, 'image/svg+xml')
+                      flash(svg ? 'SVG downloaded' : 'Nothing to download for this chart')
+                    }}
+                  />
+                  <ShareItem
+                    icon={<Download size={13} />}
+                    label="Download as a web page"
+                    hint="One HTML file that opens anywhere"
+                    disabled={!drawn}
+                    onClick={() => {
+                      const html = instance
+                        ? chartAsHtmlDocument(instance, spec, data) : null
+                      if (html) downloadText(`${spec.title || 'chart'}.html`, html, 'text/html')
+                      flash(html ? 'Page downloaded' : 'Nothing to download for this chart')
+                    }}
+                  />
+                  <ShareItem
+                    icon={<Download size={13} />}
+                    label="Download the data"
+                    hint="CSV of the rows behind it"
+                    onClick={() => {
+                      downloadText(
+                        `${dataset.name || 'data'}.csv`,
+                        exportDatasetCsv(dataset),
+                        'text/csv',
+                      )
+                      flash('CSV downloaded')
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          )}
+        </div>
         {confirming ? (
           <span className="flex items-center gap-1">
             <button
               type="button"
               onClick={onRemove}
-              className="flex items-center gap-1 rounded-sm px-2 py-1 text-[11px]"
+              className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px]"
               style={{ background: 'rgba(248,113,113,0.14)', color: 'var(--color-danger)' }}
             >
               <Check size={11} /> Remove
             </button>
             <IconButton label="Keep it" onClick={() => setConfirming(false)}>
-              <X size={13} />
+              <X size={14} />
             </IconButton>
           </span>
         ) : (
           <IconButton label="Remove this chart" onClick={() => setConfirming(true)}>
-            <Trash2 size={13} />
+            <Trash2 size={14} />
           </IconButton>
         )}
       </div>
@@ -366,5 +624,35 @@ function ChartCard({
         onReady={setInstance}
       />
     </section>
+  )
+}
+
+function ShareItem({
+  icon, label, hint, onClick, disabled,
+}: {
+  icon: React.ReactNode
+  label: string
+  hint?: string
+  onClick: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex w-full items-start gap-2.5 px-3 py-1.5 text-left transition-colors
+        hover:bg-[color:var(--color-bg-glass)] disabled:opacity-35
+        disabled:hover:bg-transparent"
+    >
+      <span className="mt-0.5 text-[color:var(--color-text-tertiary)]">{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-[12.5px] text-[color:var(--color-text-primary)]">{label}</span>
+        {hint && (
+          <span className="block text-[11px] text-[color:var(--color-text-tertiary)]">{hint}</span>
+        )}
+      </span>
+    </button>
   )
 }

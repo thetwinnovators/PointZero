@@ -138,7 +138,12 @@ export function ChartRenderer({
   useEffect(() => {
     if (!drawnByEcharts || !holder.current) return
     if (!chart.current) {
-      chart.current = echarts.init(holder.current, undefined, { renderer: 'canvas' })
+      // SVG rather than canvas, because a chart here is something people take
+      // away: it copies as real markup, downloads as true vector, prints
+      // sharply, and its text is selectable and findable on the page. Canvas
+      // would give a bitmap for all of that. The datasets are capped well below
+      // the size where the SVG renderer's cost shows.
+      chart.current = echarts.init(holder.current, undefined, { renderer: 'svg' })
       onReady?.(chart.current)
     }
     try {
