@@ -54,13 +54,6 @@ export interface ChartRecommendation {
   caveats: string[]
 }
 
-const encodingTypeFor = (f: DataField): EncodingType => {
-  if (f.role === 'time' || f.type === 'date') return 'temporal'
-  if (f.role === 'measure') return 'quantitative'
-  if (f.type === 'category' || f.role === 'category') return 'nominal'
-  return 'nominal'
-}
-
 const defaultAggregate = (f: DataField): Aggregate =>
   f.role === 'measure' ? 'sum' : 'count'
 

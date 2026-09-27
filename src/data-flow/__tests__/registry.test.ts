@@ -26,8 +26,15 @@ const build = (csv: string, name = 'test'): Dataset => {
   return normalizeDataset({ name, sourceType: 'paste', headers: t.headers, rows: t.rows, fields })
 }
 
+/** Throws rather than falling back to another chart type. A silent substitution
+ *  would let a test claim to check a stacked area while actually checking a
+ *  line, and would hide a recommendation disappearing. */
 const specFor = (ds: Dataset, chartType: string, over: Partial<ChartSpec> = {}): ChartSpec => {
-  const rec = recommendCharts(ds).find((r) => r.chartType === chartType) ?? bestChart(ds)!
+  const rec = recommendCharts(ds).find((r) => r.chartType === chartType)
+  if (!rec) {
+    throw new Error(`${chartType} is not recommended for this dataset; it offers `
+      + recommendCharts(ds).map((r) => r.chartType).join(', '))
+  }
   const r = buildSpec(rec, ds)
   if (!r.ok) throw new Error(JSON.stringify(r.problems))
   return { ...r.spec, ...over }
@@ -89,6 +96,26 @@ describe('bars', () => {
     expect(o.yAxis!.min).toBeUndefined()
   })
 
+  // A bar's length is the value, so zero is not optional. A line's slope is the
+  // value, and forcing zero on a series between 9,800 and 16,400 spends most of
+  // the plot on empty space and flattens the movement.
+  it('starts the charts whose size is the value at zero, and not the others', () => {
+    const min = (ds: Dataset, t: string) =>
+      (optionFor(ds, t) as Record<string, Record<string, unknown>>).yAxis!.min
+    expect(min(TIME, 'area'), 'area').toBe(0)
+    expect(min(SPLIT, 'stackedArea'), 'stackedArea').toBe(0)
+    expect(min(CATEGORY, 'bar'), 'bar').toBe(0)
+    expect(min(TIME, 'line'), 'line').toBeUndefined()
+    expect(min(SPLIT, 'multiLine'), 'multiLine').toBeUndefined()
+  })
+
+  it('still starts a line at zero when the spec asks for it', () => {
+    const o = optionFor(TIME, 'line', {
+      axis: { y: { zeroBaseline: true } },
+    }) as Record<string, Record<string, unknown>>
+    expect(o.yAxis!.min).toBe(0)
+  })
+
   it('puts the categories on the y axis when the bars are horizontal', () => {
     const o = optionFor(CATEGORY, 'horizontalBar') as Record<string, Record<string, unknown>>
     expect(o.yAxis!.type).toBe('category')
@@ -146,9 +173,97 @@ describe('lines', () => {
     expect(p.notes.join(' ')).not.toMatch(/largest first/)
   })
 
-  it('fills an area chart without hiding the line', () => {
-    const o = optionFor(TIME, 'area') as { series: Array<{ areaStyle?: { opacity: number } }> }
-    expect(o.series[0]!.areaStyle!.opacity).toBeLessThan(0.3)
+  it('fills an area chart faintly enough not to hide its own line', () => {
+    const o = optionFor(TIME, 'area') as {
+      series: Array<{ areaStyle?: { color: { colorStops: Array<{ color: string }> } } }>
+    }
+    const stops = o.series[0]!.areaStyle!.color.colorStops
+    expect(alphaOf(stops[0]!.color)).toBeLessThan(0.3)
+    expect(alphaOf(stops[1]!.color)).toBeLessThan(alphaOf(stops[0]!.color))
+  })
+})
+
+/** The alpha out of an `rgba(r, g, b, a)` string. */
+const alphaOf = (rgba: string): number =>
+  Number(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(rgba)?.[1] ?? '1')
+
+describe('the palette', () => {
+  // Amber and red mean "warning" and "danger" everywhere else in FlowAgent. A
+  // band in one of them would read as a statement about the data.
+  it('uses none of the status colours as a series colour', () => {
+    const status = ['#fbbf24', '#f87171', '#f43f5e', '#2dd4bf']
+    for (const s of status) expect(SERIES_COLORS as readonly string[]).not.toContain(s)
+  })
+
+  it('leads with the FlowAgent accent', () => {
+    expect(SERIES_COLORS[0]).toBe('#d946ef')
+  })
+
+  it('never puts two neighbouring series at the same point on the wheel', () => {
+    const hue = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16)
+      const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255) as
+        [number, number, number]
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min
+      if (d === 0) return 0
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+      return ((h * 60) + 360) % 360
+    }
+    for (let i = 1; i < SERIES_COLORS.length; i++) {
+      const diff = Math.abs(hue(SERIES_COLORS[i]!) - hue(SERIES_COLORS[i - 1]!))
+      expect(Math.min(diff, 360 - diff), `${SERIES_COLORS[i - 1]} vs ${SERIES_COLORS[i]}`)
+        .toBeGreaterThan(20)
+    }
+  })
+})
+
+describe('gradients', () => {
+  it('fades a column toward its baseline rather than filling it flat', () => {
+    const o = optionFor(CATEGORY, 'bar') as {
+      series: Array<{ itemStyle: { color: { colorStops: Array<{ color: string }>; y2: number } } }>
+    }
+    const fill = o.series[0]!.itemStyle.color
+    expect(fill.y2).toBe(1)
+    expect(alphaOf(fill.colorStops[0]!.color))
+      .toBeGreaterThan(alphaOf(fill.colorStops[1]!.color))
+  })
+
+  it('runs the fade along the bar when the bars are horizontal', () => {
+    const o = optionFor(CATEGORY, 'horizontalBar') as {
+      series: Array<{ itemStyle: { color: { x2: number; y2: number } } }>
+    }
+    expect(o.series[0]!.itemStyle.color.x2).toBe(1)
+    expect(o.series[0]!.itemStyle.color.y2).toBe(0)
+  })
+
+  // A gradient along a line reads as meaning something, and here it would mean
+  // nothing.
+  it('leaves a line one colour', () => {
+    const o = optionFor(TIME, 'line') as { series: Array<{ lineStyle: { color: string } }> }
+    expect(typeof o.series[0]!.lineStyle.color).toBe('string')
+  })
+})
+
+describe('axis labels', () => {
+  it('prints a date rather than a full ISO timestamp', () => {
+    const o = optionFor(TIME, 'line') as { xAxis: { data: string[] } }
+    for (const label of o.xAxis.data) {
+      expect(label).not.toMatch(/T\d{2}:\d{2}/)
+      expect(label).toMatch(/2026/)
+    }
+  })
+
+  it('leaves an ordinary category alone', () => {
+    const o = optionFor(CATEGORY, 'bar') as { xAxis: { data: string[] } }
+    expect(o.xAxis.data.sort()).toEqual(['East', 'North', 'South'])
+  })
+
+  // The axis name and the legend both sit under the plot, and containLabel
+  // reserves room for neither.
+  it('makes room under the plot for both the axis name and the legend', () => {
+    const withBoth = optionFor(SPLIT, 'multiLine') as { grid: { bottom: number } }
+    const withNeither = optionFor(CATEGORY, 'bar') as { grid: { bottom: number } }
+    expect(withBoth.grid.bottom).toBeGreaterThan(withNeither.grid.bottom)
   })
 })
 

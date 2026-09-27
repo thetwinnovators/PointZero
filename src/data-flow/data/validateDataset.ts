@@ -18,6 +18,7 @@
 
 import type { Dataset, DatasetWarning } from '../types/dataset.js'
 import { countUnconvertible } from './normalizeDataset.js'
+import { toNumber } from './inferFieldTypes.js'
 
 /** Past this, a browser rendering every point becomes the bottleneck. Not a
  *  refusal — a warning, with aggregation offered. */
@@ -151,6 +152,31 @@ export function validateDataset(ds: Dataset, raggedRows: number[] = []): Dataset
       + 'quantities, so they are not offered as measures. Summing them would produce a number '
       + 'that means nothing. Change the type if that reading is wrong.',
       { affectedFields: identifiers.map((f) => f.id) }))
+  }
+
+  // ── A column that nearly became a number ──
+  //
+  // The most confusing thing this feature can show: a column of numbers sitting
+  // in the "text" row of the summary with nothing saying why. It happens when
+  // one value in ten will not parse, which is below the threshold to type the
+  // column as a measure — and from the outside it looks like FlowAgent simply
+  // failed to notice a numeric column.
+  for (const f of ds.fields) {
+    if (f.type !== 'string' && f.type !== 'category') continue
+    const values = ds.originalRows
+      .map((r) => r[f.originalName])
+      .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    if (values.length < 3) continue
+    const numeric = values.filter((v) => toNumber(v) !== null)
+    const share = numeric.length / values.length
+    if (share < 0.5 || share === 1) continue
+    const offenders = values.filter((v) => toNumber(v) === null).slice(0, 3)
+    out.push(warn('warning', `${f.name} is mostly numbers but is being treated as text`,
+      `${numeric.length} of ${values.length} values are numbers, which is not enough to read the `
+      + `whole column as one. ${offenders.length === 1 ? 'The value' : 'Values'} `
+      + `${offenders.map((v) => `"${v}"`).join(', ')} ${offenders.length === 1 ? 'is' : 'are'} `
+      + 'what stopped it. Correct or clear them and read it again to chart this as a quantity.',
+      { affectedFields: [f.id], affectedRows: values.length - numeric.length }))
   }
 
   if (!ds.fields.some((f) => f.role === 'measure')) {

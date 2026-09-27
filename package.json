@@ -12,6 +12,7 @@
     "ship": "node --use-system-ca node_modules/vite/bin/vite.js build && node --use-system-ca node_modules/vite/bin/vite.js preview",
     "test": "vitest",
     "test:run": "vitest run",
+    "typecheck:data-flow": "tsc -p tsconfig.dataflow.json",
     "daemon": "cd daemon && npm start",
     "daemon:install": "cd daemon && npm install"
   },

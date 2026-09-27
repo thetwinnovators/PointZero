@@ -67,6 +67,7 @@ const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'
 const VentureFlowPrint       = lazy(() => import('./views/VentureFlowPrint.jsx'))
 const PoschiErrorChecklist   = lazy(() => import('./poschi/ErrorChecklistPage.tsx'))
 const PoschiReports          = lazy(() => import('./poschi/PoschiReportsPage.tsx'))
+const DataFlow               = lazy(() => import('./data-flow/DataFlowPage.tsx'))
 const FlowReports            = lazy(() => import('./flow-reports/FlowReportsPage.tsx'))
 const FlowReportProject      = lazy(() => import('./flow-reports/FlowReportProjectPage.tsx'))
 const Workflows              = lazy(() => import('./views/Workflows.jsx'))
@@ -176,6 +177,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/content-drafts"                element={<ContentDrafts />} />
           <Route path="/poschi/errors"                 element={<PoschiErrorChecklist />} />
           <Route path="/poschi/reports"                element={<PoschiReports />} />
+          <Route path="/data-flow"                     element={<DataFlow />} />
           <Route path="/flow-reports"                  element={<FlowReports />} />
           <Route path="/flow-reports/:projectId"       element={<FlowReportProject />} />
           <Route path="/venture-flow"                  element={<VentureFlow />} />

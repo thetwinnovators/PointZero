@@ -20,7 +20,8 @@ import type { ChartSpec, ChartType } from '../schemas/chartSpec.js'
 import type { PreparedData } from './prepareData.js'
 import {
   CHART_INK, colorAt, symbolAt, inkFor, FONT_FAMILY,
-  SEQUENTIAL_COLORS, formatValue, shortLabel,
+  SEQUENTIAL_COLORS, formatValue, shortLabel, formatCategory,
+  barFill, areaFill, sliceFill, lineStroke, withAlpha,
 } from './theme.js'
 
 /** ECharts options are a large open-ended object; typing it precisely would
@@ -46,6 +47,11 @@ const axisName = (spec: ChartSpec, channel: 'x' | 'y'): string | undefined =>
 function base(ctx: BuildContext, opts: { hasAxes: boolean } = { hasAxes: true }): EChartsOption {
   const { spec, ink, data } = ctx
   const legend = spec.style.showLegend && data.series.length > 1
+  // Both the axis name and the legend sit under the plot, and `containLabel`
+  // reserves room for the tick labels but not for either of them. Left to
+  // ECharts they overlap, which is what "Month" printed through the legend was.
+  const hasXName = Boolean(axisName(spec, 'x'))
+  const bottom = (legend ? 26 : 0) + (hasXName ? 24 : 8)
   return {
     backgroundColor: ink.canvas,
     textStyle: { fontFamily: FONT_FAMILY, color: ink.textSecondary, fontSize: 11 },
@@ -53,7 +59,7 @@ function base(ctx: BuildContext, opts: { hasAxes: boolean } = { hasAxes: true })
     animationDuration: spec.animation?.durationMs ?? 420,
     animationEasing: spec.animation?.easing ?? 'cubicOut',
     grid: opts.hasAxes
-      ? { left: 8, right: 16, top: 16, bottom: legend ? 34 : 8, containLabel: true }
+      ? { left: 8, right: 16, top: 16, bottom, containLabel: true }
       : undefined,
     legend: legend
       ? {
@@ -77,23 +83,37 @@ function base(ctx: BuildContext, opts: { hasAxes: boolean } = { hasAxes: true })
   }
 }
 
-const categoryAxis = (ctx: BuildContext, name?: string): EChartsOption => ({
-  type: 'category',
-  data: ctx.data.categories.map((c) => shortLabel(c)),
-  name,
-  nameLocation: 'middle',
-  nameGap: 28,
-  nameTextStyle: { color: ctx.ink.textTertiary, fontSize: 10 },
-  axisLine: { lineStyle: { color: ctx.ink.axis } },
-  axisTick: { show: false },
-  axisLabel: { color: ctx.ink.textTertiary, fontSize: 10, hideOverlap: true },
-})
+const categoryAxis = (ctx: BuildContext, name?: string): EChartsOption => {
+  const temporal = (ctx.spec.encoding.x ?? ctx.spec.encoding.label)?.type === 'temporal'
+  return {
+    type: 'category',
+    // Formatted here rather than in a tick formatter so the values ECharts lays
+    // out are the ones it measures for overlap.
+    data: ctx.data.categories.map((c) => formatCategory(c, temporal)),
+    name,
+    nameLocation: 'middle',
+    nameGap: 26,
+    nameTextStyle: { color: ctx.ink.textTertiary, fontSize: 10 },
+    axisLine: { lineStyle: { color: ctx.ink.axis } },
+    axisTick: { show: false },
+    axisLabel: { color: ctx.ink.textTertiary, fontSize: 10, hideOverlap: true },
+  }
+}
+
+/** Charts where the mark's size is the value, so the axis has to start at zero
+ *  or the mark misstates it. A line encodes change through slope and is not in
+ *  this list: forcing zero on a series between 9,800 and 16,400 spends most of
+ *  the plot on empty space and flattens the movement the chart exists to show. */
+const NEEDS_ZERO: ChartType[] = [
+  'bar', 'horizontalBar', 'groupedBar', 'stackedBar', 'stackedBar100',
+  'area', 'stackedArea', 'histogram',
+]
 
 const valueAxis = (ctx: BuildContext, name?: string): EChartsOption => {
   const y = ctx.spec.axis?.y
-  // A bar chart starts at zero unless somebody turned that off explicitly, and
-  // turning it off produced a warning at validation.
-  const zero = y?.zeroBaseline !== false
+  // Explicitly on, explicitly off, or decided by whether the mark's size is the
+  // value. Turning it off on a bar chart produced a warning at validation.
+  const zero = y?.zeroBaseline ?? NEEDS_ZERO.includes(ctx.spec.chartType)
   return {
     type: 'value',
     name,
@@ -130,6 +150,8 @@ function seriesFor(
     : spec.chartType === 'stackedBar100' ? 'percent' : undefined
   const area = spec.chartType === 'area' || spec.chartType === 'stackedArea'
 
+  const horizontal = spec.chartType === 'horizontalBar'
+
   return data.series.map((s, i) => ({
     name: s.name,
     type: kind,
@@ -137,16 +159,18 @@ function seriesFor(
     stack,
     connectNulls: false,
     itemStyle: {
-      color: colorAt(i),
+      // Bars fade toward their baseline; a line's markers stay solid so they
+      // read as points rather than as smudges.
+      color: kind === 'bar' ? barFill(colorAt(i), horizontal) : colorAt(i),
       borderRadius: kind === 'bar'
-        ? (spec.chartType === 'horizontalBar' ? [0, 3, 3, 0] : [3, 3, 0, 0])
+        ? (horizontal ? [0, 3, 3, 0] : [3, 3, 0, 0])
         : undefined,
     },
-    lineStyle: kind === 'line' ? { width: 2, color: colorAt(i) } : undefined,
+    lineStyle: kind === 'line' ? { width: 1.6, color: lineStroke(colorAt(i)) } : undefined,
     symbol: kind === 'line' ? symbolAt(i) : undefined,
     symbolSize: kind === 'line' ? 5 : undefined,
     showSymbol: kind === 'line' && data.categories.length <= 40,
-    areaStyle: area ? { opacity: 0.18, color: colorAt(i) } : undefined,
+    areaStyle: area ? { color: areaFill(colorAt(i)) } : undefined,
     emphasis: { focus: 'series' },
     label: spec.style.showDataLabels
       ? {
@@ -200,7 +224,7 @@ const pieBuilder: Builder = (ctx) => {
       type: 'pie',
       radius: donut ? ['52%', '76%'] : '74%',
       center: ['50%', '46%'],
-      data: slices.map((d, i) => ({ ...d, itemStyle: { color: colorAt(i) } })),
+      data: slices.map((d, i) => ({ ...d, itemStyle: { color: sliceFill(colorAt(i)) } })),
       label: {
         show: true,
         color: ctx.ink.textSecondary,
@@ -254,7 +278,7 @@ const scatterBuilder: Builder = (ctx) => {
         if (s === undefined) return 8
         return 6 + 22 * Math.sqrt(Math.max(s, 0) / maxSize)
       },
-      itemStyle: { color: colorAt(i), opacity: spec.style.opacity ?? 0.8 },
+      itemStyle: { color: withAlpha(colorAt(i), spec.style.opacity ?? 0.78) },
       data: data.points.filter((p) => p.series === n).map((p) => [p.x, p.y]),
     })),
   }
@@ -272,7 +296,7 @@ const histogramBuilder: Builder = (ctx) => ({
     type: 'bar',
     data: ctx.data.series[0]?.values ?? [],
     barCategoryGap: '2%',
-    itemStyle: { color: colorAt(0), borderRadius: [2, 2, 0, 0] },
+    itemStyle: { color: barFill(colorAt(0)), borderRadius: [2, 2, 0, 0] },
   }],
 })
 
@@ -346,7 +370,7 @@ const treemapBuilder: Builder = (ctx) => ({
       formatter: (p: { name: string; value: number }) =>
         `${p.name}\n${formatValue(p.value, valueFormat(ctx.spec))}`,
     },
-    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: colorAt(i) } })),
+    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: sliceFill(colorAt(i)) } })),
   }],
 })
 
@@ -372,7 +396,7 @@ const funnelBuilder: Builder = (ctx) => ({
         `${shortLabel(p.name, 20)}  ${formatValue(p.value, valueFormat(ctx.spec))}`,
     },
     itemStyle: { borderColor: '#0b0d18', borderWidth: 1 },
-    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: colorAt(i) } })),
+    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: sliceFill(colorAt(i)) } })),
   }],
 })
 

@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
-  Radar, Bug, FileSearch, Calculator,
+  Radar, Bug, FileSearch, Calculator, BarChart3,
 } from 'lucide-react'
 
 const NAV_GROUPS = [
@@ -34,6 +34,7 @@ const NAV_GROUPS = [
   // because it is not what this app is for at the moment.
   [
     { to: '/token-flow', label: 'Token Flow', icon: Calculator },
+    { to: '/data-flow',  label: 'Data Flow',  icon: BarChart3   },
   ],
   [
     // Any repository on this machine, as opposed to POSCHI Reports beneath it,
