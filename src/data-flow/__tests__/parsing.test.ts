@@ -124,6 +124,25 @@ describe('working out what a column is', () => {
     expect(f('customer_id', ['7', '7', '8', '9']).role).toBe('identifier')
   })
 
+  // The opposite mistake, and just as wrong: money is usually all different, so
+  // uniqueness alone must not stop a quantity being summed.
+  it('keeps a quantity a measure even when every value is unique', () => {
+    const amounts = ['1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008']
+    expect(f('invoice_amount', amounts).role).toBe('measure')
+    expect(f('Revenue', amounts).role).toBe('measure')
+    expect(f('units', amounts).role).toBe('measure')
+  })
+
+  it('still calls it an identifier when the name says so and a quantity word follows', () => {
+    expect(f('price_id', ['1001', '1002', '1003', '1004']).role).toBe('identifier')
+  })
+
+  it('reads account_balance as money rather than an account number', () => {
+    const v = ['1001', '1002', '1003', '1004', '1005', '1006', '1007', '1008']
+    expect(f('account_balance', v).role).toBe('measure')
+    expect(f('account_number', v).role).toBe('identifier')
+  })
+
   it('does not let one stray value demote a measure', () => {
     const got = f('Revenue', ['100', '200', '300', '400', '500', '600', '700', '800', '900', 'n/a'])
     expect(got.role).toBe('measure')

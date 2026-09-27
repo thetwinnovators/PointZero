@@ -52,6 +52,23 @@ const ID_WORDS = new Set([
  *  so neither signal decides alone. */
 const WEAK_ID_WORDS = new Set(['order', 'invoice', 'account', 'ticket', 'case', 'record'])
 
+/** Words that name a quantity, and are the counter-signal the uniqueness rule
+ *  below needs.
+ *
+ *  Without this, a column of five thousand distinct whole-pound amounts called
+ *  `invoice_amount` reads as an identifier and cannot be summed — the exact
+ *  opposite of the mistake the uniqueness rule exists to prevent, and just as
+ *  wrong. A quantity is allowed to be unique: money usually is.
+ *
+ *  Strong `ID_WORDS` still win, so `price_id` is an identifier while `price` is
+ *  a measure. */
+const MEASURE_WORDS = new Set([
+  'amount', 'revenue', 'total', 'sum', 'price', 'cost', 'spend', 'sales',
+  'profit', 'loss', 'balance', 'salary', 'wage', 'fee', 'tax', 'value',
+  'count', 'qty', 'quantity', 'units', 'score', 'rate', 'weight', 'height',
+  'duration', 'age', 'temperature', 'distance', 'volume', 'population',
+])
+
 const words = (name: string): string[] =>
   name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
 const CURRENCY = /^\s*[-(]?\s*[$£€¥₦]\s*[\d,]+(?:\.\d+)?\s*\)?\s*$|^\s*[-(]?\s*[\d,]+(?:\.\d+)?\s*[$£€¥₦]\s*\)?\s*$/
@@ -121,17 +138,23 @@ export function inferField(name: string, values: string[], rowCount: number): Da
   const allUniqueIntegers = unique === n
     && nonBlank.every((v) => /^\s*\d+\s*$/.test(v))
 
+  // A name that says "quantity" outranks every signal except a name that says
+  // "identifier" outright, because uniqueness is not evidence against a measure:
+  // amounts of money are usually all different.
+  const namesAQuantity = nameWords.some((w) => MEASURE_WORDS.has(w))
+
   const looksLikeId =
-    // The name says so outright.
+    // The name says so outright. Beats a quantity word, so `price_id` is a
+    // reference and `price` is money.
     nameWords.some((w) => ID_WORDS.has(w))
     // The name hints and the values agree. Neither is enough alone: "order"
     // could be a count, and unique integers could be a measure — together on a
     // small table they are an order number.
-    || (nameWords.some((w) => WEAK_ID_WORDS.has(w)) && allUniqueIntegers)
+    || (!namesAQuantity && nameWords.some((w) => WEAK_ID_WORDS.has(w)) && allUniqueIntegers)
     // Mostly-unique whole numbers across enough rows for uniqueness to mean
     // something: an identifier wearing a measure's clothes. Summing it produces
     // a number that means nothing, which is worse than refusing to plot it.
-    || (numeric > 0.95 && unique / n > 0.9 && n >= 8
+    || (!namesAQuantity && numeric > 0.95 && unique / n > 0.9 && n >= 8
         && nonBlank.every((v) => /^\s*\d+\s*$/.test(v)))
   if (looksLikeId) return { ...base, type: 'identifier', role: 'identifier' }
 
