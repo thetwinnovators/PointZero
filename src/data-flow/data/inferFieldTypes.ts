@@ -135,20 +135,23 @@ export function inferField(name: string, values: string[], rowCount: number): Da
         && nonBlank.every((v) => /^\s*\d+\s*$/.test(v)))
   if (looksLikeId) return { ...base, type: 'identifier', role: 'identifier' }
 
-  if (share(matches(nonBlank, CURRENCY)) > 0.8) {
+  // >= throughout, for the reason given at the numeric threshold below: eight
+  // of ten values is exactly 0.8, and a strict > silently refuses to type a
+  // column that is plainly currency because two cells say "n/a".
+  if (share(matches(nonBlank, CURRENCY)) >= 0.8) {
     return { ...base, type: 'currency', role: 'measure' }
   }
-  if (share(matches(nonBlank, PERCENT)) > 0.8) {
+  if (share(matches(nonBlank, PERCENT)) >= 0.8) {
     return { ...base, type: 'percentage', role: 'measure' }
   }
   // >= rather than >: nine numbers and one "n/a" is exactly 0.9, and a single
   // stray value must not demote a measure to a label.
   if (numeric >= 0.9) return { ...base, type: 'number', role: 'measure' }
 
-  if (share(nonBlank.filter((v) => toDate(v) !== null).length) > 0.8) {
+  if (share(nonBlank.filter((v) => toDate(v) !== null).length) >= 0.8) {
     return { ...base, type: 'date', role: 'time' }
   }
-  if (share(matches(nonBlank, BOOLEAN)) > 0.9 && unique <= 3) {
+  if (share(matches(nonBlank, BOOLEAN)) >= 0.9 && unique <= 3) {
     return { ...base, type: 'boolean', role: 'dimension' }
   }
 
