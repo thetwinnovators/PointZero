@@ -96,6 +96,31 @@ const ok = (category: ReportCategory, delayMs = 0): SectionAnalyzer => ({
   },
 })
 
+/** A section with a finding in it, so the write-up loop has something to do.
+ *  `ok` returns none, and the loop skips empty sections. */
+const withFinding = (category: ReportCategory): SectionAnalyzer => ({
+  category,
+  async run(): Promise<ReportSectionResult> {
+    return {
+      category, status: 'completed', score: 70, summary: `${category} ok`, limitations: [],
+      findings: [{
+        id: `${category}-1`,
+        category,
+        title: 'Something worth writing up',
+        summary: 's',
+        severity: 'high',
+        confidence: 'indicated',
+        status: 'open',
+        impact: 'i',
+        recommendation: 'r',
+        rationale: 'ra',
+        evidence: [],
+        claudeCodePrompts: [],
+      }] as never,
+    }
+  },
+})
+
 const throws = (category: ReportCategory, message = 'boom'): SectionAnalyzer => ({
   category,
   async run(): Promise<ReportSectionResult> { throw new Error(message) },
@@ -112,8 +137,9 @@ const notApplicable = (category: ReportCategory): SectionAnalyzer => ({
   },
 })
 
-const makeProject = () => store.createProject({
-  name: 'P', repositoryDisplayName: 'repo', repositoryPath: repo, settings: DEFAULT_SETTINGS,
+const makeProject = (over: { settings?: typeof DEFAULT_SETTINGS } = {}) => store.createProject({
+  name: 'P', repositoryDisplayName: 'repo', repositoryPath: repo,
+  settings: over.settings ?? DEFAULT_SETTINGS,
 })
 
 /**
@@ -223,6 +249,29 @@ describe('progress is derived, not invented', () => {
     const run = await manager.start(p.id, [counting('seo'), counting('compliance'), counting('security_qa')])
     await manager.wait(run.id)
     expect(sawFullBeforeDone).toBe(false)
+  })
+
+  // The failure this guards against, measured on a real run: the bar reached
+  // 84% within seconds and stayed there for ten minutes while the text below it
+  // worked through fifteen sections. The rewrite — a model call per finding,
+  // the longest phase by far — was one lump of weight awarded at the end, so
+  // the phase that takes the most time was the phase where nothing moved.
+  // Watched, that is indistinguishable from a hung run, and it was reasonably
+  // mistaken for one.
+  it('keeps moving while the findings are being written up', async () => {
+    const p = makeProject({ settings: { ...DEFAULT_SETTINGS, tailoredWriting: true } })
+    const duringWriteUp: number[] = []
+    let writingUp = false
+    manager.subscribe((e) => {
+      if (e.currentStage?.startsWith('Writing up ')) writingUp = true
+      if (writingUp && typeof e.progress === 'number') duringWriteUp.push(e.progress)
+    })
+    const run = await manager.start(p.id, [withFinding('seo'), withFinding('compliance')])
+    await manager.wait(run.id)
+
+    // More than one distinct value while writing up: the bar moved rather than
+    // repeating the number it arrived with.
+    expect(new Set(duringWriteUp).size).toBeGreaterThan(1)
   })
 
   it('reports a stage a person can read, not an internal name', async () => {

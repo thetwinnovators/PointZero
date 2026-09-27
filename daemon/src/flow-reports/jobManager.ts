@@ -724,12 +724,24 @@ export class AnalysisJobManager {
           .map((f) => f.id),
       )
 
+      // The rewrite's share of the bar, spread across the sections that will
+      // actually use it.
+      //
+      // It used to be one lump awarded at the end, while this loop emitted the
+      // stage with progress unchanged. That made the longest phase of the run —
+      // a model call per finding, across every section with findings — the one
+      // phase where the bar did not move at all. Watched, it is indistinguishable
+      // from a hung run: the number sat at 84% for ten minutes while the text
+      // underneath it worked through fifteen sections. Somebody reasonably
+      // concluded it was stuck and pressed Cancel.
+      const toWriteUp = persistedForRewrite.sections.filter((s) => s.findings.length > 0).length
+      const perSection = toWriteUp > 0 ? WEIGHT.rewrite / toWriteUp : 0
+
       for (const section of persistedForRewrite.sections) {
         if (cancelled()) break
         if (section.findings.length === 0) continue
         const label = CATEGORY_LABEL[section.category] ?? section.category
-        this.store.updateRun(runId, { currentStage: `Writing up ${label}` })
-        this.emit({ runId, projectId, currentStage: `Writing up ${label}`, progress: lastProgress })
+        advance(perSection, `Writing up ${label}`)
 
         try {
           // One call per finding, not one per section. The batched version
@@ -790,7 +802,12 @@ export class AnalysisJobManager {
       })
     }
 
-    if (willRewrite) advance(WEIGHT.rewrite, 'Writing up the findings')
+    // Not advanced here any more — the loop above spends this weight section by
+    // section as it goes. Awarding it again would push the bar past where the
+    // work has actually reached, and `advance` ratchets, so it could never come
+    // back down. The stage still goes out so the text does not stall on the last
+    // section's name while the aggregate runs.
+    if (willRewrite) advance(0, 'Writing up the findings')
 
     if (cancelled()) return this.finishCancelled(runId, projectId, startedAt)
 
