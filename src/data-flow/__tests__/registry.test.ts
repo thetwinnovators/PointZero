@@ -15,6 +15,7 @@ import { recommendCharts } from '../charts/recommend.js'
 import { buildSpec } from '../charts/buildSpec.js'
 import { prepareData } from '../charts/prepareData.js'
 import { buildOption, CHART_BUILDERS } from '../charts/registry.js'
+import { isMapChart } from '../charts/mapRegistry.js'
 import { SERIES_COLORS, SERIES_SYMBOLS, formatValue, shortLabel } from '../charts/theme.js'
 import { CHART_TYPES } from '../schemas/chartSpec.js'
 import type { ChartSpec } from '../schemas/chartSpec.js'
@@ -65,14 +66,18 @@ describe('the registry covers what the schema promises', () => {
   // A chart type the schema accepts but nothing can draw would be a spec that
   // validates and then renders nothing. kpi and table are drawn as HTML on
   // purpose; everything else needs a builder.
-  it('has a builder for every chart type except the two drawn as HTML', () => {
+  it('draws every chart type one of the three ways, and no type two ways', () => {
+    // Three routes, and every type takes exactly one: HTML for the two that are
+    // better as markup, the map registry for the three that need a base map,
+    // and the ECharts registry for the rest. A type on none of them validates
+    // and then renders nothing.
     const drawnAsHtml = ['kpi', 'table']
     for (const t of CHART_TYPES) {
-      if (drawnAsHtml.includes(t)) {
-        expect(CHART_BUILDERS[t], `${t} should be HTML, not ECharts`).toBeUndefined()
-      } else {
-        expect(CHART_BUILDERS[t], `${t} has no builder`).toBeTypeOf('function')
-      }
+      const html = drawnAsHtml.includes(t)
+      const map = isMapChart(t)
+      const echarts = typeof CHART_BUILDERS[t] === 'function'
+      const routes = [html, map, echarts].filter(Boolean).length
+      expect(routes, `${t} is drawn ${routes} ways; it should be exactly one`).toBe(1)
     }
   })
 

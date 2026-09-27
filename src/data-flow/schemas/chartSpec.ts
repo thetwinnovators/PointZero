@@ -28,6 +28,7 @@ export const CHART_TYPES = [
   'line', 'multiLine', 'area', 'stackedArea',
   'scatter', 'bubble', 'pie', 'donut',
   'histogram', 'heatmap', 'treemap', 'funnel', 'kpi', 'table',
+  'pointMap', 'bubbleMap', 'choropleth',
 ] as const
 export type ChartType = (typeof CHART_TYPES)[number]
 
@@ -65,6 +66,14 @@ export interface ChartSpec {
     size?: FieldEncoding
     label?: FieldEncoding
     tooltip?: FieldEncoding[]
+    // ── Geographic channels ──
+    // Separate from x and y on purpose: a latitude is not an axis, and letting
+    // a map borrow the x channel would mean every axis rule in the renderer had
+    // to know which charts are maps.
+    latitude?: FieldEncoding
+    longitude?: FieldEncoding
+    /** The column naming a place, plus how it names it. */
+    place?: FieldEncoding & { places?: 'countryCode' | 'countryName' }
   }
   transforms?: {
     filters?: Array<{
@@ -221,7 +230,8 @@ export function validateChartSpec(input: unknown, fields: DataField[]): SpecResu
   if (!isPlainObject(s.encoding)) {
     fail('encoding', 'A chart needs an encoding saying which fields it draws.')
   } else {
-    for (const channel of ['x', 'y', 'color', 'size', 'label'] as const) {
+    for (const channel of
+      ['x', 'y', 'color', 'size', 'label', 'latitude', 'longitude', 'place'] as const) {
       if (s.encoding[channel] !== undefined) checkEncoding(`encoding.${channel}`, s.encoding[channel])
     }
     const tip = (s.encoding as Record<string, unknown>).tooltip

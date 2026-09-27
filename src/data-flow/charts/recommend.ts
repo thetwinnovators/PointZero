@@ -23,6 +23,7 @@
 // silently allowed.
 
 import type { Dataset, DataField } from '../types/dataset.js'
+import { describeGeo, type GeoShape, type WorldFeature } from '../geo/detectGeo.js'
 import type { ChartType, Aggregate, EncodingType } from '../schemas/chartSpec.js'
 import { MAX_PIE_SLICES } from '../data/validateDataset.js'
 
@@ -37,7 +38,7 @@ export const LONG_LABEL_CHARS = 14
 export const MIN_HISTOGRAM_ROWS = 20
 
 export interface RecommendedEncoding {
-  channel: 'x' | 'y' | 'color' | 'size' | 'label'
+  channel: 'x' | 'y' | 'color' | 'size' | 'label' | 'latitude' | 'longitude' | 'place'
   field: string
   type: EncodingType
   aggregate?: Aggregate
@@ -90,10 +91,20 @@ export interface DataShape {
   others: DataField[]
 }
 
-/** What this dataset is, in the terms the rules below reason about. */
-export function describeShape(ds: Dataset): DataShape {
+/**
+ * What this dataset is, in the terms the rules below reason about.
+ *
+ * `geo` excludes the columns already spoken for by a map. A latitude is a
+ * number and would otherwise be the first measure in the list, which is how a
+ * bubble map came to be sized by latitude and a bar chart came to be offered as
+ * "latitude by city" — both of which render, and both of which mean nothing.
+ */
+export function describeShape(ds: Dataset, geo?: GeoShape): DataShape {
+  const spokenFor = new Set(
+    [geo?.latitude?.id, geo?.longitude?.id].filter((x): x is string => Boolean(x)))
   const shape: DataShape = { measures: [], categories: [], times: [], identifiers: [], others: [] }
   for (const f of ds.fields) {
+    if (spokenFor.has(f.id)) continue
     if (f.role === 'measure') shape.measures.push(f)
     else if (f.role === 'time') shape.times.push(f)
     else if (f.role === 'identifier') shape.identifiers.push(f)
@@ -110,11 +121,17 @@ export function describeShape(ds: Dataset): DataShape {
  * or no field that can carry either an axis or a value. The caller says so
  * rather than showing an empty picker with no explanation.
  */
-export function recommendCharts(ds: Dataset): ChartRecommendation[] {
+export function recommendCharts(ds: Dataset, world?: WorldFeature[]): ChartRecommendation[] {
   const out: ChartRecommendation[] = []
   if (ds.rowCount === 0) return out
 
-  const { measures, categories, times } = describeShape(ds)
+  // Geography is only considered when the base map is loaded. Without it,
+  // coordinate pairs are still found — a point map needs no country outlines to
+  // be meaningful — but country matching cannot be checked against anything and
+  // is not guessed at.
+  const geo = describeGeo(ds, world)
+
+  const { measures, categories, times } = describeShape(ds, geo)
   const m = measures[0]
   const m2 = measures[1]
   const m3 = measures[2]
@@ -123,6 +140,25 @@ export function recommendCharts(ds: Dataset): ChartRecommendation[] {
   const t = times[0]
 
   const add = (r: ChartRecommendation) => out.push(r)
+
+  /**
+   * Whether colouring by a column actually groups anything.
+   *
+   * A column with one distinct value per row gives every point its own colour
+   * and turns the legend into a list of the rows — eleven countries, eleven
+   * colours, eleven legend entries, and no grouping conveyed. Colour has to
+   * collapse rows into a few groups to be worth a channel.
+   */
+  const groupsUsefully = (f: DataField | undefined): boolean => {
+    if (!f) return false
+    const n = distinct(ds, f.id)
+    return n > 1 && n < ds.rowCount && n <= MAX_READABLE_LINES
+  }
+
+  /** The best column to colour by: the first that actually groups, not simply
+   *  the first category. A table of cities and regions lists cities first, and
+   *  it is the region that separates the points into something readable. */
+  const grouping = categories.find((f) => groupsUsefully(f))
 
   // ── A single number ──
   if (m && categories.length === 0 && times.length === 0 && ds.rowCount >= 1) {
@@ -358,16 +394,16 @@ export function recommendCharts(ds: Dataset): ChartRecommendation[] {
           + 'size is read loosely — it shows rank, not amount.'],
       })
     }
-    if (c) {
+    if (grouping) {
       add({
         chartType: 'scatter',
         score: 78,
-        reason: `The same points coloured by ${c.name}, so a group that behaves differently `
-          + 'becomes visible.',
+        reason: `The same points coloured by ${grouping.name}, so a group that behaves `
+          + 'differently becomes visible.',
         encoding: [
           { channel: 'x', field: m.id, type: 'quantitative' },
           { channel: 'y', field: m2.id, type: 'quantitative' },
-          { channel: 'color', field: c.id, type: 'nominal' },
+          { channel: 'color', field: grouping.id, type: 'nominal' },
         ],
         caveats: ['Point shape varies with the colour as well, so the groups stay apart in '
           + 'greyscale and for a reader who cannot tell the colours apart.'],
@@ -389,6 +425,67 @@ export function recommendCharts(ds: Dataset): ChartRecommendation[] {
         : [`${ds.rowCount} rows is too few for a distribution to mean much — the shape will be `
           + `the bucket boundaries rather than the data. A bar per row is more honest below about `
           + `${MIN_HISTOGRAM_ROWS}.`],
+    })
+  }
+
+  // ── Places ──
+  if (geo.hasPoints) {
+    const lat = geo.latitude!
+    const lon = geo.longitude!
+    add({
+      chartType: 'pointMap',
+      score: 90,
+      reason: `${lat.name} and ${lon.name} are coordinates, so a point per row shows where these `
+        + `${ds.rowCount} rows actually are.`,
+      encoding: [
+        { channel: 'latitude', field: lat.id, type: 'quantitative' },
+        { channel: 'longitude', field: lon.id, type: 'quantitative' },
+        ...(grouping
+          ? [{ channel: 'color' as const, field: grouping.id, type: 'nominal' as const }]
+          : []),
+        // Without a grouping colour, the label still names each point in its
+        // tooltip — so nothing is lost by not colouring them.
+        ...(c ? [{ channel: 'label' as const, field: c.id, type: 'nominal' as const }] : []),
+      ],
+      caveats: ['Points close together overlap at this scale, so a dense cluster reads as one '
+        + 'mark rather than as many.'],
+    })
+    if (m) {
+      add({
+        chartType: 'bubbleMap',
+        score: 86,
+        reason: `The same places with ${m.name} as the size of each point — where, and how much.`,
+        encoding: [
+          { channel: 'latitude', field: lat.id, type: 'quantitative' },
+          { channel: 'longitude', field: lon.id, type: 'quantitative' },
+          { channel: 'size', field: m.id, type: 'quantitative' },
+          ...(grouping
+            ? [{ channel: 'color' as const, field: grouping.id, type: 'nominal' as const }]
+            : []),
+          ...(c ? [{ channel: 'label' as const, field: c.id, type: 'nominal' as const }] : []),
+        ],
+        caveats: ['Bubbles are sized by area, not radius, because radius exaggerates. Even so, '
+          + 'size is read loosely — it shows rank, not amount.'],
+      })
+    }
+  }
+
+  if (geo.hasRegions && m) {
+    const place = geo.place!
+    add({
+      chartType: 'choropleth',
+      score: 88,
+      reason: `${place.name} names countries the map recognises, so shading each one by `
+        + `${m.name} shows which places are highest.`,
+      encoding: [
+        { channel: 'place', field: place.id, type: 'nominal' },
+        { channel: 'y', field: m.id, type: 'quantitative', aggregate: defaultAggregate(m) },
+      ],
+      caveats: [
+        'A choropleth shades whole countries, so it reads as area rather than as amount — a '
+        + 'large country with a small value still dominates the picture.',
+        'Any row whose place the map does not recognise is left out, and the chart says how many.',
+      ],
     })
   }
 
@@ -423,31 +520,37 @@ export interface UnavailableChart {
 }
 
 /** What each chart type requires, in the terms `describeShape` produces. */
-const REQUIREMENTS: Record<ChartType, (s: DataShape) => string | null> = {
+const REQUIREMENTS: Record<ChartType, (s: DataShape, g: GeoShape) => string | null> = {
+  pointMap: (_s, g) => (g.hasPoints
+    ? null : 'a latitude and a longitude column'),
+  bubbleMap: (s, g) => (g.hasPoints && s.measures.length > 0
+    ? null : 'a latitude, a longitude and a number to size by'),
+  choropleth: (s, g) => (g.hasRegions && s.measures.length > 0
+    ? null : 'a column of country names or codes the world map recognises, and a number'),
   bar: (s) => (s.categories.length > 0 && s.measures.length > 0
     ? null : 'a column to group by and a number to measure'),
-  horizontalBar: (s) => REQUIREMENTS.bar(s),
+  horizontalBar: (s, g) => REQUIREMENTS.bar(s, g),
   groupedBar: (s) => (s.times.length > 0 && s.categories.length > 0 && s.measures.length > 0
     ? null : 'a date, a column to split by and a number'),
   stackedBar: (s) => (s.categories.length > 0 && s.measures.length > 0
     ? null : 'a column to group by and a number to measure'),
-  stackedBar100: (s) => REQUIREMENTS.stackedBar(s),
+  stackedBar100: (s, g) => REQUIREMENTS.stackedBar(s, g),
   line: (s) => (s.times.length > 0 && s.measures.length > 0
     ? null : 'a date column and a number'),
   multiLine: (s) => (s.times.length > 0 && s.categories.length > 0 && s.measures.length > 0
     ? null : 'a date, a column to split by and a number'),
-  area: (s) => REQUIREMENTS.line(s),
-  stackedArea: (s) => REQUIREMENTS.multiLine(s),
+  area: (s, g) => REQUIREMENTS.line(s, g),
+  stackedArea: (s, g) => REQUIREMENTS.multiLine(s, g),
   scatter: (s) => (s.measures.length >= 2 ? null : 'two numeric columns'),
   bubble: (s) => (s.measures.length >= 3
     ? null : 'three numeric columns — two for the axes and one for the size'),
-  pie: (s) => REQUIREMENTS.bar(s),
-  donut: (s) => REQUIREMENTS.bar(s),
+  pie: (s, g) => REQUIREMENTS.bar(s, g),
+  donut: (s, g) => REQUIREMENTS.bar(s, g),
   histogram: (s) => (s.measures.length > 0 ? null : 'a numeric column'),
   heatmap: (s) => (s.categories.length >= 2 && s.measures.length > 0
     ? null : 'two columns to group by and a number'),
-  treemap: (s) => REQUIREMENTS.bar(s),
-  funnel: (s) => REQUIREMENTS.bar(s),
+  treemap: (s, g) => REQUIREMENTS.bar(s, g),
+  funnel: (s, g) => REQUIREMENTS.bar(s, g),
   kpi: (s) => (s.measures.length > 0 ? null : 'a numeric column'),
   table: () => null,
 }
@@ -460,13 +563,14 @@ const REQUIREMENTS: Record<ChartType, (s: DataShape) => string | null> = {
  * two" is something somebody can act on; a chart type that simply is not in the
  * list looks like an application that does not have it.
  */
-export function unavailableCharts(ds: Dataset): UnavailableChart[] {
-  const offered = new Set(recommendCharts(ds).map((r) => r.chartType))
-  const shape = describeShape(ds)
+export function unavailableCharts(ds: Dataset, world?: WorldFeature[]): UnavailableChart[] {
+  const offered = new Set(recommendCharts(ds, world).map((r) => r.chartType))
+  const geo = describeGeo(ds, world)
+  const shape = describeShape(ds, geo)
   const out: UnavailableChart[] = []
   for (const chartType of Object.keys(REQUIREMENTS) as ChartType[]) {
     if (offered.has(chartType)) continue
-    const missing = REQUIREMENTS[chartType](shape)
+    const missing = REQUIREMENTS[chartType](shape, geo)
     out.push({
       chartType,
       reason: missing

@@ -34,6 +34,8 @@ import {
 } from './charts/recommend.js'
 import { buildSpec } from './charts/buildSpec.js'
 import { prepareData } from './charts/prepareData.js'
+import { loadWorldMap, loadedWorld } from './charts/mapRegistry.js'
+import { describeGeo, type WorldFeature } from './geo/detectGeo.js'
 import { useDataFlow, useDataFlowActions } from './state/dataFlowStore.js'
 import { exportChartSvg, downloadText, exportDatasetCsv } from './export/exportChart.js'
 import { chartAsHtml, chartAsHtmlDocument, chartAsText, copyText } from './export/shareChart.js'
@@ -50,6 +52,7 @@ const CHART_LABEL: Record<string, string> = {
   scatter: 'Scatter', bubble: 'Bubble', pie: 'Pie', donut: 'Donut',
   histogram: 'Histogram', heatmap: 'Heatmap', treemap: 'Treemap',
   funnel: 'Funnel', kpi: 'Single figure', table: 'Table',
+  pointMap: 'Point map', bubbleMap: 'Bubble map', choropleth: 'Choropleth map',
 }
 
 /** Words that should find a chart type beyond its own name. */
@@ -73,6 +76,9 @@ const SYNONYMS: Partial<Record<ChartType, string>> = {
   funnel: 'stages conversion drop-off pipeline',
   kpi: 'number figure metric single total',
   table: 'grid rows values raw data',
+  pointMap: 'map geography location where places coordinates world',
+  bubbleMap: 'map geography location magnitude where places world bubbles',
+  choropleth: 'map geography countries regions shaded world heat by country',
 }
 
 const matches = (type: ChartType, query: string, extra = ''): boolean => {
@@ -103,23 +109,38 @@ export default function DataFlowWorkspace({
   const [draftName, setDraftName] = useState('')
 
   const dataset = state.dataset
+
+  // The base map is what decides whether a column of country names is really a
+  // column of places, so the recommendations wait for it rather than offering a
+  // map that might match nothing. It loads once and stays loaded.
+  const [world, setWorld] = useState<WorldFeature[] | null>(loadedWorld)
+  useEffect(() => {
+    if (world) return
+    let live = true
+    loadWorldMap().then((f) => { if (live) setWorld(f) }).catch(() => { /* maps stay unoffered */ })
+    return () => { live = false }
+  }, [world])
+
   const recommendations = useMemo(
-    () => (dataset ? recommendCharts(dataset) : []),
-    [dataset],
+    () => (dataset ? recommendCharts(dataset, world ?? undefined) : []),
+    [dataset, world],
   )
   const unavailable = useMemo(
-    () => (dataset ? unavailableCharts(dataset) : []),
-    [dataset],
+    () => (dataset ? unavailableCharts(dataset, world ?? undefined) : []),
+    [dataset, world],
   )
 
   const add = useCallback((rec: ChartRecommendation) => {
     if (!dataset) return
-    const built = buildSpec(rec, dataset)
+    // How the place column names places travels into the spec, so the renderer
+    // never has to work it out again on every redraw.
+    const places = world ? describeGeo(dataset, world).placeKind ?? undefined : undefined
+    const built = buildSpec(rec, dataset, places ? { places } : {})
     if (built.ok) {
       actions.addChart(built.spec)
       setAdding(false)
     }
-  }, [dataset, actions])
+  }, [dataset, actions, world])
 
   const save = useCallback(async (name: string) => {
     if (!dataset) return

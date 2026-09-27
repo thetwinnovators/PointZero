@@ -215,6 +215,41 @@ function glyphFor(type: ChartType) {
           <rect x={12} y={19} width={20} height={4} rx={1.5} fill={A} opacity={0.35} />
         </g>
       )
+    // A schematic landmass, not a real coastline. It reads as "a map" at this
+    // size, which is the only thing a picker glyph has to do.
+    case 'pointMap':
+    case 'bubbleMap':
+    case 'choropleth': {
+      const land = [
+        'M 2,7 L 9,4 L 15,6 L 17,11 L 12,16 L 6,15 L 3,11 Z',
+        'M 20,3 L 30,3 L 34,7 L 31,12 L 24,11 L 19,7 Z',
+        'M 26,14 L 33,13 L 36,18 L 32,24 L 26,22 L 24,17 Z',
+        'M 37,5 L 43,6 L 43,13 L 38,14 L 36,9 Z',
+      ]
+      if (type === 'choropleth') {
+        const shades = [0.85, 0.45, 0.65, 0.25]
+        return (
+          <g>
+            {land.map((d, i) => (
+              <path key={i} d={d} fill={A} opacity={shades[i]} />
+            ))}
+          </g>
+        )
+      }
+      const dots: Array<[number, number, number]> = type === 'bubbleMap'
+        ? [[9, 10, 3.4], [26, 7, 2.2], [30, 18, 4.2], [40, 9, 1.8]]
+        : [[9, 10, 2.1], [26, 7, 2.1], [30, 18, 2.1], [40, 9, 2.1], [14, 13, 2.1]]
+      return (
+        <g>
+          {land.map((d, i) => (
+            <path key={i} d={d} fill={A} opacity={0.16} />
+          ))}
+          {dots.map(([x, y, r], i) => (
+            <circle key={`d${i}`} cx={x} cy={y} r={r} fill={i % 2 ? B : A} opacity={0.9} />
+          ))}
+        </g>
+      )
+    }
     case 'table':
       return (
         <g>

@@ -21,7 +21,10 @@ import * as echarts from 'echarts'
 import type { ChartSpec } from '../schemas/chartSpec.js'
 import type { Dataset } from '../types/dataset.js'
 import { prepareData, type PreparedData } from './prepareData.js'
+import { prepareGeo } from './prepareGeo.js'
 import { buildOption } from './registry.js'
+import { buildMapOption, isMapChart, loadWorldMap, loadedWorld } from './mapRegistry.js'
+import type { WorldFeature } from '../geo/detectGeo.js'
 import { colorAt, formatValue, inkFor } from './theme.js'
 
 export interface ChartRendererProps {
@@ -129,8 +132,32 @@ export function ChartRenderer({
   const chart = useRef<echarts.ECharts | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 
+  const needsMap = isMapChart(spec.chartType)
+  const [world, setWorld] = useState<WorldFeature[] | null>(loadedWorld)
+  const [mapFailure, setMapFailure] = useState<string | null>(null)
+
+  // Only loaded when a map is actually on screen, so the base map costs nothing
+  // for the charts that do not use it.
+  useEffect(() => {
+    if (!needsMap || world) return
+    let live = true
+    loadWorldMap()
+      .then((f) => { if (live) setWorld(f) })
+      .catch((e) => { if (live) setMapFailure((e as Error).message) })
+    return () => { live = false }
+  }, [needsMap, world])
+
   const data = useMemo(() => prepareData(spec, dataset), [spec, dataset])
-  const option = useMemo(() => buildOption(spec, data), [spec, data])
+  const geo = useMemo(
+    () => (needsMap && world ? prepareGeo(spec, dataset, world) : null),
+    [needsMap, world, spec, dataset],
+  )
+  const option = useMemo(
+    () => (needsMap
+      ? (geo ? buildMapOption(spec, geo) : null)
+      : buildOption(spec, data)),
+    [needsMap, geo, spec, data],
+  )
   const ink = inkFor(spec.style.theme)
 
   const drawnByEcharts = option !== null
@@ -171,7 +198,7 @@ export function ChartRenderer({
     chart.current = null
   }, [])
 
-  const notes = data.notes
+  const notes = geo ? geo.notes : data.notes
 
   return (
     <figure className={`m-0 flex flex-col ${className}`}>
@@ -193,6 +220,22 @@ export function ChartRenderer({
       ) : spec.chartType === 'table' ? (
         <div style={{ height }}>
           <DataTable spec={spec} dataset={dataset} />
+        </div>
+      ) : needsMap && mapFailure ? (
+        <div
+          style={{ height, color: 'var(--color-danger)' }}
+          className="flex items-center justify-center rounded-sm bg-white/[0.03] px-4
+            text-center text-[11px]"
+        >
+          {mapFailure}
+        </div>
+      ) : needsMap && !world ? (
+        <div
+          style={{ height, color: ink.textSecondary }}
+          className="flex items-center justify-center rounded-sm bg-white/[0.03] px-4
+            text-center text-[11px]"
+        >
+          Loading the world map…
         </div>
       ) : !drawnByEcharts ? (
         <div
