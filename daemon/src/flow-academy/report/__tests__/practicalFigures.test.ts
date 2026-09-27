@@ -1,0 +1,195 @@
+// daemon/src/flow-academy/report/__tests__/practicalFigures.test.ts
+//
+// The figures drawn from a lesson's practical half.
+//
+// The rule they all share: nothing is invented and nothing is padded. The order
+// is the order the lesson gave, both halves of a pitfall are its words, and a
+// section the lesson does not have draws nothing rather than an empty frame
+// under a heading.
+
+import { describe, it, expect } from 'vitest'
+import {
+  procedureFigure, pitfallFigure, checklistFigure,
+} from '../topicFigures.js'
+import { renderLessonHtml } from '../lessonPdf.js'
+
+const STEPS = [
+  { title: 'Collect the roster', detail: 'Pull the current provider roster from each plan.' },
+  { title: 'Validate against source', detail: 'Compare every field to the authoritative record.' },
+  { title: 'Score the gaps', detail: 'Count what disagreed and weight it by field importance.' },
+]
+
+const PITFALLS = [
+  { mistake: 'Auditing every field equally', instead: 'Weight by what affects member access first.' },
+  { mistake: 'Running the audit once', instead: 'Put it on a recurring cycle so drift is caught.' },
+]
+
+describe('the procedure figure', () => {
+  const html = procedureFigure(STEPS)
+
+  it('draws a card per step, numbered in the order given', () => {
+    expect(html).toContain('Collect the roster')
+    expect(html).toContain('Validate against source')
+    // The numbering is the lesson's sequence, so it must not be re-sorted.
+    expect(html.indexOf('Collect the roster')).toBeLessThan(html.indexOf('Score the gaps'))
+    expect(html).toMatch(/step-n">1</)
+    expect(html).toMatch(/step-n">3</)
+  })
+
+  it('says the numbering is order and not ranking', () => {
+    expect(html).toMatch(/what to do first, not a ranking/)
+  })
+
+  // A single step is a sentence, not a procedure.
+  it('draws nothing for fewer than two steps', () => {
+    expect(procedureFigure([STEPS[0]])).toBe('')
+    expect(procedureFigure([])).toBe('')
+    expect(procedureFigure(undefined)).toBe('')
+    expect(procedureFigure('not a list')).toBe('')
+  })
+
+  it('caps a runaway list rather than printing pages of it', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ title: `Step ${i}`, detail: 'x' }))
+    expect((procedureFigure(many).match(/step-card/g) ?? []).length).toBe(6)
+  })
+
+  it('escapes text that came from the model', () => {
+    const html = procedureFigure([
+      { title: '<script>alert(1)</script>', detail: 'a & b' },
+      { title: 'Second', detail: 'ok' },
+    ])
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;')
+    expect(html).toContain('a &amp; b')
+  })
+})
+
+describe('the pitfall figure', () => {
+  const html = pitfallFigure(PITFALLS)
+
+  it('keeps each mistake beside its correction', () => {
+    expect(html).toContain('Auditing every field equally')
+    expect(html).toContain('Weight by what affects member access first.')
+    expect(html).toMatch(/Commonly/)
+    expect(html).toMatch(/Instead/)
+  })
+
+  // A mistake with no correction tells somebody to worry and nothing else, so
+  // the gap is shown rather than filled in.
+  it('leaves an unpaired mistake blank, and says how many', () => {
+    const html = pitfallFigure([{ mistake: 'Something goes wrong' }])
+    expect(html).toContain('Something goes wrong')
+    expect(html).toContain('—')
+    expect(html).toMatch(/1 of them came without a correction/)
+  })
+
+  it('does not mention unpaired mistakes when every one is paired', () => {
+    expect(html).not.toMatch(/came without a correction/)
+  })
+
+  it('draws nothing when there are none', () => {
+    expect(pitfallFigure([])).toBe('')
+    expect(pitfallFigure(null)).toBe('')
+  })
+
+  it('drops an entry with no mistake at all', () => {
+    expect(pitfallFigure([{ instead: 'do this' }])).toBe('')
+  })
+})
+
+describe('the checklist figure', () => {
+  const items = ['Roster pulled from every plan', 'Gaps scored', 'Owner assigned for each gap']
+  const html = checklistFigure(items)
+
+  it('draws a box per item', () => {
+    expect((html.match(/chk-box/g) ?? []).length).toBe(3)
+    for (const t of items) expect(html).toContain(t)
+  })
+
+  // This is a page people take into a meeting: a pre-ticked box would be a
+  // claim about work nobody did.
+  it('leaves every box empty, and says why', () => {
+    expect(html).not.toMatch(/checked|✓|&check;/)
+    expect(html).toMatch(/nothing here has been ticked for you/)
+  })
+
+  it('draws nothing for a single check', () => {
+    expect(checklistFigure(['only one'])).toBe('')
+  })
+
+  it('ignores blank entries rather than drawing empty rows', () => {
+    expect((checklistFigure(['real', '', '   ', 'also real']).match(/chk-row/g) ?? []).length)
+      .toBe(2)
+  })
+})
+
+describe('a lesson with none of it', () => {
+  // Lessons written before these sections existed must print exactly what they
+  // printed before, not three empty frames.
+  it('draws no figure at all', () => {
+    expect(procedureFigure(undefined)).toBe('')
+    expect(pitfallFigure(undefined)).toBe('')
+    expect(checklistFigure(undefined)).toBe('')
+  })
+})
+
+describe('the practical half reaches the page', () => {
+  const lesson = {
+    id: 'l1',
+    title: 'Data Validation and Audit Cycles',
+    order: 0,
+    objectives: ['Run a recurring audit cycle'],
+    explanation: 'An audit cycle is a repeating pass over the provider roster.\n\n'
+      + 'Each pass compares every field against an authoritative source.',
+    examples: [{ description: 'A plan submits a roster with 12% of addresses wrong.' }],
+    recap: 'Audits repeat and disagreements are scored.',
+    glossary: { 'audit cycle': 'A repeating pass over the roster.' },
+    steps: STEPS,
+    pitfalls: PITFALLS,
+    checklist: ['Roster pulled from every plan', 'Gaps scored by member impact'],
+    takeaways: ['An audit that does not repeat measures one day, not data quality.'],
+    quiz: { passingScore: 70, questions: [] },
+  }
+  const course = {
+    id: 'c1',
+    title: 'PDA Quality Audit Platform',
+    topic: 'provider-data quality audits',
+    summary: 'Designing a provider-data quality and audit platform.',
+    keyVocabulary: ['audit cycle'],
+    lessons: [lesson, { id: 'l2', title: 'Infrastructure', order: 1, summary: 'x' }],
+  }
+
+  const html = renderLessonHtml({ course, lesson } as never, '2026-09-27')
+
+  it('prints the section and its three parts', () => {
+    expect(html).toContain('Putting it to work')
+    expect(html).toContain('How to do it')
+    expect(html).toContain('What usually goes wrong')
+    expect(html).toContain('Before you call it done')
+  })
+
+  it('prints the lesson’s own steps, corrections and checks', () => {
+    expect(html).toContain('Collect the roster')
+    expect(html).toContain('Weight by what affects member access first.')
+    expect(html).toContain('Roster pulled from every plan')
+  })
+
+  it('prints the takeaways', () => {
+    expect(html).toContain('Worth remembering')
+    expect(html).toContain('measures one day, not data quality')
+  })
+
+  it('carries the styles the figures need', () => {
+    for (const cls of ['.step-card', '.pit-row', '.chk-box']) expect(html).toContain(cls)
+  })
+
+  // A lesson written before these sections existed must print what it always
+  // printed — not three empty frames under a new heading.
+  it('omits the whole section for a lesson without any of it', () => {
+    const bare = { ...lesson, steps: [], pitfalls: [], checklist: [], takeaways: [] }
+    const out = renderLessonHtml({ course, lesson: bare } as never, '2026-09-27')
+    expect(out).not.toContain('Putting it to work')
+    // and still renders the rest
+    expect(out).toContain('Data Validation and Audit Cycles')
+  })
+})

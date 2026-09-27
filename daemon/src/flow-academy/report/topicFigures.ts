@@ -433,3 +433,135 @@ export const FIGURE_CSS = `
   color: ${INK_TERTIARY}; margin-top: 2.5mm; font-weight: 600; }
 .map-card.passed .map-v { color: ${TEAL_ON_LIGHT}; }
 `
+
+// ── Figures drawn from the lesson's practical half ───────────────────────────
+//
+// `generateLessonContent` asks for steps, pitfalls and a checklist in a request
+// of their own, and asks for them as structure rather than prose. That is what
+// makes these drawable: an ordered procedure has a shape, and so does a mistake
+// paired with its correction. Nothing here invents a relationship — the order
+// is the order the lesson gave, and both halves of a pitfall are its words.
+//
+// Each returns '' when the lesson has nothing of that kind, because a heading
+// over an empty figure is worse than no figure.
+
+interface StepLike { title?: unknown; detail?: unknown }
+interface PitfallLike { mistake?: unknown; instead?: unknown }
+
+/**
+ * The procedure, as numbered stages.
+ *
+ * A flow rather than a list because the numbers carry meaning here: the lesson
+ * was asked for these in the order somebody would actually do them, so the
+ * sequence is a claim it made and not a layout choice.
+ */
+export function procedureFigure(steps: unknown): string {
+  const list = arr<StepLike>(steps)
+    .map((s) => ({ title: str(s?.title), detail: str(s?.detail) }))
+    .filter((s) => s.title || s.detail)
+    .slice(0, 6)
+  if (list.length < 2) return ''
+
+  const cards = list.map((s, i) => `
+    <div class="step-card">
+      <div class="step-n">${i + 1}</div>
+      <div class="step-body">
+        <div class="step-t">${esc(s.title || `Step ${i + 1}`)}</div>
+        ${s.detail ? `<div class="step-d">${esc(s.detail)}</div>` : ''}
+      </div>
+    </div>`).join('')
+
+  return `<figure class="diagram">
+  <div class="steps">${cards}</div>
+  <figcaption>The steps this lesson describes, in the order it gives them. The numbering is
+    the lesson's own sequence — it is what to do first, not a ranking of importance.</figcaption>
+</figure>`
+}
+
+/**
+ * Mistakes beside their corrections.
+ *
+ * Two columns rather than a list, because the pairing is the content: a mistake
+ * on its own tells somebody to worry, and the correction is what they can act
+ * on. Keeping them side by side is the figure.
+ */
+export function pitfallFigure(pitfalls: unknown): string {
+  const list = arr<PitfallLike>(pitfalls)
+    .map((p) => ({ mistake: str(p?.mistake), instead: str(p?.instead) }))
+    .filter((p) => p.mistake)
+    .slice(0, 4)
+  if (list.length === 0) return ''
+
+  const rows = list.map((p) => `
+    <div class="pit-row">
+      <div class="pit-bad">
+        <div class="pit-lbl">Commonly</div>
+        <div class="pit-tx">${esc(p.mistake)}</div>
+      </div>
+      <div class="pit-good">
+        <div class="pit-lbl">Instead</div>
+        <div class="pit-tx">${p.instead ? esc(p.instead) : '—'}</div>
+      </div>
+    </div>`).join('')
+
+  const unpaired = list.filter((p) => !p.instead).length
+
+  return `<figure class="diagram">
+  <div class="pits">${rows}</div>
+  <figcaption>What this lesson says people get wrong, each beside the correction it gives.${
+  unpaired > 0
+    ? ` ${unpaired} of them came without a correction, and are left blank rather than filled in.`
+    : ''}</figcaption>
+</figure>`
+}
+
+/**
+ * The checklist, as boxes somebody can actually tick.
+ *
+ * Printed empty on purpose: this is a page people take into a meeting, and an
+ * unticked box is an invitation where a bullet is only a statement.
+ */
+export function checklistFigure(items: unknown): string {
+  const list = arr<unknown>(items).map(str).filter(Boolean).slice(0, 6)
+  if (list.length < 2) return ''
+
+  const rows = list.map((t) => `
+    <div class="chk-row">
+      <div class="chk-box" aria-hidden="true"></div>
+      <div class="chk-tx">${esc(t)}</div>
+    </div>`).join('')
+
+  return `<figure class="diagram">
+  <div class="chks">${rows}</div>
+  <figcaption>The checks this lesson names. The boxes are empty because this page is meant to
+    be used — nothing here has been ticked for you.</figcaption>
+</figure>`
+}
+
+export const PRACTICAL_FIGURE_CSS = `
+.steps { display: flex; flex-direction: column; gap: 2mm; max-width: 245mm; }
+.step-card { display: flex; gap: 3mm; border: 1px solid ${BORDER_LIGHT};
+  border-left: 2px solid ${BOLT_VIOLET}; padding: 3mm 3.5mm; break-inside: avoid; }
+.step-n { flex: 0 0 auto; width: 6mm; height: 6mm; border-radius: 50%;
+  background: ${BOLT_VIOLET}; color: #fff; font-family: ${HEADING_STACK}; font-weight: 700;
+  font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+.step-body { min-width: 0; }
+.step-t { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 10.5pt; color: ${INK}; }
+.step-d { font-size: 8.8pt; color: ${INK_SECONDARY}; margin-top: 1mm; line-height: 1.45; }
+
+.pits { display: flex; flex-direction: column; gap: 2mm; max-width: 245mm; }
+.pit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; break-inside: avoid; }
+.pit-bad, .pit-good { border: 1px solid ${BORDER_LIGHT}; padding: 3mm 3.5mm; }
+.pit-bad { border-left: 2px solid ${INK_TERTIARY}; }
+.pit-good { border-left: 2px solid ${TEAL_ON_LIGHT}; }
+.pit-lbl { font-size: 7.2pt; letter-spacing: .18em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; }
+.pit-good .pit-lbl { color: ${TEAL_ON_LIGHT}; }
+.pit-tx { font-size: 9pt; color: ${INK_SECONDARY}; margin-top: 1.5mm; line-height: 1.45; }
+
+.chks { display: flex; flex-direction: column; gap: 1.5mm; max-width: 245mm; }
+.chk-row { display: flex; align-items: flex-start; gap: 2.5mm; break-inside: avoid; }
+.chk-box { flex: 0 0 auto; width: 3.6mm; height: 3.6mm; margin-top: 0.8mm;
+  border: 1px solid ${INK_TERTIARY}; }
+.chk-tx { font-size: 9.4pt; color: ${INK_SECONDARY}; line-height: 1.5; }
+`

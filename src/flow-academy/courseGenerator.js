@@ -235,6 +235,76 @@ function lessonBodyMessages(courseTitle, lessonTitle, objectives, lessonIndex, t
   ]
 }
 
+/**
+ * The third call: the parts of a lesson that have a shape.
+ *
+ * ── Why this is its own request ──────────────────────────────────────────────
+ *
+ * `OLLAMA_CONFIG.numCtx` is a hard 4096 ceiling — `effectiveNumCtx` clamps the
+ * 8192 the body asks for — and Ollama does not refuse an over-long exchange. It
+ * evicts the oldest tokens, which are the instructions, and answers from
+ * whatever is left. So asking one call for twice the content does not produce
+ * twice the content; it produces a confident answer to a question that is no
+ * longer in the window. Splitting is what buys the depth.
+ *
+ * ── Structure, not just more prose ───────────────────────────────────────────
+ *
+ * Each field here has a shape a figure can be drawn from: an ordered procedure
+ * becomes a flow, a mistake paired with its correction becomes a contrast, a
+ * checklist becomes a checklist. The diagrams in the PDF stay derived from what
+ * the lesson actually says rather than decorating it, which only works if the
+ * lesson says it in a form that can be read.
+ */
+function lessonDepthMessages(courseTitle, lessonTitle, explanationText, goal) {
+  const goalLine = goal && goal.trim() ? `\nLearner's goal: "${goal.trim()}"` : ''
+  // Trimmed hard: the explanation is context here, not the subject, and the
+  // whole exchange has to leave room for the answer.
+  const context = String(explanationText || '').slice(0, 1800)
+
+  const shape = [
+    '{',
+    '  "steps": [',
+    '    { "title": "Short step name, max 6 words", "detail": "One or two sentences saying what to actually do." }',
+    '  ],',
+    '  "pitfalls": [',
+    '    { "mistake": "What people get wrong, one sentence", "instead": "What to do instead, one sentence" }',
+    '  ],',
+    '  "checklist": ["Short check somebody can tick off", "Another one"],',
+    '  "takeaways": ["The single most important thing to remember", "A second one"]',
+    '}',
+  ].join('\n')
+
+  const rules = [
+    '- steps: 3 to 6, in the order somebody would actually do them. If the lesson describes a',
+    '  process, cycle or workflow, these ARE that process — use its real stage names.',
+    '- pitfalls: 2 to 4, each a real mistake in THIS subject paired with the correction.',
+    '  Not generic advice like "practice more".',
+    '- checklist: 3 to 6 items, each checkable — something you can look at and say yes or no.',
+    '- takeaways: 2 to 3, each a complete sentence.',
+    "- Everything must come from this lesson's own subject. Never generic study advice.",
+    '- If a section genuinely does not apply to this lesson, return it as an empty array',
+    '  rather than padding it.',
+  ].join('\n')
+
+  return [
+    {
+      role: 'system',
+      content:
+        'You are an expert teacher adding the practical half of a lesson. '
+        + 'Return ONLY a valid JSON object — no markdown, no code fences, no extra text.',
+    },
+    {
+      role: 'user',
+      content:
+        `Course: "${courseTitle}"${goalLine}\n`
+        + `Lesson: "${lessonTitle}"\n\n`
+        + `The lesson already explains:\n${context}\n\n`
+        + `Add the practical half. Return this exact JSON structure:\n${shape}\n\n`
+        + `Rules:\n${rules}`,
+    },
+  ]
+}
+
 function lessonQuizMessages(lessonTitle, explanationText) {
   return [
     {
@@ -274,6 +344,26 @@ function lessonQuizMessages(lessonTitle, explanationText) {
         '- question ids must be q1, q2, q3, ... in order',
     },
   ]
+}
+
+/** The depth sections, each trimmed to what it promised. An absent or malformed
+ *  section becomes an empty array — the lesson renders without it rather than
+ *  with a heading over nothing. */
+function shapeDepth(raw) {
+  const text = (v) => (typeof v === 'string' ? v.trim() : '')
+  const list = (v) => (Array.isArray(v) ? v : [])
+  return {
+    steps: list(raw?.steps)
+      .map((s) => ({ title: text(s?.title), detail: text(s?.detail) }))
+      .filter((s) => s.title || s.detail)
+      .slice(0, 6),
+    pitfalls: list(raw?.pitfalls)
+      .map((p) => ({ mistake: text(p?.mistake), instead: text(p?.instead) }))
+      .filter((p) => p.mistake)
+      .slice(0, 4),
+    checklist: list(raw?.checklist).map(text).filter(Boolean).slice(0, 6),
+    takeaways: list(raw?.takeaways).map(text).filter(Boolean).slice(0, 3),
+  }
 }
 
 function shapeExamples(raw) {
@@ -339,7 +429,21 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       }
     }
 
-    // ── Step 2: generate quiz grounded in the actual explanation text ──────────
+    // ── Step 2: the practical half, in its own call ───────────────────────────
+    //
+    // Failing here costs the depth sections and nothing else: a lesson without
+    // them is the lesson this app produced before they existed, which is still
+    // a lesson. Losing the whole thing over the optional half would be worse.
+    let depth = { steps: [], pitfalls: [], checklist: [], takeaways: [] }
+    try {
+      const depthRaw = await chatJson(
+        lessonDepthMessages(courseTitle, lessonTitle, explanation, goal),
+        { temperature: 0.4, num_ctx: 8192 },
+      )
+      if (depthRaw) depth = shapeDepth(depthRaw)
+    } catch { /* the lesson stands without its practical half */ }
+
+    // ── Step 3: generate quiz grounded in the actual explanation text ──────────
     const quizRaw = await chatJson(
       lessonQuizMessages(lessonTitle, explanation),
       { temperature: 0.3, num_ctx: 8192 },
@@ -351,6 +455,10 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       examples,
       recap,
       glossary,
+      steps: depth.steps,
+      pitfalls: depth.pitfalls,
+      checklist: depth.checklist,
+      takeaways: depth.takeaways,
       quiz: {
         passingScore: 70,
         questions: shapeQuestions(quizRaw.questions),

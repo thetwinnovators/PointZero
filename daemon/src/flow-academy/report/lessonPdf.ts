@@ -42,7 +42,10 @@ import {
   BORDER_DARK, BORDER_LIGHT, WASH,
   HEADING_STACK, BODY_STACK, MONO_STACK,
 } from '../../flow-reports/brand.js'
-import { conceptFlow, courseTrack, iconFor, iconSvg, FIGURE_CSS } from './topicFigures.js'
+import {
+  conceptFlow, courseTrack, iconFor, iconSvg, FIGURE_CSS,
+  procedureFigure, pitfallFigure, checklistFigure, PRACTICAL_FIGURE_CSS,
+} from './topicFigures.js'
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 //
@@ -73,6 +76,12 @@ export interface Lesson {
   examples?: unknown[] | null
   recap?: string | null
   glossary?: Record<string, string> | null
+  // The practical half, generated in its own request. Absent on lessons written
+  // before it existed, which is why every figure below returns '' for nothing.
+  steps?: unknown
+  pitfalls?: unknown
+  checklist?: unknown
+  takeaways?: unknown
   quiz?: { passingScore?: number; questions?: QuizQuestion[] } | null
   status?: string
   bestScore?: number | null
@@ -374,6 +383,36 @@ export function ideasBlock(course: Course, lesson: Lesson): string {
        itself did not define them, so no definitions are printed here.</p>`
 }
 
+/**
+ * The practical half: how to do it, what goes wrong, and what to check.
+ *
+ * Each figure is drawn only when the lesson has that kind of content, so a
+ * lesson that is purely conceptual prints no empty procedure — and one written
+ * before these sections existed prints exactly what it printed before.
+ */
+export function practiceBlock(lesson: Lesson): string {
+  const parts = [
+    { heading: 'How to do it', body: procedureFigure(lesson.steps) },
+    { heading: 'What usually goes wrong', body: pitfallFigure(lesson.pitfalls) },
+    { heading: 'Before you call it done', body: checklistFigure(lesson.checklist) },
+  ].filter((p) => p.body)
+
+  if (parts.length === 0) return ''
+
+  return parts.map((p) =>
+    `<h3 class="sub">${esc(p.heading)}</h3>${p.body}`).join('')
+}
+
+/** What to carry away, in the lesson's own words. */
+export function takeawayBlock(lesson: Lesson): string {
+  const items = Array.isArray(lesson.takeaways)
+    ? lesson.takeaways.map(str).filter(Boolean).slice(0, 3)
+    : []
+  if (items.length === 0) return ''
+  return `<div class="note"><span class="note-k">Worth remembering</span>
+    <ul class="take">${items.map((t) => `<li>${rich(t)}</li>`).join('')}</ul></div>`
+}
+
 /** The recap, on its own. */
 export function recapBlock(lesson: Lesson): string {
   const recap = str(lesson.recap)
@@ -440,6 +479,24 @@ export function examplesBlock(lesson: Lesson): string {
   }).filter(Boolean).join('')
 
   return cards
+}
+
+/**
+ * Putting it to work: the procedure, the mistakes and the checks.
+ *
+ * Placed after the worked examples and before the recap, which is where it
+ * belongs in the reading: you have seen the idea and seen it done, and now you
+ * are the one doing it.
+ */
+function practiceSection(doc: LessonDoc): Section | null {
+  const body = practiceBlock(doc.lesson)
+  const takeaways = takeawayBlock(doc.lesson)
+  if (!body && !takeaways) return null
+  return {
+    title: 'Putting it to work',
+    lede: 'The steps, the mistakes and the checks this lesson names.',
+    body: body + takeaways,
+  }
 }
 
 function examplesSection(doc: LessonDoc): Section | null {
@@ -647,7 +704,14 @@ h2.block { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt; col
 .toc-s { font-size: 9.2pt; color: ${INK_SECONDARY}; margin-top: 0.8mm; }
 .toc-v { font-size: 8.6pt; color: ${INK_TERTIARY}; text-align: right; }
 .toc-v.passed { color: ${TEAL_ON_LIGHT}; }
-${FIGURE_CSS}`
+${FIGURE_CSS}
+${PRACTICAL_FIGURE_CSS}
+h3.sub { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 10.5pt; color: ${INK};
+  margin: 0 0 3mm; letter-spacing: -0.005em; }
+h3.sub + .diagram { margin-top: 0; }
+.diagram + h3.sub { margin-top: 7mm; }
+ul.take { margin: 2mm 0 0; padding-left: 4.5mm; }
+ul.take li { margin-bottom: 1.5mm; }`
 }
 
 /** A section heading and its lede, which travel together across a page break. */
@@ -662,7 +726,7 @@ export function renderLessonHtml(
 ): string {
   const sections = [
     teaches(doc), theLesson(doc), ideas(doc), examplesSection(doc),
-    recapAndQuiz(doc), answerKey(doc),
+    practiceSection(doc), recapAndQuiz(doc), answerKey(doc),
   ].filter((s): s is Section => s !== null)
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
