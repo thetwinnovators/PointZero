@@ -1,20 +1,20 @@
 // src/data-flow/api.ts
 //
-// The browser's half of saved boards.
+// The browser's half of saved projects.
 //
 // ── Only saving crosses the wire ─────────────────────────────────────────────
 //
 // Reading a file, inferring its columns, normalizing, validating, recommending
 // and rendering all happen in the browser and always will. This module exists
-// for one thing: keeping a board so it is there tomorrow. Everything Data Flow
+// for one thing: keeping a project so it is there tomorrow. Everything Data Flow
 // does still works with the daemon stopped — you just cannot save.
 //
-// ── A board stores what arrived, and rebuilds the rest ───────────────────────
+// ── A project stores what arrived, and rebuilds the rest ───────────────────────
 //
 // `originalRows` and the field definitions go to the daemon; `normalizedRows`
 // and the transformation record are rebuilt on load from those originals. The
 // file is smaller for it, and a later improvement to how a column is read
-// reaches boards saved before it — where storing the derived rows would freeze
+// reaches projects saved before it — where storing the derived rows would freeze
 // every reading mistake at the moment of saving.
 
 import type { Dataset, DataField, DatasetSourceType } from './types/dataset.js'
@@ -23,7 +23,7 @@ import type { ReadDescription } from './data/ingest.js'
 import { normalizeDataset } from './data/normalizeDataset.js'
 import { validateDataset } from './data/validateDataset.js'
 
-export interface BoardSummary {
+export interface ProjectSummary {
   id: string
   name: string
   sourceType: DatasetSourceType
@@ -42,7 +42,7 @@ export interface StoredDataset {
   fields: DataField[]
 }
 
-export interface Board extends BoardSummary {
+export interface Project extends ProjectSummary {
   dataset: StoredDataset
   charts: ChartSpec[]
   read: ReadDescription | null
@@ -79,7 +79,7 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const i = await info()
   if (!i) {
     throw new DaemonError(0,
-      'The FlowAgent daemon is not running, so boards cannot be saved or opened. Everything '
+      'The FlowAgent daemon is not running, so projects cannot be saved or opened. Everything '
       + 'else in Data Flow still works — charts you make now just will not be kept.')
   }
   const r = await fetch(`/api/daemon-proxy${path}`, {
@@ -106,11 +106,11 @@ const json = async <T>(path: string, init?: RequestInit): Promise<T> =>
 
 // ── Boards ───────────────────────────────────────────────────────────────────
 
-export const listBoards = async (): Promise<BoardSummary[]> =>
-  (await json<{ boards: BoardSummary[] }>('/data-flow/boards')).boards
+export const listProjects = async (): Promise<ProjectSummary[]> =>
+  (await json<{ projects: ProjectSummary[] }>('/data-flow/projects')).projects
 
-export const getBoard = async (id: string): Promise<Board> =>
-  (await json<{ board: Board }>(`/data-flow/boards/${encodeURIComponent(id)}`)).board
+export const getProject = async (id: string): Promise<Project> =>
+  (await json<{ project: Project }>(`/data-flow/projects/${encodeURIComponent(id)}`)).project
 
 export interface SaveInput {
   name: string
@@ -146,57 +146,57 @@ const bodyFor = (input: SaveInput) => {
   }
 }
 
-export const createBoard = async (input: SaveInput): Promise<Board> =>
-  (await json<{ board: Board }>('/data-flow/boards', {
+export const createProject = async (input: SaveInput): Promise<Project> =>
+  (await json<{ project: Project }>('/data-flow/projects', {
     method: 'POST',
     body: JSON.stringify(bodyFor(input)),
-  })).board
+  })).project
 
-export const updateBoard = async (id: string, input: SaveInput): Promise<Board> =>
-  (await json<{ board: Board }>(`/data-flow/boards/${encodeURIComponent(id)}`, {
+export const updateProject = async (id: string, input: SaveInput): Promise<Project> =>
+  (await json<{ project: Project }>(`/data-flow/projects/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(bodyFor(input)),
-  })).board
+  })).project
 
 /** Renaming or re-charting without sending every row back. */
-export const patchBoard = async (
+export const patchProject = async (
   id: string,
   patch: { name?: string; charts?: ChartSpec[] },
-): Promise<Board> =>
-  (await json<{ board: Board }>(`/data-flow/boards/${encodeURIComponent(id)}`, {
+): Promise<Project> =>
+  (await json<{ project: Project }>(`/data-flow/projects/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify(patch),
-  })).board
+  })).project
 
-export const deleteBoard = async (id: string): Promise<void> => {
-  await call(`/data-flow/boards/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const deleteProject = async (id: string): Promise<void> => {
+  await call(`/data-flow/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
 /**
- * A stored board, back as a working dataset.
+ * A stored project, back as a working dataset.
  *
  * Re-runs normalization and validation rather than storing their results, so a
- * board saved last month gets today's reading of its own columns — and the
+ * project saved last month gets today's reading of its own columns — and the
  * transformation record it shows is the one that actually applies.
  */
-export function datasetFromBoard(board: Board): {
+export function datasetFromProject(project: Project): {
   dataset: Dataset
   charts: ChartSpec[]
   warnings: ReturnType<typeof validateDataset>
 } {
-  const { headers, rows, fields } = board.dataset
+  const { headers, rows, fields } = project.dataset
   const dataset = normalizeDataset({
-    name: board.name,
-    sourceType: board.sourceType,
-    ...(board.sourceFileName ? { sourceFileName: board.sourceFileName } : {}),
+    name: project.name,
+    sourceType: project.sourceType,
+    ...(project.sourceFileName ? { sourceFileName: project.sourceFileName } : {}),
     headers,
     rows,
     fields,
   })
-  // The dataset is rebuilt, so it gets a fresh id every load. The board's id is
+  // The dataset is rebuilt, so it gets a fresh id every load. The project's id is
   // the stable one, and the charts are pointed at it — otherwise a reopened
-  // board would hold charts naming a dataset that no longer exists.
-  const withId: Dataset = { ...dataset, id: board.id }
-  const charts = board.charts.map((c) => ({ ...c, datasetId: board.id }))
+  // project would hold charts naming a dataset that no longer exists.
+  const withId: Dataset = { ...dataset, id: project.id }
+  const charts = project.charts.map((c) => ({ ...c, datasetId: project.id }))
   return { dataset: withId, charts, warnings: validateDataset(withId) }
 }

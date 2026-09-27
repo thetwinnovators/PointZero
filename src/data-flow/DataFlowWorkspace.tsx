@@ -39,7 +39,7 @@ import { describeGeo, type WorldFeature } from './geo/detectGeo.js'
 import { useDataFlow, useDataFlowActions } from './state/dataFlowStore.js'
 import { exportChartSvg, downloadText, exportDatasetCsv } from './export/exportChart.js'
 import { chartAsHtml, chartAsHtmlDocument, chartAsText, copyText } from './export/shareChart.js'
-import { createBoard, updateBoard, DaemonError } from './api.js'
+import { createProject, updateProject, DaemonError } from './api.js'
 import type { ReadDescription } from './data/ingest.js'
 import type { ChartSpec, ChartType } from './schemas/chartSpec.js'
 import type { Dataset } from './types/dataset.js'
@@ -91,7 +91,7 @@ const matches = (type: ChartType, query: string, extra = ''): boolean => {
 export interface DataFlowWorkspaceProps {
   /** Back to the setup screen, to read something else. */
   onChangeData: () => void
-  /** How this data was read, stored with the board so it can say so later. */
+  /** How this data was read, stored with the project so it can say so later. */
   read?: ReadDescription | null
   /** Called after a successful save, so the gallery refetches. */
   onSaved?: () => void
@@ -148,12 +148,12 @@ export default function DataFlowWorkspace({
     setSaveFailure(null)
     try {
       const input = { name, dataset, charts: state.charts, read }
-      // An existing board is updated rather than copied — saving twice must not
-      // leave two boards with the same name and different contents.
-      const board = state.boardId
-        ? await updateBoard(state.boardId, input)
-        : await createBoard(input)
-      actions.boardSaved(board.id, board.name)
+      // An existing project is updated rather than copied — saving twice must not
+      // leave two projects with the same name and different contents.
+      const project = state.projectId
+        ? await updateProject(state.projectId, input)
+        : await createProject(input)
+      actions.projectSaved(project.id, project.name)
       setNaming(false)
       onSaved?.()
     } catch (e) {
@@ -161,7 +161,7 @@ export default function DataFlowWorkspace({
     } finally {
       setSaving(false)
     }
-  }, [dataset, state.charts, state.boardId, read, actions, onSaved])
+  }, [dataset, state.charts, state.projectId, read, actions, onSaved])
 
   if (!dataset) return null
 
@@ -183,7 +183,7 @@ export default function DataFlowWorkspace({
             {state.charts.length} chart{state.charts.length === 1 ? '' : 's'}
             {/* A save button that looks the same whether or not there is
                 anything to save tells nobody anything. */}
-            {state.boardId && !state.dirty && (
+            {state.projectId && !state.dirty && (
               <span className="ml-2 inline-flex items-center gap-1 text-[11.5px]"
                 style={{ color: 'var(--color-success)' }}>
                 <Check size={10} aria-hidden="true" /> Saved
@@ -191,7 +191,7 @@ export default function DataFlowWorkspace({
             )}
             {state.charts.length > 0 && state.dirty && (
               <span className="ml-2 text-[11.5px] text-[color:var(--color-text-tertiary)]">
-                {state.boardId ? 'Unsaved changes' : 'Not saved yet'}
+                {state.projectId ? 'Unsaved changes' : 'Not saved yet'}
               </span>
             )}
           </p>
@@ -201,7 +201,7 @@ export default function DataFlowWorkspace({
             type="button"
             disabled={saving || state.charts.length === 0}
             onClick={() => {
-              if (state.boardId && state.boardName) void save(state.boardName)
+              if (state.projectId && state.projectName) void save(state.projectName)
               else { setDraftName(dataset.name); setNaming(true) }
             }}
             className="mr-1 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px]
@@ -216,7 +216,7 @@ export default function DataFlowWorkspace({
             {saving
               ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
               : <Save size={12} aria-hidden="true" />}
-            {saving ? 'Saving…' : state.boardId ? 'Save' : 'Save board'}
+            {saving ? 'Saving…' : state.projectId ? 'Save' : 'Save project'}
           </button>
           <IconButton label="Undo" onClick={actions.undo} disabled={!canUndo}>
             <Undo2 size={14} />
@@ -260,7 +260,7 @@ export default function DataFlowWorkspace({
           />
           <div className="min-w-0 flex-1">
             <p className="text-[12px] text-[color:var(--color-text-primary)]">
-              This board was not saved.
+              This project was not saved.
             </p>
             <p className="mt-0.5 text-[11.5px] leading-relaxed
               text-[color:var(--color-text-secondary)]">{saveFailure}</p>
@@ -291,16 +291,16 @@ export default function DataFlowWorkspace({
           >
             <h2 id="data-flow-save-title" className="text-[13.5px] font-semibold
               text-[color:var(--color-text-primary)]">
-              Save this board
+              Save this project
             </h2>
             <p className="mt-1 text-[12px] leading-relaxed
               text-[color:var(--color-text-secondary)]">
               The data and every chart on it are kept together, so opening this again gives you
               the work rather than a picture of it.
             </p>
-            <label htmlFor="data-flow-board-name" className="sr-only">Board name</label>
+            <label htmlFor="data-flow-project-name" className="sr-only">Project name</label>
             <input
-              id="data-flow-board-name"
+              id="data-flow-project-name"
               autoFocus
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
@@ -677,7 +677,7 @@ function ChartCard({
   const copy = useCallback(async (what: string, produce: () => string | null) => {
     const text = produce()
     if (!text) { flash('Nothing to copy for this chart'); return }
-    flash(await copyText(text) ? `${what} copied` : 'Could not reach the clipboard')
+    flash(await copyText(text) ? `${what} copied` : 'Could not reach the clipproject')
   }, [flash])
 
   const drawn = spec.chartType !== 'kpi' && spec.chartType !== 'table' && instance !== null

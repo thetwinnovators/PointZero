@@ -16,7 +16,7 @@
 // say about where the data went — and that is worth saying on the screen,
 // because somebody about to paste a revenue table has a right to know.
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle, ArrowRight, BarChart3, ClipboardPaste, FileSpreadsheet, Info, Loader2,
   ShieldCheck, Upload, X,
@@ -25,7 +25,7 @@ import {
   ACCEPT_ATTRIBUTE, MAX_BYTES, describeRead, ingestFile, ingestText,
   type IngestResult,
 } from './data/ingest.js'
-import BoardGallery from './BoardGallery.js'
+import ProjectGallery from './ProjectGallery.js'
 import type { DatasetWarning, DataField } from './types/dataset.js'
 
 const TYPE_LABEL: Record<DataField['type'], string> = {
@@ -42,17 +42,18 @@ const SEVERITY_STYLE: Record<DatasetWarning['severity'], { color: string; label:
 export interface DataFlowSetupProps {
   /** Handed the dataset once it is read and the reader has chosen to go on. */
   onReady: (result: IngestResult) => void
-  /** Reopen a saved board by id. */
-  onOpenBoard: (id: string) => void
+  /** Reopen a saved project by id. */
+  onOpenProject: (id: string) => void
   /** Bumped after a save so the gallery refetches. */
-  boardsRefreshKey?: number
+  projectsRefreshKey?: number
   /** Why the last attempt to open a board failed, if it did. */
   openFailure?: string | null
 }
 
 export default function DataFlowSetup({
-  onReady, onOpenBoard, boardsRefreshKey = 0, openFailure = null,
+  onReady, onOpenProject, projectsRefreshKey = 0, openFailure = null,
 }: DataFlowSetupProps) {
+  const [creating, setCreating] = useState(false)
   const [mode, setMode] = useState<'upload' | 'paste'>('upload')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -60,6 +61,21 @@ export default function DataFlowSetup({
   const [result, setResult] = useState<IngestResult | null>(null)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement | null>(null)
+
+  const close = useCallback(() => {
+    setCreating(false)
+    setResult(null)
+    setFailure(null)
+  }, [])
+
+  // Escape closes it. A modal that can only be dismissed by finding the small
+  // cross is a modal people feel trapped in.
+  useEffect(() => {
+    if (!creating) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [creating, close])
 
   const read = useCallback(async (run: () => IngestResult | Promise<IngestResult>) => {
     setBusy(true)
@@ -102,37 +118,14 @@ export default function DataFlowSetup({
         </p>
       </div>
 
-      {/* ── Source tabs — full-bleed, matching the other workspaces ── */}
-      <div
-        className="flex flex-shrink-0 items-center gap-0 border-b
-          border-[color:var(--color-border-subtle)] px-6"
-        data-fm-landmark="data-flow-source"
-      >
-        {(['upload', 'paste'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => { setMode(m); setFailure(null) }}
-            className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium
-              transition-colors ${mode === m
-                ? 'text-white'
-                : 'text-[color:var(--color-text-tertiary)] hover:text-white'}`}
-          >
-            {m === 'upload' ? <Upload size={13} /> : <ClipboardPaste size={13} />}
-            {m === 'upload' ? 'Upload a file' : 'Paste data'}
-            {mode === m && (
-              <span
-                className="pointer-events-none absolute bottom-0 left-0 right-0 h-0.5 rounded-t-sm"
-                style={{ background: 'linear-gradient(90deg, #818cf8, #6366f1)' }}
-              />
-            )}
-          </button>
-        ))}
-      </div>
-
       <div className="flex-1 px-6 py-6">
       {/* What you made before, above the place you make something new. */}
-      <BoardGallery onOpen={onOpenBoard} refreshKey={boardsRefreshKey} />
+      <ProjectGallery
+        onOpen={onOpenProject}
+        onCreate={() => { setCreating(true); setFailure(null) }}
+        creating={creating}
+        refreshKey={projectsRefreshKey}
+      />
 
       {openFailure && (
         <div
@@ -148,7 +141,7 @@ export default function DataFlowSetup({
           />
           <div>
             <p className="text-[12.5px] text-[color:var(--color-text-primary)]">
-              That board could not be opened.
+              That project could not be opened.
             </p>
             <p className="mt-0.5 text-[12px] leading-relaxed
               text-[color:var(--color-text-secondary)]">{openFailure}</p>
@@ -156,17 +149,90 @@ export default function DataFlowSetup({
         </div>
       )}
 
-      {/* Said plainly and up front, because somebody about to paste a revenue
-          table is entitled to know before they paste it. */}
-      <p className="mb-5 flex items-start gap-2 rounded-lg border
-        border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] px-3 py-2
-        text-[12px] leading-relaxed text-[color:var(--color-text-secondary)]">
-        <ShieldCheck size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--color-success)' }} />
-        <span>
-          The file is read here in your browser. Nothing is uploaded, and nothing is sent to a
-          model unless you later ask for one.
-        </span>
-      </p>
+      {/* The new-project panel. The tile that opens it lives in the gallery
+          above, as the first card in the same grid — making a project and
+          opening one are the same kind of act and belong in the same place. */}
+      {creating && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto
+            bg-black/60 px-4 py-10"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="data-flow-new-project-title"
+          // Clicking the backdrop closes it; a click inside must not, which is
+          // what the target check is for.
+          onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}
+        >
+        <div className="w-full max-w-3xl rounded-lg border
+          border-[color:var(--color-border-default)] bg-[#0b0d18] p-5 shadow-2xl">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h2
+                id="data-flow-new-project-title"
+                className="text-[15px] font-semibold text-[color:var(--color-text-primary)]"
+              >
+                New project
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[color:var(--color-text-secondary)]">
+                Bring the data and FlowAgent will say what it made of every column before
+                anything is charted.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Cancel"
+              className="rounded-lg p-1 text-[color:var(--color-text-tertiary)] transition-colors
+                hover:bg-[color:var(--color-bg-glass)] hover:text-white"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          {/* The source choice, now the second question rather than the first. */}
+          <div
+            className="mb-4 flex items-center gap-0 border-b
+              border-[color:var(--color-border-subtle)]"
+            data-fm-landmark="data-flow-source"
+          >
+            {(['upload', 'paste'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => { setMode(m); setFailure(null) }}
+                className={`relative flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium
+                  transition-colors ${mode === m
+                    ? 'text-white'
+                    : 'text-[color:var(--color-text-tertiary)] hover:text-white'}`}
+              >
+                {m === 'upload' ? <Upload size={13} /> : <ClipboardPaste size={13} />}
+                {m === 'upload' ? 'Upload a file' : 'Paste data'}
+                {mode === m && (
+                  <span
+                    className="pointer-events-none absolute bottom-0 left-0 right-0 h-0.5
+                      rounded-t-sm"
+                    style={{ background: 'linear-gradient(90deg, #818cf8, #6366f1)' }}
+                  />
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Said plainly and up front, because somebody about to paste a revenue
+              table is entitled to know before they paste it. */}
+          <p className="mb-4 flex items-start gap-2 rounded-lg border
+            border-[color:var(--color-border-subtle)] bg-[color:var(--color-bg-glass)] px-3 py-2
+            text-[12px] leading-relaxed text-[color:var(--color-text-secondary)]">
+            <ShieldCheck
+              size={13}
+              className="mt-0.5 shrink-0"
+              style={{ color: 'var(--color-success)' }}
+            />
+            <span>
+              The file is read here in your browser. Nothing is uploaded, and nothing is sent to
+              a model unless you later ask for one.
+            </span>
+          </p>
 
       {mode === 'upload' ? (
         <div
@@ -389,6 +455,9 @@ export default function DataFlowSetup({
             </p>
           )}
         </section>
+      )}
+        </div>
+        </div>
       )}
       </div>
     </div>

@@ -1,24 +1,24 @@
-// src/data-flow/BoardGallery.tsx
+// src/data-flow/ProjectGallery.tsx
 //
-// The boards already saved, above the place you make a new one.
+// The projects already saved, above the place you make a new one.
 //
 // ── Work you did before is the first thing on the screen ─────────────────────
 //
 // Somebody coming back to Data Flow usually wants what they made last time, not
 // to start again. So the gallery sits above the upload box rather than behind a
-// tab, and each card says what the board is about — the data, the number of
+// tab, and each card says what the project is about — the data, the number of
 // charts, when it was last touched — rather than just its name.
 //
 // ── A daemon that is down says so, and does not block anything ───────────────
 //
-// Boards live in the daemon. Everything else in Data Flow runs in the browser,
+// Projects live in the daemon. Everything else in Data Flow runs in the browser,
 // so when the daemon is stopped the gallery explains itself and gets out of the
 // way: reading a file and charting it still work, and the save button is the
 // only thing that cannot.
 
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, BarChart3, Check, Clock, Loader2, Trash2, X } from 'lucide-react'
-import { DaemonError, deleteBoard, listBoards, type BoardSummary } from './api.js'
+import { AlertTriangle, BarChart3, Check, Clock, Loader2, Plus, Trash2, X } from 'lucide-react'
+import { DaemonError, deleteProject, listProjects, type ProjectSummary } from './api.js'
 
 /** "3 minutes ago". Absolute dates are precise and unreadable at a glance; this
  *  answers the question somebody is actually asking of a list of their own work. */
@@ -34,25 +34,35 @@ function whenever(ms: number): string {
   return new Date(ms).toLocaleDateString()
 }
 
-export interface BoardGalleryProps {
+export interface ProjectGalleryProps {
   onOpen: (id: string) => void
+  /** Starting a new project. Rendered as the first card in the same grid, so
+   *  making one and opening one are the same kind of act in the same place —
+   *  rather than a separate box below the list that reads as a different part
+   *  of the page. */
+  onCreate: () => void
+  /** True while the new-project panel is open, so the tile can show as active
+   *  rather than looking like it did nothing. */
+  creating?: boolean
   /** Bumped by the caller after a save, so the list refreshes without the
    *  gallery having to know when a save happened. */
   refreshKey?: number
 }
 
-export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryProps) {
-  const [boards, setBoards] = useState<BoardSummary[] | null>(null)
+export default function ProjectGallery({
+  onOpen, onCreate, creating = false, refreshKey = 0,
+}: ProjectGalleryProps) {
+  const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [offline, setOffline] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      setBoards(await listBoards())
+      setProjects(await listProjects())
       setOffline(null)
     } catch (e) {
-      setBoards([])
+      setProjects([])
       setOffline(e instanceof DaemonError ? e.message : (e as Error).message)
     }
   }, [])
@@ -62,7 +72,7 @@ export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryPro
   const remove = useCallback(async (id: string) => {
     setBusy(id)
     try {
-      await deleteBoard(id)
+      await deleteProject(id)
       await load()
     } catch (e) {
       setOffline((e as Error).message)
@@ -72,23 +82,64 @@ export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryPro
     }
   }, [load])
 
-  if (boards === null) {
+  // The create tile is in the grid whether or not anything is saved, so a first
+  // visit shows the one thing there is to do rather than an empty panel.
+  const createTile = (
+    <li>
+      <button
+        type="button"
+        onClick={onCreate}
+        data-fm-landmark="data-flow-new-project"
+        className={`flex h-full w-full items-start gap-3 rounded-lg border border-dashed p-3
+          text-left transition-colors focus-visible:outline-none ${creating
+            ? 'border-[color:var(--color-border-strong)]'
+            : 'border-[color:var(--color-border-default)] hover:border-[color:var(--color-border-strong)]'}`}
+      >
+        <span
+          className="mt-0.5 flex h-[31px] w-[31px] shrink-0 items-center justify-center rounded-lg"
+          style={{
+            background: 'rgba(99,102,241,0.14)',
+            border: '1px solid rgba(99,102,241,0.35)',
+          }}
+        >
+          <Plus size={15} style={{ color: 'rgba(165,180,252,0.95)' }} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-semibold
+            text-[color:var(--color-text-primary)]">
+            Create a new project
+          </span>
+          <span className="mt-0.5 block text-[11.5px] leading-snug
+            text-[color:var(--color-text-secondary)]">
+            Upload a spreadsheet, a CSV or a JSON export — or paste it in
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+
+  if (projects === null) {
     return (
-      <p className="mb-5 flex items-center gap-2 text-[12px]
-        text-[color:var(--color-text-secondary)]">
-        <Loader2 size={13} className="animate-spin" /> Looking for saved boards…
-      </p>
+      <section className="mb-6" aria-label="Your projects" data-fm-landmark="data-flow-projects">
+        <h2 className="mb-2 text-[13px] font-semibold text-[color:var(--color-text-primary)]">
+          Your projects
+        </h2>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {createTile}
+          <li className="flex items-center gap-2 rounded-lg border
+            border-[color:var(--color-border-subtle)] p-3 text-[12px]
+            text-[color:var(--color-text-tertiary)]">
+            <Loader2 size={13} className="animate-spin" /> Looking for your projects…
+          </li>
+        </ul>
+      </section>
     )
   }
 
-  // Nothing saved and nothing wrong: say nothing. An empty panel headed "Saved
-  // boards" on a first visit is furniture.
-  if (boards.length === 0 && !offline) return null
-
   return (
-    <section className="mb-6" aria-label="Saved boards" data-fm-landmark="data-flow-boards">
+    <section className="mb-6" aria-label="Your projects" data-fm-landmark="data-flow-projects">
       <h2 className="mb-2 text-[13px] font-semibold text-[color:var(--color-text-primary)]">
-        Boards you saved
+        Your projects
       </h2>
 
       {offline && (
@@ -106,9 +157,9 @@ export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryPro
         </p>
       )}
 
-      {boards.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {boards.map((b) => (
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {createTile}
+        {projects.map((b) => (
             <li
               key={b.id}
               className="group relative rounded-lg border border-[color:var(--color-border-subtle)]
@@ -159,7 +210,7 @@ export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryPro
                     <button
                       type="button"
                       onClick={() => setConfirming(null)}
-                      aria-label="Keep this board"
+                      aria-label="Keep this project"
                       className="rounded p-1 text-[color:var(--color-text-tertiary)]
                         hover:text-white"
                     >
@@ -170,7 +221,7 @@ export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryPro
                   <button
                     type="button"
                     onClick={() => setConfirming(b.id)}
-                    aria-label={`Delete the board ${b.name}`}
+                    aria-label={`Delete the project ${b.name}`}
                     className="rounded-lg p-1.5 text-[color:var(--color-text-tertiary)]
                       opacity-0 transition-opacity hover:text-white focus-visible:opacity-100
                       group-hover:opacity-100"
@@ -179,10 +230,9 @@ export default function BoardGallery({ onOpen, refreshKey = 0 }: BoardGalleryPro
                   </button>
                 )}
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

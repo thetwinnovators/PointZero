@@ -2,7 +2,7 @@
 //
 // The only code that reads or writes the Data Flow database.
 //
-// ── A board is a dataset and the charts made from it ─────────────────────────
+// ── A project is a dataset and the charts made from it ─────────────────────────
 //
 // Not a chart. Charts describe the columns of one dataset, so a chart saved
 // without its data is a chart of nothing — and somebody reopening it would get
@@ -11,7 +11,7 @@
 //
 // ── A limit, stated in the refusal ───────────────────────────────────────────
 //
-// A board is one row in SQLite, so a very large dataset is one very large row.
+// A project is one row in SQLite, so a very large dataset is one very large row.
 // The cap is enforced here and the refusal says the actual size, because
 // "too large" with no number is something nobody can act on.
 
@@ -19,12 +19,12 @@ import { randomUUID } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { initDataFlowDb } from './db.js'
 
-/** Past this a board is slow to read, slow to write and slow to send. The
+/** Past this a project is slow to read, slow to write and slow to send. The
  *  browser's own ingestion cap is 25MB of raw file; this is the stored JSON,
  *  which is larger for the same data. */
-export const MAX_BOARD_BYTES = 40 * 1024 * 1024
+export const MAX_PROJECT_BYTES = 40 * 1024 * 1024
 
-export interface BoardSummary {
+export interface ProjectSummary {
   id: string
   name: string
   sourceType: string
@@ -36,14 +36,14 @@ export interface BoardSummary {
   updatedAt: number
 }
 
-export interface Board extends BoardSummary {
+export interface Project extends ProjectSummary {
   /** The rows exactly as they arrived, plus the field definitions. */
   dataset: unknown
   charts: unknown[]
   read: unknown
 }
 
-export interface SaveBoardInput {
+export interface SaveProjectInput {
   name: string
   sourceType: string
   sourceFileName?: string | null
@@ -69,7 +69,7 @@ type Row = {
   updated_at: number
 }
 
-const summaryOf = (r: Omit<Row, 'dataset_json' | 'charts_json' | 'read_json'>): BoardSummary => ({
+const summaryOf = (r: Omit<Row, 'dataset_json' | 'charts_json' | 'read_json'>): ProjectSummary => ({
   id: r.id,
   name: r.name,
   sourceType: r.source_type,
@@ -98,19 +98,19 @@ export class DataFlowStore {
   }
 
   /** Newest first, and without the rows — see the note in `db.ts`. */
-  listBoards(): BoardSummary[] {
+  listProjects(): ProjectSummary[] {
     const rows = this.db.prepare(`
       SELECT id, name, source_type, source_file_name, row_count, field_count,
              chart_count, created_at, updated_at
-        FROM flow_data_flow_boards
+        FROM flow_data_flow_projects
        ORDER BY updated_at DESC
     `).all() as Array<Omit<Row, 'dataset_json' | 'charts_json' | 'read_json'>>
     return rows.map(summaryOf)
   }
 
-  getBoard(id: string): Board | null {
+  getProject(id: string): Project | null {
     const r = this.db
-      .prepare('SELECT * FROM flow_data_flow_boards WHERE id = ?')
+      .prepare('SELECT * FROM flow_data_flow_projects WHERE id = ?')
       .get(id) as Row | undefined
     if (!r) return null
     return {
@@ -121,18 +121,18 @@ export class DataFlowStore {
     }
   }
 
-  /** Throws with the actual size when a board is too large to store. */
+  /** Throws with the actual size when a project is too large to store. */
   private checkSize(datasetJson: string, chartsJson: string): void {
     const bytes = Buffer.byteLength(datasetJson) + Buffer.byteLength(chartsJson)
-    if (bytes > MAX_BOARD_BYTES) {
+    if (bytes > MAX_PROJECT_BYTES) {
       throw new Error(
-        `That board is ${(bytes / 1024 / 1024).toFixed(1)}MB, past the `
-        + `${MAX_BOARD_BYTES / 1024 / 1024}MB a saved board can be. Chart a smaller extract, or `
+        `That project is ${(bytes / 1024 / 1024).toFixed(1)}MB, past the `
+        + `${MAX_PROJECT_BYTES / 1024 / 1024}MB a saved board can be. Chart a smaller extract, or `
         + 'filter the rows down before saving.')
     }
   }
 
-  createBoard(input: SaveBoardInput): Board {
+  createProject(input: SaveProjectInput): Project {
     const datasetJson = JSON.stringify(input.dataset)
     const chartsJson = JSON.stringify(input.charts ?? [])
     this.checkSize(datasetJson, chartsJson)
@@ -140,7 +140,7 @@ export class DataFlowStore {
     const now = Date.now()
     const id = randomUUID()
     this.db.prepare(`
-      INSERT INTO flow_data_flow_boards (
+      INSERT INTO flow_data_flow_projects (
         id, name, source_type, source_file_name, row_count, field_count,
         chart_count, dataset_json, charts_json, read_json, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -158,19 +158,19 @@ export class DataFlowStore {
       now,
       now,
     )
-    return this.getBoard(id)!
+    return this.getProject(id)!
   }
 
   /**
-   * Update a board in place.
+   * Update a project in place.
    *
-   * The dataset is optional: renaming a board or changing its charts must not
-   * require sending every row back, which on a large board is the difference
+   * The dataset is optional: renaming a project or changing its charts must not
+   * require sending every row back, which on a large project is the difference
    * between a save that is instant and one that is not.
    */
-  updateBoard(id: string, patch: Partial<SaveBoardInput>): Board | null {
+  updateProject(id: string, patch: Partial<SaveProjectInput>): Project | null {
     const existing = this.db
-      .prepare('SELECT * FROM flow_data_flow_boards WHERE id = ?')
+      .prepare('SELECT * FROM flow_data_flow_projects WHERE id = ?')
       .get(id) as Row | undefined
     if (!existing) return null
 
@@ -183,7 +183,7 @@ export class DataFlowStore {
     this.checkSize(datasetJson, chartsJson)
 
     this.db.prepare(`
-      UPDATE flow_data_flow_boards
+      UPDATE flow_data_flow_projects
          SET name = ?, source_type = ?, source_file_name = ?, row_count = ?,
              field_count = ?, chart_count = ?, dataset_json = ?, charts_json = ?,
              read_json = ?, updated_at = ?
@@ -203,13 +203,13 @@ export class DataFlowStore {
       Date.now(),
       id,
     )
-    return this.getBoard(id)
+    return this.getProject(id)
   }
 
-  /** True when a board was there to delete, so the caller can tell a removal
-   *  from a board that was already gone. */
-  deleteBoard(id: string): boolean {
-    const r = this.db.prepare('DELETE FROM flow_data_flow_boards WHERE id = ?').run(id)
+  /** True when a project was there to delete, so the caller can tell a removal
+   *  from a project that was already gone. */
+  deleteProject(id: string): boolean {
+    const r = this.db.prepare('DELETE FROM flow_data_flow_projects WHERE id = ?').run(id)
     return r.changes > 0
   }
 }

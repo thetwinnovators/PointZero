@@ -1,10 +1,10 @@
-// src/data-flow/__tests__/board.test.ts
+// src/data-flow/__tests__/project.test.ts
 //
-// Saving a board and opening it again.
+// Saving a project and opening it again.
 //
 // The rule these guard: what goes to storage is what arrived, and what comes
-// back is rebuilt from it. A board that stored the derived rows would freeze
-// every reading mistake at the moment of saving; rebuilding means a board saved
+// back is rebuilt from it. A project that stored the derived rows would freeze
+// every reading mistake at the moment of saving; rebuilding means a project saved
 // last month gets today's reading of its own columns.
 
 import { describe, it, expect } from 'vitest'
@@ -14,7 +14,7 @@ import { normalizeDataset } from '../data/normalizeDataset.js'
 import { bestChart, recommendCharts } from '../charts/recommend.js'
 import { buildSpec } from '../charts/buildSpec.js'
 import { prepareData } from '../charts/prepareData.js'
-import { gridOf, datasetFromBoard, type Board } from '../api.js'
+import { gridOf, datasetFromProject, type Project } from '../api.js'
 import type { Dataset } from '../types/dataset.js'
 import type { ChartSpec } from '../schemas/chartSpec.js'
 
@@ -44,10 +44,10 @@ const specs = (ds: Dataset): ChartSpec[] => {
 }
 
 /** What the daemon would hand back for what the client would have sent. */
-const roundTrip = (ds: Dataset, charts: ChartSpec[], name = 'A board'): Board => {
+const roundTrip = (ds: Dataset, charts: ChartSpec[], name = 'A project'): Project => {
   const { headers, rows } = gridOf(ds)
   return {
-    id: 'board_1',
+    id: 'project_1',
     name,
     sourceType: ds.sourceType,
     sourceFileName: ds.sourceFileName ?? null,
@@ -81,10 +81,10 @@ describe('the grid taken back out of a dataset', () => {
   })
 })
 
-describe('opening a saved board', () => {
+describe('opening a saved project', () => {
   const charts = specs(DS)
-  const board = roundTrip(DS, charts)
-  const opened = datasetFromBoard(board)
+  const project = roundTrip(DS, charts)
+  const opened = datasetFromProject(project)
 
   it('gives back the same rows and columns', () => {
     expect(opened.dataset.rowCount).toBe(DS.rowCount)
@@ -98,16 +98,16 @@ describe('opening a saved board', () => {
       .toBe(true)
   })
 
-  it('takes its name from the board, not from what the data was called', () => {
-    expect(opened.dataset.name).toBe('A board')
+  it('takes its name from the project, not from what the data was called', () => {
+    expect(opened.dataset.name).toBe('A project')
   })
 
-  // A reopened board holding charts that name a dataset which no longer exists
+  // A reopened project holding charts that name a dataset which no longer exists
   // would be incoherent the moment anything checked.
-  it('points every chart at the board it came from', () => {
+  it('points every chart at the project it came from', () => {
     expect(opened.charts).toHaveLength(charts.length)
-    for (const c of opened.charts) expect(c.datasetId).toBe('board_1')
-    expect(opened.dataset.id).toBe('board_1')
+    for (const c of opened.charts) expect(c.datasetId).toBe('project_1')
+    expect(opened.dataset.id).toBe('project_1')
   })
 
   it('draws the same numbers it drew before it was saved', () => {
@@ -124,32 +124,32 @@ describe('opening a saved board', () => {
     expect(Array.isArray(opened.warnings)).toBe(true)
   })
 
-  it('survives a board with no charts on it', () => {
-    const empty = datasetFromBoard(roundTrip(DS, []))
+  it('survives a project with no charts on it', () => {
+    const empty = datasetFromProject(roundTrip(DS, []))
     expect(empty.charts).toEqual([])
     expect(empty.dataset.rowCount).toBe(DS.rowCount)
   })
 })
 
-describe('a board of awkward data', () => {
+describe('a project of awkward data', () => {
   it('keeps an empty cell empty rather than writing the word undefined', () => {
     const messy = build('Region,Revenue\nNorth,100\nSouth,\nEast,300')
     const { rows } = gridOf(messy)
     expect(rows[1]).toEqual(['South', ''])
-    const opened = datasetFromBoard(roundTrip(messy, []))
+    const opened = datasetFromProject(roundTrip(messy, []))
     expect(opened.dataset.normalizedRows[1]!.revenue).toBeNull()
   })
 
   it('round-trips a value that looks like a formula without changing it', () => {
     const odd = build("Label,Value\n'=SUM(A1),5\nPlain,6")
     const { rows } = gridOf(odd)
-    const opened = datasetFromBoard(roundTrip(odd, []))
+    const opened = datasetFromProject(roundTrip(odd, []))
     expect(opened.dataset.originalRows[0]!.Label).toBe(rows[0]![0])
   })
 
   it('keeps an identifier a string through the round trip', () => {
     const ids = build('order_id,Revenue\n1001,5\n1002,6')
-    const opened = datasetFromBoard(roundTrip(ids, []))
+    const opened = datasetFromProject(roundTrip(ids, []))
     expect(typeof opened.dataset.normalizedRows[0]!.order_id).toBe('string')
   })
 
@@ -158,7 +158,7 @@ describe('a board of awkward data', () => {
     const best = buildSpec(bestChart(ds)!, ds)
     expect(best.ok).toBe(true)
     if (!best.ok) return
-    const opened = datasetFromBoard(roundTrip(ds, [best.spec]))
+    const opened = datasetFromProject(roundTrip(ds, [best.spec]))
     const p = prepareData(opened.charts[0]!, opened.dataset)
     expect(p.series[0]!.values.some((v) => v !== null)).toBe(true)
   })

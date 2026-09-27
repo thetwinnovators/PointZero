@@ -306,8 +306,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const flowReportManager = new AnalysisJobManager(flowReportStore)
   registerFlowReportRoutes(app, flowReportStore, flowReportManager, requireAuth)
 
-  // Data Flow boards — a saved dataset plus the charts made from it. Its own DB
-  // file, and the only daemon feature that never touches the filesystem: the
+  // Data Flow projects — a saved dataset plus the charts made from it. Its own
+  // DB file, and the only daemon feature that never touches the filesystem: the
   // browser reads the spreadsheet and posts the rows here.
   const dataFlowStore = openDataFlowStore(join(CONFIG_DIR, 'data-flow.db'))
   registerDataFlowRoutes(app, dataFlowStore, requireAuth)
