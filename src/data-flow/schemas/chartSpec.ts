@@ -88,6 +88,10 @@ export interface ChartSpec {
   style: {
     theme: 'light' | 'dark' | 'flowagent'
     palette: string
+    /** Colours chosen by hand, in series order. Sparse on purpose: a shorter
+     *  list, or a null in it, leaves that series on the palette — so picking
+     *  one colour never means picking all of them. */
+    colors?: Array<string | null>
     showGrid?: boolean
     showLegend?: boolean
     legendPosition?: 'top' | 'bottom' | 'left' | 'right'
@@ -303,6 +307,27 @@ export function validateChartSpec(input: unknown, fields: DataField[]): SpecResu
     }
     if (typeof s.style.palette !== 'string' || s.style.palette === '') {
       fail('style.palette', 'style needs a palette name.')
+    }
+    if (s.style.colors !== undefined) {
+      if (!Array.isArray(s.style.colors)) {
+        fail('style.colors', 'colors must be a list of hex colours.')
+      } else {
+        s.style.colors.forEach((c, i) => {
+          // A hole is a value here, and it means "leave this series on the
+          // palette". Overriding the third series must not require choosing
+          // colours for the first two, and JSON turns the resulting gap into
+          // null on the way to storage — so both spellings of absent pass.
+          if (c === undefined || c === null) return
+          // Otherwise only #rgb and #rrggbb. A colour reaches a fill, a stroke
+          // and an exported SVG, so anything that is not plainly a colour — a
+          // CSS function, a variable, a url() — is refused rather than passed
+          // through to find out what it does.
+          if (typeof c !== 'string' || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) {
+            fail(`style.colors[${i}]`,
+              `A colour must be a hex value like #d946ef; got ${JSON.stringify(c)}.`)
+          }
+        })
+      }
     }
     if (s.style.opacity !== undefined) {
       const o = s.style.opacity

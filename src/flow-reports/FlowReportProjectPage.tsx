@@ -21,7 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, Check, ChevronDown, Download, FileDown, Info,
-  FileUp, Loader2, Play, Settings2, Square, Terminal, X,
+  FileUp, Loader2, PenLine, Play, Settings2, Square, Terminal, X,
 } from 'lucide-react'
 import ReportView from './ReportView.js'
 import { RunPicker } from './RunHistory.js'
@@ -45,6 +45,9 @@ export default function FlowReportProjectPage() {
   const [showSettings, setShowSettings] = useState(false)
   const [showImport, setShowImport] = useState(false)
   const [log, setLog] = useState<RunLogEvent[] | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const [draftName, setDraftName] = useState('')
+  const [renameFailure, setRenameFailure] = useState<string | null>(null)
 
   // Held in a ref so the poller and the stream can both see the current run id
   // without either becoming a dependency of the other's effect.
@@ -183,6 +186,26 @@ export default function FlowReportProjectPage() {
     }
   }
 
+  const saveName = async () => {
+    const name = draftName.trim()
+    if (name === '') return
+    // Renaming to the same thing is not a request worth making.
+    if (name === project?.name) { setRenaming(false); return }
+    setBusy('rename')
+    setRenameFailure(null)
+    try {
+      await updateProject(projectId, { name })
+      await loadProject()
+      setRenaming(false)
+    } catch (e) {
+      // Kept next to the field rather than in the page-level error, so the name
+      // being typed is still on screen beside the reason it was not saved.
+      setRenameFailure((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
   if (notFound) {
     return (
       <div className="p-6">
@@ -203,9 +226,80 @@ export default function FlowReportProjectPage() {
 
       <div className="mb-5 mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">
-            {project?.name ?? 'Loading…'}
-          </h1>
+          {/* ── The title is the name, and the name is editable ──
+              A project is named after the folder it was made from, which is a
+              path segment rather than anything a person chose. Renaming it is
+              the first thing somebody wants and there was nowhere to do it. */}
+          {renaming && project ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => { e.preventDefault(); void saveName() }}
+            >
+              <label htmlFor="flow-report-project-name" className="sr-only">Project name</label>
+              <input
+                id="flow-report-project-name"
+                autoFocus
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setRenaming(false) }}
+                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/[0.05]
+                  px-2 py-1 text-2xl font-semibold tracking-tight text-white
+                  focus:border-white/35 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={draftName.trim() === '' || busy === 'rename'}
+                aria-label="Save the name"
+                className="rounded-lg p-1.5 text-white/60 transition-colors hover:bg-white/[0.06]
+                  hover:text-white disabled:opacity-35"
+              >
+                {busy === 'rename'
+                  ? <Loader2 size={15} className="animate-spin" />
+                  : <Check size={15} />}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setRenaming(false); setRenameFailure(null) }}
+                aria-label="Keep the old name"
+                className="rounded-lg p-1.5 text-white/40 transition-colors hover:bg-white/[0.06]
+                  hover:text-white"
+              >
+                <X size={15} />
+              </button>
+            </form>
+          ) : (
+            <h1 className="group flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!project}
+                onClick={() => {
+                  if (!project) return
+                  setDraftName(project.name)
+                  setRenameFailure(null)
+                  setRenaming(true)
+                }}
+                title={project ? 'Rename this project' : undefined}
+                className="min-w-0 truncate rounded-lg text-left text-2xl font-semibold
+                  tracking-tight transition-colors hover:text-white/70
+                  focus-visible:text-white/70 focus-visible:outline-none disabled:hover:text-inherit"
+              >
+                {project?.name ?? 'Loading…'}
+              </button>
+              {project && (
+                <PenLine
+                  size={13}
+                  aria-hidden="true"
+                  className="shrink-0 text-white/25 opacity-0 transition-opacity
+                    group-hover:opacity-100"
+                />
+              )}
+            </h1>
+          )}
+          {renameFailure && (
+            <p className="mt-1 text-[12px]" style={{ color: 'var(--color-danger)' }} role="alert">
+              {renameFailure}
+            </p>
+          )}
           <p className="mt-1 text-[12.5px] text-white/40">
             {project
               ? <>Reading <span className="text-white/60">

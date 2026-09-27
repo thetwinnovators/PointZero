@@ -151,7 +151,7 @@ function ScrollToTop() {
 // Suspense wraps the route tree so the loading bar shows whenever a lazy chunk
 // is being fetched (first visit to any page). The shell (LeftRail, TopBar)
 // renders immediately — only the content area shows the fallback.
-const WORKSPACE_ROUTES    = ['/flow-trade', '/globe', '/token-flow']
+const WORKSPACE_ROUTES    = ['/flow-trade', '/globe', '/token-flow', '/data-flow']
 // Pages that manage their own render loop — skip the fade transition entirely.
 const NO_TRANSITION_ROUTES = ['/', '/flow']
 

@@ -98,6 +98,16 @@ export const inkFor = (theme: 'light' | 'dark' | 'flowagent'): ChartInk =>
   theme === 'light' ? CHART_INK_LIGHT : CHART_INK
 
 export const colorAt = (i: number): string => SERIES_COLORS[i % SERIES_COLORS.length]!
+
+/**
+ * The colour for a series, honouring a hand-picked override.
+ *
+ * `custom` is shorter than the number of series whenever somebody has changed
+ * one colour and left the rest, so a gap falls back to the palette rather than
+ * to nothing — picking one colour must not mean picking all of them.
+ */
+export const seriesColor = (i: number, custom?: Array<string | null>): string =>
+  custom?.[i] ?? colorAt(i)
 export const symbolAt = (i: number): string => SERIES_SYMBOLS[i % SERIES_SYMBOLS.length]!
 
 /** A hex colour at a given opacity, as rgba. ECharts needs a real colour value,

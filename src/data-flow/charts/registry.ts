@@ -19,7 +19,7 @@
 import type { ChartSpec, ChartType } from '../schemas/chartSpec.js'
 import type { PreparedData } from './prepareData.js'
 import {
-  CHART_INK, colorAt, symbolAt, inkFor, FONT_FAMILY,
+  CHART_INK, seriesColor, symbolAt, inkFor, FONT_FAMILY,
   SEQUENTIAL_COLORS, formatValue, shortLabel, formatCategory,
   barFill, areaFill, sliceFill, lineStroke, withAlpha,
 } from './theme.js'
@@ -161,16 +161,16 @@ function seriesFor(
     itemStyle: {
       // Bars fade toward their baseline; a line's markers stay solid so they
       // read as points rather than as smudges.
-      color: kind === 'bar' ? barFill(colorAt(i), horizontal) : colorAt(i),
+      color: kind === 'bar' ? barFill(seriesColor(i, spec.style.colors), horizontal) : seriesColor(i, spec.style.colors),
       borderRadius: kind === 'bar'
         ? (horizontal ? [0, 3, 3, 0] : [3, 3, 0, 0])
         : undefined,
     },
-    lineStyle: kind === 'line' ? { width: 1.6, color: lineStroke(colorAt(i)) } : undefined,
+    lineStyle: kind === 'line' ? { width: 1.6, color: lineStroke(seriesColor(i, spec.style.colors)) } : undefined,
     symbol: kind === 'line' ? symbolAt(i) : undefined,
     symbolSize: kind === 'line' ? 5 : undefined,
     showSymbol: kind === 'line' && data.categories.length <= 40,
-    areaStyle: area ? { color: areaFill(colorAt(i)) } : undefined,
+    areaStyle: area ? { color: areaFill(seriesColor(i, spec.style.colors)) } : undefined,
     emphasis: { focus: 'series' },
     label: spec.style.showDataLabels
       ? {
@@ -224,7 +224,7 @@ const pieBuilder: Builder = (ctx) => {
       type: 'pie',
       radius: donut ? ['52%', '76%'] : '74%',
       center: ['50%', '46%'],
-      data: slices.map((d, i) => ({ ...d, itemStyle: { color: sliceFill(colorAt(i)) } })),
+      data: slices.map((d, i) => ({ ...d, itemStyle: { color: sliceFill(seriesColor(i, ctx.spec.style.colors)) } })),
       label: {
         show: true,
         color: ctx.ink.textSecondary,
@@ -278,7 +278,7 @@ const scatterBuilder: Builder = (ctx) => {
         if (s === undefined) return 8
         return 6 + 22 * Math.sqrt(Math.max(s, 0) / maxSize)
       },
-      itemStyle: { color: withAlpha(colorAt(i), spec.style.opacity ?? 0.78) },
+      itemStyle: { color: withAlpha(seriesColor(i, spec.style.colors), spec.style.opacity ?? 0.78) },
       data: data.points.filter((p) => p.series === n).map((p) => [p.x, p.y]),
     })),
   }
@@ -296,7 +296,7 @@ const histogramBuilder: Builder = (ctx) => ({
     type: 'bar',
     data: ctx.data.series[0]?.values ?? [],
     barCategoryGap: '2%',
-    itemStyle: { color: barFill(colorAt(0)), borderRadius: [2, 2, 0, 0] },
+    itemStyle: { color: barFill(seriesColor(0, ctx.spec.style.colors)), borderRadius: [2, 2, 0, 0] },
   }],
 })
 
@@ -370,7 +370,7 @@ const treemapBuilder: Builder = (ctx) => ({
       formatter: (p: { name: string; value: number }) =>
         `${p.name}\n${formatValue(p.value, valueFormat(ctx.spec))}`,
     },
-    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: sliceFill(colorAt(i)) } })),
+    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: sliceFill(seriesColor(i, ctx.spec.style.colors)) } })),
   }],
 })
 
@@ -396,7 +396,7 @@ const funnelBuilder: Builder = (ctx) => ({
         `${shortLabel(p.name, 20)}  ${formatValue(p.value, valueFormat(ctx.spec))}`,
     },
     itemStyle: { borderColor: '#0b0d18', borderWidth: 1 },
-    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: sliceFill(colorAt(i)) } })),
+    data: sliceData(ctx).map((d, i) => ({ ...d, itemStyle: { color: sliceFill(seriesColor(i, ctx.spec.style.colors)) } })),
   }],
 })
 

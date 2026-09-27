@@ -22,7 +22,7 @@ import type { ChartSpec } from '../schemas/chartSpec.js'
 import type { PreparedGeo } from './prepareGeo.js'
 import type { WorldFeature } from '../geo/detectGeo.js'
 import {
-  colorAt, formatValue, inkFor, FONT_FAMILY, SEQUENTIAL_COLORS, withAlpha,
+  seriesColor, formatValue, inkFor, FONT_FAMILY, SEQUENTIAL_COLORS, withAlpha,
 } from './theme.js'
 
 export const WORLD_MAP_NAME = 'flowagent-world'
@@ -192,8 +192,8 @@ export function buildMapOption(
           6 + 24 * Math.sqrt(Math.max(v[2] ?? 0, 0) / maxSize)
         : 7,
       itemStyle: {
-        color: withAlpha(colorAt(i), 0.78),
-        borderColor: withAlpha(colorAt(i), 0.95),
+        color: withAlpha(seriesColor(i, spec.style.colors), 0.78),
+        borderColor: withAlpha(seriesColor(i, spec.style.colors), 0.95),
         borderWidth: 0.8,
       },
       emphasis: { scale: 1.2 },

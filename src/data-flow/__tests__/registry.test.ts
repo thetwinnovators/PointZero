@@ -17,7 +17,7 @@ import { prepareData } from '../charts/prepareData.js'
 import { buildOption, CHART_BUILDERS } from '../charts/registry.js'
 import { isMapChart } from '../charts/mapRegistry.js'
 import { SERIES_COLORS, SERIES_SYMBOLS, formatValue, shortLabel } from '../charts/theme.js'
-import { CHART_TYPES } from '../schemas/chartSpec.js'
+import { CHART_TYPES, validateChartSpec } from '../schemas/chartSpec.js'
 import type { ChartSpec } from '../schemas/chartSpec.js'
 import type { Dataset } from '../types/dataset.js'
 
@@ -414,5 +414,86 @@ describe('formatting values', () => {
 
   it('pairs a symbol with every colour', () => {
     expect(SERIES_SYMBOLS).toHaveLength(SERIES_COLORS.length)
+  })
+})
+
+
+describe('colours chosen by hand', () => {
+  const withColors = (ds: Dataset, t: string, colors?: Array<string | null>) => {
+    const base = specFor(ds, t)
+    return buildOption(
+      { ...base, style: { ...base.style, ...(colors ? { colors } : {}) } },
+      prepareData(base, ds),
+    )
+  }
+
+  it('draws a series in the colour it was given', () => {
+    const o = withColors(SPLIT, 'multiLine', ['#ff0000', '#00ff00']) as {
+      series: Array<{ lineStyle: { color: string } }>
+    }
+    expect(o.series[0]!.lineStyle.color).toMatch(/255, 0, 0/)
+    expect(o.series[1]!.lineStyle.color).toMatch(/0, 255, 0/)
+  })
+
+  // Setting the second series must not blank the first. This is the case that
+  // was refused in the browser: a hole is a value here and it means "leave this
+  // one on the palette".
+  it('falls back to the palette for a series with no override', () => {
+    const o = withColors(SPLIT, 'multiLine', [null, '#00ff00']) as {
+      series: Array<{ lineStyle: { color: string } }>
+    }
+    expect(o.series[0]!.lineStyle.color).toMatch(/217, 70, 239/)
+    expect(o.series[1]!.lineStyle.color).toMatch(/0, 255, 0/)
+  })
+
+  it('carries an override into a bar gradient, not only the stroke', () => {
+    const o = withColors(CATEGORY, 'bar', ['#ff0000']) as {
+      series: Array<{ itemStyle: { color: { colorStops: Array<{ color: string }> } } }>
+    }
+    for (const stop of o.series[0]!.itemStyle.color.colorStops) {
+      expect(stop.color).toMatch(/255, 0, 0/)
+    }
+  })
+
+  // A colour reaches a fill, a stroke and an exported SVG, so anything that is
+  // not plainly a colour is refused rather than passed through to find out what
+  // it does.
+  it('refuses anything that is not a hex colour', () => {
+    const base = specFor(CATEGORY, 'bar')
+    for (const bad of ['red', 'var(--color-accent)', 'url(#x)', 'rgb(1,2,3)', '#12345']) {
+      const r = validateChartSpec(
+        { ...base, style: { ...base.style, colors: [bad] } }, CATEGORY.fields)
+      expect(r.ok, `${bad} should be refused`).toBe(false)
+    }
+  })
+
+  it('accepts both short and long hex', () => {
+    const base = specFor(CATEGORY, 'bar')
+    const r = validateChartSpec(
+      { ...base, style: { ...base.style, colors: ['#f0f', '#ff00ff'] } }, CATEGORY.fields)
+    expect(r.ok).toBe(true)
+  })
+
+  // Overriding the third series must not require choosing the first two, and
+  // JSON turns the resulting gap into null on the way to storage.
+  it('accepts a gap, in both spellings of absent', () => {
+    const base = specFor(SPLIT, 'multiLine')
+    for (const colors of [[null, '#ff0000'], [undefined, '#ff0000']]) {
+      const r = validateChartSpec(
+        { ...base, style: { ...base.style, colors } }, SPLIT.fields)
+      expect(r.ok, JSON.stringify(colors)).toBe(true)
+    }
+  })
+
+  it('survives the round trip a saved project puts it through', () => {
+    const base = specFor(SPLIT, 'multiLine')
+    const spec = { ...base, style: { ...base.style, colors: [null, '#00ff00'] } }
+    const reloaded = JSON.parse(JSON.stringify(spec))
+    expect(validateChartSpec(reloaded, SPLIT.fields).ok).toBe(true)
+    const o = buildOption(reloaded, prepareData(reloaded, SPLIT)) as {
+      series: Array<{ lineStyle: { color: string } }>
+    }
+    expect(o.series[0]!.lineStyle.color).toMatch(/217, 70, 239/)
+    expect(o.series[1]!.lineStyle.color).toMatch(/0, 255, 0/)
   })
 })

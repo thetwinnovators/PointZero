@@ -101,7 +101,7 @@ export default function DataFlowSetup({
   const blocked = result?.warnings.some((w) => w.severity === 'error') ?? false
 
   return (
-    <div className="flex min-h-full flex-col" data-fm-feature="data-flow">
+    <div className="flex h-full min-h-0 flex-col" data-fm-feature="data-flow">
       {/* ── Page header ── */}
       <div className="flex-shrink-0 px-6 pb-3 pt-6">
         <h1 className="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
@@ -118,7 +118,10 @@ export default function DataFlowSetup({
         </p>
       </div>
 
-      <div className="flex-1 px-6 py-6">
+      {/* The panel is full height on this route, so the scroll lives here
+          rather than on the page — which keeps the heading in place while a
+          long list of projects moves under it. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
       {/* What you made before, above the place you make something new. */}
       <ProjectGallery
         onOpen={onOpenProject}

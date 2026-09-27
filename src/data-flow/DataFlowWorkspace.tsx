@@ -24,10 +24,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle, ArrowLeft, BarChart3, Check, Code2, Copy, Download, FileText,
-  Loader2, Plus, Redo2, Save, Search, Share2, Trash2, Undo2, X,
+  Loader2, Palette, Plus, Redo2, Save, Search, Share2, Trash2, Undo2, X,
 } from 'lucide-react'
 import { ChartRenderer } from './charts/ChartRenderer.js'
 import { ChartGlyph } from './charts/ChartGlyph.js'
+import ColorPicker from './charts/ColorPicker.js'
 import {
   recommendCharts, unavailableCharts,
   type ChartRecommendation, type UnavailableChart,
@@ -36,7 +37,7 @@ import { buildSpec } from './charts/buildSpec.js'
 import { prepareData } from './charts/prepareData.js'
 import { loadWorldMap, loadedWorld } from './charts/mapRegistry.js'
 import { describeGeo, type WorldFeature } from './geo/detectGeo.js'
-import { useDataFlow, useDataFlowActions } from './state/dataFlowStore.js'
+import { useDataFlow, useDataFlowActions, useEditChart } from './state/dataFlowStore.js'
 import { exportChartSvg, downloadText, exportDatasetCsv } from './export/exportChart.js'
 import { chartAsHtml, chartAsHtmlDocument, chartAsText, copyText } from './export/shareChart.js'
 import { createProject, updateProject, DaemonError } from './api.js'
@@ -166,7 +167,7 @@ export default function DataFlowWorkspace({
   if (!dataset) return null
 
   return (
-    <div className="flex min-h-full flex-col" data-fm-feature="data-flow">
+    <div className="flex h-full min-h-0 flex-col" data-fm-feature="data-flow">
       {/* ── Page header ── */}
       <div className="flex flex-shrink-0 items-start justify-between gap-4 px-6 pb-3 pt-6">
         <div className="min-w-0">
@@ -379,7 +380,7 @@ export default function DataFlowWorkspace({
         </div>
       )}
 
-      <div className="flex-1 px-6 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         {state.charts.length === 0 ? (
           <Recommendations
             recommendations={recommendations}
@@ -653,9 +654,31 @@ function ChartCard({
   const [instance, setInstance] = useState<ECharts | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [share, setShare] = useState<ShareState>({ open: false, done: null })
+  const [colours, setColours] = useState(false)
   const menu = useRef<HTMLDivElement | null>(null)
+  const coloursMenu = useRef<HTMLDivElement | null>(null)
+  const editChart = useEditChart()
 
   const data = useMemo(() => prepareData(spec, dataset), [spec, dataset])
+
+  // The names the picker labels its rows with. A map has no `series` in the
+  // prepared data, so it falls back to the one thing it draws.
+  const seriesNames = useMemo(() => {
+    if (data.series.length > 0) return data.series.map((s) => s.name)
+    if (data.points.length > 0) return [...new Set(data.points.map((p) => p.series))]
+    return [spec.encoding.y?.label ?? spec.title]
+  }, [data, spec])
+
+  useEffect(() => {
+    if (!colours) return
+    const close = (e: MouseEvent) => {
+      if (coloursMenu.current && !coloursMenu.current.contains(e.target as Node)) {
+        setColours(false)
+      }
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [colours])
 
   // A menu that stays open after a click elsewhere is a menu in the way.
   useEffect(() => {
@@ -692,6 +715,29 @@ function ChartCard({
       aria-label={spec.title}
     >
       <div className="mb-1 flex items-start justify-end gap-1">
+        <div className="relative" ref={coloursMenu}>
+          <IconButton
+            label="Change the colours"
+            active={colours}
+            onClick={() => setColours((v) => !v)}
+          >
+            <Palette size={14} />
+          </IconButton>
+          {colours && (
+            <div
+              className="absolute right-0 top-full z-20 mt-1 w-56 rounded-lg border
+                border-[color:var(--color-border-default)] bg-[#0b0d18] p-2.5 shadow-xl"
+            >
+              <ColorPicker
+                seriesNames={seriesNames}
+                colors={spec.style.colors}
+                onChange={(next) => editChart(spec.id, {
+                  style: { ...spec.style, ...(next ? { colors: next } : {}) },
+                })}
+              />
+            </div>
+          )}
+        </div>
         <div className="relative" ref={menu}>
           <IconButton
             label="Share this chart"
