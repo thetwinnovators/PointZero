@@ -1,6 +1,16 @@
-﻿import { CheckCircle, Circle, Clock, BookOpen, Target } from 'lucide-react'
+﻿import { useState } from 'react'
+import { CheckCircle, Circle, Clock, BookOpen, Target, PenLine } from 'lucide-react'
 import { computePercentComplete } from '../quizEngine.js'
 import CourseDownload from './CourseDownload.jsx'
+import EditTopic from './EditTopic.jsx'
+
+/** A long topic, shortened for a one-line note. The full text stays in the
+ *  title attribute, and the trailing full stop is dropped so the sentence does
+ *  not end on a stop inside a quote followed by another. */
+function shorten(text, max = 90) {
+  const t = String(text).trim().replace(/[.\s]+$/, '')
+  return t.length <= max ? t : `${t.slice(0, max - 1)}…`
+}
 
 function LessonIcon({ status }) {
   if (status === 'passed') return <CheckCircle size={18} className="text-emerald-500 flex-shrink-0" />
@@ -8,6 +18,7 @@ function LessonIcon({ status }) {
 }
 
 export default function SyllabusView({ course, onOpenLesson }) {
+  const [editing, setEditing] = useState(false)
   const pct = computePercentComplete(course)
   // Every lesson is open, so "continue" means the first one not yet passed —
   // which is not always the next one in order, since lessons can be taken out
@@ -16,11 +27,45 @@ export default function SyllabusView({ course, onOpenLesson }) {
 
   return (
     <div className="max-w-2xl">
-      {/* Course header */}
+      {/* Course header. The title is the topic that was typed, so it is the
+          thing to click when that topic turns out to be wrong. */}
       <div className="mb-7">
-        <h2 className="text-2xl font-bold tracking-tight text-slate-900">{course.title}</h2>
+        <div className="group flex items-start gap-2">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">{course.title}</h2>
+          <button
+            onClick={() => setEditing(true)}
+            title="Change what this course is about"
+            aria-label="Change what this course is about"
+            className="mt-1.5 flex-shrink-0 rounded-lg p-1 text-slate-300 opacity-0
+              transition-opacity hover:bg-slate-100 hover:text-slate-600
+              focus-visible:opacity-100 group-hover:opacity-100"
+          >
+            <PenLine size={14} />
+          </button>
+        </div>
         <p className="text-base text-slate-600 mt-2 leading-relaxed">{course.summary}</p>
+
+        {/* A renamed course still teaches the topic its lessons were written
+            from. Saying so beats a course whose title and contents disagree
+            with nothing to explain it. */}
+        {course.renamedAt && course.generatedFromTopic && (
+          <p className="mt-2 text-[12px] leading-relaxed text-slate-400">
+            Renamed after the lessons were written. They were generated from{' '}
+            <span
+              className="italic"
+              title={course.generatedFromTopic}
+            >
+              “{shorten(course.generatedFromTopic)}”
+            </span>
+          </p>
+        )}
       </div>
+
+      <EditTopic
+        course={course}
+        open={editing}
+        onClose={() => setEditing(false)}
+      />
 
       {/* Meta row */}
       <div className="flex items-center gap-5 text-[13px] text-slate-500 mb-7 flex-wrap">
