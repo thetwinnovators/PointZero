@@ -532,6 +532,10 @@ const CATEGORY_FALLBACK: Record<ReportCategory, { area: string; stake: string }>
     area: 'whether each kind of user has a complete path through the product',
     stake: 'whether somebody gets stuck partway and leaves',
   },
+  accessibility: {
+    area: 'whether somebody using a keyboard or a screen reader can work the product',
+    stake: 'whether a person who cannot use a mouse, or cannot see the screen, is shut out',
+  },
   competitive_gaps: {
     area: 'capabilities that products of this kind commonly have',
     stake: 'where this product differs from what a customer will expect',

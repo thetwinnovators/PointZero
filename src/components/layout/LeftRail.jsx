@@ -293,7 +293,15 @@ export default function LeftRail() {
       <div className={`flex items-start pb-4 ${collapsed ? 'justify-center' : 'px-2 pt-1'}`}>
         {!collapsed && (
           <div className="flex-1 min-w-0 flex items-center gap-2.5">
-            <img src="/favicon.svg" alt="FlowAgent logo" className="w-7 h-7 flex-shrink-0" />
+            {/* Nudged up 16px. The mark reads as bottom-heavy beside the
+                wordmark at this size, and the flip is in the asset itself so
+                every other place it appears — the footer, the PDF — matches
+                without each one remembering to apply it. */}
+            <img
+              src="/favicon.svg"
+              alt="FlowAgent logo"
+              className="w-7 h-7 flex-shrink-0 relative -top-4"
+            />
             <div className="min-w-0">
               <div className="text-[15px] font-semibold tracking-tight text-[color:var(--color-text-primary)]">
                 FlowAgent

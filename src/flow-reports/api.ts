@@ -545,6 +545,7 @@ export const CATEGORY_LABEL: Record<string, string> = {
   seo: 'SEO & link previews',
   marketplace_health: 'Marketplace health',
   role_journeys: 'Role journeys',
+  accessibility: 'Accessibility',
   competitive_gaps: 'Competitive gaps',
   compliance: 'Compliance',
   security_qa: 'Security QA',

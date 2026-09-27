@@ -558,7 +558,7 @@ ${SEVERITY_ORDER.map((s) => `.sev-pill.sev-${s} { color: ${SEVERITY_COLOUR[s].li
   <h1 class="page-title">The picture at a glance</h1>
   <p class="page-lede">What this product is, how it works end to end, and how it scored. The
     description is read from the code; every figure repeats a number stated in words elsewhere in
-    the report, and is here because comparing fourteen sections is something a paragraph is bad at.</p>
+    the report, and is here because comparing fifteen sections is something a paragraph is bad at.</p>
 
   ${product ? `<div class="body">${markdownToHtml(product.body)}</div>
   <hr/>` : ''}

@@ -144,6 +144,7 @@ export const REPORT_CATEGORIES = [
   'seo',
   'marketplace_health',
   'role_journeys',
+  'accessibility',
   'competitive_gaps',
   'compliance',
   'security_qa',
@@ -167,6 +168,7 @@ export const CATEGORY_LABEL: Record<ReportCategory, string> = {
   seo: 'SEO & link previews',
   marketplace_health: 'Marketplace health',
   role_journeys: 'Role journeys',
+  accessibility: 'Accessibility',
   competitive_gaps: 'Competitive gaps',
   compliance: 'Compliance',
   security_qa: 'Security QA',
@@ -308,6 +310,17 @@ export const CATEGORY_SCOPE: Record<ReportCategory, CategoryScope> = {
       + 'of those roles at once rather than needing a second account.',
     excludes: 'Permissions checked inside a component rather than at the route, which this cannot '
       + 'see, and anything about how the journeys actually feel to walk.',
+  },
+  accessibility: {
+    covers: 'What the markup says about whether somebody using a keyboard or a screen reader can '
+      + 'work the product: elements that respond to a click without being reachable by keyboard, '
+      + 'controls with no name to announce, fields with no label, focus outlines that were '
+      + 'removed, dialogs that do not declare themselves, and status that changes with nothing to '
+      + 'announce it.',
+    excludes: 'Everything that needs the page drawn to decide. Contrast ratios, whether focus '
+      + 'actually moves into a dialog and is held there, whether it returns afterwards, reflow at '
+      + '400% zoom, and the real size of a tap target are all measurements of a rendered page, '
+      + 'and this reads files. They are listed as unverified rather than guessed at.',
   },
   competitive_gaps: {
     covers: 'Capabilities that products of this kind commonly have and this one does not — the '

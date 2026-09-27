@@ -242,10 +242,10 @@ export const FEATURES = [
     name: 'Flow Reports',
     category: 'intelligence',
     status: 'production',
-    purpose: 'Static analysis of a code repository on this machine. Point it at a folder and it reads the code and reports in fourteen sections, from error handling to security. It is about software quality — nothing to do with money, transactions or financial metrics.',
+    purpose: 'Static analysis of a code repository on this machine. Point it at a folder and it reads the code and reports in fifteen sections, from error handling to security and accessibility. It is about software quality — nothing to do with money, transactions or financial metrics.',
     location: { route: '/flow-reports', leftRailLabel: 'Flow Reports' },
     capabilities: [
-      'Reads a local folder and scores fourteen sections out of 100',
+      'Reads a local folder and scores fifteen sections out of 100',
       'Findings carry severity, confidence, evidence with file paths, and a recommendation',
       'Responses: write an account of what was done about a finding, edit it, delete it',
       'Import responses from a Markdown document that answers the report',

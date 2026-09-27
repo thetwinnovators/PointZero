@@ -652,6 +652,398 @@ export function seoChecks(files: SourceFile[]): PoschiCommonFinding[] {
 
 // ── 6. Journeys and first use ───────────────────────────────────────────────
 
+/**
+ * Accessibility, as far as a file can show it.
+ *
+ * ── The half that is here, and the half that is not ──────────────────────────
+ *
+ * A source file can show that a div responds to a click with no way to be
+ * reached by keyboard, that a button carries an icon and no name, that an input
+ * has no label. Those are structural and they are here.
+ *
+ * It cannot show a contrast ratio, whether focus actually moves into a dialog
+ * and stays there, whether it returns to the trigger afterwards, or what a tap
+ * target measures in CSS pixels. Those are properties of a drawn page. They are
+ * in NOT_STATICALLY_CHECKABLE with their reasons, so the report says what it
+ * did not look at rather than leaving a reader to assume it did.
+ *
+ * ── Why most of these fire on presence ───────────────────────────────────────
+ *
+ * Most checks in this file are absences: something expected was not found. Most
+ * of these are the opposite — a line that is there and can be quoted. A div
+ * with an onClick is a fact about the file. What it is FOR is still an
+ * inference, which is why `toFinding` calls neither kind verified.
+ */
+export function accessibilityChecks(files: SourceFile[]): PoschiCommonFinding[] {
+  const ui = markupOf(files)
+
+  // A div that handles a click and carries neither a role nor a tabIndex near
+  // it. Either one present is enough to stay quiet: somebody has thought about
+  // it, and this check is for the ones nobody has.
+  //
+  // A handler whose whole body stops the event is excluded. Measured against
+  // this repository: `<div onClick={(e) => e.stopPropagation()}>` wrapping a
+  // chip was reported as unreachable by keyboard. It is not a control — it
+  // exists to keep a click from bubbling to the thing behind it — so there is
+  // nothing for a keyboard to reach and nothing to fix.
+  const CLICKABLE = /<(?:div|span|li|td)\b[^>]{0,400}?\bonClick\s*=/i
+  const GUARD_ONLY = /onClick\s*=\s*\{\s*\(?\s*e\s*\)?\s*=>\s*e\.(?:stopPropagation|preventDefault)\(\)\s*\}/
+  const clickableDiv = ui
+    .filter((f) => {
+      const scan = new RegExp(CLICKABLE.source, 'gi')
+      for (let m = scan.exec(f.text); m !== null; m = scan.exec(f.text)) {
+        const tail = f.text.slice(m.index, m.index + 160)
+        if (GUARD_ONLY.test(tail)) continue
+        const from = Math.max(0, m.index - 200)
+        if (!/role\s*=|tabIndex\s*=/i.test(f.text.slice(from, m.index + m[0].length + 200))) return true
+      }
+      return false
+    })
+    .map((f) => f.path).slice(0, 3)
+
+  // A button whose first child is an icon component or an svg, with no name on
+  // the tag itself.
+  const namelessButton = ui
+    // `[A-Za-z0-9]` rather than `[A-Za-z]`: icon components are routinely named
+    // with a digit — Trash2, Settings2, Code2 — and a word boundary after the
+    // letters fails against the digit that follows, so the check silently never
+    // fired on exactly the components it exists to catch.
+    .filter((f) => /<button\b(?:(?!aria-label|aria-labelledby|title=)[^>])*>\s*\{?\s*(?:<[A-Z][A-Za-z0-9]*\b|<svg\b)/.test(f.text))
+    .map((f) => f.path).slice(0, 3)
+
+  const FIELD = /<input\b|<textarea\b|<select\b/i
+  const hasFields = someFile(ui, FIELD)
+  const labelsFields = someFile(ui, /<label\b|aria-label(?:ledby)?\s*=|htmlFor\s*=/i)
+
+  const readonlyFields = filesWith(ui, /\breadOnly\b|\breadonly\b/)
+  const declaresReadonly = someFile(ui, /aria-readonly/i)
+
+  const DIALOGISH = /\b(?:Dialog|Modal|Drawer|Sheet)\b|role\s*=\s*['"]dialog['"]/
+  const dialogish = filesWith(ui, DIALOGISH)
+  const declaresDialog = someFile(ui, /role\s*=\s*['"]dialog['"]|aria-modal/i)
+  const declaresTrigger = someFile(ui, /aria-haspopup|aria-expanded/i)
+
+  // Focus removed with nothing put back.
+  //
+  // "Something put back" is wider than a ring. Measured against this
+  // repository: a field styled `focus:outline-none focus:border-violet-500/50`
+  // was reported as having no focus indicator. The border change IS the
+  // indicator — it is visible, it is only on focus, and it is what the designer
+  // chose instead of the default outline. A check that only recognises rings
+  // reports working code as broken, which is the fastest way to get a whole
+  // section ignored.
+  const REPLACED = /focus-visible|focus:ring|focus:border|focus:shadow|focus:bg|focus:outline-(?!none)|:focus\s*\{[^}]*(?:outline|border|box-shadow|background)/i
+  // Both spellings of the removal: the CSS property, and the utility class with
+  // or without a `focus:` prefix. The unprefixed one removes the outline in
+  // every state, which is the worse of the two and was the one being missed.
+  const REMOVED = /outline\s*:\s*(?:none|0)|(?:^|[\s"'`:{])outline-none\b/i
+  const killsOutline = files
+    .filter((f) => REMOVED.test(f.text) && !REPLACED.test(f.text))
+    .map((f) => f.path).slice(0, 3)
+
+  const positiveTabIndex = filesWith(ui, /tab[Ii]ndex\s*=\s*\{?\s*["']?[1-9]/)
+
+  const STATUS = /\b(?:setError|setStatus|setMessage|toast|notify|Snackbar)\b/
+  const showsStatus = someFile(ui, STATUS)
+  const announces = someFile(ui, /aria-live|role\s*=\s*['"](?:status|alert)['"]/i)
+
+  const showsFieldError = hasFields && someFile(ui, /\b(?:errorMessage|fieldError|isInvalid)\b/i)
+  const linksErrors = someFile(ui, /aria-describedby|aria-errormessage|aria-invalid/i)
+
+  const IMAGE = /<img\b|<Image\b/
+  const hasImages = someFile(ui, IMAGE)
+  const altOnImages = someFile(ui, /<(?:img|Image)\b[^>]*\balt\s*=/i)
+
+  return collect([
+    {
+      id: 'LX-A11Y-001',
+      area: 'Reaching a control with a keyboard',
+      title: 'Elements respond to a click without being reachable by keyboard',
+      severity: 'high',
+      kind: 'presence',
+      absent: clickableDiv.length > 0,
+      lookedFor: 'a div, span, li or td with an onClick and no role or tabIndex beside it',
+      files: clickableDiv,
+      detail: 'A div that handles a click is invisible to the keyboard: it is not in the tab '
+        + 'order, Enter and Space do nothing on it, and a screen reader announces nothing when it '
+        + 'is reached. Anybody not using a mouse cannot operate it at all.',
+      next: 'Change these to <button> where the thing is an action, or <a href> where it goes '
+        + 'somewhere — that brings the tab stop, the key handling and the role with it. Where '
+        + 'neither is possible, add role, tabIndex={0} and a handler for Enter and Space: all '
+        + 'three, because any one alone leaves it unusable.',
+      prompt: [
+        'Make the clickable elements in this application reachable by keyboard.',
+        '',
+        'Elements such as div and span carry onClick handlers with no role and no tabIndex, so',
+        'they cannot be focused or activated without a mouse.',
+        '',
+        '1. Find every non-interactive element with a click handler.',
+        '2. Where it performs an action make it a <button type="button">; where it navigates make',
+        '   it an <a href>. Prefer changing the tag to adding ARIA.',
+        '3. Where the tag genuinely cannot change, add all three of: an appropriate role,',
+        '   tabIndex={0}, and an onKeyDown activating on Enter and Space.',
+        '',
+        'Do not add role="button" alone. Without a tab stop and key handling it announces a',
+        'button that cannot be used, which is worse than an unlabelled div.',
+        '',
+        'Acceptance: every clickable element can be focused and activated from the keyboard.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-002',
+      area: 'What a control is called',
+      title: 'Buttons carry an icon and no name to announce',
+      severity: 'high',
+      kind: 'presence',
+      absent: namelessButton.length > 0,
+      lookedFor: 'a <button> whose first child is an icon component or an <svg>, with no '
+        + 'aria-label, aria-labelledby or title on the tag',
+      files: namelessButton,
+      detail: 'An icon-only button is announced as "button" and nothing else. Somebody is told a '
+        + 'control exists and not what it does, which makes a row of them indistinguishable — and '
+        + 'a row of icons is exactly where close, delete and save sit beside each other.',
+      next: 'Give each an aria-label saying what it does rather than what it looks like: "Remove '
+        + 'this response", not "trash icon".',
+      prompt: [
+        'Give every icon-only button in this application an accessible name.',
+        '',
+        '1. Find every <button> whose visible content is only an icon or an svg.',
+        '2. Add aria-label describing the action in the words a person would use — "Remove this',
+        '   response", "Close the importer" — not the name of the icon.',
+        '3. Where an icon sits inside a button that already has visible text, mark the icon',
+        '   aria-hidden="true" so it is not announced twice.',
+        '',
+        'Acceptance: no button is announced without a name.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-003',
+      area: 'Naming a field',
+      title: 'Form fields are rendered and nothing was found that labels them',
+      severity: hasFields ? 'high' : 'info',
+      absent: hasFields && !labelsFields,
+      lookedFor: 'a <label>, an aria-label, or an htmlFor binding one to a field',
+      files: filesWith(ui, FIELD),
+      detail: 'A field with no label is announced as its type and nothing more — "edit text". '
+        + 'Placeholder text does not stand in for it: it is not announced by every screen reader, '
+        + 'and it disappears the moment somebody types, taking the only clue with it.',
+      next: 'Bind a <label for> to every field. Where the design has no room for visible text, '
+        + 'aria-label carries the same information without showing it.',
+      prompt: [
+        'Label every form field in this application.',
+        '',
+        '1. Find every input, textarea and select.',
+        '2. Give each a <label> bound by for/htmlFor, or an aria-label where no visible label',
+        '   fits the design.',
+        '3. Do not use placeholder text as the label. Keep it as an example of the expected',
+        '   value, not as the name of the field.',
+        '',
+        'Acceptance: every field has a programmatic name.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-004',
+      area: 'Seeing where you are',
+      title: 'Focus outlines are removed and nothing was found that replaces them',
+      severity: 'high',
+      kind: 'presence',
+      absent: killsOutline.length > 0,
+      lookedFor: 'outline:none or focus:outline-none in a file with no focus-visible rule and no '
+        + 'focus ring utility',
+      files: killsOutline,
+      detail: 'Removing the outline without putting something back leaves a keyboard user unable '
+        + 'to tell which control they are on. Tabbing becomes guesswork: nothing on the page '
+        + 'changes as focus moves, so the only way to find out where you are is to press Enter '
+        + 'and see what happens.',
+      next: 'Keep the removal if the default outline clashes, and add a :focus-visible style in '
+        + 'its place — which shows for the keyboard and not the mouse, usually the reason the '
+        + 'outline was removed to begin with.',
+      prompt: [
+        'Restore a visible focus indicator everywhere one was removed in this application.',
+        '',
+        '1. Find every rule that removes the outline.',
+        '2. Add a :focus-visible style beside it — a ring or outline clearly visible against the',
+        '   background it sits on.',
+        '3. Use :focus-visible rather than :focus, so the indicator appears for keyboard users',
+        '   without appearing on every mouse click.',
+        '',
+        'Acceptance: tabbing through the application always shows which control has focus.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-005',
+      area: 'Tab order',
+      title: 'A positive tabindex is set, which reorders the whole page',
+      severity: 'medium',
+      kind: 'presence',
+      absent: positiveTabIndex.length > 0,
+      lookedFor: 'tabIndex set to 1 or higher',
+      files: positiveTabIndex,
+      detail: 'Any tabindex above zero pulls that element to the front of the tab order for the '
+        + 'entire page, ahead of everything in document order. One of them rearranges the whole '
+        + 'sequence, and the result rarely matches what the page looks like.',
+      next: 'Use tabIndex={0} to make something focusable in its natural place and -1 to take it '
+        + 'out of the order. Where the sequence is wrong, move the element in the DOM rather than '
+        + 'renumbering around it.',
+      prompt: [
+        'Remove the positive tabindex values from this application.',
+        '',
+        '1. Find every tabIndex greater than zero.',
+        '2. Replace it with 0 where the element should be focusable in its natural position, or',
+        '   -1 where it should be focusable only programmatically.',
+        '3. Where the tab order was genuinely wrong, fix it by moving the element in the DOM.',
+        '',
+        'Acceptance: no element carries a tabindex above zero.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-006',
+      area: 'Dialogs',
+      title: 'Dialogs are rendered and none declares itself as one',
+      severity: 'medium',
+      absent: dialogish.length > 0 && !declaresDialog,
+      lookedFor: 'role="dialog" or aria-modal beside the dialog, modal or drawer components',
+      files: dialogish,
+      detail: 'Something that behaves as a dialog without saying so is announced as ordinary page '
+        + 'content. Somebody is not told a dialog opened, is not placed inside it, and can tab '
+        + 'straight out into the page behind while it is still covering it.',
+      next: 'Add role="dialog" and aria-modal="true" to the container, and aria-labelledby '
+        + 'pointing at its title so it is announced by name.',
+      prompt: [
+        'Declare the dialogs in this application as dialogs.',
+        '',
+        '1. Find every modal, drawer, sheet or dialog component.',
+        '2. Give the container role="dialog" and aria-modal="true".',
+        '3. Point aria-labelledby at the element holding its title, so it is announced by name',
+        '   rather than as an unnamed dialog.',
+        '',
+        'Acceptance: every dialog declares its role and has a name.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-007',
+      area: 'Dialogs',
+      title: 'Dialogs are opened by controls that do not say they open one',
+      severity: 'low',
+      absent: dialogish.length > 0 && !declaresTrigger,
+      lookedFor: 'aria-haspopup or aria-expanded anywhere in the interface files',
+      files: dialogish,
+      detail: 'A control that opens a dialog is announced as a plain button, so there is no '
+        + 'warning that activating it moves the context. aria-expanded also says whether the '
+        + 'thing is currently open, which is otherwise invisible.',
+      next: 'Put aria-haspopup="dialog" on the trigger, and aria-expanded bound to the same state '
+        + 'that renders the dialog, so the two cannot disagree.',
+      prompt: [
+        'Mark the controls that open dialogs in this application.',
+        '',
+        '1. Find every control that opens a modal, drawer or dialog.',
+        '2. Add aria-haspopup="dialog".',
+        '3. Add aria-expanded bound to the same state that decides whether the dialog renders, so',
+        '   the attribute cannot drift from what is on screen.',
+        '',
+        'Acceptance: every dialog trigger announces that it opens a dialog, and whether it is open.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-008',
+      area: 'Telling somebody what happened',
+      title: 'Status messages are rendered with nothing that announces them',
+      severity: 'medium',
+      absent: showsStatus && !announces,
+      lookedFor: 'aria-live, role="status" or role="alert" in the files that set messages',
+      files: filesWith(ui, STATUS),
+      detail: 'A message that appears without a live region is seen and not heard. Somebody using '
+        + 'a screen reader gets no indication that the save succeeded or the form failed, and is '
+        + 'left hunting the page for a change nobody told them about.',
+      next: 'Put role="status" on the container holding these messages — polite, so it waits for '
+        + 'a pause — and role="alert" only where the message must interrupt.',
+      prompt: [
+        'Announce status messages in this application to screen readers.',
+        '',
+        '1. Find the containers that render success, error and progress messages.',
+        '2. Give each role="status" (equivalently aria-live="polite").',
+        '3. Use role="alert" only for messages that must interrupt, such as a failure that loses',
+        '   work. Overusing it makes every message an interruption.',
+        '4. Make sure the container is in the DOM before the message arrives — a live region',
+        '   added at the same moment as its content is often not announced at all.',
+        '',
+        'Acceptance: every status message is announced without the person having to find it.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-009',
+      area: 'Form errors',
+      title: 'Field errors are rendered with nothing tying them to the field',
+      severity: 'medium',
+      absent: showsFieldError && !linksErrors,
+      lookedFor: 'aria-describedby, aria-errormessage or aria-invalid on the fields',
+      files: filesWith(ui, FIELD),
+      detail: 'An error rendered beside a field is connected to it visually and not '
+        + 'programmatically. Somebody moving through the form field by field hears the label and '
+        + 'the value, and never the reason the form will not submit.',
+      next: 'Point aria-describedby at the element holding the message, and set aria-invalid on '
+        + 'the field while it is in error, so the state and the reason both travel with it.',
+      prompt: [
+        'Connect validation errors to their fields in this application.',
+        '',
+        '1. Give each error message element a stable id.',
+        '2. Point the field aria-describedby at that id.',
+        '3. Set aria-invalid="true" on the field while it is in error, and remove it when fixed.',
+        '',
+        'Acceptance: moving to a field in error announces both that it is invalid and why.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-010',
+      area: 'Read-only fields',
+      title: 'Read-only fields do not announce that they cannot be edited',
+      severity: 'low',
+      absent: readonlyFields.length > 0 && !declaresReadonly,
+      lookedFor: 'aria-readonly beside the fields marked readonly',
+      files: readonlyFields,
+      detail: 'A field marked readOnly looks uneditable and is not reliably announced as such. '
+        + 'Somebody reaches it, is told it is a text field, and finds typing does nothing, with '
+        + 'no explanation of why.',
+      next: 'Add aria-readonly="true" alongside the readOnly attribute. Where the value is only '
+        + 'being shown rather than submitted, plain text with a label is clearer than a field.',
+      prompt: [
+        'Announce the read-only fields in this application.',
+        '',
+        '1. Find every input marked readOnly.',
+        '2. Add aria-readonly="true" beside it.',
+        '3. Where the value is displayed rather than submitted, consider rendering it as text',
+        '   with a label instead of a field nobody can type in.',
+        '',
+        'Acceptance: a read-only field is announced as read-only.',
+      ].join('\n'),
+    },
+    {
+      id: 'LX-A11Y-011',
+      area: 'Images',
+      title: 'Images are rendered and none carries alt text',
+      severity: hasImages ? 'medium' : 'info',
+      absent: hasImages && !altOnImages,
+      lookedFor: 'an alt attribute on an <img> or <Image>',
+      files: filesWith(ui, IMAGE),
+      detail: 'An image with no alt attribute is announced by its file name, which is usually a '
+        + 'hash. Decoration needs alt="" so it is skipped entirely; an image carrying meaning '
+        + 'needs a description of the meaning, not of the picture.',
+      next: 'Give every image an alt — empty for decoration, and for the rest what the image '
+        + 'tells somebody who cannot see it.',
+      prompt: [
+        'Give the images in this application alt text.',
+        '',
+        '1. Find every img and Image without an alt attribute.',
+        '2. Where the image is decorative, set alt="" so it is skipped rather than announced.',
+        '3. Where it carries meaning, describe the meaning rather than the picture — what a',
+        '   person would lose by not seeing it.',
+        '',
+        'Acceptance: every image either has a description or is explicitly marked decorative.',
+      ].join('\n'),
+    },
+  ])
+}
+
 export function journeyChecks(files: SourceFile[]): PoschiCommonFinding[] {
   const code = codeOf(files)
 
@@ -1249,6 +1641,24 @@ export function securityChecks(files: SourceFile[]): PoschiCommonFinding[] {
 // found all of them is worse than none. Not attempted.
 export const NOT_STATICALLY_CHECKABLE: string[] = [
   'Colour contrast against WCAG AA, which needs computed styles rather than source.',
+  'Whether a focus indicator clears 3:1 against the colours next to it. The indicator can be '
+  + 'found in the stylesheet; what it lands on cannot, because the colour behind it depends on '
+  + 'the theme, the state and what is underneath at the time.',
+  'Whether focus actually moves into a dialog when it opens, stays inside it, and returns to the '
+  + 'control that opened it. All three are things that happen when the page runs. A file can show '
+  + 'that focus handling was written; it cannot show that it works.',
+  'Whether a live region is announced. The attribute is visible in the markup, but whether a '
+  + 'screen reader speaks it depends on when the region entered the DOM relative to its content, '
+  + 'which is a question about the running page.',
+  'The real size of a tap target in CSS pixels, against the 24×24 minimum. Size comes from '
+  + 'layout — padding, line height, inherited font size, the box it sits in — and is not '
+  + 'decidable from the classes on an element.',
+  'Whether the layout reflows at 400% zoom without clipping or sideways scrolling. That is a '
+  + 'measurement of a rendered viewport.',
+  'Whether a reading order matches the visual order. The DOM order is readable; the visual order '
+  + 'depends on CSS that has been applied and laid out.',
+  'Whether alt text is any good. Its presence is checkable and its accuracy is not — "image" and '
+  + '"chart showing revenue falling in Q3" are indistinguishable to a pattern.',
   'Whether the build passes type checking and linting, and whether the tests pass: this '
   + 'analysis executes nothing in the repository, so it can report that tests exist but never '
   + 'that they succeed.',

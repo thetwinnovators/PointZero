@@ -25,6 +25,7 @@ const GLYPHS: Record<string, string> = {
   seo: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 5 5',
   marketplace_health: 'M3 9h18l-2 11H5L3 9Zm4 0V6a5 5 0 0 1 10 0v3',
   role_journeys: 'M4 20a5 5 0 0 1 10 0M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm8 16a5 5 0 0 0-3-4.6',
+  accessibility: 'M12 2.5a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2ZM4.5 8.2h15M12 7.5v6m0 0-3.2 8m3.2-8 3.2 8',
   competitive_gaps: 'M4 12h6m4 0h6M9 7l-5 5 5 5m6-10 5 5-5 5',
   compliance: 'M12 2 4 6v6c0 5 3.4 8.9 8 10 4.6-1.1 8-5 8-10V6l-8-4Zm-3 9 2.5 2.5L16 9',
   security_qa: 'M5 11V8a7 7 0 0 1 14 0v3M4 11h16v10H4V11Zm8 4v3',

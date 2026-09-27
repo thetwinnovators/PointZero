@@ -22,7 +22,7 @@
 // ── A chart repeats; it never introduces ─────────────────────────────────────
 //
 // Every value drawn here is one the prose also states. The point of a bar is
-// that comparing fourteen sections by eye is something prose is bad at, not that
+// that comparing fifteen sections by eye is something prose is bad at, not that
 // carries information the sentences lack.
 
 import * as echarts from 'echarts'

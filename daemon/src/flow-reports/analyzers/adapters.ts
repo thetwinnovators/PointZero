@@ -44,6 +44,7 @@ import { readRevenuePicture, revenueOpportunities } from './revenue.js'
 import {
   errorStabilityChecks, telemetryChecks, qualityChecks, monetizationChecks,
   seoChecks, journeyChecks, competitiveChecks, complianceChecks, securityChecks,
+  accessibilityChecks,
   NOT_STATICALLY_CHECKABLE,
 } from './launchChecks.js'
 import type { AnalysisContext, SectionAnalyzer } from '../jobManager.js'
@@ -160,6 +161,53 @@ export const engineeringQualityAnalyzer = (): SectionAnalyzer => {
 export const seoAnalyzer = (): SectionAnalyzer =>
   commonAdapter('seo', (ctx) => analyseSeo(ctx.files) as unknown as { findings: PoschiCommonFinding[] },
     (ctx) => seoChecks(ctx.files))
+
+/**
+ * Accessibility: whether somebody using a keyboard or a screen reader can work
+ * the product.
+ *
+ * ── Why it is scored, and what the score is not ──────────────────────────────
+ *
+ * The score counts the structural failures a file can show — a control the
+ * keyboard cannot reach, a button with no name, a field with no label. It is
+ * not a WCAG conformance figure and must not be read as one: half of any
+ * accessibility audit is contrast, focus behaviour and layout at zoom, and all
+ * of that needs a drawn page. Those are listed on the section as limitations,
+ * every time, so the number is never mistaken for the whole answer.
+ *
+ * ── Why it scores null when there is no interface ────────────────────────────
+ *
+ * A repository with no markup — a library, a CLI, a set of functions — has no
+ * accessibility to assess. Scoring it 100 would say it passed something it was
+ * never given, so it scores nothing and says why.
+ */
+export const accessibilityAnalyzer = (): SectionAnalyzer => ({
+  category: 'accessibility',
+  async run(ctx): Promise<ReportSectionResult> {
+    const ui = ctx.files.filter((f) =>
+      /\.(html?|ejs|hbs|liquid|astro|vue|svelte|tsx|jsx)$/i.test(f.path))
+    const findings = collate(
+      accessibilityChecks(ctx.files).map((f) => normalizeCommonFinding(f, 'accessibility')),
+    )
+
+    return {
+      category: 'accessibility',
+      status: 'completed',
+      score: scoreFrom(findings, ui.length > 0),
+      summary: ui.length === 0
+        ? 'No interface files were found, so there was no interface to assess.'
+        : `${ui.length} interface file${ui.length === 1 ? ' was' : 's were'} read. `
+          + summarise('accessibility', findings),
+      findings,
+      limitations: [
+        'Structural only. What is reported is what a file can show — a control the keyboard '
+        + 'cannot reach, a button with no name, a field with no label. This is not a WCAG '
+        + 'conformance result and a clean section here does not mean the product is accessible.',
+        ...NOT_STATICALLY_CHECKABLE,
+      ],
+    }
+  },
+})
 
 /**
  * Monetization: where revenue could come from, and whether what exists works.
@@ -754,9 +802,9 @@ export const productIntelAnalyzer = (): SectionAnalyzer => ({
 })
 
 /**
- * The twelve analysed sections, in report order.
+ * The thirteen analysed sections, in report order.
  *
- * Twelve, not the fourteen in REPORT_CATEGORIES: cross_domain and action_plan
+ * Thirteen, not the fifteen in REPORT_CATEGORIES: cross_domain and action_plan
  * are derived from what these produce rather than read from the repository, so
  * they have no analyser to register.
  *
@@ -772,6 +820,7 @@ export function allAnalyzers(): SectionAnalyzer[] {
     seoAnalyzer(),
     marketplaceHealthAnalyzer(),
     roleJourneysAnalyzer(),
+    accessibilityAnalyzer(),
     competitiveGapsAnalyzer(),
     complianceAnalyzer(),
     securityQaAnalyzer(),
