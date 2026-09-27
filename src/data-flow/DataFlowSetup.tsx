@@ -25,6 +25,7 @@ import {
   ACCEPT_ATTRIBUTE, MAX_BYTES, describeRead, ingestFile, ingestText,
   type IngestResult,
 } from './data/ingest.js'
+import BoardGallery from './BoardGallery.js'
 import type { DatasetWarning, DataField } from './types/dataset.js'
 
 const TYPE_LABEL: Record<DataField['type'], string> = {
@@ -41,9 +42,17 @@ const SEVERITY_STYLE: Record<DatasetWarning['severity'], { color: string; label:
 export interface DataFlowSetupProps {
   /** Handed the dataset once it is read and the reader has chosen to go on. */
   onReady: (result: IngestResult) => void
+  /** Reopen a saved board by id. */
+  onOpenBoard: (id: string) => void
+  /** Bumped after a save so the gallery refetches. */
+  boardsRefreshKey?: number
+  /** Why the last attempt to open a board failed, if it did. */
+  openFailure?: string | null
 }
 
-export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
+export default function DataFlowSetup({
+  onReady, onOpenBoard, boardsRefreshKey = 0, openFailure = null,
+}: DataFlowSetupProps) {
   const [mode, setMode] = useState<'upload' | 'paste'>('upload')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -122,6 +131,31 @@ export default function DataFlowSetup({ onReady }: DataFlowSetupProps) {
       </div>
 
       <div className="flex-1 px-6 py-6">
+      {/* What you made before, above the place you make something new. */}
+      <BoardGallery onOpen={onOpenBoard} refreshKey={boardsRefreshKey} />
+
+      {openFailure && (
+        <div
+          className="mb-5 flex items-start gap-2 rounded-lg bg-[color:var(--color-bg-glass)]
+            px-3 py-2.5"
+          style={{ borderLeft: '2px solid var(--color-danger)' }}
+          role="alert"
+        >
+          <AlertTriangle
+            size={13}
+            className="mt-0.5 shrink-0"
+            style={{ color: 'var(--color-danger)' }}
+          />
+          <div>
+            <p className="text-[12.5px] text-[color:var(--color-text-primary)]">
+              That board could not be opened.
+            </p>
+            <p className="mt-0.5 text-[12px] leading-relaxed
+              text-[color:var(--color-text-secondary)]">{openFailure}</p>
+          </div>
+        </div>
+      )}
+
       {/* Said plainly and up front, because somebody about to paste a revenue
           table is entitled to know before they paste it. */}
       <p className="mb-5 flex items-start gap-2 rounded-lg border

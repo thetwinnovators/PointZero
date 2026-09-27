@@ -38,6 +38,15 @@ export interface DataFlowState {
   /** Set when an edit was refused, so the interface can say what was wrong
    *  rather than appearing to do nothing. */
   lastRefusal: { chartId: string; problems: Array<{ path: string; message: string }> } | null
+  /** The saved board this workspace came from, or null when it has never been
+   *  saved. Saving an unsaved workspace creates a board; saving a saved one
+   *  updates it, rather than quietly making a second copy. */
+  boardId: string | null
+  boardName: string | null
+  /** True when something has changed since the last save. Drives the "unsaved"
+   *  mark — a save button that looks the same whether or not there is anything
+   *  to save tells nobody anything. */
+  dirty: boolean
 }
 
 export const initialState: DataFlowState = {
@@ -48,10 +57,16 @@ export const initialState: DataFlowState = {
   past: [],
   future: [],
   lastRefusal: null,
+  boardId: null,
+  boardName: null,
+  dirty: false,
 }
 
 export type DataFlowAction =
   | { type: 'loadDataset'; dataset: Dataset; warnings: DatasetWarning[] }
+  | { type: 'openBoard'; dataset: Dataset; warnings: DatasetWarning[]; charts: ChartSpec[];
+      boardId: string; boardName: string }
+  | { type: 'boardSaved'; boardId: string; boardName: string }
   | { type: 'clearDataset' }
   | { type: 'addChart'; spec: ChartSpec; select?: boolean }
   | { type: 'replaceChart'; spec: ChartSpec }
@@ -74,11 +89,32 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
     case 'loadDataset':
       // A new dataset means the existing charts describe fields that may not
       // exist. Starting clean is the honest outcome; silently keeping them
-      // would leave charts of nothing.
+      // would leave charts of nothing. It also detaches from any saved board:
+      // different data is a different board, not an edit to this one.
       return {
         ...initialState,
         dataset: action.dataset,
         warnings: action.warnings,
+      }
+
+    case 'openBoard':
+      // Opened, not edited — so nothing is dirty until something changes.
+      return {
+        ...initialState,
+        dataset: action.dataset,
+        warnings: action.warnings,
+        charts: action.charts,
+        selectedChartId: action.charts[0]?.id ?? null,
+        boardId: action.boardId,
+        boardName: action.boardName,
+      }
+
+    case 'boardSaved':
+      return {
+        ...state,
+        boardId: action.boardId,
+        boardName: action.boardName,
+        dirty: false,
       }
 
     case 'clearDataset':
@@ -91,6 +127,7 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
         charts: [...state.charts, action.spec],
         selectedChartId: action.select === false ? state.selectedChartId : action.spec.id,
         lastRefusal: null,
+        dirty: true,
       }
 
     case 'replaceChart': {
@@ -111,6 +148,7 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
         ...remember(state),
         charts: state.charts.map((c) => (c.id === action.spec.id ? check.spec : c)),
         lastRefusal: null,
+        dirty: true,
       }
     }
 
@@ -125,6 +163,7 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
           ? charts[0]?.id ?? null
           : state.selectedChartId,
         lastRefusal: null,
+        dirty: true,
       }
     }
 
@@ -137,7 +176,7 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
       // Anything the caller left out keeps its place at the end rather than
       // disappearing because a list was built wrong.
       for (const c of state.charts) if (!action.ids.includes(c.id)) next.push(c)
-      return { ...state, ...remember(state), charts: next }
+      return { ...state, ...remember(state), charts: next, dirty: true }
     }
 
     case 'undo': {
@@ -152,6 +191,7 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
           ? state.selectedChartId
           : previous[0]?.id ?? null,
         lastRefusal: null,
+        dirty: true,
       }
     }
 
@@ -167,6 +207,7 @@ export function reducer(state: DataFlowState, action: DataFlowAction): DataFlowS
           ? state.selectedChartId
           : next[0]?.id ?? null,
         lastRefusal: null,
+        dirty: true,
       }
     }
 
@@ -233,6 +274,12 @@ export function useDataFlowActions() {
   return useMemo(() => ({
     loadDataset: (dataset: Dataset, warnings: DatasetWarning[]) =>
       dispatch({ type: 'loadDataset', dataset, warnings }),
+    openBoard: (
+      dataset: Dataset, warnings: DatasetWarning[], charts: ChartSpec[],
+      boardId: string, boardName: string,
+    ) => dispatch({ type: 'openBoard', dataset, warnings, charts, boardId, boardName }),
+    boardSaved: (boardId: string, boardName: string) =>
+      dispatch({ type: 'boardSaved', boardId, boardName }),
     clearDataset: () => dispatch({ type: 'clearDataset' }),
     addChart: (spec: ChartSpec, select = true) => dispatch({ type: 'addChart', spec, select }),
     replaceChart: (spec: ChartSpec) => dispatch({ type: 'replaceChart', spec }),

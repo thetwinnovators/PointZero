@@ -24,7 +24,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle, ArrowLeft, BarChart3, Check, Code2, Copy, Download, FileText,
-  Plus, Redo2, Search, Share2, Trash2, Undo2, X,
+  Loader2, Plus, Redo2, Save, Search, Share2, Trash2, Undo2, X,
 } from 'lucide-react'
 import { ChartRenderer } from './charts/ChartRenderer.js'
 import { ChartGlyph } from './charts/ChartGlyph.js'
@@ -37,6 +37,8 @@ import { prepareData } from './charts/prepareData.js'
 import { useDataFlow, useDataFlowActions } from './state/dataFlowStore.js'
 import { exportChartSvg, downloadText, exportDatasetCsv } from './export/exportChart.js'
 import { chartAsHtml, chartAsHtmlDocument, chartAsText, copyText } from './export/shareChart.js'
+import { createBoard, updateBoard, DaemonError } from './api.js'
+import type { ReadDescription } from './data/ingest.js'
 import type { ChartSpec, ChartType } from './schemas/chartSpec.js'
 import type { Dataset } from './types/dataset.js'
 import type { ECharts } from 'echarts'
@@ -83,12 +85,22 @@ const matches = (type: ChartType, query: string, extra = ''): boolean => {
 export interface DataFlowWorkspaceProps {
   /** Back to the setup screen, to read something else. */
   onChangeData: () => void
+  /** How this data was read, stored with the board so it can say so later. */
+  read?: ReadDescription | null
+  /** Called after a successful save, so the gallery refetches. */
+  onSaved?: () => void
 }
 
-export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspaceProps) {
+export default function DataFlowWorkspace({
+  onChangeData, read = null, onSaved,
+}: DataFlowWorkspaceProps) {
   const { state, canUndo, canRedo, orphanedCharts } = useDataFlow()
   const actions = useDataFlowActions()
   const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveFailure, setSaveFailure] = useState<string | null>(null)
+  const [naming, setNaming] = useState(false)
+  const [draftName, setDraftName] = useState('')
 
   const dataset = state.dataset
   const recommendations = useMemo(
@@ -109,6 +121,27 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
     }
   }, [dataset, actions])
 
+  const save = useCallback(async (name: string) => {
+    if (!dataset) return
+    setSaving(true)
+    setSaveFailure(null)
+    try {
+      const input = { name, dataset, charts: state.charts, read }
+      // An existing board is updated rather than copied — saving twice must not
+      // leave two boards with the same name and different contents.
+      const board = state.boardId
+        ? await updateBoard(state.boardId, input)
+        : await createBoard(input)
+      actions.boardSaved(board.id, board.name)
+      setNaming(false)
+      onSaved?.()
+    } catch (e) {
+      setSaveFailure(e instanceof DaemonError ? e.message : (e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }, [dataset, state.charts, state.boardId, read, actions, onSaved])
+
   if (!dataset) return null
 
   return (
@@ -127,9 +160,43 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
           <p className="mt-1 text-sm text-[color:var(--color-text-secondary)]">
             {dataset.rowCount.toLocaleString()} rows · {dataset.fields.length} columns ·{' '}
             {state.charts.length} chart{state.charts.length === 1 ? '' : 's'}
+            {/* A save button that looks the same whether or not there is
+                anything to save tells nobody anything. */}
+            {state.boardId && !state.dirty && (
+              <span className="ml-2 inline-flex items-center gap-1 text-[11.5px]"
+                style={{ color: 'var(--color-success)' }}>
+                <Check size={10} aria-hidden="true" /> Saved
+              </span>
+            )}
+            {state.charts.length > 0 && state.dirty && (
+              <span className="ml-2 text-[11.5px] text-[color:var(--color-text-tertiary)]">
+                {state.boardId ? 'Unsaved changes' : 'Not saved yet'}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-1">
+          <button
+            type="button"
+            disabled={saving || state.charts.length === 0}
+            onClick={() => {
+              if (state.boardId && state.boardName) void save(state.boardName)
+              else { setDraftName(dataset.name); setNaming(true) }
+            }}
+            className="mr-1 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px]
+              font-semibold transition-transform hover:-translate-y-[1px] disabled:opacity-40
+              disabled:hover:translate-y-0"
+            style={{
+              background: 'rgba(99,102,241,0.14)',
+              border: '1px solid rgba(99,102,241,0.35)',
+              color: 'rgba(165,180,252,0.95)',
+            }}
+          >
+            {saving
+              ? <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+              : <Save size={12} aria-hidden="true" />}
+            {saving ? 'Saving…' : state.boardId ? 'Save' : 'Save board'}
+          </button>
           <IconButton label="Undo" onClick={actions.undo} disabled={!canUndo}>
             <Undo2 size={14} />
           </IconButton>
@@ -157,6 +224,96 @@ export default function DataFlowWorkspace({ onChangeData }: DataFlowWorkspacePro
           </button>
         </div>
       </div>
+
+      {saveFailure && (
+        <div
+          role="alert"
+          className="mx-6 mb-3 flex shrink-0 items-start gap-2 rounded-lg
+            bg-[color:var(--color-bg-glass)] px-3 py-2"
+          style={{ borderLeft: '2px solid var(--color-danger)' }}
+        >
+          <AlertTriangle
+            size={13}
+            className="mt-0.5 shrink-0"
+            style={{ color: 'var(--color-danger)' }}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] text-[color:var(--color-text-primary)]">
+              This board was not saved.
+            </p>
+            <p className="mt-0.5 text-[11.5px] leading-relaxed
+              text-[color:var(--color-text-secondary)]">{saveFailure}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSaveFailure(null)}
+            aria-label="Dismiss"
+            className="rounded p-0.5 text-[color:var(--color-text-tertiary)]
+              hover:bg-[color:var(--color-bg-glass)] hover:text-white"
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+
+      {naming && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="data-flow-save-title"
+        >
+          <form
+            className="w-full max-w-sm rounded-lg border
+              border-[color:var(--color-border-default)] bg-[#0b0d18] p-4"
+            onSubmit={(e) => { e.preventDefault(); if (draftName.trim()) void save(draftName.trim()) }}
+          >
+            <h2 id="data-flow-save-title" className="text-[13.5px] font-semibold
+              text-[color:var(--color-text-primary)]">
+              Save this board
+            </h2>
+            <p className="mt-1 text-[12px] leading-relaxed
+              text-[color:var(--color-text-secondary)]">
+              The data and every chart on it are kept together, so opening this again gives you
+              the work rather than a picture of it.
+            </p>
+            <label htmlFor="data-flow-board-name" className="sr-only">Board name</label>
+            <input
+              id="data-flow-board-name"
+              autoFocus
+              value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              className="mt-3 w-full rounded-lg border border-[color:var(--color-border-default)]
+                bg-[color:var(--color-bg-input)] px-3 py-2 text-[12.5px]
+                text-[color:var(--color-text-primary)]
+                focus:border-[color:var(--color-border-strong)] focus:outline-none"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setNaming(false)}
+                className="rounded-lg px-3 py-1.5 text-[12px]
+                  text-[color:var(--color-text-secondary)] transition-colors
+                  hover:bg-[color:var(--color-bg-glass)] hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving || draftName.trim() === ''}
+                className="rounded-lg px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40"
+                style={{
+                  background: 'rgba(99,102,241,0.14)',
+                  border: '1px solid rgba(99,102,241,0.35)',
+                  color: 'rgba(165,180,252,0.95)',
+                }}
+              >
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {state.lastRefusal && (
         <div

@@ -70,6 +70,8 @@ import { AIRPORT_COORDS } from './live-sky/airportCoords.js'
 import { openFlowReportStore } from './flow-reports/store.js'
 import { AnalysisJobManager } from './flow-reports/jobManager.js'
 import { registerFlowReportRoutes } from './flow-reports/routes.js'
+import { openDataFlowStore } from './data-flow/store.js'
+import { registerDataFlowRoutes } from './data-flow/routes.js'
 
 // The daemon lives at <repo>/daemon/src/server.ts, so the built app is two
 // directories up.
@@ -303,6 +305,12 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const flowReportStore = openFlowReportStore(join(CONFIG_DIR, 'flow-reports.db'))
   const flowReportManager = new AnalysisJobManager(flowReportStore)
   registerFlowReportRoutes(app, flowReportStore, flowReportManager, requireAuth)
+
+  // Data Flow boards — a saved dataset plus the charts made from it. Its own DB
+  // file, and the only daemon feature that never touches the filesystem: the
+  // browser reads the spreadsheet and posts the rows here.
+  const dataFlowStore = openDataFlowStore(join(CONFIG_DIR, 'data-flow.db'))
+  registerDataFlowRoutes(app, dataFlowStore, requireAuth)
 
   // ── Gmail IMAP / SMTP (App Password) ──────────────────────────────────────
   registerGmailImapRoutes(app, opts.configDir, requireAuth)
