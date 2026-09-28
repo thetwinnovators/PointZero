@@ -208,6 +208,13 @@ export default defineConfig({
       '**/dist/**',
       '**/.worktrees/**',
       '**/.claude/worktrees/**',
+      // The daemon has its own runner, its own config and its own
+      // dependencies. Collecting its tests here passes locally only because
+      // `daemon/node_modules` happens to be sitting next door — anywhere that
+      // installs just the app, they fail to import `playwright`. Worse, the
+      // positional filters vitest takes are substring matches on the path, so
+      // `src/flow-academy` silently also selected `daemon/src/flow-academy`.
+      'daemon/**',
     ],
   },
 })

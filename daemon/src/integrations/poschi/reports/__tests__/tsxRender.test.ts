@@ -25,6 +25,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { REPORT_WITH_EVERYTHING } from './fixtures.js'
 
 const SCRIPT = `
@@ -48,7 +49,11 @@ describe('rendering under the daemon\'s own compiler', () => {
     const dir = mkdtempSync(join(tmpdir(), 'poschi-tsx-'))
     // Inside the source tree: tsx has to resolve the renderer's imports the way
     // the daemon does, and a script in the OS temp directory would not.
-    const here = new URL('.', import.meta.url).pathname.replace(/^\//, '')
+    // `fileURLToPath`, not `.pathname`: on Windows the pathname is `/C:/…` and
+    // stripping the leading slash is right, but on any other platform it is
+    // `/app/…` and stripping it makes the path relative to wherever the process
+    // happens to be. That is why this test only ever passed on Windows.
+    const here = fileURLToPath(new URL('.', import.meta.url))
     const scriptPath = join(here, 'tsx-render.probe.mts')
     const reportPath = join(dir, 'report.json')
     const outPath = join(dir, 'out.pdf')

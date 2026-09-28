@@ -17,7 +17,6 @@
     "daemon:install": "cd daemon && npm install"
   },
   "dependencies": {
-    "@rolldown/binding-win32-x64-msvc": "^1.0.0-rc.17",
     "@tailwindcss/vite": "^4.2.4",
     "@tanstack/react-virtual": "^3.13.25",
     "diff-match-patch": "^1.0.5",

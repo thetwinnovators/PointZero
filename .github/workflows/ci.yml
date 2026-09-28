@@ -11,6 +11,16 @@
 # are known green run as hard failures, and the two that are not yet are run and
 # reported without failing the build. Each is listed by name below with what it
 # would take to promote it, rather than being quietly excluded.
+#
+# ── Why Node 24 ─────────────────────────────────────────────────────────────
+#
+# Not a default, and not "the newest". `daemon/.npmrc` sets
+# `node-options=--use-system-ca`, which Node 20 knows but refuses to accept from
+# NODE_OPTIONS — so every npm command in `daemon/` exits before it runs. This
+# workflow was first written pinned to 20 and failed on all eight of its runs
+# for exactly that, while the same commands passed locally on 24. Pin to what
+# the machine that runs this app runs, so a red build here means the code is
+# broken rather than the runner is.
 
 name: CI
 
@@ -36,7 +46,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - run: npm ci
@@ -80,14 +90,29 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: daemon/package-lock.json
 
       - run: npm ci
 
+      # 63 of the POSCHI report tests render a real PDF through headless
+      # Chromium. Without this they fail on any machine that has not installed
+      # the browser by hand, which is every machine except the developer's —
+      # the worst case, because the suite is then green where it is written and
+      # red where it is read, and neither result means anything. `--with-deps`
+      # adds the shared libraries Chromium needs on a bare runner.
+      - name: Install the browser the PDF tests render through
+        run: npx playwright install --with-deps chromium
+
+      # Serial, and only here. Several of these files boot a server, and run in
+      # parallel they contend on SQLite until one of them loses with "database
+      # is locked" — a different file each time, which is the worst kind of red
+      # build because nothing about it points at a cause. Measured on a clean
+      # Linux runner: parallel failed one file per run across three runs, serial
+      # passed 196 files in 118s. Local runs keep the parallelism.
       - name: Tests
-        run: npm test
+        run: npm test -- --no-file-parallelism
 
       # `tsc` on the daemon reports errors that predate this workflow, in
       # flow-trade, poschi and live-sky. Reported so they are visible and
