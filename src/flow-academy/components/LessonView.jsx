@@ -411,6 +411,7 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
           lesson.order,
           course.lessons.length,
           course.goal,
+          course.source,
         )
         if (cancelled) return
         if (!content) {
@@ -436,6 +437,7 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
     setGenerating(true)
     generateLessonContent(
       course.title, lesson.title, lesson.objectives, lesson.order, course.lessons.length, course.goal,
+      course.source,
     ).then((content) => {
       if (!content) { setGenError('Still could not generate. Check Ollama is running.'); setGenerating(false); return }
       updateLesson(course.id, lesson.id, content)

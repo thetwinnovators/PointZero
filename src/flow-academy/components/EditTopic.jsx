@@ -79,7 +79,9 @@ export default function EditTopic({ course, open, onClose, onRebuilt }) {
     setBusy('rebuild')
     setError(null)
     try {
-      const data = await generateCourseSyllabus(next, goal.trim())
+      // The attached document survives a rebuild: changing the topic is not a
+      // reason to stop teaching from the file the course was made from.
+      const data = await generateCourseSyllabus(next, goal.trim(), course.source)
       if (!data) {
         setError('Could not generate a course from that topic. The old course has not been '
           + 'changed — make sure Ollama is running and a model is pulled, then try again.')

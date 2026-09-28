@@ -15,6 +15,7 @@
 
 import { chatJson } from '../lib/llm/ollama.js'
 import { inferCorrectIndex } from './quizEngine.js'
+import { sourceBlock } from './courseSource.js'
 
 // ── Topic clarification ───────────────────────────────────────────────────────
 // Called before syllabus generation. Returns { skip: true } when the topic is
@@ -82,9 +83,10 @@ export async function getClarificationQuestion(topic, goal) {
 
 // ── Syllabus generation ───────────────────────────────────────────────────────
 
-function syllabusMessages(topic, goal) {
+function syllabusMessages(topic, goal, source) {
   const hasGoal   = !!(goal && goal.trim())
   const goalBlock = hasGoal ? `\nLearner's goal: "${goal.trim()}"` : ''
+  const srcBlock  = sourceBlock(source)
 
   // When the learner has stated a goal, adapt the framing and depth rules.
   const systemDesc = hasGoal
@@ -103,8 +105,9 @@ function syllabusMessages(topic, goal) {
     {
       role: 'user',
       content:
-        `Generate a course syllabus for: "${topic}"${goalBlock}\n\n` +
+        `Generate a course syllabus for: "${topic}"${goalBlock}${srcBlock}\n\n` +
         (hasGoal ? 'Tailor every lesson directly toward the learner\'s goal above.\n\n' : '') +
+        (srcBlock ? 'Every lesson must come from the source document above.\n\n' : '') +
         'Return this exact JSON structure:\n' +
         '{\n' +
         '  "title": "Short, friendly course title",\n' +
@@ -136,10 +139,10 @@ function syllabusMessages(topic, goal) {
  * @param {string} topic - The course topic
  * @param {string} [goal] - Optional learner goal to tailor the syllabus
  */
-export async function generateCourseSyllabus(topic, goal) {
+export async function generateCourseSyllabus(topic, goal, source) {
   if (!topic || !String(topic).trim()) return null
   try {
-    const raw = await chatJson(syllabusMessages(String(topic).trim(), goal), { temperature: 0.3 })
+    const raw = await chatJson(syllabusMessages(String(topic).trim(), goal, source), { temperature: 0.3 })
     if (!raw || !raw.title || !Array.isArray(raw.lessons)) return null
 
     // Attach stable ids and order indexes to each lesson.
@@ -168,6 +171,10 @@ export async function generateCourseSyllabus(topic, goal) {
     return {
       topic: String(topic).trim(),
       goal: goal ? String(goal).trim() : '',
+      // Carried on the course so the lessons are written from the same document
+      // the syllabus was planned from. Lessons are generated later, one at a
+      // time, and nothing else would still be holding the file by then.
+      source: source ?? null,
       title: String(raw.title || topic),
       summary: String(raw.summary || ''),
       estimatedDurationMinutes: Number(raw.estimatedDurationMinutes) || 45,
@@ -186,9 +193,10 @@ export async function generateCourseSyllabus(topic, goal) {
 //   Step 2 — generate quiz questions grounded in the actual explanation text
 // This prevents the model from asking about concepts it never explained.
 
-function lessonBodyMessages(courseTitle, lessonTitle, objectives, lessonIndex, totalLessons, goal) {
+function lessonBodyMessages(courseTitle, lessonTitle, objectives, lessonIndex, totalLessons, goal, source) {
   const hasGoal    = !!(goal && goal.trim())
   const goalLine   = hasGoal ? `\nLearner's goal: "${goal.trim()}"` : ''
+  const srcBlock   = sourceBlock(source)
   const systemDesc = hasGoal
     ? 'You are an expert teacher writing lessons tailored to a learner\'s specific goal and background.'
     : 'You are an expert teacher writing clear, beginner-friendly lessons.'
@@ -204,9 +212,10 @@ function lessonBodyMessages(courseTitle, lessonTitle, objectives, lessonIndex, t
     {
       role: 'user',
       content:
-        `Course: "${courseTitle}"${goalLine}\n` +
+        `Course: "${courseTitle}"${goalLine}${srcBlock}\n` +
         `Lesson ${lessonIndex + 1} of ${totalLessons}: "${lessonTitle}"\n` +
         `What this lesson teaches: ${(objectives || []).join('; ')}\n\n` +
+        (srcBlock ? 'Teach this lesson from the source document above.\n\n' : '') +
         'Return this exact JSON structure:\n' +
         '{\n' +
         '  "explanation": "The full lesson explanation. Use short paragraphs separated by \\n\\n. Teach one idea at a time. Ground EVERY concept in scenarios drawn directly from the course topic — the examples must feel native to that subject, not borrowed from unrelated domains. Wrap ALL code references in backticks: method calls like `.items()`, variable names like `my_dict`, operators like `|` or `&` when used as code. Minimum 3 paragraphs.",\n' +
@@ -633,13 +642,14 @@ export async function generateLessonStudy(courseTitle, lessonTitle, explanationT
  * @param {number} lessonIndex
  * @param {number} totalLessons
  * @param {string} [goal] - Learner's stated goal from course creation
+ * @param {object} [source] - Markdown document the course was built from, if any
  * Returns the content patch object (fields to merge into the lesson) or null on failure.
  */
-export async function generateLessonContent(courseTitle, lessonTitle, objectives, lessonIndex, totalLessons, goal) {
+export async function generateLessonContent(courseTitle, lessonTitle, objectives, lessonIndex, totalLessons, goal, source) {
   try {
     // ── Step 1: generate teaching content ──────────────────────────────────────
     const body = await chatJson(
-      lessonBodyMessages(courseTitle, lessonTitle, objectives || [], lessonIndex, totalLessons, goal),
+      lessonBodyMessages(courseTitle, lessonTitle, objectives || [], lessonIndex, totalLessons, goal, source),
       { temperature: 0.4, num_ctx: 8192 },
     )
     if (!body || typeof body.explanation !== 'string') return null

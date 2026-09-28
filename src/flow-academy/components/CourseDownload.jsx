@@ -69,7 +69,7 @@ export default function CourseDownload({ course }) {
       try {
         const content = await generateLessonContent(
           course.title, lesson.title, lesson.objectives,
-          lesson.order, lessons.length, course.goal,
+          lesson.order, lessons.length, course.goal, course.source,
         )
         if (content) {
           patches[lesson.id] = content

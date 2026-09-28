@@ -1,8 +1,9 @@
 ﻿import { useState, useEffect, useRef } from 'react'
-import { Sparkles, Loader2, PenLine, BookMarked, HelpCircle, ArrowRight, Download } from 'lucide-react'
+import { Sparkles, Loader2, PenLine, BookMarked, HelpCircle, ArrowRight, Download, Paperclip, X } from 'lucide-react'
 import { useStoreActions } from '../../store/useStore.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { generateCourseSyllabus, getClarificationQuestion } from '../courseGenerator.js'
+import { readCourseSource, topicFromSource, SOURCE_MAX_CHARS } from '../courseSource.js'
 
 // stage: 'input' | 'clarifying' | 'picking' | 'generating'
 
@@ -14,7 +15,9 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
   const [clarifyData, setClarifyData] = useState(null) // { question, options }
   const [error, setError] = useState(null)
   const [progress, setProgress] = useState(0)
+  const [source, setSource] = useState(null)   // attached .md, or null
   const intervalRef = useRef(null)
+  const fileRef = useRef(null)
 
   const generating = stage === 'generating'
   const busy       = stage !== 'input'       // disable inputs during any async work
@@ -40,15 +43,42 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
     }
   }, [generating])
 
+  // ── Attaching a Markdown document ────────────────────────────────────────────
+  async function handleAttach(e) {
+    const file = e.target.files?.[0]
+    // Cleared straight away, so removing a file and picking the same one again
+    // still fires a change event.
+    e.target.value = ''
+    if (!file) return
+    try {
+      setError(null)
+      setSource(await readCourseSource(file))
+    } catch (err) {
+      setSource(null)
+      setError(err.message)
+    }
+  }
+
   // ── Step 1: clarify then generate ────────────────────────────────────────────
   async function handleGenerate(topic) {
-    const t = String(topic || input).trim()
+    // A document is enough on its own — its first heading names the course when
+    // the box was left empty.
+    const t = String(topic || input).trim() || topicFromSource(source)
     if (!t) return
     if (!OLLAMA_CONFIG.enabled) {
       setError('Ollama is not enabled. Turn it on in Settings and make sure the Docker container is running.')
       return
     }
     setError(null)
+
+    // No clarifying question when a document is attached. The question exists to
+    // narrow a vague topic, and the file has already answered it — asking would
+    // narrow the document instead of the topic.
+    if (source) {
+      await createCourse(t, goal)
+      return
+    }
+
     setStage('clarifying')
 
     const clarify = await getClarificationQuestion(t, goal)
@@ -69,7 +99,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
     setClarifyData(null)
     setError(null)
     try {
-      const data = await generateCourseSyllabus(topic, courseGoal ?? goal)
+      const data = await generateCourseSyllabus(topic, courseGoal ?? goal, source)
       if (!data) {
         setError('Could not generate a course. Make sure Ollama is running and a model is pulled, then try again.')
         setStage('input')
@@ -147,13 +177,15 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
               value={input}
               onChange={(e) => { setInput(e.target.value); if (stage === 'clarifying' || stage === 'picking') handleReset() }}
               onKeyDown={(e) => { if (e.key === 'Enter' && stage !== 'generating') handleGenerate(e.target.value) }}
-              placeholder="e.g. How does the immune system work?"
+              placeholder={source
+                ? 'Optional — the document’s title is used if you leave this empty'
+                : 'e.g. How does the immune system work?'}
               className="glass-input text-sm flex-1"
               disabled={stage === 'generating'}
             />
             <button
               onClick={() => handleGenerate(input)}
-              disabled={stage === 'generating' || !input.trim()}
+              disabled={stage === 'generating' || (!input.trim() && !source)}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40 transition-opacity hover:opacity-90 whitespace-nowrap"
               style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}
             >
@@ -175,6 +207,51 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
               disabled={stage === 'generating'}
               className="w-full rounded-lg border border-white/[0.08] bg-white/[0.04] text-sm text-white/80 placeholder-white/20 px-3 py-2.5 resize-none focus:outline-none focus:border-teal-500/40 focus:ring-1 focus:ring-teal-500/20 disabled:opacity-40 transition-colors leading-relaxed"
             />
+          </div>
+
+          {/* ── Attach a Markdown document ────────────────────────────────── */}
+          <div className="mt-3">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".md,.markdown,text/markdown"
+              onChange={handleAttach}
+              className="hidden"
+            />
+
+            {source ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-teal-400/20 bg-teal-500/[0.07] px-3 py-2.5">
+                <Paperclip size={13} className="text-teal-300 flex-shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-white/80 truncate">{source.name}</p>
+                  {/* Says what was actually sent. A document long enough to be cut
+                      is the case where a silent trim would be least noticed and
+                      most damaging to the course. */}
+                  <p className="text-[11px] text-white/35 mt-0.5 leading-relaxed">
+                    {source.truncated
+                      ? `Long file — the course is built from the first ${SOURCE_MAX_CHARS.toLocaleString()} of ${source.totalChars.toLocaleString()} characters`
+                      : `${source.totalChars.toLocaleString()} characters — the course will be built from this`}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setSource(null)}
+                  disabled={busy}
+                  aria-label={`Remove ${source.name}`}
+                  className="flex-shrink-0 p-1 rounded text-white/30 hover:text-white/70 disabled:opacity-40 transition-colors"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => fileRef.current?.click()}
+                disabled={busy}
+                className="flex items-center gap-1.5 text-[11px] text-white/35 hover:text-teal-300 disabled:opacity-40 transition-colors"
+              >
+                <Paperclip size={12} />
+                Attach a .md file and build the course from it
+              </button>
+            )}
           </div>
 
           {error && <p className="mt-2.5 text-xs text-amber-300/90">{error}</p>}
