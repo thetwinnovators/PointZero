@@ -7,11 +7,34 @@ import { useEffect, useRef } from 'react'
 import 'leaflet/dist/leaflet.css'
 import L from 'leaflet'
 
-// CartoDB Voyager — full-colour light map, free, no API key required.
-// Voyager has vivid blue water, green parks, and a clean modern road palette —
-// the closest free tile style to FlowAgent's teal/navy aesthetic.
-const TILE_URL  = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png'
-const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+// Esri World Street Map — full-colour, no API key.
+//
+// ── Why not CARTO any more ───────────────────────────────────────────────────
+//
+// This was CartoDB Voyager, chosen because it was free and needed no key. CARTO
+// since put their basemaps behind one, and the way they did it is worth knowing:
+// the tiles still return HTTP 200 with a valid PNG, so nothing here failed or
+// logged. They are simply blank apart from "API KEY REQUIRED" printed across
+// them diagonally. Measured: a Voyager tile came back at 2,049 bytes where a
+// real one of the same square is 17,616.
+//
+// A provider can do that again, so what protects this is the check rather than
+// the choice — `searchConfig`-style key handling would only move the problem.
+// If the map goes blank, compare a tile's byte size against a known-good one
+// before looking anywhere else in this file.
+//
+// ── The {y}/{x} is not a typo ────────────────────────────────────────────────
+//
+// Esri's REST tile endpoint takes row before column, which is the reverse of
+// the {z}/{x}/{y} every other provider here uses. Swapped, it serves tiles
+// happily — just the wrong ones, mirrored about the diagonal, which looks like
+// a projection bug rather than a URL one.
+const TILE_URL  = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'
+// Esri asks for attribution on these tiles, and this is the wording their own
+// service metadata gives.
+const TILE_ATTR = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Source: Esri, '
+  + 'DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China (Hong Kong), '
+  + 'Esri (Thailand), TomTom'
 
 // CSS filter applied to the map container to shift the palette toward
 // FlowAgent's signature cyan-teal tone without sacrificing readability.
@@ -55,8 +78,9 @@ export default function LiveMap({ lat, lng, zoom = 6 }) {
 
     L.tileLayer(TILE_URL, {
       attribution: TILE_ATTR,
+      // One host, so no `{s}` and no subdomain list — passing one would put a
+      // letter into a URL that has no slot for it.
       maxZoom:     19,
-      subdomains:  'abcd',
     }).addTo(map)
 
     // Pause globe-driven flyTo for 4 s while the user interacts manually

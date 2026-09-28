@@ -18,6 +18,7 @@ import { useMCPIntegrations } from '../mcp/hooks/useMCPIntegrations.js'
 import { all as allConnectionProviders } from '../lib/connections/registry.js'
 import { useConnections } from '../lib/connections/connectionsStore.js'
 import { startHealthLoop } from '../lib/connections/healthLoop.js'
+import SearchHealthPanel from './SearchHealthPanel.jsx'
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -831,6 +832,11 @@ export default function SystemPanel() {
         )}
         </div>
       </div>
+
+      {/* Search engines — the subsystem most likely to be the answer when a
+          reading list or a topic cover comes back empty, and the one that was
+          only visible by reading a console warning. */}
+      <SearchHealthPanel />
 
       {/* Voice usage counters */}
       <VoiceUsageCard />
