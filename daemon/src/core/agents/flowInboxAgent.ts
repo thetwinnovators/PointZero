@@ -254,18 +254,36 @@ function isPermissionStep(context: AgentContext): boolean {
 const describe = (t: MailboxThread) =>
   `${t.date ? `${t.date} — ` : ''}${t.from ?? 'unknown sender'}: ${t.subject || '(no subject)'}`
 
+/**
+ * Whether this is a question about the owner's own mailbox.
+ *
+ * Lives here, and is imported by the web-research agents, because those two
+ * need the same answer for the opposite reason: this agent claims the subject,
+ * and they must decline it. Two copies of the test would drift, and the shape
+ * of that drift is a question nobody takes or one that two agents fight over.
+ *
+ * "Send an email to X" is excluded. It is not a lookup, this agent has no
+ * writable scope to do it with, and a research agent cannot do it either — so
+ * neither side of this should claim it.
+ */
+export function isAboutOwnMailbox(text: unknown): boolean {
+  const s = String(text ?? '').toLowerCase()
+  if (/\b(send|draft|reply|forward|compose)\b/.test(s)) return false
+  return /\b(email|emails|e-mail|inbox|mailbox|mail)\b/.test(s)
+}
+
 export function createFlowInboxAgent(deps: InboxDeps = {}): FlowAgentCapability {
   return {
     definition: FLOW_INBOX_DEFINITION,
 
     canHandle(task: AgentTask): boolean {
-      const text = `${task.type} ${task.objective}`.toLowerCase()
-      if (/mailbox_lookup/.test(text)) return true
-      // A question about mail, rather than a question that mentions mail. "Send
-      // an email to X" is not this agent's work and must not be claimed — it
-      // has no writable scope to do it with.
-      if (/\b(send|draft|reply|forward|compose)\b/.test(text)) return false
-      return /\b(email|emails|e-mail|inbox|mailbox|mail)\b/.test(text)
+      // The explicit routing code, which the planner's `mailbox_lookup`
+      // template sets. It says this is mail work regardless of how the
+      // objective happens to be worded.
+      if (/mailbox_lookup/.test(String(task.type ?? '').toLowerCase())) return true
+      // Otherwise the words decide — and the type is included, as it always
+      // was, so an objective that says "mail" through its type still lands.
+      return isAboutOwnMailbox(`${task.type} ${task.objective}`)
     },
 
     async execute(context: AgentContext): Promise<AgentResult> {

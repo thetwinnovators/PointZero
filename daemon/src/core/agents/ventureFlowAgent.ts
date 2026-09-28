@@ -23,6 +23,8 @@ import type {
 } from '../contracts/index.js'
 import type { AgentDeps } from './deps.js'
 import { buildHypothesis, type Hypothesis } from './hypothesis.js'
+// The subject this agent must decline, defined by the agent that owns it.
+import { isAboutOwnMailbox } from './flowInboxAgent.js'
 
 /** Below this, there is not enough behind a hypothesis to state one. */
 export const MIN_EVIDENCE_FOR_HYPOTHESIS = 2
@@ -166,6 +168,13 @@ export function createVentureFlowAgent(deps: AgentDeps): FlowAgentCapability {
     definition: VENTURE_FLOW_DEFINITION,
 
     canHandle(task: AgentTask): boolean {
+      // Same exclusion as Flow Research, for the same reason and with a sharper
+      // edge: "how many emails did I receive from higgsfield?" was filed as a
+      // venture opportunity evaluation, because the phrasing rule for "how
+      // many" got a vote before anything looked at the subject. Nothing this
+      // agent can reach holds the answer.
+      if (isAboutOwnMailbox(task.objective)) return false
+
       const text = `${task.type} ${task.objective}`.toLowerCase()
       return /venture|opportunit|hypothes|problem|frame|idea|market/.test(text)
     },

@@ -91,16 +91,20 @@ export class AgentRegistry {
    * the maturity field having teeth.
    */
   selectEligible(task: AgentTask): RegisteredAgent[] {
-    const eligible = this.list().filter((a) => {
-      if (!acceptsNewWork(a.definition.maturity)) return false
-      if (!a.capability) return false
-      if (a.definition.status === 'disabled') return false
+    const matches = (a: RegisteredAgent, t: AgentTask): boolean => {
       try {
-        return a.capability.canHandle(task)
+        return Boolean(a.capability?.canHandle(t))
       } catch {
         // A capability whose own matcher throws is not fit to be handed work.
         return false
       }
+    }
+
+    const eligible = this.list().filter((a) => {
+      if (!acceptsNewWork(a.definition.maturity)) return false
+      if (!a.capability) return false
+      if (a.definition.status === 'disabled') return false
+      return matches(a, task)
     })
 
     // Prefer the more proven capability when several match, so a prototype does
@@ -108,7 +112,46 @@ export class AgentRegistry {
     const rank: Record<AgentMaturity, number> = {
       validated: 0, active: 1, restricted: 2, prototype: 3, deprecated: 4, planned: 5,
     }
-    return eligible.sort((a, b) => rank[a.definition.maturity] - rank[b.definition.maturity])
+
+    /**
+     * Did this agent match what was *asked*, or only how the task was *filed*?
+     *
+     * ── Why this is asked at all ─────────────────────────────────────────────
+     *
+     * Every matcher tests `${task.type} ${task.objective}`, and the type is a
+     * machine name like `research_question` — which contains the word
+     * "research". So Flow Research matched every task filed under that type
+     * whatever it was actually about, and it was first in the register, so it
+     * won. Four mail questions sat blocked on it for twelve days while Flow
+     * Inbox, which owns the mailbox tool, sat available.
+     *
+     * The probe is the matcher run again with the type removed. An agent that
+     * still says yes matched the objective — the thing the user wrote. One that
+     * now says no matched only the filing.
+     *
+     * ── What this deliberately does not do ───────────────────────────────────
+     *
+     * It does not override a preferred agent. The orchestrator picks
+     * `preferredAgentId` out of this list first and only falls back to the head
+     * of it, so a plan template's choice still stands whenever that agent is
+     * eligible. This orders the fallback, and the fallback was previously
+     * whatever happened to be registered earliest.
+     *
+     * That restraint is the point. These matchers are keyword regexes, and
+     * keywords collide: "What do scheduling platforms charge providers" matches
+     * Operations on `schedul`. Letting a subject match outrank a plan's stated
+     * choice would hand that research question to Operations. Ranking only the
+     * fallback keeps the gain without that.
+     */
+    const matchedSubject = new Map<string, boolean>()
+    for (const a of eligible) {
+      matchedSubject.set(a.definition.id, matches(a, { ...task, type: '' }))
+    }
+    const fit = (a: RegisteredAgent): number => (matchedSubject.get(a.definition.id) ? 0 : 1)
+
+    return eligible.sort((a, b) =>
+      fit(a) - fit(b)
+      || rank[a.definition.maturity] - rank[b.definition.maturity])
   }
 
   /**

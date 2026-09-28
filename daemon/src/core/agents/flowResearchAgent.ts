@@ -26,6 +26,8 @@ import type { AgentDeps, FetchedArticle } from './deps.js'
 // many sources is too few", and letting them drift apart would mean research
 // calls a run healthy that the Critic then fails.
 import { MIN_SOURCES } from './flowCriticAgent.js'
+// The subject this agent must decline, defined by the agent that owns it.
+import { isAboutOwnMailbox } from './flowInboxAgent.js'
 
 /** Sources fetched per run. Enough to find disagreement, few enough to finish. */
 /**
@@ -375,6 +377,30 @@ export function createFlowResearchAgent(deps: AgentDeps): FlowAgentCapability {
     definition: FLOW_RESEARCH_DEFINITION,
 
     canHandle(task: AgentTask): boolean {
+      // ── What this agent cannot answer, said before it tries ────────────────
+      //
+      // A question about the owner's own mailbox is answered from the mailbox
+      // or not at all. There is nothing published about who emailed you, so
+      // searching the open web for it is not a long shot — it is looking in a
+      // place the answer cannot be.
+      //
+      // It happened: "how many emails did I receive from higgsfield?" was filed
+      // as a venture evaluation, this agent took it, and it ran seven times over
+      // twelve days, fetching sixteen pages and correctly rejecting all of them
+      // each time. Three more mail questions sat blocked beside it.
+      //
+      // Declining is what fixes it rather than a better search query. The
+      // orchestrator picks the preferred agent *from the eligible list*, so an
+      // agent that removes itself hands the step to the one that owns the
+      // subject — Flow Inbox, which has the mailbox tool this one does not.
+      //
+      // Worded from the objective, not from `task.type`: the type is the form's
+      // guess at what kind of work this is, and when the guess and the words
+      // disagree the words are the ground truth. "Send an email to X" is
+      // excluded from the exclusion — it is not a mailbox lookup either, and
+      // Flow Inbox has no writable scope for it, so nothing should claim it.
+      if (isAboutOwnMailbox(task.objective)) return false
+
       const text = `${task.type} ${task.objective}`.toLowerCase()
       return /research|evidence|source|gather|compare|look up|find out|investigate/.test(text)
     },

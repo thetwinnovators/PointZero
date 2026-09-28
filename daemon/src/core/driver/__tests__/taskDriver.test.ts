@@ -458,10 +458,17 @@ describe('TaskDriver', () => {
      * all and the test passed through a completely different branch. `lookup`
      * keeps it plan-free, so the agent runs directly rather than through a
      * template whose steps want tools this registry has not got.
+     *
+     * The subject moved off mail for the same reason, a second time. The
+     * reworded objective still said "emails", and Flow Research now declines
+     * any question about the owner's own mailbox — so the fixture would once
+     * again have been exercising "no agent took it" rather than "the agent ran
+     * and found nothing usable", which is the branch these tests are about.
+     * See `agents/__tests__/mailGoesToTheMailbox.test.ts` for that rule.
      */
     const researchTask = () => orch.submitRequest({
-      title: 'how many emails did I receive from higgsfield?',
-      objective: 'find out how many emails arrived from higgsfield',
+      title: 'how many launches did higgsfield announce?',
+      objective: 'find out how many product launches higgsfield announced',
       type: 'lookup',
     })
 
