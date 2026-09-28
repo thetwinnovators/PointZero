@@ -151,6 +151,108 @@ export function summarise(rows) {
   }
 }
 
+// ── Which engines are worth asking ──────────────────────────────────────────
+//
+// An engine that refuses this client as policy — `access_denied` — will not
+// start working. Every search that includes it spends an upstream request to be
+// told no, and leaves a line in the instance's error log that makes a working
+// lane look dead.
+//
+// SearXNG takes an `engines=` whitelist per request, so this is decided here
+// rather than asked of the user. Verified against the live instance: a request
+// naming three engines was answered by those three and no others.
+//
+// ── Why a whitelist and not an exclusion ────────────────────────────────────
+//
+// Because SearXNG has no exclusion parameter. The only way to leave an engine
+// out of one request is to name every other one, which means the full list for
+// the category has to be read from `/config` first. That is the whole reason
+// this needs a cache rather than a regex.
+//
+// ── What it refuses to do ───────────────────────────────────────────────────
+//
+// Returns null — meaning "do not restrict" — whenever it cannot be confident:
+// the config did not load, the category is unknown, or the filtering would
+// remove everything. Search asking every engine is the behaviour that worked
+// before this existed; search asking none is a silent outage, and guessing is
+// how you get one.
+
+const CACHE_MS = 5 * 60 * 1000
+let cache = { at: 0, engines: null }
+
+/** Engine names per category, from the instance's own config. Cached: it is
+ *  the same answer for the life of the container, and a search is not the
+ *  moment to go and fetch 251 engine definitions. */
+async function engineCatalogue(signal) {
+  if (cache.engines && Date.now() - cache.at < CACHE_MS) return cache.engines
+  try {
+    const res = await fetch(`${SEARCH_CONFIG.searxngBaseUrl}/config`, {
+      signal, headers: { Accept: 'application/json' },
+    })
+    if (!res.ok) return null
+    const json = await res.json()
+    const list = Array.isArray(json?.engines) ? json.engines : []
+    if (list.length === 0) return null
+    cache = { at: Date.now(), engines: list }
+    return list
+  } catch {
+    return null
+  }
+}
+
+/** Engines refusing this client outright, from the live error log. */
+export function deniedIn(statsErrors) {
+  return new Set(
+    classifyAll(statsErrors)
+      .filter((r) => r.state === 'access_denied')
+      .map((r) => r.engine),
+  )
+}
+
+/**
+ * The engines to ask for this category, or null to ask all of them.
+ *
+ * Null is the safe answer and the common one. It means "nothing here is worth
+ * overriding the instance's own choice", which is what should happen whenever
+ * this cannot see clearly.
+ */
+export async function usableEngines(category, signal) {
+  const want = String(category || 'general').toLowerCase()
+  const catalogue = await engineCatalogue(signal)
+  if (!catalogue) return null
+
+  const inCategory = catalogue
+    .filter((e) => e?.enabled !== false)
+    .filter((e) => (Array.isArray(e?.categories) ? e.categories : []).includes(want))
+    .map((e) => String(e?.name ?? ''))
+    .filter(Boolean)
+  if (inCategory.length === 0) return null
+
+  let denied
+  try {
+    const res = await fetch(`${SEARCH_CONFIG.searxngBaseUrl}/stats/errors?format=json`, {
+      signal, headers: { Accept: 'application/json' },
+    })
+    if (!res.ok) return null
+    denied = deniedIn(await res.json())
+  } catch {
+    return null
+  }
+  if (denied.size === 0) return null
+
+  const keep = inCategory.filter((name) => !denied.has(name))
+  // Everything in the category refuses us. Naming none of them would be a
+  // request for nothing; asking all of them at least gets the honest failure
+  // the rest of the pipeline already knows how to report.
+  if (keep.length === 0) return null
+  return keep
+}
+
+/** For tests, and for a person who has just changed their instance's config. */
+export function clearCatalogueCache() {
+  cache = { at: 0, engines: null }
+}
+
 /**
  * Ask the instance what it knows. Never throws — a health panel that breaks the
  * page it is reporting on has failed at its one job.

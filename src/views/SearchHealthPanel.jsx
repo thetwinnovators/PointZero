@@ -39,12 +39,32 @@ const TONE = {
  * never end. They are a setting to change once, not a status to watch, and
  * saying so is the only way the panel stops reporting them for ever.
  */
-const GROUPS = [
+/**
+ * ── Why every group carries an action, including the ones where it is "none" ─
+ *
+ * A panel that describes a problem and stops leaves the reader to invent the
+ * fix, and the invented fix for "search is broken" is to retry — which is the
+ * one thing that makes a rate limit and a CAPTCHA worse.
+ *
+ * So "nothing, and here is why nothing is right" is written out as an action
+ * rather than left as an absence. It is the correct answer for a challenge, and
+ * it is the answer somebody will not arrive at on their own.
+ *
+ * `action` takes the summary because the right advice for one group depends on
+ * another: restarting the container clears a rate limit instantly, and doing it
+ * while an engine is challenging us only makes FlowAgent ask that engine again
+ * sooner and earn the suspension back.
+ */
+export const GROUPS = [
   {
     states: ['captcha'],
     title: 'Challenging us',
     tone: TONE.captcha,
-    detail: 'These are asking our IP to prove it is a person. Only time clears it.',
+    detail: 'These are asking our IP to prove it is a person.',
+    action: () => ({
+      text: 'Nothing — and retrying is what makes it last longer. FlowAgent has already '
+        + 'stopped asking. The challenge expires on its own.',
+    }),
   },
   {
     states: ['rate_limited'],
@@ -52,19 +72,52 @@ const GROUPS = [
     tone: TONE.rate_limited,
     clock: true,
     detail: 'Asked too often, so your own instance has stopped asking for now.',
+    action: (s) => (s?.challengedCount > 0
+      ? {
+        text: 'Wait it out. Restarting would clear these, but it would also send FlowAgent '
+          + 'straight back at the engines that are challenging us, which is how the '
+          + 'suspension is earned back.',
+      }
+      : {
+        text: 'These are your own instance\'s suspensions, not refusals from the engines. '
+          + 'Restarting clears them now instead of waiting.',
+        command: 'docker restart searxng',
+      }),
   },
   {
     states: ['timeout', 'error'],
     title: 'Not responding',
     tone: TONE.timeout,
     detail: 'Slow, unreachable, or answering with something unreadable — not refusing.',
+    action: () => ({
+      text: 'Nothing, unless it persists. An engine that stays here for days has usually '
+        + 'changed its API, and the fix is a SearXNG update rather than anything here.',
+    }),
   },
   {
     states: ['access_denied'],
     title: 'Will not serve this client',
     tone: TONE.access_denied,
-    detail: 'Not a temporary block. Switch these off in SearXNG and they stop making '
-      + 'the lane look dead.',
+    detail: 'Not a temporary block — these refuse this kind of client as a matter of policy.',
+    // ── Nothing for you to do, because FlowAgent already does it ─────────────
+    //
+    // This said "Preferences → Engines", which does not work and is worth
+    // recording as a wrong answer rather than quietly replacing. SearXNG's
+    // preferences page stores its choices in a cookie belonging to the browser
+    // that set them. FlowAgent's searches go through the Vite proxy and the
+    // daemon, neither of which carries that cookie, so toggling an engine there
+    // changes what you see on the SearXNG page and nothing at all about what
+    // FlowAgent asks.
+    //
+    // The place that would work for every caller is the instance's mounted
+    // `settings.yml`. But asking somebody to edit a YAML file and restart a
+    // container, to stop three engines that were never going to answer, is a
+    // chore invented by this panel. FlowAgent leaves them out of the request
+    // instead — see `usableEngines` in `lib/search/searxngHealth.js`.
+    action: () => ({
+      text: 'Nothing — FlowAgent has already stopped including these in its searches. '
+        + 'They are listed so the count above is not a mystery.',
+    }),
   },
 ]
 
@@ -150,12 +203,13 @@ export default function SearchHealthPanel() {
             reads as "fixed in three minutes", when what happens in three
             minutes is that the instance asks and is refused again. For a rate
             limit the timer really is the whole answer. */}
-        {GROUPS.map(({ states, title, detail, tone, clock }) => {
+        {GROUPS.map(({ states, title, detail, tone, clock, action }) => {
           const rows = down.filter((r) => states.includes(r.state))
           if (rows.length === 0) return null
           const clears = clock
             ? forHowLong(Math.max(0, ...rows.map((r) => r.suspendedSeconds || 0)))
             : null
+          const advice = action?.(s)
           return (
             <div
               key={title}
@@ -185,35 +239,24 @@ export default function SearchHealthPanel() {
                 {rows.map((r) => r.engine).join(', ')}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-white/30">{detail}</p>
+
+              {advice && (
+                <div className="mt-2.5 border-t border-white/[0.06] pt-2">
+                  <p className="text-[9.5px] font-semibold uppercase tracking-wider text-white/25">
+                    Recommended
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-white/45">{advice.text}</p>
+                  {advice.command && (
+                    <code className="mt-1.5 block rounded-lg bg-black/40 px-2.5 py-1.5
+                      text-[10.5px] text-amber-200/75">
+                      {advice.command}
+                    </code>
+                  )}
+                </div>
+              )}
             </div>
           )
         })}
-
-        {/* The command, only when it would do something. */}
-        {s?.restartWouldHelp && (
-          <div
-            className="rounded-xl border border-amber-400/20 px-3 py-2.5"
-            style={{ background: 'rgba(251,191,36,0.05)' }}
-          >
-            <p className="text-[11.5px] leading-relaxed text-white/55">
-              These are suspensions your own instance applied, not refusals from the engines.
-              Restarting clears them now rather than waiting
-              {s.clearsInSeconds ? ` about ${forHowLong(s.clearsInSeconds)}` : ''}.
-            </p>
-            <code className="mt-2 block rounded-lg bg-black/40 px-2.5 py-1.5 text-[11px] text-amber-200/80">
-              docker restart searxng
-            </code>
-          </div>
-        )}
-
-        {/* And the honest opposite, so the absence of the button is explained
-            rather than just being an absence. */}
-        {s && s.challengedCount > 0 && (
-          <p className="text-[11px] leading-relaxed text-white/30 px-1">
-            Restarting will not help while an engine is challenging us — it only makes FlowAgent
-            ask again sooner, which is how the suspension is earned back.
-          </p>
-        )}
 
         {paused.length > 0 && (
           <div className="rounded-xl border border-white/[0.06] px-3 py-2.5"

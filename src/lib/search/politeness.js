@@ -76,7 +76,12 @@ export const HOURLY_BUDGET = 120
 
 /** Jitter, as a fraction of the interval. A perfectly regular request every
  *  1200ms is itself a signature; a person's timing is uneven. */
-const JITTER = 0.4
+export const JITTER = 0.4
+
+/** The shortest gap jitter can produce. Exported so a test can assert the
+ *  real floor rather than a number copied from it — the copy drifts, and the
+ *  failure looks like a spacing bug rather than an out-of-date expectation. */
+export const MIN_GAP_MS = MIN_INTERVAL_MS * (1 - JITTER / 2)
 
 /** When each source was called, within the last hour. */
 const recentCalls = new Map()

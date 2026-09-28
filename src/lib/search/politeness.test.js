@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import {
   mayCall, noteRefusal, noteResponse, noteSuccess, benched, clearBenches,
-  politely, MIN_INTERVAL_MS, MAX_CONCURRENT, HOURLY_BUDGET,
+  politely, MIN_INTERVAL_MS, MIN_GAP_MS, MAX_CONCURRENT, HOURLY_BUDGET,
   withinBudget, budgetRemaining, recordCallForTest,
 } from './politeness.js'
 
@@ -149,11 +149,16 @@ describe('running through the guard', () => {
 describe('spacing calls apart', () => {
   // Eighteen requests in a burst is what a scraper looks like. Spacing them is
   // most of what separates a client from one.
+  // Asserted against the jittered floor, not against MIN_INTERVAL_MS. The gap
+  // is deliberately uneven — a request exactly every 1200ms is a signature of
+  // its own — so the shortest legitimate gap is 20% below the interval. This
+  // test used to assert `MIN_INTERVAL_MS - 50` and failed the first time jitter
+  // rolled low, reporting a spacing bug that was not there.
   it('waits between two calls to the same source', async () => {
     const started = Date.now()
     await politely('paced', async () => [])
     await politely('paced', async () => [])
-    expect(Date.now() - started).toBeGreaterThanOrEqual(MIN_INTERVAL_MS - 50)
+    expect(Date.now() - started).toBeGreaterThanOrEqual(MIN_GAP_MS - 50)
   }, 10000)
 
   it('does not make a different source wait', async () => {

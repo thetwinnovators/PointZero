@@ -9,6 +9,7 @@
 
 import { SEARCH_CONFIG } from './searchConfig.js'
 import { reserve, noteResponse, noteRefusal } from './politeness.js'
+import { usableEngines } from './searxngHealth.js'
 
 /**
  * A bench per category, not per instance.
@@ -74,6 +75,40 @@ async function runSearxngQuery(query, limit, signal, category, source) {
     safesearch: String(SEARCH_CONFIG.searxngSafeSearch),
   })
   if (SEARCH_CONFIG.searxngTimeRange) params.set('time_range', SEARCH_CONFIG.searxngTimeRange)
+
+  // ── Do not ask an engine that refuses this client ─────────────────────────
+  //
+  // Some engines answer "access denied" to every request from a client like
+  // this one, as policy rather than as a passing mood. Including them spends an
+  // upstream request each time to be told no, and puts a line in the instance's
+  // error log that makes a healthy lane read as dead.
+  //
+  // The panel on the System page names them, and used to tell somebody to go
+  // and switch them off by hand. It should not have: this is the client's
+  // decision to make and it can make it. `usableEngines` returns null whenever
+  // it cannot be sure, and null means ask everybody — the behaviour that was
+  // here before, which is the right thing to fall back to.
+  //
+  // ── `engines` REPLACES `categories`. It does not narrow it ─────────────────
+  //
+  // Sent together, SearXNG ignores the engine list and queries the whole
+  // category. Measured against the live instance, same query, same second:
+  //
+  //   engines= alone                 → unresponsive: []
+  //   engines= with categories=      → unresponsive: brave, duckduckgo,
+  //                                    karmasearch, karmasearch videos, startpage
+  //   categories= alone              → the same five
+  //
+  // The middle row is the trap: the parameter is accepted, the request
+  // succeeds, and the engines we asked it to leave out are queried anyway. It
+  // looks exactly like a filter that works, which is how the first version of
+  // this shipped with the System panel claiming FlowAgent had stopped asking
+  // them while it was still asking them every time.
+  const engines = await usableEngines(category, signal)
+  if (engines) {
+    params.set('engines', engines.join(','))
+    params.delete('categories')
+  }
 
   const url = `${SEARCH_CONFIG.searxngBaseUrl}/search?${params.toString()}`
 

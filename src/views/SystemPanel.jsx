@@ -545,7 +545,7 @@ export default function SystemPanel() {
   }
 
   return (
-    <div className="p-4 sm:p-6 flex flex-col gap-5 max-w-5xl">
+    <div className="p-4 sm:p-6 flex flex-col gap-5">
       {/* Header */}
       <div>
         <div className="flex items-center gap-3 flex-wrap">
@@ -574,7 +574,7 @@ export default function SystemPanel() {
         </p>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
+      <div className="grid gap-5 lg:grid-cols-[340px_340px_minmax(0,1fr)] lg:items-start">
       {/* LEFT column: the daemon itself — is it up, what is it running, and the controls for it. */}
       <div className="flex flex-col gap-5 lg:col-span-1">
 
@@ -833,6 +833,11 @@ export default function SystemPanel() {
         </div>
       </div>
 
+      {/* Voice usage counters */}
+      <VoiceUsageCard />
+
+      {/* Latency */}
+      <LatencyCard />
       </div>
 
       {/* MIDDLE column: what FlowAgent reaches out to, and how it is behaving.
@@ -844,11 +849,6 @@ export default function SystemPanel() {
 
       <SearchHealthPanel />
 
-      {/* Voice usage counters */}
-      <VoiceUsageCard />
-
-      {/* Latency */}
-      <LatencyCard />
       </div>
 
       {/* RIGHT column: environment + allowed directories */}
