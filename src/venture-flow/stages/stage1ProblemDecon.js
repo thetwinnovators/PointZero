@@ -10,6 +10,23 @@ import { stripFences, extractFirstBlock } from './parseUtils.js'
  * @param {string} rawBlock
  * @returns {{ parsed: any, strategy: string } | null}
  */
+/**
+ * Why every `catch {}` below is empty on purpose.
+ *
+ * A local model is asked for JSON and does not reliably produce it. So this is
+ * a cascade: parse it directly, then with code fences stripped, then the first
+ * balanced block pulled out by regex, then that block repaired if it was cut
+ * off mid-token. Each `catch` means "that strategy did not apply, try the next
+ * one" — an error there is the expected outcome for every attempt but the one
+ * that works, and reporting it would report nothing but the shape of the
+ * cascade.
+ *
+ * What is NOT swallowed is the cascade running out. When no strategy parses,
+ * the caller returns a `parse-failed` or `model-incomplete` status with the raw
+ * tail attached, and that reaches the Error Log as `venture-flow.stage-parse`.
+ * The failure that matters is reported once, at the end, rather than four times
+ * on the way there.
+ */
 function tryParseObject(rawBlock) {
   const trimmed = rawBlock.trim()
 

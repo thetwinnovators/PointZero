@@ -5,7 +5,7 @@
 
 import { chatJson } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { saveLocal } from '../../lib/storage/saveLocal.js'
+import { saveLocal, readLocal } from '../../lib/storage/saveLocal.js'
 
 const CACHE_KEY = 'flow-trade.insights'
 
@@ -20,7 +20,7 @@ const PROTOCOL_LABEL = {
 }
 
 function readCache() {
-  try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? '{}') } catch { return {} }
+  return readLocal(CACHE_KEY, {})
 }
 
 function writeCache(cache) {

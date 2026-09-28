@@ -1,3 +1,4 @@
+import { signal } from '../telemetry/signals.js'
 // Tech news search via Google News RSS, fetched through rss2json.com (CORS-friendly,
 // free tier ~10k requests/day shared). Returns articles from mainstream tech outlets:
 // TechCrunch, The Verge, Ars Technica, Wired, MIT Tech Review, Engadget, etc.
@@ -44,7 +45,23 @@ export async function searchNews(query, limit = 12, signal) {
   if (!res.ok) return []
   const text = await res.text()
   let json
-  try { json = JSON.parse(text) } catch { return [] }
+  try { json = JSON.parse(text) } catch {
+    // ── A 200 that is not JSON ────────────────────────────────────────────
+    //
+    // Almost always a challenge page or a block notice served with a success
+    // status: the request went through, the body is HTML, and the caller sees
+    // an empty list indistinguishable from a subject nobody has written about.
+    // That confusion is what took a whole session to unpick on the SearXNG
+    // lane, so this one says which it is.
+    signal({
+      level: 'refused',
+      source: 'search:news',
+      title: 'The news source answered with something that is not JSON',
+      detail: `HTTP 200, ${text.length} bytes, starting "${text.slice(0, 60).replace(/\s+/g, ' ')}" `
+        + '— usually a challenge page or a block notice.',
+    })
+    return []
+  }
   if (json.status !== 'ok') return []
   return (json.items || []).slice(0, limit).map(toItem).filter(Boolean)
 }

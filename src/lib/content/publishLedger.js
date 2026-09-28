@@ -1,3 +1,4 @@
+import { readLocal } from '../storage/saveLocal.js'
 // src/lib/content/publishLedger.js
 //
 // Published-post ledger — the record half of FlowAgent's content loop.
@@ -20,7 +21,7 @@ const KEY = 'flowagent.content.ledger'
 const CAP = 200
 
 export function getLedger() {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { return [] }
+  return readLocal(KEY, [])
 }
 
 function saveLedger(entries) {
