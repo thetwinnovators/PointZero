@@ -47,6 +47,75 @@ const BACKOFF_MS = [
  *  most of what separates a client from one. */
 export const MIN_INTERVAL_MS = 1200
 
+/**
+ * How many search requests may be in flight at once, across every source.
+ *
+ * ── The shape of the traffic is what gets noticed ────────────────────────────
+ *
+ * Nothing in this app intends to hammer anybody, and it did anyway. The topics
+ * page resolves a cover per topic with four workers running at once; each cover
+ * is a `fetchAll`; each `fetchAll` is four to six HTTP calls. Twenty topics on a
+ * first visit is roughly a hundred requests in a burst, and a burst is what a
+ * rate limiter is built to catch — it cannot tell an enthusiastic page from a
+ * scraper, and it does not try.
+ *
+ * Three at a time turns that hundred into a queue. It arrives a little later
+ * and it arrives looking like a person.
+ */
+export const MAX_CONCURRENT = 3
+
+/**
+ * The most requests one source may receive in an hour.
+ *
+ * A ceiling on sustained use rather than on bursts, which the concurrency gate
+ * already handles. Nothing a person does by hand approaches this; a loop that
+ * has got away from itself passes it in minutes, which is exactly the case
+ * worth stopping before a source stops us.
+ */
+export const HOURLY_BUDGET = 120
+
+/** Jitter, as a fraction of the interval. A perfectly regular request every
+ *  1200ms is itself a signature; a person's timing is uneven. */
+const JITTER = 0.4
+
+/** When each source was called, within the last hour. */
+const recentCalls = new Map()
+
+let inFlight = 0
+const waiting = []
+
+/** Take a slot, waiting if three are already in use. */
+async function acquireSlot() {
+  if (inFlight < MAX_CONCURRENT) { inFlight += 1; return }
+  await new Promise((resolve) => waiting.push(resolve))
+  inFlight += 1
+}
+
+function releaseSlot() {
+  inFlight = Math.max(0, inFlight - 1)
+  const next = waiting.shift()
+  if (next) next()
+}
+
+/** Calls to a source in the last hour, pruning as it counts. */
+function callsThisHour(source) {
+  const cutoff = Date.now() - 60 * 60 * 1000
+  const times = (recentCalls.get(source) ?? []).filter((t) => t > cutoff)
+  recentCalls.set(source, times)
+  return times.length
+}
+
+/** Whether this source has budget left. Exported so a caller can explain a
+ *  quiet result rather than showing an empty list. */
+export function withinBudget(source) {
+  return callsThisHour(source) < HOURLY_BUDGET
+}
+
+/** What is left, for a panel that wants to show it. */
+export function budgetRemaining(source) {
+  return Math.max(0, HOURLY_BUDGET - callsThisHour(source))
+}
+
 /** Signals that mean "stop asking", as opposed to "that failed, try later". */
 const REFUSAL_STATUS = new Set([401, 403, 407, 429, 451])
 
@@ -144,9 +213,40 @@ export function noteResponse(source, res) {
  */
 export async function spaceOut(source) {
   const last = lastCallAt.get(source) ?? 0
-  const wait = last + MIN_INTERVAL_MS - Date.now()
+  // Uneven on purpose: a request exactly every 1200ms is a signature of its own.
+  const interval = MIN_INTERVAL_MS * (1 + (Math.random() - 0.5) * JITTER)
+  const wait = last + interval - Date.now()
   lastCallAt.set(source, Date.now() + Math.max(wait, 0))
   if (wait > 0) await new Promise((r) => setTimeout(r, wait))
+}
+
+/**
+ * Everything that has to be true before a source is called, and the slot held
+ * while it is.
+ *
+ * Returns null when the call must not happen — benched, or out of budget — and
+ * otherwise a function to call when the request is done. A caller that forgets
+ * to release would leak a slot, so callers use `politely` where possible.
+ */
+export async function reserve(source) {
+  if (!mayCall(source).ok) return null
+  if (!withinBudget(source)) return null
+  await acquireSlot()
+  try {
+    await spaceOut(source)
+  } catch {
+    releaseSlot()
+    return null
+  }
+  const times = recentCalls.get(source) ?? []
+  times.push(Date.now())
+  recentCalls.set(source, times)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    releaseSlot()
+  }
 }
 
 /**
@@ -157,9 +257,8 @@ export async function spaceOut(source) {
  * correctly through it.
  */
 export async function politely(source, fn) {
-  const permission = mayCall(source)
-  if (!permission.ok) return []
-  await spaceOut(source)
+  const release = await reserve(source)
+  if (!release) return []
   try {
     const out = await fn()
     // An adapter that swallows its own errors returns []. That is not a refusal
@@ -173,6 +272,8 @@ export async function politely(source, fn) {
       noteRefusal(source, `it answered ${status}, which means stop asking`)
     }
     throw e
+  } finally {
+    release()
   }
 }
 
@@ -182,6 +283,14 @@ export function benched() {
   return Object.entries(state())
     .filter(([, v]) => v.until > now)
     .map(([source, v]) => ({ source, until: v.until, reason: v.reason, strikes: v.strikes }))
+}
+
+/** Record a call against the hourly budget without making one. For tests, which
+ *  otherwise would have to wait out the spacing a hundred and twenty times. */
+export function recordCallForTest(source) {
+  const times = recentCalls.get(source) ?? []
+  times.push(Date.now())
+  recentCalls.set(source, times)
 }
 
 /** Clear every bench. For a person who has changed network or fixed a key and

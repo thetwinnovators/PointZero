@@ -8,7 +8,7 @@
 // an empty array, leaving the rest of the search pipeline untouched.
 
 import { SEARCH_CONFIG } from './searchConfig.js'
-import { mayCall, noteResponse, noteRefusal, spaceOut } from './politeness.js'
+import { reserve, noteResponse, noteRefusal } from './politeness.js'
 
 /**
  * A bench per category, not per instance.
@@ -51,9 +51,21 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
   // "CAPTCHA") are earned by exactly this loop.
   const category = opts.category || SEARCH_CONFIG.searxngCategories
   const source = sourceFor(category)
-  if (!mayCall(source).ok) return []
-  await spaceOut(source)
+  // Held for the whole request, so the topics page — four cover workers, each
+  // a fetchAll of several calls — becomes a queue rather than a burst.
+  const release = await reserve(source)
+  if (!release) return []
 
+  try {
+    return await runSearxngQuery(query, limit, signal, category, source)
+  } finally {
+    release()
+  }
+}
+
+/** The request itself. Split out so the slot above has exactly one release
+ *  regardless of which of this function's several exits is taken. */
+async function runSearxngQuery(query, limit, signal, category, source) {
   const params = new URLSearchParams({
     q: query.trim(),
     format: 'json',
@@ -65,7 +77,6 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
 
   const url = `${SEARCH_CONFIG.searxngBaseUrl}/search?${params.toString()}`
 
-  // Compose a timeout signal alongside any caller-provided AbortSignal.
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), SEARCH_CONFIG.searxngTimeoutMs)
   const onCallerAbort = () => ctrl.abort()

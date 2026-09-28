@@ -11,7 +11,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import {
   mayCall, noteRefusal, noteResponse, noteSuccess, benched, clearBenches,
-  politely, MIN_INTERVAL_MS,
+  politely, MIN_INTERVAL_MS, MAX_CONCURRENT, HOURLY_BUDGET,
+  withinBudget, budgetRemaining, recordCallForTest,
 } from './politeness.js'
 
 beforeEach(() => {
@@ -178,4 +179,80 @@ describe('what is benched right now', () => {
     expect(benched()).toEqual([])
     expect(mayCall('jina').ok).toBe(true)
   })
+})
+
+describe('the shape of the traffic', () => {
+  // The topics page runs four cover workers, each a fetchAll of four to six
+  // calls — roughly a hundred requests in a burst on a first visit. A rate
+  // limiter cannot tell an enthusiastic page from a scraper and does not try.
+  it('never lets more than three requests run at once', async () => {
+    let live = 0
+    let peak = 0
+    const work = async () => {
+      live += 1
+      peak = Math.max(peak, live)
+      await new Promise((r) => setTimeout(r, 30))
+      live -= 1
+      return []
+    }
+    // Twenty sources so per-source spacing is not what limits it.
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) => politely(`burst-${i}`, work)),
+    )
+    expect(peak).toBeLessThanOrEqual(MAX_CONCURRENT)
+  }, 20000)
+
+  it('lets every queued request through eventually', async () => {
+    let done = 0
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) => politely(`queued-${i}`, async () => { done += 1; return [] })),
+    )
+    expect(done).toBe(12)
+  }, 20000)
+
+  it('releases its slot even when the work throws', async () => {
+    await expect(politely('thrower', async () => { throw new Error('x') })).rejects.toThrow('x')
+    // If the slot leaked, three more failures would deadlock this.
+    for (let i = 0; i < 4; i++) {
+      await expect(politely(`thrower-${i}`, async () => { throw new Error('y') })).rejects.toThrow()
+    }
+    const out = await politely('after-throws', async () => ['still works'])
+    expect(out).toEqual(['still works'])
+  }, 20000)
+})
+
+describe('a budget for sustained use', () => {
+  it('reports what is left', () => {
+    expect(budgetRemaining('unused')).toBe(HOURLY_BUDGET)
+  })
+
+  // Nothing a person does by hand approaches this. A loop that has got away
+  // from itself passes it in minutes, which is the case worth stopping.
+  it('stops a source once the hour is spent', () => {
+    expect(withinBudget('spender')).toBe(true)
+    for (let i = 0; i < HOURLY_BUDGET; i++) recordCallForTest('spender')
+    expect(withinBudget('spender')).toBe(false)
+    expect(budgetRemaining('spender')).toBe(0)
+  })
+
+  it('counts each source separately', () => {
+    for (let i = 0; i < HOURLY_BUDGET; i++) recordCallForTest('busy-one')
+    expect(withinBudget('busy-one')).toBe(false)
+    expect(withinBudget('quiet-one')).toBe(true)
+  })
+})
+
+describe('timing that does not look mechanical', () => {
+  // A request exactly every 1200ms is a signature of its own.
+  it('varies the gap between calls', async () => {
+    const gaps = []
+    for (let i = 0; i < 4; i++) {
+      const before = Date.now()
+      await politely('jittered', async () => [])
+      gaps.push(Date.now() - before)
+    }
+    // The first is immediate; the rest are spaced and should not be identical.
+    const spaced = gaps.slice(1)
+    expect(new Set(spaced).size).toBeGreaterThan(1)
+  }, 20000)
 })
