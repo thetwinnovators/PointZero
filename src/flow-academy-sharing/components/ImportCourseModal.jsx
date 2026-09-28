@@ -55,7 +55,7 @@ function ToggleRow({ label, hint, checked, onChange }) {
         <p className="text-sm text-white/75">{label}</p>
         {hint && <p className="text-[11px] text-white/35 mt-0.5">{hint}</p>}
       </div>
-      <button
+      <button aria-label={label}
         onClick={() => onChange(!checked)}
         className="relative flex-shrink-0 w-9 h-5 rounded-full transition-all"
         style={{ background: checked ? '#0d9488' : 'rgba(255,255,255,0.12)' }}

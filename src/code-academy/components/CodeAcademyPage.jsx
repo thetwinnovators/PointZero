@@ -272,7 +272,7 @@ export default function CodeAcademyPage({ academy }) {
 
         {/* Swap buttons after passing */}
         {passed ? (
-          <button aria-label="Next exercise"
+          <button
             onClick={nextExercise}
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-[11px] font-semibold text-white hover:opacity-90 transition-opacity"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}

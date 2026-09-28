@@ -266,7 +266,7 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
             style={{ borderColor: 'rgba(14,210,238,0.35)' }}
           />
         ) : (
-          <button aria-label="Edit"
+          <button
             onClick={() => { setHomeInput(homeAirport); setEditingHome(true) }}
             className="flex items-center gap-1.5 text-[12px] font-mono group"
             style={{ color: homeAirport ? 'rgba(14,210,238,0.75)' : 'rgba(255,255,255,0.22)' }}
@@ -300,7 +300,7 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
             style={{ color: 'rgba(255,255,255,0.72)' }}
           />
           {searchQuery && (
-            <button
+            <button aria-label="Search"
               onMouseDown={e => { e.preventDefault(); setSearchQuery(''); setSearchResults([]) }}
               className="text-white/25 hover:text-white/55 transition-colors"
             >

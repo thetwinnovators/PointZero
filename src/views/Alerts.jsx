@@ -980,7 +980,7 @@ function QuietHoursTab() {
             Critical severity events will still be sent via all enabled channels.
           </p>
         </div>
-        <button
+        <button aria-label="Allow critical alerts during quiet hours"
           onClick={() => update('allowCriticalDuringQuietHours', !policy.allowCriticalDuringQuietHours)}
           className={`w-9 h-5 rounded-full transition-colors flex-shrink-0 ${policy.allowCriticalDuringQuietHours ? 'bg-teal-500' : 'bg-white/10'}`}
         >

@@ -20,7 +20,7 @@ export default function PresetChips({ options = [], value, onChange, multi = fal
         {options.map((opt) => {
           const on = selected.includes(opt.value)
           return (
-            <button aria-label="Toggle"
+            <button
               key={opt.value}
               type="button"
               aria-pressed={on}

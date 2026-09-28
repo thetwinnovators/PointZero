@@ -21,7 +21,7 @@ export default function HowItWorks({ pageKey, title, oneLiner, steps = [], cavea
         {/* Header */}
         <div className="flex items-center justify-between mb-3">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">{title}</span>
-          <button
+          <button aria-label="Close"
             onClick={() => setOpen(false)}
             className="p-1 rounded-md transition-colors text-white/30 hover:text-white/70 hover:bg-white/[0.06]"
           >

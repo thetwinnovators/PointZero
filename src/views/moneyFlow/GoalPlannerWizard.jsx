@@ -167,7 +167,7 @@ function Toggle({ checked, onChange, label, hint }) {
           </span>
         )}
       </span>
-      <button
+      <button aria-label={label}
         type="button"
         role="switch"
         aria-checked={checked}
@@ -611,7 +611,7 @@ function StepReview({ goals, personality, monthlyCapacity, onGenerate, onAdjust,
 
       {/* Action buttons */}
       <div className="space-y-2">
-        <button aria-label="Generate"
+        <button
           type="button"
           onClick={onGenerate}
           disabled={generating || validGoals.length === 0}

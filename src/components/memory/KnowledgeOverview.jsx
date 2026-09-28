@@ -1304,7 +1304,7 @@ function OllamaModels() {
     <div>
       {/* Status row */}
       <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <button aria-label="Toggle enabled"
+        <button
           onClick={handleToggleEnabled}
           className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
             enabled

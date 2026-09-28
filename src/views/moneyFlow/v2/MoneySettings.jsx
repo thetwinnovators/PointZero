@@ -61,9 +61,9 @@ const TAB_INTRO = {
   },
 }
 
-function Toggle({ on, onChange }) {
+function Toggle({ on, onChange, label = 'Toggle this option' }) {
   return (
-    <button
+    <button aria-label={label}
       type="button"
       role="switch"
       aria-checked={on}

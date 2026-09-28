@@ -413,7 +413,7 @@ function TxnToolbar({ filters, setFilters, totalCount, filteredCount }) {
         </div>
 
         {/* Range pill */}
-        <button
+        <button aria-label="Choose a date range"
           className="seg-btn"
           style={{
             background: 'rgba(0,0,0,0.22)',

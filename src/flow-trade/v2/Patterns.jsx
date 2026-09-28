@@ -404,7 +404,7 @@ export function Patterns() {
             onClick={() => setDetail(null)}>
             <div className="glass-panel" onClick={e => e.stopPropagation()}
               style={{ maxWidth: 620, width: '100%', padding: 24, position: 'relative', background: T.bgPrimary, border: `0.5px solid ${T.borderStrong ?? T.borderDefault}` }}>
-              <button onClick={() => setDetail(null)} style={{ position: 'absolute', top: 14, right: 14, background: 'transparent', border: 'none', color: T.fgTertiary, cursor: 'pointer' }}>
+              <button aria-label="Close" onClick={() => setDetail(null)} style={{ position: 'absolute', top: 14, right: 14, background: 'transparent', border: 'none', color: T.fgTertiary, cursor: 'pointer' }}>
                 <X size={16} />
               </button>
               <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '2px 8px', borderRadius: 999, color: bs.color, background: bs.bg, border: `0.5px solid ${bs.border}` }}>

@@ -130,7 +130,7 @@ function ProposalCard({ item, busy, onApprove, onReject, onDefer }) {
       </div>
 
       <div className="px-4 py-3 flex flex-wrap items-center gap-2" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-        <button aria-label="Approve"
+        <button
           onClick={() => onApprove(item, edited ? { title, problemStatement: rebuild() } : undefined)}
           disabled={busy}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold disabled:opacity-40"
@@ -138,7 +138,7 @@ function ProposalCard({ item, busy, onApprove, onReject, onDefer }) {
         >
           <Check size={12} aria-hidden="true" /> {edited ? 'Save edited' : 'Add to Venture Flow'}
         </button>
-        <button aria-label="Edit" onClick={() => setEditing((v) => !v)} disabled={busy}
+        <button onClick={() => setEditing((v) => !v)} disabled={busy}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] text-white/70 hover:bg-white/[0.06] disabled:opacity-40"
                 style={{ border: '1px solid rgba(255,255,255,0.14)' }}>
           <Pencil size={12} aria-hidden="true" /> {editing ? 'Done editing' : 'Edit'}

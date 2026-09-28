@@ -710,7 +710,7 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
                 {studyError}
               </p>
             )}
-            <button
+            <button aria-label="Fill in these sections"
               type="button"
               onClick={fillInStudy}
               disabled={studyBusy}

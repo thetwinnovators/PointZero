@@ -156,7 +156,7 @@ export default function MemoryPermissionCard({
 
       {/* Actions — every option the spec requires, and no default that saves. */}
       <div className={`${pad} py-3 flex flex-wrap items-center gap-2`} style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-        <button aria-label="Confirm"
+        <button
           onClick={() => onSave?.(edited ? { title, content } : undefined)}
           disabled={busy}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold disabled:opacity-40 transition-opacity"
@@ -165,7 +165,7 @@ export default function MemoryPermissionCard({
           <Check size={12} aria-hidden="true" /> {edited ? 'Save Edited' : 'Save'}
         </button>
 
-        <button aria-label="Edit"
+        <button
           onClick={() => setEditing((v) => !v)}
           disabled={busy}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white/70 disabled:opacity-40 hover:bg-white/[0.06] transition-colors"

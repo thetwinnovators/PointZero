@@ -459,7 +459,7 @@ export default function ContentDrafts() {
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <button aria-label="Copy"
+              <button
                 onClick={() => handleCopy([selected.hook, editBody].filter(Boolean).join('\n\n'))}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium transition-colors"
                 style={{ background: 'rgba(99,102,241,0.15)', color: 'rgb(165,180,252)', border: '1px solid rgba(99,102,241,0.25)' }}
@@ -475,7 +475,7 @@ export default function ContentDrafts() {
                   Save edits
                 </button>
               )}
-              <button aria-label="Favourite"
+              <button
                 onClick={() => handleStar(selected.id, selected.starred)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium bg-[color:var(--color-bg-glass)] border border-[color:var(--color-border-default)] text-[color:var(--color-text-secondary)] hover:text-amber-400 transition-colors"
               >
@@ -548,7 +548,7 @@ function PublishedPanel({ entries, bufferStatus, refreshState, onRefresh, onSave
                 </span>
               </span>
             )}
-            <button aria-label="Refresh"
+            <button
               onClick={onRefresh}
               disabled={refreshState.busy}
               className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-medium bg-[color:var(--color-bg-glass)] border border-[color:var(--color-border-default)] text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] transition-colors disabled:opacity-50"

@@ -883,7 +883,7 @@ function VideoPanel() {
                 <div className="flex items-center gap-3">
                   <img src={sourceImage.dataUrl} alt="" className="w-10 h-10 object-cover rounded-lg flex-shrink-0" style={{ border: '1px solid var(--color-border-subtle)' }} />
                   <span className="text-[12px] text-white/40 truncate flex-1">{sourceImage.name}</span>
-                  <button
+                  <button aria-label="Remove the source image"
                     onClick={() => setSourceImage(null)}
                     className="p-1 rounded-lg text-white/25 hover:text-white/60 transition-colors flex-shrink-0"
                     style={{ background: 'rgba(255,255,255,0.05)' }}

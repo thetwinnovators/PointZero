@@ -93,7 +93,7 @@ export default function QuizResults({ course, lesson, result, onRetry, onContinu
           door. */}
       <div className="flex flex-col gap-3">
         {passed ? (
-          <button aria-label="Continue"
+          <button
             onClick={allNowPassed ? onBackToSyllabus : hasNext ? onContinue : onBackToSyllabus}
             className="w-full py-3.5 rounded-lg text-sm font-semibold text-white flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-opacity"
             style={{ background: 'linear-gradient(135deg, #0d9488 0%, #6366f1 100%)' }}

@@ -662,7 +662,7 @@ export default function AgentWatchLandscape() {
           >
             <Crosshair size={12} /> Focus active
           </button>
-          <button aria-label="Play"
+          <button
             onClick={() => act(sys?.driver?.paused ? resumeOsDriver : pauseOsDriver)}
             className="landscape-btn"
             disabled={busy || !view}

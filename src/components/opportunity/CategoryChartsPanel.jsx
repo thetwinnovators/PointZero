@@ -134,7 +134,7 @@ export default function CategoryChartsPanel({ onChartsUpdated }) {
         ) : (
           <span style={{ color: 'rgba(255,255,255,0.25)' }}>No data yet</span>
         )}
-        <button aria-label="Refresh"
+        <button
           onClick={() => doSync(activeCategory, chartType)}
           disabled={syncing}
           style={{

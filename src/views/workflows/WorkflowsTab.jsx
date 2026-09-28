@@ -646,7 +646,7 @@ export default function WorkflowsTab({ onWorkflowSelect, pinnedIds = [], onPin, 
           >
             <div className="flex items-center justify-between mb-4">
               <span className="text-[11px] font-medium text-white/50">Filters</span>
-              <button onClick={() => setFilterOpen(false)} className="text-white/20 hover:text-white/55 transition-colors">
+              <button aria-label="Close the filters" onClick={() => setFilterOpen(false)} className="text-white/20 hover:text-white/55 transition-colors">
                 <X size={12} />
               </button>
             </div>

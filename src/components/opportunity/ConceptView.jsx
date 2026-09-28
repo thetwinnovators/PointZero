@@ -25,7 +25,7 @@ function CopyButton({ text, label = 'Copy' }) {
     })
   }
   return (
-    <button aria-label="Copy"
+    <button
       onClick={handleCopy}
       className={`flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors ${
         copied
@@ -52,7 +52,7 @@ function DownloadButton({ filename, content, label = 'Download' }) {
     URL.revokeObjectURL(url)
   }
   return (
-    <button aria-label="Download"
+    <button
       onClick={handleDownload}
       className="flex items-center gap-1 text-xs px-2 py-1 rounded border border-white/10 text-white/40 hover:text-white/70 hover:border-white/20 transition-colors"
     >

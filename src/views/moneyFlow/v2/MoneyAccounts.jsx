@@ -168,7 +168,7 @@ export default function MoneyAccounts() {
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
             {isPlaidConfigured() && plaidAccounts.length > 0 ? (
-              <button aria-label="Refresh"
+              <button
                 type="button"
                 onClick={doSync}
                 disabled={syncing}

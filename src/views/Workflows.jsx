@@ -94,7 +94,7 @@ export default function Workflows() {
         {/* Tab bar */}
         <div className="flex gap-0 px-6 border-b border-[color:var(--color-border-subtle)] flex-shrink-0">
           {TABS.map((t) => (
-            <button aria-label="Select tab"
+            <button
               key={t.id}
               onClick={() => selectTab(t.id)}
               data-fm-landmark={`workflows-${t.id}`}

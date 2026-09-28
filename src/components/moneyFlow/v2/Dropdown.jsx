@@ -77,7 +77,7 @@ export default function Dropdown({ options = [], value, onChange, placeholder = 
               {options.map((o) => {
                 const active = o.value === value
                 return (
-                  <button aria-label="Confirm"
+                  <button
                     key={o.value}
                     type="button"
                     role="option"

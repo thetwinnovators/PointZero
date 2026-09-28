@@ -45,7 +45,7 @@ function VoiceRow({ preset, active, onPick, disabled }) {
   return (
     <div className="flex items-center gap-3 px-3.5 py-2 transition-colors hover:bg-white/[0.04]">
       {/* Select area — clicking here picks the voice */}
-      <button aria-label="Pick"
+      <button
         onClick={onPick}
         className="flex items-center gap-3 flex-1 text-left min-w-0"
         disabled={disabled}

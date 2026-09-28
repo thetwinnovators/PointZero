@@ -72,9 +72,9 @@ const estSubs = (list) => list.reduce((a, s) => a + (SUB_EST[s] ?? 12), 0)
 // per-paycheck representation; income is stored monthly in that case.
 const CADENCE_MAP = { weekly: 'weekly', biweekly: 'biweekly', twice_month: 'semimonthly', monthly: 'monthly' }
 
-function Toggle({ on, onChange }) {
+function Toggle({ on, onChange, label = 'Toggle this option' }) {
   return (
-    <button
+    <button aria-label={label}
       type="button"
       role="switch"
       aria-checked={on}
@@ -593,7 +593,7 @@ export default function MoneyOnboarding() {
         >
           <ArrowLeft size={15} /> Back
         </button>
-        <button aria-label="Continue"
+        <button
           type="button"
           onClick={isLast ? finish : next}
           className="inline-flex items-center gap-1.5 rounded-lg bg-[#a855f7] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9333ea]"

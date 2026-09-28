@@ -427,7 +427,7 @@ function ClusterDetailModal({
                 View concept brief →
               </button>
             ) : (
-              <button aria-label="Generate"
+              <button
                 type="button"
                 onClick={onGenerate}
                 disabled={isGenerating || !canGenerate}

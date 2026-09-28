@@ -283,7 +283,7 @@ function WatchCard({ watch: w, checking, onRemove, onLogPrice, onEdit }) {
               </a>
 
               {/* Send to Telegram */}
-              <button aria-label="Send to telegram"
+              <button
                 onClick={handleSendToTelegram}
                 disabled={tgState === 'sending'}
                 className="flex items-center gap-2.5 px-3.5 py-2.5 w-full text-left text-[12px] transition-colors hover:bg-white/[0.05] disabled:opacity-40"
@@ -1010,7 +1010,7 @@ export default function FlightSearch({ prefill }) {
                   </button>
                 </div>
               ) : (
-                <button aria-label="Notifications"
+                <button
                   onClick={() => {
                     setAddingAlert(true)
                     setAlertTarget(price ? String(Math.max(1, price - 15)) : '')

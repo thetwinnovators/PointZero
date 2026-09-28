@@ -29,7 +29,7 @@ function Section({ title, defaultOpen = true, children }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <div className="border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-      <button aria-label="Expand"
+      <button
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 w-full px-4 py-3 text-left hover:bg-white/[0.02] transition-colors"
       >

@@ -290,7 +290,7 @@ export default function MoneyFinancePlan() {
                 {checklist.map((item) => {
                   const done = taskDone(item)
                   return (
-                    <button aria-label="Toggle"
+                    <button
                       key={item.id}
                       type="button"
                       onClick={() => toggle(item)}

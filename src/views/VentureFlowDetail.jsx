@@ -1101,7 +1101,7 @@ export default function VentureFlowDetail() {
         </div>
 
         <div className="flex items-center gap-2 flex-shrink-0 mt-0.5">
-          <button aria-label="Rerun"
+          <button
             onClick={() => handleRerun()}
             disabled={running}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium disabled:opacity-40 transition-opacity"
@@ -1377,7 +1377,7 @@ export default function VentureFlowDetail() {
                     </button>
                   </div>
                 ) : (
-                  <button aria-label="Generate follow-up questions"
+                  <button
                     onClick={() => generateInto('followUpQuestions', setFollowUpQuestions, buildFollowUpQuestionsPayload(item))}
                     className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
                     style={{
@@ -1421,7 +1421,7 @@ export default function VentureFlowDetail() {
                     </button>
                   </div>
                 ) : (
-                  <button aria-label="Generate problem discovery"
+                  <button
                     onClick={() => generateInto('problemDiscovery', setProblemDiscovery, buildProblemDiscoveryPayload({ ...item, followUpQuestions }))}
                     className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
                     style={{
@@ -1459,7 +1459,7 @@ export default function VentureFlowDetail() {
                       ? 'Discovery saved. Re-run the sprint to regenerate every stage from these answers, or jump to the results.'
                       : 'Discovery complete. Run the Innovation Sprint — Flow AI reads your problem statement and these answers to build the Pain Map, Solutions, Feasibility, Scorecard, and Report.'}
                   </span>
-                  <button aria-label="Rerun"
+                  <button
                     onClick={() => handleRerun()}
                     disabled={running}
                     className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold transition-transform hover:-translate-y-[1px] disabled:opacity-40"
@@ -1563,7 +1563,7 @@ export default function VentureFlowDetail() {
                   </button>
                 </div>
               ) : (
-                <button aria-label="Generate competitive research"
+                <button
                   onClick={generateCompetitiveResearch}
                   className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px]"
                   style={{
@@ -2085,7 +2085,7 @@ export default function VentureFlowDetail() {
               )}
 
               {/* Copy markdown summary */}
-              <button aria-label="Copy summary"
+              <button
                 onClick={handleCopySummary}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12px] font-medium transition-colors hover:bg-white/[0.06]"
                 style={{ color: copied ? 'var(--color-success)' : 'rgba(255,255,255,0.55)', border: `1px solid ${copied ? 'rgba(45,212,191,0.3)' : 'var(--color-border-subtle)'}` }}

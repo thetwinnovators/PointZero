@@ -1893,7 +1893,7 @@ export default function QuickChatLauncher() {
                   }}
                 >
                   {availableModels.map((m) => (
-                    <button aria-label="Confirm"
+                    <button
                       key={m}
                       type="button"
                       onClick={() => onChangeModel(m)}

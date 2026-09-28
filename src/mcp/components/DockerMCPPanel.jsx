@@ -65,7 +65,7 @@ function ServerRow({ server, onToggle, onRemove }) {
         </div>
 
         {tools.length > 0 && (
-          <button aria-label="Expand"
+          <button
             onClick={() => setExpanded((e) => !e)}
             className="flex items-center gap-1 text-[11px] text-white/35 hover:text-white/60 transition-colors flex-shrink-0"
           >
@@ -301,7 +301,7 @@ export default function DockerMCPPanel({ onServersChange = () => {} }) {
             <Download size={11} className={importing ? 'animate-bounce' : ''} />
             {importing ? 'Importing…' : 'Import from Docker Desktop'}
           </button>
-          <button aria-label="Refresh"
+          <button
             onClick={handleSync}
             disabled={syncing}
             className="flex items-center gap-1.5 text-[11px] text-white/35 hover:text-white/70 transition-colors disabled:opacity-40"
@@ -329,7 +329,7 @@ export default function DockerMCPPanel({ onServersChange = () => {} }) {
           <span>
             Imported from Docker Desktop — {importResult.added} added, {importResult.updated} updated
           </span>
-          <button onClick={() => setImportResult(null)} className="text-teal-400/50 hover:text-teal-300 ml-3">
+          <button aria-label="Dismiss the import result" onClick={() => setImportResult(null)} className="text-teal-400/50 hover:text-teal-300 ml-3">
             <X size={11} />
           </button>
         </div>

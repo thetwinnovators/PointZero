@@ -211,7 +211,7 @@ export default function StarterPromptGrid({ docs, userTopics, searches, signals,
           const label = LABELS[p.type]      || 'Prompt'
           const color = TYPE_COLORS[p.type] || 'text-[color:var(--color-tool)]'
           return (
-            <button aria-label="Send"
+            <button
               key={i}
               onClick={() => onSend(p.prompt)}
               className="flex flex-col gap-1.5 px-3.5 py-3 rounded-lg border text-left

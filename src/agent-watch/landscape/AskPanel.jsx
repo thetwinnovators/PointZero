@@ -174,7 +174,7 @@ export default function AskPanel({ onClose, onOpenTask }) {
             className="flex-1 text-[12px] rounded-lg px-2.5 py-2 bg-transparent border text-white/85 placeholder:text-white/25"
             style={{ borderColor: 'var(--color-bg-glass-strong)' }}
           />
-          <button onClick={() => ask()} disabled={busy || !question.trim()} className="landscape-btn">
+          <button aria-label="Ask" onClick={() => ask()} disabled={busy || !question.trim()} className="landscape-btn">
             <CornerDownLeft size={12} />
           </button>
         </div>

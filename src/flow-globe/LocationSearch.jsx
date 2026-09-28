@@ -89,7 +89,7 @@ export default function LocationSearch({ addPins, flyTo, onResult }) {
             className="glass-input flex-1 text-[12px]"
             required
           />
-          <button
+          <button aria-label="Search places"
             type="submit"
             disabled={loading || !query.trim()}
             className="p-2 rounded-lg bg-teal-500/10 border border-teal-500/20 text-teal-400/80 hover:bg-teal-500/20 disabled:opacity-40 transition-colors flex-shrink-0"

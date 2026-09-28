@@ -1206,7 +1206,7 @@ export default function Signals() {
                             {Object.values(userTopics).map((t) => {
                               const enabled = isTopicEnabled(t.id)
                               return (
-                                <button aria-label="Toggle topic"
+                                <button
                                   key={t.id}
                                   onClick={() => toggleTopic(t.id)}
                                   className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] text-left transition-colors hover:bg-white/[0.05]"

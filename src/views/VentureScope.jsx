@@ -238,7 +238,7 @@ export default function VentureScope() {
             <Trash2 className="w-3 h-3" />
             Reset
           </button>
-          <button aria-label="Run scan"
+          <button
             onClick={runScan}
             disabled={scanning}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-500 hover:bg-teal-400 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors"

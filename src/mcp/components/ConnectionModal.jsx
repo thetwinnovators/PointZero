@@ -425,7 +425,7 @@ export default function ConnectionModal({ item, onClose }) {
       {/* ── Footer action: full setup / detail page (MCP integrations) ─── */}
       {item.detailRoute ? (
         <div className="mt-6 flex justify-end border-t border-[color:var(--color-border-faint)] pt-4">
-          <button aria-label="Open detail"
+          <button
             type="button"
             onClick={openDetail}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 text-[13px] font-medium text-white/80 transition-colors hover:border-[rgba(45,212,191,0.4)] hover:text-[#5eead4]"

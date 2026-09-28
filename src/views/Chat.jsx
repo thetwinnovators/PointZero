@@ -662,7 +662,7 @@ function ModelPicker({ value, options, disabled, onChange }) {
           {options.map((m) => {
             const active = m === value
             return (
-              <button aria-label="Confirm"
+              <button
                 key={m}
                 onClick={() => { onChange(m); setOpen(false) }}
                 className={`w-full px-3 py-1.5 text-xs text-left flex items-center gap-2 hover:bg-white/[0.06] transition-colors ${

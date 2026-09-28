@@ -10,7 +10,7 @@ export default function OpportunityRankChart({ opportunities, onSelect, selected
         const pct = Math.round(((opp.opportunityScore ?? 0) / max) * 100)
         const isSelected = opp.id === selectedId
         return (
-          <button
+          <button aria-label={`Select ${opp.title ?? opp.id}`}
             key={opp.id}
             onClick={() => onSelect?.(opp)}
             className={`w-full text-left group transition-colors rounded-lg px-3 py-2 ${

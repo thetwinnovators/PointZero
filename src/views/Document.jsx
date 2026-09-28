@@ -314,7 +314,7 @@ export default function Document() {
               {allTopics.map((t) => {
                 const on = linkedTopicIds.has(t.id)
                 return (
-                  <button aria-label="Toggle topic"
+                  <button
                     key={t.id}
                     onClick={() => toggleTopic(t.id)}
                     className={`text-[11px] uppercase tracking-wide font-medium px-2 py-0.5 rounded border transition-colors ${

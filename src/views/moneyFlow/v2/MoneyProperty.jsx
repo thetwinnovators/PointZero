@@ -104,7 +104,7 @@ function PropertySelect({ properties, activeIdx, onSelect }) {
 
   return (
     <>
-      <button aria-label="Expand"
+      <button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}

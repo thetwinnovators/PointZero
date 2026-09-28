@@ -212,7 +212,7 @@ function StepActions({ onBack, onContinue, onSkip, continueLabel = 'Continue', m
       </div>
       <div className="right">
         {meta && <span className="step-meta">{meta}</span>}
-        <button aria-label="Continue"
+        <button
           className="btn btn-primary"
           type="button"
           onClick={onContinue}
@@ -778,7 +778,7 @@ function Step6Debts({ onboarding, setMoneyFlowOnboarding, navigate }) {
               <span className="bill-name">{d.lender}</span>
               <span className="bill-meta">{d.type} / {d.apr}% APR</span>
               <span className="bill-amount money">{fmt(d.balance)}</span>
-              <button className="bill-remove" onClick={() => setDebts(prev => prev.filter(x => x.id !== d.id))}>
+              <button aria-label="Remove this debt" className="bill-remove" onClick={() => setDebts(prev => prev.filter(x => x.id !== d.id))}>
                 <IconX size={13} />
               </button>
             </div>
@@ -1019,7 +1019,7 @@ function ToggleRow({ label, sub, value, onChange }) {
         </div>
         <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.38)' }}>{sub}</div>
       </div>
-      <button
+      <button aria-label={label}
         onClick={() => onChange(!value)}
         style={{
           width: 44, height: 24, borderRadius: 12, border: 'none',

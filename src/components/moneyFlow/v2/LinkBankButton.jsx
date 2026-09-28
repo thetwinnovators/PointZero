@@ -100,7 +100,7 @@ export default function LinkBankButton({ onLinked, countryCodes = ['US'], label 
 
   return (
     <div className="inline-flex flex-col items-end gap-1">
-      <button aria-label="Open"
+      <button
         type="button"
         onClick={open}
         disabled={busy}

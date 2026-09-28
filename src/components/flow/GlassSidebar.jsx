@@ -189,7 +189,7 @@ export default function GlassSidebar({
                     const open = openGroups.has(type.id)
                     return (
                       <div key={type.id}>
-                        <button aria-label="Toggle group"
+                        <button
                           onClick={() => toggleGroup(type.id)}
                           className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5"
                         >

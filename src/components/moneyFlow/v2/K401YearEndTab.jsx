@@ -59,7 +59,7 @@ export default function K401YearEndTab() {
           {YEAR_END_CHECKLIST.map((item) => {
             const isDone = !!checked[item.id]
             return (
-              <button aria-label="Confirm"
+              <button
                 key={item.id}
                 type="button"
                 onClick={() => setChecked((c) => ({ ...c, [item.id]: !c[item.id] }))}

@@ -16,7 +16,7 @@ const AI_MODES = [
 function ModeCard({ mode, active, onSelect, isLast }) {
   const T = useT()
   return (
-    <button aria-label="Select"
+    <button
       onClick={() => onSelect(mode.id)}
       className="text-left w-full transition-all duration-150 flex gap-0"
       style={{
@@ -95,7 +95,7 @@ function ToggleRow({ label, helper, enabled, onChange }) {
         <div style={{ fontSize: 12, fontWeight: 500, color: T.fgSecondary }}>{label}</div>
         {helper && <div style={{ fontSize: 10, color: T.fgTertiary, marginTop: 2 }}>{helper}</div>}
       </div>
-      <button
+      <button aria-label={label}
         onClick={() => onChange(!enabled)}
         className="flex-shrink-0 rounded-full relative transition-colors duration-200"
         style={{ width: 36, height: 20, background: enabled ? 'rgba(45,212,191,0.50)' : 'rgba(255,255,255,0.12)', border: `0.5px solid ${enabled ? 'rgba(45,212,191,0.6)' : 'rgba(255,255,255,0.15)'}` }}

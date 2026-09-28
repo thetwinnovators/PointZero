@@ -191,7 +191,7 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
         >
           Cancel
         </button>
-        <button aria-label="Save"
+        <button
           onClick={handleSave}
           disabled={saving}
           className="flex items-center gap-2 px-4 py-1.5 text-sm rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50 transition-colors"

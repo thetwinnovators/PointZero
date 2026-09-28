@@ -195,7 +195,7 @@ function ToolPlanPicker({ value, onChange }) {
               {tools.map((t) => {
                 const selected = value.includes(t.toolName)
                 return (
-                  <button aria-label="Toggle"
+                  <button
                     key={t.toolName}
                     type="button"
                     onClick={() => toggle(t.toolName)}

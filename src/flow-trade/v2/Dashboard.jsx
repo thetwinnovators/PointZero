@@ -622,7 +622,7 @@ function ApprovalQueue({ items, onApprove, onReject }) {
                 >
                   <XCircle size={12} /> Skip
                 </button>
-                <button aria-label="Approve"
+                <button
                   onClick={() => onApprove(item.id, 1)}
                   className="flex items-center gap-1 rounded-lg px-3 py-1.5 transition-all duration-120"
                   style={{ fontSize: 12, fontWeight: 500, color: dirColor, background: isLong ? 'rgba(45,212,191,0.10)' : 'rgba(251,113,133,0.10)', border: `0.5px solid ${dirColor}55` }}
