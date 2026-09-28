@@ -21,7 +21,25 @@ async function ensureGmailClient(configDir: string) {
   } catch {
     throw new Error('adapter_failure: Could not read connections.json')
   }
-  const g = raw?.google_oauth as any
+  /**
+   * The stored OAuth entry.
+   *
+   * Named rather than `as any` because this is a credential: every field below
+   * is handed to the Google client, and with `any` a renamed key produced
+   * `undefined` there instead of failing here. Every field is optional on
+   * purpose — the file is written by a connect flow that may have been
+   * interrupted, so a half-written entry is a real shape and the guard below is
+   * what rejects it.
+   */
+  const g = raw?.google_oauth as {
+    accessToken?: string
+    refreshToken?: string
+    clientId?: string
+    clientSecret?: string
+    expiresAt?: number
+    status?: string
+  } | undefined
+
   if (!g?.accessToken || g?.status !== 'connected') {
     throw new Error(
       'adapter_failure: Gmail not connected. Open Connections → Gmail and click Connect.',
