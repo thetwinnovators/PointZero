@@ -5,8 +5,21 @@
 
 import { PACKAGE_VERSION, PACKAGE_TYPE } from './exportTypes.js'
 
+/** A list, or null when there is nothing — so an absent section stays absent
+ *  rather than arriving as an empty array that reads as "asked and answered". */
+const listOrNull = (v) => (Array.isArray(v) && v.length > 0 ? v : null)
+
 /**
  * Strip or preserve progress fields from a lesson based on includeProgress.
+ *
+ * ── Everything the reader sees travels ───────────────────────────────────────
+ *
+ * This function lists the fields by hand, which means a field added to a lesson
+ * is silently dropped from every share until somebody remembers this file. That
+ * happened: the term deep dives and the questions to consider were added to the
+ * lesson view and the PDFs, and a shared course arrived without them — the same
+ * drift that hit the two PDF exporters, a third time. `__tests__` now holds the
+ * list against what a lesson actually carries.
  */
 function shapeLessonForExport(lesson, includeProgress) {
   const base = {
@@ -21,10 +34,27 @@ function shapeLessonForExport(lesson, includeProgress) {
     recap:       lesson.recap       || null,
     glossary:    lesson.glossary    || null,
     quiz:        lesson.quiz        || null,
+    // The study material. The first two are what the lesson view shows; the
+    // rest are what the PDF exports use, and a recipient who imports this course
+    // will export those PDFs from their own copy.
+    termDetails: listOrNull(lesson.termDetails),
+    questions:   listOrNull(lesson.questions),
+    steps:       listOrNull(lesson.steps),
+    pitfalls:    listOrNull(lesson.pitfalls),
+    checklist:   listOrNull(lesson.checklist),
+    takeaways:   listOrNull(lesson.takeaways),
   }
 
   if (includeProgress) {
-    base.status          = lesson.status
+    // The score travels; the gate does not.
+    //
+    // `status` used to be copied verbatim, so a course still carrying `locked`
+    // from an older version of this app shipped that lock to whoever it was
+    // sent to. Nothing in the app writes `locked` any more — see
+    // `flow-academy/__tests__/lessonsAlwaysAvailable.test.js` — but a course
+    // saved before that change still has it on disk, and a share is exactly
+    // where an old value gets a second life.
+    base.status          = lesson.status === 'passed' ? 'passed' : 'unlocked'
     base.bestScore       = lesson.bestScore       ?? null
     base.lastAttemptAt   = lesson.lastAttemptAt   ?? null
   } else {

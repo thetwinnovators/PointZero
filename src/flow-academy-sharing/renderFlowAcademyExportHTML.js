@@ -38,11 +38,10 @@ body{background:var(--bg);color:#fff;font-family:var(--font);min-height:100vh;di
 .sb-home{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:12px;font-weight:600;color:rgba(255,255,255,.5);cursor:pointer;border:none;background:none;width:100%;text-align:left;border-bottom:1px solid var(--border);transition:color .15s}
 .sb-home:hover{color:#2dd4bf}
 .sb-item{display:flex;align-items:flex-start;gap:8px;padding:8px 14px;cursor:pointer;border:none;background:none;width:100%;text-align:left;border-left:2px solid transparent;transition:all .15s}
-.sb-item:hover:not(.lk){background:rgba(255,255,255,.03)}
+.sb-item:hover{background:rgba(255,255,255,.03)}
 .sb-item.ac{background:rgba(13,148,136,.12);border-left-color:#0d9488}
-.sb-item.lk{opacity:.35;cursor:not-allowed}
 .dot{width:14px;height:14px;border-radius:50%;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700}
-.dot.p{background:#0d9488;color:#fff}.dot.u{border:1.5px solid rgba(45,212,191,.6)}.dot.l{background:rgba(255,255,255,.07)}
+.dot.p{background:#0d9488;color:#fff}.dot.u{border:1.5px solid rgba(45,212,191,.6)}
 .sb-lbl{font-size:11.5px;color:rgba(255,255,255,.6);line-height:1.4}
 .sb-item.ac .sb-lbl{color:rgba(255,255,255,.92);font-weight:600}
 .main{flex:1;overflow-y:auto;padding:24px}
@@ -63,9 +62,8 @@ body{background:var(--bg);color:#fff;font-family:var(--font);min-height:100vh;di
 .chip{padding:4px 12px;border-radius:8px;background:#f1f5f9;border:1px solid #e2e8f0;font-size:12px;font-weight:600;color:#475569}
 .l-list{display:flex;flex-direction:column;gap:8px}
 .l-row{display:flex;align-items:flex-start;gap:12px;padding:13px 15px;border-radius:12px;border:1px solid #e2e8f0;background:rgba(255,255,255,.7);cursor:pointer;transition:all .15s;text-align:left;width:100%}
-.l-row:hover:not(.lk){border-color:#99f6e4;background:rgba(240,253,250,.6)}
+.l-row:hover{border-color:#99f6e4;background:rgba(240,253,250,.6)}
 .l-row.ps{border-color:#a7f3d0;background:rgba(240,253,249,.5)}
-.l-row.lk{opacity:.5;cursor:not-allowed}
 .l-ico{font-size:15px;flex-shrink:0;margin-top:1px}
 .l-t{font-size:14px;font-weight:700;color:#0f172a;margin-bottom:3px}
 .l-s{font-size:12px;color:#64748b;line-height:1.4}
@@ -87,6 +85,22 @@ pre.cb{background:#1a1d2e;border-radius:12px;overflow:hidden;margin:12px 0 18px;
 .ex-code{padding:10px;background:#f8f9fc;border-top:1px solid #e0e7ff}
 .recap{background:#f0fdf9;border:1px solid #ccfbf1;border-radius:12px;padding:15px 17px;margin-bottom:26px;font-size:14px;color:#0f4a3f;line-height:1.6}
 .recap-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#0d9488;margin-bottom:7px;display:block}
+/* Term deep dives and questions to consider — the same two sections the lesson
+   view shows, in the same order and with the same weight. The rule they follow
+   there: a term keeps its one-line definition above the paragraph, and a
+   question keeps its answer folded away so it can be sat with first. */
+.td{border-left:2px solid #e2e8f0;padding-left:16px;margin-bottom:13px}
+.td-t{font-size:14px;font-weight:700;color:#1e293b}
+.td-d{font-size:12px;font-style:italic;color:#94a3b8;margin-top:2px}
+.td-b{font-size:14px;color:#475569;line-height:1.65;margin-top:6px}
+.qc{border:1px solid #e2e8f0;background:rgba(255,255,255,.7);border-radius:12px;padding:16px;margin-bottom:9px}
+.qc summary{display:flex;align-items:flex-start;gap:12px;cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:#1e293b}
+.qc summary::-webkit-details-marker{display:none}
+.qc-n{width:20px;height:20px;border-radius:50%;border:1px solid #5eead4;color:#0d9488;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.qc-q{flex:1}
+.qc-c{flex-shrink:0;color:#cbd5e1;transition:transform .15s;margin-top:2px}
+.qc[open] .qc-c{transform:rotate(90deg)}
+.qc-a{font-size:14px;color:#475569;line-height:1.65;margin-top:10px;padding-left:32px}
 .q-hdr{margin-bottom:18px}
 .q-title{font-size:17px;font-weight:800;color:#0f172a;margin-bottom:3px}
 .q-sub{font-size:13px;color:#64748b}
@@ -133,12 +147,18 @@ function buildViewerJS() {
 var C=JSON.parse(document.getElementById('__c__').textContent);
 var O=JSON.parse(document.getElementById('__o__').textContent);
 var guided=O.viewerMode==='guided';
-var S={view:'syllabus',li:0,ans:{},sub:{},scores:{},unlocked:{}};
+var S={view:'syllabus',li:0,ans:{},sub:{},scores:{}};
 
-/* Guided viewers work through the course one lesson at a time; read-only
-   viewers get all of it at once. The gate is derived from recorded scores
-   rather than from a lesson status, because the app that builds these packages
-   no longer locks anything and so never writes one. */
+/* ── Nothing here is locked ─────────────────────────────────────────────────
+   Guided mode used to gate: lesson two stayed shut until the quiz on lesson one
+   was passed, with a padlock on the row. The app itself stopped doing that —
+   a syllabus you cannot read past the first page is not much of a plan, and
+   skimming lesson five before committing an evening is an ordinary thing to
+   want — and a file you send somebody else is the last place to reintroduce it.
+   You cannot even tell them to unlock it.
+
+   Guided mode is now what the app does: it records scores, tracks progress and
+   points at where you left off. It does not decide what you may read. */
 C.lessons.forEach(function(l){
   if(l.bestScore!=null){
     var ps=(l.quiz&&l.quiz.passingScore)||70;
@@ -146,17 +166,11 @@ C.lessons.forEach(function(l){
     S.sub[l.id]=true;
   }
 });
-C.lessons.forEach(function(l,i){
-  var done=S.scores[l.id]&&S.scores[l.id].passed;
-  if(!guided||i===0||done)S.unlocked[l.id]=true;
-  if(guided&&done&&C.lessons[i+1])S.unlocked[C.lessons[i+1].id]=true;
-});
 
 function pct(){
   var d=C.lessons.filter(function(l){return S.scores[l.id]&&S.scores[l.id].passed;}).length;
   return C.lessons.length?Math.round(d/C.lessons.length*100):0;
 }
-function isLocked(l){return guided&&!S.unlocked[l.id];}
 
 /* DOM helpers — no innerHTML on untrusted data */
 function el(tag,cls,txt){
@@ -236,11 +250,10 @@ function renderSidebar(){
   sb.appendChild(el('div','sb-sec','Lessons'));
   C.lessons.forEach(function(l,i){
     var ac=S.view==='lesson'&&S.li===i;
-    var lk=isLocked(l);
     var ps=S.scores[l.id]&&S.scores[l.id].passed;
-    var item=el('button','sb-item'+(ac?' ac':'')+(lk?' lk':''));
-    if(!lk)item.addEventListener('click',function(n){return function(){openLesson(n);};}(i));
-    item.appendChild(el('div','dot '+(ps?'p':lk?'l':'u'),ps?'✓':''));
+    var item=el('button','sb-item'+(ac?' ac':''));
+    item.addEventListener('click',function(n){return function(){openLesson(n);};}(i));
+    item.appendChild(el('div','dot '+(ps?'p':'u'),ps?'✓':''));
     item.appendChild(el('div','sb-lbl',l.title));
     sb.appendChild(item);
   });
@@ -266,7 +279,7 @@ function goSyllabus(){
   var next=null;
   for(var ni=0;ni<C.lessons.length;ni++){
     var nl=C.lessons[ni];
-    if(!isLocked(nl)&&!(S.scores[nl.id]&&S.scores[nl.id].passed)){next=ni;break;}
+    if(!(S.scores[nl.id]&&S.scores[nl.id].passed)){next=ni;break;}
   }
   if(next!==null){
     var sb2=btn('start-btn',p===0?'▶ Start Lesson 1':'▶ Continue — '+C.lessons[next].title,function(n){return function(){openLesson(n);};}(next));
@@ -287,10 +300,10 @@ function goSyllabus(){
   card.appendChild(el('div','sh','Lessons'));
   var ll=el('div','l-list');
   C.lessons.forEach(function(l,i){
-    var lk=isLocked(l),ps3=S.scores[l.id]&&S.scores[l.id].passed,sc=S.scores[l.id]?S.scores[l.id].score:null;
-    var row=el('button','l-row'+(ps3?' ps':'')+(lk?' lk':''));
-    if(!lk)row.addEventListener('click',function(n){return function(){openLesson(n);};}(i));
-    row.appendChild(el('span','l-ico',ps3?'✅':lk?'🔒':'⭕'));
+    var ps3=S.scores[l.id]&&S.scores[l.id].passed,sc=S.scores[l.id]?S.scores[l.id].score:null;
+    var row=el('button','l-row'+(ps3?' ps':''));
+    row.addEventListener('click',function(n){return function(){openLesson(n);};}(i));
+    row.appendChild(el('span','l-ico',ps3?'✅':'⭕'));
     var info=el('div');info.style.flex='1';info.style.minWidth='0';
     info.appendChild(el('div','l-t',(i+1)+'. '+l.title));
     if(l.summary)info.appendChild(el('div','l-s',l.summary));
@@ -344,14 +357,44 @@ function openLesson(index){
       card.appendChild(ec);
     });
   }
+  /* Each of these, in more detail — the term deep dives, in the lesson view's
+     order: after the examples, before the questions. */
+  if(l.termDetails&&l.termDetails.length){
+    card.appendChild(el('div','sh','💡 Each of these, in more detail'));
+    l.termDetails.forEach(function(d){
+      var w=el('div','td');
+      w.appendChild(el('p','td-t',d.term));
+      var def=l.glossary&&l.glossary[String(d.term).toLowerCase()];
+      if(def)w.appendChild(el('p','td-d',def));
+      var b=el('p','td-b');b.appendChild(makeParagraph(d.detail));
+      w.appendChild(b);
+      card.appendChild(w);
+    });
+  }
+  /* Questions to consider — not the quiz. Folded, so the question can be sat
+     with before the answer is read, exactly as in the app. */
+  if(l.questions&&l.questions.length){
+    card.appendChild(el('div','sh','❓ Questions to consider'));
+    l.questions.forEach(function(q,qi){
+      var d=el('details','qc');
+      var s=document.createElement('summary');
+      s.appendChild(el('span','qc-n',String(qi+1)));
+      s.appendChild(el('span','qc-q',q.question));
+      s.appendChild(el('span','qc-c','›'));
+      d.appendChild(s);
+      var a=el('div','qc-a');a.appendChild(makeParagraph(q.answer));
+      d.appendChild(a);
+      card.appendChild(d);
+    });
+  }
   if(l.recap){
-    var rc=el('div','recap');rc.appendChild(el('span','recap-lbl','📌 Recap'));rc.appendChild(document.createTextNode(l.recap));card.appendChild(rc);
+    var rc=el('div','recap');rc.appendChild(el('span','recap-lbl','📌 Quick recap'));rc.appendChild(document.createTextNode(l.recap));card.appendChild(rc);
   }
   if(l.quiz&&l.quiz.questions&&l.quiz.questions.length){card.appendChild(buildQuiz(l,index));}
   var ns=el('div','nav-strip');
   if(index>0)ns.appendChild(btn('r-btn sc','← Previous',function(n){return function(){openLesson(n);};}(index-1)));
   ns.appendChild(btn('r-btn sc','Course Overview',goSyllabus));
-  if(index<C.lessons.length-1&&!isLocked(C.lessons[index+1])){
+  if(index<C.lessons.length-1){
     ns.appendChild(btn('r-btn pr','Next →',function(n){return function(){openLesson(n);};}(index+1)));
   }
   card.appendChild(ns);
@@ -359,21 +402,29 @@ function openLesson(index){
   setHeader('Lesson '+(index+1),l.title);
 }
 
-/* Quiz */
+/* Quiz
+
+   The two viewer modes differ here and nowhere else, now that neither one shuts
+   a lesson. Guided marks the quiz as the reader works through it; read-only
+   renders it already answered with the correct option marked, so the course
+   reads end to end as a document. Both show every lesson. */
 function buildQuiz(l,idx){
-  var lid=l.id,sub=S.sub[lid],score=S.scores[lid],ans=S.ans[lid]||{},qs=l.quiz.questions,ps=(l.quiz.passingScore)||70;
+  var lid=l.id,score=S.scores[lid],ans=S.ans[lid]||{},qs=l.quiz.questions,ps=(l.quiz.passingScore)||70;
+  var sub=guided?S.sub[lid]:true;
   var wrap=el('div');
   var qh=el('div','q-hdr');
   qh.appendChild(el('div','sh','📝 Quiz'));
   qh.appendChild(el('div','q-title',l.title));
-  qh.appendChild(el('div','q-sub','Answer all '+qs.length+' questions · '+ps+'% to pass'));
+  qh.appendChild(el('div','q-sub',guided
+    ?'Answer all '+qs.length+' questions · '+ps+'% to pass'
+    :qs.length+' questions, shown with their answers'));
   wrap.appendChild(qh);
   qs.forEach(function(q,qi){
     var qc=el('div','q-card');
     var qt=el('div','q-txt');qt.appendChild(el('span','q-num',(qi+1)+'.'));qt.appendChild(document.createTextNode(q.question));qc.appendChild(qt);
     q.options.forEach(function(opt,oi){
       var letter=String.fromCharCode(65+oi);
-      var isSel=ans[qi]===oi;
+      var isSel=guided&&ans[qi]===oi;
       var cls='opt'+(sub?' dis':'')+(sub&&oi===q.correctIndex?' ok':sub&&isSel&&oi!==q.correctIndex?' no':!sub&&isSel?' sel':'');
       var ob=el('button',cls);
       if(!sub)ob.addEventListener('click',function(li2,qi2,oi2){return function(){pick(li2,qi2,oi2,idx);};}(lid,qi,oi));
@@ -389,7 +440,7 @@ function buildQuiz(l,idx){
     var sb3=btn('sub-btn',all?'Submit answers':'Answer all questions ('+answered+' / '+qs.length+')',all?function(){doSubmit(lid,idx);}:null);
     if(!all)sb3.disabled=true;
     wrap.appendChild(sb3);
-  } else if(score){
+  } else if(guided&&score){
     var passed=score.passed;
     var res=el('div','res '+(passed?'ok':'no'));
     res.appendChild(el('div','res-sc',score.score+'%'));
@@ -411,7 +462,6 @@ function doSubmit(lid,idx){
   qs.forEach(function(q,qi){if(ans[qi]===q.correctIndex)correct++;});
   var score=Math.round(correct/qs.length*100),ps=(l.quiz.passingScore)||70,passed=score>=ps;
   S.sub[lid]=true;S.scores[lid]={score:score,passed:passed};
-  if(guided&&passed&&idx<C.lessons.length-1)S.unlocked[C.lessons[idx+1].id]=true;
   var mc=document.getElementById('mc');var st=mc.scrollTop;
   openLesson(idx);mc.scrollTop=st;
 }

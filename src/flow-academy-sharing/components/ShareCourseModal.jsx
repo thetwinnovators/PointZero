@@ -94,17 +94,22 @@ function ToggleRow({ icon: Icon, label, hint, checked, onChange }) {
 
 // ── ViewerMode select (only shown when HTML is included) ───────────────────────
 
+// Neither mode shuts a lesson. Guided mode used to: lesson two stayed locked
+// until the quiz on lesson one was passed. The app stopped doing that, and a
+// file somebody else opens is the last place to keep it — they cannot ask you
+// to unlock it. What is left is the difference that was always the useful one:
+// whether the quiz marks itself as they go, or the course reads as a document.
 function ViewerModeSelect({ value, onChange }) {
   const opts = [
     {
       id: VIEWER_MODES.GUIDED,
       label: 'Guided mode',
-      hint: 'Lessons unlock sequentially; quiz must pass to advance',
+      hint: 'Quizzes are marked and progress is tracked; every lesson stays open',
     },
     {
       id: VIEWER_MODES.READ_ONLY,
       label: 'Read-only mode',
-      hint: 'All content visible immediately, no quiz gates',
+      hint: 'The course as a document — quizzes shown with their answers',
     },
   ]
 

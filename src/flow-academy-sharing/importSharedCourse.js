@@ -28,6 +28,27 @@ function validateLesson(raw, index) {
       language:    e?.language ? str(e.language, 20) : null,
     })) : null,
     recap:       raw.recap  ? str(raw.recap,  2000) : null,
+    // The study material, bounded the same way everything else here is. A
+    // package built before these existed simply has none, which is the ordinary
+    // case and not a failure.
+    termDetails: arr(raw.termDetails).slice(0, 8).map((t) => ({
+      term:   str(t?.term, 80),
+      detail: str(t?.detail, 1500),
+    })).filter((t) => t.term && t.detail),
+    questions:   arr(raw.questions).slice(0, 6).map((q) => ({
+      question: str(q?.question, 500),
+      answer:   str(q?.answer, 1500),
+    })).filter((q) => q.question && q.answer),
+    steps:       arr(raw.steps).slice(0, 8).map((s) => ({
+      title:  str(s?.title, 200),
+      detail: str(s?.detail, 1000),
+    })).filter((s) => s.title || s.detail),
+    pitfalls:    arr(raw.pitfalls).slice(0, 6).map((p) => ({
+      mistake: str(p?.mistake, 500),
+      instead: str(p?.instead, 500),
+    })).filter((p) => p.mistake),
+    checklist:   arr(raw.checklist).slice(0, 8).map((c) => str(c, 300)).filter(Boolean),
+    takeaways:   arr(raw.takeaways).slice(0, 5).map((t) => str(t, 500)).filter(Boolean),
     glossary:    (raw.glossary && typeof raw.glossary === 'object' && !Array.isArray(raw.glossary))
       ? Object.fromEntries(
           Object.entries(raw.glossary)
