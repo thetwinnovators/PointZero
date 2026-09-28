@@ -8,6 +8,24 @@
 // an empty array, leaving the rest of the search pipeline untouched.
 
 import { SEARCH_CONFIG } from './searchConfig.js'
+import { mayCall, noteResponse, noteRefusal, spaceOut } from './politeness.js'
+
+/**
+ * A bench per category, not per instance.
+ *
+ * The instance is one process but its lanes sit in front of different engines,
+ * and measured here they are in opposite health: the general lane returns
+ * nothing with brave "Suspended: too many requests" and duckduckgo "CAPTCHA",
+ * while the videos lane returns a hundred and ten results from engines that are
+ * perfectly happy.
+ *
+ * Sharing one key made those two fight. The general lane would bench the
+ * instance, the videos lane would answer and clear the bench, and the next
+ * search would hammer the suspended engines again — the benching cancelled
+ * itself out and nothing was protected. Keyed by category, the dead lane stays
+ * benched and the working one keeps working.
+ */
+const sourceFor = (category) => `searxng:${category || 'general'}`
 import { extractYouTubeId } from '../manualIngest.js'
 
 let lastErrorAt = 0
@@ -27,8 +45,15 @@ function devWarn(message, detail) {
 export async function searchSearxng(query, limit = 15, signal, opts = {}) {
   if (!SEARCH_CONFIG.searxngEnabled) return []
   if (!query || !query.trim()) return []
-
+  // A benched instance is one that has been answering 429 or serving a
+  // challenge page. Asking it again is what lengthens the bench on the engines
+  // behind it — the upstream suspensions ("Suspended: too many requests",
+  // "CAPTCHA") are earned by exactly this loop.
   const category = opts.category || SEARCH_CONFIG.searxngCategories
+  const source = sourceFor(category)
+  if (!mayCall(source).ok) return []
+  await spaceOut(source)
+
   const params = new URLSearchParams({
     q: query.trim(),
     format: 'json',
@@ -53,6 +78,7 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onCallerAbort)
     if (signal?.aborted || err?.name === 'AbortError') return []
+    noteRefusal(source, 'the instance could not be reached')
     devWarn(
       'Network error reaching SearXNG. Is the instance running? Check the proxy target in vite.config.js.',
       err?.message,
@@ -62,6 +88,7 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
   clearTimeout(timer)
   signal?.removeEventListener('abort', onCallerAbort)
 
+  noteResponse(source, res)
   if (!res.ok) {
     devWarn(
       `SearXNG returned HTTP ${res.status}. ` +
@@ -80,6 +107,9 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
   try {
     json = JSON.parse(text)
   } catch {
+    // An HTML challenge page arrives as a 200, so the status said nothing. It
+    // is still the instance declining to answer.
+    noteRefusal(source, 'it returned a challenge page instead of results')
     devWarn(
       'SearXNG returned non-JSON. The instance probably has format=json disabled or returned an HTML challenge page.',
       `content-type: ${ct}`,
@@ -88,7 +118,50 @@ export async function searchSearxng(query, limit = 15, signal, opts = {}) {
   }
 
   const results = Array.isArray(json?.results) ? json.results : []
+
+  // ── A healthy instance in front of suspended engines ──
+  //
+  // SearXNG answers 200 whether or not anything behind it worked, so the status
+  // says nothing about whether we are welcome. What matters is
+  // `unresponsive_engines`, which is where the upstream refusals show up:
+  // brave "Suspended: too many requests", duckduckgo "CAPTCHA", karmasearch
+  // "Suspended: access denied".
+  //
+  // Those suspensions are the reputation this guard exists to protect, and they
+  // are earned by continuing to ask through an instance that is relaying the
+  // refusal. Our own instance is fine; the engines behind it are not, and
+  // benching it is how we stop leaning on them.
+  if (results.length === 0 && isRefusedUpstream(json)) {
+    noteRefusal(source, `every ${category} engine behind the instance is rate-limited or serving a CAPTCHA`)
+    devWarn(
+      'SearXNG answered but every engine refused. Benching it so the upstream suspensions '
+      + 'are allowed to expire rather than being renewed.',
+      JSON.stringify(json?.unresponsive_engines ?? []).slice(0, 200),
+    )
+    return []
+  }
+
   return results.slice(0, limit).map((r) => toItem(r, category)).filter(Boolean)
+}
+
+/** Words an engine uses when it is refusing rather than merely failing. */
+const UPSTREAM_REFUSAL = /suspend|captcha|too many|rate.?limit|denied|forbidden|blocked|quota/i
+
+/**
+ * Whether an empty answer is the engines refusing rather than the query being
+ * obscure.
+ *
+ * A query genuinely nobody has written about comes back empty with every engine
+ * responsive, and must not bench anything.
+ */
+function isRefusedUpstream(json) {
+  const unresponsive = Array.isArray(json?.unresponsive_engines) ? json.unresponsive_engines : []
+  if (unresponsive.length === 0) return false
+  // Each entry is [engineName, reason]; older builds use a plain string.
+  return unresponsive.some((entry) => {
+    const reason = Array.isArray(entry) ? entry.slice(1).join(' ') : String(entry ?? '')
+    return UPSTREAM_REFUSAL.test(reason)
+  })
 }
 
 // Convenience wrapper for the `videos` lane — drops non-YouTube hits since

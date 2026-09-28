@@ -10,6 +10,7 @@ import { getCached, setCached } from './cache.js'
 import { interpretQuery, buildQueries } from './intent.js'
 import { rankItems, diversify } from './rank.js'
 import { normalizeItem, dedupeItems } from './result.js'
+import { benched } from './politeness.js'
 
 const TTL_MS = 30 * 60 * 1000 // 30 minutes
 
@@ -87,8 +88,18 @@ export async function fetchAll(query, signal, opts = {}) {
   const errors = [...lane1.errors]
   const queries = [intent.normalizedQuery]
 
-  // Lane 2 — gated expansion. Only fan out when Lane 1 didn't already provide enough.
-  if (items.length < EXACT_LANE_THRESHOLD) {
+  // Lane 2 — gated expansion. Only fan out when Lane 1 didn't already provide
+  // enough *and* the sources were actually answering.
+  //
+  // This gate used to read the count alone, which inverted the intent the
+  // moment a source started refusing: a blocked article lane returns nothing,
+  // nothing is below the threshold, so being blocked triggered three more
+  // queries across every source — the loop that earns the block in the first
+  // place. Thin results from working sources mean the query was narrow and
+  // expansion helps. Thin results from benched ones mean the sources are gone
+  // and expansion is just noise aimed at somebody who has already said no.
+  const anyBenched = benched().length > 0
+  if (items.length < EXACT_LANE_THRESHOLD && !anyBenched) {
     const expansions = buildQueries(intent, opts.seed || null, 3).slice(1)
     if (expansions.length > 0) {
       const expansionResults = await Promise.all(

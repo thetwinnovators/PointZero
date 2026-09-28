@@ -1,11 +1,19 @@
 // Jina AI Search — free general-web search API. Returns title + url + description
 // from across the web. CORS-friendly, no API key required for moderate volume
 // (rate-limited per IP). On failure (rate limit, downtime), returns empty silently.
+import { mayCall, noteResponse, noteRefusal, spaceOut } from './politeness.js'
+
 const JINA_BASE = 'https://s.jina.ai'
+const SOURCE = 'jina'
 
 export async function searchWeb(query, limit = 10, signal) {
   if (!query || !query.trim()) return []
+  // Jina answers 401 with "blocked from performing anonymous queries due to bad
+  // network reputation" once it has decided against a network. Continuing to
+  // ask after that is what earned the decision; this is where we stop.
+  if (!mayCall(SOURCE).ok) return []
   try {
+    await spaceOut(SOURCE)
     const url = `${JINA_BASE}/${encodeURIComponent(query.trim())}`
     const res = await fetch(url, {
       signal,
@@ -14,13 +22,16 @@ export async function searchWeb(query, limit = 10, signal) {
         'X-Respond-With': 'no-content',  // skip full-page extraction, faster
       },
     })
+    noteResponse(SOURCE, res)
     if (!res.ok) return []
     const text = await res.text()
     let json
     try { json = JSON.parse(text) } catch { return [] }
     const results = json.data || json.results || []
     return results.slice(0, limit).map(toItem).filter(Boolean)
-  } catch {
+  } catch (e) {
+    // An abort is the caller changing its mind, not the source refusing.
+    if (e?.name !== 'AbortError') noteRefusal(SOURCE, 'the request could not be completed')
     return []
   }
 }
