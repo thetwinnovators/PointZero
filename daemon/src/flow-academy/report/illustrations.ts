@@ -99,6 +99,19 @@ export function resetIllustrationCache(): void {
 }
 
 /**
+ * The illustration aimed at a named section, or null.
+ *
+ * `section-ideas.svg` targets the section whose slug is `ideas`, whatever its
+ * heading currently reads. This is the exact way to art-direct a document —
+ * one file per section, no guessing about which words appear where — and it is
+ * checked before any keyword matching, so an explicit aim always wins.
+ */
+export function illustrationForSection(slug: string): Illustration | null {
+  const want = `section-${String(slug || '').toLowerCase()}.svg`
+  return availableIllustrations().find((i) => i.file.toLowerCase() === want) ?? null
+}
+
+/**
  * The best illustration for some text, or null.
  *
  * Null is the ordinary answer and not a failure. An illustration whose filename

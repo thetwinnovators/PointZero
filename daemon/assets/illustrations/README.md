@@ -31,7 +31,35 @@ that the licence of each one allows redistribution. unDraw's does not.
 
 ## Naming, which is how they get matched
 
-A file is chosen by its own filename. `data-validation.svg` is used for a
+There are two ways to aim a file, and the first is exact.
+
+### 1. By section — `section-<slug>.svg`
+
+Every section of a lesson PDF has a stable slug. Name a file after one and it
+goes there, whatever the heading currently reads:
+
+| File | Section |
+|---|---|
+| `section-teaches.svg` | What this lesson teaches |
+| `section-lesson.svg` | The lesson |
+| `section-ideas.svg` | How the ideas connect |
+| `section-examples.svg` | Worked examples |
+| `section-practice.svg` | Putting it to work |
+| `section-recap.svg` | Recap, and check yourself |
+| `section-answers.svg` | Answer key |
+
+Fill in all seven and every section carries artwork. Fill in one and only that
+one does. There is no cap: whether seven pictures read as landmarks or as
+wallpaper depends on the pictures, so it is your call, made by how many files
+you put here.
+
+Slugs rather than headings on purpose — a heading is prose and will be
+reworded, and every filename chosen for the old wording would quietly stop
+matching.
+
+### 2. By subject
+
+A file is otherwise chosen by its own filename. `data-validation.svg` is used for a
 section whose text mentions both "data" and "validation"; every word in the name
 has to appear, so a longer, more descriptive name is a more precise match and a
 vaguer one matches more loosely.
@@ -50,9 +78,17 @@ Useless:
     undraw_re_5tjy.svg      (matches nothing — rename it)
     image1.svg              (matches nothing useful)
 
+A subject-named file is matched against each section's own title and lede, and
+— for the opening section only — against the lesson and course titles. That
+last restriction matters: the lesson title appears in every section's text, so
+without it a file named after the subject would claim all seven.
+
 If nothing matches, the section gets no illustration. That is deliberate: an
 unrelated picture beside a lesson is worse than none, because a reader will try
 to read meaning into it.
+
+A `section-` file always wins over a keyword match, and each file is used at
+most once per document.
 
 ## What happens to the file
 

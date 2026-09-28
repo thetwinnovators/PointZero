@@ -46,7 +46,9 @@ import {
   conceptFlow, courseTrack, iconFor, iconSvg, FIGURE_CSS,
   procedureFigure, pitfallFigure, checklistFigure, PRACTICAL_FIGURE_CSS,
 } from './topicFigures.js'
-import { illustrationFor, illustrationSvg, ILLUSTRATION_CSS } from './illustrations.js'
+import {
+  illustrationFor, illustrationForSection, illustrationSvg, ILLUSTRATION_CSS,
+} from './illustrations.js'
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 //
@@ -256,7 +258,15 @@ export { courseTrack, conceptFlow, courseMap, iconFor, iconSvg } from './topicFi
 
 // ── Sections ─────────────────────────────────────────────────────────────────
 
-interface Section { title: string; lede: string; body: string }
+/**
+ * `slug` is the stable name a person aims artwork at.
+ *
+ * Titles are prose and will be reworded — "Recap, and check yourself" could
+ * become something else tomorrow and every filename chosen for it would quietly
+ * stop matching. A slug is part of the contract instead: `section-recap.svg`
+ * keeps working whatever the heading above it says.
+ */
+interface Section { slug: string; title: string; lede: string; body: string }
 
 const absent = (what: string): string =>
   `<p class="absent">${esc(what)} It is written the first time the lesson is opened, `
@@ -426,6 +436,7 @@ function teaches(doc: LessonDoc): Section {
   const { course, lesson } = doc
   const goal = str(course.goal)
   return {
+    slug: 'teaches',
     title: 'What this lesson teaches',
     lede: str(lesson.summary),
     body: `${objectivesBlock(lesson)}
@@ -435,13 +446,14 @@ function teaches(doc: LessonDoc): Section {
 }
 
 function theLesson(doc: LessonDoc): Section {
-  return { title: 'The lesson', lede: '', body: bodyBlock(doc.course, doc.lesson) }
+  return { slug: 'lesson', title: 'The lesson', lede: '', body: bodyBlock(doc.course, doc.lesson) }
 }
 
 function ideas(doc: LessonDoc): Section | null {
   const terms = termsOf(doc.course, doc.lesson)
   if (terms.length === 0) return null
   return {
+    slug: 'ideas',
     title: 'How the ideas connect',
     lede: `${terms.length} term${terms.length === 1 ? '' : 's'} this lesson treats as vocabulary.`,
     body: ideasBlock(doc.course, doc.lesson),
@@ -494,6 +506,7 @@ function practiceSection(doc: LessonDoc): Section | null {
   const takeaways = takeawayBlock(doc.lesson)
   if (!body && !takeaways) return null
   return {
+    slug: 'practice',
     title: 'Putting it to work',
     lede: 'The steps, the mistakes and the checks this lesson names.',
     body: body + takeaways,
@@ -504,6 +517,7 @@ function examplesSection(doc: LessonDoc): Section | null {
   const cards = examplesBlock(doc.lesson)
   if (!cards) return null
   return {
+    slug: 'examples',
     title: 'Worked examples',
     lede: 'The scenarios the lesson uses to show the idea at work.',
     body: cards,
@@ -525,6 +539,7 @@ function recapAndQuiz(doc: LessonDoc): Section | null {
   </div>`).join('')
 
   return {
+    slug: 'recap',
     title: 'Recap, and check yourself',
     lede: questions.length
       ? `${questions.length} question${questions.length === 1 ? '' : 's'}. ${pass}% to pass — `
@@ -553,6 +568,7 @@ function answerKey(doc: LessonDoc): Section | null {
   }).join('')
 
   return {
+    slug: 'answers',
     title: 'Answer key',
     lede: 'Last, on purpose — the questions are worth attempting before these are read.',
     body: rows,
@@ -737,35 +753,37 @@ export function renderLessonHtml(
   // never beside a term or a number. An empty folder means nothing drawn, which
   // is the ordinary case.
   //
-  // ── Two ways a file can be aimed, and why they are ranked ──
+  // ── Three ways a file can be aimed, in the order they are tried ──
   //
-  // A file named for a section — `ideas-connect.svg` — matches that section's
-  // own title and nothing else, so it lands where it was aimed. A file named
-  // for the subject — `data-validation.svg` — matches the lesson title, which
-  // appears in every section's text, so on its own it would match all of them.
+  // 1. `section-ideas.svg` — the section's slug. Exact, and immune to the
+  //    heading being reworded later. This is how you art-direct every section:
+  //    one file per slug and nothing is left to matching.
+  // 2. `data-validation.svg` — words that appear in this section's own title or
+  //    lede.
+  // 3. The same, against the lesson and course titles — but only for the
+  //    opening section, because those titles appear in every section's text and
+  //    a file matching them would otherwise claim all seven.
   //
-  // Ranking the first above the second is what makes both usable at once.
-  // Without it the subject-named file takes the opening section and a
-  // section-named file never appears, which is exactly backwards: the more
-  // specific aim should win its own section.
+  // The order is what makes them work together. Without it a subject-named file
+  // takes the first section and a section-named one never appears at all, which
+  // is backwards: the more specific aim should win.
+  //
+  // There is no cap. Artwork on every section is a deliberate look, and whether
+  // seven pictures read as landmarks or as wallpaper is a judgement about a
+  // particular set of pictures — so it belongs to whoever chose them, expressed
+  // by how many files they put in the folder.
   const used = new Set<string>()
-  let drawn = 0
-  // Three is where a landmark starts becoming wallpaper.
-  const MAX_PER_DOCUMENT = 3
 
   const opener = (s: Section, isFirst: boolean): string => {
-    if (drawn >= MAX_PER_DOCUMENT) return ''
-
-    // Aimed at this section by name, or — only for the opening section — aimed
-    // at the lesson as a whole.
-    const found = illustrationFor(s.title, s.lede)
+    const found = illustrationForSection(s.slug)
+      ?? illustrationFor(s.title, s.lede)
       ?? (isFirst ? illustrationFor(doc.lesson.title, doc.course.title) : null)
 
     // Each file once per document: the same picture twice reads as a mistake.
     if (!found || used.has(found.file)) return ''
 
     const html = illustrationSvg(found, 24)
-    if (html) { used.add(found.file); drawn += 1 }
+    if (html) used.add(found.file)
     return html
   }
 

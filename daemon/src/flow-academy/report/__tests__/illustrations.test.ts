@@ -243,9 +243,34 @@ describe('where an illustration lands in a document', () => {
     expect(render()).not.toContain('class="illo"')
   })
 
-  it('caps how many appear, so it stays a landmark', () => {
-    for (const n of ['this-teaches', 'ideas-connect', 'worked-examples',
-      'putting-work', 'quick-recap']) put(`${n}.svg`)
-    expect((render().match(/class="illo"/g) ?? []).length).toBeLessThanOrEqual(3)
+  // Every section may carry artwork. Whether seven pictures read as landmarks
+  // or as wallpaper is a judgement about a particular set of pictures, so it
+  // belongs to whoever chose them — expressed by how many files they put in.
+  it('puts one on every section when a file is aimed at each', () => {
+    for (const slug of ['teaches', 'lesson', 'ideas', 'examples', 'practice', 'recap'])
+      put(`section-${slug}.svg`)
+    const html = render()
+    expect((html.match(/class="illo"/g) ?? []).length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('aims by slug, which survives the heading being reworded', () => {
+    put('section-ideas.svg')
+    const where = placements(render())
+    expect(where).toHaveLength(1)
+    expect(where[0]).toMatch(/ideas connect/i)
+  })
+
+  // The slug is exact, so it must beat a keyword file that also matches. The
+  // filename never reaches the output — the markup is inlined — so the two
+  // files carry different contents to tell which one was used.
+  it('prefers the slug-named file over a keyword match', () => {
+    const marked = (id: string) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">`
+      + `<rect id="${id}" width="10" height="10" fill="#6c63ff"/></svg>`
+    put('section-ideas.svg', marked('by-slug'))
+    put('ideas-connect.svg', marked('by-keyword'))
+    const html = render()
+    expect(html).toContain('by-slug')
+    expect(html).not.toContain('by-keyword')
   })
 })
