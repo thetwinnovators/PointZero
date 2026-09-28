@@ -107,8 +107,12 @@ jobs:
       # the worst case, because the suite is then green where it is written and
       # red where it is read, and neither result means anything. `--with-deps`
       # adds the shared libraries Chromium needs on a bare runner.
+      # Not allowed to fail the job either, now that nothing in it gates. If the
+      # download goes wrong the 63 PDF tests say so in the reported count, which
+      # is the right place for it — a build reddened by a CDN is a build reddened
+      # by nothing the push did.
       - name: Install the browser the PDF tests render through
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium || true
 
       # ── Reported, not enforced — and exactly why ────────────────────────
       #
