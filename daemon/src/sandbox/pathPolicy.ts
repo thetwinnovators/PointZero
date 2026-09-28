@@ -1,5 +1,5 @@
 import { realpathSync, existsSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 
 export interface PathCheckResult {
   ok: boolean
@@ -16,10 +16,30 @@ const DENY_SEGMENTS = [
   /^\/proc([\\/]|$)/i,
 ]
 
+// Resolve symlinks even when the path itself is not there yet.
+//
+// This used to give up on a path that does not exist and return it as written.
+// That is the case a write takes — the file is created, so it is absent when it
+// is checked — and it meant a symlinked directory inside an allowed root let a
+// write land anywhere on the disk: `<root>/link/new.txt` never had `link`
+// resolved, so it still started with `<root>` and was allowed.
+//
+// So walk up to the deepest ancestor that does exist, resolve that, and put the
+// missing segments back. `<root>/link` is real, resolves to wherever it points,
+// and the check then sees the path for what it is.
 function realResolve(p: string): string {
   const abs = resolve(p)
   if (existsSync(abs)) return realpathSync(abs)
-  return abs
+
+  const missing: string[] = []
+  let dir = abs
+  while (!existsSync(dir)) {
+    const parent = dirname(dir)
+    if (parent === dir) return abs // walked to the root and found nothing
+    missing.unshift(basename(dir))
+    dir = parent
+  }
+  return join(realpathSync(dir), ...missing)
 }
 
 function withTrailingSep(p: string): string {
