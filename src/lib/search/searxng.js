@@ -10,6 +10,12 @@
 import { SEARCH_CONFIG } from './searchConfig.js'
 import { reserve, noteResponse, noteRefusal } from './politeness.js'
 import { usableEngines } from './searxngHealth.js'
+// Imported under other names on purpose: `signal` is already this file's
+// AbortSignal parameter in both exported functions, and a shadowed import is
+// a call that throws at exactly the moment something has gone wrong.
+import {
+  signal as report, signalResponse as reportResponse, signalEmpty as reportEmpty,
+} from '../telemetry/signals.js'
 
 /**
  * A bench per category, not per instance.
@@ -125,6 +131,11 @@ async function runSearxngQuery(query, limit, signal, category, source) {
     signal?.removeEventListener('abort', onCallerAbort)
     if (signal?.aborted || err?.name === 'AbortError') return []
     noteRefusal(source, 'the instance could not be reached')
+    report({
+      level: 'error', source: `search:${source}`,
+      title: 'The SearXNG instance could not be reached',
+      detail: `${err?.message ?? 'network error'} · is the container running?`,
+    })
     devWarn(
       'Network error reaching SearXNG. Is the instance running? Check the proxy target in vite.config.js.',
       err?.message,
@@ -135,6 +146,7 @@ async function runSearxngQuery(query, limit, signal, category, source) {
   signal?.removeEventListener('abort', onCallerAbort)
 
   noteResponse(source, res)
+  reportResponse(`search:${source}`, res, 'SearXNG')
   if (!res.ok) {
     devWarn(
       `SearXNG returned HTTP ${res.status}. ` +
@@ -156,6 +168,11 @@ async function runSearxngQuery(query, limit, signal, category, source) {
     // An HTML challenge page arrives as a 200, so the status said nothing. It
     // is still the instance declining to answer.
     noteRefusal(source, 'it returned a challenge page instead of results')
+    report({
+      level: 'refused', source: `search:${source}`,
+      title: 'SearXNG returned a challenge page instead of results',
+      detail: `content-type: ${ct} · the instance may have format=json disabled`,
+    })
     devWarn(
       'SearXNG returned non-JSON. The instance probably has format=json disabled or returned an HTML challenge page.',
       `content-type: ${ct}`,
@@ -179,6 +196,15 @@ async function runSearxngQuery(query, limit, signal, category, source) {
   // benching it is how we stop leaning on them.
   if (results.length === 0 && isRefusedUpstream(json)) {
     noteRefusal(source, `every ${category} engine behind the instance is rate-limited or serving a CAPTCHA`)
+    // The exact shape this file exists to catch: HTTP 200, valid JSON, zero
+    // results, and the reason only in a field nobody read.
+    reportEmpty(
+      `search:${source}`,
+      `The ${category} lane`,
+      `every engine refused: ${(json?.unresponsive_engines ?? [])
+        .map((e) => (Array.isArray(e) ? e.join(' — ') : String(e))).join('; ').slice(0, 300)}`,
+      { category },
+    )
     devWarn(
       'SearXNG answered but every engine refused. Benching it so the upstream suspensions '
       + 'are allowed to expire rather than being renewed.',

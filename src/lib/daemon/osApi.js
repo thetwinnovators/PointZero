@@ -6,6 +6,8 @@
 // mechanism by which a dashboard starts describing a system it is no longer
 // connected to.
 
+import { signal, signalResponse } from '../telemetry/signals.js'
+
 const BASE = '/api/daemon-proxy'
 
 async function getToken() {
@@ -42,6 +44,18 @@ async function call(path, method = 'GET', body) {
     // read — flattening it into "HTTP 409" hides what happened.
     let detail = ''
     try { detail = (await res.json())?.error ?? '' } catch { /* no body */ }
+    // Recorded as well as thrown. A thrown error reaches whichever component
+    // made the call and no further, and some of these are made by a poll with
+    // nowhere to put it — which is how every bodyless POST failing at 400 went
+    // unnoticed while the buttons that used them did nothing.
+    signalResponse('daemon', res, `The daemon (${path})`)
+    if (detail) {
+      signal({
+        level: 'error', source: 'daemon',
+        title: detail.slice(0, 120),
+        detail: `${path} · HTTP ${res.status}`,
+      })
+    }
     throw new Error(detail || `${path} failed: HTTP ${res.status}`)
   }
   return res.json()

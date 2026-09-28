@@ -31,6 +31,8 @@
 // bench at all — a reload is exactly what somebody does when search looks
 // broken.
 
+import { signal } from '../telemetry/signals.js'
+
 const KEY = 'flowagent.search.benched'
 
 /** How long a source sits out, by how many times running it has refused. */
@@ -174,13 +176,23 @@ export function mayCall(source) {
 export function noteRefusal(source, reason = 'refused the request') {
   const s = state()
   const strikes = Math.min((s[source]?.strikes ?? 0) + 1, BACKOFF_MS.length)
-  s[source] = {
-    strikes,
-    until: Date.now() + BACKOFF_MS[strikes - 1],
-    reason,
-  }
+  const until = Date.now() + BACKOFF_MS[strikes - 1]
+  s[source] = { strikes, until, reason }
   cache = s
   write(s)
+
+  // Benching is the moment search quietly gets worse: from here on this source
+  // returns [] without a request being made, which is indistinguishable from an
+  // empty subject unless somebody is told. Reported as `degraded` rather than
+  // `refused` because the refusal was already reported by whoever called this —
+  // this is the consequence, not the event.
+  signal({
+    level: 'degraded',
+    source: `search:${source}`,
+    title: `Paused ${source} for ${Math.round(BACKOFF_MS[strikes - 1] / 60000)} min`,
+    detail: `${reason} · strike ${strikes} of ${BACKOFF_MS.length}`,
+    meta: { until, strikes },
+  })
 }
 
 /** A source answered. Its record goes, so one bad afternoon does not follow it

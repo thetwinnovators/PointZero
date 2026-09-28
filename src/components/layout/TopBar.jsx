@@ -6,6 +6,7 @@ import { useStoreActions, useStoreSelector } from '../../store/useStore.js'
 import { useSeed } from '../../store/useSeed.js'
 import SettingsMenu from './SettingsMenu.jsx'
 import NotificationBell from '../../notifications/NotificationBell.jsx'
+import SignalsIndicator from './SignalsIndicator.jsx'
 import BriefModal from '../briefs/BriefModal.jsx'
 import { useDailyDigestCheck } from '../briefs/useDailyDigestCheck.js'
 import { fetchAiNews } from '../../lib/briefs/fetchAiNews.js'
@@ -464,6 +465,11 @@ export default function TopBar() {
         <UserBlock />
 
         <div className="w-px h-4 flex-shrink-0" style={{ background: 'rgba(255,255,255,0.08)' }} />
+
+        {/* Live signals — always present, never interrupting. Sits beside the
+            bell because the two answer different questions: the bell is things
+            FlowAgent wants to tell you, this is things that did not work. */}
+        <SignalsIndicator />
 
         <NotificationBell
           onOpenBrief={(brief) => setActiveBrief(brief)}

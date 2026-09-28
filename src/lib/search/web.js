@@ -1,8 +1,10 @@
 // Jina AI Search — free general-web search API. Returns title + url + description
-// from across the web. CORS-friendly, no API key required for moderate volume
-// (rate-limited per IP). On failure (rate limit, downtime), returns empty silently.
+// from across the web. A refusal is reported to the signal stream before the
+// empty array is returned, so "no results" and "we were turned away" are
+// distinguishable from outside this file.
 import { reserve, noteResponse, noteRefusal } from './politeness.js'
-import { jinaAuthHeaders } from './searchConfig.js'
+import { jinaAuthHeaders, hasJinaKey } from './searchConfig.js'
+import { signalResponse } from '../telemetry/signals.js'
 
 const JINA_BASE = 'https://s.jina.ai'
 const SOURCE = 'jina'
@@ -31,6 +33,10 @@ export async function searchWeb(query, limit = 10, signal) {
       },
     })
     noteResponse(SOURCE, res)
+    // This is where "blocked from performing anonymous queries due to bad
+    // network reputation" arrived and was thrown away. The empty array below is
+    // all a caller ever saw of it.
+    signalResponse(SOURCE, res, hasJinaKey() ? 'Jina' : 'Jina (no API key set)')
     if (!res.ok) return []
     const text = await res.text()
     let json
