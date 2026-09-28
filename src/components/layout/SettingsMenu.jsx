@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, Moon, RefreshCw, Volume2, Plug } from 'lucide-react'
+import { Download, Upload, Database, Globe, Sparkles, Check, AlertCircle, Sun, Moon, RefreshCw, Volume2, Plug, Key, Eye, EyeOff } from 'lucide-react'
 import { downloadSnapshot, readSnapshotFile, validateSnapshot, summarizeSnapshot, importSnapshotReplace } from '../../lib/snapshot.js'
-import { SEARCH_CONFIG, setSearxngEnabled } from '../../lib/search/searchConfig.js'
+import { SEARCH_CONFIG, setSearxngEnabled, getJinaKey, setJinaKey } from '../../lib/search/searchConfig.js'
+import { benched, clearBenches } from '../../lib/search/politeness.js'
 import { OLLAMA_CONFIG, setOllamaEnabled, setOllamaModel } from '../../lib/llm/ollamaConfig.js'
 import { VOICE_CONFIG, VOICE_PRESETS, setVoiceEnabled, setVoiceId, setSttMode, setSilenceMs } from '../../lib/voice/voiceConfig.js'
 import { stopVoice } from '../../lib/voice/player.js'
@@ -31,6 +32,13 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
   const confirm = useConfirm()
   const [status, setStatus] = useState(null) // { kind: 'ok' | 'error', message: string }
   const [searxngEnabled, setSearxngEnabledState] = useState(SEARCH_CONFIG.searxngEnabled)
+  // The key itself, the reveal toggle, and whether it has been saved since it
+  // was last edited — so the field can say "saved" rather than leaving somebody
+  // wondering whether typing was enough.
+  const [jinaKey, setJinaKeyState] = useState(() => getJinaKey())
+  const [jinaVisible, setJinaVisible] = useState(false)
+  const [jinaSaved, setJinaSaved] = useState(false)
+  const [blocked, setBlocked] = useState(() => benched())
   const [ollamaEnabled, setOllamaEnabledState] = useState(OLLAMA_CONFIG.enabled)
   const [voiceEnabled,   setVoiceEnabledState]  = useState(VOICE_CONFIG.enabled)
   const [voicePresetId,  setVoicePresetIdState] = useState(VOICE_CONFIG.voiceId)
@@ -65,6 +73,9 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     if (!open) return
     setStatus(null)
     setSearxngEnabledState(SEARCH_CONFIG.searxngEnabled)
+    setJinaKeyState(getJinaKey())
+    setJinaSaved(false)
+    setBlocked(benched())
     setOllamaEnabledState(OLLAMA_CONFIG.enabled)
     setVoiceEnabledState(VOICE_CONFIG.enabled)
     setVoicePresetIdState(VOICE_CONFIG.voiceId)
@@ -159,6 +170,15 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
     } finally {
       e.target.value = ''
     }
+  }
+
+  function onSaveJinaKey() {
+    setJinaKey(jinaKey)
+    setJinaSaved(true)
+    // A key that has just been entered is a reason to let the benched sources
+    // try again now rather than waiting out a backoff earned without it.
+    clearBenches()
+    setBlocked([])
   }
 
   function onToggleSearxng() {
@@ -257,6 +277,91 @@ export default function SettingsMenu({ anchorRef, open, onClose }) {
           </span>
         </button>
 
+
+        {/* ── Jina key ──
+            Two of Jina's endpoints are load-bearing and neither is visible from
+            the UI: s.jina.ai is the "Web" source in search, r.jina.ai is what
+            turns an article into readable text behind the Read button. Both
+            worked anonymously until they stopped, and a person whose search and
+            Read button had gone quiet had nowhere to go. This is that place. */}
+        <div className="px-3 py-2">
+          <div className="flex items-center gap-2.5 text-sm text-white/90">
+            <Key size={14} className="text-[color:var(--color-text-tertiary)]" />
+            <span className="flex-1">Jina key</span>
+            {jinaSaved && (
+              <span className="flex items-center gap-1 text-[10px] uppercase tracking-wide
+                font-medium text-emerald-300">
+                <Check size={10} /> saved
+              </span>
+            )}
+          </div>
+
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <input
+              type={jinaVisible ? 'text' : 'password'}
+              value={jinaKey}
+              onChange={(e) => { setJinaKeyState(e.target.value); setJinaSaved(false) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') onSaveJinaKey() }}
+              placeholder="jina_…"
+              spellCheck={false}
+              autoComplete="off"
+              className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1
+                font-mono text-[11px] text-white/85 placeholder:text-white/25
+                focus:border-white/25 focus:outline-none"
+            />
+            <button
+              onClick={() => setJinaVisible((v) => !v)}
+              aria-label={jinaVisible ? 'Hide the key' : 'Show the key'}
+              title={jinaVisible ? 'Hide the key' : 'Show the key'}
+              className="rounded-lg p-1.5 text-[color:var(--color-text-tertiary)]
+                transition-colors hover:bg-white/[0.06] hover:text-white"
+            >
+              {jinaVisible ? <EyeOff size={13} /> : <Eye size={13} />}
+            </button>
+            <button
+              onClick={onSaveJinaKey}
+              className="rounded-lg px-2 py-1 text-[11px] font-semibold text-white/85
+                transition-colors hover:bg-white/[0.08]"
+              style={{ background: 'rgba(99,102,241,0.16)', border: '1px solid rgba(99,102,241,0.35)' }}
+            >
+              Save
+            </button>
+          </div>
+
+          <p className="mt-1.5 text-[10.5px] leading-relaxed text-[color:var(--color-text-tertiary)]">
+            Optional. Without it, web search and the Read button use Jina anonymously — which
+            stops working once a network is rate-limited. With it, your search queries and the
+            URLs you read are sent to Jina with your account attached.{' '}
+            <a
+              href="https://jina.ai"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-white/25 underline-offset-2 hover:text-white/70"
+            >
+              jina.ai
+            </a>
+          </p>
+
+          {/* Shown only when something is actually benched, because a permanent
+              health panel for a thing that is usually fine is furniture. */}
+          {blocked.length > 0 && (
+            <div className="mt-2 rounded-lg bg-white/[0.04] px-2 py-1.5">
+              <p className="text-[10.5px] leading-relaxed text-amber-200/80">
+                {blocked.length === 1 ? 'One source is' : `${blocked.length} sources are`} paused
+                after refusing requests: {blocked.map((b) => b.source).join(', ')}.
+              </p>
+              <button
+                onClick={() => { clearBenches(); setBlocked([]) }}
+                className="mt-1 text-[10.5px] underline decoration-white/25 underline-offset-2
+                  text-[color:var(--color-text-tertiary)] hover:text-white"
+              >
+                Try them again now
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="my-1.5 border-t border-white/[0.08]" />
         <button
           onClick={onToggleOllama}
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-white/90 hover:bg-white/[0.06] transition-colors"
