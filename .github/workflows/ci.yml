@@ -1,0 +1,96 @@
+# What runs on every push, so the 135 test files stop being documentation.
+#
+# ── Why this is narrow ──────────────────────────────────────────────────────
+#
+# FlowAgent is a personal, local-first tool. There is no deployment to gate and
+# nobody waiting on a green tick, so this is not a release pipeline — it is a
+# second pair of eyes on a push, and it earns its keep only if it is believed.
+#
+# A job that fails for reasons unrelated to the change is a job people learn to
+# ignore, and an ignored red build is worse than no build. So the suites that
+# are known green run as hard failures, and the two that are not yet are run and
+# reported without failing the build. Each is listed by name below with what it
+# would take to promote it, rather than being quietly excluded.
+
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# A second push supersedes the first: nothing here is worth finishing for a
+# commit that has already been replaced.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App — lint, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # Reported, not enforced. The lint baseline has not been brought to zero,
+      # and turning it on as a gate today would fail every push for faults the
+      # push did not introduce. Promote by dropping `|| true` once it is clean.
+      - name: Lint (reported)
+        run: npm run lint || true
+
+      # ── The gate, and why it is these paths ─────────────────────────────
+      #
+      # Measured before this workflow was written: 715 tests across 33 files,
+      # all green. Nine files elsewhere in `src/lib` fail today, four of them
+      # because they talk to a real Ollama that will not exist on a runner, so
+      # gating on them would fail every push for a reason no push caused.
+      #
+      # A gate is only worth having if a red build means something. Widen this
+      # list as those are fixed; do not widen it to make the number bigger.
+      - name: Tests
+        run: npm run test:run -- src/flow-academy src/flow-academy-sharing src/views src/data-flow src/lib/search src/lib/telemetry src/lib/daemon
+
+      # Everything, including the nine files that fail today. Run so the count
+      # stays visible and the failures do not rot unseen — an excluded test is
+      # one nobody remembers to fix.
+      - name: Full test suite (reported)
+        run: npm run test:run || true
+
+      - name: Build
+        run: npm run build
+
+  daemon:
+    name: Daemon — tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: daemon
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: daemon/package-lock.json
+
+      - run: npm ci
+
+      - name: Tests
+        run: npm test
+
+      # `tsc` on the daemon reports errors that predate this workflow, in
+      # flow-trade, poschi and live-sky. Reported so they are visible and
+      # countable; promote to a gate when the count reaches zero.
+      - name: Typecheck (reported)
+        run: npm run build || true

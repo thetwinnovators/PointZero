@@ -91,6 +91,35 @@ export async function listUnread(
   return out
 }
 
+/**
+ * A value safe to put on the right of a header colon.
+ *
+ * ── Why this exists ─────────────────────────────────────────────────────────
+ *
+ * The draft below is raw MIME: a list of `Name: value` lines joined with CRLF.
+ * A value that itself contains a CR or an LF does not become a longer value, it
+ * becomes the end of that header and the start of whatever the text says next.
+ * A subject of
+ *
+ *     Hello\r\nBcc: someone@example.com
+ *
+ * is a draft with a Bcc nobody typed, and a value carrying a blank line ends the
+ * headers entirely and writes the rest as the message body.
+ *
+ * `sendMail` below does not need this: nodemailer encodes its own headers.
+ * This one function builds the MIME by hand, so it owns the problem.
+ *
+ * Stripped rather than rejected, because the caller is the owner drafting their
+ * own mail and a newline in a subject is far more likely to be a paste than an
+ * attack — losing it silently is better than refusing to write the draft. There
+ * is no folding here on purpose: a long header may legally wrap onto a line
+ * starting with whitespace, but generating that correctly is more machinery
+ * than a personal drafting path needs, and over-long is harmless where injected
+ * is not.
+ */
+const headerValue = (v: unknown): string =>
+  String(v ?? '').replace(/[\r\n]+/g, ' ').trim()
+
 export async function createDraft(
   creds: GmailImapCreds,
   params: { to: string; subject: string; body: string }
@@ -99,9 +128,9 @@ export async function createDraft(
   await client.connect()
   try {
     const rawLines = [
-      `From: ${creds.user}`,
-      `To: ${params.to}`,
-      `Subject: ${params.subject}`,
+      `From: ${headerValue(creds.user)}`,
+      `To: ${headerValue(params.to)}`,
+      `Subject: ${headerValue(params.subject)}`,
       `MIME-Version: 1.0`,
       `Content-Type: text/plain; charset=utf-8`,
       `Content-Transfer-Encoding: base64`,
@@ -145,3 +174,6 @@ export async function testConnection(creds: GmailImapCreds): Promise<{ ok: boole
     return { ok: false, error: err?.message ?? 'IMAP connection failed' }
   }
 }
+
+/** Exposed for the header-injection test. */
+export const __testing = { headerValue }
