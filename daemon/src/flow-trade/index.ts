@@ -1,3 +1,45 @@
+// daemon/src/flow-trade/index.ts
+//
+// ── This is the largest and most-changed file in the repository ─────────────
+//
+// 3,352 lines and 110 commits in six months. Both figures are the highest here
+// by a wide margin — the next most-changed file has 74 commits and the next
+// largest that anybody touches has 2,454 lines. A Flow Reports scan flagged 27
+// files over 800 lines; measured against its own criterion, "is the largest
+// file one somebody changes often", this is the one that qualifies.
+//
+// It has not been split, and the reasons are written down here so the question
+// does not have to be re-answered from scratch every time somebody opens it.
+//
+// ── Where the seam is ───────────────────────────────────────────────────────
+//
+// `registerRoutes` at the bottom is 1,427 lines, about 43% of the file, and is
+// the obvious candidate: HTTP handlers rather than trading logic. But it makes
+// 157 references to `this`, reaching into `bridge`, `scorecard`, `db`,
+// `executionRouter`, `regimeClassifier` and `setupRequired` — all private.
+//
+// Moving it therefore costs one of: making that state public, which removes the
+// encapsulation from the module that places orders; designing an internal
+// interface for it, which is real work and a real decision; or calling it with
+// `.call(this)` from another file, which moves the lines and separates nothing.
+//
+// Everything else is entangled too. Exactly three methods in the class touch no
+// instance state at all — `isTickStale`, `etDate`, `shapeOrderError` — and they
+// total 21 lines.
+//
+// ── Why not yet ─────────────────────────────────────────────────────────────
+//
+// This module places trades. Of the 27 test files under `flow-trade`, one
+// imports this class, so a refactor here would be carried out over almost no
+// safety net, in code where a changed order of operations or a lost `this`
+// binding is a money outcome rather than a rendering one.
+//
+// The finding that prompted this says it best: not a refactor for its own sake.
+// The length is a real cost and it is paid every time this file is opened; it
+// is simply not worth paying down blind. Doing it properly means covering
+// `registerRoutes` with tests first, then extracting behind an interface
+// designed on purpose — its own piece of work, not a tidy-up.
+
 import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type Database from 'better-sqlite3'
