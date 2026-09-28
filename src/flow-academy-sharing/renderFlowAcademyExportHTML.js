@@ -45,7 +45,10 @@ body{background:var(--bg);color:#fff;font-family:var(--font);min-height:100vh;di
 .sb-lbl{font-size:11.5px;color:rgba(255,255,255,.6);line-height:1.4}
 .sb-item.ac .sb-lbl{color:rgba(255,255,255,.92);font-weight:600}
 .main{flex:1;overflow-y:auto;padding:24px}
-.card{max-width:720px;margin:0 auto;background:var(--card);color:var(--card-fg);border-radius:16px;border:1px solid rgba(100,116,139,.3);padding:40px 48px 52px}
+/* 80vw, not a pixel width: the card should take 80% of the screen. It is a
+   block, so it is already capped by the column beside the sidebar — on a
+   narrow window that column wins and nothing overflows. */
+.card{max-width:80vw;margin:0 auto;background:var(--card);color:var(--card-fg);border-radius:16px;border:1px solid rgba(100,116,139,.3);padding:40px 48px 52px}
 .c-title{font-size:25px;font-weight:800;color:#0f172a;line-height:1.25;margin-bottom:10px}
 .c-sum{font-size:15px;color:#475569;line-height:1.6;margin-bottom:20px}
 .meta-r{display:flex;gap:16px;font-size:13px;color:#64748b;margin-bottom:22px;flex-wrap:wrap}
