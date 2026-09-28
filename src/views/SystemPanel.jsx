@@ -575,7 +575,7 @@ export default function SystemPanel() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3 lg:items-start">
-      {/* LEFT column (1/3): health, controls, voice, latency */}
+      {/* LEFT column: the daemon itself — is it up, what is it running, and the controls for it. */}
       <div className="flex flex-col gap-5 lg:col-span-1">
 
       {/* Metrics + Subsystem — glass panel matching PipelineStrip */}
@@ -833,9 +833,15 @@ export default function SystemPanel() {
         </div>
       </div>
 
-      {/* Search engines — the subsystem most likely to be the answer when a
-          reading list or a topic cover comes back empty, and the one that was
-          only visible by reading a console warning. */}
+      </div>
+
+      {/* MIDDLE column: what FlowAgent reaches out to, and how it is behaving.
+          Search engines lead it because they are the subsystem most likely to
+          be the answer when a reading list or a topic cover comes back empty —
+          and until this panel existed, the only way to see that was to read a
+          console warning. */}
+      <div className="flex flex-col gap-5 lg:col-span-1">
+
       <SearchHealthPanel />
 
       {/* Voice usage counters */}
@@ -845,8 +851,8 @@ export default function SystemPanel() {
       <LatencyCard />
       </div>
 
-      {/* RIGHT column (2/3): environment + allowed directories */}
-      <div className="flex flex-col gap-5 lg:col-span-2">
+      {/* RIGHT column: environment + allowed directories */}
+      <div className="flex flex-col gap-5 lg:col-span-1">
 
       {/* Environment + connections */}
       <EnvironmentCard />

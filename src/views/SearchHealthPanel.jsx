@@ -30,6 +30,44 @@ const TONE = {
   error:         { dot: '#94a3b8', text: 'rgba(255,255,255,0.4)' },
 }
 
+/**
+ * The groups, worst first.
+ *
+ * `access_denied` is last and worded differently on purpose: those engines do
+ * not refuse us today and work tomorrow, they refuse this class of client as a
+ * matter of policy. Listing them beside a CAPTCHA implies a wait that will
+ * never end. They are a setting to change once, not a status to watch, and
+ * saying so is the only way the panel stops reporting them for ever.
+ */
+const GROUPS = [
+  {
+    states: ['captcha'],
+    title: 'Challenging us',
+    tone: TONE.captcha,
+    detail: 'These are asking our IP to prove it is a person. Only time clears it.',
+  },
+  {
+    states: ['rate_limited'],
+    title: 'Rate limited',
+    tone: TONE.rate_limited,
+    clock: true,
+    detail: 'Asked too often, so your own instance has stopped asking for now.',
+  },
+  {
+    states: ['timeout', 'error'],
+    title: 'Not responding',
+    tone: TONE.timeout,
+    detail: 'Slow, unreachable, or answering with something unreadable — not refusing.',
+  },
+  {
+    states: ['access_denied'],
+    title: 'Will not serve this client',
+    tone: TONE.access_denied,
+    detail: 'Not a temporary block. Switch these off in SearXNG and they stop making '
+      + 'the lane look dead.',
+  },
+]
+
 const REFRESH_MS = 30_000
 
 /** "3 min" reads better than "180 s" and is no less true at this precision. */
@@ -100,51 +138,53 @@ export default function SearchHealthPanel() {
           </p>
         )}
 
-        {/* Only what is wrong. A list of everything that works is a list nobody
-            reads, and it would bury the two lines that matter. */}
-        {down.map((r) => {
-          const tone = TONE[r.state] ?? TONE.error
-          // ── The countdown only for the case it actually answers ───────────
-          //
-          // Every suspension has a timer, including the ones on engines that
-          // are serving a CAPTCHA or refusing this client outright. Printing it
-          // for those reads as "fixed in three minutes" when what happens in
-          // three minutes is that the instance asks and is refused again.
-          //
-          // For a rate limit the timer is the whole answer: nothing is wrong
-          // beyond having asked too often, and when it lifts the engine works.
-          // So it is shown there and nowhere else — matching `clearsInSeconds`
-          // in the summary, which counts the same engines.
-          const clears = r.state === 'rate_limited' ? forHowLong(r.suspendedSeconds) : null
+        {/* ── Grouped by what is wrong, not one card per engine ────────────
+            Twelve cards repeating the same sentence is a wall, and a wall is
+            read as decoration. Every engine in a group has the same cause, the
+            same thing to do about it and the same timer, so the explanation is
+            written once and the engines are named beside it.
+
+            The countdown appears on the rate-limited group and nowhere else.
+            Every suspension has a timer, including the ones on engines serving
+            a CAPTCHA or refusing this client outright — but printing it there
+            reads as "fixed in three minutes", when what happens in three
+            minutes is that the instance asks and is refused again. For a rate
+            limit the timer really is the whole answer. */}
+        {GROUPS.map(({ states, title, detail, tone, clock }) => {
+          const rows = down.filter((r) => states.includes(r.state))
+          if (rows.length === 0) return null
+          const clears = clock
+            ? forHowLong(Math.max(0, ...rows.map((r) => r.suspendedSeconds || 0)))
+            : null
           return (
             <div
-              key={r.engine}
+              key={title}
               className="rounded-xl border border-white/[0.06] px-3 py-2.5"
               style={{ background: 'rgba(255,255,255,0.02)' }}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-baseline justify-between gap-3">
                 <span className="flex items-center gap-2 min-w-0">
                   <span
                     className="w-1.5 h-1.5 rounded-full flex-shrink-0"
                     style={{ background: tone.dot }}
                   />
-                  <span className="text-[12px] text-white/70 truncate">{r.engine}</span>
+                  <span
+                    className="text-[10.5px] uppercase tracking-wide"
+                    style={{ color: tone.text }}
+                  >
+                    {title}
+                  </span>
                 </span>
-                <span
-                  className="text-[10.5px] uppercase tracking-wide flex-shrink-0"
-                  style={{ color: tone.text }}
-                >
-                  {r.label}
-                </span>
+                {clears && (
+                  <span className="flex items-center gap-1 text-[10px] text-white/30 flex-shrink-0">
+                    <Clock size={9} /> lifts in ~{clears}
+                  </span>
+                )}
               </div>
-              {r.detail && (
-                <p className="mt-1 text-[11px] leading-relaxed text-white/35">{r.detail}</p>
-              )}
-              {clears && (
-                <p className="mt-1 flex items-center gap-1 text-[10.5px] text-white/30">
-                  <Clock size={9} /> The instance lifts this in about {clears}
-                </p>
-              )}
+              <p className="mt-1.5 text-[11.5px] leading-snug text-white/60">
+                {rows.map((r) => r.engine).join(', ')}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-white/30">{detail}</p>
             </div>
           )
         })}
