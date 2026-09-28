@@ -5,6 +5,7 @@ import PageHeader from '../components/ui/PageHeader.jsx'
 import HowItWorks from '../components/ui/HowItWorks.jsx'
 import { localMCPStorage } from '../mcp/storage/localMCPStorage.js'
 import { getProvider } from '../mcp/services/mcpToolRegistry.js'
+import { saveLocal } from '../lib/storage/saveLocal.js'
 
 const CMD_HISTORY_KEY = 'fm_terminal_cmd_history'
 const MAX_CMD_HISTORY = 100
@@ -48,7 +49,8 @@ export default function TerminalControlView() {
     setCmdHistory(newHist)
     setCmdHistoryIdx(-1)
     cmdBufferRef.current = null
-    try { localStorage.setItem(CMD_HISTORY_KEY, JSON.stringify(newHist)) } catch {}
+    // Command history is a convenience; a default empty list is fine.
+    saveLocal(CMD_HISTORY_KEY, newHist)
     setCommand('')
     setRunning(true)
     setHistory((h) => [...h, { type: 'input', text: `$ ${cmd}` }])

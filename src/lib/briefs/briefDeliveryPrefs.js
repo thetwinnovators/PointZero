@@ -1,3 +1,4 @@
+import { saveLocal } from '../storage/saveLocal.js'
 // src/lib/briefs/briefDeliveryPrefs.js
 //
 // User preferences for brief delivery channels.
@@ -22,7 +23,9 @@ export function getBriefDeliveryPrefs() {
 
 export function setBriefDeliveryPrefs(patch) {
   const next = { ...getBriefDeliveryPrefs(), ...patch }
-  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch {}
+  // A delivery preference silently not saving means briefs keep arriving the
+  // way the person just asked them not to.
+  saveLocal(KEY, next, { matters: true, what: 'Your brief delivery preference' })
   // Broadcast to other components in this tab.
   window.dispatchEvent(new CustomEvent('fm:brief-delivery-prefs-changed', { detail: next }))
   return next

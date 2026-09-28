@@ -5,6 +5,7 @@
 
 import { chatJson } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 const CACHE_KEY = 'flow-trade.insights'
 
@@ -23,7 +24,8 @@ function readCache() {
 }
 
 function writeCache(cache) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)) } catch {}
+  // A cache. Regenerable by definition, so a failed write costs one recompute.
+  saveLocal(CACHE_KEY, cache)
 }
 
 function buildUserPrompt(date, dayTrades, allTrades) {

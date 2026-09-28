@@ -3,6 +3,7 @@ import { useNavigate, useParams, Navigate } from 'react-router-dom'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { ArrowRight, ArrowLeft, CreditCard, ShieldCheck, Target, TrendingUp, Scissors, LayoutDashboard } from 'lucide-react'
 import MoneyLayout from '../money/MoneyLayout.jsx'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -263,7 +264,9 @@ function Step1Welcome({ onboarding, setMoneyFlowOnboarding, navigate }) {
     const trimmed = name.trim()
     setMoneyFlowOnboarding({ firstName: trimmed, v2Step: 2 })
     // Sync to TopBar UserBlock
-    try { localStorage.setItem('fm_user_name', trimmed) } catch {}
+    // Their name, typed during onboarding — small, but it is something they
+    // entered rather than something the app decided.
+    saveLocal('fm_user_name', trimmed, { matters: true, what: 'Your name' })
     navigate('/money-flow/onboarding/snapshot')
   }
 

@@ -1,3 +1,4 @@
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 // src/views/workflows/generatedDocsFolder.js
 // Ensures the "Generated Docs" virtual folder exists in the flowagent.v1
 // localStorage store. Uses a stable well-known ID so deepLinks work predictably.
@@ -24,7 +25,9 @@ export function ensureGeneratedDocsFolder() {
         },
       },
     }
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) } catch {}
+    // A generated document that did not file is one the workflow will report
+    // as produced and My Documents will not have.
+    saveLocal(STORAGE_KEY, next, { matters: true, what: 'The generated document' })
 
     // Dispatch synthetic storage event so the React store picks up the change
     try {

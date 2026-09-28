@@ -12,6 +12,7 @@ import {
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
   Radar, Bug, FileSearch, Calculator, BarChart3,
 } from 'lucide-react'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 const NAV_GROUPS = [
   [
@@ -268,7 +269,8 @@ export default function LeftRail() {
   }, [reloadIntegrations])
 
   useEffect(() => {
-    try { localStorage.setItem('fm_nav_collapsed', collapsed ? '1' : '0') } catch {}
+    // Layout state. Losing it costs one render of the default.
+    saveLocal('fm_nav_collapsed', collapsed ? '1' : '0')
   }, [collapsed])
 
   const dotForDaemon = DAEMON_DOT[daemonState] ?? null

@@ -7,6 +7,7 @@ import MoneyDisclaimer from '../../components/money/MoneyDisclaimer.jsx'
 import { Modal } from '../../components/ui/Modal.jsx'
 import MoneyFlowSettingsPanel from '../../components/money/MoneyFlowSettingsPanel.jsx'
 import { SeedModeContext } from '../../lib/moneyFlow/seedContext.js'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 const CORE_TABS = [
   { label: 'Dashboard',    path: '/money-flow' },
@@ -58,7 +59,8 @@ export default function MoneyLayout({ children, rightRail, activeTab: _activeTab
   })
   const toggleSeed = () => setSeedMode(prev => {
     const next = !prev
-    try { localStorage.setItem('flowmap-seed-mode', String(next)) } catch {}
+    // A view toggle; the default covers it.
+    saveLocal('flowmap-seed-mode', String(next))
     return next
   })
 
