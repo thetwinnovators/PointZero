@@ -19,6 +19,7 @@ const MAX_ERRORS  = 300
 
 // ── Error types ───────────────────────────────────────────────────────────────
 // 'console.error'      – came from console.error()
+// 'console.warn'       – came from console.warn(), kept distinct from an error by its type
 // 'uncaught'           – window.onerror
 // 'unhandled-rejection' – unhandledrejection
 // 'manual'             – explicitly captured by app code
@@ -287,6 +288,45 @@ export function initErrorCapture() {
       const errObj = args.find(a => a instanceof Error)
       captureError({
         type:    'console.error',
+        message,
+        stack:   errObj?.stack ?? null,
+      })
+    } catch { /* capture must never throw */ }
+  }
+
+  // ── console.warn ───────────────────────────────────────────────────────────
+  //
+  // Added because a warning was the one kind of trouble with nowhere to go.
+  // `console.error` has been captured here for a long time and uncaught errors
+  // are caught below, but 32 `console.warn` calls in the browser source wrote
+  // to a console nobody had open and were gone on the next reload.
+  //
+  // A warning is almost always the sentence "this did not work and we carried
+  // on" — the precise shape of failure that makes a product look fine while
+  // doing less than it claims. Several of the faults found in this repository
+  // were sitting in exactly such a warning at the time.
+  //
+  // Kept distinguishable from an error by its `type`, which is what the Error
+  // Log already labels each row with — a warning shown as a failure would make
+  // the count beside the tab stop being believable.
+  //
+  // A `severity` field was tried first and silently dropped: `captureError`
+  // builds a fixed shape and ignores anything else passed to it. That is this
+  // repository's own favourite bug, met while fixing a finding about it, and
+  // the fix is to use the field that exists rather than to add one nothing
+  // reads.
+  const _origConsoleWarn = console.warn.bind(console)
+  console.warn = (...args) => {
+    _origConsoleWarn(...args) // always pass through
+    try {
+      const message = args.map(a => {
+        if (a instanceof Error) return a.message
+        if (typeof a === 'string') return a
+        try { return JSON.stringify(a) } catch { return String(a) }
+      }).join(' ')
+      const errObj = args.find(a => a instanceof Error)
+      captureError({
+        type:    'console.warn',
         message,
         stack:   errObj?.stack ?? null,
       })
