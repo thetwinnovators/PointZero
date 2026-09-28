@@ -209,12 +209,34 @@ function startsAWord(hay: string, keyword: string): boolean {
 }
 
 /** One icon, at a size in millimetres, in a given colour. */
+/**
+ * How heavy an icon's line should be, for an icon this size, on paper.
+ *
+ * Lucide draws at 2 on a 24-unit grid, which is tuned for a 24-pixel icon on a
+ * screen. Printed at 6mm the same ratio is about half a millimetre of ink and
+ * the glyph fills in — the strokes crowd each other and a magnifying glass
+ * reads as a blob. Paper resolves far finer detail than a screen, so it wants a
+ * lighter line, not the same one.
+ *
+ * The weight also drops as the icon gets smaller rather than staying
+ * proportional. A shape scaled down keeps its stroke-to-size ratio but loses
+ * the space between its strokes, so it looks heavier at 5mm than the identical
+ * ratio does at 12mm. This is the optical correction for that.
+ */
+function printStroke(sizeMm: number): number {
+  const base = 1.25
+  if (sizeMm >= 10) return base
+  // 1.25 at 10mm falling to about 1.0 at 5mm.
+  return Math.max(1.0, base - (10 - sizeMm) * 0.05)
+}
+
 export function iconSvg(name: string | null, sizeMm: number, colour: string): string {
   if (!name) return ''
   const inner = LUCIDE[name]
   if (!inner) return ''
   return `<svg viewBox="0 0 24 24" width="${sizeMm}mm" height="${sizeMm}mm" fill="none"
-    stroke="${colour}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+    stroke="${colour}" stroke-width="${printStroke(sizeMm).toFixed(2)}"
+    stroke-linecap="round" stroke-linejoin="round"
     aria-hidden="true">${inner}</svg>`
 }
 
@@ -224,8 +246,10 @@ function iconAt(name: string | null, x: number, y: number, size: number, colour:
   const inner = LUCIDE[name]
   if (!inner) return ''
   const s = size / 24
+  // Divided by the scale so the drawn width is what it says, and 1.25 for the
+  // same reason `printStroke` uses it: this ends up on paper.
   return `<g transform="translate(${(x - size / 2).toFixed(2)} ${(y - size / 2).toFixed(2)}) scale(${s.toFixed(4)})"
-    fill="none" stroke="${colour}" stroke-width="${(1.8 / s).toFixed(2)}"
+    fill="none" stroke="${colour}" stroke-width="${(1.25 / s).toFixed(2)}"
     stroke-linecap="round" stroke-linejoin="round">${inner}</g>`
 }
 

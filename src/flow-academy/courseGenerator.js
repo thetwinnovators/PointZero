@@ -366,6 +366,92 @@ function shapeDepth(raw) {
   }
 }
 
+/**
+ * What the lesson prompt actually promised, as numbers.
+ *
+ * The prompt says "minimum 3 paragraphs", "exactly 2" examples and "5 to 10"
+ * glossary terms. A local model agrees and then returns one paragraph and no
+ * examples, and nothing here noticed — a check on `typeof explanation ===
+ * "string"` passes a hundred-word lesson as readily as a thousand-word one.
+ * These are the numbers the prompt already committed to; this is the code
+ * finally holding it to them.
+ */
+const LESSON_MINIMUMS = { paragraphs: 3, examples: 2, glossary: 4 }
+
+const PARAGRAPH_BREAK = new RegExp('\\n\\s*\\n')
+
+const paragraphsIn = (text) =>
+  String(text || '').split(PARAGRAPH_BREAK).map((p) => p.trim()).filter(Boolean).length
+
+/** What is short, named. Empty when the lesson is the size it promised. */
+function whatIsMissing(explanation, examples, glossary) {
+  const missing = []
+  const paras = paragraphsIn(explanation)
+  if (paras < LESSON_MINIMUMS.paragraphs) {
+    missing.push(`the explanation is only ${paras} paragraph${paras === 1 ? '' : 's'} — `
+      + `it needs at least ${LESSON_MINIMUMS.paragraphs}, each teaching a distinct idea`)
+  }
+  const realExamples = examples.filter((e) => e.description || e.code).length
+  if (realExamples < LESSON_MINIMUMS.examples) {
+    missing.push(`there ${realExamples === 1 ? 'is' : 'are'} only ${realExamples} worked `
+      + `example${realExamples === 1 ? '' : 's'} — it needs ${LESSON_MINIMUMS.examples}`)
+  }
+  const terms = Object.keys(glossary).length
+  if (terms < LESSON_MINIMUMS.glossary) {
+    missing.push(`the glossary has ${terms} term${terms === 1 ? '' : 's'} — `
+      + `it needs at least ${LESSON_MINIMUMS.glossary} that appear in the explanation`)
+  }
+  return missing
+}
+
+/**
+ * Ask again for only the parts that came back short.
+ *
+ * A focused second request rather than a retry of the whole thing: the first
+ * answer is usually fine as far as it goes, regenerating it risks losing a good
+ * explanation to get a longer one, and a narrower question fits the 4096 window
+ * with room to answer properly.
+ */
+function lessonTopUpMessages(courseTitle, lessonTitle, explanation, missing) {
+  const context = String(explanation || '').slice(0, 1400)
+  const NL = '\n'
+
+  const shape = [
+    '{',
+    '  "moreExplanation": "Additional paragraphs, separated by a blank line. Continue the'
+      + ' lesson — do not repeat what is already written. Omit this field if the explanation'
+      + ' was not short.",',
+    '  "examples": [ { "description": "Scenario from the course topic, then what it shows" } ],',
+    '  "glossary": [ { "term": "word from the explanation", "definition": "One plain sentence." } ]',
+    '}',
+  ].join(NL)
+
+  const rules = [
+    '- Do not repeat anything already written above — add to it.',
+    "- Everything must use scenarios from this course's own subject.",
+    '- Only include a field you were actually asked for.',
+    '- glossary terms must appear word-for-word in the lesson text.',
+  ].join(NL)
+
+  return [
+    {
+      role: 'system',
+      content:
+        'You are an expert teacher completing a lesson that came back too short. '
+        + 'Return ONLY a valid JSON object — no markdown, no code fences, no extra text.',
+    },
+    {
+      role: 'user',
+      content:
+        `Course: "${courseTitle}"${NL}Lesson: "${lessonTitle}"${NL}${NL}`
+        + `What has been written so far:${NL}${context}${NL}${NL}`
+        + `This lesson is incomplete: ${missing.join('; ')}.${NL}${NL}`
+        + `Supply ONLY the missing parts, in this shape:${NL}${shape}${NL}${NL}`
+        + `Rules:${NL}${rules}`,
+    },
+  ]
+}
+
 function shapeExamples(raw) {
   if (!Array.isArray(raw)) return []
   return raw.map((ex) => {
@@ -429,6 +515,46 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       }
     }
 
+    // ── Step 1b: hold the model to what the prompt asked for ──────────────────
+    //
+    // Everything below used to be accepted as-is, which is how lessons of one
+    // paragraph with no examples reached the page under a prompt demanding
+    // three and two. One top-up attempt, then whatever it produced — a short
+    // lesson still beats no lesson, and a loop here would hang on a model
+    // that simply will not comply.
+    let fullExplanation = explanation
+    let fullExamples = examples
+    const missing = whatIsMissing(explanation, examples, glossary)
+    if (missing.length > 0) {
+      try {
+        const extra = await chatJson(
+          lessonTopUpMessages(courseTitle, lessonTitle, explanation, missing),
+          { temperature: 0.4, num_ctx: 8192 },
+        )
+        const more = String(extra?.moreExplanation || '').trim()
+        // The opening of the new text is checked against what is already there,
+        // because a model asked to continue will sometimes restate the lesson
+        // from the top — and appending that would print it twice.
+        if (more && !explanation.includes(more.slice(0, 60))) {
+          fullExplanation = [explanation, more].join('\n\n')
+        }
+        const extraExamples = shapeExamples(extra?.examples)
+          .filter((e) => e.description || e.code)
+        if (extraExamples.length > 0) {
+          const seen = new Set(fullExamples.map((e) => e.description))
+          fullExamples = [...fullExamples, ...extraExamples.filter((e) => !seen.has(e.description))]
+        }
+        if (Array.isArray(extra?.glossary)) {
+          for (const entry of extra.glossary) {
+            if (entry?.term && entry?.definition) {
+              const key = String(entry.term).toLowerCase()
+              if (!glossary[key]) glossary[key] = String(entry.definition).trim()
+            }
+          }
+        }
+      } catch { /* the lesson stands at whatever length it reached */ }
+    }
+
     // ── Step 2: the practical half, in its own call ───────────────────────────
     //
     // Failing here costs the depth sections and nothing else: a lesson without
@@ -437,7 +563,7 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
     let depth = { steps: [], pitfalls: [], checklist: [], takeaways: [] }
     try {
       const depthRaw = await chatJson(
-        lessonDepthMessages(courseTitle, lessonTitle, explanation, goal),
+        lessonDepthMessages(courseTitle, lessonTitle, fullExplanation, goal),
         { temperature: 0.4, num_ctx: 8192 },
       )
       if (depthRaw) depth = shapeDepth(depthRaw)
@@ -445,14 +571,14 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
 
     // ── Step 3: generate quiz grounded in the actual explanation text ──────────
     const quizRaw = await chatJson(
-      lessonQuizMessages(lessonTitle, explanation),
+      lessonQuizMessages(lessonTitle, fullExplanation),
       { temperature: 0.3, num_ctx: 8192 },
     )
     if (!quizRaw || !Array.isArray(quizRaw.questions) || quizRaw.questions.length < 4) return null
 
     return {
-      explanation,
-      examples,
+      explanation: fullExplanation,
+      examples: fullExamples,
       recap,
       glossary,
       steps: depth.steps,
@@ -468,3 +594,7 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
     return null
   }
 }
+
+// Exposed for tests. These decide whether a lesson is thorough enough to keep,
+// which is worth pinning — the failure they guard against is silent.
+export const __testing = { whatIsMissing, paragraphsIn, LESSON_MINIMUMS }
