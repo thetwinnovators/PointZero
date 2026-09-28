@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import * as api from './liveSkyApi.js'
+import { getState } from '../../store/useStore.js'
 
 const DEFAULT_REFRESH_MS = 30_000
 
@@ -63,7 +64,19 @@ export function useLiveSkyStore() {
     setLoading(true)
     setError(null)
     try {
-      const { flights: raw } = await api.getFlights()
+      // ── Sent, not assumed ──────────────────────────────────────────────
+      //
+      // The daemon has its own routes/places/watches tables and nothing fills
+      // them, so scoring against them found nothing for a user who had a home
+      // airport, seven places and two routes saved right here. The browser is
+      // where the current answer lives, so the browser sends it.
+      const s = getState()
+      const { flights: raw } = await api.getFlights({
+        routes:      s.globeSavedRoutes  ?? [],
+        places:      s.globePlaces       ?? [],
+        watches:     s.globePriceWatches ?? [],
+        homeAirport: s.globeHomeAirport  ?? null,
+      })
       const enriched = await enrichFlights(raw ?? [])
       setFlights(enriched)
       setLastUpdated(new Date().toISOString())

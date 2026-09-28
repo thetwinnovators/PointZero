@@ -41,7 +41,13 @@ async function call(path, opts = {}) {
 }
 
 /** Returns { flights: ScoredFlight[], updatedAt: string } */
-export const getFlights    = ()                    => call('/flights')
+// Sends the browser's own saved routes, places and watches, because that is
+// where they live — the daemon has tables of the same name that nothing fills.
+// Called with nothing, it falls back to the daemon's store, which is what a
+// background caller wants.
+export const getFlights    = (saved)               => (saved
+  ? call('/flights', { method: 'POST', body: saved })
+  : call('/flights'))
 export const getTracked    = ()                    => call('/tracked')
 export const addTracked    = (callsign, label)     => call('/track', { method: 'POST', body: { callsign, label } })
 export const removeTracked = (callsign)            => call(`/track/${callsign}`, { method: 'DELETE' })

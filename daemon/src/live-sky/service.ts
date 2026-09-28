@@ -1,11 +1,32 @@
 // daemon/src/live-sky/service.ts
 //
-// Polls airplanes.live for aircraft near the user's relevant destination airports,
+// Polls an ADS-B feed for aircraft near the user's relevant destination airports,
 // enriches callsigns via adsbdb.com to get origin/destination, scores each flight
 // against the user's saved data, and caches everything in SQLite.
 
 import Database from 'better-sqlite3'
 import { initLiveSkyTables } from './db.js'
+
+/**
+ * Where the aircraft come from.
+ *
+ * ── Why this moved ──────────────────────────────────────────────────────────
+ *
+ * The previous feed began answering 403 to every request — measured across four
+ * of its endpoints on the same afternoon, all refused. Nothing here was wrong:
+ * Live Sky reported "No relevant flights yet" with a checklist of things to set
+ * up, to somebody who had already set all of them up, because an empty list is
+ * what a refused feed and an empty sky look like from in here.
+ *
+ * adsb.lol is a drop-in: the same `/v2/point/{lat}/{lng}/{radius}` and
+ * `/v2/callsign/{callsign}` paths, the same `{ ac: [...] }` envelope, the same
+ * field names on each aircraft. Verified against the live service over Atlanta —
+ * 28 aircraft where the old one gave a 403. adsb.fi answers the same query with
+ * the same count if this one ever goes the same way.
+ *
+ * One host, named once, so the next migration is one line rather than three.
+ */
+const ADSB_BASE = 'https://api.adsb.lol/v2'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -258,7 +279,7 @@ export class LiveSkyService {
 
   private async fetchAircraftNear(lat: number, lng: number): Promise<any[]> {
     const deg = 1.0
-    const url = `https://api.airplanes.live/v2/point/${lat}/${lng}/${Math.round(deg * 111)}`
+    const url = `${ADSB_BASE}/point/${lat}/${lng}/${Math.round(deg * 111)}`
     try {
       const res = await fetch(url, {
         signal: AbortSignal.timeout(8000),
@@ -266,7 +287,7 @@ export class LiveSkyService {
       })
       if (!res.ok) return []
       const data = await res.json() as any
-      // airplanes.live returns { ac: [...] }
+      // The feed returns { ac: [...] }
       return Array.isArray(data?.ac) ? data.ac : []
     } catch { return [] }
   }
@@ -404,7 +425,7 @@ export class LiveSkyService {
 
   private async fetchAircraftByCallsign(callsign: string): Promise<any | null> {
     try {
-      const res = await fetch(`https://api.airplanes.live/v2/callsign/${encodeURIComponent(callsign)}`, {
+      const res = await fetch(`${ADSB_BASE}/callsign/${encodeURIComponent(callsign)}`, {
         signal: AbortSignal.timeout(6000),
         headers: { 'User-Agent': 'FlowAgent/1.0 (personal flight tracker)' },
       })
@@ -610,7 +631,7 @@ export class LiveSkyService {
       const coords = this.coordsForIata(testAirport)
       if (coords) {
         try {
-          const url = `https://api.airplanes.live/v2/point/${coords.lat}/${coords.lng}/150`
+          const url = `${ADSB_BASE}/point/${coords.lat}/${coords.lng}/150`
           const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'FlowAgent/1.0' } })
           const data = res.ok ? await res.json() : null
           apiTest = { tried: true, airport: testAirport, url, status: res.status, acCount: Array.isArray(data?.ac) ? data.ac.length : null, rawKeys: data ? Object.keys(data) : null }
