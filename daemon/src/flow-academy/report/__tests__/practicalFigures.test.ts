@@ -234,3 +234,79 @@ describe('icon line weight', () => {
     expect(iconSvg('not-a-real-icon', 6, '#000')).toBe('')
   })
 })
+
+describe('the deep dives and the questions', () => {
+  const base = {
+    id: 'l1', title: 'Data Validation and Audit Cycles', order: 0,
+    objectives: ['Run a recurring audit cycle'],
+    explanation: 'An audit cycle is a repeating pass.\n\nEach pass compares fields.',
+    examples: [{ description: 'A plan submits a roster.' }],
+    recap: 'Audits repeat.',
+    glossary: {
+      'audit cycle': 'A repeating pass over the roster.',
+      drift: 'The staleness that accumulates between confirmations.',
+    },
+    quiz: { passingScore: 70, questions: [] },
+  }
+  const course = {
+    id: 'c1', title: 'PDA Quality Audit Platform', topic: 'provider-data quality',
+    summary: 'Designing the platform.', keyVocabulary: ['audit cycle', 'drift'],
+    lessons: [base, { id: 'l2', title: 'Infrastructure', order: 1, summary: 'x' }],
+  }
+  const lesson = {
+    ...base,
+    termDetails: [
+      { term: 'drift', detail: 'Provider data is correct on the day it is confirmed and '
+        + 'wrong some time after. Nobody changes it; the world changes around it. Without a '
+        + 'name for that gap there is no way to argue for auditing again.' },
+      { term: 'audit cycle', detail: 'A single audit measures one day. Repeating it is what '
+        + 'turns a snapshot into a measurement of how fast the directory decays.' },
+    ],
+    questions: [
+      { question: 'Why does auditing once fail to improve directory quality?',
+        answer: 'Because it measures a single day. Drift accumulates continuously, so a '
+          + 'directory that was clean in March is not clean in June.' },
+      { question: 'What happens if every field is weighted equally?',
+        answer: 'The fix list gets ordered by how many mismatches there are rather than by '
+          + 'how much harm they do, so suite-number corrections outrank wrong counties.' },
+    ],
+  }
+
+  const html = renderLessonHtml({ course, lesson } as never, '2026-09-27')
+
+  it('explains each term beyond its one-line definition', () => {
+    expect(html).toContain('Each of these, in more detail')
+    expect(html).toContain('the world changes around it')
+    expect(html).toContain('turns a snapshot into a measurement')
+  })
+
+  // The glossary line is the quick pin-down and stays; the paragraph is what
+  // teaches. Losing either would be losing a different reader.
+  it('keeps the short definition alongside the deep dive', () => {
+    expect(html).toContain('The staleness that accumulates between confirmations.')
+    expect(html).toContain('deep-def')
+  })
+
+  it('prints the questions with their answers', () => {
+    expect(html).toContain('Questions to consider')
+    expect(html).toContain('Why does auditing once fail')
+    expect(html).toContain('a directory that was clean in March is not clean in June')
+  })
+
+  // Older lessons have neither field. They must print exactly as before.
+  it('omits both for a lesson that has neither', () => {
+    const out = renderLessonHtml({ course, lesson: base } as never, '2026-09-27')
+    expect(out).not.toContain('Each of these, in more detail')
+    expect(out).not.toContain('Questions to consider')
+    expect(out).toContain('Data Validation and Audit Cycles')
+  })
+
+  // A deep dive on a term the lesson never defined would be this document
+  // teaching something the lesson did not.
+  it('still renders a detail whose term is not in the glossary, without inventing a definition', () => {
+    const odd = { ...lesson, termDetails: [{ term: 'unlisted', detail: 'Some context.' }] }
+    const out = renderLessonHtml({ course, lesson: odd } as never, '2026-09-27')
+    expect(out).toContain('Some context.')
+    expect(out).toContain('unlisted')
+  })
+})

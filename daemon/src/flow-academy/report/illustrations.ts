@@ -46,6 +46,24 @@ const HERE = dirname(fileURLToPath(import.meta.url))
  *  same whether the daemon runs from source or from a build. */
 export const ILLUSTRATION_DIR = resolve(HERE, '..', '..', '..', 'assets', 'illustrations')
 
+/** The folder actually read. Only a test changes it — see `useIllustrationDir`. */
+let activeDir = ILLUSTRATION_DIR
+
+/**
+ * Point the reader at a different folder.
+ *
+ * Exists because the shipped folder is not empty: FlowAgent's own `section-*`
+ * defaults live there, so a test that asserts "this file lands in that section"
+ * would really be asserting about the defaults as well. Tests give themselves
+ * an empty directory and control the whole set.
+ *
+ * Passing nothing restores the real one.
+ */
+export function useIllustrationDir(dir?: string): void {
+  activeDir = dir ?? ILLUSTRATION_DIR
+  cached = null
+}
+
 /** Past this an SVG is a photograph traced into paths, and it will make the PDF
  *  enormous for artwork nobody is reading closely. */
 const MAX_BYTES = 400 * 1024
@@ -80,9 +98,9 @@ let cached: Illustration[] | null = null
  *  folder changes, and re-reading per lesson would stat the disk for nothing. */
 export function availableIllustrations(): Illustration[] {
   if (cached) return cached
-  if (!existsSync(ILLUSTRATION_DIR)) { cached = []; return cached }
+  if (!existsSync(activeDir)) { cached = []; return cached }
   try {
-    cached = readdirSync(ILLUSTRATION_DIR)
+    cached = readdirSync(activeDir)
       .filter((f) => /\.svg$/i.test(f))
       .map((file) => ({ file, keywords: keywordsOf(file) }))
       .filter((i) => i.keywords.length > 0)
@@ -154,7 +172,7 @@ export function illustrationSvg(
   heightMm = 26,
 ): string {
   if (!illustration) return ''
-  const path = join(ILLUSTRATION_DIR, illustration.file)
+  const path = join(activeDir, illustration.file)
   let svg: string
   try {
     // Nothing is executed and nothing is followed: the file is read as text and

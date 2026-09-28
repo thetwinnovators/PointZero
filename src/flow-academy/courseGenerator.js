@@ -305,6 +305,77 @@ function lessonDepthMessages(courseTitle, lessonTitle, explanationText, goal) {
   ]
 }
 
+/**
+ * The study material: each key term explained properly, and questions to sit
+ * with afterwards.
+ *
+ * ── Why a definition is not an explanation ───────────────────────────────────
+ *
+ * The glossary gives one sentence per term, which is what a glossary is for —
+ * you already half-know the word and need it pinned down. Somebody meeting the
+ * subject for the first time needs the other thing: what it actually is, why
+ * anybody bothered, and what goes wrong without it. A line reading "drift: the
+ * continuous staleness that accumulates between confirmations" tells that
+ * reader almost nothing.
+ *
+ * ── The questions are not the quiz ───────────────────────────────────────────
+ *
+ * The quiz checks recall and has one right answer. These are the ones worth
+ * thinking about — they usually start with why or what happens if, and the
+ * answer is given because a question with no answer in a document nobody can
+ * ask is a dead end rather than an exercise.
+ *
+ * Both in one request because together they are roughly six hundred words,
+ * which fits the 4096 window with room to answer; splitting them would cost a
+ * second round trip for nothing.
+ */
+function lessonStudyMessages(courseTitle, lessonTitle, explanationText, terms) {
+  const NL = '\n'
+  const context = String(explanationText || '').slice(0, 1500)
+  const termList = (terms || []).slice(0, 6).join(', ')
+
+  const shape = [
+    '{',
+    '  "termDetails": [',
+    '    { "term": "the term, exactly as given", "detail": "Two or three sentences: what it'
+      + ' actually is, why it matters here, and what goes wrong without it." }',
+    '  ],',
+    '  "questions": [',
+    '    { "question": "Something worth thinking about", "answer": "Two or three sentences'
+      + ' answering it from this lesson." }',
+    '  ]',
+    '}',
+  ].join(NL)
+
+  const rules = [
+    `- termDetails: one per term, for exactly these: ${termList}. Use the term verbatim.`,
+    '- Write for somebody meeting this subject for the first time. Assume no background.',
+    '- Do not restate the one-line definition — say what it is, why it matters, and what',
+    '  goes wrong without it.',
+    '- questions: 3, the kind worth sitting with rather than recalling. Prefer "why" and',
+    '  "what happens if" over "what is".',
+    '- Every answer must come from this lesson, not from general knowledge.',
+    '- No question whose answer is a single word.',
+  ].join(NL)
+
+  return [
+    {
+      role: 'system',
+      content:
+        'You are an expert teacher writing study material for a lesson. '
+        + 'Return ONLY a valid JSON object — no markdown, no code fences, no extra text.',
+    },
+    {
+      role: 'user',
+      content:
+        `Course: "${courseTitle}"${NL}Lesson: "${lessonTitle}"${NL}${NL}`
+        + `What the lesson explains:${NL}${context}${NL}${NL}`
+        + `Write the study material in this shape:${NL}${shape}${NL}${NL}`
+        + `Rules:${NL}${rules}`,
+    },
+  ]
+}
+
 function lessonQuizMessages(lessonTitle, explanationText) {
   return [
     {
@@ -452,6 +523,24 @@ function lessonTopUpMessages(courseTitle, lessonTitle, explanation, missing) {
   ]
 }
 
+/** The study material, trimmed to what it promised. A missing or malformed
+ *  section becomes an empty list — the PDF renders without it rather than with
+ *  a heading over nothing. */
+function shapeStudy(raw) {
+  const text = (v) => (typeof v === 'string' ? v.trim() : '')
+  const list = (v) => (Array.isArray(v) ? v : [])
+  return {
+    termDetails: list(raw?.termDetails)
+      .map((t) => ({ term: text(t?.term), detail: text(t?.detail) }))
+      .filter((t) => t.term && t.detail)
+      .slice(0, 8),
+    questions: list(raw?.questions)
+      .map((q) => ({ question: text(q?.question), answer: text(q?.answer) }))
+      .filter((q) => q.question && q.answer)
+      .slice(0, 4),
+  }
+}
+
 function shapeExamples(raw) {
   if (!Array.isArray(raw)) return []
   return raw.map((ex) => {
@@ -569,6 +658,21 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       if (depthRaw) depth = shapeDepth(depthRaw)
     } catch { /* the lesson stands without its practical half */ }
 
+    // ── Step 2b: the study material ───────────────────────────────────────────
+    //
+    // Given the glossary, so the deep dives cover the terms the lesson actually
+    // chose to define rather than terms a second model picked out. Optional in
+    // the same way the practical half is: losing it costs the deep dives, not
+    // the lesson.
+    let study = { termDetails: [], questions: [] }
+    try {
+      const studyRaw = await chatJson(
+        lessonStudyMessages(courseTitle, lessonTitle, fullExplanation, Object.keys(glossary)),
+        { temperature: 0.4, num_ctx: 8192 },
+      )
+      if (studyRaw) study = shapeStudy(studyRaw)
+    } catch { /* the lesson stands without its study material */ }
+
     // ── Step 3: generate quiz grounded in the actual explanation text ──────────
     const quizRaw = await chatJson(
       lessonQuizMessages(lessonTitle, fullExplanation),
@@ -581,6 +685,8 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       examples: fullExamples,
       recap,
       glossary,
+      termDetails: study.termDetails,
+      questions: study.questions,
       steps: depth.steps,
       pitfalls: depth.pitfalls,
       checklist: depth.checklist,

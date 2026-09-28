@@ -34,6 +34,7 @@ import {
   type Course, type Lesson,
 } from './lessonPdf.js'
 import { courseMap } from './topicFigures.js'
+import { oneLine } from './oneLine.js'
 
 const esc = (s: unknown): string =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -84,7 +85,7 @@ function coverPage(course: Course, generatedAt: string): string {
       <div class="v">${passed}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / ${lessons.length}</span></div>
     </div>
     <div class="meta">
-      <div><div class="k">Topic</div><div class="v">${esc(str(course.topic) || '—')}</div></div>
+      <div><div class="k">Topic</div><div class="v">${esc(oneLine(course.topic, 150) || '—')}</div></div>
       <div><div class="k">Reading time</div><div class="v">${
   Number.isFinite(mins) && mins > 0 ? `about ${mins} min` : '—'}</div></div>
       <div><div class="k">Course started</div><div class="v">${esc(dateOf(course.createdAt))}</div></div>

@@ -49,6 +49,7 @@ import {
 import {
   illustrationFor, illustrationForSection, illustrationSvg, ILLUSTRATION_CSS,
 } from './illustrations.js'
+import { oneLine } from './oneLine.js'
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 //
@@ -85,6 +86,9 @@ export interface Lesson {
   pitfalls?: unknown
   checklist?: unknown
   takeaways?: unknown
+  // The study material, generated alongside the practical half.
+  termDetails?: unknown
+  questions?: unknown
   quiz?: { passingScore?: number; questions?: QuizQuestion[] } | null
   status?: string
   bestScore?: number | null
@@ -294,7 +298,7 @@ function coverPage(doc: LessonDoc, generatedAt: string): string {
         <div class="v">${passed}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / ${lessons.length} passed</span></div>` : ''}
     </div>
     <div class="meta">
-      <div><div class="k">Topic</div><div class="v">${esc(str(course.topic) || '—')}</div></div>
+      <div><div class="k">Topic</div><div class="v">${esc(oneLine(course.topic, 150) || '—')}</div></div>
       <div><div class="k">Course started</div><div class="v">${esc(dateOf(course.createdAt))}</div></div>
       <div><div class="k">Last attempt</div><div class="v">${esc(dateOf(lesson.lastAttemptAt))}</div></div>
       <div><div class="k">Exported</div><div class="v">${esc(generatedAt)}</div></div>
@@ -456,7 +460,7 @@ function ideas(doc: LessonDoc): Section | null {
     slug: 'ideas',
     title: 'How the ideas connect',
     lede: `${terms.length} term${terms.length === 1 ? '' : 's'} this lesson treats as vocabulary.`,
-    body: ideasBlock(doc.course, doc.lesson),
+    body: ideasBlock(doc.course, doc.lesson) + termDetailBlock(doc.course, doc.lesson),
   }
 }
 
@@ -495,6 +499,63 @@ export function examplesBlock(lesson: Lesson): string {
 }
 
 /**
+ * Each term explained for somebody who has not met the subject.
+ *
+ * The glossary line stays — it is the quick pin-down, and a reader scanning for
+ * a word wants it. Underneath it goes the paragraph that actually teaches:
+ * what the thing is, why it matters, what goes wrong without it. A definition
+ * tells you which word to use; this tells you why anybody needed the word.
+ *
+ * Only terms the lesson defined get one. A deep dive on a term the lesson never
+ * explained would be this document teaching something the lesson did not.
+ */
+export function termDetailBlock(course: Course, lesson: Lesson): string {
+  const details = arr<{ term?: unknown; detail?: unknown }>(lesson.termDetails)
+    .map((d) => ({ term: str(d?.term), detail: str(d?.detail) }))
+    .filter((d) => d.term && d.detail)
+  if (details.length === 0) return ''
+
+  const known = new Map(termsOf(course, lesson).map((t) => [t.term.toLowerCase(), t]))
+
+  const cards = details.map((d) => {
+    const match = known.get(d.term.toLowerCase())
+    const name = iconFor(d.term, match?.definition ?? '')
+    return `<div class="deep">
+      <div class="deep-h">
+        <span class="deep-ico">${iconSvg(name, 5, BOLT_VIOLET)}</span>
+        <span class="deep-t">${esc(match?.term ?? d.term)}</span>
+      </div>
+      ${match?.definition ? `<p class="deep-def">${rich(match.definition)}</p>` : ''}
+      <p class="deep-d">${rich(d.detail)}</p>
+    </div>`
+  }).join('')
+
+  return `<h3 class="sub">Each of these, in more detail</h3><div class="deeps">${cards}</div>`
+}
+
+/**
+ * Questions worth sitting with, each with its answer.
+ *
+ * Not the quiz: the quiz checks recall and has one right option. These start
+ * with why or what happens if, and they carry their answers because a question
+ * with no answer, in a document nobody can ask, is a dead end rather than an
+ * exercise.
+ */
+export function questionsBlock(lesson: Lesson): string {
+  const questions = arr<{ question?: unknown; answer?: unknown }>(lesson.questions)
+    .map((q) => ({ question: str(q?.question), answer: str(q?.answer) }))
+    .filter((q) => q.question && q.answer)
+  if (questions.length === 0) return ''
+
+  const rows = questions.map((q, i) => `<div class="consider">
+    <div class="consider-q"><span class="consider-n">${i + 1}</span>${rich(q.question)}</div>
+    <div class="consider-a">${rich(q.answer)}</div>
+  </div>`).join('')
+
+  return `<h3 class="sub">Questions to consider</h3><div class="considers">${rows}</div>`
+}
+
+/**
  * Putting it to work: the procedure, the mistakes and the checks.
  *
  * Placed after the worked examples and before the recap, which is where it
@@ -504,12 +565,13 @@ export function examplesBlock(lesson: Lesson): string {
 function practiceSection(doc: LessonDoc): Section | null {
   const body = practiceBlock(doc.lesson)
   const takeaways = takeawayBlock(doc.lesson)
-  if (!body && !takeaways) return null
+  const questions = questionsBlock(doc.lesson)
+  if (!body && !takeaways && !questions) return null
   return {
     slug: 'practice',
     title: 'Putting it to work',
     lede: 'The steps, the mistakes and the checks this lesson names.',
-    body: body + takeaways,
+    body: body + questions + takeaways,
   }
 }
 
@@ -624,8 +686,15 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
 .cover .meta > div:first-child { border-left: 0; padding-left: 0; }
 .cover .meta .k { font-size: 7.1pt; letter-spacing: .18em; text-transform: uppercase;
   color: ${TEXT_TERTIARY}; font-weight: 600; }
+/* Clamped as well as shortened. oneLine bounds what is written here, but the
+   meta strip is positioned from the bottom of the page, so anything that
+   outgrows its cell grows upward through the title — which is exactly what an
+   entire pasted workshop plan did. Three lines and then it stops, whatever
+   arrives. (No backticks in this comment: it lives inside a template literal,
+   and one would end the string.) */
 .cover .meta .v { font-size: 9.5pt; margin-top: 1.5mm; color: ${TEXT_PRIMARY};
-  word-break: break-word; }
+  word-break: break-word; display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; }
 
 section { break-before: page; }
 .sec-head { display: flex; align-items: baseline; gap: 4mm; break-after: avoid; }
@@ -729,7 +798,25 @@ h3.sub { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 10.5pt; col
 h3.sub + .diagram { margin-top: 0; }
 .diagram + h3.sub { margin-top: 7mm; }
 ul.take { margin: 2mm 0 0; padding-left: 4.5mm; }
-ul.take li { margin-bottom: 1.5mm; }`
+ul.take li { margin-bottom: 1.5mm; }
+
+.deeps { display: flex; flex-direction: column; gap: 3mm; max-width: 175mm; }
+.deep { border-left: 2px solid ${BORDER_LIGHT}; padding-left: 4mm; break-inside: avoid; }
+.deep-h { display: flex; align-items: center; gap: 2mm; }
+.deep-ico { line-height: 0; }
+.deep-t { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 10.5pt; color: ${INK}; }
+.deep-def { font-size: 9pt; color: ${INK_TERTIARY}; margin: 1mm 0 0; font-style: italic; }
+.deep-d { font-size: 9.6pt; color: ${INK_SECONDARY}; margin: 1.5mm 0 0; line-height: 1.55; }
+
+.considers { display: flex; flex-direction: column; gap: 3mm; max-width: 175mm; }
+.consider { break-inside: avoid; }
+.consider-q { display: flex; gap: 2.5mm; font-family: ${HEADING_STACK}; font-weight: 600;
+  font-size: 10pt; color: ${INK}; line-height: 1.4; }
+.consider-n { flex: 0 0 auto; width: 5mm; height: 5mm; border-radius: 50%;
+  border: 1px solid ${BOLT_VIOLET}; color: ${BOLT_VIOLET}; font-size: 8pt;
+  display: flex; align-items: center; justify-content: center; }
+.consider-a { font-size: 9.6pt; color: ${INK_SECONDARY}; margin: 1.5mm 0 0 7.5mm;
+  line-height: 1.55; }`
 }
 
 /** A section heading and its lede, which travel together across a page break. */

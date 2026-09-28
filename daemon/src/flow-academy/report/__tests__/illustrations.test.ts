@@ -11,9 +11,11 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest'
 import { mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import {
   ILLUSTRATION_DIR, availableIllustrations, illustrationFor, illustrationSvg,
-  resetIllustrationCache,
+  resetIllustrationCache, useIllustrationDir,
 } from '../illustrations.js'
 import { BOLT_VIOLET } from '../../../flow-reports/brand.js'
 import { renderLessonHtml } from '../lessonPdf.js'
@@ -21,10 +23,15 @@ import { renderLessonHtml } from '../lessonPdf.js'
 const PLAIN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" width="100" '
   + 'height="60"><rect width="100" height="60" fill="#6c63ff"/></svg>'
 
+// A folder of this suite's own. The shipped folder carries FlowAgent's
+// `section-*` defaults, so writing fixtures into it would mean every assertion
+// about placement was really an assertion about the defaults too.
+const DIR = mkdtempSync(join(tmpdir(), 'flowagent-illos-'))
+
 const written: string[] = []
 function put(name: string, body = PLAIN): void {
-  mkdirSync(ILLUSTRATION_DIR, { recursive: true })
-  const path = join(ILLUSTRATION_DIR, name)
+  mkdirSync(DIR, { recursive: true })
+  const path = join(DIR, name)
   writeFileSync(path, body)
   written.push(path)
   resetIllustrationCache()
@@ -32,12 +39,12 @@ function put(name: string, body = PLAIN): void {
 
 beforeEach(() => {
   for (const p of written.splice(0)) { try { rmSync(p) } catch { /* gone already */ } }
-  resetIllustrationCache()
+  useIllustrationDir(DIR)
 })
 
 afterAll(() => {
   for (const p of written.splice(0)) { try { rmSync(p) } catch { /* gone already */ } }
-  resetIllustrationCache()
+  useIllustrationDir()
 })
 
 describe('an empty folder', () => {
@@ -164,7 +171,7 @@ describe('what a supplied file may not contain', () => {
     put('ghost-image.svg')
     const found = illustrationFor('ghost image')
     expect(found).toBeTruthy()
-    rmSync(join(ILLUSTRATION_DIR, 'ghost-image.svg'))
+    rmSync(join(DIR, 'ghost-image.svg'))
     expect(illustrationSvg(found, 24)).toBe('')
   })
 })
@@ -175,8 +182,19 @@ describe('where it looks', () => {
   })
 
   it('does not require the folder to exist', () => {
+    useIllustrationDir(join(DIR, 'nope'))
     expect(() => availableIllustrations()).not.toThrow()
-    expect(existsSync(ILLUSTRATION_DIR) || true).toBe(true)
+    expect(availableIllustrations()).toEqual([])
+    useIllustrationDir(DIR)
+  })
+
+  // The shipped defaults are what a fresh checkout draws with.
+  it('ships a default for every section', () => {
+    useIllustrationDir()
+    const files = availableIllustrations().map((i) => i.file)
+    for (const slug of ['teaches', 'lesson', 'ideas', 'examples', 'practice', 'recap', 'answers'])
+      expect(files).toContain(`section-${slug}.svg`)
+    useIllustrationDir(DIR)
   })
 })
 

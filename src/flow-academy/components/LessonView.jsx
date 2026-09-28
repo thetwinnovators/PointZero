@@ -10,6 +10,8 @@ import { generateLessonContent } from '../courseGenerator.js'
 import { downloadLessonPdf } from '../lessonPdfApi.js'
 import VideoPlayerModal from '../../components/content/VideoPlayerModal.jsx'
 import ArticleReader from '../../components/content/ArticleReader.jsx'
+import FurtherReading from './FurtherReading.jsx'
+import { lessonSearchQuery } from '../searchQuery.js'
 
 // ── Glossary tooltip ──────────────────────────────────────────────────────────
 // Wraps a recognised term in a dashed underline; shows its definition on hover.
@@ -623,7 +625,7 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
           Find videos on this topic
         </h3>
         <a
-          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(lesson.title + ' ' + course.topic)}`}
+          href={`https://www.youtube.com/results?search_query=${encodeURIComponent(lessonSearchQuery(lesson, course))}`}
           target="_blank"
           rel="noopener noreferrer"
           className="w-full text-left flex items-center gap-3 p-3.5 rounded-lg border border-slate-200 bg-white/80 hover:border-slate-300 hover:bg-white transition-all group"
@@ -640,6 +642,8 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
           </span>
         </a>
       </div>
+
+      <FurtherReading lesson={lesson} course={course} />
 
       {/* Take quiz CTA */}
       {lesson.quiz && (

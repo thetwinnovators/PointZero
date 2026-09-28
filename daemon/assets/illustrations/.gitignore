@@ -1,10 +1,23 @@
-# Illustrations stay local unless you have checked that their licence permits
-# redistribution. unDraw's does not: it prohibits distributing the assets "in
-# packs or otherwise", and a public repository carrying a folder of them is a
-# pack. See README.md.
+# Two kinds of file live here.
 #
-# To commit a file whose licence does allow it, add an exception below:
-#   !my-cc0-illustration.svg
+# The `section-*.svg` set is FlowAgent's own — drawn for this repository, under
+# the same licence as the rest of it, and committed so a fresh checkout has
+# section artwork without anybody downloading anything.
+#
+# Everything else is yours, and stays local. unDraw's licence prohibits
+# distributing its assets "in packs or otherwise", and a public repository
+# carrying a folder of them is a pack. SVGRepo's collections vary file by file.
+# See README.md.
+#
+# Adding your own files to override or supplement the defaults is the intended
+# use: a file you name `section-ideas.svg` replaces the default of that name.
 
 *.svg
+!section-teaches.svg
+!section-lesson.svg
+!section-ideas.svg
+!section-examples.svg
+!section-practice.svg
+!section-recap.svg
+!section-answers.svg
 !README.md
