@@ -1,0 +1,10 @@
+# Illustrations stay local unless you have checked that their licence permits
+# redistribution. unDraw's does not: it prohibits distributing the assets "in
+# packs or otherwise", and a public repository carrying a folder of them is a
+# pack. See README.md.
+#
+# To commit a file whose licence does allow it, add an exception below:
+#   !my-cc0-illustration.svg
+
+*.svg
+!README.md

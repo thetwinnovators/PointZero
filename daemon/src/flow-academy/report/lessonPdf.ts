@@ -46,6 +46,7 @@ import {
   conceptFlow, courseTrack, iconFor, iconSvg, FIGURE_CSS,
   procedureFigure, pitfallFigure, checklistFigure, PRACTICAL_FIGURE_CSS,
 } from './topicFigures.js'
+import { illustrationFor, illustrationSvg, ILLUSTRATION_CSS } from './illustrations.js'
 
 // ── Shapes ───────────────────────────────────────────────────────────────────
 //
@@ -706,6 +707,7 @@ h2.block { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 12pt; col
 .toc-v.passed { color: ${TEAL_ON_LIGHT}; }
 ${FIGURE_CSS}
 ${PRACTICAL_FIGURE_CSS}
+${ILLUSTRATION_CSS}
 h3.sub { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 10.5pt; color: ${INK};
   margin: 0 0 3mm; letter-spacing: -0.005em; }
 h3.sub + .diagram { margin-top: 0; }
@@ -729,12 +731,33 @@ export function renderLessonHtml(
     practiceSection(doc), recapAndQuiz(doc), answerKey(doc),
   ].filter((s): s is Section => s !== null)
 
+  // ── Section artwork ──
+  //
+  // Decoration, and placed as decoration: under the heading, above the content,
+  // never beside a term or a number. It is matched on the section's own title
+  // and lede plus the lesson and course titles, so a section about validation
+  // finds `data-validation.svg` without anything here knowing that file exists.
+  // An empty folder means nothing drawn, which is the ordinary case.
+  //
+  // One per document. A picture at the top of every section stops being a
+  // landmark and becomes wallpaper, so the first section that finds a match
+  // takes it and the rest go without.
+  let illustrated = false
+  const opener = (s: Section): string => {
+    if (illustrated) return ''
+    const html = illustrationSvg(
+      illustrationFor(s.title, s.lede, doc.lesson.title, doc.course.title), 24)
+    if (html) illustrated = true
+    return html
+  }
+
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${documentCss()}
 </style></head><body>
 ${coverPage(doc, generatedAt)}
 ${sections.map((s, i) => `<section>${
-  sectionHead(String(i + 1).padStart(2, '0'), s.title, s.lede)}${s.body}</section>`).join('\n')}
+  sectionHead(String(i + 1).padStart(2, '0'), s.title, s.lede)}${opener(s)}${s.body}</section>`)
+  .join('\n')}
 </body></html>`
 }
 
