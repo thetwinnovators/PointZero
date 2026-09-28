@@ -569,6 +569,60 @@ function shapeQuestions(rawQuestions) {
 }
 
 /**
+ * The two optional halves — the practical one and the study one — on their own.
+ *
+ * ── Why this is a function and not two calls inline ─────────────────────────
+ *
+ * Because lessons written before these sections existed still need them. A
+ * course generated three days before the feature has an explanation, examples,
+ * a glossary and a passed quiz, and no `questions`, `steps` or `termDetails` —
+ * not empty, absent. `generateLessonContent` cannot help it: the lesson view
+ * only calls that when there is no explanation at all, and rebuilding the course
+ * to gain a section throws away the quizzes somebody passed.
+ *
+ * So the two calls live here, and `generateLessonContent` uses this rather than
+ * keeping its own copy. Two code paths writing the same fields is how the PDF
+ * exports drifted, and the fix is the same: one place, used by both.
+ *
+ * Both halves are optional in the same way they are during generation. Failing
+ * costs the sections and nothing else; the lesson stands as the lesson this app
+ * produced before they existed.
+ *
+ * @param {string} courseTitle
+ * @param {string} lessonTitle
+ * @param {string} explanationText - the lesson as written
+ * @param {string[]} terms - the glossary terms, so the deep dives cover the
+ *   words the lesson chose to define rather than words a second model picked
+ * @param {string} [goal]
+ * @returns {Promise<object|null>} the fields to merge, or null if neither call
+ *   produced anything — so a caller can say "nothing came back" rather than
+ *   writing six empty arrays and calling it done.
+ */
+export async function generateLessonStudy(courseTitle, lessonTitle, explanationText, terms, goal) {
+  let depth = { steps: [], pitfalls: [], checklist: [], takeaways: [] }
+  try {
+    const raw = await chatJson(
+      lessonDepthMessages(courseTitle, lessonTitle, explanationText, goal),
+      { temperature: 0.4, num_ctx: 8192 },
+    )
+    if (raw) depth = shapeDepth(raw)
+  } catch { /* the lesson stands without its practical half */ }
+
+  let study = { termDetails: [], questions: [] }
+  try {
+    const raw = await chatJson(
+      lessonStudyMessages(courseTitle, lessonTitle, explanationText, terms || []),
+      { temperature: 0.4, num_ctx: 8192 },
+    )
+    if (raw) study = shapeStudy(raw)
+  } catch { /* the lesson stands without its study material */ }
+
+  const patch = { ...depth, ...study }
+  const anything = Object.values(patch).some((v) => Array.isArray(v) && v.length > 0)
+  return anything ? patch : null
+}
+
+/**
  * Generate full content for one lesson using two sequential LLM calls:
  * 1. Lesson body (explanation, examples, recap)
  * 2. Quiz grounded in the actual explanation text
@@ -644,34 +698,18 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       } catch { /* the lesson stands at whatever length it reached */ }
     }
 
-    // ── Step 2: the practical half, in its own call ───────────────────────────
+    // ── Step 2: the practical and study halves, in their own calls ────────────
     //
-    // Failing here costs the depth sections and nothing else: a lesson without
-    // them is the lesson this app produced before they existed, which is still
-    // a lesson. Losing the whole thing over the optional half would be worse.
-    let depth = { steps: [], pitfalls: [], checklist: [], takeaways: [] }
-    try {
-      const depthRaw = await chatJson(
-        lessonDepthMessages(courseTitle, lessonTitle, fullExplanation, goal),
-        { temperature: 0.4, num_ctx: 8192 },
-      )
-      if (depthRaw) depth = shapeDepth(depthRaw)
-    } catch { /* the lesson stands without its practical half */ }
-
-    // ── Step 2b: the study material ───────────────────────────────────────────
+    // Both optional, both failing quietly: a lesson without them is the lesson
+    // this app produced before they existed, which is still a lesson. Losing
+    // the whole thing over the optional half would be worse.
     //
-    // Given the glossary, so the deep dives cover the terms the lesson actually
-    // chose to define rather than terms a second model picked out. Optional in
-    // the same way the practical half is: losing it costs the deep dives, not
-    // the lesson.
-    let study = { termDetails: [], questions: [] }
-    try {
-      const studyRaw = await chatJson(
-        lessonStudyMessages(courseTitle, lessonTitle, fullExplanation, Object.keys(glossary)),
-        { temperature: 0.4, num_ctx: 8192 },
-      )
-      if (studyRaw) study = shapeStudy(studyRaw)
-    } catch { /* the lesson stands without its study material */ }
+    // The same function the lesson view calls to fill these in on a lesson
+    // written before they existed, so the two paths cannot write different
+    // fields.
+    const extra = await generateLessonStudy(
+      courseTitle, lessonTitle, fullExplanation, Object.keys(glossary), goal,
+    ) ?? {}
 
     // ── Step 3: generate quiz grounded in the actual explanation text ──────────
     const quizRaw = await chatJson(
@@ -685,12 +723,12 @@ export async function generateLessonContent(courseTitle, lessonTitle, objectives
       examples: fullExamples,
       recap,
       glossary,
-      termDetails: study.termDetails,
-      questions: study.questions,
-      steps: depth.steps,
-      pitfalls: depth.pitfalls,
-      checklist: depth.checklist,
-      takeaways: depth.takeaways,
+      termDetails: extra.termDetails ?? [],
+      questions: extra.questions ?? [],
+      steps: extra.steps ?? [],
+      pitfalls: extra.pitfalls ?? [],
+      checklist: extra.checklist ?? [],
+      takeaways: extra.takeaways ?? [],
       quiz: {
         passingScore: 70,
         questions: shapeQuestions(quizRaw.questions),

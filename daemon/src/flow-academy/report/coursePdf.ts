@@ -31,9 +31,11 @@ import { boltMark, TEXT_TERTIARY } from '../../flow-reports/brand.js'
 import {
   documentCss, sectionHead,
   objectivesBlock, bodyBlock, ideasBlock, examplesBlock, recapBlock,
+  termDetailBlock, practiceBlock, questionsBlock, takeawayBlock,
   type Course, type Lesson,
 } from './lessonPdf.js'
 import { courseMap } from './topicFigures.js'
+import { illustrationFor, illustrationForSection, illustrationSvg } from './illustrations.js'
 import { oneLine } from './oneLine.js'
 
 const esc = (s: unknown): string =>
@@ -62,6 +64,39 @@ const isWritten = (l: Lesson): boolean => str(l.explanation).length > 0
 // `topicFigures.ts` alongside the rest. What used to be here was a grid of
 // which lesson used which word — true, checkable, and about the prose rather
 // than the subject.
+
+// ── Section artwork ──────────────────────────────────────────────────────────
+//
+// The same decoration the single-lesson export puts under its section headings,
+// under this document's — which are `00 What this course covers` and then one
+// per lesson. It was missing here for the same reason the study blocks were:
+// added to one exporter and not the other.
+//
+// ── Why the same picture recurs, on purpose ──────────────────────────────────
+//
+// The single-lesson export uses each file at most once, because its seven
+// sections are seven different kinds of thing and a repeat there would read as a
+// slip. Here the sections are all the same kind of thing — a lesson — and the
+// count is set by how long the course is rather than by how many files somebody
+// put in the folder. Using each file once would mean the first few lessons had
+// artwork and the rest did not, which looks like a document that ran out.
+//
+// So the overview takes `section-teaches.svg` and every lesson takes
+// `section-lesson.svg`: one mark for "what this covers", one for "a lesson",
+// steady whether the course is four lessons or forty.
+//
+// ── A named file still wins ──────────────────────────────────────────────────
+//
+// Keyword matching is tried before the generic fallback, the opposite order to
+// the single-lesson export. There each section has its own dedicated
+// `section-<slug>.svg`, so the slug is the most specific aim available. Here the
+// slug is the generic one, so a file whose name matches a particular lesson's
+// own words is more specific and should take precedence — that is how somebody
+// art-directs one lesson without touching the others.
+const lessonIllustration = (lesson: Lesson): string => illustrationSvg(
+  illustrationFor(str(lesson.title), str(lesson.summary)) ?? illustrationForSection('lesson'),
+  22,
+)
 
 // ── The document ─────────────────────────────────────────────────────────────
 
@@ -111,6 +146,7 @@ function overview(course: Course): string {
   return `${sectionHead('00', 'What this course covers',
     'The quizzes are not in this document. They are marked in the app, where a score counts '
     + 'for something — printed, they would be an answer sheet two pages from the questions.')}
+  ${illustrationSvg(illustrationForSection('teaches'), 22)}
   ${objectives.length
     ? `<div class="callout">
         <div><span class="callout-k">By the end of this course</span>
@@ -131,19 +167,41 @@ function overview(course: Course): string {
  *
  * Every part is the same block the single-lesson export uses, so the two
  * documents cannot start describing the same lesson differently.
+ *
+ * That invariant was broken twice in a row and it is worth saying how, because
+ * the shape of the mistake is easy to repeat. First, four new blocks — the term
+ * deep dives, the procedure, the questions and the takeaways — were added to the
+ * single-lesson export and not to this one. Then the section artwork, the same
+ * way. Both documents still rendered, neither failed a test, and the only
+ * symptom each time was somebody downloading the lesson plan and not finding
+ * something they had been told was there.
+ *
+ * Anything added to one of these two functions belongs in the other, and
+ * `__tests__/realShape.test.ts` renders both from one lesson so that a part
+ * present in one and absent from the other fails rather than ships.
  */
 function lessonSection(course: Course, lesson: Lesson, index: number): string {
   const n = (lesson.order ?? index) + 1
   const ideas = ideasBlock(course, lesson)
+  const details = termDetailBlock(course, lesson)
   const examples = examplesBlock(lesson)
+  const practice = practiceBlock(lesson)
+  const questions = questionsBlock(lesson)
+  const takeaways = takeawayBlock(lesson)
   const recap = recapBlock(lesson)
 
+  // The same reading order as the single-lesson export: what it means, then
+  // what it looks like, then doing it, then what to carry away.
   return `${sectionHead(String(n).padStart(2, '0'), str(lesson.title) || `Lesson ${n}`,
     str(lesson.summary))}
+  ${lessonIllustration(lesson)}
   ${objectivesBlock(lesson)}
   ${bodyBlock(course, lesson)}
-  ${ideas ? `<h2 class="block">How the ideas connect</h2>${ideas}` : ''}
+  ${ideas ? `<h2 class="block">How the ideas connect</h2>${ideas}${details}` : details}
   ${examples ? `<h2 class="block">Worked examples</h2>${examples}` : ''}
+  ${practice || questions || takeaways
+    ? `<h2 class="block">Putting it to work</h2>${practice}${questions}${takeaways}`
+    : ''}
   ${recap ? `<h2 class="block">Quick recap</h2>${recap}` : ''}`
 }
 

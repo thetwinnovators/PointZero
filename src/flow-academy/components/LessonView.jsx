@@ -2,11 +2,11 @@
 import { Highlight, themes } from 'prism-react-renderer'
 import {
   Loader2, BookOpen, Target, Lightbulb, RotateCcw, Play, FileText,
-  ChevronLeft, ChevronRight, Download,
+  ChevronLeft, ChevronRight, Download, HelpCircle,
 } from 'lucide-react'
 import { useStoreSelector, useStoreActions } from '../../store/useStore.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { generateLessonContent } from '../courseGenerator.js'
+import { generateLessonContent, generateLessonStudy } from '../courseGenerator.js'
 import { downloadLessonPdf } from '../lessonPdfApi.js'
 import VideoPlayerModal from '../../components/content/VideoPlayerModal.jsx'
 import ArticleReader from '../../components/content/ArticleReader.jsx'
@@ -323,6 +323,55 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
   const [openArticle, setOpenArticle] = useState(null)
   const [pdfBusy, setPdfBusy]         = useState(false)
   const [pdfError, setPdfError]       = useState(null)
+  const [studyBusy, setStudyBusy]     = useState(false)
+  const [studyError, setStudyError]   = useState(null)
+
+  // ── A lesson written before these sections existed ────────────────────────
+  //
+  // The deep dives, the questions and the practical steps were added after
+  // courses had already been generated, and a lesson written on the Thursday
+  // has an explanation, a glossary and a passed quiz with no `questions` key at
+  // all. Nothing regenerates it: the effect below only runs when there is no
+  // explanation, so an old lesson keeps its old shape for ever and the sections
+  // are silently absent with no way to tell that from "the model had nothing to
+  // say".
+  //
+  // Absent is said, not hidden, and filling it in is offered rather than done —
+  // it is two model calls and about half a minute, and nobody should have that
+  // happen to them for opening a page.
+  const missingStudy = Boolean(lesson.explanation)
+    && !(lesson.questions?.length)
+    && !(lesson.termDetails?.length)
+    && !(lesson.steps?.length)
+
+  async function fillInStudy() {
+    if (!OLLAMA_CONFIG.enabled) {
+      setStudyError('Ollama is not enabled. Turn it on in Settings and make sure it is running.')
+      return
+    }
+    setStudyBusy(true)
+    setStudyError(null)
+    try {
+      const patch = await generateLessonStudy(
+        course.title, lesson.title, lesson.explanation,
+        Object.keys(lesson.glossary || {}), course.goal,
+      )
+      // Nothing is written on an empty answer. Six empty arrays would look like
+      // a lesson that had been filled in and had nothing to add, and would hide
+      // the offer to try again.
+      if (!patch) {
+        setStudyError('The model returned nothing this time. The lesson is unchanged — try again.')
+        return
+      }
+      // Merged, never replaced: the explanation, examples, glossary, quiz and
+      // whatever score has been earned are untouched.
+      updateLesson(course.id, lesson.id, patch)
+    } catch {
+      setStudyError('Something went wrong. The lesson is unchanged — try again.')
+    } finally {
+      setStudyBusy(false)
+    }
+  }
 
   // The daemon renders the file; the browser only asks for it and saves it.
   // Failures here are almost always "the daemon is not running", which is worth
@@ -570,6 +619,109 @@ export default function LessonView({ course, lesson, onTakeQuiz, onOpenLesson })
                 )
               })}
             </div>
+          </div>
+        )}
+
+
+        {/* ── Each term, beyond its one-line definition ──
+            The glossary tooltip gives the pin-down while reading; this is the
+            paragraph for somebody who wants to actually understand the term
+            rather than get past it. Absent on lessons written before the field
+            existed, which is why it is guarded rather than assumed. */}
+        {Array.isArray(lesson.termDetails) && lesson.termDetails.length > 0 && (
+          <div className="mb-9">
+            <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase
+              tracking-widest text-slate-400" style={{ fontFamily: 'var(--font-sans)' }}>
+              <Lightbulb size={11} /> Each of these, in more detail
+            </h3>
+            <div className="space-y-3">
+              {lesson.termDetails.map((d, i) => (
+                <div key={`${d.term}-${i}`} className="border-l-2 border-slate-200 pl-4">
+                  <p className="text-sm font-semibold text-slate-800">{d.term}</p>
+                  {glossary[String(d.term).toLowerCase()] && (
+                    <p className="mt-0.5 text-xs italic text-slate-400">
+                      {glossary[String(d.term).toLowerCase()]}
+                    </p>
+                  )}
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                    {renderText(d.detail, glossary, usedTerms)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Questions to consider ──
+            Not the quiz, which checks recall and has one right option. These
+            start with why or what happens if, and they carry their answers —
+            a question with no answer, in a lesson nobody can ask, is a dead end
+            rather than an exercise. Collapsed so the question can be sat with
+            before the answer is read. */}
+        {Array.isArray(lesson.questions) && lesson.questions.length > 0 && (
+          <div className="mb-9">
+            <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase
+              tracking-widest text-slate-400" style={{ fontFamily: 'var(--font-sans)' }}>
+              <HelpCircle size={11} /> Questions to consider
+            </h3>
+            <div className="space-y-2">
+              {lesson.questions.map((q, i) => (
+                <details
+                  key={`${i}-${String(q.question).slice(0, 20)}`}
+                  className="group rounded-lg border border-slate-200 bg-white/70 p-4"
+                >
+                  <summary className="flex cursor-pointer list-none items-start gap-3 text-sm
+                    font-semibold text-slate-800 marker:hidden">
+                    <span className="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center
+                      rounded-full border border-teal-300 text-[11px] text-teal-600">
+                      {i + 1}
+                    </span>
+                    <span className="flex-1">{q.question}</span>
+                    <ChevronRight
+                      size={14}
+                      className="mt-0.5 flex-shrink-0 text-slate-300 transition-transform
+                        group-open:rotate-90"
+                    />
+                  </summary>
+                  <p className="mt-2.5 pl-8 text-sm leading-relaxed text-slate-600">
+                    {renderText(q.answer, glossary, usedTerms)}
+                  </p>
+                </details>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── Where those sections would be, when the lesson predates them ── */}
+        {missingStudy && (
+          <div className="mb-9 rounded-lg border border-dashed border-slate-300 bg-slate-50/60 p-4">
+            <h3 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase
+              tracking-widest text-slate-400" style={{ fontFamily: 'var(--font-sans)' }}>
+              <HelpCircle size={11} /> Questions to consider
+            </h3>
+            <p className="text-[13px] leading-relaxed text-slate-500">
+              This lesson was written before this section existed, so it has none — along with the
+              term deep dives and the step-by-step. Filling them in asks the model twice, takes
+              about half a minute, and adds to the lesson without touching the explanation, the
+              glossary or your quiz score.
+            </p>
+            {studyError && (
+              <p className="mt-2 text-[12.5px] leading-relaxed text-rose-600" role="alert">
+                {studyError}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={fillInStudy}
+              disabled={studyBusy}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300
+                bg-white px-3 py-1.5 text-[12.5px] font-semibold text-slate-700 transition-colors
+                hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {studyBusy
+                ? <><Loader2 size={13} className="animate-spin" /> Writing them…</>
+                : <><Lightbulb size={13} /> Fill in these sections</>}
+            </button>
           </div>
         )}
 
