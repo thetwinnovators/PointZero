@@ -45,12 +45,19 @@ export default function EditTopic({ course, open, onClose, onRebuilt }) {
     setError(null)
     try {
       updateCourse(course.id, {
-        topic: next,
+        // The title changes; `topic` does not.
+        //
+        // They are different facts. `topic` is what was asked for — the thing
+        // the lessons were generated from, sometimes a thousand words of pasted
+        // plan — and `title` is what the course is called. Writing the new short
+        // name into both was overwriting the record of the request with a label
+        // for it, so a course renamed once could no longer say what it had been
+        // built to answer. Only a rebuild changes the topic, because only then
+        // is it genuinely a new ask.
         title: next,
         goal: goal.trim(),
-        // Recorded rather than inferred: the lessons below were written from
-        // the topic as it was, and a reader deserves to know the title changed
-        // after they were generated.
+        // The lessons below were written before this rename, so the heading and
+        // the contents can now disagree. Recorded so the page can say so.
         renamedAt: new Date().toISOString(),
         generatedFromTopic: course.generatedFromTopic || original,
       })
@@ -120,7 +127,8 @@ export default function EditTopic({ course, open, onClose, onRebuilt }) {
               Change what this course is about
             </h2>
             <p className="mt-0.5 text-[12.5px] leading-relaxed text-slate-500">
-              This is the topic you typed on the Flow Academy page.
+              Below is what you typed on the Flow Academy page — the request this course was
+              built from. Currently called “{course.title}”.
             </p>
           </div>
           <button
@@ -190,11 +198,12 @@ export default function EditTopic({ course, open, onClose, onRebuilt }) {
             </span>
             <span className="min-w-0">
               <span className="block text-[13px] font-semibold text-slate-900">
-                Just change the words
+                Rename the course to this
               </span>
               <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">
-                Keeps all {course.lessons.length} lessons and your progress. They were written from
-                the old topic, so the course will still teach what it taught before.
+                Changes only what it is called. All {course.lessons.length} lessons, your progress,
+                and the original request above stay exactly as they are — so the course still
+                teaches what it taught before.
               </span>
             </span>
           </button>
@@ -214,10 +223,10 @@ export default function EditTopic({ course, open, onClose, onRebuilt }) {
             </span>
             <span className="min-w-0">
               <span className="block text-[13px] font-semibold text-slate-900">
-                {busy === 'rebuild' ? 'Rebuilding the course…' : 'Build a new course on this topic'}
+                {busy === 'rebuild' ? 'Rebuilding the course…' : 'Ask for this instead, and rebuild'}
               </span>
               <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">
-                Writes a new syllabus from the topic above.
+                Treats the text above as a new request and writes a fresh syllabus from it.
                 {passed > 0
                   ? ` This replaces all ${course.lessons.length} lessons, including the `
                     + `${passed} ${passed === 1 ? 'quiz' : 'quizzes'} you have passed — ${pct}% `
