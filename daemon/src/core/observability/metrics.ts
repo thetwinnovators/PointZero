@@ -194,12 +194,30 @@ export function computeMetrics(store: FlowOsStore, agentIds: string[], now: Date
  * run anything is not healthy, it is untested, and those read very differently
  * to someone deciding whether to trust it.
  */
-export function healthSummary(m: RuntimeMetrics): string {
+/**
+ * @param o Counts the caller has already split. `blocked` is the number still
+ *   waiting on something that could change; `setAside` the number that cannot
+ *   clear by waiting and are held for a person to decide. Left out, this reads
+ *   every blocked task as the first kind, which is what it did before the two
+ *   were distinguishable.
+ */
+export function healthSummary(
+  m: RuntimeMetrics,
+  o: { blocked?: number; setAside?: number } = {},
+): string {
   if (m.tasks.total === 0) return 'Nothing has run yet.'
+
+  const blocked = o.blocked ?? m.tasks.blocked
+  const setAside = o.setAside ?? 0
 
   const parts: string[] = []
   if (m.approvals.pending > 0) parts.push(`${m.approvals.pending} waiting on you`)
-  if (m.tasks.blocked > 0) parts.push(`${m.tasks.blocked} blocked`)
+  if (blocked > 0) parts.push(`${blocked} blocked`)
+  // Named separately because the two ask different things of the reader. A
+  // blocked task might clear on its own; this one is a question addressed to
+  // them, and calling it "blocked" alongside the other kind made the board read
+  // as degraded for as long as the question went unanswered.
+  if (setAside > 0) parts.push(`${setAside} need${setAside === 1 ? 's' : ''} a decision`)
   if (m.tasks.failed > 0) parts.push(`${m.tasks.failed} failed`)
 
   if (parts.length === 0) {

@@ -48,6 +48,13 @@ export interface AgentSnapshot extends AgentDefinition {
   hasImplementation: boolean
 }
 
+/** Extra facts the registry cannot work out for itself. */
+export interface SnapshotOptions {
+  /** Blocked tasks that no retry can move, so an agent holding one is free
+   *  rather than stuck. Decided by the orchestrator, supplied by the caller. */
+  setAsideTaskIds?: ReadonlySet<string>
+}
+
 export class AgentRegistry {
   private agents = new Map<string, RegisteredAgent>()
 
@@ -161,12 +168,30 @@ export class AgentRegistry {
    * also mid-task should surface the failure, because that is the thing needing
    * attention.
    */
-  snapshot(id: string): AgentSnapshot {
+  snapshot(id: string, o: SnapshotOptions = {}): AgentSnapshot {
     const { definition, capability } = this.require(id)
 
     const active = this.store.listTasks({ agentId: id, status: ['running', 'planning'], limit: 1 })[0]
     const waiting = this.store.listTasks({ agentId: id, status: ['waiting_for_approval'], limit: 1 })[0]
-    const blocked = this.store.listTasks({ agentId: id, status: ['blocked'], limit: 1 })[0]
+    // ── Set-aside work does not make an agent blocked ──
+    //
+    // An agent reads "blocked" because it owns a blocked task. But a task
+    // nobody can unblock by retrying is a question waiting on a person, and the
+    // agent holding it is not stuck — it is free, and it will take the next
+    // thing it is handed.
+    //
+    // Three agents sat red on the board over tasks in exactly that state, one
+    // of them on its fiftieth attempt against a hypothesis that is not testable.
+    // Nothing was wrong with any of them.
+    //
+    // Which tasks those are is the orchestrator's judgement, and this registry
+    // does not have the orchestrator — so the caller that does supplies the set.
+    // Left out, every blocked task counts, which is what it did before the two
+    // were distinguishable.
+    const setAside = o.setAsideTaskIds
+    const blocked = this.store
+      .listTasks({ agentId: id, status: ['blocked'], limit: 50 })
+      .find((t) => !setAside?.has(t.id))
     const runs = this.store.listRuns({ agentId: id, limit: 50 })
     const completed = this.store.listTasks({ agentId: id, status: ['completed'], limit: 500 }).length
     const lastFailed = runs.find((r) => FAILED_RUN_STATUSES.includes(r.status))
@@ -218,7 +243,7 @@ export class AgentRegistry {
     }
   }
 
-  snapshotAll(): AgentSnapshot[] {
-    return this.list().map((a) => this.snapshot(a.definition.id))
+  snapshotAll(o: SnapshotOptions = {}): AgentSnapshot[] {
+    return this.list().map((a) => this.snapshot(a.definition.id, o))
   }
 }

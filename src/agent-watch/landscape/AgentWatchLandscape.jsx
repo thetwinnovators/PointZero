@@ -617,6 +617,18 @@ export default function AgentWatchLandscape() {
               <span style={{ color: '#fbbf24' }}>{sys.pendingApprovalCount} need you</span>
             )}
             {sys?.blockedCount > 0 && <span style={{ color: '#fb923c' }}>{sys.blockedCount} blocked</span>}
+            {/* Held for a decision, not stuck. Shown in the quieter colour
+                because nothing is retrying and no agent is waiting on it — but
+                shown, because it is work that will sit there until answered.
+                Folded into "blocked" it kept the board amber indefinitely. */}
+            {sys?.setAsideCount > 0 && (
+              <span
+                style={{ color: 'rgba(255,255,255,0.45)' }}
+                title="Blocked in a way no retry can change — each one is waiting on your decision"
+              >
+                {sys.setAsideCount} need{sys.setAsideCount === 1 ? 's' : ''} a decision
+              </span>
+            )}
             {sys?.learningEventCount > 0 && (
               <span
                 style={{ color: '#34d399' }}

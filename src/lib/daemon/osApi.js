@@ -17,10 +17,24 @@ async function getToken() {
 
 async function call(path, method = 'GET', body) {
   const token = await getToken()
+  // ── The content-type goes on only when there is content ────────────────────
+  //
+  // Fastify rejects `Content-Type: application/json` with an empty body before
+  // the route is ever reached: FST_ERR_CTP_EMPTY_JSON_BODY, 400. Every POST
+  // here that takes no body — advance, retry, refresh tools, pause, resume —
+  // was sending exactly that, so none of them worked.
+  //
+  // It failed silently in the way that matters most: those are the buttons on a
+  // blocked task's card. A person watching an agent sit blocked could press
+  // Retry or Advance and get "Bad Request", with the daemon's own routes — which
+  // handle a refusal carefully and explain themselves — never invoked at all.
+  // The one path out of a blockage was the path that did not work.
+  const headers = { Authorization: `Bearer ${token}` }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   })
   if (!res.ok) {
     // Carry the daemon's own message through. A refusal to retry, or an

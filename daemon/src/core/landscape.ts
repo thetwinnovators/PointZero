@@ -164,7 +164,13 @@ export interface LandscapeView {
      *  assumed, so the page can say what the number means instead of calling
      *  it "recent" and leaving a reader to guess. */
     learningWindowHours: number
+    /** Blocked and still waiting on something that could change. Does not
+     *  include work held for a decision — see `setAsideCount`. */
     blockedCount: number
+    /** Blocked in a way no retry can move, held for a person to decide. Split
+     *  out because counting it as blocked left the board reading "warning" for
+     *  as long as nobody answered, which is how a number stops being read. */
+    setAsideCount: number
     failedCount: number
     driver: { running: boolean; paused: boolean }
     nextAction: { action: string; taskId?: string; approvalId?: string }
@@ -205,7 +211,31 @@ export function handoffLabel(objective: string): string {
 export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeView {
   const { store, agents, tools, orchestrator, driver } = os
 
-  const snapshots = agents.snapshotAll()
+  // ── Two kinds of blocked, worked out once ────────────────────────────────
+  //
+  // A task waiting on something that could change — an engine suspension
+  // lifting, a report being attached — is a live blockage, and the board should
+  // say so. A task whose blockage no attempt can change is a question addressed
+  // to a person: it is held, not stuck, and the agent holding it is free.
+  //
+  // Counting them together held FlowAgent at "warning" indefinitely. Measured
+  // here: six blocked, four of which no retry could move — one on its fiftieth
+  // attempt, another on its fortieth, both against conditions retrying cannot
+  // reach ("the hypothesis is not testable", "no Poschi report is attached").
+  // The header said "6 blocked" and would have said it for ever, and a number
+  // that never changes is a number people stop reading.
+  //
+  // Computed here, before anything uses it, and passed to everything that
+  // needs it — the agent statuses, the counts and the health message — so they
+  // cannot end up disagreeing about which kind a task is. It is the same test
+  // each card's own `stalled` flag uses.
+  const setAsideIds = new Set(
+    store.listTasks({ status: ['blocked'], limit: 200 })
+      .filter((t) => orchestrator.blockageReport(t.id)?.selfClearing === false)
+      .map((t) => t.id),
+  )
+
+  const snapshots = agents.snapshotAll({ setAsideTaskIds: setAsideIds })
   const pending = store.listApprovals({ status: 'pending', limit: 100 })
   const events = store.listEvents({ limit: 60 })
 
@@ -331,7 +361,11 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
   }
   const handoffs: HandoffEdge[] = [...edges.values()]
 
-  const blocked = live.filter((t) => t.status === 'blocked')
+  // Split with the set worked out at the top, so the counts, the health message
+  // and each agent's status all answer from one judgement.
+  const blockedAll = live.filter((t) => t.status === 'blocked')
+  const blocked = blockedAll.filter((t) => !setAsideIds.has(t.id))
+  const setAsideLive = blockedAll.filter((t) => setAsideIds.has(t.id))
   const failedTasks = store.listTasks({ status: ['failed'], limit: 100 })
 
   // Computed once and reused for the blockage below. Asking twice would let the
@@ -343,14 +377,23 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
     ? nextAction.taskId
     : null
 
+  const summary = healthSummary(metrics, {
+    blocked: blocked.length,
+    setAside: setAsideLive.length,
+  })
+
+  // Set-aside work is named in the message but does not colour the state. The
+  // state answers "is FlowAgent working", and it is: nothing is retrying, no
+  // agent is stuck. The message answers "is there anything for me", and it says
+  // so in the same breath, so nothing is hidden by the distinction.
   const health: LandscapeView['system']['health'] =
     metrics.tasks.total === 0
       ? { state: 'unknown', message: 'Nothing has run yet.' }
       : failedTasks.length > 0
-        ? { state: 'error', message: healthSummary(metrics) }
+        ? { state: 'error', message: summary }
         : (blocked.length > 0 || pending.length > 0)
-          ? { state: 'warning', message: healthSummary(metrics) }
-          : { state: 'healthy', message: healthSummary(metrics) }
+          ? { state: 'warning', message: summary }
+          : { state: 'healthy', message: summary }
 
   return {
     agents: landscapeAgents,
@@ -427,6 +470,7 @@ export function buildLandscape(os: FlowOs, now: Date = new Date()): LandscapeVie
       learningEventCount: learningEvents.length,
       learningWindowHours: LEARNING_WINDOW_HOURS,
       blockedCount: blocked.length,
+      setAsideCount: setAsideLive.length,
       failedCount: failedTasks.length,
       driver: { running: driver.status().running, paused: driver.status().paused },
       nextAction,
