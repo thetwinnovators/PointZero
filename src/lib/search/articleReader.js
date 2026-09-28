@@ -7,6 +7,7 @@
 // you'd add an Authorization header with a Jina key.
 
 import { getCached, setCached } from './cache.js'
+import { jinaAuthHeaders } from './searchConfig.js'
 
 // Effectively forever. The user explicitly opted into permanent caching for
 // site content — once you've loaded an article, it stays. To force a fresh
@@ -48,11 +49,18 @@ export async function fetchCleanArticle(url) {
   if (cached) return cached
 
   try {
-    // Only "simple" CORS-safelisted headers — adding X-* custom headers here
-    // triggers a CORS preflight that Jina's anonymous endpoint rejects, so
-    // the whole fetch fails before reaching us. JSON via Accept is enough.
+    // Only "simple" CORS-safelisted headers while anonymous — adding X-* custom
+    // headers triggers a CORS preflight that Jina's anonymous endpoint rejects,
+    // so the whole fetch fails before reaching us. JSON via Accept is enough.
+    //
+    // `Authorization` is not safelisted either, so sending a key does trigger
+    // that preflight. It is sent only when somebody has set one, which keeps
+    // the anonymous path exactly as it was: the request that works today is
+    // unchanged, and the preflight is only introduced alongside the credential
+    // that is meant to make it succeed. If a key produces a CORS error rather
+    // than a 401, the preflight is the thing to look at.
     const res = await fetch(`${READER_BASE}/${url}`, {
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...jinaAuthHeaders() },
     })
     if (!res.ok) return null
     const json = await res.json()

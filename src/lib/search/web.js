@@ -2,6 +2,7 @@
 // from across the web. CORS-friendly, no API key required for moderate volume
 // (rate-limited per IP). On failure (rate limit, downtime), returns empty silently.
 import { mayCall, noteResponse, noteRefusal, spaceOut } from './politeness.js'
+import { jinaAuthHeaders } from './searchConfig.js'
 
 const JINA_BASE = 'https://s.jina.ai'
 const SOURCE = 'jina'
@@ -20,6 +21,10 @@ export async function searchWeb(query, limit = 10, signal) {
       headers: {
         'Accept': 'application/json',
         'X-Respond-With': 'no-content',  // skip full-page extraction, faster
+        // Present only when a key has been set. Jina's Search endpoint is
+        // documented as unavailable anonymously, so without one this call is
+        // expected to fail and the bench above will stop it being retried.
+        ...jinaAuthHeaders(),
       },
     })
     noteResponse(SOURCE, res)
