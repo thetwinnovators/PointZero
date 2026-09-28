@@ -734,20 +734,38 @@ export function renderLessonHtml(
   // ── Section artwork ──
   //
   // Decoration, and placed as decoration: under the heading, above the content,
-  // never beside a term or a number. It is matched on the section's own title
-  // and lede plus the lesson and course titles, so a section about validation
-  // finds `data-validation.svg` without anything here knowing that file exists.
-  // An empty folder means nothing drawn, which is the ordinary case.
+  // never beside a term or a number. An empty folder means nothing drawn, which
+  // is the ordinary case.
   //
-  // One per document. A picture at the top of every section stops being a
-  // landmark and becomes wallpaper, so the first section that finds a match
-  // takes it and the rest go without.
-  let illustrated = false
-  const opener = (s: Section): string => {
-    if (illustrated) return ''
-    const html = illustrationSvg(
-      illustrationFor(s.title, s.lede, doc.lesson.title, doc.course.title), 24)
-    if (html) illustrated = true
+  // ── Two ways a file can be aimed, and why they are ranked ──
+  //
+  // A file named for a section — `ideas-connect.svg` — matches that section's
+  // own title and nothing else, so it lands where it was aimed. A file named
+  // for the subject — `data-validation.svg` — matches the lesson title, which
+  // appears in every section's text, so on its own it would match all of them.
+  //
+  // Ranking the first above the second is what makes both usable at once.
+  // Without it the subject-named file takes the opening section and a
+  // section-named file never appears, which is exactly backwards: the more
+  // specific aim should win its own section.
+  const used = new Set<string>()
+  let drawn = 0
+  // Three is where a landmark starts becoming wallpaper.
+  const MAX_PER_DOCUMENT = 3
+
+  const opener = (s: Section, isFirst: boolean): string => {
+    if (drawn >= MAX_PER_DOCUMENT) return ''
+
+    // Aimed at this section by name, or — only for the opening section — aimed
+    // at the lesson as a whole.
+    const found = illustrationFor(s.title, s.lede)
+      ?? (isFirst ? illustrationFor(doc.lesson.title, doc.course.title) : null)
+
+    // Each file once per document: the same picture twice reads as a mistake.
+    if (!found || used.has(found.file)) return ''
+
+    const html = illustrationSvg(found, 24)
+    if (html) { used.add(found.file); drawn += 1 }
     return html
   }
 
@@ -756,7 +774,7 @@ ${documentCss()}
 </style></head><body>
 ${coverPage(doc, generatedAt)}
 ${sections.map((s, i) => `<section>${
-  sectionHead(String(i + 1).padStart(2, '0'), s.title, s.lede)}${opener(s)}${s.body}</section>`)
+  sectionHead(String(i + 1).padStart(2, '0'), s.title, s.lede)}${opener(s, i === 0)}${s.body}</section>`)
   .join('\n')}
 </body></html>`
 }

@@ -16,6 +16,7 @@ import {
   resetIllustrationCache,
 } from '../illustrations.js'
 import { BOLT_VIOLET } from '../../../flow-reports/brand.js'
+import { renderLessonHtml } from '../lessonPdf.js'
 
 const PLAIN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" width="100" '
   + 'height="60"><rect width="100" height="60" fill="#6c63ff"/></svg>'
@@ -176,5 +177,75 @@ describe('where it looks', () => {
   it('does not require the folder to exist', () => {
     expect(() => availableIllustrations()).not.toThrow()
     expect(existsSync(ILLUSTRATION_DIR) || true).toBe(true)
+  })
+})
+
+describe('where an illustration lands in a document', () => {
+  const lesson = {
+    id: 'l1', title: 'Data Validation and Audit Cycles', order: 0,
+    objectives: ['Run a recurring audit cycle'],
+    explanation: 'An audit cycle is a repeating pass.\n\nEach pass compares fields.',
+    examples: [{ description: 'A plan submits a roster.' }],
+    recap: 'Audits repeat.',
+    glossary: { 'audit cycle': 'A repeating pass over the roster.' },
+    quiz: { passingScore: 70, questions: [] },
+  }
+  const course = {
+    id: 'c1', title: 'PDA Quality Audit Platform Strategy Workshop',
+    topic: 'provider-data quality', summary: 'Designing the platform.',
+    keyVocabulary: ['audit cycle'],
+    lessons: [lesson, { id: 'l2', title: 'Infrastructure', order: 1, summary: 'x' }],
+  }
+  const render = () => renderLessonHtml({ course, lesson } as never, '2026-09-27')
+
+  /** Which section heading each illustration sits under. */
+  const placements = (html: string): string[] =>
+    html.split('<section>').slice(1)
+      .filter((sec) => sec.includes('class="illo"'))
+      .map((sec) => (/<h2[^>]*>([^<]+)<\/h2>|sec-t">([^<]+)</.exec(sec) ?? [])
+        .slice(1).find(Boolean) ?? sec.slice(0, 200))
+
+  it('puts a section-named file in that section', () => {
+    put('ideas-connect.svg')
+    const html = render()
+    expect(html).toContain('class="illo"')
+    // It must not be sitting in the first section just because that came first.
+    const where = placements(html)
+    expect(where).toHaveLength(1)
+    expect(where[0]).toMatch(/ideas connect/i)
+  })
+
+  it('puts a subject-named file at the top', () => {
+    put('data-validation.svg')
+    const where = placements(render())
+    expect(where).toHaveLength(1)
+    expect(where[0]).not.toMatch(/ideas connect/i)
+  })
+
+  // The case that motivated the ranking: without it the subject-named file took
+  // the opening section and the section-named one never appeared at all.
+  it('uses both when both are aimed differently', () => {
+    put('data-validation.svg')
+    put('ideas-connect.svg')
+    const where = placements(render())
+    expect(where).toHaveLength(2)
+    expect(where.some((w) => /ideas connect/i.test(w))).toBe(true)
+  })
+
+  it('never uses the same file twice in one document', () => {
+    put('lesson-audit.svg')
+    const html = render()
+    expect((html.match(/class="illo"/g) ?? []).length).toBeLessThanOrEqual(1)
+  })
+
+  it('draws none at all when the folder has nothing that matches', () => {
+    put('photosynthesis-algae.svg')
+    expect(render()).not.toContain('class="illo"')
+  })
+
+  it('caps how many appear, so it stays a landmark', () => {
+    for (const n of ['this-teaches', 'ideas-connect', 'worked-examples',
+      'putting-work', 'quick-recap']) put(`${n}.svg`)
+    expect((render().match(/class="illo"/g) ?? []).length).toBeLessThanOrEqual(3)
   })
 })

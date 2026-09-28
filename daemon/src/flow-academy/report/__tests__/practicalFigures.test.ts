@@ -9,7 +9,7 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  procedureFigure, pitfallFigure, checklistFigure,
+  procedureFigure, pitfallFigure, checklistFigure, iconSvg, courseTrack,
 } from '../topicFigures.js'
 import { renderLessonHtml } from '../lessonPdf.js'
 
@@ -191,5 +191,46 @@ describe('the practical half reaches the page', () => {
     expect(out).not.toContain('Putting it to work')
     // and still renders the rest
     expect(out).toContain('Data Validation and Audit Cycles')
+  })
+})
+
+describe('icon line weight', () => {
+  // stroke-width is in viewBox units and therefore scaled by the icon's size,
+  // which is why tuning the number never held: the same value was a different
+  // amount of ink at 6mm than at 12mm. non-scaling-stroke takes it out of the
+  // scaling, so 1 means one pixel everywhere.
+  it('draws a one-pixel line that does not scale with the icon', () => {
+    const small = iconSvg('coins', 6, '#000')
+    const large = iconSvg('coins', 14, '#000')
+    for (const svg of [small, large]) {
+      expect(svg).toContain('stroke-width="1"')
+      expect(svg).toContain('vector-effect="non-scaling-stroke"')
+    }
+  })
+
+  it('uses the same weight inside a placed figure', () => {
+    // courseTrack places icons through iconAt, under a scale transform.
+    const html = courseTrack({
+      id: 'c', title: 'A course', lessons: [
+        { id: 'a', title: 'Money and premiums', order: 0, summary: 'x', status: 'passed' },
+        { id: 'b', title: 'Settlement', order: 1, summary: 'y', status: 'unlocked' },
+      ],
+    } as never, null)
+    expect(html).toContain('vector-effect="non-scaling-stroke"')
+    // Only the icon groups: the thin rules on the track's circles and its
+    // baseline are deliberate 0.6 hairlines and are not icon strokes.
+    const iconGroups = html.match(/<g transform="translate[^>]*>/g) ?? []
+    expect(iconGroups.length).toBeGreaterThan(0)
+    for (const g of iconGroups) {
+      expect(g).toContain('stroke-width="1"')
+      // The old code divided the width by the scale; a non-scaling stroke must
+      // not, or the correction would be applied twice.
+      expect(g).not.toMatch(/stroke-width="(?!1")/)
+    }
+  })
+
+  it('carries no weight at all when there is no icon', () => {
+    expect(iconSvg(null, 6, '#000')).toBe('')
+    expect(iconSvg('not-a-real-icon', 6, '#000')).toBe('')
   })
 })

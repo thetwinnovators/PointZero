@@ -218,24 +218,24 @@ function startsAWord(hay: string, keyword: string): boolean {
  * reads as a blob. Paper resolves far finer detail than a screen, so it wants a
  * lighter line, not the same one.
  *
- * The weight also drops as the icon gets smaller rather than staying
- * proportional. A shape scaled down keeps its stroke-to-size ratio but loses
- * the space between its strokes, so it looks heavier at 5mm than the identical
- * ratio does at 12mm. This is the optical correction for that.
+ * ── Why this is not just a smaller number ────────────────────────────────────
+ *
+ * `stroke-width` is measured in the viewBox's own units, so it is scaled by
+ * whatever the icon is drawn at. The same "1" is a different amount of ink at
+ * 6mm than at 12mm, and every earlier attempt at tuning it was really tuning a
+ * ratio. `vector-effect: non-scaling-stroke` takes the stroke out of that
+ * scaling entirely: the line is drawn at its stated width in the final
+ * coordinate space, so 1 means one pixel at any icon size, on any figure, with
+ * no per-size correction to get wrong.
  */
-function printStroke(sizeMm: number): number {
-  const base = 1.25
-  if (sizeMm >= 10) return base
-  // 1.25 at 10mm falling to about 1.0 at 5mm.
-  return Math.max(1.0, base - (10 - sizeMm) * 0.05)
-}
+const HAIRLINE = 'stroke-width="1" vector-effect="non-scaling-stroke"'
 
 export function iconSvg(name: string | null, sizeMm: number, colour: string): string {
   if (!name) return ''
   const inner = LUCIDE[name]
   if (!inner) return ''
   return `<svg viewBox="0 0 24 24" width="${sizeMm}mm" height="${sizeMm}mm" fill="none"
-    stroke="${colour}" stroke-width="${printStroke(sizeMm).toFixed(2)}"
+    stroke="${colour}" ${HAIRLINE}
     stroke-linecap="round" stroke-linejoin="round"
     aria-hidden="true">${inner}</svg>`
 }
@@ -246,10 +246,10 @@ function iconAt(name: string | null, x: number, y: number, size: number, colour:
   const inner = LUCIDE[name]
   if (!inner) return ''
   const s = size / 24
-  // Divided by the scale so the drawn width is what it says, and 1.25 for the
-  // same reason `printStroke` uses it: this ends up on paper.
+  // No division by the scale here, unlike every other stroke in this file: a
+  // non-scaling stroke is already immune to the transform above it.
   return `<g transform="translate(${(x - size / 2).toFixed(2)} ${(y - size / 2).toFixed(2)}) scale(${s.toFixed(4)})"
-    fill="none" stroke="${colour}" stroke-width="${(1.25 / s).toFixed(2)}"
+    fill="none" stroke="${colour}" ${HAIRLINE}
     stroke-linecap="round" stroke-linejoin="round">${inner}</g>`
 }
 
