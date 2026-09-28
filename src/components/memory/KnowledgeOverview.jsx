@@ -17,6 +17,7 @@ import HowFlowAgentImproved from '../../learning-graph/HowFlowAgentImproved.jsx'
 import MoneyImpact from '../../learning-graph/MoneyImpact.jsx'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaEnabled, getTokenUsage, getTokenHistory, get7DayUsage } from '../../lib/llm/ollamaConfig.js'
 import { Tip } from '../ui/Tip.jsx'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 // ─── design tokens (mirror index.css) ────────────────────────────────────────
 
@@ -685,7 +686,8 @@ function SignalPulse({ signals, clusters = [] }) {
 
   // Update last visit once on mount
   useEffect(() => {
-    try { localStorage.setItem('flowagent.kb.signals.lastVisit', String(Date.now())) } catch {}
+    // A read marker. Losing it shows a few signals as new again.
+    saveLocal('flowagent.kb.signals.lastVisit', String(Date.now()))
   }, [])
 
   // Top signals — sorted by intensityScore desc, then recency

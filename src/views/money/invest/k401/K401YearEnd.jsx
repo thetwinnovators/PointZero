@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import MoneyLayout from '../../MoneyLayout.jsx'
 import { useStoreSelector } from '../../../../store/useStore.js'
 import { currentLimits, getLimits } from '../../../../lib/money/irsLimits.js'
+import { saveLocal } from '../../../../lib/storage/saveLocal.js'
 
 const INVEST_SUB_NAV = [
   { label: 'Overview',     path: '/money/invest' },
@@ -101,7 +102,9 @@ export default function K401YearEnd() {
     try { return JSON.parse(localStorage.getItem(storageKey) || '{}') } catch { return {} }
   })
   useEffect(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(checked)) } catch {}
+    // Ticked-off year-end items. Small, but it is a record of what they have
+    // already done and re-doing tax admin is not a small annoyance.
+    saveLocal(storageKey, checked, { matters: true, what: 'Your year-end checklist' })
   }, [checked, storageKey])
 
   function toggle(id) {

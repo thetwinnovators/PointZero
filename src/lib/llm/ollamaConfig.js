@@ -1,3 +1,4 @@
+import { saveLocal } from '../storage/saveLocal.js'
 // Ollama local LLM configuration. Drives Phase 2 document summaries and
 // (eventually) Phase 3 Ask FlowAgent AI chat. Same shape and pattern as
 // searchConfig.js — runtime toggle persisted in localStorage so the gear-icon
@@ -182,6 +183,7 @@ export function addTokenUsage(model, tokens) {
     for (const key of Object.keys(history)) {
       if (key < cutoffKey) delete history[key]
     }
-    localStorage.setItem(TOKEN_HISTORY_KEY, JSON.stringify(history))
-  } catch {}
+    // Token-usage history, for a chart. Regenerates as soon as anything runs.
+    saveLocal(TOKEN_HISTORY_KEY, history)
+  } catch { /* the history is a chart, not a record */ }
 }

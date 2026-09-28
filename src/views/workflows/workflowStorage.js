@@ -4,6 +4,7 @@
 // Fallback: localStorage — used when daemon is offline.
 
 import * as api from './workflowApi.js'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 const STORAGE_KEY = 'flowagent.workflows.overrides'
 const SCHEDULE_KEY = 'flowagent.workflows.schedule'
@@ -57,7 +58,9 @@ export async function toggleScheduleEnabled(id, currentIds) {
   const next = enabled
     ? [...new Set([...currentIds, id])]
     : currentIds.filter((x) => x !== id)
-  localStorage.setItem(SCHEDULE_KEY, JSON.stringify(next))
+  // A schedule that did not save means a workflow silently stops running at
+  // the time somebody set it for.
+  saveLocal(SCHEDULE_KEY, next, { matters: true, what: 'The workflow schedule' })
   // Daemon sync — daemon recalculates nextRunAt based on workflow's cronExpr
   try { await api.updateWorkflow(id, { enabled }) } catch {}
   return next

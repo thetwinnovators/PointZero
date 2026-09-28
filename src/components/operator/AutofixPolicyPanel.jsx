@@ -3,6 +3,7 @@
 // Persisted to localStorage so the watcher respects it immediately.
 import { useState } from 'react'
 import { Zap, BellRing, BellOff } from 'lucide-react'
+import { saveLocal } from '../../lib/storage/saveLocal.js'
 
 const KEY = 'fm_autofix_policy'
 const POLICIES = [
@@ -35,7 +36,9 @@ export default function AutofixPolicyPanel() {
 
   function handleChange(id) {
     setPolicy(id)
-    try { localStorage.setItem(KEY, id) } catch {}
+    // An autofix policy decides what the operator may change without asking.
+    // A setting that silently did not save leaves it on the previous answer.
+    saveLocal(KEY, id, { matters: true, what: 'The autofix policy' })
   }
 
   return (

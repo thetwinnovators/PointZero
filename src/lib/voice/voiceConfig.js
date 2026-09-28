@@ -1,3 +1,6 @@
+// Preferences, every one of them: a voice setting that did not persist costs
+// one default on the next load, so these are the quiet kind.
+import { saveLocal } from '../storage/saveLocal.js'
 // Voice / TTS configuration. Same shape and persistence pattern as
 // ollamaConfig.js — a runtime-mutable config object with localStorage-backed
 // overrides so the gear-menu toggle survives reloads.
@@ -112,20 +115,12 @@ export function setVoiceEnabled(enabled) {
 
 export function setVoiceId(voiceId) {
   VOICE_CONFIG.voiceId = String(voiceId || 'JBFqnCBsd6RMkjVDRZzb')
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(VOICE_ID_KEY, VOICE_CONFIG.voiceId)
-    }
-  } catch {}
+  saveLocal(VOICE_ID_KEY, VOICE_CONFIG.voiceId)
 }
 
 export function setVoiceModel(modelId) {
   VOICE_CONFIG.modelId = String(modelId || 'eleven_flash_v2_5')
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(MODEL_ID_KEY, VOICE_CONFIG.modelId)
-    }
-  } catch {}
+  saveLocal(MODEL_ID_KEY, VOICE_CONFIG.modelId)
 }
 
 export function setVoiceSpeed(speed) {
@@ -149,11 +144,7 @@ export function setConversationalMode(enabled) {
 
 export function setSttMode(mode) {
   VOICE_CONFIG.sttMode = mode === 'interactive' ? 'interactive' : 'accurate'
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STT_MODE_KEY, VOICE_CONFIG.sttMode)
-    }
-  } catch {}
+  saveLocal(STT_MODE_KEY, VOICE_CONFIG.sttMode)
 }
 
 export function setSilenceMs(ms) {
