@@ -918,7 +918,7 @@ export default function SystemPanel() {
                   placeholder="C:\Users\you\projects\my-project"
                   className="flex-1 min-w-0 text-[12px] font-mono bg-transparent border-b border-white/20 focus:border-white/40 outline-none text-white/70 placeholder-white/20 py-1"
                 />
-                <button
+                <button aria-label="Add root"
                   onClick={handleAddRoot}
                   disabled={rootBusy || !newRootPath.trim()}
                   className="text-[11px] px-2.5 py-1 rounded-lg disabled:opacity-40 transition-colors"

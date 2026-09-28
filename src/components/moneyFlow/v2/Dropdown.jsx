@@ -55,7 +55,7 @@ export default function Dropdown({ options = [], value, onChange, placeholder = 
 
   return (
     <div className={`relative ${className}`}>
-      <button
+      <button aria-label="Expand"
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -77,7 +77,7 @@ export default function Dropdown({ options = [], value, onChange, placeholder = 
               {options.map((o) => {
                 const active = o.value === value
                 return (
-                  <button
+                  <button aria-label="Confirm"
                     key={o.value}
                     type="button"
                     role="option"

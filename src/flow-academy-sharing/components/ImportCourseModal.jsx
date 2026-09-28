@@ -224,7 +224,7 @@ export default function ImportCourseModal({ open, onClose, onImport }) {
             <h2 className="text-base font-semibold text-white">Import Shared Course</h2>
             <p className="text-[12px] text-white/40 mt-0.5">Select a Flow Academy .json package</p>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/[0.07] transition-all"
           >

@@ -196,7 +196,7 @@ export default function ShareCourseModal({ open, course, onClose }) {
               {course.title}
             </p>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/[0.07] transition-all"
           >

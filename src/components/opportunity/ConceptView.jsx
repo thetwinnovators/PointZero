@@ -25,7 +25,7 @@ function CopyButton({ text, label = 'Copy' }) {
     })
   }
   return (
-    <button
+    <button aria-label="Copy"
       onClick={handleCopy}
       className={`flex items-center gap-1 text-xs px-2 py-1 rounded border transition-colors ${
         copied
@@ -52,7 +52,7 @@ function DownloadButton({ filename, content, label = 'Download' }) {
     URL.revokeObjectURL(url)
   }
   return (
-    <button
+    <button aria-label="Download"
       onClick={handleDownload}
       className="flex items-center gap-1 text-xs px-2 py-1 rounded border border-white/10 text-white/40 hover:text-white/70 hover:border-white/20 transition-colors"
     >
@@ -147,7 +147,7 @@ export default function ConceptView({ concept, onClose }) {
             <h2 className="text-base font-semibold">{concept.title}</h2>
             <p className="text-sm text-white/50 mt-0.5">{concept.tagline}</p>
           </div>
-          <button onClick={onClose} className="p-1 text-white/30 hover:text-white/60 transition-colors flex-shrink-0">
+          <button aria-label="Close" onClick={onClose} className="p-1 text-white/30 hover:text-white/60 transition-colors flex-shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>

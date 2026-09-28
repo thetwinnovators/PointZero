@@ -72,7 +72,7 @@ export default function EvidencePanel({ cluster, signals = [], onClose }) {
             <h2 className="text-sm font-semibold capitalize">{cluster.clusterName}</h2>
             <p className="text-[11px] text-white/30 mt-0.5">{signals.length} signals</p>
           </div>
-          <button onClick={onClose} className="p-1 text-white/30 hover:text-white/60 transition-colors">
+          <button aria-label="Close" onClick={onClose} className="p-1 text-white/30 hover:text-white/60 transition-colors">
             <X className="w-4 h-4" />
           </button>
         </div>

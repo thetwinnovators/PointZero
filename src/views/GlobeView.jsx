@@ -91,7 +91,7 @@ function PlaceCard({ place, homeAirport, onRemove, onBookFlight, onFlyTo }) {
         <div className="flex items-center gap-1.5 mb-0.5">
           <MapPin size={11} className="text-teal-400/60 flex-shrink-0" />
           <span className="text-[13px] font-medium text-white/80 truncate flex-1">{place.name}</span>
-          <button
+          <button aria-label="Remove"
             onClick={e => { e.stopPropagation(); onRemove() }}
             className="flex-shrink-0 text-white/20 hover:text-white/60 transition-colors"
           >
@@ -266,7 +266,7 @@ function MyPlaces({ selectedLoc, flyTo, onFlyToPlace, onBookFlight }) {
             style={{ borderColor: 'rgba(14,210,238,0.35)' }}
           />
         ) : (
-          <button
+          <button aria-label="Edit"
             onClick={() => { setHomeInput(homeAirport); setEditingHome(true) }}
             className="flex items-center gap-1.5 text-[12px] font-mono group"
             style={{ color: homeAirport ? 'rgba(14,210,238,0.75)' : 'rgba(255,255,255,0.22)' }}

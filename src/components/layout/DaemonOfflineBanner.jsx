@@ -48,7 +48,7 @@ export default function DaemonOfflineBanner() {
       <span className="text-amber-200 flex-1 min-w-0 truncate">
         FlowAI daemon is offline. Start it to enable scheduled tasks, notifications, and operator tools.
       </span>
-      <button
+      <button aria-label="Start"
         onClick={start}
         disabled={isStarting}
         className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-medium transition-all disabled:opacity-50 flex-shrink-0"

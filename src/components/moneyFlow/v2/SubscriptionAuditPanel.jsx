@@ -81,7 +81,7 @@ function DraftBox({ finding }) {
   return (
     <div className="mt-2">
       {state.status === 'idle' || state.status === 'loading' ? (
-        <button
+        <button aria-label="Run"
           type="button"
           onClick={run}
           disabled={state.status === 'loading'}
@@ -109,7 +109,7 @@ function DraftBox({ finding }) {
           />
           <div className="mt-1 flex items-center justify-between">
             <p className="meta-text">Drafted by the local model ({OLLAMA_CONFIG.model}) — read before sending.</p>
-            <button
+            <button aria-label="Copy"
               type="button"
               onClick={copy}
               className="inline-flex items-center gap-1 rounded-md bg-[rgba(255,255,255,0.08)] px-2 py-1 text-xs text-white transition-colors hover:bg-[rgba(255,255,255,0.14)]"

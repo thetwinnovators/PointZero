@@ -151,7 +151,7 @@ export default function TopicPicker({ suggestedTopics, onCourseCreated, isPerson
               className="glass-input text-sm flex-1"
               disabled={stage === 'generating'}
             />
-            <button
+            <button aria-label="Generate"
               onClick={() => handleGenerate(input)}
               disabled={stage === 'generating' || !input.trim()}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white disabled:opacity-40 transition-opacity hover:opacity-90 whitespace-nowrap"

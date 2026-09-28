@@ -559,7 +559,7 @@ function ConceptModal({ concept, clusterName, storeSlice, onClose, onRegenerate,
                 <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
               </button>
             )}
-            <button
+            <button aria-label="Close"
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
@@ -701,7 +701,7 @@ function ConceptModal({ concept, clusterName, storeSlice, onClose, onRegenerate,
           )}
 
           {/* Expand toggle */}
-          <button
+          <button aria-label="Collapse"
             type="button"
             onClick={() => setExpanded(v => !v)}
             className="flex items-center gap-1.5 text-xs text-white/30 hover:text-white/55 transition-colors"

@@ -144,7 +144,7 @@ export default function BackupPanel() {
           If your browser session shows missing data, click <strong>Restore from disk</strong> to re-pull that file immediately.
         </p>
         <div className="mt-4">
-          <button
+          <button aria-label="Refresh"
             onClick={onRestoreFromDisk}
             disabled={pulling}
             className="btn text-sm"

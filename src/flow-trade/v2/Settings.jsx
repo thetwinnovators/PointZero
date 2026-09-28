@@ -16,7 +16,7 @@ const AI_MODES = [
 function ModeCard({ mode, active, onSelect, isLast }) {
   const T = useT()
   return (
-    <button
+    <button aria-label="Select"
       onClick={() => onSelect(mode.id)}
       className="text-left w-full transition-all duration-150 flex gap-0"
       style={{

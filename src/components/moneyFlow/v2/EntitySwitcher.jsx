@@ -116,7 +116,7 @@ export default function EntitySwitcher() {
                 }
                 return (
                   <div key={e.id} className="group flex items-center gap-0.5 px-1">
-                    <button
+                    <button aria-label="Confirm"
                       type="button"
                       role="option"
                       aria-selected={isActive}

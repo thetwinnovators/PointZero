@@ -34,7 +34,7 @@ export default function RailObservation({ summary, detail, ring, onDismiss, onSe
       {detail || onSeeDetails ? (
         <div className="relative z-10 mt-2 flex items-center gap-3">
           {detail ? (
-            <button
+            <button aria-label="Expand"
               type="button"
               onClick={() => setExpanded((v) => !v)}
               className="inline-flex items-center gap-1 text-xs text-[rgba(45,212,191,0.85)] hover:text-[#5eead4]"

@@ -55,7 +55,7 @@ export default function ShareDialog() {
             <Users size={14} /> Everyone
           </button>
           {members.map((m) => (
-            <button key={m.instance} className={rowCls(m.instance)} onClick={pick(m.instance)}>
+            <button aria-label="Pick" key={m.instance} className={rowCls(m.instance)} onClick={pick(m.instance)}>
               <User size={14} />
               <span className="flex-1">{m.instance}</span>
               {m.last_seen > onlineCutoff && <span className="w-2 h-2 rounded-full bg-emerald-400" title="online" />}
@@ -67,7 +67,7 @@ export default function ShareDialog() {
 
         <div className="flex justify-end gap-2 mt-4">
           <button onClick={() => setTarget(null)} className="px-3 py-1.5 rounded-lg text-xs text-white/50 hover:text-white/80">Cancel</button>
-          <button onClick={onShare} disabled={busy}
+          <button aria-label="Share" onClick={onShare} disabled={busy}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50"
             style={{ background: 'rgba(45,212,191,0.15)', color: '#2dd4bf', border: '1px solid rgba(45,212,191,0.25)' }}>
             <Send size={12} /> {busy ? 'Sharing…' : 'Share'}

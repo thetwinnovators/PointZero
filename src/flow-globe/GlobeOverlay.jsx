@@ -151,7 +151,7 @@ export function GlobeOverlay({ overlay, onDismiss }) {
           >
             <ExternalLink size={10} className="text-white" />
           </a>
-          <button
+          <button aria-label="Dismiss"
             onClick={onDismiss}
             className="w-5 h-5 flex items-center justify-center rounded opacity-35 hover:opacity-75 transition-opacity"
           >

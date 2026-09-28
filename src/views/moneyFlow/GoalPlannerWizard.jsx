@@ -611,7 +611,7 @@ function StepReview({ goals, personality, monthlyCapacity, onGenerate, onAdjust,
 
       {/* Action buttons */}
       <div className="space-y-2">
-        <button
+        <button aria-label="Generate"
           type="button"
           onClick={onGenerate}
           disabled={generating || validGoals.length === 0}

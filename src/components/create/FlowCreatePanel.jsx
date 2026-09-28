@@ -251,7 +251,7 @@ function ImageTab({ focusJobId, focusNonce }) {
       </div>
 
       {/* Generate button */}
-      <button
+      <button aria-label="Generate"
         onClick={handleGenerate}
         disabled={busy || !prompt.trim()}
         className="w-full py-2 rounded-lg text-[12px] font-semibold transition-all disabled:opacity-40 flex items-center justify-center gap-2"
@@ -741,7 +741,7 @@ export default function FlowCreatePanel({ open, onClose, tab, onTabChange, focus
             Higgsfield
           </span>
         </div>
-        <button
+        <button aria-label="Close"
           onMouseDown={e => e.stopPropagation()}
           onClick={onClose}
           className="p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"

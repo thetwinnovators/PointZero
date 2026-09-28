@@ -15,7 +15,7 @@ function StrategyCard({ s }) {
   const [open, setOpen] = useState(false)
   return (
     <MoneyCard padding="p-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-5 py-4 text-left">
+      <button aria-label="Expand" type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-5 py-4 text-left">
         <span className="money w-5 shrink-0 text-xs text-[rgba(255,255,255,0.4)]">{s.num}</span>
         <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px]" style={{ background: `${s.tagColor}1f`, color: s.tagColor, border: `1px solid ${s.tagColor}44` }}>
           {s.tag}

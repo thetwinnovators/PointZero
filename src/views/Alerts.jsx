@@ -134,7 +134,7 @@ function AlertDetailModal({ alert, onClose, onNavigate }) {
               )}
             </div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="flex-shrink-0 p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors"
             style={{ color: 'rgba(255,255,255,0.35)' }}
@@ -836,7 +836,7 @@ function PreferencesTab() {
           ].map(([field, label]) => (
             <label key={field} className="flex items-center justify-between py-2">
               <span className="text-sm text-white/70">{label}</span>
-              <button
+              <button aria-label="Toggle policy"
                 onClick={() => togglePolicy(field)}
                 className={`w-9 h-5 rounded-full transition-colors ${prefs.policy[field] ? 'bg-teal-500' : 'bg-white/10'}`}
               >
@@ -1074,7 +1074,7 @@ export default function Alerts({ defaultTab = null }) {
         {SETUP_TABS.map((t) => {
           const Icon = TAB_ICONS[t]
           return (
-            <button
+            <button aria-label="Select tab"
               key={t}
               onClick={() => selectTab(t)}
               className={`relative flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition-colors ${

@@ -305,7 +305,7 @@ function ClusterDetailModal({
           </div>
           <div className="flex items-center gap-2 shrink-0 pt-0.5">
             {dim?.confidence != null && <ConfidenceBadge confidence={dim.confidence} />}
-            <button
+            <button aria-label="Close"
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
@@ -427,7 +427,7 @@ function ClusterDetailModal({
                 View concept brief →
               </button>
             ) : (
-              <button
+              <button aria-label="Generate"
                 type="button"
                 onClick={onGenerate}
                 disabled={isGenerating || !canGenerate}

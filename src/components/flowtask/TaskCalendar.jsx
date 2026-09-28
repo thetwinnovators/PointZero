@@ -213,7 +213,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
       {/* Toolbar */}
       <div className="flex items-center gap-2 mb-4 flex-shrink-0">
         <div className="flex items-center gap-0.5">
-          <button
+          <button aria-label="Previous"
             onClick={navPrev}
             className="p-1.5 rounded-md hover:bg-white/[0.06] transition-colors"
             style={{ color: 'rgba(255,255,255,0.4)' }}
@@ -227,7 +227,7 @@ export default function TaskCalendar({ onTaskClick, onDayClick }) {
           >
             Today
           </button>
-          <button
+          <button aria-label="Next"
             onClick={navNext}
             className="p-1.5 rounded-md hover:bg-white/[0.06] transition-colors"
             style={{ color: 'rgba(255,255,255,0.4)' }}

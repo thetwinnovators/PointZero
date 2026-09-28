@@ -460,7 +460,7 @@ function SignalDetailDrawer({ signal, topics, sources, onClose, onPin, onMute })
             </div>
             <h2 className="text-base font-semibold text-white/90 leading-snug">{signal.title}</h2>
           </div>
-          <button onClick={onClose} className="text-white/35 hover:text-white/70 transition-colors shrink-0 p-1 ml-2">
+          <button aria-label="Close" onClick={onClose} className="text-white/35 hover:text-white/70 transition-colors shrink-0 p-1 ml-2">
             <X size={16} />
           </button>
         </div>
@@ -1206,7 +1206,7 @@ export default function Signals() {
                             {Object.values(userTopics).map((t) => {
                               const enabled = isTopicEnabled(t.id)
                               return (
-                                <button
+                                <button aria-label="Toggle topic"
                                   key={t.id}
                                   onClick={() => toggleTopic(t.id)}
                                   className="w-full flex items-center gap-2.5 px-3 py-2 text-[11px] text-left transition-colors hover:bg-white/[0.05]"
@@ -1453,7 +1453,7 @@ function SignalAnalysisDrawer({ signals, loading, analysisText, onClose, onRefre
               <RefreshCw size={11} className={loading ? 'animate-spin' : ''} />
               Refresh AI
             </button>
-            <button onClick={onClose} className="text-white/30 hover:text-white/70 transition-colors p-1">
+            <button aria-label="Close" onClick={onClose} className="text-white/30 hover:text-white/70 transition-colors p-1">
               <X size={15} />
             </button>
           </div>

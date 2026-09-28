@@ -29,7 +29,7 @@ function Section({ title, defaultOpen = true, children }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <div className="border-b" style={{ borderColor: 'rgba(255,255,255,0.05)' }}>
-      <button
+      <button aria-label="Expand"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 w-full px-4 py-3 text-left hover:bg-white/[0.02] transition-colors"
       >
@@ -119,7 +119,7 @@ export default function TaskDetail({ taskId, onClose, onEdit, onRunNow, onRefres
             style={{ color: 'var(--color-success)' }} title="Run now"><Play size={13} /></button>
           <button onClick={() => onEdit(task)} className="p-1.5 rounded-md hover:bg-white/[0.06]"
             style={{ color: 'rgba(255,255,255,0.35)' }} title="Edit"><Edit2 size={13} /></button>
-          <button onClick={onClose} className="p-1.5 rounded-md hover:bg-white/[0.06]"
+          <button aria-label="Close" onClick={onClose} className="p-1.5 rounded-md hover:bg-white/[0.06]"
             style={{ color: 'rgba(255,255,255,0.35)' }}><X size={13} /></button>
         </div>
       </div>

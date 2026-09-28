@@ -241,7 +241,7 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
             <div className="text-[14px] font-semibold text-white/90 leading-snug">{workflow.name}</div>
             <div className="text-[11.5px] text-white/45 mt-1 leading-relaxed">{workflow.description}</div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="flex-shrink-0 mt-0.5 p-1.5 rounded text-white/25 hover:text-white/60 transition-colors"
           >
@@ -447,13 +447,32 @@ export function WorkflowDrawer({ workflow, integrations, onClose, onPin, isPinne
 // ── Filter panel helpers ───────────────────────────────────────────────────────
 
 function CheckItem({ label, checked, onToggle }) {
+  // ── The label had nothing to label ────────────────────────────────────────
+  //
+  // This was a <label> around a <div onClick> and a <span onClick>, with no
+  // form control anywhere inside it. A <label> forwards a click to its control;
+  // with no control there was nothing to forward to, so the two handlers were
+  // the whole mechanism and the filter was reachable by mouse alone.
+  //
+  // A real checkbox, visually hidden rather than display:none — which would
+  // take it out of the tab order and defeat the point — restores the tab stop,
+  // the space key, the checked state announcement and the label association,
+  // all without a line of keyboard handling. The div below is now decoration
+  // and says so.
   return (
     <label className="flex items-center gap-2 py-[5px] cursor-pointer group select-none">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={onToggle}
+        className="sr-only peer"
+      />
       <div
-        className={`w-3.5 h-3.5 rounded flex items-center justify-center border flex-shrink-0 transition-colors ${
+        aria-hidden="true"
+        className={`w-3.5 h-3.5 rounded flex items-center justify-center border flex-shrink-0 transition-colors
+          peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-400/70 ${
           checked ? 'bg-indigo-500 border-indigo-400' : 'border-white/20 group-hover:border-white/40'
         }`}
-        onClick={onToggle}
       >
         {checked && (
           <svg width="8" height="6" viewBox="0 0 8 6" fill="none">
@@ -461,12 +480,13 @@ function CheckItem({ label, checked, onToggle }) {
           </svg>
         )}
       </div>
-      <span className="text-[11px] text-white/50 group-hover:text-white/75 transition-colors leading-none" onClick={onToggle}>
+      <span className="text-[11px] text-white/50 group-hover:text-white/75 transition-colors leading-none">
         {label}
       </span>
     </label>
   )
 }
+
 
 function FilterSection({ title, options, selected, onToggle, onClear }) {
   return (

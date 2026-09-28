@@ -616,7 +616,7 @@ export function ErrorFixPanel({ error, onClose }) {
             : <Wrench size={14} className="text-indigo-400/60" />
           }
           <span className="text-[13px] font-medium text-white/60">Fix with AI</span>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="ml-auto text-white/25 hover:text-white/60 transition-colors"
           >

@@ -246,7 +246,7 @@ function CodeBlock({ lang, code }) {
       <div className="flex items-center justify-between px-4 py-2 bg-white/[0.04] border-b border-white/[0.06]">
         <span className="text-[11px] text-white/40 font-mono">{lang || 'code'}</span>
         <div className="flex items-center gap-3">
-          <button
+          <button aria-label="Copy"
             type="button"
             onClick={handleCopy}
             className="text-[11px] flex items-center gap-1 text-white/40 hover:text-white/80 transition-colors"

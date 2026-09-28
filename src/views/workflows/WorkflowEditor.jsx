@@ -88,7 +88,7 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
         <h2 className="text-sm font-semibold text-white">
           {isNew ? 'New Workflow' : 'Edit Workflow'}
         </h2>
-        <button onClick={onClose} disabled={saving} className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-40 disabled:pointer-events-none">
+        <button aria-label="Close" onClick={onClose} disabled={saving} className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/[0.06] transition-colors disabled:opacity-40 disabled:pointer-events-none">
           <X size={16} />
         </button>
       </div>
@@ -191,7 +191,7 @@ export default function WorkflowEditor({ workflow = null, onClose, onSaved }) {
         >
           Cancel
         </button>
-        <button
+        <button aria-label="Save"
           onClick={handleSave}
           disabled={saving}
           className="flex items-center gap-2 px-4 py-1.5 text-sm rounded-lg bg-violet-600 hover:bg-violet-500 text-white disabled:opacity-50 transition-colors"

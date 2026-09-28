@@ -966,7 +966,7 @@ export default function VentureFlow() {
               {scoutMsg}
             </span>
           )}
-          <button
+          <button aria-label="Run scout"
             onClick={runScout}
             disabled={scouting}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-transform hover:-translate-y-[1px] disabled:opacity-50 disabled:hover:translate-y-0"

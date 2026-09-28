@@ -65,7 +65,7 @@ function ServerRow({ server, onToggle, onRemove }) {
         </div>
 
         {tools.length > 0 && (
-          <button
+          <button aria-label="Expand"
             onClick={() => setExpanded((e) => !e)}
             className="flex items-center gap-1 text-[11px] text-white/35 hover:text-white/60 transition-colors flex-shrink-0"
           >
@@ -144,7 +144,7 @@ function AddServerForm({ onAdd, onCancel }) {
     >
       <div className="flex items-center justify-between">
         <p className="text-[12px] font-medium text-white/50">Add Docker MCP server</p>
-        <button type="button" onClick={onCancel} className="text-white/25 hover:text-white/60 transition-colors">
+        <button aria-label="Cancel" type="button" onClick={onCancel} className="text-white/25 hover:text-white/60 transition-colors">
           <X size={13} />
         </button>
       </div>
@@ -301,7 +301,7 @@ export default function DockerMCPPanel({ onServersChange = () => {} }) {
             <Download size={11} className={importing ? 'animate-bounce' : ''} />
             {importing ? 'Importing…' : 'Import from Docker Desktop'}
           </button>
-          <button
+          <button aria-label="Refresh"
             onClick={handleSync}
             disabled={syncing}
             className="flex items-center gap-1.5 text-[11px] text-white/35 hover:text-white/70 transition-colors disabled:opacity-40"

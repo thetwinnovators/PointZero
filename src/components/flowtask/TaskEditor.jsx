@@ -119,7 +119,7 @@ function ToolPlanPicker({ value, onChange }) {
               }}
             >
               {meta?.displayName ?? name}
-              <button
+              <button aria-label="Toggle"
                 type="button"
                 onClick={(e) => { e.stopPropagation(); toggle(name) }}
                 className="hover:opacity-70 transition-opacity"
@@ -195,7 +195,7 @@ function ToolPlanPicker({ value, onChange }) {
               {tools.map((t) => {
                 const selected = value.includes(t.toolName)
                 return (
-                  <button
+                  <button aria-label="Toggle"
                     key={t.toolName}
                     type="button"
                     onClick={() => toggle(t.toolName)}
@@ -340,7 +340,7 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
         <div className="flex items-center px-5 py-4 border-b flex-shrink-0"
           style={{ borderColor: 'var(--color-bg-glass-strong)' }}>
           <h2 className="text-[14px] font-semibold flex-1">{task ? 'Edit Task' : 'New Task'}</h2>
-          <button onClick={onClose} className="p-1.5 rounded-md hover:bg-white/[0.06]"
+          <button aria-label="Close" onClick={onClose} className="p-1.5 rounded-md hover:bg-white/[0.06]"
             style={{ color: 'rgba(255,255,255,0.4)' }}>
             <X size={14} />
           </button>
@@ -470,7 +470,7 @@ export default function TaskEditor({ task, defaults, onSave, onClose }) {
                   placeholder={`Step ${i + 1}`} className="glass-input flex-1 text-[12px] py-1.5" />
                 <input value={item.toolRef} onChange={(e) => updateChecklist(i, 'toolRef', e.target.value)}
                   placeholder="tool" className="glass-input w-24 text-[12px] py-1.5 font-mono" />
-                <button type="button" onClick={() => removeChecklist(i)}
+                <button aria-label="Remove checklist" type="button" onClick={() => removeChecklist(i)}
                   className="p-1.5 rounded hover:bg-white/[0.06]" style={{ color: 'rgba(255,255,255,0.25)' }}>
                   <Trash2 size={11} />
                 </button>

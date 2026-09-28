@@ -323,7 +323,7 @@ function NodeModal({ node, badge, onClose }) {
         onClick={e => e.stopPropagation()}
       >
         {/* Close */}
-        <button
+        <button aria-label="Close"
           onClick={onClose}
           style={{
             position: 'absolute', top: 14, right: 14,

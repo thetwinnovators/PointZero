@@ -141,7 +141,7 @@ function ItemDrawer({ item, onClose, onUpdate }) {
       >
         <div className="flex items-start justify-between mb-4">
           <StatusIcon status={item.status} size={18} />
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="text-white/30 hover:text-white/70 transition-colors ml-auto"
           >

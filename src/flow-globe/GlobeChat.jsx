@@ -337,7 +337,7 @@ export function GlobeChat({ addPins, addArcs, flyTo, autoQuery, onAutoQueryConsu
           placeholder="Ask about places, routes, or locations..."
           className="flex-1 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-1.5 text-[12px] text-white/80 placeholder:text-white/25 focus:outline-none focus:border-white/20 disabled:opacity-40"
         />
-        <button
+        <button aria-label="Send message"
           onClick={() => sendMessage()}
           disabled={!input.trim() || streaming}
           className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.10] text-white/50 hover:text-white/80 disabled:opacity-30 transition-colors"

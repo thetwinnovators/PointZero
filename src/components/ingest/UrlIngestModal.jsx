@@ -375,7 +375,7 @@ export default function UrlIngestModal({ open, onClose, defaultTopicId, defaultT
                 </p>
               )}
               <div className="flex items-center justify-end pt-2">
-                <button
+                <button aria-label="Confirm"
                   type="submit"
                   disabled={!canSave || saving}
                   className="btn btn-primary text-sm disabled:opacity-40 disabled:cursor-not-allowed"

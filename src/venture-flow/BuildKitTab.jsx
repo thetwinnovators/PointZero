@@ -98,7 +98,7 @@ function CopyButton({ getText, label = 'Copy' }) {
     }
   }
   return (
-    <button
+    <button aria-label="Copy"
       onClick={copy}
       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
       style={{ color: copied ? 'var(--color-success)' : 'rgba(255,255,255,0.55)', border: `1px solid ${copied ? 'rgba(45,212,191,0.3)' : 'var(--color-border-subtle)'}` }}
@@ -405,7 +405,7 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
         {fullRun ? (
           <BusyRow label="Generating full kit…" hasOutput onStop={() => abortRef.current?.abort()} />
         ) : (
-          <button
+          <button aria-label="Generate full kit"
             onClick={generateFullKit}
             disabled={anyBusy}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-[12px] font-semibold shadow-md transition-transform hover:-translate-y-[1px] disabled:opacity-40 disabled:hover:translate-y-0"
@@ -536,7 +536,7 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
               {tasksDone ? 'Create tasks again' : `Create ${checklist.length} tasks in FlowTask`}
             </button>
           )}
-          <button
+          <button aria-label="Expand"
             onClick={() => setChecklistOpen((v) => !v)}
             className="flex items-center gap-1 text-[11px] text-white/35 hover:text-white/60 transition-colors"
           >

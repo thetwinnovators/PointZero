@@ -73,7 +73,7 @@ export default function AutoFixToast() {
         style={{ borderBottom: '1px solid var(--color-bg-glass-strong)' }}>
         <AlertTriangle size={13} style={{ color: severityColor, flexShrink: 0 }} />
         <span className="text-[12px] font-semibold text-white/85 flex-1">Flow AI caught an error</span>
-        <button onClick={dismiss} className="p-0.5 rounded hover:bg-white/[0.08] text-white/35 hover:text-white/70 transition-colors">
+        <button aria-label="Dismiss" onClick={dismiss} className="p-0.5 rounded hover:bg-white/[0.08] text-white/35 hover:text-white/70 transition-colors">
           <X size={12} />
         </button>
       </div>

@@ -100,7 +100,7 @@ export default function TryItEditor({ starterCode, mocks }) {
         <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.18)' }}>
           {loading ? 'Running…' : 'Ctrl + Enter to run'}
         </span>
-        <button
+        <button aria-label="Run"
           onClick={run}
           disabled={loading}
           className="flex items-center gap-1.5 px-3 py-1 rounded-md text-[12px] font-semibold"

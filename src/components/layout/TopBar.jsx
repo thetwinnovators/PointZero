@@ -318,7 +318,7 @@ export default function TopBar() {
 
           {/* Mode switcher pill — sits inside the input on the right */}
           <div className="absolute right-2 top-1/2 -translate-y-1/2 z-10">
-            <button
+            <button aria-label="Expand"
               ref={modeBtnRef}
               type="button"
               onClick={(e) => {

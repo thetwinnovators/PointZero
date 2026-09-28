@@ -165,7 +165,7 @@ function AddGoalModal({ accounts, onAdd, onClose }) {
         {/* ── Header ── */}
         <div className="flex-shrink-0 flex items-center gap-3 px-5 py-4 border-b border-white/[0.07]">
           <h3 className="text-[15px] font-semibold text-white/90">Add Goal</h3>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="ml-auto p-1.5 rounded-lg text-white/30 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
           >

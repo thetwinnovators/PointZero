@@ -58,13 +58,27 @@ export default function DraggableModal({ children, title, onClose, initialPositi
     }
   }, [])
 
+  // ── Escape closes it ──────────────────────────────────────────────────────
+  //
+  // This carries role="dialog" and aria-modal="true", which tells assistive
+  // technology that everything behind it is unavailable — and the only way out
+  // was clicking the overlay. A keyboard user who opened it was held there.
+  //
+  // Escape is the convention every other modal in this app already follows; it
+  // was simply missing here.
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose?.() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   const style = pos
     ? { position: 'fixed', left: pos.x, top: pos.y }
     : { position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
 
   return createPortal(
     <>
-      <div className="modal-overlay" onClick={onClose} />
+      <div className="modal-overlay" onClick={onClose} aria-hidden="true" />
       <div
         ref={modalRef}
         className="draggable-modal canvas-card"

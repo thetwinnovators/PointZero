@@ -272,7 +272,7 @@ export default function AgentChatPanel({ placeholder, onFileRead, onShellExec, f
               >
                 <Hash size={9} className="flex-shrink-0" />
                 <span className="font-medium">{tool.toolName}</span>
-                <button
+                <button aria-label="Remove pinned tool"
                   onClick={() => removePinnedTool(tool.id)}
                   className="ml-0.5 text-indigo-300/50 hover:text-indigo-200 transition-colors"
                 >

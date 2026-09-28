@@ -220,7 +220,7 @@ export default function SummaryModal({ open, topic, items, onClose }) {
                 <Square size={11} fill="currentColor" /> Stop
               </button>
             ) : null}
-            <button
+            <button aria-label="Copy"
               onClick={handleCopy}
               disabled={!text.trim() || running}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium text-white/90 bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 disabled:opacity-40 transition-colors"
@@ -228,7 +228,7 @@ export default function SummaryModal({ open, topic, items, onClose }) {
               {copied ? <Check size={11} className="text-emerald-300" /> : <Copy size={11} />}
               {copied ? 'Copied' : 'Copy'}
             </button>
-            <button
+            <button aria-label="Confirm"
               onClick={savedDocId ? () => navigate(`/documents/${savedDocId}`) : handleAddToMemory}
               disabled={!text.trim() || running}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${

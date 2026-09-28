@@ -457,7 +457,7 @@ export default function MoneyTax() {
                   {INIT_ACTIONS.map((a) => {
                     const done = actions[a.id]
                     return (
-                      <button
+                      <button aria-label="Confirm"
                         key={a.id}
                         type="button"
                         onClick={() => setActions((s) => ({ ...s, [a.id]: !s[a.id] }))}

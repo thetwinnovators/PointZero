@@ -652,7 +652,7 @@ function DetailPanel({ page, errors, onClose }) {
             <div className="text-[14px] font-semibold text-white/90 truncate">{page.label}</div>
             <div className="text-[11px] font-mono text-white/30 mt-0.5">{page.path}</div>
           </div>
-          <button
+          <button aria-label="Close"
             onClick={onClose}
             className="flex-shrink-0 p-1.5 rounded text-white/25 hover:text-white/60 transition-colors"
           >

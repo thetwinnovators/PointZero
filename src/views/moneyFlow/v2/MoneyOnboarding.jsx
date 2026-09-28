@@ -593,7 +593,7 @@ export default function MoneyOnboarding() {
         >
           <ArrowLeft size={15} /> Back
         </button>
-        <button
+        <button aria-label="Continue"
           type="button"
           onClick={isLast ? finish : next}
           className="inline-flex items-center gap-1.5 rounded-lg bg-[#a855f7] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#9333ea]"

@@ -212,7 +212,7 @@ function StepActions({ onBack, onContinue, onSkip, continueLabel = 'Continue', m
       </div>
       <div className="right">
         {meta && <span className="step-meta">{meta}</span>}
-        <button
+        <button aria-label="Continue"
           className="btn btn-primary"
           type="button"
           onClick={onContinue}
@@ -648,7 +648,7 @@ function Step5Bills({ onboarding, setMoneyFlowOnboarding, navigate }) {
               <span className="bill-name">{b.merchant}</span>
               <span className="bill-meta">{b.cadence}</span>
               <span className="bill-amount money">-{fmt(b.amount)}</span>
-              <button className="bill-remove" onClick={() => handleRemove(b.id)}>
+              <button aria-label="Remove" className="bill-remove" onClick={() => handleRemove(b.id)}>
                 <IconX size={13} />
               </button>
             </div>

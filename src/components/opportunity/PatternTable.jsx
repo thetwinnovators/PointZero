@@ -275,7 +275,7 @@ export default function PatternTable({
 
                     <td className="px-3 py-2.5">
                       <div className="flex gap-1.5">
-                        <button
+                        <button aria-label="View concept"
                           onClick={() => existingConcept ? onViewConcept(existingConcept.id) : onGenerateConcept(cluster.id)}
                           disabled={isGenerating}
                           className="text-teal-400 hover:text-teal-300 disabled:opacity-40"

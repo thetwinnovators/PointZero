@@ -1304,7 +1304,7 @@ function OllamaModels() {
     <div>
       {/* Status row */}
       <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <button
+        <button aria-label="Toggle enabled"
           onClick={handleToggleEnabled}
           className={`flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
             enabled
@@ -1750,7 +1750,7 @@ export default function KnowledgeOverview() {
               : 'Your saved data is on disk but not loaded yet in this session.'}
           </span>
           {!restoreMsg && (
-            <button
+            <button aria-label="Refresh"
               onClick={handleRestore}
               disabled={restoring}
               className="btn text-xs flex-shrink-0"

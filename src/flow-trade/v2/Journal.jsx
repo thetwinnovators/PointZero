@@ -437,7 +437,7 @@ function DayReceipt({ date, onClose }) {
           <Receipt size={12} style={{ color: T.fgTertiary, flexShrink: 0 }} />
           <span style={{ fontSize: 11, fontWeight: 600, color: T.fgSecondary, whiteSpace: 'nowrap' }}>Day receipt — {dayLabel}</span>
         </div>
-        <button
+        <button aria-label="Close"
           onClick={onClose}
           style={{ background: 'transparent', border: 'none', padding: 2, lineHeight: 0, color: T.fgTertiary, cursor: 'pointer', flexShrink: 0 }}
         >
