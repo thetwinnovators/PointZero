@@ -66,6 +66,8 @@ import { connectionStatuses, resetConnectionStatusCache } from './core/connectio
 import { registerGmailImapRoutes } from './integrations/gmailImapRoutes.js'
 import { LiveSkyService } from './live-sky/service.js'
 import { registerLiveSkyRoutes } from './live-sky/routes.js'
+import { registerBackupRoutes } from './backup/routes.js'
+import { startBackupSchedule } from './backup/schedule.js'
 import { AIRPORT_COORDS } from './live-sky/airportCoords.js'
 import { openFlowReportStore } from './flow-reports/store.js'
 import { AnalysisJobManager } from './flow-reports/jobManager.js'
@@ -198,6 +200,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   flowTrade.registerRoutes(app, requireAuth)
 
+  registerBackupRoutes(app, requireAuth)
   registerNotificationRoutes(app, notifSvc, requireAuth)
 
   // ── FlowTask ──────────────────────────────────────────────────────────────
@@ -1213,6 +1216,12 @@ export async function startServer(): Promise<void> {
   const port = (app.server.address() as any).port
   saveActualPort(CONFIG_DIR, port)
   console.log(`flowagent-operator daemon listening on ${address}`)
+
+  // The floor backup: the databases get copied whether or not a tab is open.
+  // The complete snapshot — the one that includes localStorage, where the
+  // documents and courses live — can only come from the browser, so the app
+  // pushes that on its own schedule.
+  startBackupSchedule((msg) => console.log(msg))
 }
 
 // Normalize both sides to absolute OS-native paths. The previous string-equality

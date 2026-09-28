@@ -284,6 +284,23 @@ function AnimatedRoutes({ isWorkspace }) {
 // which page is open. Retries after the connections-sync completes so it isn't
 // blocked by a race between the idle-callback mount and loadConnectionsFromServer.
 function TelegramPollingWorker() {
+  // ── The backup the daemon cannot take by itself ──────────────────────────
+  //
+  // localStorage holds the documents, topics and courses, and no process
+  // outside this tab can read it. So the check runs here, on start: if the
+  // newest snapshot is over a day old, push one. Deferred past first paint
+  // because it serialises a couple of megabytes and nothing about it is urgent.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      import('./lib/backup/pushBackup.js')
+        .then((m) => m.pushBackupIfDue())
+        // Reported inside pushBackup, which has the signal stream. Nothing to
+        // add here beyond not letting a backup break the app it protects.
+        .catch(() => {})
+    }, 8000)
+    return () => clearTimeout(t)
+  }, [])
+
   useEffect(() => {
     let retryTimer = null
 
