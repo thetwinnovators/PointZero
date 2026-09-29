@@ -62,6 +62,7 @@ import { SipVolumeCache } from './sipVolumeCache.js'
 import { RegimeClassifier } from './regimeClassifier.js'
 import { ValidationScorecard } from './validationScorecard.js'
 import { checkAutopilotEligibility, correlationGroup, symbolBucket, isApprovedSymbol } from './autopilotEligibility.js'
+import { computeMonthlyLedger } from './monthlyLedger.js'
 import { ExecutionRoutingService } from './services/executionRoutingService.js'
 import { ReconciliationService } from './execution/reconciliation/reconcileExecutionState.js'
 import { LevelDataService } from './levelDataService.js'
@@ -2167,6 +2168,14 @@ export class FlowTradeModule {
       if (!requireAuth(req, reply)) return
       const loop = this.computeStrategyLoop()
       return { ...loop, retired: loop.strategies.filter((s) => s.verdict === 'retired').map((s) => s.strategy) }
+    })
+
+    // The same three ledgers, month by month. Its own route rather than more
+    // of the response above, because that one is polled every 60s by four
+    // surfaces and this is only read when somebody switches the view.
+    app.get('/flow-trade/strategy-loop/monthly', (req, reply) => {
+      if (!requireAuth(req, reply)) return
+      return computeMonthlyLedger(this.db)
     })
 
     // Manual override: put a retired strategy back into rotation (fresh

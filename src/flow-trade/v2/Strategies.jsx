@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react'
 import { useT } from './ui.jsx'
 import { flowTradeApi } from '../api.js'
 import { useV2 } from './FlowTradeV2Context.jsx'
+import { MonthlyGroup, ViewToggle } from './MonthlyLedger.jsx'
 
 // ── Candle data (normalised 0-100 price scale) — illustrations only ────────────
 
@@ -421,6 +422,9 @@ function wlTitle(row) {
 
 function EvidenceLoopSection({ T, TH, TD, Sec }) {
   const [loop, setLoop] = useState(null)
+  const [view, setView] = useState('table')
+  const [monthly, setMonthly] = useState(null)
+  const [monthlyErr, setMonthlyErr] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -432,6 +436,17 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
     return () => { alive = false; clearInterval(t) }
   }, [])
 
+  // Fetched once, only when somebody asks for it. History does not move the
+  // way the live verdicts do, so there is nothing here worth polling for.
+  useEffect(() => {
+    if (view !== 'monthly' || monthly) return
+    let alive = true
+    flowTradeApi.getStrategyLoopMonthly()
+      .then(r => { if (alive) { setMonthly(r); setMonthlyErr(null) } })
+      .catch(() => { if (alive) setMonthlyErr('This daemon does not serve the monthly ledger yet — restart it to pick up the new route.') })
+    return () => { alive = false }
+  }, [view, monthly])
+
   if (!loop) return null
   const strategies = [...(loop.strategies ?? [])].sort((a, b) =>
     ({ active_proven: 0, active_proving: 1, retired: 2 }[a.verdict] ?? 3) -
@@ -440,15 +455,67 @@ function EvidenceLoopSection({ T, TH, TD, Sec }) {
   const patterns = [...(loop.patterns ?? [])].sort((a, b) =>
     ((b.confidence ?? 50) - (a.confidence ?? 50)) || (b.n - a.n))
 
+  const toggle = <ViewToggle T={T} value={view} onChange={setView} />
+
+  // Shared between both views — the rules it states are true either way, and
+  // two copies would be two things to keep in step.
+  const intro = (
+    <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
+      Nothing keeps its place by default. A strategy with a proven losing record (25+ trades on the
+      tradeable universe, profit factor below 0.70, nothing promoted) is <span style={{ color:'#f87171' }}>retired</span> —
+      no signals, no shadows — until manually reinstated. Verdicts count only symbols the engine can still
+      trade: retired-era history convicts nothing. Candlestick patterns earn or lose confirmation credit by their own ledger:
+      a pattern that has lost money over 10+ resolved trades is benched (still measured, no credit) until its record recovers.
+    </p>
+  )
+
+  if (view === 'monthly') {
+    return (
+      <Sec id="evidence-loop" title="Evidence loop" action={toggle}>
+        {intro}
+        <p style={{ fontSize:12, color:T.fgTertiary, lineHeight:1.6, margin:'0 0 20px', maxWidth:580 }}>
+          The same three ledgers over time. Strategies are counted in money, because the rows behind them
+          carry no risk column and so have no R; patterns and sessions are counted in R, exactly as their
+          tables are. Each trade lands in the month it closed in, Eastern time.
+        </p>
+
+        {monthlyErr && (
+          <p style={{ fontSize:12, color:'#fbbf24', lineHeight:1.6, margin:'0 0 20px', maxWidth:580 }}>{monthlyErr}</p>
+        )}
+        {!monthly && !monthlyErr && (
+          <p style={{ fontSize:12, color:T.fgTertiary }}>Reading the history…</p>
+        )}
+        {monthly && monthly.months.length === 0 && (
+          <p style={{ fontSize:12, color:T.fgTertiary }}>
+            Nothing has resolved a trade yet, so there is no history to draw.
+          </p>
+        )}
+        {monthly && monthly.months.length > 0 && (
+          <>
+            <MonthlyGroup
+              T={T} months={monthly.months} group={monthly.strategies}
+              title="Strategies — net P&amp;L by month"
+              label={(k) => STRAT_LABEL[k] ?? k}
+            />
+            <MonthlyGroup
+              T={T} months={monthly.months} group={monthly.patterns}
+              title="Candlestick pattern ledger — net R by month"
+              label={(k) => k.replace(/_/g, ' ')}
+            />
+            <MonthlyGroup
+              T={T} months={monthly.months} group={monthly.sessions}
+              title="Time-of-day ledger — net R by month"
+              label={(k) => SESSION_LABEL[k] ?? k}
+            />
+          </>
+        )}
+      </Sec>
+    )
+  }
+
   return (
-    <Sec id="evidence-loop" title="Evidence loop">
-      <p style={{ fontSize:13, color:T.fgSecondary, lineHeight:1.65, margin:'0 0 20px', maxWidth:580 }}>
-        Nothing keeps its place by default. A strategy with a proven losing record (25+ trades on the
-        tradeable universe, profit factor below 0.70, nothing promoted) is <span style={{ color:'#f87171' }}>retired</span> —
-        no signals, no shadows — until manually reinstated. Verdicts count only symbols the engine can still
-        trade: retired-era history convicts nothing. Candlestick patterns earn or lose confirmation credit by their own ledger:
-        a pattern that has lost money over 10+ resolved trades is benched (still measured, no credit) until its record recovers.
-      </p>
+    <Sec id="evidence-loop" title="Evidence loop" action={toggle}>
+      {intro}
 
       <table style={{ width:'100%', borderCollapse:'collapse', marginBottom:28 }}>
         <thead><tr>
@@ -700,12 +767,15 @@ export function Strategies() {
   }
   const TD = { padding: '11px 12px', fontSize: 12, color: T.fgSecondary, verticalAlign: 'top', borderBottom: `0.5px solid ${T.borderDefault}` }
 
-  function Sec({ id, title, children }) {
+  // `action` rides in the header rule, to the right of the title. Optional, so
+  // every other section renders exactly as before.
+  function Sec({ id, title, children, action }) {
     return (
       <section id={id} style={{ paddingTop: 48 }}>
         <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:24 }}>
           <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.1em', textTransform:'uppercase', color:T.fgTertiary, whiteSpace:'nowrap' }}>{title}</span>
           <div style={{ flex:1, height:'0.5px', background:T.borderDefault }} />
+          {action}
         </div>
         {children}
       </section>

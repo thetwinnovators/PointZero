@@ -140,5 +140,8 @@ export const flowTradeApi = {
   // Evidence loop — strategy retirement verdicts + candlestick-pattern ledger.
   // 404 on older daemons: callers hide the panel.
   getStrategyLoop:     ()            => req('GET',    '/flow-trade/strategy-loop'),
+  // The same three ledgers month by month. Fetched only when the evidence-loop
+  // section is switched to the graph view; 404 on older daemons.
+  getStrategyLoopMonthly: ()         => req('GET',    '/flow-trade/strategy-loop/monthly'),
   reinstateStrategy:   (strategy, revoke = false) => req('POST', '/flow-trade/strategy-loop/reinstate', { strategy, revoke }),
 }
