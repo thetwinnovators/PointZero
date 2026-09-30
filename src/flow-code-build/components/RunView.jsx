@@ -719,7 +719,7 @@ export default function RunView({ runId }) {
 
           {/* ── Terminal ───────────────────────────────────────────────── */}
           <section
-            className="fcb-terminal glass-panel flex shrink-0 flex-col overflow-hidden rounded-xl"
+            className="fcb-terminal glass-panel flex flex-1 flex-col overflow-hidden rounded-xl"
             aria-label="Build output"
           >
             <Tabs
@@ -755,7 +755,7 @@ export default function RunView({ runId }) {
         )}
 
         {panelTab === 'approvals' && (
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--terminal-bg)] p-3">
             {approvals.length === 0
               ? (
                 <p className="text-xs text-[var(--color-text-quaternary)] leading-relaxed">

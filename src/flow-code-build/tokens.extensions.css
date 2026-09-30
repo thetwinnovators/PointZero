@@ -56,7 +56,7 @@
    * shorter again because it lives inside that column.
    */
   --pane-h: 36rem;
-  --terminal-h: 16rem;
+  --terminal-min-h: 10rem;
   --preview-h: 32rem;
 
   /*
@@ -117,7 +117,14 @@
   grid-template-rows: minmax(0, 1fr);
 }
 
-.fcb-terminal { height: var(--terminal-h); }
+.fcb-terminal {
+  /*
+   * No fixed height. A slice of exactly 16rem wasted the room on a tall window
+   * and squeezed the output on a short one; the terminal is the part that
+   * benefits from whatever is left, so it takes it and stops at a floor.
+   */
+  min-height: var(--terminal-min-h);
+}
 
 .fcb-preview-frame {
   height: var(--preview-h);

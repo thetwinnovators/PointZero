@@ -32,20 +32,101 @@ export interface OllamaProviderOptions {
   defaultModel?: string
 }
 
+/**
+ * What actually went wrong, instead of "fetch failed".
+ *
+ * ── Why this exists ──────────────────────────────────────────────────────
+ *
+ * Node's fetch throws `TypeError: fetch failed` for every transport failure
+ * there is — connection refused, connection reset, DNS, TLS, socket hang up —
+ * and puts the only useful part on `error.cause`. Letting that message escape
+ * is how a run ends up recorded as `primitives: fetch failed`, which is a
+ * sentence with no information in it: the phase is named, the reason is not,
+ * and by the time anyone looks the process that knew has gone.
+ *
+ * That happened on 2026-09-30 and the cause was unrecoverable afterwards,
+ * because nothing had written it down while it existed.
+ *
+ * So the cause is read here and put in the message, the original is kept on
+ * `cause` for anything that wants to inspect it, and the two failures a person
+ * can actually act on — Ollama not running, and Ollama dropping the connection
+ * — say what to do about it.
+ */
+export function describeOllamaFailure(err: unknown, url: string, timeoutMs: number): Error {
+  // An abort is our own timer, not a transport failure. Say how long it waited,
+  // because the next question is always "how long is the limit".
+  if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
+    const out = new Error(`ollama timed out after ${Math.round(timeoutMs / 1000)}s at ${url}`)
+    out.cause = err
+    return out
+  }
+
+  const cause = (err as { cause?: { code?: string; message?: string } })?.cause
+  if (err instanceof TypeError && cause) {
+    const code = cause.code ?? ''
+    const detail = cause.message ?? String(cause)
+    const hint = code === 'ECONNREFUSED'
+      ? ' — nothing is listening there; is `ollama serve` running?'
+      : code === 'ECONNRESET' || code === 'UND_ERR_SOCKET'
+        ? ' — the server closed the connection mid-request, which it does when it evicts a model to make room for another'
+        : ''
+    const out = new Error(`ollama unreachable at ${url}: ${code || 'transport failure'}${hint} (${detail})`)
+    out.cause = err
+    return out
+  }
+
+  return err instanceof Error ? err : new Error(String(err))
+}
+
+/**
+ * Whether a failure is worth one more attempt.
+ *
+ * A dropped socket to a server on this machine is not a model that cannot do
+ * the work — it is Ollama restarting a runner, which it does under VRAM
+ * pressure. Retrying the same request is safe: a refused connection ran
+ * nothing, and a reset one lost its result either way.
+ *
+ * A timeout is deliberately not in here. That one is handled a layer up, by
+ * retrying with less context, because a timeout usually means the request was
+ * too big rather than that the connection was unlucky.
+ */
+function isTransientTransport(err: unknown): boolean {
+  const code = (err as { cause?: { code?: string } })?.cause?.code
+  return err instanceof TypeError
+    && (code === 'ECONNRESET' || code === 'ECONNREFUSED' || code === 'UND_ERR_SOCKET' || code === 'EPIPE')
+}
+
+const RETRY_DELAY_MS = 750
+
 async function postJson(url: string, body: unknown, timeoutMs: number): Promise<any> {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  const attempt = async (): Promise<any> => {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      })
+      if (!res.ok) throw new Error(`ollama ${res.status}: ${(await res.text()).slice(0, 300)}`)
+      return await res.json()
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: ctrl.signal,
-    })
-    if (!res.ok) throw new Error(`ollama ${res.status}: ${(await res.text()).slice(0, 300)}`)
-    return await res.json()
-  } finally {
-    clearTimeout(timer)
+    return await attempt()
+  } catch (err) {
+    if (!isTransientTransport(err)) throw describeOllamaFailure(err, url, timeoutMs)
+    // One more, after long enough for a runner to come back up.
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
+    try {
+      return await attempt()
+    } catch (again) {
+      throw describeOllamaFailure(again, url, timeoutMs)
+    }
   }
 }
 
@@ -103,13 +184,28 @@ export function createOllamaProvider(opts: OllamaProviderOptions = {}): ModelPro
       const hasImages = messages.some((m) => m.images?.length)
       if (!hasImages) {
         // The shared client's path: keeps timeouts and keep_alive consistent
-        // with every other daemon call.
-        return client.chat(messages.map((m) => ({ role: m.role, content: m.content })), {
+        // with every other daemon call. Its failures are raw fetch failures
+        // like any other, so they get the same treatment — one retry for a
+        // dropped socket, and a message that names the cause.
+        const url = `${baseUrl}/api/chat`
+        const timeoutMs = callOpts.timeoutMs ?? TOOL_TIMEOUT_MS
+        const send = () => client.chat(messages.map((m) => ({ role: m.role, content: m.content })), {
           model: callOpts.model,
           temperature: callOpts.temperature,
           numCtx: callOpts.numCtx,
           timeoutMs: callOpts.timeoutMs,
         })
+        try {
+          return await send()
+        } catch (err) {
+          if (!isTransientTransport(err)) throw describeOllamaFailure(err, url, timeoutMs)
+          await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
+          try {
+            return await send()
+          } catch (again) {
+            throw describeOllamaFailure(again, url, timeoutMs)
+          }
+        }
       }
 
       const model = callOpts.model ?? opts.defaultModel
