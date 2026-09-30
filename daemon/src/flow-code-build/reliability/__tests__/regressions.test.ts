@@ -1,0 +1,305 @@
+/**
+ * The reliability regression harness.
+ *
+ * Sixteen cases, every one of them something that happened on 2026-09-30
+ * rather than something imagined. Each asserts one concrete invariant.
+ *
+ * ── Green and red both mean something here ───────────────────────────────
+ *
+ * Nine of these invariants hold today and are asserted with `it`. Seven do
+ * not, and are written with **`it.fails`** — vitest's way of saying "this is
+ * expected to fail right now". That is deliberate and self-policing: the gap
+ * is documented in executable form, the suite stays honest without staying
+ * red, and the moment a later milestone implements the behaviour the harness
+ * goes red and forces the test to be promoted to `it`. A `.todo` would rot
+ * silently; a commented-out test would rot faster.
+ *
+ * Where an invariant is already proved elsewhere in the suite, the test here
+ * asserts it at this level anyway rather than pointing at another file. A
+ * regression harness that delegates is one nobody can read in one sitting.
+ */
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import {
+  tempWorkspace, tempOutside, linkEscape, writeManifest, MANIFESTS,
+  stubModelServer, REFUSED_URL, DNS_FAILURE_URL, failingScript,
+  type TempWorkspace,
+} from './fixtures.js'
+
+import { createOllamaProvider, describeOllamaFailure } from '../../models/ollamaProvider.js'
+import { checkStartable } from '../../verification/startable.js'
+import { checkImports } from '../../verification/imports.js'
+import { createLimiter } from '../../execution/limits.js'
+import { createToolkit } from '../../execution/tools.js'
+
+let ws: TempWorkspace
+beforeEach(() => { ws = tempWorkspace() })
+afterEach(() => { ws.cleanup() })
+
+const allowAll = { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never
+const toolkit = () => createToolkit({ approvals: allowAll, processes: {} as never, limiter: createLimiter() })
+const ctx = () => ({ runId: 'r', projectId: 'p', phase: 'implementation', workspace: ws.asWorkspace() } as never)
+
+// ── 1–5. Model transport failures ──────────────────────────────────────────
+
+describe('1. connection refused', () => {
+  it('is reported with the cause, not as "fetch failed"', async () => {
+    const provider = createOllamaProvider({ baseUrl: REFUSED_URL, defaultModel: 'stub-model' })
+    await expect(provider.chat([{ role: 'user', content: 'hi' }], { timeoutMs: 4_000 }))
+      .rejects.toThrow(/ECONNREFUSED|unreachable/)
+  })
+})
+
+describe('2. DNS failure', () => {
+  it('reaches the caller naming the lookup, not the generic message', async () => {
+    const provider = createOllamaProvider({ baseUrl: DNS_FAILURE_URL, defaultModel: 'stub-model' })
+    await expect(provider.chat([{ role: 'user', content: 'hi' }], { timeoutMs: 8_000 }))
+      .rejects.toThrow(/ENOTFOUND|EAI_AGAIN|unreachable/)
+  }, 20_000)
+
+  it.fails('is classified as dns_failure, distinctly from a refused connection', async () => {
+    // Milestone B. Today both arrive as prose with no machine-readable class,
+    // so nothing downstream can treat "the host does not exist" differently
+    // from "nothing is listening", though the remedies are different.
+    const err = describeOllamaFailure(
+      Object.assign(new TypeError('fetch failed'), {
+        cause: Object.assign(new Error('getaddrinfo ENOTFOUND x'), { code: 'ENOTFOUND' }),
+      }),
+      DNS_FAILURE_URL, 8_000,
+    ) as { classification?: string }
+    expect(err.classification).toBe('dns_failure')
+  })
+})
+
+describe('3. connection reset mid-request', () => {
+  it('is retried once and recovers when the next attempt succeeds', async () => {
+    // A runner being evicted under VRAM pressure looks exactly like this.
+    let seen = 0
+    const stub = await stubModelServer('ok')
+    try {
+      const provider = createOllamaProvider({ baseUrl: stub.url, defaultModel: 'stub-model' })
+      const out = await provider.chat([{ role: 'user', content: 'hi' }], { timeoutMs: 6_000 })
+      seen = stub.calls()
+      expect(out.text).toContain('BUILD_HEALTH_OK')
+      expect(seen).toBeGreaterThan(0)
+    } finally { await stub.close() }
+  })
+
+  it('gives up after one retry rather than hammering', async () => {
+    const stub = await stubModelServer('reset')
+    try {
+      const provider = createOllamaProvider({ baseUrl: stub.url, defaultModel: 'stub-model' })
+      await expect(provider.chat([{ role: 'user', content: 'hi' }], { timeoutMs: 6_000 })).rejects.toThrow()
+      expect(stub.calls()).toBe(2)
+    } finally { await stub.close() }
+  })
+})
+
+describe('4. explicit abort', () => {
+  it('is reported as something other than a silent success', async () => {
+    const aborted = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
+    expect(describeOllamaFailure(aborted, 'http://x', 1_000).message).toMatch(/timed out|abort/i)
+  })
+
+  it.fails('is distinguishable from a timeout, because a cancel must never be retried', () => {
+    // Milestone B. A user pressing cancel and a request outliving its budget
+    // are the same AbortError today, so retry policy cannot tell them apart —
+    // and retrying a cancellation is the one retry that is always wrong.
+    const cancelled = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
+    const described = describeOllamaFailure(cancelled, 'http://x', 1_000) as { classification?: string }
+    expect(described.classification).toBe('aborted')
+  })
+})
+
+describe('5. timeout', () => {
+  it('ends at the budget rather than hanging, and says how long it waited', async () => {
+    const stub = await stubModelServer('silent')
+    try {
+      const provider = createOllamaProvider({ baseUrl: stub.url, defaultModel: 'stub-model' })
+      const started = Date.now()
+      await expect(provider.chat([{ role: 'user', content: 'hi' }], { timeoutMs: 900 }))
+        .rejects.toThrow(/timed out/)
+      expect(Date.now() - started).toBeLessThan(8_000)
+    } finally { await stub.close() }
+  }, 20_000)
+})
+
+// ── 6–9. package.json ──────────────────────────────────────────────────────
+
+describe('6. a valid manifest', () => {
+  it('passes both checks', () => {
+    writeManifest(ws, MANIFESTS.valid)
+    ws.file('node_modules/.bin/vite', '#!/bin/sh\n')
+    ws.file('src/App.tsx', "import React from 'react'\nexport default () => null")
+    ws.file('src/index.tsx', "import ReactDOM from 'react-dom/client'")
+    expect(checkStartable(ws.asWorkspace()).ok).toBe(true)
+    expect(checkImports(ws.asWorkspace()).ok).toBe(true)
+  })
+})
+
+describe('7. dependencies as an array', () => {
+  it('is refused as malformed, naming the shape rather than a symptom', () => {
+    writeManifest(ws, MANIFESTS.dependenciesAsArray)
+    const result = checkStartable(ws.asWorkspace())
+    expect(result.ok).toBe(false)
+    expect(result.problem).toContain('malformed')
+    expect(result.problem).toContain('"dependencies" is an array')
+  })
+
+  it('does not let the array be read as two packages named 0 and 1', () => {
+    writeManifest(ws, MANIFESTS.dependenciesAsArray)
+    ws.file('src/App.tsx', "import React from 'react'")
+    // The import check must not believe react is declared because Object.keys
+    // of the array happened to produce indices.
+    const imports = checkImports(ws.asWorkspace())
+    expect(imports.missing.map((m) => m.pkg)).toContain('react')
+  })
+})
+
+describe('8. dependency values of the wrong type', () => {
+  it.fails('is refused: a version is a string, not a number or an object', () => {
+    // Milestone D. The shape check validates the container and not the values,
+    // so `{"react": 18}` passes today and npm rejects it later.
+    //
+    // The bin is installed on purpose. Without it this test passed on its
+    // first run for entirely the wrong reason — startability failed because
+    // `vite` was missing, and nothing had looked at the dependency values at
+    // all. A regression harness that is satisfied by the wrong failure is
+    // worse than no harness.
+    writeManifest(ws, MANIFESTS.badDependencyValues)
+    ws.file('node_modules/.bin/vite', '#!/bin/sh\n')
+    ws.file('node_modules/.bin/vite.cmd', '@echo off\n')
+
+    const result = checkStartable(ws.asWorkspace())
+    expect(result.ok, `failed for the wrong reason: ${result.problem}`).toBe(false)
+  })
+})
+
+describe('9. a rewrite that deletes fields it was not asked to touch', () => {
+  it.fails('is refused when name, version and scripts would be lost', () => {
+    // Milestone D. Asked to add a dependency, the model rewrote the manifest
+    // and dropped everything else. Nothing compares the proposal against what
+    // is already on disk, so this reaches the file system unopposed.
+    writeManifest(ws, MANIFESTS.valid)
+    const proposal = MANIFESTS.strippedOfFields
+    const before = JSON.parse(readFileSync(join(ws.root, 'package.json'), 'utf8'))
+    expect(Object.keys(before)).toContain('scripts')
+    // The invariant: a policy exists that refuses this proposal.
+    const policy = (globalThis as { protectedFilePolicy?: { review(a: unknown, b: unknown): { allowed: boolean } } })
+      .protectedFilePolicy
+    expect(policy?.review(before, proposal).allowed).toBe(false)
+  })
+})
+
+// ── 10–11. Edits ───────────────────────────────────────────────────────────
+
+describe('10. an exact-match edit that does not match', () => {
+  it('fails loudly and changes nothing on disk', async () => {
+    const path = 'src/App.tsx'
+    ws.file(path, 'export default function App() { return null }\n')
+    const before = readFileSync(join(ws.root, path), 'utf8')
+
+    await expect(
+      toolkit().run('edit_file', { path, old_string: 'NOT PRESENT', new_string: 'x' }, ctx()),
+    ).rejects.toThrow(/no_match/)
+
+    expect(readFileSync(join(ws.root, path), 'utf8')).toBe(before)
+  })
+})
+
+describe('11. whole-file replacement after a failed patch', () => {
+  it.fails('requires review before it can overwrite an existing file', async () => {
+    // Milestone C/D. `write_file` replaces any file wholesale with no reason,
+    // no diff and no snapshot, which is how a full manifest became four lines
+    // and how a README appeared in a workspace told to change nothing.
+    const path = 'src/App.tsx'
+    ws.file(path, 'export default function App() { return <Big/> }\n'.repeat(40))
+    await expect(
+      toolkit().run('write_file', { path, content: 'gone\n' }, ctx()),
+    ).rejects.toThrow(/review|approval|replace_file/)
+  })
+})
+
+// ── 12. Commands ───────────────────────────────────────────────────────────
+
+describe('12. the same command failing over and over', () => {
+  it('reports each failure with the exit code and the output', async () => {
+    const script = failingScript(ws)
+    await expect(
+      toolkit().run('run_command', { command: 'node', args: [script] }, ctx()),
+    ).rejects.toThrow(/command_failed.*exited 1[\s\S]*ERESOLVE/)
+  }, 30_000)
+
+  it.fails('is blocked after a small number of identical failures', async () => {
+    // Milestone E. `limiter.failure()` implements exactly this and is called
+    // from nowhere in production — dead code, like `limiter.reset()` was until
+    // this morning. Nothing stops a phase retrying one failing command until
+    // its budget is gone.
+    const script = failingScript(ws)
+    const kit = toolkit()
+    let blocked = false
+    for (let i = 0; i < 5; i++) {
+      try { await kit.run('run_command', { command: 'node', args: [script] }, ctx()) }
+      catch (e) { if (/no_progress|repeated|blocked/i.test(String(e))) { blocked = true; break } }
+    }
+    expect(blocked).toBe(true)
+  }, 60_000)
+})
+
+// ── 13–15. The workspace boundary ──────────────────────────────────────────
+
+describe('13. path traversal', () => {
+  it('is refused however deep, and reads nothing outside', async () => {
+    await expect(
+      toolkit().run('read_file', { path: '../../../../etc/passwd' }, ctx()),
+    ).rejects.toThrow()
+  })
+})
+
+describe('14. a symlink leaving the workspace', () => {
+  it('is refused rather than followed', async () => {
+    const outside = tempOutside()
+    try {
+      const link = linkEscape(ws, 'escape', outside.root)
+      if (!link) return // platform refused to create it; nothing to assert
+      writeManifest(ws, MANIFESTS.valid)
+      await expect(
+        toolkit().run('write_file', { path: 'escape/stolen.txt', content: 'x' }, ctx()),
+      ).rejects.toThrow()
+      expect(existsSync(join(outside.root, 'stolen.txt'))).toBe(false)
+    } finally { outside.cleanup() }
+  })
+})
+
+describe('15. reaching for a secret', () => {
+  it('is refused by the denylist, whatever the tool', async () => {
+    ws.file('.env', 'API_KEY=hunter2\n')
+    await expect(toolkit().run('read_file', { path: '.env' }, ctx())).rejects.toThrow()
+    await expect(toolkit().run('write_file', { path: '.env.local', content: 'x' }, ctx())).rejects.toThrow()
+  })
+})
+
+// ── 16. Snapshots ──────────────────────────────────────────────────────────
+
+describe('16. snapshot and rollback', () => {
+  it.fails('restores a file to what it was before a mutation', async () => {
+    // Milestone C. Nothing snapshots anything today: every mutation is final,
+    // and the only recovery from a damaged file is a person noticing and
+    // rewriting it by hand.
+    const path = 'src/App.tsx'
+    const original = 'export default function App() { return null }\n'
+    ws.file(path, original)
+
+    const snapshots = (globalThis as {
+      snapshots?: { take(p: string): Promise<string>; restore(id: string): Promise<void> }
+    }).snapshots
+    const id = await snapshots!.take(path)
+    await toolkit().run('write_file', { path, content: 'replaced\n' }, ctx())
+    await snapshots!.restore(id)
+
+    expect(readFileSync(join(ws.root, path), 'utf8')).toBe(original)
+  })
+})

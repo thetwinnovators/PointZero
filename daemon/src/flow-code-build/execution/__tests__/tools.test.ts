@@ -12,6 +12,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import Database from 'better-sqlite3'
 import { migrateFlowCodeBuild } from '../../db.js'
 import { createApprovalService, type ApprovalRecord } from '../approvals.js'
@@ -136,9 +137,21 @@ describe('the jail still holds when reached through a tool', () => {
 
 describe('commands', () => {
   it('runs an auto-tier command without asking anyone', async () => {
+    /*
+     * The workspace is made a real repository first.
+     *
+     * This ran `git status` in a plain directory, which exits 128 — harmless
+     * while a non-zero exit was returned like any other result, and a failure
+     * from the moment one started throwing. The test is about the tier policy
+     * letting a read-only command through unasked, so the command it uses
+     * should be one that actually works; otherwise it asserts the policy and
+     * an accident at the same time.
+     */
+    spawnSync('git', ['init', '-q'], { cwd: ctx.workspace.root, windowsHide: true })
+
     const res: any = await toolkit.run('run_command', { command: 'git', args: ['status'] }, ctx)
-    expect(asked).toHaveLength(0)
-    expect(typeof res.exitCode).toBe('number')
+    expect(asked, 'a read-only command must not reach a human').toHaveLength(0)
+    expect(res.exitCode).toBe(0)
   })
 
   it('refuses a never-tier command before it can run', async () => {
