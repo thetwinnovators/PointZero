@@ -14,6 +14,10 @@
 
 import { readFileSync } from 'node:fs'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { Workspace } from './execution/workspace.js'
+import type { ChatService } from './chat.js'
+import type { ProcessManager } from './execution/processManager.js'
+import { UploadRequest, storeUploads, toBuildInputFiles, MAX_TOTAL_BYTES } from './upload.js'
 import { z } from 'zod'
 import type { Engine } from './orchestrator/engine.js'
 import type { RunStore } from './orchestrator/store.js'
@@ -24,8 +28,10 @@ import { BuildInput, PHASES } from './contracts.js'
 import { isValidSlug } from './execution/workspace.js'
 
 export interface BuildRoutesDeps {
-  /** Opens the workspace a run builds into, so its artifacts can be served. */
-  workspaceFor: (projectId: string) => { resolve(rel: string): string } | null
+  /** Opens the workspace a run builds into, so its files can be served. */
+  workspaceFor: (projectId: string) => Workspace | null
+  chat: ChatService
+  processes: ProcessManager
   store: RunStore
   engine: Engine
   events: EventBus
@@ -94,6 +100,18 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     }
   })
 
+  // The name is the user's, not the concept's first sentence. A build that is
+  // called "a booking tool." because that is how the request began is a build
+  // nobody can find later.
+  app.patch(`${base}/projects/:id`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getProject(id)) return reply.code(404).send({ error: 'no such project' })
+    const parsed = z.object({ name: z.string().min(1).max(120) }).safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+    return { project: store.renameProject(id, parsed.data.name) }
+  })
+
   app.get(`${base}/models`, async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const reports = await router.check()
@@ -127,6 +145,10 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     if (!run) return reply.code(404).send({ error: 'no such run' })
     return {
       run,
+      // The run carries a concept; the project carries the name the user gave
+      // it. Without this the run view went on showing the concept after a
+      // rename while the gallery beside it showed the new name.
+      projectName: store.getProject(run.projectId)?.name ?? null,
       nodes: store.nodes(id),
       artifacts: store.artifacts(id),
       approvals: approvals.pending(id),
@@ -169,6 +191,109 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
       // phase may not have reached yet.
       return reply.code(404).send({ error: `${path} has not been written` })
     }
+  })
+
+  // ── Supplied files ────────────────────────────────────────────────────
+  //
+  // Text over JSON rather than multipart, to avoid a dependency for one route.
+  // The body limit is raised here and only here.
+  app.post(`${base}/projects/:id/files`, { bodyLimit: MAX_TOTAL_BYTES + 1024 * 1024 }, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getProject(id)) return reply.code(404).send({ error: 'no such project' })
+
+    const parsed = UploadRequest.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+
+    const workspace = deps.workspaceFor(id)
+    if (!workspace) return reply.code(404).send({ error: 'that project has no workspace' })
+
+    const result = storeUploads(workspace, parsed.data)
+    return { ...result, input: toBuildInputFiles(result.stored) }
+  })
+
+  // ── Iterating with the model ──────────────────────────────────────────
+  app.get(`${base}/runs/:id/chat`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    return { messages: deps.chat.history(id) }
+  })
+
+  app.post(`${base}/runs/:id/chat`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    const parsed = z.object({ message: z.string().min(1).max(8000) }).safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+
+    try {
+      // Awaited: the caller wants the reply, and the agent's own progress is on
+      // the event stream meanwhile.
+      return { message: await deps.chat.send(id, parsed.data.message) }
+    } catch (e) {
+      return reply.code(500).send({ error: e instanceof Error ? e.message : 'the model could not be reached' })
+    }
+  })
+
+  app.delete(`${base}/runs/:id/chat`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    deps.chat.clear(id)
+    return { cleared: true }
+  })
+
+  // ── Preview ───────────────────────────────────────────────────────────
+  //
+  // The dev server is started on demand rather than with the run: a build that
+  // silently held a port open for every project ever opened would be a bad
+  // neighbour on a personal machine.
+  app.get(`${base}/runs/:id/preview`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const running = deps.processes.list(id).filter((p) => p.status === 'running')
+    return { server: running[running.length - 1] ?? null }
+  })
+
+  app.post(`${base}/runs/:id/preview/start`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'no such run' })
+
+    const existing = deps.processes.list(id).filter((p) => p.status === 'running')
+    if (existing.length > 0) return { server: existing[existing.length - 1] }
+
+    const workspace = deps.workspaceFor(run.projectId)
+    if (!workspace) return reply.code(404).send({ error: 'that run has no workspace' })
+
+    try {
+      const server = await deps.processes.start({
+        runId: id, cwd: workspace.root, command: 'npm', args: ['run', 'dev'],
+      })
+      return { server }
+    } catch (e) {
+      // The logs say more than the exception does — a dev server that exits
+      // usually printed why before it went.
+      return reply.code(409).send({
+        error: e instanceof Error ? e.message : 'the dev server would not start',
+        logs: deps.processes.list(id).flatMap((p) => deps.processes.logs(p.id, 12)),
+      })
+    }
+  })
+
+  app.post(`${base}/runs/:id/preview/stop`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    return { stopped: await deps.processes.stopRun(id) }
+  })
+
+  app.get(`${base}/runs/:id/preview/logs`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const procs = deps.processes.list(id)
+    const last = procs[procs.length - 1]
+    return { lines: last ? deps.processes.logs(last.id, 200) : [], status: last?.status ?? null }
   })
 
   app.post(`${base}/runs/:id/gate-decision`, async (req, reply) => {

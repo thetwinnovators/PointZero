@@ -13,6 +13,7 @@
  */
 
 import { AlertTriangle, Loader2 } from 'lucide-react'
+import '../tokens.extensions.css'
 
 export function SectionLabel({ children }) {
   return (
@@ -41,6 +42,49 @@ export function Panel({ title, action, loading, error, empty, children, classNam
               : children}
       </div>
     </section>
+  )
+}
+
+/**
+ * A row of tabs.
+ *
+ * Three panels wanted the same one, and three hand-written `role="tablist"`
+ * blocks are three chances for one of them to drop `aria-selected` and become a
+ * row of buttons that look selected to the eye and say nothing to a screen
+ * reader. One implementation, one place to get it right.
+ *
+ * A tab may carry a `badge`. `{ count, attention: true }` is the case worth
+ * naming: it means something behind that tab is *waiting on the user*, not that
+ * there are things to look at. It gets the warning colour, a filled pill, and a
+ * label that says so out loud — "Approvals (1)" in the dimmest grey in the
+ * palette was the least urgent thing on a screen where nothing could continue
+ * until it was answered.
+ */
+export function Tabs({ label, value, onChange, tabs, className = '' }) {
+  return (
+    <div role="tablist" aria-label={label} className={`flex shrink-0 gap-1 ${className}`}>
+      {tabs.map(({ id, label: text, icon: Icon, badge }) => {
+        const waiting = Boolean(badge?.attention && badge.count > 0)
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={value === id}
+            data-attention={waiting ? 'true' : undefined}
+            onClick={() => onChange(id)}
+            className="fcb-tab flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold"
+          >
+            {Icon && <Icon size={11} aria-hidden="true" />} {text}
+            {badge?.count > 0 && (
+              <span className="fcb-tab-badge" aria-label={waiting ? `${badge.count} waiting for you` : undefined}>
+                {badge.count}
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -150,6 +194,8 @@ export function Button({ children, onClick, variant = 'secondary', size = 'md', 
   // The app's own size, and a compact one for toolbars — a control the same
   // height as the bar it sits in makes the bar read as a button.
   const sizes = {
+    // One step up, for the single action a panel is actually there for.
+    lg: 'text-sm px-4 py-2',
     md: 'text-xs px-3 py-2',
     sm: 'text-xs px-2 py-1',
   }

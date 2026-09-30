@@ -35,6 +35,7 @@ import { donePhase } from './phases/done.js'
 import { createToolkit } from './execution/tools.js'
 import { createLimiter } from './execution/limits.js'
 import { registerBuildRoutes } from './routes.js'
+import { createChatService, type ChatService } from './chat.js'
 import { SearxngClient } from '../producers/searxng.js'
 
 export interface BuildServiceOptions {
@@ -45,8 +46,9 @@ export interface BuildServiceOptions {
 }
 
 export interface BuildService {
-  /** Opens a project's workspace — used by the artifact route. */
-  workspaceFor: (projectId: string) => { resolve(rel: string): string } | null
+  /** Opens a project's workspace — used by the artifact, upload and chat routes. */
+  workspaceFor: (projectId: string) => ReturnType<typeof ensureWorkspace> | null
+  chat: ChatService
   toolkit: ReturnType<typeof createToolkit>
   limiter: ReturnType<typeof createLimiter>
   store: RunStore
@@ -112,14 +114,21 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
     workspaceFor: (project) => ensureWorkspace(opts.configDir, project.slug),
   })
 
-  return {
-    store, engine, events, router, approvals, processes, toolkit, limiter,
+  const workspaceFor = (projectId: string): ReturnType<typeof ensureWorkspace> | null => {
+    const project = store.getProject(projectId)
+    if (!project) return null
+    try { return ensureWorkspace(opts.configDir, project.slug) } catch { return null }
+  }
 
-    workspaceFor(projectId) {
-      const project = store.getProject(projectId)
-      if (!project) return null
-      try { return ensureWorkspace(opts.configDir, project.slug) } catch { return null }
-    },
+  const chat = createChatService({
+    db, store, events, toolkit, limiter,
+    provider: createOllamaProvider(),
+    model: DEFAULT_ROLES.coder.model,
+    workspaceFor,
+  })
+
+  return {
+    store, engine, events, router, approvals, processes, toolkit, limiter, chat, workspaceFor,
 
 
     async resumeInterrupted() {
@@ -148,6 +157,8 @@ export function registerFlowCodeBuild(
 ): void {
   registerBuildRoutes(app, {
     workspaceFor: service.workspaceFor,
+    chat: service.chat,
+    processes: service.processes,
     store: service.store,
     engine: service.engine,
     events: service.events,

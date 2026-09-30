@@ -15,14 +15,16 @@
  * quietly wrong after a reconnect.
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import {
-  ArrowLeft, Ban, RotateCw, Terminal, ShieldQuestion, FileCode2,
-  ChevronRight, ChevronDown, CircleDot, Check, CircleSlash, Clock,
+  Ban, RotateCw, Terminal, ShieldQuestion, FileCode2, FolderTree, Sparkles,
+  ChevronRight, ChevronDown, CircleDot, Check, CircleSlash, Clock, Pencil, Monitor, Loader2,
 } from 'lucide-react'
 import { buildApi, subscribeToRun } from '../api.js'
-import { Panel, Button, Busy, Problem, when } from './shared.jsx'
+import { Panel, Button, Busy, Problem, Tabs, when } from './shared.jsx'
 import { GateHaltCard, DirectionPicker, ScreenshotReview, DoneReport } from './checkpoints.jsx'
+import ChatPanel from './ChatPanel.jsx'
+import PreviewPanel from './PreviewPanel.jsx'
 import '../tokens.extensions.css'
 
 const PHASE_LABEL = {
@@ -38,6 +40,86 @@ const CHECKPOINT_FILE = {
 }
 
 const MAX_LOG_LINES = 500
+
+/** Below this the workspace stops shrinking and the page scrolls instead. */
+const MIN_WORKSPACE_H = 420
+
+/** h:mm:ss, or m:ss while it is still short enough to read at a glance. */
+function clock(seconds) {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  const pad = (n) => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
+}
+
+/**
+ * What "still working" looks like when there is no percentage to show.
+ *
+ * A phase runs for as long as the model needs it to, so there is no completion
+ * fraction to report — only whether it is still moving. A determinate bar here
+ * would be a number the UI invented. So: a sweep that says *moving*, a clock
+ * that says how long it has been saying it, and the last line of output that
+ * says what it is doing. Every part is read from the run.
+ */
+function RunningNow({ label, since, lastLine, waiting = 0 }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(tick)
+  }, [])
+
+  const started = since ? new Date(since).getTime() : null
+  const elapsed = started && !Number.isNaN(started)
+    ? Math.max(0, Math.floor((now - started) / 1000))
+    : null
+
+  // Stopped on a question is not progress, and must not be drawn as progress.
+  if (waiting > 0) {
+    return (
+      <div className="space-y-3" role="status" aria-live="polite">
+        <div className="flex items-center gap-2">
+          <ShieldQuestion size={14} className="text-[var(--color-warning)]" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm text-[var(--color-text-primary)]">
+            {label} has stopped to ask you something.
+          </p>
+          {elapsed != null && (
+            <span className="font-mono text-xs tabular-nums text-[var(--color-text-quaternary)]">
+              {clock(elapsed)}
+            </span>
+          )}
+        </div>
+        <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
+          {waiting === 1 ? 'One request is' : `${waiting} requests are`} waiting in
+          {' '}<strong className="font-semibold text-[var(--color-text-primary)]">Approvals</strong>, below.
+          Nothing else happens until {waiting === 1 ? 'it is' : 'they are'} answered.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3" role="status" aria-live="polite">
+      <div className="flex items-center gap-2">
+        <Loader2 size={14} className="animate-spin text-[var(--color-accent-text)]" aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-sm text-[var(--color-text-secondary)]">
+          {label} is running.
+        </p>
+        {elapsed != null && (
+          <span className="font-mono text-xs tabular-nums text-[var(--color-text-quaternary)]">
+            {clock(elapsed)}
+          </span>
+        )}
+      </div>
+
+      <div className="fcb-progress" aria-hidden="true" />
+
+      <p className="truncate font-mono text-xs text-[var(--color-text-quaternary)]">
+        {lastLine ? `› ${lastLine}` : 'Waiting for the first line of output…'}
+      </p>
+    </div>
+  )
+}
 
 const PHASE_ICON = {
   done: Check,
@@ -69,7 +151,11 @@ function PhaseStrip({ nodes, current }) {
                 ${active ? 'bg-[var(--color-surface-active)]' : ''}`}
               title={node.error ?? node.evidence.join(' · ')}
             >
-              {Icon ? <Icon size={11} aria-hidden="true" /> : <span className="w-3" aria-hidden="true" />}
+              {/* The running phase is the one thing on the strip that is still
+                  changing, so it is the one thing that moves. */}
+              {Icon
+                ? <Icon size={11} className={node.status === 'running' ? 'animate-pulse' : ''} aria-hidden="true" />
+                : <span className="w-3" aria-hidden="true" />}
               {PHASE_LABEL[node.phase] ?? node.phase}
             </span>
             <ChevronRight size={11} className="text-[var(--color-border-strong)] last:hidden" aria-hidden="true" />
@@ -200,14 +286,134 @@ function Explorer({ artifacts, nodes, selected, onSelect }) {
   )
 }
 
-export default function RunView({ runId, onBack }) {
+/**
+ * The build's name, editable in place.
+ *
+ * It was showing the first sentence of the concept, so a run was called
+ * "a booking tool." — which is not a name, and is not findable in a list of
+ * twelve. The name belongs to the person, not to the request.
+ */
+function RunTitle({ projectId, name, onRenamed }) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(name)
+
+  useEffect(() => { setDraft(name) }, [name])
+
+  const commit = async () => {
+    setEditing(false)
+    const next = draft.trim()
+    if (!next || next === name) { setDraft(name); return }
+    try {
+      await buildApi.renameProject(projectId, next)
+      onRenamed(next)
+    } catch {
+      setDraft(name) // the rename did not happen, so the title should not claim it did
+    }
+  }
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void commit()
+          if (e.key === 'Escape') { setDraft(name); setEditing(false) }
+        }}
+        aria-label="Build name"
+        className="glass-input min-w-0 flex-1 text-sm font-semibold"
+      />
+    )
+  }
+
+  return (
+    <button
+      onClick={() => setEditing(true)}
+      className="group flex min-w-0 flex-1 items-center gap-1.5 text-left"
+      aria-label={`Rename this build, currently ${name}`}
+    >
+      <span className="min-w-0 truncate text-sm font-semibold text-[var(--color-text-primary)]">{name}</span>
+      <Pencil
+        size={11}
+        className="shrink-0 text-[var(--color-text-quaternary)] opacity-0 transition-opacity group-hover:opacity-100"
+        aria-hidden="true"
+      />
+    </button>
+  )
+}
+
+export default function RunView({ runId }) {
   const [state, setState] = useState(null)
   const [error, setError] = useState(null)
   const [log, setLog] = useState([])
   const [panelTab, setPanelTab] = useState('log')
+  const [sideTab, setSideTab] = useState('files')
+
+  /*
+   * A pending approval is the build asking a question and stopping until it is
+   * answered. Leaving it behind an unselected tab meant the run looked like it
+   * was working while it was in fact waiting on the person watching it. The
+   * first one to arrive brings its panel to the front; after that the choice of
+   * tab is the user's again.
+   */
+  const waiting = state?.approvals?.length ?? 0
+  const wasWaiting = useRef(0)
+  useEffect(() => {
+    if (waiting > wasWaiting.current) setPanelTab('approvals')
+    wasWaiting.current = waiting
+  }, [waiting])
+
+
+  /*
+   * The workspace is a workspace, not a document.
+   *
+   * Left to grow, the columns push the page past the bottom of the window and
+   * the thing you type into ends up below the fold — you scroll the whole page
+   * to reach a composer that should always have been in front of you. So the
+   * row takes exactly what the window has left and each column scrolls inside
+   * itself.
+   *
+   * Measured rather than guessed: what sits above it is a page header, a run
+   * header and a phase strip, any of which wraps at a narrow width. A constant
+   * would be right at one size and wrong at every other.
+   */
+  const workspaceRef = useRef(null)
+  const [workspaceH, setWorkspaceH] = useState(null)
+  useLayoutEffect(() => {
+    const el = workspaceRef.current
+    if (!el) return undefined
+    // The bottom that matters is the app's own scrolling region, not the
+    // window: FlowAgent's shell puts the page inside one, with a footer below
+    // it. Measuring against the window put the last inch of the workspace
+    // behind that footer.
+    const scrollHost = () => {
+      let node = el.parentElement
+      while (node) {
+        const overflow = getComputedStyle(node).overflowY
+        if (overflow === 'auto' || overflow === 'scroll') return node
+        node = node.parentElement
+      }
+      return null
+    }
+    const measure = () => {
+      const { top } = el.getBoundingClientRect()
+      const host = scrollHost()
+      const bottom = host ? host.getBoundingClientRect().bottom : window.innerHeight
+      // 24px is the page's own bottom padding.
+      setWorkspaceH(Math.max(MIN_WORKSPACE_H, bottom - top - 24))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.body)
+    return () => { window.removeEventListener('resize', measure); observer.disconnect() }
+  }, [])
   const [busy, setBusy] = useState(false)
   const [checkpoint, setCheckpoint] = useState({ status: 'idle' })
   const [openFile, setOpenFile] = useState(null)
+  const [mainTab, setMainTab] = useState('work')
   const logRef = useRef(null)
 
   const reload = useCallback(async () => {
@@ -252,6 +458,8 @@ export default function RunView({ runId, onBack }) {
   const run = state?.run
   const nodes = state?.nodes ?? []
   const approvals = state?.approvals ?? []
+
+
   const artifacts = state?.artifacts ?? []
   const waitingOn = run?.status === 'awaiting_user' ? run.currentPhase : null
 
@@ -285,18 +493,17 @@ export default function RunView({ runId, onBack }) {
   if (error && !state) return <Problem error={error} onRetry={reload} />
   if (!state) return <Busy label="Reading the run…" />
 
-  const approvalsBadge = approvals.length ? ` (${approvals.length})` : ''
 
   return (
     <div className="flex flex-col gap-3">
       {/* ── Toolbar ──────────────────────────────────────────────────── */}
+      {/* The way back lives in the page header — see BuildPage. */}
       <header className="flex items-center gap-3 flex-wrap">
-        <Button onClick={onBack} ariaLabel="Back to projects">
-          <ArrowLeft size={12} aria-hidden="true" /> Projects
-        </Button>
-        <h1 className="text-sm font-semibold text-[var(--color-text-primary)] flex-1 min-w-0 truncate">
-          {run.input?.concept?.slice(0, 90) || 'Build'}
-        </h1>
+        <RunTitle
+          projectId={run.projectId}
+          name={state.projectName ?? run.input?.concept?.slice(0, 60) ?? 'Build'}
+          onRenamed={(name) => { setState((prev) => ({ ...prev, projectName: name })); void reload() }}
+        />
         {run.status === 'running' && (
           <Button variant="danger" onClick={() => decide(() => buildApi.cancel(runId))} disabled={busy}>
             <Ban size={12} aria-hidden="true" /> Cancel
@@ -330,19 +537,60 @@ export default function RunView({ runId, onBack }) {
 
       {run.error && <Problem error={run.error} />}
 
-      {/* ── Explorer | work ──────────────────────────────────────────── */}
-      <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="glass-panel rounded-xl overflow-hidden" aria-label="Workspace files">
-          <p className="border-b border-[var(--color-border-subtle)] px-3 py-2 text-xs font-semibold text-[var(--color-text-tertiary)]">
-            Workspace
-          </p>
-          <div className="max-h-96 overflow-y-auto">
-            <Explorer artifacts={artifacts} nodes={nodes} selected={openFile} onSelect={setOpenFile} />
+      {/* ── Side | work ──────────────────────────────────────────────── */}
+      <div
+        ref={workspaceRef}
+        className="fcb-workspace grid gap-3 lg:grid-cols-[20rem_minmax(0,1fr)]"
+        // The one inline style Build allows itself: a measured value, carried
+        // into the stylesheet as a custom property.
+        style={workspaceH ? { '--pane-h': `${workspaceH}px` } : undefined}
+      >
+        {/*
+          The files and the conversation share one column behind a tab.
+          They are both things you consult while the work happens, they are
+          never both needed at once, and a column each left the page with five
+          panels and a file tree stretched to twice the height of its own list.
+        */}
+        <div className="flex min-h-0 min-w-0 flex-col gap-2">
+          <Tabs
+            label="Side panel"
+            value={sideTab}
+            onChange={setSideTab}
+            tabs={[
+              { id: 'files', label: 'Workspace', icon: FolderTree },
+              { id: 'chat', label: 'Iterate', icon: Sparkles },
+            ]}
+          />
+          <div className="min-h-0 flex-1">
+            {sideTab === 'files'
+              ? (
+                // Auto height, capped by the column: the list ends where the
+                // list ends, and scrolls only once it outgrows the space.
+                <aside className="glass-panel max-h-full overflow-y-auto rounded-xl" aria-label="Workspace files">
+                  <Explorer artifacts={artifacts} nodes={nodes} selected={openFile} onSelect={setOpenFile} />
+                </aside>
+              )
+              : <ChatPanel runId={runId} onChanged={reload} />}
           </div>
-        </aside>
+        </div>
 
-        <main className="min-w-0 flex flex-col gap-3">
-          {waitingOn && (
+        <main className="flex min-w-0 flex-col gap-4">
+          <Tabs
+            label="Workspace view"
+            value={mainTab}
+            onChange={setMainTab}
+            tabs={[
+              { id: 'work', label: 'Work', icon: FileCode2 },
+              { id: 'preview', label: 'Preview', icon: Monitor },
+            ]}
+          />
+
+          {/* Hugs its content, so the terminal sits directly under the work —
+              and shrinks with a scrollbar rather than pushing it off the end. */}
+          <div className="min-h-0 space-y-3 overflow-y-auto">
+          {mainTab === 'preview' && <PreviewPanel runId={runId} />}
+
+          {mainTab === 'work' && waitingOn && (
             <NeedsYou
               phase={waitingOn}
               node={nodes.find((n) => n.phase === waitingOn)}
@@ -350,7 +598,7 @@ export default function RunView({ runId, onBack }) {
             />
           )}
 
-          {waitingOn && checkpoint.status === 'loading' && <Busy label="Reading what it produced…" />}
+          {mainTab === 'work' && waitingOn && checkpoint.status === 'loading' && <Busy label="Reading what it produced…" />}
 
           {/*
             The file is missing rather than unreadable in the common case: a run
@@ -358,7 +606,7 @@ export default function RunView({ runId, onBack }) {
             handler. Running the phase is the whole fix, so the button is here
             rather than somewhere the user has to go looking for it.
           */}
-          {waitingOn && checkpoint.status === 'error' && (
+          {mainTab === 'work' && waitingOn && checkpoint.status === 'error' && (
             <Panel title={`${PHASE_LABEL[waitingOn] ?? waitingOn} has not produced anything yet`}>
               <p className="mb-3 text-sm text-[var(--color-text-secondary)] leading-relaxed">
                 This run stopped here before {PHASE_LABEL[waitingOn] ?? waitingOn} could run — usually because it
@@ -378,7 +626,7 @@ export default function RunView({ runId, onBack }) {
             </Panel>
           )}
 
-          {waitingOn === 'gate0' && checkpoint.status === 'ready' && (
+          {mainTab === 'work' && waitingOn === 'gate0' && checkpoint.status === 'ready' && (
             <GateHaltCard
               gate={checkpoint.data}
               busy={busy}
@@ -386,7 +634,7 @@ export default function RunView({ runId, onBack }) {
             />
           )}
 
-          {waitingOn === 'design' && checkpoint.status === 'ready' && (
+          {mainTab === 'work' && waitingOn === 'design' && checkpoint.status === 'ready' && (
             <DirectionPicker
               directions={checkpoint.data.directions ?? []}
               busy={busy}
@@ -394,7 +642,7 @@ export default function RunView({ runId, onBack }) {
             />
           )}
 
-          {waitingOn === 'critique' && checkpoint.status === 'ready' && (
+          {mainTab === 'work' && waitingOn === 'critique' && checkpoint.status === 'ready' && (
             <ScreenshotReview
               critique={checkpoint.data}
               busy={busy}
@@ -402,7 +650,7 @@ export default function RunView({ runId, onBack }) {
             />
           )}
 
-          {waitingOn && !CHECKPOINT_FILE[waitingOn] && (
+          {mainTab === 'work' && waitingOn && !CHECKPOINT_FILE[waitingOn] && (
             <Panel title={`${PHASE_LABEL[waitingOn] ?? waitingOn} is not built yet`}>
               <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
                 Everything up to here is done. This phase arrives in a later version of FlowAgent — the
@@ -411,7 +659,7 @@ export default function RunView({ runId, onBack }) {
             </Panel>
           )}
 
-          {run.status === 'blocked' && (
+          {mainTab === 'work' && run.status === 'blocked' && (
             <Panel title={`${PHASE_LABEL[run.currentPhase] ?? run.currentPhase} could not finish`}>
               <p className="mb-3 text-sm text-[var(--color-text-secondary)] leading-relaxed">
                 {run.error ?? 'No reason was recorded.'}
@@ -422,19 +670,22 @@ export default function RunView({ runId, onBack }) {
             </Panel>
           )}
 
-          {run.status === 'running' && (
+          {mainTab === 'work' && run.status === 'running' && (
             <Panel title="Working">
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                {PHASE_LABEL[run.currentPhase] ?? run.currentPhase} is running. The terminal below shows what it is doing.
-              </p>
+              <RunningNow
+                label={PHASE_LABEL[run.currentPhase] ?? run.currentPhase}
+                since={nodes.find((n) => n.phase === run.currentPhase)?.startedAt}
+                lastLine={log[log.length - 1]}
+                waiting={waiting}
+              />
             </Panel>
           )}
 
-          {run.status === 'done' && (
+          {mainTab === 'work' && run.status === 'done' && (
             <DoneReport report={nodes.find((n) => n.phase === 'done')?.evidence.join('\n') ?? 'Build complete.'} />
           )}
 
-          {openFile && (
+          {mainTab === 'work' && openFile && (
             <Panel
               title={openFile}
               action={<Button onClick={() => setOpenFile(null)} ariaLabel="Close file">Close</Button>}
@@ -449,32 +700,33 @@ export default function RunView({ runId, onBack }) {
                 )}
             </Panel>
           )}
-        </main>
-      </div>
+          </div>
 
-      {/* ── Terminal panel ───────────────────────────────────────────── */}
-      <section className="glass-panel rounded-xl overflow-hidden" aria-label="Build output">
-        <div role="tablist" aria-label="Output panels" className="flex gap-1 border-b border-[var(--color-border-subtle)] px-2 py-1.5">
-          {[['log', 'Terminal', Terminal], ['approvals', `Approvals${approvalsBadge}`, ShieldQuestion]].map(([id, label, Icon]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={panelTab === id}
-              onClick={() => setPanelTab(id)}
-              className={`flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors
-                ${panelTab === id
-                  ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent-text)]'
-                  : 'text-[var(--color-text-quaternary)] hover:text-[var(--color-text-secondary)]'}`}
-            >
-              <Icon size={11} aria-hidden="true" /> {label}
-            </button>
-          ))}
-        </div>
+          {/* ── Terminal ───────────────────────────────────────────────── */}
+          <section
+            className="fcb-terminal glass-panel flex shrink-0 flex-col overflow-hidden rounded-xl"
+            aria-label="Build output"
+          >
+            <Tabs
+              label="Output panels"
+              value={panelTab}
+              onChange={setPanelTab}
+              className="border-b border-[var(--color-border-subtle)] px-2 py-1.5"
+              tabs={[
+                { id: 'log', label: 'Terminal', icon: Terminal },
+                {
+                  id: 'approvals',
+                  label: 'Approvals',
+                  icon: ShieldQuestion,
+                  badge: { count: approvals.length, attention: true },
+                },
+              ]}
+            />
 
         {panelTab === 'log' && (
           <div
             ref={logRef}
-            className="h-56 overflow-y-auto bg-[var(--terminal-bg)] p-3 font-mono text-xs leading-relaxed"
+            className="min-h-0 flex-1 overflow-y-auto bg-[var(--terminal-bg)] p-3 font-mono text-xs leading-relaxed"
             role="log"
             aria-live="polite"
             aria-label="Build activity"
@@ -488,7 +740,7 @@ export default function RunView({ runId, onBack }) {
         )}
 
         {panelTab === 'approvals' && (
-          <div className="h-56 overflow-y-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {approvals.length === 0
               ? (
                 <p className="text-xs text-[var(--color-text-quaternary)] leading-relaxed">
@@ -520,7 +772,9 @@ export default function RunView({ runId, onBack }) {
               )}
           </div>
         )}
-      </section>
+          </section>
+        </main>
+      </div>
     </div>
   )
 }

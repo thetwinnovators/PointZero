@@ -29,6 +29,7 @@ export interface RunStore {
   getProject(id: string): BuildProject | null
   getProjectBySlug(slug: string): BuildProject | null
   listProjects(): BuildProject[]
+  renameProject(id: string, name: string): BuildProject | null
 
   createRun(projectId: string, input: z.input<typeof BuildInput>): BuildRun
   getRun(id: string): BuildRun | null
@@ -127,6 +128,13 @@ export function createRunStore(db: Database.Database): RunStore {
     getProject: (id) => { const r = q.getProject.get(id); return r ? toProject(r) : null },
     getProjectBySlug: (slug) => { const r = q.getProjectSlug.get(slug); return r ? toProject(r) : null },
     listProjects: () => (q.listProjects.all() as any[]).map(toProject),
+
+    renameProject(id, name) {
+      const trimmed = name.trim()
+      if (!trimmed) return this.getProject(id)
+      db.prepare(`UPDATE fcb_projects SET name = ? WHERE id = ?`).run(trimmed.slice(0, 120), id)
+      return this.getProject(id)
+    },
 
     createRun(projectId, input) {
       const parsed = BuildInput.parse(input)

@@ -107,6 +107,18 @@ const TABLES = [
     created_at   TEXT NOT NULL
   )`,
 
+  // The conversation with the model about a workspace — the part of working in
+  // an editor that is not a phase. Persisted so a restart does not lose what
+  // was asked for half way through a change.
+  `CREATE TABLE IF NOT EXISTS fcb_chat_messages (
+    id          TEXT PRIMARY KEY,
+    run_id      TEXT NOT NULL,
+    role        TEXT NOT NULL,
+    content     TEXT NOT NULL,
+    files_json  TEXT NOT NULL DEFAULT '[]',
+    created_at  TEXT NOT NULL
+  )`,
+
   // One row per request. `key` is the grant identity from commandTiers
   // (`npm:install`), deliberately narrower than the command name so that
   // allowing one npm subcommand does not allow the rest of npm.
@@ -143,6 +155,7 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS fcb_tool_calls_run_idx   ON fcb_tool_calls (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_design_mem_proj_idx  ON fcb_design_memory (project_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_critique_run_idx     ON fcb_critique_rounds (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_chat_run_idx         ON fcb_chat_messages (run_id)`,
 ]
 
 export function migrateFlowCodeBuild(db: Database.Database): void {

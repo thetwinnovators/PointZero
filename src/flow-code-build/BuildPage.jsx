@@ -13,7 +13,8 @@
  */
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Cpu, AlertTriangle, Hammer } from 'lucide-react'
+import { useRef } from 'react'
+import { Plus, Cpu, AlertTriangle, Hammer, Upload, X, FileCode2, ArrowLeft } from 'lucide-react'
 import { buildApi } from './api.js'
 import { Panel, Button, StatusChip, Busy, Problem, SectionLabel, when } from './components/shared.jsx'
 import RunView from './components/RunView.jsx'
@@ -160,9 +161,117 @@ function ProjectsView({ onNew, onOpen }) {
   )
 }
 
+/**
+ * Bringing your own HTML and CSS.
+ *
+ * Read in the browser and sent as text, because that is what they are. The
+ * daemon writes them into the workspace under `source/`, and from there the
+ * refactor pipeline takes over: the originals are snapshotted and inventoried
+ * before anything touches them, your CSS is parsed rather than replaced, and
+ * Hardening blocks the build if any content, link or form field went missing.
+ */
+const ACCEPT = '.html,.htm,.css,.scss,.json,.svg'
+const MAX_FILE_BYTES = 2 * 1024 * 1024
+
+function FileDrop({ files, onFiles, disabled }) {
+  const inputRef = useRef(null)
+  const [over, setOver] = useState(false)
+  const [rejected, setRejected] = useState([])
+
+  const take = async (list) => {
+    const accepted = []
+    const refused = []
+    for (const file of Array.from(list)) {
+      if (!/\.(html?|css|scss|json|svg)$/i.test(file.name)) {
+        refused.push(`${file.name} — Build can only work from HTML, CSS, token JSON or SVG`)
+        continue
+      }
+      if (file.size > MAX_FILE_BYTES) {
+        refused.push(`${file.name} — ${Math.round(file.size / 1024)}KB is over the 2MB limit`)
+        continue
+      }
+      accepted.push({ name: file.name, content: await file.text() })
+    }
+    setRejected(refused)
+    if (accepted.length) onFiles([...files, ...accepted])
+  }
+
+  return (
+    <div className="mb-5">
+      <span className="mb-2 block text-xs font-semibold text-[var(--color-text-tertiary)]">
+        Your HTML and CSS <span className="font-normal text-[var(--color-text-quaternary)]">(optional)</span>
+      </span>
+
+      <div
+        onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => { e.preventDefault(); setOver(false); void take(e.dataTransfer.files) }}
+        className={`rounded-lg border border-dashed p-4 transition-colors
+          ${over ? 'border-[var(--color-accent-border)] bg-[var(--color-accent-bg)]' : 'border-[var(--color-border-default)]'}`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={ACCEPT}
+          className="sr-only"
+          disabled={disabled}
+          onChange={(e) => { void take(e.target.files); e.target.value = '' }}
+        />
+        <div className="flex items-center gap-3">
+          <Upload size={15} className="shrink-0 text-[var(--color-text-quaternary)]" aria-hidden="true" />
+          <p className="flex-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+            Drop an existing page and its stylesheet here, or{' '}
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={disabled}
+              className="font-semibold text-[var(--color-accent-text)] hover:underline"
+            >
+              choose files
+            </button>
+            . Build keeps every word, link and form field, and tells you if anything would be lost.
+          </p>
+        </div>
+
+        {files.length > 0 && (
+          <ul className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${i}`} className="flex items-center gap-2">
+                <FileCode2 size={11} className="shrink-0 text-[var(--color-text-quaternary)]" aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-[var(--color-text-secondary)]">{f.name}</span>
+                <span className="text-xs text-[var(--color-text-quaternary)]">
+                  {Math.max(1, Math.round(f.content.length / 1024))}KB
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onFiles(files.filter((_, j) => j !== i))}
+                  aria-label={`Remove ${f.name}`}
+                  className="text-[var(--color-text-quaternary)] hover:text-[var(--color-text-primary)]"
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {rejected.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {rejected.map((r) => (
+            <li key={r} className="text-xs leading-relaxed text-[var(--color-danger)]">{r}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function IntakeView({ models, onStarted, onCancel }) {
   const [concept, setConcept] = useState('')
   const [stack, setStack] = useState('')
+  const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
@@ -180,9 +289,21 @@ function IntakeView({ models, onStarted, onCancel }) {
         if (!existing) throw e
         project = existing
       }
+      // Files first: the run's Research phase inventories them, so they have to
+      // be in the workspace before it starts.
+      let supplied = { htmlFiles: [], tokenFiles: [], references: [] }
+      if (files.length > 0) {
+        const result = await buildApi.uploadFiles(project.id, files)
+        supplied = result.input
+        if (result.rejected?.length) {
+          setError(new Error(`Not everything could be used: ${result.rejected.map((r) => r.reason).join('; ')}`))
+        }
+      }
+
       const { run } = await buildApi.startRun(project.id, {
         concept: concept.trim(),
         ...(stack.trim() ? { stack: stack.trim() } : {}),
+        ...supplied,
       })
       onStarted(run.id)
     } catch (e) {
@@ -226,10 +347,12 @@ function IntakeView({ models, onStarted, onCancel }) {
           />
         </label>
 
+        <FileDrop files={files} onFiles={setFiles} disabled={busy} />
+
         {error && <div className="mb-4"><Problem error={error} /></div>}
 
         <div className="flex gap-2">
-          <Button variant="primary" onClick={start} disabled={busy || concept.trim().length < 10}>
+          <Button variant="primary" onClick={start} disabled={busy || (concept.trim().length < 10 && files.length === 0)}>
             {busy ? 'Starting…' : 'Start the build'}
           </Button>
           <Button onClick={onCancel} disabled={busy}>Cancel</Button>
@@ -277,11 +400,22 @@ export default function BuildPage() {
           it does not recognise.
         </p>
         </div>
-        {view === 'projects' && (
-          <Button variant="primary" onClick={() => setView('intake')}>
-            <Plus size={13} aria-hidden="true" /> New build
-          </Button>
-        )}
+        {/*
+          One actions slot, whichever view is showing. The way back used to sit
+          in the run's own toolbar, a second row of chrome under a header that
+          already had room for it.
+        */}
+        {view === 'projects'
+          ? (
+            <Button variant="primary" onClick={() => setView('intake')}>
+              <Plus size={13} aria-hidden="true" /> New build
+            </Button>
+          )
+          : (
+            <Button onClick={() => { setRunId(null); setView('projects') }} ariaLabel="Back to projects">
+              <ArrowLeft size={13} aria-hidden="true" /> Back to projects
+            </Button>
+          )}
       </header>
 
       {view === 'projects' && (
@@ -303,7 +437,7 @@ export default function BuildPage() {
       )}
 
       {view === 'run' && runId && (
-        <RunView runId={runId} onBack={() => { setRunId(null); setView('projects') }} />
+        <RunView runId={runId} />
       )}
     </section>
   )

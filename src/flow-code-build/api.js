@@ -53,6 +53,11 @@ const base = '/api/flow-code/build'
 export const buildApi = {
   listProjects: () => req('GET', `${base}/projects`),
   createProject: (slug, name) => req('POST', `${base}/projects`, { slug, name }),
+  renameProject: (id, name) => req('PATCH', `${base}/projects/${encodeURIComponent(id)}`, { name }),
+  // HTML, CSS and token files the build should work from. Sent as text, since
+  // that is what they are; the daemon writes them into the workspace.
+  uploadFiles: (projectId, files) =>
+    req('POST', `${base}/projects/${encodeURIComponent(projectId)}/files`, { files }),
   models: () => req('GET', `${base}/models`),
 
   listRuns: (projectId) => req('GET', `${base}/runs${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`),
@@ -67,6 +72,17 @@ export const buildApi = {
   directionDecision: (id, decision) => req('POST', `${base}/runs/${encodeURIComponent(id)}/direction`, decision),
   critiqueDecision: (id, decision) => req('POST', `${base}/runs/${encodeURIComponent(id)}/critique-decision`, decision),
   decideApproval: (id, decision) => req('POST', `${base}/approvals/${encodeURIComponent(id)}`, { decision }),
+
+  // Iterating with the model against the workspace.
+  chatHistory: (id) => req('GET', `${base}/runs/${encodeURIComponent(id)}/chat`),
+  chatSend: (id, message) => req('POST', `${base}/runs/${encodeURIComponent(id)}/chat`, { message }),
+  chatClear: (id) => req('DELETE', `${base}/runs/${encodeURIComponent(id)}/chat`),
+
+  // The dev server, started on demand rather than held open for every project.
+  previewStatus: (id) => req('GET', `${base}/runs/${encodeURIComponent(id)}/preview`),
+  previewStart: (id) => req('POST', `${base}/runs/${encodeURIComponent(id)}/preview/start`),
+  previewStop: (id) => req('POST', `${base}/runs/${encodeURIComponent(id)}/preview/stop`),
+  previewLogs: (id) => req('GET', `${base}/runs/${encodeURIComponent(id)}/preview/logs`),
   rerunPhase: (id, phase) => req('POST', `${base}/runs/${encodeURIComponent(id)}/phases/${encodeURIComponent(phase)}/rerun`),
   cancel: (id) => req('POST', `${base}/runs/${encodeURIComponent(id)}/cancel`),
 }

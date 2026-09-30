@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Send, X, Loader2, Mic, MicOff, Square, ChevronDown, Check, Copy, Bot, PanelRight, Minimize2, Zap, Hash, AudioLines } from 'lucide-react'
 import { renderInlineText } from '../chat/ChatMessage.jsx'
-import { setChatPanelState } from '../../lib/chatPanelState.js'
+import { setChatPanelState, loadPanelPrefs, savePanelPrefs } from '../../lib/chatPanelState.js'
 import { loadVsConcepts, saveVsConcept } from '../../venture-scope/storage/ventureScopeStorage.js'
 import { parseConceptUpdate } from '../../venture-scope/utils/parseConceptUpdate.js'
 import { useStore, useStoreSelector, getState as getStoreState } from '../../store/useStore.js'
@@ -154,7 +154,8 @@ const WAKE_STATUS_UI = {
 export default function QuickChatLauncher() {
   const rc = useRouteContext()
   const profile = getAgentProfile(rc?.pathname)  // page-aware persona (money coach, creative studio, …)
-  const [open, setOpen] = useState(true)   // unified panel launches docked + open on every page
+  // Opens the way it was last left, rather than reopening itself every reload.
+  const [open, setOpen] = useState(() => loadPanelPrefs().open)
   // Idle launcher bubble: a greeting joke once per session (shared joke budget,
   // hybrid spec §5 / universal-jokes §1), otherwise the steady butler line.
   // pickJoke returns a { context, text } object.
@@ -181,10 +182,10 @@ export default function QuickChatLauncher() {
   const [wakeWordStatus, setWakeWordStatus] = useState(getWakeWordStatus())
   const [voicePresetId,  setVoicePresetId]  = useState(VOICE_CONFIG.voiceId)
   const [silenceMs,      setSilenceMsState] = useState(VOICE_CONFIG.silenceMs)
-  const [minimized, setMinimized] = useState(false)
+  const [minimized, setMinimized] = useState(() => loadPanelPrefs().minimized)
   const pendingMemoryCount = usePendingMemoryCount()
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false)
-  const [panelMode, setPanelMode] = useState('side') // 'floating' | 'side' — defaults docked
+  const [panelMode, setPanelMode] = useState(() => loadPanelPrefs().mode) // 'floating' | 'side'
   const [sideWidth, setSideWidth] = useState(() => {
     const v = Number(localStorage.getItem('flowagent.chat.sideWidth'))
     return v >= 320 && v <= 900 ? v : 400 // default docked width (persists on resize)
@@ -1014,8 +1015,9 @@ export default function QuickChatLauncher() {
   // width so the user's chosen size becomes their default on the next launch.
   useEffect(() => {
     setChatPanelState({ open, mode: panelMode, sideWidth })
+    savePanelPrefs({ open, minimized, mode: panelMode })
     try { localStorage.setItem('flowagent.chat.sideWidth', String(sideWidth)) } catch { /* ignore */ }
-  }, [open, panelMode, sideWidth])
+  }, [open, panelMode, sideWidth, minimized])
 
   // Listen for messages injected from other pages (e.g. VentureFlow "Enhance with Flow.AI")
   useEffect(() => {

@@ -74,6 +74,23 @@ const NAV_GROUPS = [
   ],
 ]
 
+/**
+ * The paths another rail item sits underneath.
+ *
+ * NavLink matches by prefix, which is what a section wants: Flow Reports should
+ * stay lit while you are reading /flow-reports/abc123, because that page has no
+ * row of its own. It is wrong when the child *does* have a row — standing on
+ * Build lit Flow Code as well, and two highlighted rows say you are in two
+ * places at once.
+ *
+ * Derived from the list rather than flagged by hand, so a nav item added under
+ * an existing one later cannot forget to do this.
+ */
+const EXACT_MATCH = new Set(
+  NAV_GROUPS.flat().map((item) => item.to).filter((to, _i, all) =>
+    all.some((other) => other !== to && other.startsWith(`${to}/`))),
+)
+
 // Daemon state → dot appearance
 const DAEMON_DOT = {
   online:   { color: '#34d399', pulse: false },
@@ -112,7 +129,7 @@ function NavItem({ to, label, icon: Icon, collapsed, badge, badgeVariant = 'defa
   return (
     <NavLink
       to={to}
-      end={to === '/'}
+      end={to === '/' || EXACT_MATCH.has(to)}
       title={collapsed ? label : undefined}
       data-fm-entity="nav-link"
       data-fm-entity-id={to}
