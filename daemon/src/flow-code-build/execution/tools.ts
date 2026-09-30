@@ -1,0 +1,347 @@
+/**
+ * The tools a build agent acts through.
+ *
+ * The orchestrator never executes a model-written shell string. Every effect
+ * the agent can have on the machine is one of these entries, and each one
+ * passes through the same three gates before it does anything: the limiter
+ * (has this phase spent its budget), the workspace jail (does this path resolve
+ * inside the project and away from the denylist), and — for commands — the
+ * tier policy and, when it says so, a human.
+ *
+ * Each tool carries both a Zod schema and a JSON Schema. The Zod one validates
+ * at the boundary; the JSON one is what a tool-calling model is shown. They are
+ * written side by side rather than derived, to avoid a dependency for one
+ * conversion — and a test asserts their required keys agree, because two hand-
+ * written descriptions of one thing is exactly where drift starts.
+ *
+ * `screenshot` from spec §6 is not here. It needs the Playwright renderer that
+ * arrives with the critique loop in M3, and a tool that exists but cannot run
+ * is worse than one the model has not been offered.
+ */
+
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { z, type ZodSchema } from 'zod'
+import type { Workspace } from './workspace.js'
+import { SandboxViolation } from './workspace.js'
+import { classifyCommand } from './commandTiers.js'
+import { runCommand, type RunCommandResult } from './commandRunner.js'
+import type { ApprovalService } from './approvals.js'
+import type { ProcessManager } from './processManager.js'
+import type { Limiter } from './limits.js'
+
+const MAX_READ_BYTES = 2 * 1024 * 1024
+const MAX_SEARCH_RESULTS = 200
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'coverage'])
+
+export interface ExecContext {
+  runId: string
+  projectId: string
+  /** Which phase is spending the budget. */
+  phase: string
+  workspace: Workspace
+}
+
+export interface ToolDefinition {
+  name: string
+  description: string
+  schema: ZodSchema
+  /** JSON Schema shown to a tool-calling model. */
+  parameters: Record<string, unknown>
+}
+
+export interface ToolkitOptions {
+  approvals: ApprovalService
+  processes: ProcessManager
+  limiter: Limiter
+  commandTimeoutMs?: number
+  maxOutputChars?: number
+  onToolCall?: (call: { tool: string; params: unknown; ctx: ExecContext }) => void
+}
+
+export interface Toolkit {
+  definitions(): ToolDefinition[]
+  run(tool: string, params: unknown, ctx: ExecContext): Promise<unknown>
+}
+
+const str = { type: 'string' } as const
+const obj = (props: Record<string, unknown>, required: string[]) =>
+  ({ type: 'object', properties: props, required, additionalProperties: false })
+
+/** Script names declared by the workspace's own package.json. */
+function workspaceScripts(ws: Workspace): string[] {
+  try {
+    const pkg = JSON.parse(readFileSync(ws.resolve('package.json'), 'utf8'))
+    return Object.keys(pkg.scripts ?? {})
+  } catch {
+    // No package.json yet is the normal state at the start of a build, and a
+    // malformed one is the agent's problem to fix — neither is this function's
+    // to report. An empty list simply means no script is auto-runnable.
+    return []
+  }
+}
+
+function walk(dir: string, out: string[], root: string, recursive: boolean): void {
+  let entries
+  try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+  for (const e of entries) {
+    if (SKIP_DIRS.has(e.name)) continue
+    const full = join(dir, e.name)
+    if (e.isDirectory()) {
+      out.push(`${relative(root, full).split(sep).join('/')}/`)
+      if (recursive) walk(full, out, root, recursive)
+    } else {
+      out.push(relative(root, full).split(sep).join('/'))
+    }
+  }
+}
+
+export function createToolkit(opts: ToolkitOptions): Toolkit {
+  const { approvals, processes, limiter } = opts
+
+  /**
+   * Run a command through the tier policy, pausing for a human when the policy
+   * says to. Denial and cancellation both come back as a thrown error naming
+   * the decision — the caller reports it and does not look for another route.
+   */
+  async function gatedCommand(
+    command: string, args: string[], ctx: ExecContext,
+  ): Promise<RunCommandResult> {
+    const verdict = classifyCommand(command, args, { scripts: workspaceScripts(ctx.workspace) })
+
+    if (verdict.tier === 'never') {
+      throw new SandboxViolation(`${command} ${args.join(' ')}: ${verdict.reason}`)
+    }
+    if (verdict.tier === 'ask') {
+      const outcome = await approvals.request({
+        runId: ctx.runId,
+        projectId: ctx.projectId,
+        key: verdict.key,
+        action: `${command} ${args.join(' ')}`.trim(),
+        reason: verdict.reason,
+      })
+      if (!outcome.allowed) {
+        throw new Error(`approval_${outcome.status}: ${command} ${args.join(' ')}`)
+      }
+    }
+
+    return runCommand({
+      command, args,
+      cwd: ctx.workspace.root,
+      timeoutMs: opts.commandTimeoutMs,
+      maxOutputChars: opts.maxOutputChars,
+    })
+  }
+
+  const defs: Array<ToolDefinition & { handler: (p: any, ctx: ExecContext) => Promise<unknown> }> = [
+    {
+      name: 'read_file',
+      description: 'Read a UTF-8 file from the project workspace. Params: path (relative to the workspace root).',
+      schema: z.object({ path: z.string().min(1) }).strict(),
+      parameters: obj({ path: str }, ['path']),
+      async handler(p, ctx) {
+        const abs = ctx.workspace.resolve(p.path)
+        const size = statSync(abs).size
+        if (size > MAX_READ_BYTES) throw new Error(`file_too_large: ${p.path} is ${size} bytes`)
+        return { content: readFileSync(abs, 'utf8'), bytes: size }
+      },
+    },
+    {
+      name: 'write_file',
+      description: 'Create or overwrite a file. Params: path, content. Parent directories are created.',
+      schema: z.object({ path: z.string().min(1), content: z.string() }).strict(),
+      parameters: obj({ path: str, content: str }, ['path', 'content']),
+      async handler(p, ctx) {
+        const abs = ctx.workspace.resolve(p.path)
+        mkdirSync(join(abs, '..'), { recursive: true })
+        writeFileSync(abs, p.content, 'utf8')
+        return { bytesWritten: Buffer.byteLength(p.content, 'utf8') }
+      },
+    },
+    {
+      name: 'edit_file',
+      description:
+        'Replace an exact string in a file. Params: path, old_string, new_string. '
+        + 'old_string must appear exactly once; the call fails otherwise rather than guessing which one was meant.',
+      schema: z.object({
+        path: z.string().min(1), old_string: z.string().min(1), new_string: z.string(),
+      }).strict(),
+      parameters: obj({ path: str, old_string: str, new_string: str }, ['path', 'old_string', 'new_string']),
+      async handler(p, ctx) {
+        const abs = ctx.workspace.resolve(p.path)
+        const before = readFileSync(abs, 'utf8')
+        const first = before.indexOf(p.old_string)
+        if (first === -1) throw new Error(`no_match: old_string does not appear in ${p.path}`)
+        if (before.indexOf(p.old_string, first + 1) !== -1) {
+          throw new Error(`ambiguous_match: old_string appears more than once in ${p.path}; include more context`)
+        }
+        writeFileSync(abs, before.replace(p.old_string, p.new_string), 'utf8')
+        return { replaced: 1 }
+      },
+    },
+    {
+      name: 'list_files',
+      description: 'List files and directories. Params: path (default "."), recursive (default false). '
+        + 'node_modules, .git, dist and build are skipped.',
+      schema: z.object({ path: z.string().optional(), recursive: z.boolean().optional() }).strict(),
+      parameters: obj({ path: str, recursive: { type: 'boolean' } }, []),
+      async handler(p, ctx) {
+        const abs = ctx.workspace.resolve(p.path ?? '.')
+        const out: string[] = []
+        walk(abs, out, ctx.workspace.root, p.recursive === true)
+        return { entries: out.sort() }
+      },
+    },
+    {
+      name: 'search_code',
+      description: 'Search file contents with a regular expression. Params: query, glob (substring of the path), max.',
+      schema: z.object({
+        query: z.string().min(1), glob: z.string().optional(), max: z.number().int().positive().optional(),
+      }).strict(),
+      parameters: obj({ query: str, glob: str, max: { type: 'integer' } }, ['query']),
+      async handler(p, ctx) {
+        let re: RegExp
+        try { re = new RegExp(p.query, 'i') } catch (e: any) {
+          throw new Error(`bad_pattern: ${e.message}`)
+        }
+        const files: string[] = []
+        walk(ctx.workspace.root, files, ctx.workspace.root, true)
+        const limit = Math.min(p.max ?? 50, MAX_SEARCH_RESULTS)
+        const matches: Array<{ path: string; line: number; text: string }> = []
+        for (const rel of files) {
+          if (rel.endsWith('/')) continue
+          if (p.glob && !rel.includes(p.glob)) continue
+          if (matches.length >= limit) break
+          const check = ctx.workspace.check(rel)
+          if (!check.ok) continue
+          let text: string
+          try { text = readFileSync(check.path, 'utf8') } catch { continue }
+          const lines = text.split('\n')
+          for (let i = 0; i < lines.length && matches.length < limit; i++) {
+            const line = lines[i] ?? ''
+            if (re.test(line)) matches.push({ path: rel, line: i + 1, text: line.slice(0, 300) })
+          }
+        }
+        return { matches, truncated: matches.length >= limit }
+      },
+    },
+    {
+      name: 'create_directory',
+      description: 'Create a directory, including parents. Params: path.',
+      schema: z.object({ path: z.string().min(1) }).strict(),
+      parameters: obj({ path: str }, ['path']),
+      async handler(p, ctx) {
+        mkdirSync(ctx.workspace.resolve(p.path), { recursive: true })
+        return { created: true }
+      },
+    },
+    {
+      name: 'run_command',
+      description:
+        'Run a command in the workspace. Params: command (no path separators), args (array). '
+        + "The project's own package.json scripts and read-only git run unattended; anything else asks the user first.",
+      schema: z.object({
+        command: z.string().min(1), args: z.array(z.string()).optional(),
+      }).strict(),
+      parameters: obj({ command: str, args: { type: 'array', items: str } }, ['command']),
+      handler: (p, ctx) => gatedCommand(p.command, p.args ?? [], ctx),
+    },
+    {
+      name: 'run_tests',
+      description: "Run the workspace's own test script. Params: args (extra arguments, optional).",
+      schema: z.object({ args: z.array(z.string()).optional() }).strict(),
+      parameters: obj({ args: { type: 'array', items: str } }, []),
+      async handler(p, ctx) {
+        if (!workspaceScripts(ctx.workspace).includes('test')) {
+          throw new Error('no_test_script: this workspace has no "test" script in package.json')
+        }
+        const extra = p.args?.length ? ['--', ...p.args] : []
+        return gatedCommand('npm', ['run', 'test', ...extra], ctx)
+      },
+    },
+    {
+      name: 'start_server',
+      description:
+        'Start a long-running script (usually "dev") and wait until it reports a URL. '
+        + 'Params: script (a package.json script name). Returns the process id, port and URL.',
+      schema: z.object({ script: z.string().min(1).optional() }).strict(),
+      parameters: obj({ script: str }, []),
+      async handler(p, ctx) {
+        const script = p.script ?? 'dev'
+        const scripts = workspaceScripts(ctx.workspace)
+        if (!scripts.includes(script)) {
+          throw new Error(`no_such_script: '${script}' is not in package.json (have: ${scripts.join(', ') || 'none'})`)
+        }
+        return processes.start({
+          runId: ctx.runId,
+          cwd: ctx.workspace.root,
+          command: 'npm',
+          args: ['run', script],
+        })
+      },
+    },
+    {
+      name: 'stop_server',
+      description: 'Stop a process started by start_server. Params: id.',
+      schema: z.object({ id: z.string().min(1) }).strict(),
+      parameters: obj({ id: str }, ['id']),
+      async handler(p) {
+        return { stopped: await processes.stop(p.id) }
+      },
+    },
+    {
+      name: 'inspect_output',
+      description: 'Read the tail of a running or stopped process. Params: id, lines (default 100).',
+      schema: z.object({ id: z.string().min(1), lines: z.number().int().positive().optional() }).strict(),
+      parameters: obj({ id: str, lines: { type: 'integer' } }, ['id']),
+      async handler(p) {
+        const proc = processes.get(p.id)
+        if (!proc) throw new Error(`no_such_process: ${p.id}`)
+        return { status: proc.status, exitCode: proc.exitCode, url: proc.url, lines: processes.logs(p.id, p.lines) }
+      },
+    },
+    {
+      name: 'git_diff',
+      description: 'Show the working-tree diff. Params: staged (default false).',
+      schema: z.object({ staged: z.boolean().optional() }).strict(),
+      parameters: obj({ staged: { type: 'boolean' } }, []),
+      handler: (p, ctx) => gatedCommand('git', p.staged ? ['diff', '--staged'] : ['diff'], ctx),
+    },
+    {
+      name: 'git_commit',
+      description: 'Stage everything and commit. Params: message.',
+      schema: z.object({ message: z.string().min(1) }).strict(),
+      parameters: obj({ message: str }, ['message']),
+      async handler(p, ctx) {
+        await gatedCommand('git', ['add', '-A'], ctx)
+        return gatedCommand('git', ['commit', '-m', p.message], ctx)
+      },
+    },
+  ]
+
+  const byName = new Map(defs.map((d) => [d.name, d]))
+
+  return {
+    definitions: () => defs.map(({ name, description, schema, parameters }) => ({ name, description, schema, parameters })),
+
+    async run(tool, params, ctx) {
+      const def = byName.get(tool)
+      if (!def) throw new Error(`no_such_tool: ${tool}`)
+
+      // Budget first: a phase that has run out stops before it can act, not
+      // after. Charged per attempt, including ones that fail validation, so a
+      // model cannot loop for free on a malformed call.
+      const budget = limiter.tool(ctx.phase)
+      if (!budget.ok) throw new Error(`limit_reached: ${budget.reason}`)
+
+      const parsed = def.schema.safeParse(params ?? {})
+      if (!parsed.success) {
+        throw new Error(`bad_params: ${parsed.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`)
+      }
+
+      opts.onToolCall?.({ tool, params: parsed.data, ctx })
+      if (!existsSync(ctx.workspace.root)) throw new SandboxViolation('workspace no longer exists')
+      return def.handler(parsed.data, ctx)
+    },
+  }
+}
