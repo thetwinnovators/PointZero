@@ -116,6 +116,20 @@ export function createModelRouter(opts: RouterOptions): ModelRouter {
 export const DEFAULT_ROLES: Record<Role, RoleConfig> = {
   planner:  { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
   designer: { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
-  coder:    { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
+  /*
+   * The coder is the one role where the general instruct model was visibly the
+   * wrong tool. Watched on 2026-09-30: told not to change anything it wrote a
+   * file anyway, it emitted 60 tool calls in a single turn, and it wrote a CI
+   * workflow twice while it was supposed to be scaffolding an application.
+   * qwen2.5-coder is the same size and trained for this.
+   *
+   * It costs something and the cost is worth naming: two different 7B models
+   * across the roles, and this card has 8GB with keep_alive: -1 pinning
+   * whichever loaded last. Moving from the planner's phases to the coder's
+   * evicts one for the other. That is once per phase boundary rather than once
+   * per call — the phases are sequential — and an eviction that lands mid
+   * request is retried by the provider now.
+   */
+  coder:    { provider: 'ollama', model: 'qwen2.5-coder:7b' },
   critic:   { provider: 'ollama', model: 'llava:latest' },
 }
