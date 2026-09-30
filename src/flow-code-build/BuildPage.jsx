@@ -55,6 +55,76 @@ function CapabilityNotice({ models }) {
   )
 }
 
+const PHASE_LABEL = {
+  gate0: 'Gate 0', research: 'Research', architecture: 'Architecture', design: 'Design',
+  implementation: 'Implementation', critique: 'Critique', hardening: 'Hardening', done: 'Done',
+}
+
+/** How far along a run is, from its own nodes rather than from its phase name. */
+function progressOf(run, nodesByRun) {
+  const nodes = nodesByRun?.[run.id]
+  if (!nodes) return null
+  const done = nodes.filter((n) => n.status === 'done').length
+  return { done, total: nodes.length }
+}
+
+function NewBuildCard({ onNew }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onNew}
+        className="flex h-full w-full items-start gap-3 rounded-lg border border-dashed p-3 text-left
+          transition-colors border-[var(--color-border-default)] hover:border-[var(--color-border-strong)]"
+      >
+        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg
+          border border-[var(--color-accent-border)] bg-[var(--color-accent-bg)]">
+          <Plus size={15} className="text-[var(--color-accent-text)]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-[var(--color-text-primary)]">New build</span>
+          <span className="mt-0.5 block text-xs leading-snug text-[var(--color-text-secondary)]">
+            A concept, some HTML, or a design reference — Build takes it to a running application
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
+function BuildCard({ run, project, onOpen }) {
+  const phase = run.currentPhase ?? 'gate0'
+  return (
+    <li className="group rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-glass)]
+      transition-colors hover:border-[var(--color-border-strong)]">
+      <button
+        type="button"
+        onClick={() => onOpen(run.id)}
+        className="flex w-full items-start gap-3 p-3 text-left"
+      >
+        <span className="mt-0.5 shrink-0 rounded-lg bg-[var(--color-bg-glass)] p-2">
+          <Hammer size={15} className="text-[var(--color-accent-soft)]" aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-start gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-text-primary)]">
+              {project?.name ?? 'Build'}
+            </span>
+            <StatusChip status={run.status} />
+          </span>
+          <span className="mt-1 block line-clamp-2 text-xs leading-snug text-[var(--color-text-secondary)]">
+            {run.input?.concept || 'No concept recorded'}
+          </span>
+          <span className="mt-2 block text-xs text-[var(--color-text-quaternary)]">
+            {PHASE_LABEL[phase] ?? phase} · {when(run.updatedAt)}
+            {run.input?.stack ? ` · ${run.input.stack}` : ''}
+          </span>
+        </span>
+      </button>
+    </li>
+  )
+}
+
 function ProjectsView({ onNew, onOpen }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
@@ -73,43 +143,20 @@ function ProjectsView({ onNew, onOpen }) {
   if (!data) return <Busy label="Reading your builds…" />
 
   return (
-    <Panel
-      title="Builds"
-      action={<Button variant="primary" onClick={onNew}><Plus size={12} aria-hidden="true" /> New build</Button>}
-      empty={data.runs.length === 0
-        ? 'Nothing built yet. A build turns a concept, some HTML, or a design reference into a working application in a sandboxed workspace.'
-        : null}
-    >
-      <ul className="space-y-2">
-        {data.runs.map((run) => {
-          const project = data.projects.find((p) => p.id === run.projectId)
-          return (
-            <li key={run.id}>
-              <button
-                onClick={() => onOpen(run.id)}
-                className="w-full rounded-lg border border-[var(--color-border-subtle)] p-3 text-left
-                  hover:border-[var(--color-border-default)] transition-colors"
-              >
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[var(--color-text-primary)] truncate">
-                      {project?.name ?? 'Build'}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)] line-clamp-2 leading-relaxed">
-                      {run.input?.concept || 'No concept recorded'}
-                    </p>
-                    <p className="mt-1 text-xs text-[var(--color-text-quaternary)]">
-                      {run.currentPhase ?? '—'} · {when(run.updatedAt)}
-                    </p>
-                  </div>
-                  <StatusChip status={run.status} />
-                </div>
-              </button>
-            </li>
-          )
-        })}
+    <section aria-label="Builds">
+      <h2 className="mb-2 text-xs font-semibold text-[var(--color-text-tertiary)]">Your builds</h2>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <NewBuildCard onNew={onNew} />
+        {data.runs.map((run) => (
+          <BuildCard
+            key={run.id}
+            run={run}
+            project={data.projects.find((p) => p.id === run.projectId)}
+            onOpen={onOpen}
+          />
+        ))}
       </ul>
-    </Panel>
+    </section>
   )
 }
 
@@ -217,17 +264,24 @@ export default function BuildPage() {
 
   return (
     <section id="flow-code-build" aria-label="Build" className="p-6">
-      <header className="mb-5">
-        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5 mb-1
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5
           text-[var(--color-text-primary)]">
           <Hammer size={20} className="text-[var(--color-accent-soft)]" aria-hidden="true" />
           Build
         </h1>
-        <p className="text-sm text-[var(--color-text-tertiary)] max-w-2xl">
+        <p className="mt-1 max-w-3xl text-xs text-[var(--color-text-tertiary)] leading-relaxed">
           Turn a concept, existing HTML or a design reference into a working application, in a sandboxed
           workspace on this machine. Build stops and asks before installing anything or running a command
           it does not recognise.
         </p>
+        </div>
+        {view === 'projects' && (
+          <Button variant="primary" onClick={() => setView('intake')}>
+            <Plus size={13} aria-hidden="true" /> New build
+          </Button>
+        )}
       </header>
 
       {view === 'projects' && (

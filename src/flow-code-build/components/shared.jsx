@@ -135,10 +135,14 @@ export function StatusChip({ status }) {
  */
 export function Button({ children, onClick, variant = 'secondary', size = 'md', disabled, type = 'button', ariaLabel }) {
   const styles = {
-    primary: 'bg-[var(--color-accent-bg)] text-[var(--color-accent-text)] border border-[var(--color-accent-border)] '
-      + 'hover:border-[var(--color-accent-soft)]',
+    // `.btn-magenta` is defined in src/index.css and is what every other page
+    // uses for its primary action — "New report" on Flow Reports is this exact
+    // class. Reusing it rather than inventing a fill is the whole point.
+    primary: 'btn-magenta',
     secondary: 'border border-[var(--color-border-default)] text-[var(--color-text-secondary)] '
       + 'hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]',
+    accent: 'bg-[var(--color-accent-bg)] text-[var(--color-accent-text)] border border-[var(--color-accent-border)] '
+      + 'hover:border-[var(--color-accent-soft)]',
     ghost: 'text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]',
     danger: 'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border border-[var(--color-danger-border)] '
       + 'hover:border-[var(--color-danger)]',
@@ -146,7 +150,7 @@ export function Button({ children, onClick, variant = 'secondary', size = 'md', 
   // The app's own size, and a compact one for toolbars — a control the same
   // height as the bar it sits in makes the bar read as a button.
   const sizes = {
-    md: 'text-sm px-3 py-1.5',
+    md: 'text-xs px-3 py-2',
     sm: 'text-xs px-2 py-1',
   }
   return (
