@@ -128,6 +128,28 @@ const PHASE_ICON = {
   blocked: CircleSlash,
 }
 
+/**
+ * A question the build has stopped to ask.
+ *
+ * Rendered in the terminal stream as well as on its own tab, from one
+ * definition, because two copies of a control that grants permission is two
+ * chances for them to drift into offering different things.
+ */
+function ApprovalCard({ approval, busy, onDecide }) {
+  return (
+    <li className="rounded-lg border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-3">
+      <p className="font-mono text-xs text-[var(--color-text-primary)] break-all">{approval.action}</p>
+      <p className="mt-1 text-xs text-[var(--color-text-tertiary)] leading-relaxed">{approval.reason}</p>
+      <p className="mt-1 text-xs text-[var(--color-text-quaternary)]">{when(approval.createdAt)}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Button variant="primary" disabled={busy} onClick={() => onDecide('allowed_once')}>Allow once</Button>
+        <Button disabled={busy} onClick={() => onDecide('allowed_project')}>Allow for project</Button>
+        <Button variant="danger" disabled={busy} onClick={() => onDecide('denied')}>Deny</Button>
+      </div>
+    </li>
+  )
+}
+
 /** The phase strip — a build's progress, the way a toolbar shows it. */
 function PhaseStrip({ nodes, current }) {
   return (
@@ -379,17 +401,13 @@ export default function RunView({ runId }) {
 
   /*
    * A pending approval is the build asking a question and stopping until it is
-   * answered. Leaving it behind an unselected tab meant the run looked like it
-   * was working while it was in fact waiting on the person watching it. The
-   * first one to arrive brings its panel to the front; after that the choice of
-   * tab is the user's again.
+   * answered. It used to sit behind an unselected tab, so the run looked like
+   * it was working while it was in fact waiting on the person watching it —
+   * which was answered for a while by yanking that tab to the front. It now
+   * renders in the terminal stream instead, where the watching happens, so
+   * nothing needs to be yanked anywhere.
    */
   const waiting = state?.approvals?.length ?? 0
-  const wasWaiting = useRef(0)
-  useEffect(() => {
-    if (waiting > wasWaiting.current) setPanelTab('approvals')
-    wasWaiting.current = waiting
-  }, [waiting])
 
 
   /*
@@ -794,11 +812,31 @@ export default function RunView({ runId }) {
             aria-live="polite"
             aria-label="Build activity"
           >
-            {log.length === 0
+            {log.length === 0 && approvals.length === 0
               ? <p className="text-[var(--color-text-quaternary)]">Nothing yet. Activity appears here as the run works.</p>
               : log.map((line, i) => (
                 <p key={`${i}-${line.slice(0, 12)}`} className="text-[var(--terminal-fg)] break-words">{line}</p>
               ))}
+
+            {/*
+              The question goes where the work is being watched.
+              A pending approval is the most recent thing that happened and the
+              reason nothing after it has, so the foot of the stream is where it
+              belongs chronologically as well as practically — it is also where
+              the log has just scrolled to.
+            */}
+            {approvals.length > 0 && (
+              <ul className="mt-3 space-y-2 font-sans">
+                {approvals.map((a) => (
+                  <ApprovalCard
+                    key={a.id}
+                    approval={a}
+                    busy={busy}
+                    onDecide={(choice) => decide(() => buildApi.decideApproval(a.id, choice))}
+                  />
+                ))}
+              </ul>
+            )}
           </div>
         )}
 
@@ -814,22 +852,12 @@ export default function RunView({ runId }) {
               : (
                 <ul className="space-y-2">
                   {approvals.map((a) => (
-                    <li key={a.id} className="rounded-lg border border-[var(--color-border-subtle)] p-3">
-                      <p className="font-mono text-xs text-[var(--color-text-primary)] break-all">{a.action}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-tertiary)] leading-relaxed">{a.reason}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-quaternary)]">{when(a.createdAt)}</p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <Button variant="primary" disabled={busy} onClick={() => decide(() => buildApi.decideApproval(a.id, 'allowed_once'))}>
-                          Allow once
-                        </Button>
-                        <Button disabled={busy} onClick={() => decide(() => buildApi.decideApproval(a.id, 'allowed_project'))}>
-                          Allow for project
-                        </Button>
-                        <Button variant="danger" disabled={busy} onClick={() => decide(() => buildApi.decideApproval(a.id, 'denied'))}>
-                          Deny
-                        </Button>
-                      </div>
-                    </li>
+                    <ApprovalCard
+                      key={a.id}
+                      approval={a}
+                      busy={busy}
+                      onDecide={(choice) => decide(() => buildApi.decideApproval(a.id, choice))}
+                    />
                   ))}
                 </ul>
               )}
