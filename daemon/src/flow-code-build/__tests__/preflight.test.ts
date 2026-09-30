@@ -255,14 +255,15 @@ describe('the report', () => {
       expect(report.blocking).toContain('ollama.reachable')
 
       // The three that depend on it were not attempted.
-      const byId = Object.fromEntries(report.checks.map((c) => [c.id, c]))
-      expect(byId['ollama.models'].status).toBe('skipped')
-      expect(byId['ollama.generate'].status).toBe('skipped')
-      expect(byId['ollama.tools'].status).toBe('skipped')
+      const byId = new Map(report.checks.map((c) => [c.id, c]))
+      const status = (id: string) => byId.get(id)?.status
+      expect(status('ollama.models')).toBe('skipped')
+      expect(status('ollama.generate')).toBe('skipped')
+      expect(status('ollama.tools')).toBe('skipped')
 
       // And the machine checks still ran — they have nothing to do with Ollama.
-      expect(byId['workspace.write'].status).toBe('ok')
-      expect(byId['command.run'].status).toBe('ok')
+      expect(status('workspace.write')).toBe('ok')
+      expect(status('command.run')).toBe('ok')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

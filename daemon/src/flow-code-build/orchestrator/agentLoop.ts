@@ -63,6 +63,14 @@ export interface AgentLoopResult {
 }
 
 const DEFAULT_MAX_TURNS = 14
+/**
+ * Writes to one path, in one turn, before the turn is cut short.
+ *
+ * Three is deliberate rather than round: writing a file and then correcting it
+ * inside one turn is something a model does legitimately. Writing it a third
+ * time without having read it back is not a decision, it is a loop.
+ */
+const MAX_WRITES_PER_PATH_PER_TURN = 3
 /** Result text handed back to a model; longer than this is noise in context. */
 const MAX_RESULT_CHARS = 4_000
 /**
@@ -176,12 +184,47 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
     idleTurns = 0
     conversation.push({ role: 'assistant', content: turn.text || '' })
 
+    /*
+     * ── The same file, over and over, in one breath ──────────────────────
+     *
+     * Watched on 2026-09-30: a single turn came back holding 129 tool calls,
+     * of which 57 wrote src/tokens/tokens.css and 53 wrote src/App.tsx. Four
+     * minutes, the layer's entire budget of 120, and two files written a
+     * hundred and ten times between them.
+     *
+     * The budget caught it, which is what a budget is for, but it caught it at
+     * the end — after every call had been paid for. Nothing needs a model's
+     * opinion to see this one: the third write to a path inside a single turn,
+     * with no read in between, is a loop rather than a decision, and the
+     * runtime can say so for free.
+     */
+    const writesThisTurn = new Map<string, number>()
+
     for (const call of turn.toolCalls) {
       const budget = limiter.tool(budgetKey)
       if (!budget.ok) {
         return {
           stop: 'blocked', turns, toolCalls, filesTouched: [...filesTouched],
           finalText: lastText, reason: budget.reason, conversation,
+        }
+      }
+
+      const writePath = WRITE_TOOLS.has(call.name) && typeof call.arguments.path === 'string'
+        ? call.arguments.path
+        : null
+      if (writePath) {
+        const seen = (writesThisTurn.get(writePath) ?? 0) + 1
+        writesThisTurn.set(writePath, seen)
+        if (seen > MAX_WRITES_PER_PATH_PER_TURN) {
+          log(`⟲ stopped this turn: ${writePath} written ${seen} times without reading it`)
+          conversation.push({
+            role: 'tool',
+            name: call.name,
+            content: `ERROR: write_loop: you wrote ${writePath} ${seen} times in this one turn without reading `
+              + 'it back, so the rest of the turn was dropped. Read the file, work out what is actually '
+              + 'different about the version you want, and make one change.',
+          })
+          break
         }
       }
 

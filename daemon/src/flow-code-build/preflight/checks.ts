@@ -55,7 +55,7 @@ function why(err: unknown): string {
 
 export async function checkOllamaReachable(
   baseUrl: string,
-  timeoutMs = PREFLIGHT_TIMEOUTS.reachable,
+  timeoutMs: number = PREFLIGHT_TIMEOUTS.reachable,
 ): Promise<CheckResult> {
   const started = now()
   const base = { id: 'ollama.reachable', label: 'Ollama is answering', required: true }
@@ -85,7 +85,7 @@ export async function checkOllamaReachable(
 export async function checkModelPresent(
   baseUrl: string,
   models: string[],
-  timeoutMs = PREFLIGHT_TIMEOUTS.models,
+  timeoutMs: number = PREFLIGHT_TIMEOUTS.models,
 ): Promise<CheckResult> {
   const started = now()
   const base = { id: 'ollama.models', label: 'The configured models are installed', required: true }
@@ -120,7 +120,7 @@ export async function checkModelPresent(
 export async function checkGeneration(
   baseUrl: string,
   model: string,
-  timeoutMs = PREFLIGHT_TIMEOUTS.generate,
+  timeoutMs: number = PREFLIGHT_TIMEOUTS.generate,
 ): Promise<CheckResult> {
   const started = now()
   const base = { id: 'ollama.generate', label: 'The model generates', required: true }
@@ -200,7 +200,7 @@ export async function checkGeneration(
 export async function checkToolCall(
   baseUrl: string,
   model: string,
-  timeoutMs = PREFLIGHT_TIMEOUTS.toolCall,
+  timeoutMs: number = PREFLIGHT_TIMEOUTS.toolCall,
 ): Promise<CheckResult> {
   const started = now()
   const base = { id: 'ollama.tools', label: 'The coder model calls tools', required: true }
