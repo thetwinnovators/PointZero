@@ -25,6 +25,7 @@ import { z, type ZodSchema } from 'zod'
 import type { Workspace } from './workspace.js'
 import { SandboxViolation } from './workspace.js'
 import { classifyCommand } from './commandTiers.js'
+import { programExists } from './resolveExecutable.js'
 import { runCommand, type RunCommandResult } from './commandRunner.js'
 import type { ApprovalService } from './approvals.js'
 import type { ProcessManager } from './processManager.js'
@@ -112,6 +113,51 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
     if (verdict.tier === 'never') {
       throw new SandboxViolation(`${command} ${args.join(' ')}: ${verdict.reason}`)
     }
+    /*
+     * ── A package-manager subcommand is not a program ─────────────────────
+     *
+     * Watched on 2026-09-30: an approval card appeared reading
+     *
+     *     install --save-dev vite
+     *     not a recognised build command
+     *
+     * because the model emitted `{command: "install", args: [...]}` and lost
+     * the `npm`. The same slip made six calls fail earlier with `spawn dev
+     * ENOENT`.
+     *
+     * The first version of this checked whether the program existed, and was
+     * wrong: Git for Windows ships GNU coreutils, so `install` is a real
+     * program — it copies files and sets permissions. The model's call
+     * therefore *ran*, did something unrelated, and exited 1. Existence was
+     * never the question.
+     *
+     * These words are arguments to a package manager and are not plausible as
+     * programs in a build workspace. Naming them is a narrow, deterministic
+     * rule that catches the actual mistake, and it keeps a person from being
+     * asked to approve a command whose own description says it is not
+     * recognised — a question they can only answer wrongly.
+     */
+    const PACKAGE_SUBCOMMAND_HINT: Record<string, string> = {
+      install: 'npm install', i: 'npm install', ci: 'npm ci',
+      add: 'npm install', uninstall: 'npm uninstall', remove: 'npm uninstall',
+      run: 'npm run', exec: 'npx', dlx: 'npx',
+    }
+    const meant = PACKAGE_SUBCOMMAND_HINT[command.toLowerCase()]
+    if (meant) {
+      throw new Error(
+        `unknown_command: '${command}' is an argument to a package manager, not a program. `
+        + `You called \`${command} ${args.join(' ')}\`; you meant \`${meant} ${args.join(' ')}\`. `
+        + 'Put the program in `command` and everything else in `args`.',
+      )
+    }
+
+    if (!existsSync(join(ctx.workspace.root, command)) && !programExists(command)) {
+      throw new Error(
+        `unknown_command: there is no program called '${command}' on this machine. `
+        + `You called \`${command} ${args.join(' ')}\`.`,
+      )
+    }
+
     if (verdict.tier === 'ask') {
       const outcome = await approvals.request({
         runId: ctx.runId,

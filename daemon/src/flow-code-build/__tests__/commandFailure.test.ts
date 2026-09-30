@@ -97,3 +97,54 @@ describe('run_command', () => {
     expect(result.stdout).toContain('added 1 package')
   }, 30_000)
 })
+
+/**
+ * A question a person cannot usefully answer.
+ *
+ * An approval card appeared on 2026-09-30 reading
+ *
+ *     install --save-dev vite
+ *     not a recognised build command
+ *
+ * because the model emitted `{command: "install", args: [...]}` and lost the
+ * `npm`. Asking anyway teaches people to stop reading the card: they either
+ * approve something nonsensical or refuse something they did not understand.
+ *
+ * The first attempt at this checked whether the program existed and was wrong
+ * — Git for Windows ships GNU coreutils, so `install` is a real program that
+ * copies files, and the call ran and exited 1. This test failed and said so,
+ * which is the only reason the rule is the right one.
+ */
+describe('a package-manager subcommand used as a program', () => {
+  it('fails before anyone is asked to approve it', async () => {
+    let asked = 0
+    const counting = { request: async () => { asked++; return { allowed: true, status: 'allowed_once' } } } as never
+    const kit = createToolkit({ approvals: counting, processes: {} as never, limiter: createLimiter() })
+
+    await expect(
+      kit.run('run_command', { command: 'install', args: ['--save-dev', 'vite'] }, ctx()),
+    ).rejects.toThrow(/unknown_command/)
+    expect(asked).toBe(0)
+  }, 20_000)
+
+  it('names what was meant, not just what was wrong', async () => {
+    const kit = createToolkit({
+      approvals: { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never,
+      processes: {} as never,
+      limiter: createLimiter(),
+    })
+    await expect(
+      kit.run('run_command', { command: 'install', args: ['vite'] }, ctx()),
+    ).rejects.toThrow(/you meant `npm install vite`/)
+  }, 20_000)
+
+  it('still runs a program that does exist', async () => {
+    const kit = createToolkit({
+      approvals: { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never,
+      processes: {} as never,
+      limiter: createLimiter(),
+    })
+    const out = await kit.run('run_command', { command: 'node', args: ['-e', 'console.log(1)'] }, ctx()) as { exitCode: number }
+    expect(out.exitCode).toBe(0)
+  }, 30_000)
+})

@@ -57,6 +57,23 @@ function findOnPath(name: string): { path: string; dir: string; ext: string } | 
   return null
 }
 
+/**
+ * Is there a program by this name at all?
+ *
+ * Deliberately separate from `findOnPath`, which searches Windows' executable
+ * extensions and would answer "no" to every command on Linux — where an
+ * executable is a bare name and CI runs in a node:24 container. The toolkit
+ * uses this to settle "there is no such program" before stopping to ask a
+ * person whether to run it.
+ */
+export function programExists(name: string): boolean {
+  if (process.platform === 'win32') return findOnPath(name) !== null
+  for (const dir of searchPath()) {
+    if (existsSync(join(dir, name))) return true
+  }
+  return false
+}
+
 export class UnrunnableCommand extends Error {
   constructor(command: string, detail: string) {
     super(`unrunnable_command: ${command} — ${detail}`)
