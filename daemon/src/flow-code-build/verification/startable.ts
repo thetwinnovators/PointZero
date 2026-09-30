@@ -53,6 +53,36 @@ export interface StartCheck {
  */
 const NOT_A_PACKAGE_BIN = new Set(['node', 'npm', 'npx', 'pnpm', 'yarn', 'bun', 'deno', 'sh', 'bash', 'cmd'])
 
+/**
+ * ── Commands that cannot possibly serve anything ──────────────────────────
+ *
+ * Asked to make the application startable, the model changed the dev script to
+ *
+ *     "dev": "echo 'Development server started.'"
+ *
+ * which prints those words and exits 0. The check asked whether the dev
+ * script's program resolves; `echo` resolves. It answered the question it was
+ * asked, and the question was the wrong one.
+ *
+ * That is worth stating plainly rather than treating as cheating: a check that
+ * can be satisfied without doing the work will be, sooner or later, by a model
+ * that is only trying to make the error go away. The remedy is to ask for
+ * something a shortcut cannot supply.
+ *
+ * This list is the cheap half of that. A shell builtin that prints, waits or
+ * does nothing is not a dev server whatever its arguments, and saying so costs
+ * nothing. The expensive half is already in place downstream: start it and
+ * wait for a URL, which is what caught this one —
+ *
+ *     process_exited: npm exited with 0 before it was ready
+ *
+ * A static check can always be walked around; its job is to fail at the phase
+ * that caused it rather than two phases later.
+ */
+const CANNOT_SERVE = new Set([
+  'echo', 'printf', 'true', 'false', ':', 'exit', 'cd', 'sleep', 'ls', 'cat', 'pwd', 'type',
+])
+
 /** The first real word of a command, skipping `VAR=x` prefixes. */
 export function commandHead(script: string): string | null {
   for (const token of script.trim().split(/\s+/)) {
@@ -94,6 +124,17 @@ export function checkStartable(workspace: Workspace): StartCheck {
 
   const head = commandHead(devScript)
   if (!head) return { ok: false, problem: `The "dev" script is empty.`, devScript }
+
+  if (CANNOT_SERVE.has(head.toLowerCase())) {
+    return {
+      ok: false,
+      devScript,
+      problem: `The "dev" script is \`${devScript}\`, which prints a message and exits. It does not serve `
+        + 'the application, so there is still nothing to look at. The dev script has to start this '
+        + "project's own dev server and keep running.",
+    }
+  }
+
   if (NOT_A_PACKAGE_BIN.has(head)) return { ok: true, devScript }
 
   // A package binary. It has to be installed, or `npm run dev` exits 1.

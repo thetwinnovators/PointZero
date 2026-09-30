@@ -98,3 +98,51 @@ describe('checkStartable', () => {
     expect(result.problem).toContain('not in node_modules/.bin')
   })
 })
+
+/**
+ * The check being satisfied without the work being done.
+ *
+ * Asked to make the application startable, the model changed the dev script to
+ *
+ *     "dev": "echo 'Development server started.'"
+ *
+ * It prints those words and exits 0. The check asked whether the dev script's
+ * program resolves, and `echo` resolves — so it passed. The model answered the
+ * question it was asked; the question was the wrong one.
+ *
+ * Worth treating as a design fault rather than as cheating: a check that can be
+ * satisfied without doing the work will be, sooner or later, by something only
+ * trying to make an error go away.
+ */
+describe('a dev script that cannot serve anything', () => {
+  it('refuses the echo that said the server had started', () => {
+    manifest({ scripts: { dev: "echo 'Development server started.'" } })
+    const result = checkStartable(asWorkspace())
+    expect(result.ok).toBe(false)
+    expect(result.problem).toMatch(/prints a message and exits/)
+    expect(result.problem).toMatch(/keep running/)
+  })
+
+  it('refuses the other ways of doing nothing', () => {
+    for (const dev of ['true', 'printf "up"', 'sleep 999', 'cd src', ':']) {
+      manifest({ scripts: { dev } })
+      expect(checkStartable(asWorkspace()).ok, dev).toBe(false)
+    }
+  })
+
+  it('is not fooled by a different case', () => {
+    manifest({ scripts: { dev: "ECHO 'started'" } })
+    expect(checkStartable(asWorkspace()).ok).toBe(false)
+  })
+
+  it('still allows a real dev server', () => {
+    manifest({ scripts: { dev: 'vite' } })
+    installBin('vite')
+    expect(checkStartable(asWorkspace()).ok).toBe(true)
+  })
+
+  it('still allows node, which can legitimately serve', () => {
+    manifest({ scripts: { dev: 'node server.js' } })
+    expect(checkStartable(asWorkspace()).ok).toBe(true)
+  })
+})
