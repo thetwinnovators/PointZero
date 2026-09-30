@@ -110,6 +110,39 @@ export function checkStartable(workspace: Workspace): StartCheck {
     return { ok: false, problem: `package.json is not valid JSON: ${e instanceof Error ? e.message : String(e)}` }
   }
 
+  /*
+   * ── Is this a package.json at all? ──────────────────────────────────────
+   *
+   * Told that six packages were imported and undeclared, the model rewrote the
+   * manifest as
+   *
+   *     { "dependencies": ["react", "react-dom"], "devDependencies": {...} }
+   *
+   * — a list of names with no versions, where npm requires an object — and
+   * deleted the scripts block on the way past. It had been asked to add
+   * dependencies and had produced something that is not a manifest.
+   *
+   * Every check downstream then reads it wrongly rather than loudly.
+   * `Object.keys` on that array returns ['0', '1'], so the import check
+   * believes two packages named 0 and 1 are declared; the startability check
+   * reports a missing dev script, which is true and is not the point. The
+   * fault is the shape, and the shape is worth naming before anything built on
+   * it is described.
+   */
+  for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'scripts'] as const) {
+    const value = (manifest as Record<string, unknown>)[field]
+    if (value === undefined || value === null) continue
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      return {
+        ok: false,
+        problem: `package.json is malformed: "${field}" is ${Array.isArray(value) ? 'an array' : typeof value}, `
+          + 'and npm requires an object mapping each name to a version range — '
+          + `for example {"react": "^18.3.1"}. Rewrite package.json properly; nothing can be installed or `
+          + 'started until it is valid.',
+      }
+    }
+  }
+
   const devScript = manifest.scripts?.dev
   if (!devScript) {
     return {

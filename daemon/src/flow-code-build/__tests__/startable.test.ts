@@ -146,3 +146,54 @@ describe('a dev script that cannot serve anything', () => {
     expect(checkStartable(asWorkspace()).ok).toBe(true)
   })
 })
+
+/**
+ * A manifest that is not a manifest.
+ *
+ * Told that six packages were imported and undeclared, the model rewrote
+ * package.json as
+ *
+ *     { "dependencies": ["react", "react-dom"], "devDependencies": {...} }
+ *
+ * — a list of names with no versions, where npm requires an object — and
+ * deleted the scripts block on the way past. It had been asked to add
+ * dependencies and produced something that is not a manifest.
+ *
+ * Every check downstream then read it wrongly rather than loudly: Object.keys
+ * on that array returns ['0', '1'], so the import check believed two packages
+ * named 0 and 1 were declared.
+ */
+describe('a malformed package.json', () => {
+  it('names the shape, not a symptom of it', () => {
+    manifest({ dependencies: ['react', 'react-dom'], devDependencies: { vite: '^5' } })
+    const result = checkStartable(asWorkspace())
+    expect(result.ok).toBe(false)
+    expect(result.problem).toContain('malformed')
+    expect(result.problem).toContain('"dependencies" is an array')
+    // Not the missing-dev-script message, which is true and beside the point.
+    expect(result.problem).not.toContain('no "dev" script')
+  })
+
+  it('catches every field npm expects to be an object', () => {
+    for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'scripts']) {
+      manifest({ [field]: ['a', 'b'] })
+      expect(checkStartable(asWorkspace()).problem, field).toContain('malformed')
+    }
+  })
+
+  it('catches a field that is a string', () => {
+    manifest({ scripts: 'dev' })
+    expect(checkStartable(asWorkspace()).problem).toContain('malformed')
+  })
+
+  it('leaves a manifest that simply omits a field alone', () => {
+    manifest({ scripts: { dev: 'vite' } })
+    installBin('vite')
+    expect(checkStartable(asWorkspace()).ok).toBe(true)
+  })
+
+  it('tells the model what a correct entry looks like', () => {
+    manifest({ dependencies: ['react'] })
+    expect(checkStartable(asWorkspace()).problem).toContain('"react": "^18.3.1"')
+  })
+})
