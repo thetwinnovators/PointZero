@@ -125,12 +125,49 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
       }
     }
 
-    return runCommand({
+    const result = await runCommand({
       command, args,
       cwd: ctx.workspace.root,
       timeoutMs: opts.commandTimeoutMs,
       maxOutputChars: opts.maxOutputChars,
     })
+
+    /*
+     * ── A command that failed must not come back looking like one that worked ──
+     *
+     * This returned the result whatever the exit code was. The result carries
+     * `exitCode`, so the information was technically present — and a 7B model
+     * reading a JSON blob does not weigh it, so it read a failed install as a
+     * finished one and said so out loud:
+     *
+     *     "The webpack-dev-server has been installed successfully."
+     *     "I have installed the necessary dependencies."
+     *
+     * Neither had happened. `npm install -D webpack-cli` exited in 754ms, four
+     * times, installing nothing, and was recorded as a success every time —
+     * while the install that did work took 10,495ms. The model then built its
+     * next three steps on a workspace it had been told the wrong shape of, and
+     * the terminal showed a tidy row of ticks throughout.
+     *
+     * Throwing puts it in front of the model as `ERROR: ...`, which is the same
+     * shape as every other tool failure and the one thing it cannot read as
+     * success. Tests that fail arrive this way too, which is right: a red suite
+     * is something to react to, and the output comes with it.
+     */
+    if (result.exitCode !== 0) {
+      const said = [result.stderr, result.stdout]
+        .map((part) => (part ?? '').trim())
+        .filter(Boolean)
+        .join('\n')
+        .slice(0, 1_200)
+      throw new Error(
+        `command_failed: ${command} ${args.join(' ')} exited ${result.exitCode}`
+        + (result.timedOut ? ' (timed out)' : '')
+        + (said ? `\n${said}` : ' It printed nothing.'),
+      )
+    }
+
+    return result
   }
 
   const defs: Array<ToolDefinition & { handler: (p: any, ctx: ExecContext) => Promise<unknown> }> = [
