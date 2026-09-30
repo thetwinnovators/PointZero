@@ -20,6 +20,7 @@ import { Blueprint, ResearchFindings } from '../contracts.js'
 import { Direction } from '../design-engine/directions.js'
 import { lintSource, formatForCoder, type LintFile, type LintResult } from '../design-engine/antiSlop.js'
 import { checkStartable } from '../verification/startable.js'
+import { checkImports } from '../verification/imports.js'
 import { runAgentLoop } from '../orchestrator/agentLoop.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { Toolkit } from '../execution/tools.js'
@@ -262,34 +263,59 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
        * this is usually a one-line disagreement between the scaffold and the
        * dependency layer rather than a rethink.
        */
-      let start = checkStartable(workspace)
-      if (!start.ok) {
-        ctx.log(`cannot start: ${start.problem}`)
+      /*
+       * ── Can it start, and does it import what it declared? ──────────────
+       *
+       * Two deterministic questions, asked together because they fail
+       * together and a model repairing one should see both.
+       *
+       * The startability check passes a project whose dev script resolves.
+       * That is not the same as one that runs: a coherent React application
+       * came out of here with `vite` installed, a `dev` script that resolved,
+       * and package.json declaring exactly one dependency — no react, no
+       * react-dom, no plugin. Critique found it by trying to start the thing
+       * and reading MODULE_NOT_FOUND out of a stack trace.
+       *
+       * Reading an import statement needs no model at all.
+       */
+      const assess = () => {
+        const start = checkStartable(workspace)
+        const imports = checkImports(workspace)
+        const problems = [start.problem, imports.problem].filter(Boolean) as string[]
+        return { start, imports, ok: start.ok && imports.ok, problems }
+      }
+
+      let health = assess()
+      if (!health.ok) {
+        for (const problem of health.problems) ctx.log(`cannot run: ${problem}`)
         const fix = await runAgentLoop({
           provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
           system,
-          task: `The application cannot be started, so nothing can look at it.
-
-${start.problem}
-
-`
-            + 'Fix it and stop. Read package.json first, and make the dev script match what this project '
-            + 'actually is rather than adding a framework it does not use.',
-          maxTurns: 8,
+          task: 'The application cannot be started, so nothing can look at it.\n\n'
+            + `${health.problems.join('\n\n')}\n\n`
+            + 'Fix it and stop. Read package.json first, and make the dev script and the dependency list '
+            + 'match what this project actually is rather than adding a framework it does not use.',
+          maxTurns: 10,
           budgetKey: 'implementation:startable',
           log: (line) => ctx.log(line),
         })
-        start = checkStartable(workspace)
-        ctx.log(`cannot start: ${start.ok ? 'fixed' : 'still broken'}${fix.reason ? ` (${fix.reason})` : ''}`)
+        health = assess()
+        ctx.log(`cannot run: ${health.ok ? 'fixed' : 'still broken'}${fix.reason ? ` (${fix.reason})` : ''}`)
+      }
+
+      // Imported, installed, but never declared: works here, breaks on a fresh
+      // install. Worth saying, not worth stopping a build over.
+      for (const u of health.imports.undeclared) {
+        ctx.log(`undeclared dependency: ${u.pkg} is imported by ${u.file} and installed, but not in package.json`)
       }
 
       const report = lastLint ?? lintSource(collectSource(workspace), { tokenFiles: ['tokens/tokens.css'], whitelist })
       writeArtifact(workspace, 'lint.json', `${JSON.stringify(report, null, 2)}\n`)
 
-      if (!start.ok) {
+      if (!health.ok) {
         return {
           status: 'blocked',
-          reason: `the application cannot be started, so there is nothing to look at: ${start.problem}`,
+          reason: `the application cannot be started, so there is nothing to look at: ${health.problems.join(' ')}`,
           model,
         }
       }
@@ -310,7 +336,8 @@ ${start.problem}
           `${layersDone.length} layers built: ${layersDone.join(', ')}`,
           `anti-slop linter: 0 errors, ${report.warnings.length} warning(s)`
           + (report.distinctGenericRules.length ? ` (${report.distinctGenericRules.join(', ')})` : ''),
-          `dev script resolves: ${start.devScript ?? 'none'}`,
+          `dev script resolves: ${health.start.devScript ?? 'none'}`,
+          `every import is declared (${health.imports.scanned} file(s) scanned)`,
         ],
         decisions: whitelist.length ? [`linter rules allowed by the direction: ${whitelist.join(', ')}`] : [],
         model,
