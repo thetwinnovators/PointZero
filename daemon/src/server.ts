@@ -23,6 +23,7 @@ import { TaskScheduler } from './flowtask/taskScheduler.js'
 import { registerFlowTaskRoutes } from './flowtask/routes.js'
 import { MemoryService } from './flow-memory/memoryService.js'
 import { registerFlowMemoryRoutes } from './flow-memory/routes.js'
+import { createBuildService, registerFlowCodeBuild } from './flow-code-build/service.js'
 import { VentureIntelService } from './venture-intel/intelService.js'
 import { registerVentureIntelRoutes } from './venture-intel/routes.js'
 import { LearningGraphService } from './learning-graph/graphService.js'
@@ -733,6 +734,18 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   // have. Everything else re-reads the user's own library.
   const searxUrl = (await getEnv('SEARXNG_URL').catch(() => null)) || 'http://127.0.0.1:8888'
   const searx = new SearxngClient(searxUrl)
+
+  // Flow Code › Build. Registered here rather than with the other route modules
+  // above because it wants the same SearXNG instance, and that is only resolved
+  // at this point. Any run the daemon was in the middle of when it last stopped
+  // is picked up in the background — a build survives a restart or it is not
+  // resumable in any sense the user would recognise.
+  const flowCodeBuild = createBuildService({ configDir: CONFIG_DIR, searx })
+  registerFlowCodeBuild(app, flowCodeBuild, requireAuth)
+  app.addHook('onClose', async () => { flowCodeBuild.close() })
+  void flowCodeBuild.resumeInterrupted()
+    .then((n) => { if (n > 0) console.log(`[flow-code-build] resumed ${n} interrupted run(s)`) })
+    .catch((e) => console.warn('[flow-code-build] resume failed:', e?.message ?? e))
 
   /** Followed topics from the synced state blob — the same source Idea Scout
    *  reads. FlowAgent researches the user's declared interests; it does not

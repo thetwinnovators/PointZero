@@ -1,0 +1,242 @@
+/**
+ * The phase engine.
+ *
+ * A run is a walk down a DAG of eight nodes, and the engine's only real job is
+ * to make that walk restartable. Everything it needs is in the database before
+ * it starts: the plan, the status of each node, and what each produced. Nothing
+ * is held in memory between phases, so "resume after the daemon restarted" and
+ * "run the next phase" are the same code path rather than two that must agree.
+ *
+ * ── Stopping ────────────────────────────────────────────────────────────
+ *
+ * Three ways a walk ends, and they are deliberately different:
+ *
+ *  · `awaiting_user` — the run is fine and wants an answer. Gate 0 halting is
+ *    this, and so is reaching a phase nobody has implemented yet: both are
+ *    "nothing more can happen without a person", and neither is a failure.
+ *  · `blocked` — a phase could not meet its exit criterion. The reason is
+ *    recorded on the node and surfaced; the run does not limp on to the next
+ *    phase with a hole behind it.
+ *  · `done` — the last node completed.
+ *
+ * A phase that throws is blocked, not crashed: the error lands on its node
+ * where the next resume can see it.
+ */
+
+import type { Phase, BuildRun, BuildProject } from '../contracts.js'
+import { PHASES } from '../contracts.js'
+import type { RunStore } from './store.js'
+import type { EventBus } from '../events.js'
+import type { ModelRouter } from '../models/router.js'
+import type { Workspace } from '../execution/workspace.js'
+
+export interface PhaseContext {
+  run: BuildRun
+  project: BuildProject
+  workspace: Workspace
+  store: RunStore
+  router: ModelRouter
+  events: EventBus
+  log(line: string): void
+}
+
+export type PhaseOutcome =
+  | { status: 'done'; outputs?: string[]; evidence?: string[]; decisions?: string[]; model?: string | null }
+  | { status: 'awaiting_user'; reason: string; model?: string | null }
+  | { status: 'blocked'; reason: string; model?: string | null }
+
+export interface PhaseHandler {
+  phase: Phase
+  run(ctx: PhaseContext): Promise<PhaseOutcome>
+}
+
+/**
+ * The three answers to a Gate 0 halt (spec §5.3).
+ *
+ * "Proceed as-is" is a first-class answer, not a fallback: the gate exists to
+ * give the user a chance to aim higher, not to overrule them. Taking it records
+ * the decision and the gate is not raised again for this run.
+ */
+export type GateDecision =
+  | { choice: 'proceed' }
+  | { choice: 'upgrades'; upgrades: string[] }
+  | { choice: 'redirect'; text: string }
+
+export interface EngineOptions {
+  store: RunStore
+  router: ModelRouter
+  events: EventBus
+  handlers: PhaseHandler[]
+  /** Opens (creating if needed) the workspace a project builds into. */
+  workspaceFor: (project: BuildProject) => Workspace
+}
+
+export interface Engine {
+  /** Run from wherever the run currently is. Safe to call on a fresh or resumed run. */
+  advance(runId: string): Promise<BuildRun>
+  /** Re-run one phase and invalidate everything downstream (spec §5). */
+  rerun(runId: string, phase: Phase): Promise<BuildRun>
+  /** Answer a Gate 0 halt and carry on (spec §5.3, §8). */
+  gateDecision(runId: string, decision: GateDecision): Promise<BuildRun>
+  cancel(runId: string): void
+  /** Runs left mid-flight by a restart — what `advance` should be called on. */
+  resumable(): BuildRun[]
+}
+
+export function createEngine(opts: EngineOptions): Engine {
+  const { store, router, events, handlers } = opts
+  const byPhase = new Map(handlers.map((h) => [h.phase, h]))
+  /** Guards against two advances of one run interleaving. */
+  const running = new Set<string>()
+
+  const log = (runId: string, line: string): void =>
+    events.emit({ type: 'log.line', runId, line })
+
+  function finish(runId: string, status: BuildRun['status'], currentPhase: Phase | null, error?: string | null): BuildRun {
+    store.setRunStatus(runId, status, { currentPhase, error: error ?? null })
+    events.emit({ type: 'run.status', runId, status })
+    if (status === 'done' || status === 'cancelled') events.emit({ type: 'run.done', runId, status })
+    return store.getRun(runId)!
+  }
+
+  async function walk(runId: string): Promise<BuildRun> {
+    const run = store.getRun(runId)
+    if (!run) throw new Error(`no_such_run: ${runId}`)
+    if (run.status === 'cancelled') return run
+
+    const project = store.getProject(run.projectId)
+    if (!project) throw new Error(`no_such_project: ${run.projectId}`)
+    const workspace = opts.workspaceFor(project)
+
+    for (const phase of PHASES) {
+      const node = store.node(runId, phase)
+      if (!node) throw new Error(`missing_node: ${phase}`)
+      if (node.status === 'done') continue
+
+      const handler = byPhase.get(phase)
+      if (!handler) {
+        // Not an error. The phases after Architecture arrive in later
+        // milestones, and a run that has done everything available has not
+        // failed — it is waiting for the part that does not exist yet.
+        log(runId, `${phase} has no handler in this build of FlowAgent; the run stops here.`)
+        return finish(runId, 'awaiting_user', phase)
+      }
+
+      const blockingDeps = node.dependsOn.filter((d) => store.node(runId, d)?.status !== 'done')
+      if (blockingDeps.length > 0) {
+        const reason = `${phase} depends on ${blockingDeps.join(', ')}, which ${blockingDeps.length === 1 ? 'is' : 'are'} not done`
+        store.updateNode(runId, phase, { status: 'blocked', error: reason })
+        events.emit({ type: 'phase.blocked', runId, phase, reason })
+        return finish(runId, 'blocked', phase, reason)
+      }
+
+      const model = router.configFor(phase === 'design' ? 'designer' : 'planner').model
+      store.updateNode(runId, phase, { status: 'running', startedAt: new Date().toISOString(), error: null, model })
+      store.setRunStatus(runId, 'running', { currentPhase: phase })
+      events.emit({ type: 'phase.started', runId, phase, model })
+
+      let outcome: PhaseOutcome
+      try {
+        outcome = await handler.run({
+          run: store.getRun(runId)!,
+          project, workspace, store, router, events,
+          log: (line) => log(runId, line),
+        })
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err)
+        store.updateNode(runId, phase, { status: 'blocked', error: reason, completedAt: new Date().toISOString() })
+        events.emit({ type: 'phase.blocked', runId, phase, reason })
+        return finish(runId, 'blocked', phase, reason)
+      }
+
+      if (outcome.status === 'blocked') {
+        store.updateNode(runId, phase, {
+          status: 'blocked', error: outcome.reason, completedAt: new Date().toISOString(),
+          model: outcome.model ?? model,
+        })
+        events.emit({ type: 'phase.blocked', runId, phase, reason: outcome.reason })
+        return finish(runId, 'blocked', phase, outcome.reason)
+      }
+
+      if (outcome.status === 'awaiting_user') {
+        store.updateNode(runId, phase, { status: 'awaiting_user', model: outcome.model ?? model })
+        events.emit({ type: 'phase.status', runId, phase, status: 'awaiting_user' })
+        return finish(runId, 'awaiting_user', phase)
+      }
+
+      store.updateNode(runId, phase, {
+        status: 'done',
+        outputs: outcome.outputs ?? [],
+        evidence: outcome.evidence ?? [],
+        decisions: outcome.decisions ?? [],
+        model: outcome.model ?? model,
+        completedAt: new Date().toISOString(),
+      })
+      events.emit({
+        type: 'phase.completed', runId, phase,
+        evidence: outcome.evidence ?? [], outputs: outcome.outputs ?? [],
+      })
+    }
+
+    return finish(runId, 'done', 'done')
+  }
+
+  return {
+    async advance(runId) {
+      if (running.has(runId)) return store.getRun(runId)!
+      running.add(runId)
+      try {
+        return await walk(runId)
+      } finally {
+        running.delete(runId)
+      }
+    },
+
+    async rerun(runId, phase) {
+      const invalidated = store.invalidateFrom(runId, phase)
+      store.updateNode(runId, phase, {
+        status: 'pending', outputs: [], evidence: [], completedAt: null, error: null,
+      })
+      if (invalidated.length) {
+        log(runId, `re-running ${phase} invalidated ${invalidated.join(', ')}`)
+      }
+      store.setRunStatus(runId, 'running', { currentPhase: phase, error: null })
+      return this.advance(runId)
+    },
+
+    async gateDecision(runId, decision) {
+      const run = store.getRun(runId)
+      if (!run) throw new Error(`no_such_run: ${runId}`)
+
+      if (decision.choice === 'proceed') {
+        // Recorded on the input so a resumed run — which re-reads everything
+        // from the database — does not put the same question again.
+        store.updateRunInput(runId, { gateApproved: true })
+        store.updateNode(runId, 'gate0', { decisions: ['proceed as-is'] })
+        log(runId, 'Gate 0: proceeding as-is at the user\'s direction.')
+      } else if (decision.choice === 'upgrades') {
+        const chosen = decision.upgrades.filter(Boolean)
+        store.updateRunInput(runId, {
+          concept: `${run.input.concept}\n\nThe user asked for these upgrades: ${chosen.join('; ')}.`,
+          gateApproved: true,
+        })
+        store.updateNode(runId, 'gate0', { decisions: chosen.map((u) => `upgrade: ${u}`) })
+        log(runId, `Gate 0: taking ${chosen.length} upgrade(s) — ${chosen.join('; ')}`)
+      } else {
+        store.updateRunInput(runId, { concept: decision.text })
+        store.updateNode(runId, 'gate0', { decisions: ['redirected by the user'] })
+        log(runId, 'Gate 0: redirected; scoring the new direction.')
+      }
+
+      return this.rerun(runId, 'gate0')
+    },
+
+    cancel(runId) {
+      finish(runId, 'cancelled', store.getRun(runId)?.currentPhase ?? null)
+    },
+
+    resumable() {
+      return store.listRuns().filter((r) => r.status === 'running')
+    },
+  }
+}

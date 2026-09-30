@@ -1,0 +1,124 @@
+/**
+ * Everything Build needs, assembled once.
+ *
+ * The daemon gets one object and one line in `server.ts`. Wiring lives here
+ * rather than there because the pieces have real dependencies on each other —
+ * approvals must reach the event stream, the process manager must be torn down
+ * with the daemon — and spreading that across a 900-line server file is how a
+ * teardown gets forgotten.
+ *
+ * Its own database file, following the daemon's convention of one per domain.
+ * Build state is bulky and disposable in a way agent memory is not; keeping it
+ * apart means clearing a project can never take anything else with it.
+ */
+
+import { join } from 'node:path'
+import Database from 'better-sqlite3'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { migrateFlowCodeBuild } from './db.js'
+import { createRunStore, type RunStore } from './orchestrator/store.js'
+import { createEngine, type Engine } from './orchestrator/engine.js'
+import { createEventBus, type EventBus } from './events.js'
+import { createModelRouter, DEFAULT_ROLES, type ModelRouter } from './models/router.js'
+import { createOllamaProvider } from './models/ollamaProvider.js'
+import { createApprovalService, type ApprovalService } from './execution/approvals.js'
+import { createProcessManager, cleanUpOnExit, type ProcessManager } from './execution/processManager.js'
+import { ensureWorkspace } from './execution/workspace.js'
+import { gate0Phase } from './phases/gate0.js'
+import { createResearchPhase } from './phases/research.js'
+import { architecturePhase } from './phases/architecture.js'
+import { registerBuildRoutes } from './routes.js'
+import { SearxngClient } from '../producers/searxng.js'
+
+export interface BuildServiceOptions {
+  /** The daemon's data directory; workspaces and the database live under it. */
+  configDir: string
+  /** Shared with the rest of the daemon so research uses the configured instance. */
+  searx?: SearxngClient | null
+}
+
+export interface BuildService {
+  store: RunStore
+  engine: Engine
+  events: EventBus
+  router: ModelRouter
+  approvals: ApprovalService
+  processes: ProcessManager
+  /** Continue any run the daemon was in the middle of when it stopped. */
+  resumeInterrupted(): Promise<number>
+  close(): void
+}
+
+export function createBuildService(opts: BuildServiceOptions): BuildService {
+  const db = new Database(join(opts.configDir, 'flow-code-build.db'))
+  db.pragma('journal_mode = WAL')
+  migrateFlowCodeBuild(db)
+
+  const events = createEventBus()
+  const store = createRunStore(db)
+
+  const approvals = createApprovalService({
+    db,
+    // Straight onto the run's stream: an approval card should appear because
+    // the run asked for one, not because the UI happened to poll.
+    onRequested: (record) => events.emit({
+      type: 'approval.requested',
+      runId: record.runId,
+      id: record.id,
+      action: record.action,
+      reason: record.reason,
+    }),
+  })
+
+  const processes = createProcessManager({
+    onLog: (_id, line) => { void line },
+  })
+  const detach = cleanUpOnExit(processes)
+
+  const router = createModelRouter({
+    providers: { ollama: createOllamaProvider() },
+    defaults: DEFAULT_ROLES,
+  })
+
+  const engine = createEngine({
+    store, router, events,
+    handlers: [gate0Phase, createResearchPhase({ searx: opts.searx ?? null }), architecturePhase],
+    workspaceFor: (project) => ensureWorkspace(opts.configDir, project.slug),
+  })
+
+  return {
+    store, engine, events, router, approvals, processes,
+
+    async resumeInterrupted() {
+      const interrupted = engine.resumable()
+      for (const run of interrupted) {
+        // Sequential on purpose: these each drive a local model, and starting
+        // four at once on one Ollama makes all four slow rather than any fast.
+        await engine.advance(run.id).catch(() => { /* recorded on the node */ })
+      }
+      return interrupted.length
+    },
+
+    close() {
+      detach()
+      void processes.stopAll()
+      db.close()
+    },
+  }
+}
+
+/** One line in `server.ts`. */
+export function registerFlowCodeBuild(
+  app: FastifyInstance,
+  service: BuildService,
+  requireAuth: (req: FastifyRequest, reply: FastifyReply) => boolean,
+): void {
+  registerBuildRoutes(app, {
+    store: service.store,
+    engine: service.engine,
+    events: service.events,
+    router: service.router,
+    approvals: service.approvals,
+    requireAuth,
+  })
+}

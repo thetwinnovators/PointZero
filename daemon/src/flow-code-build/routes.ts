@@ -1,0 +1,195 @@
+/**
+ * The Build API (spec §8).
+ *
+ * Thin on purpose: every route resolves a run, calls one orchestrator method
+ * and returns the run. Nothing about the phase lifecycle is decided here — a
+ * second place that knows when a phase may start is a second place to get it
+ * wrong, and the engine already resumes from the database rather than from
+ * whatever the HTTP layer remembers.
+ *
+ * `advance` is deliberately not awaited on the routes that start work. A build
+ * takes minutes; holding the request open would give the UI a timeout instead
+ * of a run, and the event stream is how progress is meant to be watched.
+ */
+
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import type { Engine } from './orchestrator/engine.js'
+import type { RunStore } from './orchestrator/store.js'
+import type { EventBus } from './events.js'
+import type { ModelRouter } from './models/router.js'
+import type { ApprovalService } from './execution/approvals.js'
+import { BuildInput, PHASES } from './contracts.js'
+import { isValidSlug } from './execution/workspace.js'
+
+export interface BuildRoutesDeps {
+  store: RunStore
+  engine: Engine
+  events: EventBus
+  router: ModelRouter
+  approvals: ApprovalService
+  /** The daemon's own auth check, so Build is no more open than anything else. */
+  requireAuth: (req: FastifyRequest, reply: FastifyReply) => boolean
+}
+
+const CreateProject = z.object({
+  slug: z.string().min(1),
+  name: z.string().min(1).optional(),
+})
+
+const StartRun = z.object({
+  projectId: z.string().min(1),
+  input: BuildInput.partial().optional(),
+})
+
+const GateDecision = z.discriminatedUnion('choice', [
+  z.object({ choice: z.literal('proceed') }),
+  z.object({ choice: z.literal('upgrades'), upgrades: z.array(z.string().min(1)).min(1) }),
+  z.object({ choice: z.literal('redirect'), text: z.string().min(1) }),
+])
+
+const ApprovalDecision = z.object({
+  decision: z.enum(['allowed_once', 'allowed_project', 'denied']),
+})
+
+export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps): void {
+  const { store, engine, events, router, approvals, requireAuth } = deps
+  const base = '/api/flow-code/build'
+
+  app.get(`${base}/projects`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return { projects: store.listProjects() }
+  })
+
+  app.post(`${base}/projects`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const parsed = CreateProject.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+    if (!isValidSlug(parsed.data.slug)) {
+      return reply.code(400).send({ error: 'slug must be lowercase letters, digits and single hyphens' })
+    }
+    const existing = store.getProjectBySlug(parsed.data.slug)
+    if (existing) return reply.code(409).send({ error: `project '${parsed.data.slug}' already exists`, project: existing })
+
+    return {
+      project: store.createProject({
+        slug: parsed.data.slug,
+        name: parsed.data.name ?? parsed.data.slug,
+        workspacePath: parsed.data.slug,
+      }),
+    }
+  })
+
+  app.get(`${base}/models`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const reports = await router.check()
+    return { roles: reports, warning: router.warning(reports) }
+  })
+
+  app.post(`${base}/runs`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const parsed = StartRun.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+    const project = store.getProject(parsed.data.projectId)
+    if (!project) return reply.code(404).send({ error: 'no such project' })
+
+    const run = store.createRun(project.id, BuildInput.parse(parsed.data.input ?? {}))
+    // Not awaited: the run outlives the request. Failures land on the run's
+    // nodes, which is where anything looking for them will look.
+    void engine.advance(run.id).catch(() => { /* recorded on the node */ })
+    return { run }
+  })
+
+  app.get(`${base}/runs`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const projectId = (req.query as { projectId?: string } | undefined)?.projectId
+    return { runs: store.listRuns(projectId) }
+  })
+
+  app.get(`${base}/runs/:id`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'no such run' })
+    return {
+      run,
+      nodes: store.nodes(id),
+      artifacts: store.artifacts(id),
+      approvals: approvals.pending(id),
+    }
+  })
+
+  app.post(`${base}/runs/:id/gate-decision`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    const parsed = GateDecision.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+
+    void engine.gateDecision(id, parsed.data).catch(() => { /* recorded on the node */ })
+    return { accepted: true }
+  })
+
+  app.post(`${base}/runs/:id/phases/:phase/rerun`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id, phase } = req.params as { id: string; phase: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    if (!(PHASES as readonly string[]).includes(phase)) return reply.code(400).send({ error: `no such phase: ${phase}` })
+
+    void engine.rerun(id, phase as never).catch(() => { /* recorded on the node */ })
+    return { accepted: true }
+  })
+
+  app.post(`${base}/runs/:id/cancel`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    engine.cancel(id)
+    approvals.cancelAll(id)
+    return { run: store.getRun(id) }
+  })
+
+  app.post(`${base}/approvals/:id`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const parsed = ApprovalDecision.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+    const settled = approvals.decide(id, parsed.data.decision)
+    if (!settled) return reply.code(409).send({ error: 'that request is not pending' })
+    return { settled: true }
+  })
+
+  // ── The event stream ────────────────────────────────────────────────────
+  app.get(`${base}/runs/:id/events`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'no such run' })
+
+    const origin = (req.headers.origin as string | undefined) ?? '*'
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+      'Access-Control-Allow-Origin': origin,
+      'Access-Control-Allow-Credentials': 'true',
+    })
+
+    const send = (payload: unknown): void => {
+      reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`)
+    }
+
+    // The current picture first, so a client that connects after a phase has
+    // already finished is not left staring at nothing until the next event.
+    send({ type: 'snapshot', run, nodes: store.nodes(id), approvals: approvals.pending(id) })
+
+    const unsubscribe = events.subscribe(id, send)
+    const keepAlive = setInterval(() => reply.raw.write(': keep-alive\n\n'), 25_000)
+
+    req.raw.on('close', () => {
+      clearInterval(keepAlive)
+      unsubscribe()
+    })
+  })
+}

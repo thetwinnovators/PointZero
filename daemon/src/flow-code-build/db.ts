@@ -12,6 +12,70 @@
 import type Database from 'better-sqlite3'
 
 const TABLES = [
+  `CREATE TABLE IF NOT EXISTS fcb_projects (
+    id             TEXT PRIMARY KEY,
+    slug           TEXT NOT NULL UNIQUE,
+    name           TEXT NOT NULL,
+    workspace_path TEXT NOT NULL,
+    settings_json  TEXT NOT NULL DEFAULT '{}',
+    created_at     TEXT NOT NULL
+  )`,
+
+  `CREATE TABLE IF NOT EXISTS fcb_runs (
+    id            TEXT PRIMARY KEY,
+    project_id    TEXT NOT NULL,
+    input_json    TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    current_phase TEXT,
+    error         TEXT,
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+  )`,
+
+  // One row per phase per run, written when the run starts rather than as each
+  // phase is reached — so a resumed run can see the whole shape of the work,
+  // including what has not happened yet, without inferring it.
+  `CREATE TABLE IF NOT EXISTS fcb_phase_nodes (
+    id              TEXT PRIMARY KEY,
+    run_id          TEXT NOT NULL,
+    phase           TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    depends_on_json TEXT NOT NULL DEFAULT '[]',
+    inputs_json     TEXT NOT NULL DEFAULT '[]',
+    outputs_json    TEXT NOT NULL DEFAULT '[]',
+    evidence_json   TEXT NOT NULL DEFAULT '[]',
+    decisions_json  TEXT NOT NULL DEFAULT '[]',
+    model           TEXT,
+    started_at      TEXT,
+    completed_at    TEXT,
+    error           TEXT,
+    UNIQUE (run_id, phase)
+  )`,
+
+  `CREATE TABLE IF NOT EXISTS fcb_artifacts (
+    id         TEXT PRIMARY KEY,
+    run_id     TEXT NOT NULL,
+    phase      TEXT NOT NULL,
+    kind       TEXT NOT NULL,
+    path       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
+
+  // Results are stored truncated: this is an audit trail of what the agent did,
+  // not a cache of what it read back.
+  `CREATE TABLE IF NOT EXISTS fcb_tool_calls (
+    id          TEXT PRIMARY KEY,
+    run_id      TEXT NOT NULL,
+    phase       TEXT NOT NULL,
+    tool        TEXT NOT NULL,
+    args_json   TEXT NOT NULL,
+    result_json TEXT,
+    error       TEXT,
+    duration_ms INTEGER,
+    approval_id TEXT,
+    created_at  TEXT NOT NULL
+  )`,
+
   // One row per request. `key` is the grant identity from commandTiers
   // (`npm:install`), deliberately narrower than the command name so that
   // allowing one npm subcommand does not allow the rest of npm.
@@ -41,6 +105,11 @@ const TABLES = [
 const INDEXES = [
   `CREATE INDEX IF NOT EXISTS fcb_approvals_run_idx    ON fcb_approvals (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_approvals_status_idx ON fcb_approvals (status)`,
+  `CREATE INDEX IF NOT EXISTS fcb_runs_project_idx     ON fcb_runs (project_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_runs_status_idx      ON fcb_runs (status)`,
+  `CREATE INDEX IF NOT EXISTS fcb_nodes_run_idx        ON fcb_phase_nodes (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_artifacts_run_idx    ON fcb_artifacts (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_tool_calls_run_idx   ON fcb_tool_calls (run_id)`,
 ]
 
 export function migrateFlowCodeBuild(db: Database.Database): void {
