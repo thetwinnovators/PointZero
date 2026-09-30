@@ -12,6 +12,18 @@
 // but never logged.
 
 import { getEnv } from '../envConfig.js'
+import { Agent, fetch as undiciFetch } from 'undici'
+
+/*
+ * Node's fetch abandons a request whose response headers take more than 300s,
+ * whatever timeout the caller set. Ollama answers non-streaming requests with
+ * nothing at all until the generation is complete, so a slow local model hits
+ * that ceiling and the caller's own timeout never gets a say. Disabling both
+ * undici timeouts gives control back to the AbortController below. It needs
+ * undici's own fetch too: Node's built-in fetch has a different undici inside
+ * and refuses this Agent.
+ */
+const patientDispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 })
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:11434'
 const DEFAULT_MODEL = 'qwen2.5:7b-instruct'
@@ -61,12 +73,26 @@ async function fetchJsonWithTimeout(
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   let res: Response
   try {
-    res = await fetch(url, { ...init, signal: ctrl.signal })
+    res = await undiciFetch(url, { ...init, signal: ctrl.signal, dispatcher: patientDispatcher } as never) as unknown as Response
   } catch (err: any) {
     if (ctrl.signal.aborted) {
       throw new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`)
     }
-    throw new Error(`Ollama unreachable — is the container running? (${err?.message ?? err})`)
+    /*
+     * `err.message` here is always the four words "fetch failed" — Node puts
+     * the reason that matters on `err.cause`, and interpolating the message
+     * threw it away. ECONNRESET and ECONNREFUSED mean different things and
+     * call for different actions, and both arrived as the same sentence.
+     *
+     * The prefix is unchanged, so anything matching on it still matches. What
+     * is added is the part worth reading, and the original on `cause` for
+     * callers that want to branch on the code.
+     */
+    const cause = (err as { cause?: { code?: string; message?: string } })?.cause
+    const detail = cause?.code ?? cause?.message ?? err?.message ?? String(err)
+    const wrapped = new Error(`Ollama unreachable — is the container running? (${detail})`)
+    wrapped.cause = err
+    throw wrapped
   } finally {
     clearTimeout(timer)
   }

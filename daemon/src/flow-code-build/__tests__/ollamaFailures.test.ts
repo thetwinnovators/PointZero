@@ -167,3 +167,45 @@ describe('a dropped connection', () => {
     }
   })
 })
+
+/**
+ * A wrapped transport failure is still a transport failure.
+ *
+ * The shared Ollama client catches a fetch failure and throws an Error of its
+ * own. That put the TypeError carrying the code one link down the cause chain,
+ * where a one-level check could not see it — so the text phases (Gate 0,
+ * Research, Architecture, Design) got no retry while the tool path did, and a
+ * dropped connection killed the run outright. Observed on a machine where
+ * Ollama runs in WSL behind a port relay.
+ */
+describe('a transport failure wrapped by the shared client', () => {
+  it('is still recognised, and retried', async () => {
+    const { createOllamaProvider } = await import('../models/ollamaProvider.js')
+    const { createServer } = await import('node:http')
+
+    let chats = 0
+    const server = createServer((req, res) => {
+      if (req.url?.includes('/api/show')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify({ capabilities: ['completion', 'tools'] }))
+        return
+      }
+      chats++
+      if (chats === 1) { req.socket.destroy(); return }
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ message: { content: 'recovered', tool_calls: [] } }))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as { port: number }
+
+    try {
+      const provider = createOllamaProvider({ baseUrl: `http://127.0.0.1:${port}`, defaultModel: 'test' })
+      // chat() is the shared-client path — the one that had no retry.
+      const out = await provider.chat([{ role: 'user', content: 'hello' }], { model: 'test', timeoutMs: 8_000 })
+      expect(out.text).toBe('recovered')
+      expect(chats).toBe(2)
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  }, 30_000)
+})

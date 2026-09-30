@@ -14,11 +14,37 @@
  * critique loop that silently never runs.
  */
 
+import { Agent, fetch as undiciFetch } from 'undici'
 import { OllamaClient } from '../../ai/ollamaClient.js'
 import type {
   ChatMessage, CallOptions, ModelProvider, ProviderCapabilities, TextResult,
   ToolSpec, ToolTurnResult, ToolCall, ConversationMessage,
 } from './provider.js'
+
+/*
+ * ── Undici's own five-minute ceiling ───────────────────────────────────────
+ *
+ * Node's fetch gives up if response *headers* do not arrive within 300s, and
+ * that limit is independent of any AbortController we set. Ollama is called
+ * with `stream: false`, so it sends nothing at all until the whole generation
+ * is finished — a slow model produces no headers for as long as it is
+ * thinking, and undici cuts the request at five minutes regardless of the 420s
+ * this file asks for.
+ *
+ * Seen exactly: a Gate 0 critique started at 12:25:06 and died at 12:30:26
+ * with UND_ERR_HEADERS_TIMEOUT. Five minutes to the second is a limit, not a
+ * coincidence.
+ *
+ * A dispatcher with both timeouts disabled hands control back to the
+ * AbortController, which was supposed to own it. It comes with undici's own
+ * fetch: Node 24's built-in fetch carries a different undici inside it and
+ * rejects this Agent outright (UND_ERR_INVALID_ARG), so the two have to be
+ * halves of the same pair. Streaming would fix this
+ * differently and better — headers arrive with the first token — but that
+ * changes how every response here is parsed, and this is the part that is
+ * wrong today.
+ */
+const patientDispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 })
 
 const SHOW_TIMEOUT_MS = 8_000
 const TOOL_TIMEOUT_MS = 420_000
@@ -90,10 +116,26 @@ export function describeOllamaFailure(err: unknown, url: string, timeoutMs: numb
  * retrying with less context, because a timeout usually means the request was
  * too big rather than that the connection was unlucky.
  */
+const TRANSIENT_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'UND_ERR_SOCKET', 'EPIPE', 'ECONNABORTED'])
+
 function isTransientTransport(err: unknown): boolean {
-  const code = (err as { cause?: { code?: string } })?.cause?.code
-  return err instanceof TypeError
-    && (code === 'ECONNRESET' || code === 'ECONNREFUSED' || code === 'UND_ERR_SOCKET' || code === 'EPIPE')
+  /*
+   * Walks the cause chain rather than checking one level.
+   *
+   * The shared client wraps a fetch failure in an Error of its own, so the
+   * TypeError carrying the code sits one link down. Checking only the top
+   * meant the text phases — Gate 0, Research, Architecture, Design — got no
+   * retry at all, while the tool path did. On this machine Ollama runs in WSL
+   * behind a port relay, and a relay dropping a long generation is the most
+   * ordinary failure there is.
+   */
+  let node: unknown = err
+  for (let depth = 0; node && depth < 5; depth++) {
+    const code = (node as { code?: string }).code
+    if (code && TRANSIENT_CODES.has(code)) return true
+    node = (node as { cause?: unknown }).cause
+  }
+  return false
 }
 
 const RETRY_DELAY_MS = 750
@@ -103,11 +145,12 @@ async function postJson(url: string, body: unknown, timeoutMs: number): Promise<
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), timeoutMs)
     try {
-      const res = await fetch(url, {
+      const res = await undiciFetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal: ctrl.signal,
+        dispatcher: patientDispatcher,
       })
       if (!res.ok) throw new Error(`ollama ${res.status}: ${(await res.text()).slice(0, 300)}`)
       return await res.json()
@@ -153,11 +196,12 @@ export function createOllamaProvider(opts: OllamaProviderOptions = {}): ModelPro
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), SHOW_TIMEOUT_MS)
     try {
-      const res = await fetch(`${baseUrl}/api/show`, {
+      const res = await undiciFetch(`${baseUrl}/api/show`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model }),
         signal: ctrl.signal,
+        dispatcher: patientDispatcher,
       })
       if (!res.ok) return unknown
       const body = (await res.json()) as ShowResponse
@@ -188,12 +232,26 @@ export function createOllamaProvider(opts: OllamaProviderOptions = {}): ModelPro
         // like any other, so they get the same treatment — one retry for a
         // dropped socket, and a message that names the cause.
         const url = `${baseUrl}/api/chat`
+        /*
+         * ── The same model deserves the same patience whichever way it is asked ──
+         *
+         * The shared client defaults to 120s. The tool path here allows 420s.
+         * So the identical 7B model, on the identical machine, got three and a
+         * half minutes to emit a tool call and two minutes to write a
+         * paragraph — and Gate 0, Research, Architecture and Design all go
+         * through the short one.
+         *
+         * A cold model load on this card is several seconds before a token is
+         * produced, and a critique is not a short answer. Gate 0 died at
+         * exactly 120s on a fresh run, which is the kind of number that is
+         * always a limit rather than a coincidence.
+         */
         const timeoutMs = callOpts.timeoutMs ?? TOOL_TIMEOUT_MS
         const send = () => client.chat(messages.map((m) => ({ role: m.role, content: m.content })), {
           model: callOpts.model,
           temperature: callOpts.temperature,
           numCtx: callOpts.numCtx,
-          timeoutMs: callOpts.timeoutMs,
+          timeoutMs,
         })
         try {
           return await send()
