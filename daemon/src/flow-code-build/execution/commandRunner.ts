@@ -101,6 +101,25 @@ export function runCommand(params: RunCommandParams): Promise<RunCommandResult> 
   return new Promise<RunCommandResult>((resolve, reject) => {
     const child = spawn(exe.file, [...exe.prefixArgs, ...params.args], {
       cwd: params.cwd,
+      /*
+       * ── stdin is closed, so a prompt cannot hang the build ────────────
+       *
+       * Node defaults every stream to a pipe. That gives the child an stdin
+       * nobody ever writes to and nobody ever closes, so a tool that asks a
+       * question waits on it for ever. webpack-cli did exactly that:
+       *
+       *     CLI for webpack must be installed.
+       *     Do you want to install 'webpack-cli' (yes/no):
+       *
+       * and the dev server sat there until the ready timeout, reported as
+       * "started but announced no URL" — a hang dressed as a mystery.
+       *
+       * 'ignore' hands it /dev/null instead. A read returns EOF at once, and
+       * a prompting tool gives up and exits with a message that says what it
+       * wanted. CI=1 is already in the scrubbed environment and most tools
+       * honour it; this is for the ones that do not.
+       */
+      stdio: ['ignore', 'pipe', 'pipe'],
       env: scrubbedEnv(params.env),
       shell: false,
       windowsHide: true,
