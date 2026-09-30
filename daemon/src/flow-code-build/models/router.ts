@@ -117,19 +117,27 @@ export const DEFAULT_ROLES: Record<Role, RoleConfig> = {
   planner:  { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
   designer: { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
   /*
-   * The coder is the one role where the general instruct model was visibly the
-   * wrong tool. Watched on 2026-09-30: told not to change anything it wrote a
-   * file anyway, it emitted 60 tool calls in a single turn, and it wrote a CI
-   * workflow twice while it was supposed to be scaffolding an application.
-   * qwen2.5-coder is the same size and trained for this.
+   * ── Do not put qwen2.5-coder:7b here ────────────────────────────────────
    *
-   * It costs something and the cost is worth naming: two different 7B models
-   * across the roles, and this card has 8GB with keep_alive: -1 pinning
-   * whichever loaded last. Moving from the planner's phases to the coder's
-   * evicts one for the other. That is once per phase boundary rather than once
-   * per call — the phases are sequential — and an eviction that lands mid
-   * request is retried by the provider now.
+   * It was tried on 2026-09-30 and reverted the same hour. `/api/show` reports
+   * `completion, tools, insert`, and the router's capability check passed it —
+   * but reporting tool support and emitting a tool call are different things.
+   * Asked to write a file, with the tool declared and the instruction "call the
+   * tool; do not describe it", the two models behave like this:
+   *
+   *   qwen2.5-coder:7b     0 tool calls — it put
+   *                        {"name": "write_file", "arguments": {...}}
+   *                        in the message *content* as text
+   *   qwen2.5:7b-instruct  1 tool call, correctly in message.tool_calls
+   *
+   * So every layer of Implementation saw prose, wrote nothing, and reported
+   * no_progress. The capability report is about the model's template metadata;
+   * it is not a measurement of behaviour, and this role needs the behaviour.
+   *
+   * Using it would mean parsing tool calls out of message content, which is a
+   * real technique and a deliberate piece of work — not something to acquire by
+   * accident while changing a default.
    */
-  coder:    { provider: 'ollama', model: 'qwen2.5-coder:7b' },
+  coder:    { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
   critic:   { provider: 'ollama', model: 'llava:latest' },
 }

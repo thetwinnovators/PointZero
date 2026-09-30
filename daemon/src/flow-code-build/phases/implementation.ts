@@ -192,10 +192,34 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
         // is where they are already looking.
         ctx.log(`${layer.id}: ${result.stop} after ${result.turns} turn(s), `
           + `${result.toolCalls} tool call(s)${result.reason ? ` — ${result.reason}` : ''}`)
-        if (result.stop === 'blocked') {
-          return { status: 'blocked', reason: `${layer.id}: ${result.reason ?? 'the agent could not continue'}`, model }
+        /*
+         * ── A layer that did nothing is not a layer that is done ──────────
+         *
+         * Only `blocked` used to stop the phase, so `no_progress` — which the
+         * agent loop returns for "the model described the work instead of
+         * doing it, twice running, and wrote no files" — was pushed onto
+         * layersDone and the phase carried on building on nothing.
+         *
+         * That is how a run reached Critique with empty dependency lists: the
+         * dependencies layer reported no_progress, the phase recorded it as
+         * built, and seven more layers were written against packages that were
+         * never going to be installed. Watched again on 2026-09-30 in its pure
+         * form — all eight layers no_progress in eighty seconds, zero tool
+         * calls in the database, and the phase still reached the end.
+         *
+         * A phase that says it built eight layers when it built none is the
+         * one failure this system exists to not have.
+         */
+        if (result.stop === 'blocked' || result.stop === 'no_progress') {
+          return {
+            status: 'blocked',
+            reason: `${layer.id}: ${result.reason ?? 'the agent could not continue'}`,
+            model,
+          }
         }
-        layersDone.push(layer.id)
+        // `max_turns` wrote something but did not finish. Recorded as what it
+        // is rather than promoted to complete or treated as a failure.
+        layersDone.push(result.stop === 'max_turns' ? `${layer.id} (incomplete)` : layer.id)
 
         // ── Lint this layer before building on it ──────────────────────────
         lastLint = lintSource(collectSource(workspace), {
