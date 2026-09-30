@@ -42,7 +42,7 @@ const CHECKPOINT_FILE = {
 const MAX_LOG_LINES = 500
 
 /** Below this the workspace stops shrinking and the page scrolls instead. */
-const MIN_WORKSPACE_H = 420
+const MIN_WORKSPACE_H = 360
 
 /** h:mm:ss, or m:ss while it is still short enough to read at a glance. */
 function clock(seconds) {
@@ -381,6 +381,10 @@ export default function RunView({ runId }) {
    */
   const workspaceRef = useRef(null)
   const [workspaceH, setWorkspaceH] = useState(null)
+  // `ready` is in the deps because the measured element renders after this
+  // component's early return: on the very first pass the ref is still null, and
+  // an effect with empty deps would never look again.
+  const ready = state != null
   useLayoutEffect(() => {
     const el = workspaceRef.current
     if (!el) return undefined
@@ -402,14 +406,25 @@ export default function RunView({ runId }) {
       const host = scrollHost()
       const bottom = host ? host.getBoundingClientRect().bottom : window.innerHeight
       // 24px is the page's own bottom padding.
-      setWorkspaceH(Math.max(MIN_WORKSPACE_H, bottom - top - 24))
+      const next = Math.max(MIN_WORKSPACE_H, Math.round(bottom - top - 24))
+      // A tolerance, because this reads a box whose height it also sets:
+      // the header above can wrap, which moves `top` and corrects the height,
+      // which changes the page height again. Converging, but it should settle
+      // rather than chase a sub-pixel.
+      setWorkspaceH((prev) => (prev != null && Math.abs(prev - next) < 2 ? prev : next))
     }
     measure()
     window.addEventListener('resize', measure)
+
+    // The shell's scrolling region, for window and chrome changes; and the run
+    // view itself, for the header and phase strip growing a line.
     const observer = new ResizeObserver(measure)
-    observer.observe(document.body)
+    const host = scrollHost()
+    if (host) observer.observe(host)
+    if (el.parentElement) observer.observe(el.parentElement)
+
     return () => { window.removeEventListener('resize', measure); observer.disconnect() }
-  }, [])
+  }, [ready])
   const [busy, setBusy] = useState(false)
   const [checkpoint, setCheckpoint] = useState({ status: 'idle' })
   const [openFile, setOpenFile] = useState(null)

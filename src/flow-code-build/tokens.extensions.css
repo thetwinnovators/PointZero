@@ -108,6 +108,13 @@
   /* RunView measures the window and overrides --pane-h; this is the height
      before that lands, and on any layout where the measurement cannot run. */
   height: var(--pane-h);
+  /*
+   * Without this the row is auto-sized: the grid box is the height above, the
+   * row underneath it is as tall as its tallest child, and a column spills out
+   * of the bottom of its own container. minmax(0, 1fr) pins the row to the
+   * grid and lets a column with min-height:0 shrink and scroll instead.
+   */
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .fcb-terminal { height: var(--terminal-h); }
