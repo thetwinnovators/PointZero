@@ -76,6 +76,37 @@ const TABLES = [
     created_at  TEXT NOT NULL
   )`,
 
+  // Directions proposed, chosen and rejected — so later runs on this project
+  // are not offered the same three looks again (spec §4.8).
+  `CREATE TABLE IF NOT EXISTS fcb_design_memory (
+    id              TEXT PRIMARY KEY,
+    project_id      TEXT NOT NULL,
+    run_id          TEXT NOT NULL,
+    direction_id    TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    signature       TEXT NOT NULL,
+    density         TEXT NOT NULL,
+    palette         TEXT NOT NULL,
+    type_family     TEXT NOT NULL,
+    chosen          INTEGER NOT NULL DEFAULT 0,
+    rejected_reason TEXT,
+    created_at      TEXT NOT NULL
+  )`,
+
+  // One row per critique iteration, with its scores and screenshots, so the UI
+  // can scrub through the history rather than only showing the last verdict.
+  `CREATE TABLE IF NOT EXISTS fcb_critique_rounds (
+    id           TEXT PRIMARY KEY,
+    run_id       TEXT NOT NULL,
+    iteration    INTEGER NOT NULL,
+    scores_json  TEXT NOT NULL,
+    issues_json  TEXT NOT NULL,
+    shots_json   TEXT NOT NULL,
+    total        INTEGER NOT NULL,
+    verdict      TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+  )`,
+
   // One row per request. `key` is the grant identity from commandTiers
   // (`npm:install`), deliberately narrower than the command name so that
   // allowing one npm subcommand does not allow the rest of npm.
@@ -110,6 +141,8 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS fcb_nodes_run_idx        ON fcb_phase_nodes (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_artifacts_run_idx    ON fcb_artifacts (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_tool_calls_run_idx   ON fcb_tool_calls (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_design_mem_proj_idx  ON fcb_design_memory (project_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_critique_run_idx     ON fcb_critique_rounds (run_id)`,
 ]
 
 export function migrateFlowCodeBuild(db: Database.Database): void {

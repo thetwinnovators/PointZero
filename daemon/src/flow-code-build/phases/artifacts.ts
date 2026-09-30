@@ -17,10 +17,19 @@ import type { Workspace } from '../execution/workspace.js'
 export const BUILD_DIR = '.flow/build'
 
 export function writeArtifact(workspace: Workspace, relPath: string, contents: string): string {
-  const abs = workspace.resolve(`${BUILD_DIR}/${relPath}`)
+  return writeWorkspaceFile(workspace, `${BUILD_DIR}/${relPath}`, contents)
+}
+
+/**
+ * Write anywhere in the workspace — for the things that are part of the
+ * application rather than the record of building it, like `tokens/tokens.css`.
+ * Still through the jail; a phase gets no more reach than a tool does.
+ */
+export function writeWorkspaceFile(workspace: Workspace, relPath: string, contents: string): string {
+  const abs = workspace.resolve(relPath)
   mkdirSync(dirname(abs), { recursive: true })
   writeFileSync(abs, contents, 'utf8')
-  return `${BUILD_DIR}/${relPath}`
+  return relPath
 }
 
 /** Markdown list, or an explicit line saying there were none. */

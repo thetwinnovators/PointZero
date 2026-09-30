@@ -48,6 +48,17 @@ const GateDecision = z.discriminatedUnion('choice', [
   z.object({ choice: z.literal('redirect'), text: z.string().min(1) }),
 ])
 
+const DirectionDecision = z.discriminatedUnion('choice', [
+  z.object({ choice: z.literal('pick'), directionId: z.string().min(1) }),
+  z.object({ choice: z.literal('regenerate') }),
+])
+
+const CritiqueDecision = z.discriminatedUnion('choice', [
+  z.object({ choice: z.literal('continue') }),
+  z.object({ choice: z.literal('accept') }),
+  z.object({ choice: z.literal('direction'), text: z.string().min(1) }),
+])
+
 const ApprovalDecision = z.object({
   decision: z.enum(['allowed_once', 'allowed_project', 'denied']),
 })
@@ -130,6 +141,28 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     return { accepted: true }
   })
 
+  app.post(`${base}/runs/:id/direction`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    const parsed = DirectionDecision.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+
+    void engine.directionDecision(id, parsed.data).catch(() => { /* recorded on the node */ })
+    return { accepted: true }
+  })
+
+  app.post(`${base}/runs/:id/critique-decision`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    const parsed = CritiqueDecision.safeParse(req.body ?? {})
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
+
+    void engine.critiqueDecision(id, parsed.data).catch(() => { /* recorded on the node */ })
+    return { accepted: true }
+  })
+
   app.post(`${base}/runs/:id/phases/:phase/rerun`, (req, reply) => {
     if (!requireAuth(req, reply)) return
     const { id, phase } = req.params as { id: string; phase: string }
@@ -166,6 +199,18 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     const run = store.getRun(id)
     if (!run) return reply.code(404).send({ error: 'no such run' })
 
+    // `reply.raw.writeHead` bypasses Fastify's reply pipeline, so @fastify/cors
+    // never fires here and the headers are set by hand. They deliberately match
+    // the daemon's own policy — `origin: true`, and no credentials.
+    //
+    // Reflecting the origin is safe here only because there is nothing ambient
+    // for a browser to attach: `requireAuth` accepts a bearer header and
+    // nothing else, no cookie and no query token, and cross-origin JavaScript
+    // cannot obtain that header. Allowing credentials, which an earlier version
+    // of this route did, would have been both meaningless and wrong — it grants
+    // more than the rest of the daemon does. If cookie auth is ever introduced,
+    // this reflection becomes a data-exfiltration hole and must be replaced
+    // with an allowlist before that lands.
     const origin = (req.headers.origin as string | undefined) ?? '*'
     reply.raw.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -173,7 +218,6 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Credentials': 'true',
     })
 
     const send = (payload: unknown): void => {

@@ -1,0 +1,245 @@
+/**
+ * Implementation — the agent builds the application, layer by layer.
+ *
+ * Layer by layer rather than all at once (spec §10.2) because each layer is the
+ * next one's vocabulary: primitives are what composites are made of, and a
+ * model asked for everything in one turn writes a features directory that
+ * imports components it never wrote.
+ *
+ * The anti-slop linter runs after every layer, not at the end. A token
+ * violation introduced in the primitives is copied into forty components by the
+ * time the views are written, and fixing it then is a rewrite; fixing it at the
+ * layer that introduced it is one edit.
+ */
+
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { loadPrompt, asData } from '../prompts/index.js'
+import { writeArtifact } from './artifacts.js'
+import { Blueprint, ResearchFindings } from '../contracts.js'
+import { Direction } from '../design-engine/directions.js'
+import { lintSource, formatForCoder, type LintFile, type LintResult } from '../design-engine/antiSlop.js'
+import { runAgentLoop } from '../orchestrator/agentLoop.js'
+import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
+import type { Toolkit } from '../execution/tools.js'
+import type { Limiter } from '../execution/limits.js'
+import type { Workspace } from '../execution/workspace.js'
+
+export interface ImplementationDeps {
+  toolkit: Toolkit
+  limiter: Limiter
+}
+
+/** Spec §10.2's build order. Each entry is one pass of the agent loop. */
+const LAYERS: Array<{ id: string; goal: string; maxTurns: number }> = [
+  {
+    id: 'scaffold',
+    maxTurns: 10,
+    goal: 'Create the project scaffold: package.json with dev/build/test scripts, the bundler config, '
+      + 'index.html, the entry module, and a global stylesheet that imports tokens/tokens.css and sets '
+      + 'the page background, text colour, font family and a sensible default line-height from tokens. '
+      + 'Do not install dependencies yet.',
+  },
+  {
+    id: 'dependencies',
+    maxTurns: 6,
+    goal: 'Install the dependencies the scaffold declares, then confirm the dev server starts and stop it again.',
+  },
+  {
+    id: 'primitives',
+    maxTurns: 14,
+    goal: 'Build the primitives from the component taxonomy — the token-bound building blocks with no domain '
+      + 'knowledge. Each one takes its colours, spacing, radius, type and motion from tokens, and has a visible '
+      + 'focus-visible style. Include their loading and disabled states where they have them.',
+  },
+  {
+    id: 'patterns',
+    maxTurns: 12,
+    goal: 'Build the state patterns: EmptyState, ErrorState, Skeleton and an async view wrapper. These are what '
+      + 'every data view uses for its empty, loading, error and partial states, so they must be genuinely designed — '
+      + 'an empty state explains why it is empty and offers the next action.',
+  },
+  {
+    id: 'contracts',
+    maxTurns: 12,
+    goal: 'Write the typed data contracts from the blueprint with runtime validation at the boundary, and a local '
+      + 'data layer backed by realistic domain fixtures. This is a real implementation behind the same interface a '
+      + 'server would satisfy, not a stub: name it so the swap point is obvious.',
+  },
+  {
+    id: 'features',
+    maxTurns: 18,
+    goal: 'Build the feature modules that carry the core flows, using the primitives, patterns and contracts. '
+      + 'Every data-driven view renders loading, empty, error, partial and success.',
+  },
+  {
+    id: 'views',
+    maxTurns: 14,
+    goal: 'Build the routes and page layouts that compose the features, and wire the entry module to them. '
+      + 'The primary screen must do the job the brief names, and the signature element must actually be present.',
+  },
+  {
+    id: 'polish',
+    maxTurns: 10,
+    goal: 'Cross-cutting pass: focus management, keyboard order, motion from the motion tokens only, '
+      + 'and the reduced-motion path. Then run the tests and the build and fix what fails.',
+  },
+]
+
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.flow', 'coverage'])
+
+/** Everything the linter should see: the app's own source, not its packages. */
+export function collectSource(workspace: Workspace): LintFile[] {
+  const out: LintFile[] = []
+  const walk = (dir: string): void => {
+    let entries
+    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return }
+    for (const e of entries) {
+      if (SKIP_DIRS.has(e.name)) continue
+      const full = join(dir, e.name)
+      if (e.isDirectory()) { walk(full); continue }
+      if (!/\.(css|scss|html|jsx|tsx|vue|svelte|ts|js)$/i.test(e.name)) continue
+      try {
+        if (statSync(full).size > 400_000) continue
+        out.push({ path: relative(workspace.root, full).split(sep).join('/'), content: readFileSync(full, 'utf8') })
+      } catch { /* unreadable; nothing to lint */ }
+    }
+  }
+  walk(workspace.root)
+  return out
+}
+
+function context(workspace: Workspace): { blueprint: string; tokens: string; direction: Direction | null; research: string } {
+  const read = (rel: string): string => {
+    try { return readFileSync(workspace.resolve(rel), 'utf8') } catch { return '' }
+  }
+  let direction: Direction | null = null
+  try {
+    direction = Direction.parse(JSON.parse(read('.flow/build/chosen-direction.json')))
+  } catch { direction = null }
+  return {
+    blueprint: read('.flow/build/blueprint.json'),
+    tokens: read('tokens/tokens.css'),
+    research: read('.flow/build/research.json'),
+    direction,
+  }
+}
+
+export function createImplementationPhase(deps: ImplementationDeps): PhaseHandler {
+  return {
+    phase: 'implementation',
+
+    async run(ctx: PhaseContext): Promise<PhaseOutcome> {
+      const { run, workspace, store, router } = ctx
+      const provider = router.providerFor('coder')
+      const model = router.configFor('coder').model
+
+      const caps = await provider.capabilities(model)
+      if (caps.source === 'reported' && !caps.tools) {
+        return {
+          status: 'blocked',
+          reason: `${model} does not support tool calling, so the coder cannot touch the workspace. `
+            + 'Choose a tool-capable model for the coder role in Build settings.',
+          model,
+        }
+      }
+
+      const { blueprint, tokens, direction, research } = context(workspace)
+      if (!tokens) return { status: 'blocked', reason: 'tokens/tokens.css is missing; Design has not compiled a direction' }
+
+      let bp: Blueprint
+      let findings: ResearchFindings
+      try {
+        bp = Blueprint.parse(JSON.parse(blueprint))
+        findings = ResearchFindings.parse(JSON.parse(research))
+      } catch (e) {
+        return { status: 'blocked', reason: `the blueprint or research could not be read: ${e instanceof Error ? e.message : String(e)}` }
+      }
+
+      const system = loadPrompt('implement').text
+      const execCtx = { runId: run.id, projectId: run.projectId, phase: 'implementation', workspace }
+      const whitelist = [...run.input.lintWhitelist, ...(direction?.allowedPatterns ?? [])]
+
+      const sharedContext = [
+        asData('BLUEPRINT', JSON.stringify(bp, null, 2)),
+        asData('TOKENS', tokens),
+        direction ? asData('DIRECTION', JSON.stringify(direction, null, 2)) : '',
+        asData('FLOWS', findings.coreFlows.map((f, i) => `${i + 1}. ${f}`).join('\n')),
+      ].filter(Boolean).join('\n\n')
+
+      const layersDone: string[] = []
+      let lastLint: LintResult | null = null
+
+      for (const layer of LAYERS) {
+        ctx.log(`── ${layer.id} ──`)
+        const result = await runAgentLoop({
+          provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
+          system,
+          task: `${sharedContext}\n\n## This pass: ${layer.id}\n\n${layer.goal}`,
+          maxTurns: layer.maxTurns,
+          log: (line) => ctx.log(line),
+          onToolCall: (call) => store.recordToolCall({
+            runId: run.id, phase: 'implementation', tool: call.tool,
+            args: call.args, error: call.error, durationMs: call.durationMs,
+          }),
+        })
+
+        ctx.log(`${layer.id}: ${result.stop} after ${result.turns} turn(s), ${result.toolCalls} tool call(s)`)
+        if (result.stop === 'blocked') {
+          return { status: 'blocked', reason: `${layer.id}: ${result.reason ?? 'the agent could not continue'}`, model }
+        }
+        layersDone.push(layer.id)
+
+        // ── Lint this layer before building on it ──────────────────────────
+        lastLint = lintSource(collectSource(workspace), {
+          tokenFiles: ['tokens/tokens.css', 'tokens/tokens.json'],
+          whitelist,
+        })
+
+        if (lastLint.errors.length > 0 || lastLint.escalated) {
+          ctx.log(`linter: ${lastLint.errors.length} error(s), ${lastLint.warnings.length} warning(s)${lastLint.escalated ? ' — escalated' : ''}`)
+          const fix = await runAgentLoop({
+            provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
+            system,
+            task: `The design linter rejected what was just written. Fix every item, then stop.\n\n${formatForCoder(lastLint)}`,
+            maxTurns: 10,
+            log: (line) => ctx.log(line),
+          })
+          if (fix.stop === 'blocked') {
+            return { status: 'blocked', reason: `${layer.id} lint fixes: ${fix.reason ?? 'the agent could not continue'}`, model }
+          }
+          lastLint = lintSource(collectSource(workspace), {
+            tokenFiles: ['tokens/tokens.css', 'tokens/tokens.json'],
+            whitelist,
+          })
+        }
+      }
+
+      const report = lastLint ?? lintSource(collectSource(workspace), { tokenFiles: ['tokens/tokens.css'], whitelist })
+      writeArtifact(workspace, 'lint.json', `${JSON.stringify(report, null, 2)}\n`)
+
+      if (report.errors.length > 0) {
+        return {
+          status: 'blocked',
+          reason: `${report.errors.length} token violation(s) survived the fix pass — `
+            + `${report.errors.slice(0, 3).map((e) => `${e.file}:${e.line} ${e.rule}`).join(', ')}`,
+          model,
+        }
+      }
+
+      return {
+        status: 'done',
+        outputs: ['.flow/build/lint.json'],
+        evidence: [
+          `${layersDone.length} layers built: ${layersDone.join(', ')}`,
+          `anti-slop linter: 0 errors, ${report.warnings.length} warning(s)`
+          + (report.distinctGenericRules.length ? ` (${report.distinctGenericRules.join(', ')})` : ''),
+        ],
+        decisions: whitelist.length ? [`linter rules allowed by the direction: ${whitelist.join(', ')}`] : [],
+        model,
+      }
+    },
+  }
+}
+
+export const __testing = { LAYERS }

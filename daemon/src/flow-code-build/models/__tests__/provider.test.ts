@@ -28,6 +28,9 @@ function fakeProvider(replies: string[], caps: Partial<Record<string, ProviderCa
       ;(this as any).calls = i
       return { text, model: 'fake-model', ms: 1 }
     },
+    async chatWithTools() {
+      return { text: '', model: 'fake-model', ms: 1, toolCalls: [] }
+    },
     async capabilities(model) {
       return caps[model] ?? { tools: false, vision: false, source: 'unknown' }
     },

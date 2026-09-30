@@ -27,6 +27,13 @@ import { ensureWorkspace } from './execution/workspace.js'
 import { gate0Phase } from './phases/gate0.js'
 import { createResearchPhase } from './phases/research.js'
 import { architecturePhase } from './phases/architecture.js'
+import { designPhase } from './phases/design.js'
+import { createImplementationPhase } from './phases/implementation.js'
+import { createCritiquePhase } from './phases/critique.js'
+import { createHardeningPhase } from './phases/hardening.js'
+import { donePhase } from './phases/done.js'
+import { createToolkit } from './execution/tools.js'
+import { createLimiter } from './execution/limits.js'
 import { registerBuildRoutes } from './routes.js'
 import { SearxngClient } from '../producers/searxng.js'
 
@@ -38,6 +45,8 @@ export interface BuildServiceOptions {
 }
 
 export interface BuildService {
+  toolkit: ReturnType<typeof createToolkit>
+  limiter: ReturnType<typeof createLimiter>
   store: RunStore
   engine: Engine
   events: EventBus
@@ -80,14 +89,29 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
     defaults: DEFAULT_ROLES,
   })
 
+  // One limiter and one toolkit for the service: the limiter's budgets are
+  // per-phase, and a fresh one per run would make "this phase has spent its
+  // budget" mean nothing across a resume.
+  const limiter = createLimiter()
+  const toolkit = createToolkit({ approvals, processes, limiter })
+
   const engine = createEngine({
     store, router, events,
-    handlers: [gate0Phase, createResearchPhase({ searx: opts.searx ?? null }), architecturePhase],
+    handlers: [
+      gate0Phase,
+      createResearchPhase({ searx: opts.searx ?? null }),
+      architecturePhase,
+      designPhase,
+      createImplementationPhase({ toolkit, limiter }),
+      createCritiquePhase({ toolkit, limiter, processes }),
+      createHardeningPhase({ processes }),
+      donePhase,
+    ],
     workspaceFor: (project) => ensureWorkspace(opts.configDir, project.slug),
   })
 
   return {
-    store, engine, events, router, approvals, processes,
+    store, engine, events, router, approvals, processes, toolkit, limiter,
 
     async resumeInterrupted() {
       const interrupted = engine.resumable()

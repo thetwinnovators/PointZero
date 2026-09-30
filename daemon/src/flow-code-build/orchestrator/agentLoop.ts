@@ -1,0 +1,170 @@
+/**
+ * The tool-calling loop.
+ *
+ * Spec §10.1's PLAN → CODE → RUN → OBSERVE → DEBUG → TEST cycle, driven by the
+ * model and executed through the M1 toolkit. Shared between Implementation and
+ * the HTML refactor, because they are the same loop pointed at different work.
+ *
+ * ── What this refuses to do ──────────────────────────────────────────────
+ *
+ * It never treats prose as progress. A model that says "I have created the
+ * component" without calling `write_file` has created nothing, and a loop that
+ * accepted that would report a finished build over an empty directory. So a
+ * turn with no tool calls is either the end (when the model says it is done and
+ * something was actually written) or a prompt to act, never a success.
+ *
+ * It never hides a tool failure. A rejected path, a denied approval, a failing
+ * test — all go back to the model as the tool result, verbatim. That is the
+ * OBSERVE step, and softening it produces a model that keeps trying the thing
+ * that does not work.
+ */
+
+import type { ModelProvider, ConversationMessage, ToolSpec } from '../models/provider.js'
+import type { Toolkit, ExecContext } from '../execution/tools.js'
+import type { Limiter } from '../execution/limits.js'
+
+export interface AgentLoopParams {
+  provider: ModelProvider
+  model: string
+  toolkit: Toolkit
+  execCtx: ExecContext
+  limiter: Limiter
+  system: string
+  task: string
+  /** Turns before the loop gives up on this unit. */
+  maxTurns?: number
+  log: (line: string) => void
+  /** Conversation carried in from a previous unit, when continuity helps. */
+  history?: ConversationMessage[]
+  /** Recorded against the run, so the audit trail covers what the agent did. */
+  onToolCall?: (call: { tool: string; args: unknown; error?: string; durationMs: number }) => void
+}
+
+export type LoopStop = 'complete' | 'max_turns' | 'blocked' | 'no_progress'
+
+export interface AgentLoopResult {
+  stop: LoopStop
+  turns: number
+  toolCalls: number
+  filesTouched: string[]
+  finalText: string
+  reason?: string
+  conversation: ConversationMessage[]
+}
+
+const DEFAULT_MAX_TURNS = 14
+/** Result text handed back to a model; longer than this is noise in context. */
+const MAX_RESULT_CHARS = 4_000
+
+function toolSpecs(toolkit: Toolkit): ToolSpec[] {
+  return toolkit.definitions().map((d) => ({
+    name: d.name,
+    description: d.description,
+    parameters: d.parameters,
+  }))
+}
+
+const WRITE_TOOLS = new Set(['write_file', 'edit_file', 'create_directory'])
+
+export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopResult> {
+  const { provider, model, toolkit, execCtx, limiter, log } = params
+  const maxTurns = params.maxTurns ?? DEFAULT_MAX_TURNS
+  const specs = toolSpecs(toolkit)
+
+  const conversation: ConversationMessage[] = [
+    ...(params.history ?? []),
+    { role: 'system', content: params.system },
+    { role: 'user', content: params.task },
+  ]
+
+  const filesTouched = new Set<string>()
+  let toolCalls = 0
+  let turns = 0
+  let lastText = ''
+  let idleTurns = 0
+
+  while (turns < maxTurns) {
+    turns++
+
+    let turn
+    try {
+      turn = await provider.chatWithTools(conversation, specs, { model, numCtx: 16384 })
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err)
+      return {
+        stop: 'blocked', turns, toolCalls, filesTouched: [...filesTouched],
+        finalText: lastText, reason, conversation,
+      }
+    }
+
+    lastText = turn.text || lastText
+
+    if (turn.toolCalls.length === 0) {
+      // Prose. If the model has actually written something and says it is
+      // finished, take it; otherwise say plainly that nothing happened.
+      if (filesTouched.size > 0) {
+        return { stop: 'complete', turns, toolCalls, filesTouched: [...filesTouched], finalText: lastText, conversation }
+      }
+      idleTurns++
+      if (idleTurns >= 2) {
+        return {
+          stop: 'no_progress', turns, toolCalls, filesTouched: [],
+          finalText: lastText, conversation,
+          reason: 'the model described the work instead of doing it, twice running, and wrote no files',
+        }
+      }
+      conversation.push({ role: 'assistant', content: turn.text })
+      conversation.push({
+        role: 'user',
+        content: 'Nothing was written. Describing the change does not make it. '
+          + 'Call write_file or edit_file with the actual contents now.',
+      })
+      continue
+    }
+
+    idleTurns = 0
+    conversation.push({ role: 'assistant', content: turn.text || '' })
+
+    for (const call of turn.toolCalls) {
+      const budget = limiter.tool(execCtx.phase)
+      if (!budget.ok) {
+        return {
+          stop: 'blocked', turns, toolCalls, filesTouched: [...filesTouched],
+          finalText: lastText, reason: budget.reason, conversation,
+        }
+      }
+
+      toolCalls++
+      const started = Date.now()
+      let content: string
+      let ok = true
+      try {
+        const result = await toolkit.run(call.name, call.arguments, execCtx)
+        const text = typeof result === 'string' ? result : JSON.stringify(result)
+        content = text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}… [truncated]` : text
+        if (WRITE_TOOLS.has(call.name) && typeof call.arguments.path === 'string') {
+          filesTouched.add(call.arguments.path)
+        }
+      } catch (err) {
+        ok = false
+        // Verbatim. This is the OBSERVE step; a friendlier message would hide
+        // the sandbox violation or the failing assertion the model must react to.
+        content = `ERROR: ${err instanceof Error ? err.message : String(err)}`
+      }
+
+      log(`${ok ? '·' : '✗'} ${call.name}${call.arguments.path ? ` ${String(call.arguments.path)}` : ''} (${Date.now() - started}ms)`)
+      params.onToolCall?.({
+        tool: call.name, args: call.arguments,
+        error: ok ? undefined : content, durationMs: Date.now() - started,
+      })
+
+      conversation.push({ role: 'tool', name: call.name, content })
+    }
+  }
+
+  return {
+    stop: 'max_turns', turns, toolCalls, filesTouched: [...filesTouched],
+    finalText: lastText, conversation,
+    reason: `the unit was not finished within ${maxTurns} turns`,
+  }
+}

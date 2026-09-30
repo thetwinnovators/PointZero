@@ -62,6 +62,17 @@ export type GateDecision =
   | { choice: 'upgrades'; upgrades: string[] }
   | { choice: 'redirect'; text: string }
 
+/** Answering the direction picker (spec §4.2, §8). */
+export type DirectionDecision =
+  | { choice: 'pick'; directionId: string }
+  | { choice: 'regenerate' }
+
+/** Answering the screenshot review checkpoint (spec §4.6). */
+export type CritiqueDecision =
+  | { choice: 'continue' }
+  | { choice: 'accept' }
+  | { choice: 'direction'; text: string }
+
 export interface EngineOptions {
   store: RunStore
   router: ModelRouter
@@ -78,6 +89,10 @@ export interface Engine {
   rerun(runId: string, phase: Phase): Promise<BuildRun>
   /** Answer a Gate 0 halt and carry on (spec §5.3, §8). */
   gateDecision(runId: string, decision: GateDecision): Promise<BuildRun>
+  /** Answer the direction picker and carry on. */
+  directionDecision(runId: string, decision: DirectionDecision): Promise<BuildRun>
+  /** Answer the screenshot review checkpoint and carry on. */
+  critiqueDecision(runId: string, decision: CritiqueDecision): Promise<BuildRun>
   cancel(runId: string): void
   /** Runs left mid-flight by a restart — what `advance` should be called on. */
   resumable(): BuildRun[]
@@ -229,6 +244,55 @@ export function createEngine(opts: EngineOptions): Engine {
       }
 
       return this.rerun(runId, 'gate0')
+    },
+
+    async directionDecision(runId, decision) {
+      if (!store.getRun(runId)) throw new Error(`no_such_run: ${runId}`)
+
+      if (decision.choice === 'regenerate') {
+        // Clear the pick so Design takes its first path again, and re-run it.
+        store.updateRunInput(runId, { chosenDirectionId: undefined })
+        log(runId, 'Design: asked for three more directions.')
+        return this.rerun(runId, 'design')
+      }
+
+      store.updateRunInput(runId, { chosenDirectionId: decision.directionId })
+      store.updateNode(runId, 'design', { decisions: [`direction: ${decision.directionId}`] })
+      log(runId, `Design: direction ${decision.directionId} chosen.`)
+      return this.rerun(runId, 'design')
+    },
+
+    async critiqueDecision(runId, decision) {
+      const run = store.getRun(runId)
+      if (!run) throw new Error(`no_such_run: ${runId}`)
+
+      if (decision.choice === 'accept') {
+        // The user has looked at the screenshots and said it is good enough.
+        // Recorded as their decision rather than as a passing score, so the
+        // Done report can tell the difference.
+        store.updateNode(runId, 'critique', {
+          status: 'done',
+          decisions: ['accepted by the user below the ship threshold'],
+          evidence: ['accepted by the user after reviewing the screenshots'],
+          completedAt: new Date().toISOString(),
+        })
+        log(runId, 'Critique: accepted by the user.')
+        store.setRunStatus(runId, 'running', { currentPhase: 'hardening', error: null })
+        return this.advance(runId)
+      }
+
+      if (decision.choice === 'direction') {
+        store.updateNode(runId, 'critique', { decisions: [`user direction: ${decision.text}`] })
+        store.updateRunInput(runId, {
+          concept: `${run.input.concept}
+
+Design direction from the user after review: ${decision.text}`,
+        })
+        log(runId, 'Critique: given a direction by the user; iterating again.')
+      } else {
+        log(runId, "Critique: iterating again at the user's request.")
+      }
+      return this.rerun(runId, 'critique')
     },
 
     cancel(runId) {

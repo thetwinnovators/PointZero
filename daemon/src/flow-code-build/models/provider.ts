@@ -44,14 +44,50 @@ export interface ProviderCapabilities {
   source: 'reported' | 'unknown'
 }
 
+/** A tool offered to a model, in the shape tool-calling APIs expect. */
+export interface ToolSpec {
+  name: string
+  description: string
+  parameters: Record<string, unknown>
+}
+
+export interface ToolCall {
+  name: string
+  arguments: Record<string, unknown>
+}
+
+export interface ToolTurnResult extends TextResult {
+  /** Empty when the model answered with prose instead of calling anything. */
+  toolCalls: ToolCall[]
+}
+
+/** A tool result fed back to the model. */
+export interface ToolMessage {
+  role: 'tool'
+  content: string
+  name: string
+}
+
+export type ConversationMessage = ChatMessage | ToolMessage
+
 export interface ModelProvider {
   readonly id: string
   chat(messages: ChatMessage[], opts?: CallOptions): Promise<TextResult>
+  /**
+   * One turn of a tool-calling conversation. Returns the calls the model wants
+   * made; running them is the caller's job, because the caller is the only
+   * thing that knows what is allowed.
+   *
+   * Throws rather than degrading when the model has no tool support: a silent
+   * fallback to prose produces an agent that narrates edits it never made.
+   */
+  chatWithTools(messages: ConversationMessage[], tools: ToolSpec[], opts?: CallOptions): Promise<ToolTurnResult>
   /** Ask the provider what a model can do. Never guesses. */
   capabilities(model: string): Promise<ProviderCapabilities>
   /** Whether the provider is reachable at all. */
   available(): Promise<boolean>
 }
+
 
 /** Thrown when a model's answer could not be read as the requested shape. */
 export class ModelOutputError extends Error {

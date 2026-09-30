@@ -19,7 +19,9 @@ import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-export type PromptName = 'gate0' | 'research' | 'architecture'
+export type PromptName =
+  | 'gate0' | 'research' | 'architecture'
+  | 'brief' | 'directions' | 'implement' | 'critique'
 
 const cache = new Map<PromptName, { text: string; version: string }>()
 

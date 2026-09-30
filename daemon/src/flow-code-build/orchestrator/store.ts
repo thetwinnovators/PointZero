@@ -14,6 +14,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
+import { z } from 'zod'
 import {
   BuildInput, BuildProject, BuildRun, PhaseNode, PHASES, PHASE_DEPENDENCIES,
   type Phase, type PhaseStatus, type RunStatus, type RoleConfig,
@@ -22,17 +23,19 @@ import {
 const now = (): string => new Date().toISOString()
 
 export interface RunStore {
+  /** The underlying connection, for modules that own their own tables. */
+  __db?: import('better-sqlite3').Database
   createProject(input: { slug: string; name: string; workspacePath: string; settings?: Record<string, RoleConfig> }): BuildProject
   getProject(id: string): BuildProject | null
   getProjectBySlug(slug: string): BuildProject | null
   listProjects(): BuildProject[]
 
-  createRun(projectId: string, input: BuildInput): BuildRun
+  createRun(projectId: string, input: z.input<typeof BuildInput>): BuildRun
   getRun(id: string): BuildRun | null
   listRuns(projectId?: string): BuildRun[]
   setRunStatus(id: string, status: RunStatus, opts?: { currentPhase?: Phase | null; error?: string | null }): void
   /** Change the run's own input — how a Gate 0 decision is recorded. */
-  updateRunInput(id: string, patch: Partial<BuildInput>): BuildRun | null
+  updateRunInput(id: string, patch: Partial<z.input<typeof BuildInput>>): BuildRun | null
 
   nodes(runId: string): PhaseNode[]
   node(runId: string, phase: Phase): PhaseNode | null
@@ -108,6 +111,10 @@ export function createRunStore(db: Database.Database): RunStore {
   })
 
   return {
+    // Exposed so sibling modules (design memory, critique rounds) can share the
+    // connection rather than opening a second one against the same file.
+    __db: db,
+
     createProject(input) {
       const project: BuildProject = {
         id: randomUUID(), slug: input.slug, name: input.name,

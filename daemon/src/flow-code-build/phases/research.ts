@@ -18,6 +18,7 @@ import { loadPrompt, asData } from '../prompts/index.js'
 import { writeArtifact, bullets } from './artifacts.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import { SearxngClient, type SearxResult } from '../../producers/searxng.js'
+import { takeInventory, renderInventory } from '../refactor/inventory.js'
 
 const MAX_QUERIES = 6
 const MAX_SOURCES = 18
@@ -164,6 +165,34 @@ export function createResearchPhase(deps: ResearchDeps = {}): PhaseHandler {
         { model, temperature: 0.3, numCtx: 8192 },
       )
 
+      // R1 — snapshot and inventory the originals before anything touches them.
+      // Done here because Research is the first phase that deep-reads assets,
+      // and the inventory must be taken from the untouched files.
+      const inventoryNotes: string[] = []
+      if (run.input.htmlFiles.length > 0) {
+        try {
+          const inventories = await takeInventory(workspace, run.input.htmlFiles)
+          writeArtifact(workspace, 'inventory.json', `${JSON.stringify(inventories, null, 2)}
+`)
+          writeArtifact(workspace, 'inventory.md', renderInventory(inventories))
+          const totals = inventories.reduce((a, i) => ({
+            blocks: a.blocks + i.counts.blocks, links: a.links + i.counts.links,
+            fields: a.fields + i.counts.fields, images: a.images + i.counts.images,
+          }), { blocks: 0, links: 0, fields: 0, images: 0 })
+          inventoryNotes.push(`inventoried ${inventories.length} page(s): ${totals.blocks} text blocks, `
+            + `${totals.links} links, ${totals.fields} form fields, ${totals.images} images`)
+          ctx.log(inventoryNotes[0] as string)
+        } catch (e) {
+          // A refactor that cannot read its originals must not proceed to
+          // rebuild them: there would be nothing to check parity against.
+          return {
+            status: 'blocked',
+            reason: `the supplied HTML could not be inventoried, so a refactor could not be verified: `
+              + `${e instanceof Error ? e.message : String(e)}`,
+          }
+        }
+      }
+
       const path = writeArtifact(workspace, 'research.md', renderResearch(findings, sources, searchNote, model))
       store.recordArtifact(run.id, 'research', 'research', path)
       writeArtifact(workspace, 'research.json', `${JSON.stringify(findings, null, 2)}\n`)
@@ -174,6 +203,7 @@ export function createResearchPhase(deps: ResearchDeps = {}): PhaseHandler {
         evidence: [
           `${findings.coreFlows.length} core flow(s), ${findings.successCriteria.length} success criteria`,
           sources.length ? `${sources.length} sources cited` : 'no external sources — stated in research.md',
+          ...inventoryNotes,
         ],
         decisions: [searchNote],
         model,

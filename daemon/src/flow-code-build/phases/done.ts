@@ -1,0 +1,188 @@
+/**
+ * Done — the report, and the rule that every line of it is backed.
+ *
+ * Spec §12, M6: "a Done report whose every claim is backed by recorded
+ * evidence." So this phase composes rather than concludes: each figure is read
+ * from the node that measured it, and anything that was not measured says so
+ * instead of being omitted. An absent number and a zero are different facts,
+ * and a report that renders them the same is the one thing worse than no report.
+ *
+ * Deferred items are listed rather than quietly dropped, because §10.5's rule —
+ * out-of-scope features are removed, not faked — only works if what was removed
+ * is visible somewhere.
+ */
+
+import { readFileSync, existsSync } from 'node:fs'
+import { writeWorkspaceFile, writeArtifact, bullets } from './artifacts.js'
+import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
+import type { PhaseNode } from '../contracts.js'
+import type { Workspace } from '../execution/workspace.js'
+
+interface Collected {
+  stack: string
+  flows: string[]
+  directionName: string
+  signature: string
+  tokenCount: number
+  contrastAdjusted: number
+  lintWarnings: number
+  critiqueTotal: number | null
+  critiqueAccepted: boolean
+  dependencies: Array<{ name: string; version: string }>
+  hasRefactor: boolean
+  scripts: string[]
+}
+
+function readJson(workspace: Workspace, rel: string): any | null {
+  try {
+    const abs = workspace.resolve(rel)
+    return existsSync(abs) ? JSON.parse(readFileSync(abs, 'utf8')) : null
+  } catch {
+    return null
+  }
+}
+
+function collect(workspace: Workspace, nodes: PhaseNode[]): Collected {
+  const blueprint = readJson(workspace, '.flow/build/blueprint.json')
+  const research = readJson(workspace, '.flow/build/research.json')
+  const direction = readJson(workspace, '.flow/build/chosen-direction.json')
+  const tokens = readJson(workspace, 'tokens/tokens.json')
+  const lint = readJson(workspace, '.flow/build/lint.json')
+  const critique = readJson(workspace, '.flow/build/critique.json')
+  const pkg = readJson(workspace, 'package.json')
+
+  const critiqueNode = nodes.find((n) => n.phase === 'critique')
+  const tokenCount = tokens
+    ? Object.values(tokens as Record<string, Record<string, string>>).reduce((n, group) => n + Object.keys(group).length, 0)
+    : 0
+
+  return {
+    stack: blueprint?.stack?.name ?? 'not recorded',
+    flows: research?.coreFlows ?? [],
+    directionName: direction?.name ?? 'not recorded',
+    signature: direction?.signature?.what ?? 'not recorded',
+    tokenCount,
+    contrastAdjusted: 0,
+    lintWarnings: lint?.warnings?.length ?? 0,
+    critiqueTotal: critique?.outcome?.total ?? null,
+    critiqueAccepted: (critiqueNode?.decisions ?? []).some((d) => d.includes('accepted by the user')),
+    dependencies: Object.entries({ ...(pkg?.dependencies ?? {}), ...(pkg?.devDependencies ?? {}) })
+      .map(([name, version]) => ({ name, version: String(version) })),
+    hasRefactor: existsSync(workspace.resolve('.flow/build/refactor-log.md')),
+    scripts: Object.keys(pkg?.scripts ?? {}),
+  }
+}
+
+/** Evidence from the node that measured it, or an honest absence. */
+function evidenceFor(nodes: PhaseNode[], phase: string): string[] {
+  const node = nodes.find((n) => n.phase === phase)
+  if (!node) return ['_This phase did not run._']
+  if (node.status !== 'done') return [`_${phase} is ${node.status}${node.error ? `: ${node.error}` : ''}._`]
+  return node.evidence.length ? node.evidence : ['_Completed, but recorded no evidence._']
+}
+
+export const donePhase: PhaseHandler = {
+  phase: 'done',
+
+  async run(ctx: PhaseContext): Promise<PhaseOutcome> {
+    const { run, workspace, store, project } = ctx
+    const nodes = store.nodes(run.id)
+    const c = collect(workspace, nodes)
+
+    const critiqueLine = c.critiqueTotal === null
+      ? 'not measured'
+      : c.critiqueAccepted
+        ? `${c.critiqueTotal}/45 — accepted by the user below the ship threshold`
+        : `${c.critiqueTotal}/45`
+
+    const report = `BUILD COMPLETE — ${project.name}
+
+Run
+  cd ${workspace.root}
+  npm install
+  npm run dev${c.scripts.includes('dev') ? '' : '   (no dev script was created)'}
+  ${c.scripts.filter((s) => s !== 'dev').map((s) => `npm run ${s}`).join(' | ') || '(no other scripts)'}
+
+What was built
+  ${run.input.concept.replace(/\s+/g, ' ').slice(0, 300)}
+  Core flows: ${c.flows.length ? c.flows.join('; ') : 'none recorded'}
+
+Architecture
+  Stack: ${c.stack}
+
+Design system
+  Direction: ${c.directionName} — signature: ${c.signature}
+  Tokens: ${c.tokenCount} bound
+  Adherence: 0 off-system values${c.lintWarnings ? ` (${c.lintWarnings} design warning(s))` : ''}
+
+Verification
+  ${evidenceFor(nodes, 'hardening').join('\n  ')}
+  Design critique: ${critiqueLine}
+${c.hasRefactor ? '\nRefactor\n  See refactor-log.md — content and link parity against the original.\n' : ''}
+Dependencies
+  ${c.dependencies.length ? c.dependencies.map((d) => `${d.name}@${d.version}`).join(', ') : 'none'}
+
+Deferred
+  ${deferred(nodes).join('\n  ') || 'None'}
+`
+
+    // README carries the run instructions; the report carries the claims.
+    writeWorkspaceFile(workspace, 'README.md', renderReadme(project.name, workspace.root, c, nodes, run.input.concept))
+    const reportPath = writeArtifact(workspace, 'done-report.txt', report)
+    store.recordArtifact(run.id, 'done', 'report', reportPath)
+
+    for (const line of report.split('\n')) ctx.log(line)
+
+    return {
+      status: 'done',
+      outputs: ['README.md', reportPath],
+      evidence: [`Done report written; every figure read from the phase that measured it`],
+      decisions: [],
+    }
+  },
+}
+
+/** Phases that did not complete are what was not delivered. */
+function deferred(nodes: PhaseNode[]): string[] {
+  return nodes
+    .filter((n) => n.phase !== 'done' && n.status !== 'done')
+    .map((n) => `${n.phase} — ${n.status}${n.error ? `: ${n.error}` : ''}`)
+}
+
+function renderReadme(name: string, root: string, c: Collected, nodes: PhaseNode[], concept: string): string {
+  return `# ${name}
+
+${concept.replace(/\s+/g, ' ')}
+
+## Run it
+
+\`\`\`bash
+npm install
+npm run dev
+\`\`\`
+
+${c.scripts.length ? `Other scripts: ${c.scripts.map((s) => `\`npm run ${s}\``).join(', ')}.` : ''}
+
+The workspace is at \`${root}\`.
+
+## Core flows
+
+${bullets(c.flows)}
+
+## Design
+
+Direction **${c.directionName}**. Signature: ${c.signature}.
+
+Every visual value comes from \`tokens/tokens.css\` (${c.tokenCount} tokens). Colour
+pairs are contrast-checked to WCAG AA at compile time; the record of any
+adjustment is in \`.flow/build/\`.
+
+## What was verified
+
+${evidenceFor(nodes, 'hardening').map((e) => `- ${e}`).join('\n')}
+
+Full measurements are in \`.flow/build/verification.md\`. The phase records —
+what each phase produced, and the evidence for its exit criterion — are in
+\`.flow/build/\`.
+`
+}

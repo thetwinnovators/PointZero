@@ -86,6 +86,10 @@ export const BuildInput = z.object({
   stack: z.string().optional(),
   /** The user already accepted the Gate 0 critique. */
   gateApproved: z.boolean().default(false),
+  /** Set by the direction checkpoint; Design compiles tokens once it is here. */
+  chosenDirectionId: z.string().optional(),
+  /** Rule ids the chosen direction deliberately asks for (spec §4.4). */
+  lintWhitelist: z.array(z.string()).default([]),
 })
 export type BuildInput = z.infer<typeof BuildInput>
 
