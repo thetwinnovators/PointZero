@@ -29,6 +29,8 @@ import { scrubbedEnv } from './commandRunner.js'
 
 /** Lines kept per process. Enough to diagnose a crash, bounded for memory. */
 const MAX_LOG_LINES = 500
+/** Lines of output carried on the error when a process dies before it is up. */
+const EXIT_CONTEXT_LINES = 12
 const MAX_LINE_CHARS = 2_000
 const DEFAULT_READY_TIMEOUT = 60_000
 
@@ -192,9 +194,21 @@ export function createProcessManager(opts: ProcessManagerOptions = {}): ProcessM
           meta.exitCode = code ?? -1
           meta.exitedAt = new Date().toISOString()
           if (meta.status !== 'stopped') setStatus(entry, code === 0 ? 'exited' : 'failed')
-          // Exiting before it was ready is a real failure — the caller asked
-          // for a running server and there is not one.
-          finish(() => reject(new Error(`process_exited: ${meta.command} exited with ${code} before it was ready`)))
+          /*
+           * Exiting before it was ready is a real failure — the caller asked
+           * for a running server and there is not one.
+           *
+           * The last few lines it printed come with it. They were being
+           * captured all along and thrown away at exactly the moment they were
+           * worth something: "npm exited with 1 before it was ready" sent a
+           * reader looking through the whole project for a fault that npm had
+           * already named on the line above.
+           */
+          const tail = entry.logs.slice(-EXIT_CONTEXT_LINES).map((l) => l.trim()).filter(Boolean)
+          const said = tail.length ? `\n${tail.join('\n')}` : ' It printed nothing.'
+          finish(() => reject(new Error(
+            `process_exited: ${meta.command} exited with ${code} before it was ready.${said}`,
+          )))
         })
       })
     },

@@ -1,0 +1,100 @@
+/**
+ * The check that would have caught it.
+ *
+ * The case at the top is not invented. Implementation finished, reported
+ * success, and handed Critique a project whose package.json said
+ * `"dev": "next dev"` with both dependency lists empty, no next in
+ * node_modules, and a plain React source tree with no app/ or pages/.
+ */
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { checkStartable, commandHead } from '../verification/startable.js'
+
+let root: string
+const asWorkspace = () => ({ root } as never)
+
+const manifest = (value: unknown) => writeFileSync(join(root, 'package.json'), JSON.stringify(value), 'utf8')
+const installBin = (name: string) => {
+  const bin = join(root, 'node_modules', '.bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, name), '#!/bin/sh\n', 'utf8')
+}
+
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'fcb-startable-')) })
+afterEach(() => { rmSync(root, { recursive: true, force: true }) })
+
+describe('commandHead', () => {
+  it('takes the first real word', () => {
+    expect(commandHead('next dev')).toBe('next')
+    expect(commandHead('vite --port 3000')).toBe('vite')
+  })
+
+  it('steps over environment assignments', () => {
+    expect(commandHead('NODE_ENV=development next dev')).toBe('next')
+  })
+
+  it('returns null for an empty script', () => {
+    expect(commandHead('   ')).toBe(null)
+  })
+})
+
+describe('checkStartable', () => {
+  it('catches the case that reached Critique', () => {
+    // Exactly what was on disk: a Next dev script, nothing declared, nothing
+    // installed.
+    manifest({ scripts: { dev: 'next dev' }, dependencies: {}, devDependencies: {} })
+    const result = checkStartable(asWorkspace())
+
+    expect(result.ok).toBe(false)
+    expect(result.problem).toContain('next')
+    // The message has to carry the fix, not just the verdict.
+    expect(result.problem).toContain('declares no dependencies')
+  })
+
+  it('passes when the binary the dev script needs is installed', () => {
+    manifest({ scripts: { dev: 'vite' }, devDependencies: { vite: '^5' } })
+    installBin('vite')
+    expect(checkStartable(asWorkspace()).ok).toBe(true)
+  })
+
+  it('accepts a .cmd shim, because this runs on Windows', () => {
+    manifest({ scripts: { dev: 'vite' } })
+    installBin('vite.cmd')
+    expect(checkStartable(asWorkspace()).ok).toBe(true)
+  })
+
+  it('does not demand an install for a system runner', () => {
+    manifest({ scripts: { dev: 'node server.js' } })
+    expect(checkStartable(asWorkspace()).ok).toBe(true)
+  })
+
+  it('says so when there is no dev script at all', () => {
+    manifest({ scripts: { build: 'tsc' } })
+    const result = checkStartable(asWorkspace())
+    expect(result.ok).toBe(false)
+    expect(result.problem).toContain('no "dev" script')
+  })
+
+  it('says so when there is no package.json', () => {
+    expect(checkStartable(asWorkspace()).problem).toContain('no package.json')
+  })
+
+  it('does not throw on a package.json that is not JSON', () => {
+    writeFileSync(join(root, 'package.json'), '{ this is not json', 'utf8')
+    const result = checkStartable(asWorkspace())
+    expect(result.ok).toBe(false)
+    expect(result.problem).toContain('not valid JSON')
+  })
+
+  it('reports a different message when dependencies exist but the binary does not', () => {
+    manifest({ scripts: { dev: 'vite' }, devDependencies: { react: '^18' } })
+    const result = checkStartable(asWorkspace())
+    expect(result.ok).toBe(false)
+    // Not the "declares nothing" wording — that would be wrong here.
+    expect(result.problem).not.toContain('declares no dependencies')
+    expect(result.problem).toContain('not in node_modules/.bin')
+  })
+})

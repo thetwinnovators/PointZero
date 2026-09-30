@@ -19,6 +19,7 @@ import { writeArtifact } from './artifacts.js'
 import { Blueprint, ResearchFindings } from '../contracts.js'
 import { Direction } from '../design-engine/directions.js'
 import { lintSource, formatForCoder, type LintFile, type LintResult } from '../design-engine/antiSlop.js'
+import { checkStartable } from '../verification/startable.js'
 import { runAgentLoop } from '../orchestrator/agentLoop.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { Toolkit } from '../execution/tools.js'
@@ -222,8 +223,52 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
         }
       }
 
+      /*
+       * ── Can it start? ──────────────────────────────────────────────────
+       *
+       * The linter says the code is on the design system. It says nothing
+       * about whether the thing runs, and a pass that produced a package.json
+       * reading `"dev": "next dev"` — no dependencies declared, no next
+       * installed, not a Next.js project — went out of here marked done.
+       * Critique found it a minute later by trying to photograph a server that
+       * could not start, which is a phase failing at something that is not its
+       * job.
+       *
+       * One repair pass, in the same shape as the lint repair above, because
+       * this is usually a one-line disagreement between the scaffold and the
+       * dependency layer rather than a rethink.
+       */
+      let start = checkStartable(workspace)
+      if (!start.ok) {
+        ctx.log(`cannot start: ${start.problem}`)
+        const fix = await runAgentLoop({
+          provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
+          system,
+          task: `The application cannot be started, so nothing can look at it.
+
+${start.problem}
+
+`
+            + 'Fix it and stop. Read package.json first, and make the dev script match what this project '
+            + 'actually is rather than adding a framework it does not use.',
+          maxTurns: 8,
+          budgetKey: 'implementation:startable',
+          log: (line) => ctx.log(line),
+        })
+        start = checkStartable(workspace)
+        ctx.log(`cannot start: ${start.ok ? 'fixed' : 'still broken'}${fix.reason ? ` (${fix.reason})` : ''}`)
+      }
+
       const report = lastLint ?? lintSource(collectSource(workspace), { tokenFiles: ['tokens/tokens.css'], whitelist })
       writeArtifact(workspace, 'lint.json', `${JSON.stringify(report, null, 2)}\n`)
+
+      if (!start.ok) {
+        return {
+          status: 'blocked',
+          reason: `the application cannot be started, so there is nothing to look at: ${start.problem}`,
+          model,
+        }
+      }
 
       if (report.errors.length > 0) {
         return {
@@ -241,6 +286,7 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
           `${layersDone.length} layers built: ${layersDone.join(', ')}`,
           `anti-slop linter: 0 errors, ${report.warnings.length} warning(s)`
           + (report.distinctGenericRules.length ? ` (${report.distinctGenericRules.join(', ')})` : ''),
+          `dev script resolves: ${start.devScript ?? 'none'}`,
         ],
         decisions: whitelist.length ? [`linter rules allowed by the direction: ${whitelist.join(', ')}`] : [],
         model,
