@@ -135,6 +135,72 @@ const PHASE_ICON = {
  * definition, because two copies of a control that grants permission is two
  * chances for them to drift into offering different things.
  */
+/**
+ * The next step, when Build knows it exactly.
+ *
+ * A blocked run used to say "everything it built is still there, ask for the
+ * next change" over an empty box — and somebody reasonably pasted that sentence
+ * back in as their instruction, which is not one, so the model talked and wrote
+ * nothing.
+ *
+ * Build already knew the answer: six package names the import check read out of
+ * the source, and the dev script the startability check read out of
+ * package.json. That is written to blockers.json as data rather than prose, and
+ * offered here as a message that can be sent as it stands.
+ *
+ * Only what a deterministic check found is ever offered. A proposed next step
+ * that is sometimes invented is worse than an empty box, because then the real
+ * ones stop being read.
+ */
+function NextStep({ runId, onSend }) {
+  const [blockers, setBlockers] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    buildApi.getArtifact(runId, '.flow/build/blockers.json')
+      .then((res) => {
+        if (!alive) return
+        const raw = typeof res?.content === 'string' ? JSON.parse(res.content) : res?.content
+        setBlockers(raw ?? null)
+      })
+      // No file means no machine-readable blockers, which is a normal state
+      // and not worth a message of its own.
+      .catch(() => { if (alive) setBlockers(null) })
+    return () => { alive = false }
+  }, [runId])
+
+  const suggestion = blockers?.suggestedFix
+  if (!suggestion) return null
+
+  const missing = blockers?.imports?.missing ?? []
+
+  return (
+    <div className="rounded-xl border border-[var(--color-accent-border)] bg-[var(--color-accent-bg)] p-4">
+      <p className="text-sm font-semibold text-[var(--color-text-primary)]">What needs to happen next</p>
+
+      {missing.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {missing.map((m) => (
+            <li key={m.pkg} className="font-mono text-xs text-[var(--color-text-secondary)]">
+              {m.pkg} <span className="text-[var(--color-text-quaternary)]">— imported by {m.file}, never declared</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-[var(--color-text-secondary)]">
+        {suggestion}
+      </p>
+
+      <div className="mt-3">
+        <Button variant="accent" size="lg" onClick={() => onSend(suggestion)}>
+          <Sparkles size={14} aria-hidden="true" /> Send this to Iterate
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 function ApprovalCard({ approval, busy, onDecide }) {
   return (
     <li className="rounded-lg border border-[var(--color-warning-border)] bg-[var(--color-warning-bg)] p-3">
@@ -372,6 +438,7 @@ export default function RunView({ runId }) {
   const [log, setLog] = useState([])
   const [panelTab, setPanelTab] = useState('log')
   const [sideTab, setSideTab] = useState('files')
+  const [pendingPrompt, setPendingPrompt] = useState(null)
 
   /*
    * Which side panel opens on arrival.
@@ -629,7 +696,12 @@ export default function RunView({ runId }) {
                   <Explorer artifacts={artifacts} nodes={nodes} selected={openFile} onSelect={setOpenFile} />
                 </aside>
               )
-              : <ChatPanel runId={runId} onChanged={reload} />}
+              : <ChatPanel
+                    runId={runId}
+                    onChanged={reload}
+                    prompt={pendingPrompt}
+                    onPromptUsed={() => setPendingPrompt(null)}
+                  />}
           </div>
         </div>
 
@@ -737,9 +809,13 @@ export default function RunView({ runId }) {
                 real and can be taken forward a step at a time.
               */}
               <p className="mb-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-                Everything it built is still there. Ask for the next change and it will be made in the same
-                workspace, under the same approvals.
+                Everything it built is still there, and the next change is made in the same workspace under
+                the same approvals.
               </p>
+
+              <div className="mb-3">
+                <NextStep runId={runId} onSend={(text) => { setSideTab('chat'); setPendingPrompt(text) }} />
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="accent" size="lg" onClick={openIterate}>
                   <Sparkles size={14} aria-hidden="true" /> Pick it up in Iterate

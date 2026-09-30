@@ -12,12 +12,51 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Send, Trash2, FileCode2, Sparkles } from 'lucide-react'
+import { Send, Trash2, FileCode2, Sparkles, Copy, Check } from 'lucide-react'
 import { buildApi } from '../api.js'
 import { Button, Problem, when } from './shared.jsx'
 import '../tokens.extensions.css'
 
-export default function ChatPanel({ runId, onChanged }) {
+/**
+ * Copy one message.
+ *
+ * It confirms for a moment afterwards: a copy that says nothing is
+ * indistinguishable from a copy that failed, and the failure is silent —
+ * clipboard writes are refused without a user gesture or a secure context, and
+ * throw where neither holds.
+ */
+function CopyMessage({ text }) {
+  const [copied, setCopied] = useState(false)
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1400)
+    } catch {
+      // Refused: no clipboard permission, or an insecure context. Saying so
+      // beats a control that looks like it worked.
+      setCopied(false)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      aria-label={copied ? 'Copied' : 'Copy this message'}
+      title={copied ? 'Copied' : 'Copy'}
+      className="shrink-0 rounded p-1 text-[var(--color-text-quaternary)] opacity-0 transition
+        hover:text-[var(--color-text-secondary)] focus-visible:opacity-100 group-hover:opacity-100"
+    >
+      {copied
+        ? <Check size={11} className="text-[var(--color-success)]" aria-hidden="true" />
+        : <Copy size={11} aria-hidden="true" />}
+    </button>
+  )
+}
+
+export default function ChatPanel({ runId, onChanged, prompt, onPromptUsed }) {
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -34,6 +73,14 @@ export default function ChatPanel({ runId, onChanged }) {
   }, [runId])
 
   useEffect(() => { void load() }, [load])
+  // A prompt handed over from the blocked panel. Put in the box rather than
+  // sent: it is a suggestion, and the person gets to read and change it first.
+  useEffect(() => {
+    if (!prompt) return
+    setDraft(prompt)
+    onPromptUsed?.()
+    setTimeout(() => document.getElementById('build-chat-input')?.focus(), 40)
+  }, [prompt, onPromptUsed])
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }) }, [messages, busy])
 
   const send = async () => {
@@ -83,7 +130,7 @@ export default function ChatPanel({ runId, onChanged }) {
         )}
 
         {messages.map((m) => (
-          <div key={m.id} className={m.role === 'user' ? 'text-right' : ''}>
+          <div key={m.id} className={`group ${m.role === 'user' ? 'text-right' : ''}`}>
             <div className={`inline-block max-w-full rounded-lg px-3 py-2 text-left text-xs leading-relaxed
               ${m.role === 'user'
                 ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent-text)]'
@@ -100,7 +147,11 @@ export default function ChatPanel({ runId, onChanged }) {
                 </ul>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-[var(--color-text-quaternary)]">{when(m.createdAt)}</p>
+            <p className={`mt-0.5 flex items-center gap-1 text-xs text-[var(--color-text-quaternary)]
+              ${m.role === 'user' ? 'justify-end' : ''}`}>
+              {when(m.createdAt)}
+              <CopyMessage text={m.content} />
+            </p>
           </div>
         ))}
 

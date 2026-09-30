@@ -127,6 +127,37 @@ function context(workspace: Workspace): { blueprint: string; tokens: string; dir
   }
 }
 
+/**
+ * The instruction a person could send, when the checks know it exactly.
+ *
+ * Deliberately narrow. It is assembled from package names the import check
+ * read out of the source and from the dev script the startability check read
+ * out of package.json — never from anything a model said. Where there is no
+ * precise answer it returns null and the interface says nothing, which is the
+ * honest outcome and keeps the ones it does offer worth reading.
+ */
+function suggestFix(health: {
+  start: { ok: boolean; devScript?: string }
+  imports: { ok: boolean; missing: Array<{ pkg: string }> }
+}): string | null {
+  const parts: string[] = []
+  if (!health.imports.ok && health.imports.missing.length > 0) {
+    const names = health.imports.missing.map((m) => m.pkg)
+    parts.push(
+      `package.json does not declare ${names.join(', ')}, but the source imports them. `
+      + 'Read package.json, add the ones this project actually needs to dependencies or '
+      + 'devDependencies, remove the imports for any it does not, then run npm install.',
+    )
+  }
+  if (!health.start.ok) {
+    parts.push(
+      `The "dev" script is \`${health.start.devScript ?? '(none)'}\`, which does not serve the application. `
+      + "Read package.json and set it to this project's own dev server.",
+    )
+  }
+  return parts.length > 0 ? parts.join('\n\n') : null
+}
+
 export function createImplementationPhase(deps: ImplementationDeps): PhaseHandler {
   return {
     phase: 'implementation',
@@ -313,6 +344,34 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
       writeArtifact(workspace, 'lint.json', `${JSON.stringify(report, null, 2)}\n`)
 
       if (!health.ok) {
+        /*
+         * ── Write down what is wrong, in a form something can act on ──────
+         *
+         * The reason also goes in the run record as prose, which is right for
+         * reading and useless for anything else. These checks already know the
+         * answer exactly — six package names and the files that import them —
+         * and a screen that has to parse that back out of a sentence will get
+         * it wrong.
+         *
+         * So it is written as data, and the interface can offer the fix
+         * instead of an empty box and the words "ask for the next change".
+         * Only what a deterministic check found goes in here. A proposed next
+         * step that is sometimes invented is worse than none, because then the
+         * real ones stop being trusted too.
+         */
+        writeArtifact(workspace, 'blockers.json', `${JSON.stringify({
+          phase: 'implementation',
+          at: new Date().toISOString(),
+          startable: health.start.ok ? null : { problem: health.start.problem, devScript: health.start.devScript },
+          imports: health.imports.ok ? null : { missing: health.imports.missing },
+          undeclared: health.imports.undeclared,
+          /** A prompt a person can send as-is, when there is an obvious one. */
+          suggestedFix: suggestFix(health),
+        }, null, 2)}
+`)
+
+        // A blocked outcome carries no `outputs` — the artifact is on disk and
+        // the UI fetches it by path, like every other checkpoint file.
         return {
           status: 'blocked',
           reason: `the application cannot be started, so there is nothing to look at: ${health.problems.join(' ')}`,
