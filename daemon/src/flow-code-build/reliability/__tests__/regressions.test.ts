@@ -20,7 +20,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -34,13 +34,23 @@ import { checkStartable } from '../../verification/startable.js'
 import { checkImports } from '../../verification/imports.js'
 import { createLimiter } from '../../execution/limits.js'
 import { createToolkit } from '../../execution/tools.js'
+import Database from 'better-sqlite3'
+import { migrateFlowCodeBuild } from '../../db.js'
+import { createFileService } from '../fileService.js'
 
 let ws: TempWorkspace
 beforeEach(() => { ws = tempWorkspace() })
 afterEach(() => { ws.cleanup() })
 
 const allowAll = { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never
-const toolkit = () => createToolkit({ approvals: allowAll, processes: {} as never, limiter: createLimiter() })
+const toolkit = () => recordingToolkit()
+
+/** A toolkit whose file changes are snapshotted and recorded. */
+const recordingToolkit = () => {
+  const db = new Database(':memory:')
+  migrateFlowCodeBuild(db)
+  return createToolkit({ approvals: allowAll, processes: {} as never, limiter: createLimiter(), db })
+}
 const ctx = () => ({ runId: 'r', projectId: 'p', phase: 'implementation', workspace: ws.asWorkspace() } as never)
 
 // ── 1–5. Model transport failures ──────────────────────────────────────────
@@ -211,15 +221,28 @@ describe('10. an exact-match edit that does not match', () => {
 })
 
 describe('11. whole-file replacement after a failed patch', () => {
-  it.fails('requires review before it can overwrite an existing file', async () => {
-    // Milestone C/D. `write_file` replaces any file wholesale with no reason,
-    // no diff and no snapshot, which is how a full manifest became four lines
-    // and how a README appeared in a workspace told to change nothing.
+  it('cannot happen by accident: write_file refuses a file that exists', async () => {
+    // Milestone C. Creating and overwriting used to be the same call, which is
+    // how a full manifest became four lines and how a README appeared in a
+    // workspace told to change nothing. They are separate operations now, and
+    // only one of them discards work.
     const path = 'src/App.tsx'
-    ws.file(path, 'export default function App() { return <Big/> }\n'.repeat(40))
+    const original = 'export default function App() { return null }\n'
+    ws.file(path, original)
+
     await expect(
-      toolkit().run('write_file', { path, content: 'gone\n' }, ctx()),
-    ).rejects.toThrow(/review|approval|replace_file/)
+      recordingToolkit().run('write_file', { path, content: 'gone\n' }, ctx()),
+    ).rejects.toThrow(/already_exists|replace_file/)
+    expect(readFileSync(join(ws.root, path), 'utf8')).toBe(original)
+  })
+
+  it('needs a stated reason when it is done deliberately, and keeps what it discards', async () => {
+    const path = 'src/App.tsx'
+    ws.file(path, 'original\n')
+    await expect(
+      recordingToolkit().run('replace_file', { path, content: 'new\n', reason: 'rewriting it' }, ctx()),
+    ).resolves.toMatchObject({ previousKept: true })
+    expect(readFileSync(join(ws.root, path), 'utf8')).toBe('new\n')
   })
 })
 
@@ -285,21 +308,38 @@ describe('15. reaching for a secret', () => {
 // ── 16. Snapshots ──────────────────────────────────────────────────────────
 
 describe('16. snapshot and rollback', () => {
-  it.fails('restores a file to what it was before a mutation', async () => {
-    // Milestone C. Nothing snapshots anything today: every mutation is final,
-    // and the only recovery from a damaged file is a person noticing and
-    // rewriting it by hand.
-    const path = 'src/App.tsx'
-    const original = 'export default function App() { return null }\n'
+  it('restores a manifest that was replaced by a list', () => {
+    // The mutation that actually happened, and could not be undone.
+    const path = 'package.json'
+    const original = '{"name":"gym","version":"1","scripts":{"dev":"vite"}}\n'
     ws.file(path, original)
 
-    const snapshots = (globalThis as {
-      snapshots?: { take(p: string): Promise<string>; restore(id: string): Promise<void> }
-    }).snapshots
-    const id = await snapshots!.take(path)
-    await toolkit().run('write_file', { path, content: 'replaced\n' }, ctx())
-    await snapshots!.restore(id)
+    const db = new Database(':memory:')
+    try {
+      migrateFlowCodeBuild(db)
+      const files = createFileService(db, ws.asWorkspace())
+      const m = files.replace(path, '{"dependencies":["react","react-dom"]}\n', {
+        runId: 'r', phase: 'implementation', reason: 'adding dependencies',
+      })
+      expect(readFileSync(join(ws.root, path), 'utf8')).not.toContain('scripts')
 
-    expect(readFileSync(join(ws.root, path), 'utf8')).toBe(original)
+      expect(files.rollbackMutation(m.id).restored).toEqual([path])
+      expect(readFileSync(join(ws.root, path), 'utf8')).toBe(original)
+    } finally { db.close() }
+  })
+
+  it('refuses to undo a change a person has since made, rather than discarding their work', () => {
+    const path = 'src/App.tsx'
+    ws.file(path, 'original\n')
+    const db = new Database(':memory:')
+    try {
+      migrateFlowCodeBuild(db)
+      const files = createFileService(db, ws.asWorkspace())
+      const m = files.replace(path, 'the agent wrote this\n', { runId: 'r', reason: 'r' })
+      writeFileSync(join(ws.root, path), 'a person wrote this\n')
+
+      expect(files.rollbackMutation(m.id).restored).toHaveLength(0)
+      expect(readFileSync(join(ws.root, path), 'utf8')).toBe('a person wrote this\n')
+    } finally { db.close() }
   })
 })

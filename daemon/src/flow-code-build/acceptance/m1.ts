@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   })
 
   const processes = createProcessManager()
-  const toolkit = createToolkit({ approvals, processes, limiter: createLimiter(), commandTimeoutMs: 300_000 })
+  const toolkit = createToolkit({ approvals, processes, limiter: createLimiter(), commandTimeoutMs: 300_000, db })
   const ctx = {
     runId: 'accept-1',
     projectId: 'accept',

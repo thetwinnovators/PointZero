@@ -16,6 +16,8 @@
  * been told the wrong shape of.
  */
 
+import Database from 'better-sqlite3'
+import { migrateFlowCodeBuild as __migrate } from '../db.js'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -29,7 +31,7 @@ let dir: string
 const approvals = { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never
 const processes = { start: async () => ({}) } as never
 
-const toolkit = () => createToolkit({ approvals, processes, limiter: createLimiter(), commandTimeoutMs: 20_000 })
+const toolkit = () => createToolkit({ approvals, processes, limiter: createLimiter(), commandTimeoutMs: 20_000 , db: testDb() })
 
 const ctx = () => ({
   runId: 'r1',
@@ -44,6 +46,8 @@ beforeEach(() => {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: {} }), 'utf8')
 })
 afterEach(() => { rmSync(dir, { recursive: true, force: true }) })
+
+function testDb() { const d = new Database(':memory:'); __migrate(d); return d }
 
 describe('run_command', () => {
   it('throws when the command exits non-zero, rather than returning quietly', async () => {
@@ -119,7 +123,7 @@ describe('a package-manager subcommand used as a program', () => {
   it('fails before anyone is asked to approve it', async () => {
     let asked = 0
     const counting = { request: async () => { asked++; return { allowed: true, status: 'allowed_once' } } } as never
-    const kit = createToolkit({ approvals: counting, processes: {} as never, limiter: createLimiter() })
+    const kit = createToolkit({ approvals: counting, processes: {} as never, limiter: createLimiter(), db: testDb() })
 
     await expect(
       kit.run('run_command', { command: 'install', args: ['--save-dev', 'vite'] }, ctx()),
@@ -132,6 +136,7 @@ describe('a package-manager subcommand used as a program', () => {
       approvals: { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never,
       processes: {} as never,
       limiter: createLimiter(),
+      db: testDb(),
     })
     await expect(
       kit.run('run_command', { command: 'install', args: ['vite'] }, ctx()),
@@ -143,6 +148,7 @@ describe('a package-manager subcommand used as a program', () => {
       approvals: { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never,
       processes: {} as never,
       limiter: createLimiter(),
+      db: testDb(),
     })
     const out = await kit.run('run_command', { command: 'node', args: ['-e', 'console.log(1)'] }, ctx()) as { exitCode: number }
     expect(out.exitCode).toBe(0)

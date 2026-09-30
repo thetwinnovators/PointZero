@@ -120,7 +120,7 @@ async function runBrief(brief: { slug: string; concept: string }, benchDir: stri
   })
   const processes = createProcessManager()
   const limiter = createLimiter({ maxToolCallsPerPhase: 400 })
-  const toolkit = createToolkit({ approvals, processes, limiter })
+  const toolkit = createToolkit({ approvals, processes, limiter, db })
 
   const engine = createEngine({
     store, router, events,

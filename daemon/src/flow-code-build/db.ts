@@ -146,12 +146,42 @@ const TABLES = [
 ]
 
 const INDEXES = [
+  /*
+   * Every change to a file in a workspace, and how to undo it.
+   *
+   * The pre-hash points at a snapshot blob; the post-hash is what was written.
+   * Both are recorded because that is what makes a mutation *checkable* rather
+   * than merely logged: a rollback can confirm the file is still what this row
+   * says it became before putting the old bytes back, and refuse when somebody
+   * has edited it by hand in between.
+   *
+   * `pre_hash` is null for a creation — there was nothing to keep — and the
+   * rollback for one is a delete.
+   */
+  `CREATE TABLE IF NOT EXISTS fcb_mutations (
+    id            TEXT PRIMARY KEY,
+    run_id        TEXT NOT NULL,
+    phase         TEXT,
+    tool_call_id  TEXT,
+    operation     TEXT NOT NULL,
+    rel_path      TEXT NOT NULL,
+    pre_hash      TEXT,
+    post_hash     TEXT,
+    bytes_before  INTEGER,
+    bytes_after   INTEGER,
+    reason        TEXT,
+    rolled_back   INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL
+  )`,
+
   `CREATE INDEX IF NOT EXISTS fcb_approvals_run_idx    ON fcb_approvals (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_approvals_status_idx ON fcb_approvals (status)`,
   `CREATE INDEX IF NOT EXISTS fcb_runs_project_idx     ON fcb_runs (project_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_runs_status_idx      ON fcb_runs (status)`,
   `CREATE INDEX IF NOT EXISTS fcb_nodes_run_idx        ON fcb_phase_nodes (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_artifacts_run_idx    ON fcb_artifacts (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_mutations_run_idx    ON fcb_mutations (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_mutations_path_idx   ON fcb_mutations (run_id, rel_path)`,
   `CREATE INDEX IF NOT EXISTS fcb_tool_calls_run_idx   ON fcb_tool_calls (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_design_mem_proj_idx  ON fcb_design_memory (project_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_critique_run_idx     ON fcb_critique_rounds (run_id)`,

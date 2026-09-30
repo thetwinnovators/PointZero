@@ -30,6 +30,8 @@ import { runCommand, type RunCommandResult } from './commandRunner.js'
 import type { ApprovalService } from './approvals.js'
 import type { ProcessManager } from './processManager.js'
 import type { Limiter } from './limits.js'
+import type Database from 'better-sqlite3'
+import { createFileService, type WorkspaceFileService } from '../reliability/fileService.js'
 
 const MAX_READ_BYTES = 2 * 1024 * 1024
 const MAX_SEARCH_RESULTS = 200
@@ -55,6 +57,17 @@ export interface ToolkitOptions {
   approvals: ApprovalService
   processes: ProcessManager
   limiter: Limiter
+  /**
+   * Where mutation records go.
+   *
+   * Required rather than optional. It was optional for about an hour, with the
+   * file tools falling back to writing directly when it was absent — and a
+   * bypass that exists only for tests is still a bypass, and it is the one a
+   * future caller finds by accident. Every change to a workspace goes through
+   * the file service, so every change is snapshotted, attributed and
+   * reversible.
+   */
+  db: Database.Database
   commandTimeoutMs?: number
   maxOutputChars?: number
   onToolCall?: (call: { tool: string; params: unknown; ctx: ExecContext }) => void
@@ -99,6 +112,26 @@ function walk(dir: string, out: string[], root: string, recursive: boolean): voi
 
 export function createToolkit(opts: ToolkitOptions): Toolkit {
   const { approvals, processes, limiter } = opts
+
+  /*
+   * One file service per workspace, built on first use.
+   *
+   * The service holds prepared statements, so building one per tool call would
+   * be wasteful; keying by root means a run that touches one workspace builds
+   * exactly one. Nothing else in this file may write to a workspace — a second
+   * path that skips the snapshot is a file that cannot be restored, and it
+   * would be found by somebody trying to undo damage rather than by a test.
+   */
+  const services = new Map<string, WorkspaceFileService>()
+  const filesFor = (ctx: ExecContext): WorkspaceFileService => {
+    const key = ctx.workspace.root
+    let service = services.get(key)
+    if (!service) { service = createFileService(opts.db, ctx.workspace); services.set(key, service) }
+    return service
+  }
+  const mutationCtx = (ctx: ExecContext, reason?: string) => ({
+    runId: ctx.runId, phase: ctx.phase, toolCallId: null, reason: reason ?? null,
+  })
 
   /**
    * Run a command through the tier policy, pausing for a human when the policy
@@ -231,14 +264,30 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
     },
     {
       name: 'write_file',
-      description: 'Create or overwrite a file. Params: path, content. Parent directories are created.',
+      description:
+        'Create a NEW file. Params: path, content. Parent directories are created. '
+        + 'This fails if the file already exists — use edit_file to change part of one, or replace_file '
+        + 'with a reason to discard all of it.',
       schema: z.object({ path: z.string().min(1), content: z.string() }).strict(),
       parameters: obj({ path: str, content: str }, ['path', 'content']),
       async handler(p, ctx) {
-        const abs = ctx.workspace.resolve(p.path)
-        mkdirSync(join(abs, '..'), { recursive: true })
-        writeFileSync(abs, p.content, 'utf8')
-        return { bytesWritten: Buffer.byteLength(p.content, 'utf8') }
+        const m = filesFor(ctx).create(p.path, p.content, mutationCtx(ctx))
+        return { bytesWritten: m.bytesAfter, mutationId: m.id }
+      },
+    },
+    {
+      name: 'replace_file',
+      description:
+        'Discard all of an existing file and write new contents. Params: path, content, reason. '
+        + 'High-risk: prefer edit_file for a targeted change. The previous contents are kept and the '
+        + 'change can be undone.',
+      schema: z.object({
+        path: z.string().min(1), content: z.string(), reason: z.string().min(1),
+      }).strict(),
+      parameters: obj({ path: str, content: str, reason: str }, ['path', 'content', 'reason']),
+      async handler(p, ctx) {
+        const m = filesFor(ctx).replace(p.path, p.content, mutationCtx(ctx, p.reason))
+        return { bytesWritten: m.bytesAfter, mutationId: m.id, previousKept: Boolean(m.preHash) }
       },
     },
     {
@@ -251,15 +300,8 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
       }).strict(),
       parameters: obj({ path: str, old_string: str, new_string: str }, ['path', 'old_string', 'new_string']),
       async handler(p, ctx) {
-        const abs = ctx.workspace.resolve(p.path)
-        const before = readFileSync(abs, 'utf8')
-        const first = before.indexOf(p.old_string)
-        if (first === -1) throw new Error(`no_match: old_string does not appear in ${p.path}`)
-        if (before.indexOf(p.old_string, first + 1) !== -1) {
-          throw new Error(`ambiguous_match: old_string appears more than once in ${p.path}; include more context`)
-        }
-        writeFileSync(abs, before.replace(p.old_string, p.new_string), 'utf8')
-        return { replaced: 1 }
+        const m = filesFor(ctx).patch(p.path, p.old_string, p.new_string, mutationCtx(ctx))
+        return { replaced: 1, mutationId: m.id }
       },
     },
     {

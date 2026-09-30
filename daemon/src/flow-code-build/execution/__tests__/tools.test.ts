@@ -8,12 +8,12 @@
  * path itself instead of asking the workspace would pass every test in
  * workspace.test.ts and still be a hole.
  */
+import Database from 'better-sqlite3'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import Database from 'better-sqlite3'
 import { migrateFlowCodeBuild } from '../../db.js'
 import { createApprovalService, type ApprovalRecord } from '../approvals.js'
 import { createProcessManager } from '../processManager.js'
@@ -40,6 +40,7 @@ beforeEach(() => {
     processes: createProcessManager(),
     limiter: createLimiter(),
     commandTimeoutMs: 30_000,
+    db,
   })
   ctx = { runId: 'r1', projectId: 'p1', phase: 'implement', workspace: ensureWorkspace(dataDir, 'proj') }
 })
@@ -212,7 +213,7 @@ describe('the environment a command sees', () => {
 describe('the budget', () => {
   it('stops a phase that has spent it, before the tool acts', async () => {
     const tight = createToolkit({
-      approvals, processes: createProcessManager(), limiter: createLimiter({ maxToolCallsPerPhase: 2 }),
+      approvals, processes: createProcessManager(), limiter: createLimiter({ maxToolCallsPerPhase: 2 }), db,
     })
     await tight.run('write_file', { path: 'a.txt', content: '1' }, ctx)
     await tight.run('write_file', { path: 'b.txt', content: '2' }, ctx)
@@ -222,7 +223,7 @@ describe('the budget', () => {
 
   it('charges a malformed call too, so looping on bad params is not free', async () => {
     const tight = createToolkit({
-      approvals, processes: createProcessManager(), limiter: createLimiter({ maxToolCallsPerPhase: 1 }),
+      approvals, processes: createProcessManager(), limiter: createLimiter({ maxToolCallsPerPhase: 1 }), db,
     })
     await expect(tight.run('read_file', {}, ctx)).rejects.toThrow(/bad_params/)
     await expect(tight.run('read_file', { path: 'a' }, ctx)).rejects.toThrow(/limit_reached/)
