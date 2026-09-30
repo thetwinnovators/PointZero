@@ -352,6 +352,32 @@ export default function RunView({ runId }) {
   const [sideTab, setSideTab] = useState('files')
 
   /*
+   * Which side panel opens on arrival.
+   *
+   * A run that is working is one you watch — the files appearing are the
+   * interesting thing. A run that has stopped, finished or been cancelled is
+   * one you continue by asking, and making someone find the conversation
+   * behind a tab makes the dead end look deader than it is.
+   *
+   * Decided once, on first load, so it never overrules a tab the user picked.
+   */
+  const sideChosen = useRef(false)
+  const runStatus = state?.run?.status
+  useEffect(() => {
+    if (sideChosen.current || !runStatus) return
+    sideChosen.current = true
+    if (runStatus === 'blocked' || runStatus === 'cancelled' || runStatus === 'done') setSideTab('chat')
+  }, [runStatus])
+
+  /** Show the conversation and put the cursor where the next sentence goes. */
+  const openIterate = useCallback(() => {
+    setSideTab('chat')
+    // After the panel has rendered; focusing a box that is not there yet does
+    // nothing and looks like the button is dead.
+    setTimeout(() => document.getElementById('build-chat-input')?.focus(), 60)
+  }, [])
+
+  /*
    * A pending approval is the build asking a question and stopping until it is
    * answered. Leaving it behind an unselected tab meant the run looked like it
    * was working while it was in fact waiting on the person watching it. The
@@ -674,14 +700,36 @@ export default function RunView({ runId }) {
             </Panel>
           )}
 
-          {mainTab === 'work' && run.status === 'blocked' && (
-            <Panel title={`${PHASE_LABEL[run.currentPhase] ?? run.currentPhase} could not finish`}>
+          {mainTab === 'work' && (run.status === 'blocked' || run.status === 'cancelled') && (
+            <Panel
+              title={run.status === 'cancelled'
+                ? 'Stopped'
+                : `${PHASE_LABEL[run.currentPhase] ?? run.currentPhase} could not finish`}
+            >
               <p className="mb-3 text-sm text-[var(--color-text-secondary)] leading-relaxed">
-                {run.error ?? 'No reason was recorded.'}
+                {run.status === 'cancelled'
+                  ? 'You stopped this run. The workspace is intact.'
+                  : run.error ?? 'No reason was recorded.'}
               </p>
-              <Button onClick={() => decide(() => buildApi.rerunPhase(runId, run.currentPhase))} disabled={busy}>
-                <RotateCw size={12} aria-hidden="true" /> Try this phase again
-              </Button>
+              {/*
+                Iterating comes first, and re-running second, because that is
+                the order they are worth trying. A phase that stopped will
+                usually stop the same way again — the model that could not do
+                it is the same model — while the workspace it left behind is
+                real and can be taken forward a step at a time.
+              */}
+              <p className="mb-3 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                Everything it built is still there. Ask for the next change and it will be made in the same
+                workspace, under the same approvals.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="accent" size="lg" onClick={openIterate}>
+                  <Sparkles size={14} aria-hidden="true" /> Pick it up in Iterate
+                </Button>
+                <Button onClick={() => decide(() => buildApi.rerunPhase(runId, run.currentPhase))} disabled={busy}>
+                  <RotateCw size={12} aria-hidden="true" /> Try this phase again
+                </Button>
+              </div>
             </Panel>
           )}
 

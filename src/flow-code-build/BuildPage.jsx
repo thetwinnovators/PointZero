@@ -85,7 +85,7 @@ function NewBuildCard({ onNew }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-[var(--color-text-primary)]">New build</span>
           <span className="mt-0.5 block text-xs leading-snug text-[var(--color-text-secondary)]">
-            A concept, some HTML, or a design reference — Build takes it to a running application
+            A concept, some HTML, or a design reference — Build scaffolds it, then you iterate
           </span>
         </span>
       </button>
@@ -394,10 +394,18 @@ export default function BuildPage() {
           <Hammer size={20} className="text-[var(--color-accent-soft)]" aria-hidden="true" />
           Build
         </h1>
+        {/*
+          What this says is what it does. The earlier copy promised a working
+          application from a concept, unattended, and a local 7B model does not
+          deliver that — it scaffolds something real and then needs a person.
+          Saying so here is cheaper than letting somebody find out over an
+          afternoon.
+        */}
         <p className="mt-1 max-w-3xl text-xs text-[var(--color-text-tertiary)] leading-relaxed">
-          Turn a concept, existing HTML or a design reference into a working application, in a sandboxed
-          workspace on this machine. Build stops and asks before installing anything or running a command
-          it does not recognise.
+          Scaffolds a project from a concept, existing HTML or a design reference, in a sandboxed workspace
+          on this machine — then you shape it by asking. The passes get you a structure worth editing; the
+          judgement is yours. Build stops and asks before installing anything or running a command it does
+          not recognise.
         </p>
         </div>
         {/*
