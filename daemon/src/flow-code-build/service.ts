@@ -100,7 +100,7 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
   const toolkit = createToolkit({ approvals, processes, limiter })
 
   const engine = createEngine({
-    store, router, events,
+    store, router, events, limiter,
     handlers: [
       gate0Phase,
       createResearchPhase({ searx: opts.searx ?? null }),

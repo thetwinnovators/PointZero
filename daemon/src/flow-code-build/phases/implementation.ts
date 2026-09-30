@@ -177,6 +177,8 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
           system,
           task: `${sharedContext}\n\n## This pass: ${layer.id}\n\n${layer.goal}`,
           maxTurns: layer.maxTurns,
+          // Its own purse, so one layer cannot starve the seven after it.
+          budgetKey: `implementation:${layer.id}`,
           log: (line) => ctx.log(line),
           onToolCall: (call) => store.recordToolCall({
             runId: run.id, phase: 'implementation', tool: call.tool,
@@ -184,7 +186,11 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
           }),
         })
 
-        ctx.log(`${layer.id}: ${result.stop} after ${result.turns} turn(s), ${result.toolCalls} tool call(s)`)
+        // The reason, not just the verdict. `blocked` on its own sends the
+        // reader to the run record to find out what happened, and the terminal
+        // is where they are already looking.
+        ctx.log(`${layer.id}: ${result.stop} after ${result.turns} turn(s), `
+          + `${result.toolCalls} tool call(s)${result.reason ? ` — ${result.reason}` : ''}`)
         if (result.stop === 'blocked') {
           return { status: 'blocked', reason: `${layer.id}: ${result.reason ?? 'the agent could not continue'}`, model }
         }
@@ -203,6 +209,7 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
             system,
             task: `The design linter rejected what was just written. Fix every item, then stop.\n\n${formatForCoder(lastLint)}`,
             maxTurns: 10,
+            budgetKey: `implementation:${layer.id}:lint`,
             log: (line) => ctx.log(line),
           })
           if (fix.stop === 'blocked') {

@@ -33,6 +33,16 @@ export interface AgentLoopParams {
   task: string
   /** Turns before the loop gives up on this unit. */
   maxTurns?: number
+  /**
+   * What the tool budget is charged to. Defaults to the phase.
+   *
+   * Implementation runs eight layers inside one phase, and charging them all to
+   * `implementation` meant the first layer could spend the whole 120 and leave
+   * the other seven nothing — which is exactly what happened: scaffold used the
+   * lot and every layer after it was blocked before it began. A layer gets its
+   * own purse.
+   */
+  budgetKey?: string
   log: (line: string) => void
   /** Conversation carried in from a previous unit, when continuity helps. */
   history?: ConversationMessage[]
@@ -79,6 +89,7 @@ const WRITE_TOOLS = new Set(['write_file', 'edit_file', 'create_directory'])
 
 export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopResult> {
   const { provider, model, toolkit, execCtx, limiter, log } = params
+  const budgetKey = params.budgetKey ?? execCtx.phase
   const maxTurns = params.maxTurns ?? DEFAULT_MAX_TURNS
   const specs = toolSpecs(toolkit)
 
@@ -166,7 +177,7 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
     conversation.push({ role: 'assistant', content: turn.text || '' })
 
     for (const call of turn.toolCalls) {
-      const budget = limiter.tool(execCtx.phase)
+      const budget = limiter.tool(budgetKey)
       if (!budget.ok) {
         return {
           stop: 'blocked', turns, toolCalls, filesTouched: [...filesTouched],

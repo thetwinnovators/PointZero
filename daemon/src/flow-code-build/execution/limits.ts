@@ -72,7 +72,13 @@ export interface Limiter {
   tool(phase: string): Verdict
   /** Record a failed attempt; tells you whether this phase is now blocked. */
   failure(phase: string, message: string): FailureVerdict
-  /** Clear a phase's counters — used when a phase is re-run. */
+  /**
+   * Clear a phase's counters, and those of every unit charged under it.
+   *
+   * Budget keys are namespaced — `implementation:scaffold` sits under
+   * `implementation` — so clearing a phase has to clear its children or a
+   * re-run inherits the spent purse that stopped the last attempt.
+   */
   reset(phase: string): void
   /** For the run record: what each phase has spent. */
   snapshot(): Record<string, { toolCalls: number; distinctFailures: number; worstRepeat: number }>
@@ -117,6 +123,10 @@ export function createLimiter(opts: LimiterOptions = {}): Limiter {
 
     reset(phase) {
       phases.delete(phase)
+      const prefix = `${phase}:`
+      for (const key of [...phases.keys()]) {
+        if (key.startsWith(prefix)) phases.delete(key)
+      }
     },
 
     snapshot() {

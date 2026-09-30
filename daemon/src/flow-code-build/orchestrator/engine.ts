@@ -29,6 +29,7 @@ import type { RunStore } from './store.js'
 import type { EventBus } from '../events.js'
 import type { ModelRouter } from '../models/router.js'
 import type { Workspace } from '../execution/workspace.js'
+import type { Limiter } from '../execution/limits.js'
 
 export interface PhaseContext {
   run: BuildRun
@@ -80,6 +81,12 @@ export interface EngineOptions {
   handlers: PhaseHandler[]
   /** Opens (creating if needed) the workspace a project builds into. */
   workspaceFor: (project: BuildProject) => Workspace
+  /**
+   * The same limiter the phases spend against, so a re-run can hand a phase
+   * its budget back. Optional only so an engine built for a test that does not
+   * care about budgets need not supply one.
+   */
+  limiter?: Pick<Limiter, 'reset'>
 }
 
 export interface Engine {
@@ -99,7 +106,7 @@ export interface Engine {
 }
 
 export function createEngine(opts: EngineOptions): Engine {
-  const { store, router, events, handlers } = opts
+  const { store, router, events, handlers, limiter } = opts
   const byPhase = new Map(handlers.map((h) => [h.phase, h]))
   /** Guards against two advances of one run interleaving. */
   const running = new Set<string>()
@@ -212,6 +219,30 @@ export function createEngine(opts: EngineOptions): Engine {
       store.updateNode(runId, phase, {
         status: 'pending', outputs: [], evidence: [], completedAt: null, error: null,
       })
+
+      /*
+       * ── Give the phase its budget back ───────────────────────────────────
+       *
+       * Without this, re-running a phase that was stopped *by* the budget could
+       * not possibly do anything: the counter was still at its limit, so the
+       * first tool call of the new attempt was refused and the phase blocked
+       * again having done nothing. The terminal said
+       *
+       *     scaffold: blocked after 1 turn(s), 60 tool call(s)
+       *     ── scaffold ──
+       *     scaffold: blocked after 1 turn(s), 0 tool call(s)
+       *
+       * and the second line is the whole bug: a turn spent, a model call paid
+       * for, zero work possible. `limiter.reset` existed for this from the
+       * start, documented as "used when a phase is re-run", and nothing ever
+       * called it.
+       *
+       * The invalidated phases downstream are reset too. They are going to run
+       * again from scratch, so they should not inherit a spent purse from the
+       * attempt that has just been thrown away.
+       */
+      limiter?.reset(phase)
+      for (const stale of invalidated) limiter?.reset(stale)
       if (invalidated.length) {
         log(runId, `re-running ${phase} invalidated ${invalidated.join(', ')}`)
       }
