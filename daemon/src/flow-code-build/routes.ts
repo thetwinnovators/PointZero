@@ -26,8 +26,11 @@ import type { ModelRouter } from './models/router.js'
 import type { ApprovalService } from './execution/approvals.js'
 import { BuildInput, PHASES } from './contracts.js'
 import { isValidSlug } from './execution/workspace.js'
+import type { PreflightReport } from './preflight/index.js'
 
 export interface BuildRoutesDeps {
+  /** Measured runtime health; a run is refused when a required part is down. */
+  preflight: () => Promise<PreflightReport>
   /** Opens the workspace a run builds into, so its files can be served. */
   workspaceFor: (projectId: string) => Workspace | null
   chat: ChatService
@@ -112,18 +115,53 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     return { project: store.renameProject(id, parsed.data.name) }
   })
 
+  /**
+   * What this machine can do right now, measured rather than assumed.
+   *
+   * Takes a few seconds when everything works and about thirty when the model
+   * is wedged, which is the case it exists for: on 2026-09-30 a run spent the
+   * better part of an hour failing at four different timeouts while Ollama sat
+   * there not generating, and a twelve-token prompt would have said so.
+   */
+  app.get(`${base}/preflight`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    return await deps.preflight()
+  })
+
   app.get(`${base}/models`, async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const reports = await router.check()
     return { roles: reports, warning: router.warning(reports) }
   })
 
-  app.post(`${base}/runs`, (req, reply) => {
+  app.post(`${base}/runs`, async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const parsed = StartRun.safeParse(req.body ?? {})
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.issues[0]?.message })
     const project = store.getProject(parsed.data.projectId)
     if (!project) return reply.code(404).send({ error: 'no such project' })
+
+    /*
+     * ── Nothing starts on a runtime that cannot do the work ───────────────
+     *
+     * A refusal here costs the few seconds the checks take. Starting anyway
+     * costs an hour of phases timing out one after another, a workspace half
+     * written, and a person reading timeout numbers as though they were the
+     * problem. The report says which capability is missing and what to do
+     * about it, so this is a redirection rather than a wall.
+     *
+     * Only *required* capabilities block. A missing browser makes Critique
+     * impossible and the rest of a build perfectly possible, so it is reported
+     * and not enforced.
+     */
+    const health = await deps.preflight()
+    if (!health.ok) {
+      return reply.code(503).send({
+        error: 'runtime_unhealthy',
+        message: health.summary,
+        preflight: health,
+      })
+    }
 
     const run = store.createRun(project.id, BuildInput.parse(parsed.data.input ?? {}))
     // Not awaited: the run outlives the request. Failures land on the run's

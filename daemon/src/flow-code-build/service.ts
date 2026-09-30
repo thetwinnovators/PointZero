@@ -20,10 +20,11 @@ import { createRunStore, type RunStore } from './orchestrator/store.js'
 import { createEngine, type Engine } from './orchestrator/engine.js'
 import { createEventBus, type EventBus } from './events.js'
 import { createModelRouter, DEFAULT_ROLES, type ModelRouter } from './models/router.js'
+import { runPreflight, type PreflightReport } from './preflight/index.js'
 import { createOllamaProvider } from './models/ollamaProvider.js'
 import { createApprovalService, type ApprovalService } from './execution/approvals.js'
 import { createProcessManager, cleanUpOnExit, type ProcessManager } from './execution/processManager.js'
-import { ensureWorkspace } from './execution/workspace.js'
+import { ensureWorkspace, projectsRoot } from './execution/workspace.js'
 import { gate0Phase } from './phases/gate0.js'
 import { createResearchPhase } from './phases/research.js'
 import { architecturePhase } from './phases/architecture.js'
@@ -57,6 +58,14 @@ export interface BuildService {
   router: ModelRouter
   approvals: ApprovalService
   processes: ProcessManager
+  /**
+   * What this machine can actually do right now.
+   *
+   * Independent of the pipeline on purpose: it talks to Ollama's HTTP API
+   * directly rather than through the provider, so it can tell "the model is
+   * wedged" apart from "our client is wrong about the model".
+   */
+  preflight: () => Promise<PreflightReport>
   /** Continue any run the daemon was in the middle of when it stopped. */
   resumeInterrupted(): Promise<number>
   close(): void
@@ -130,6 +139,12 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
   return {
     store, engine, events, router, approvals, processes, toolkit, limiter, chat, workspaceFor,
 
+    preflight: () => runPreflight({
+      router,
+      searx: opts.searx ?? null,
+      projectsRoot: projectsRoot(opts.configDir),
+    }),
+
 
     async resumeInterrupted() {
       const interrupted = engine.resumable()
@@ -156,6 +171,7 @@ export function registerFlowCodeBuild(
   requireAuth: (req: FastifyRequest, reply: FastifyReply) => boolean,
 ): void {
   registerBuildRoutes(app, {
+    preflight: service.preflight,
     workspaceFor: service.workspaceFor,
     chat: service.chat,
     processes: service.processes,
