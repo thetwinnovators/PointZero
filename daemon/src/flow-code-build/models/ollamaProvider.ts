@@ -21,7 +21,7 @@ import type {
 } from './provider.js'
 
 const SHOW_TIMEOUT_MS = 8_000
-const TOOL_TIMEOUT_MS = 180_000
+const TOOL_TIMEOUT_MS = 420_000
 
 interface ShowResponse {
   capabilities?: string[]

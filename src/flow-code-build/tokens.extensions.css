@@ -1,0 +1,41 @@
+/*
+ * Proposed token extensions — Flow Code › Build.
+ *
+ * Spec §8.3: when a component needs a value the system lacks, it is added here
+ * and marked as proposed, derived from the existing scale rather than chosen by
+ * taste, and never inlined into a component.
+ *
+ * ── The gap ──────────────────────────────────────────────────────────────
+ *
+ * FlowAgent's own token system (src/index.css) has colour, radius, type and
+ * font-family tokens, but **no spacing scale**. Every component in the app
+ * spaces itself with Tailwind's built-in numeric utilities, which are a scale —
+ * just one FlowAgent does not own or name. That works until something needs
+ * spacing in CSS rather than in a class, which is where this file came from.
+ *
+ * The steps below are Tailwind's own 4px base on a consistent progression, so
+ * `--space-3` and `p-3` are the same distance. Nothing here invents a new
+ * rhythm; it gives the existing one names that CSS can use.
+ *
+ * These are proposed for promotion into src/index.css. Until then they are
+ * scoped to Build.
+ */
+
+:root {
+  /* 4px base — the same scale Tailwind's spacing utilities already use. */
+  --space-1: 0.25rem;   /* 4px  · p-1 */
+  --space-2: 0.5rem;    /* 8px  · p-2 */
+  --space-3: 0.75rem;   /* 12px · p-3 */
+  --space-4: 1rem;      /* 16px · p-4 */
+  --space-5: 1.25rem;   /* 20px · p-5 */
+  --space-6: 1.5rem;    /* 24px · p-6 */
+
+  /*
+   * The specimen's own type steps. Deliberately not FlowAgent's --text-*: a
+   * specimen shows a *proposed* design's proportions, so it must be able to
+   * carry a scale that is not this app's. These are the frame it renders in.
+   */
+  --specimen-body: 0.8125rem;
+  --specimen-small: 0.75rem;
+  --specimen-title: 1.3rem;
+}

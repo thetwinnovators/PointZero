@@ -10,7 +10,7 @@ import {
   BookOpen, LayoutDashboard, Brain, FileText, Bot,
   Plug, Activity, GraduationCap, Code2,
   TrendingUp, Globe, ChevronLeft, ChevronRight, Telescope, Server, Bell, Zap, Map, Wand2, FileEdit,
-  Radar, Bug, FileSearch, Calculator, BarChart3,
+  Radar, Bug, FileSearch, Calculator, BarChart3, Hammer,
 } from 'lucide-react'
 import { saveLocal } from '../../lib/storage/saveLocal.js'
 
@@ -55,6 +55,7 @@ const NAV_GROUPS = [
   ],
   [
     { to: '/code-academy', label: 'Flow Code', icon: Code2 },
+    { to: '/code-academy/build', label: 'Build', icon: Hammer },
   ],
   [
     { to: '/chat', label: 'Ask Flow.AI', icon: Bot },

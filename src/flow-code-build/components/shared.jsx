@@ -1,0 +1,149 @@
+/**
+ * The pieces every Build panel needs, and the states §9 requires it to have.
+ *
+ * `Panel` takes `loading`, `error` and `empty` rather than leaving each caller
+ * to remember them. Spec §9 says every panel has designed empty, loading and
+ * error states, and the reliable way to get that is to make the default path
+ * produce them — a rule that depends on each author remembering is a rule that
+ * is kept about half the time.
+ *
+ * Everything here is bound to FlowAgent's own tokens. Build enforces that on
+ * what it generates, so its own interface holds to it: no hex, no arbitrary
+ * utility values, no inline style that is not a custom property.
+ */
+
+import { AlertTriangle, Loader2 } from 'lucide-react'
+
+export function SectionLabel({ children }) {
+  return (
+    <div className="text-xs font-semibold text-[var(--color-text-tertiary)] mb-2">
+      {children}
+    </div>
+  )
+}
+
+export function Panel({ title, action, loading, error, empty, children, className = '' }) {
+  return (
+    <section className={`glass-panel rounded-xl overflow-hidden ${className}`}>
+      {(title || action) && (
+        <header className="flex items-center gap-3 px-4 py-3 border-b border-[var(--color-border-subtle)]">
+          <h2 className="text-sm font-semibold text-[var(--color-text-primary)] flex-1 min-w-0 truncate">{title}</h2>
+          {action}
+        </header>
+      )}
+      <div className="p-4">
+        {loading
+          ? <Busy label={typeof loading === 'string' ? loading : 'Loading…'} />
+          : error
+            ? <Problem error={error} />
+            : empty
+              ? <Empty>{empty}</Empty>
+              : children}
+      </div>
+    </section>
+  )
+}
+
+/** Announced, because a status nobody is told about is a spinner. */
+export function Busy({ label }) {
+  return (
+    <div className="flex items-center gap-2 py-6 text-sm text-[var(--color-text-tertiary)]" role="status">
+      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  )
+}
+
+/**
+ * Says what failed and what to do. No apology: sympathy is not a recovery path,
+ * which is the same rule Build's own linter applies to what it generates.
+ */
+export function Problem({ error, onRetry }) {
+  const message = error instanceof Error ? error.message : String(error)
+  return (
+    <div
+      className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-3"
+      role="alert"
+    >
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle size={14} className="text-[var(--color-danger)] shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-sm text-[var(--color-text-primary)]">{message}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="mt-2 text-xs font-semibold text-[var(--color-accent)] hover:underline"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Empty({ children }) {
+  return <p className="py-6 text-sm text-[var(--color-text-tertiary)]">{children}</p>
+}
+
+const STATUS_STYLE = {
+  pending: 'text-[var(--color-text-quaternary)] border-[var(--color-border-subtle)]',
+  running: 'text-[var(--color-accent)] border-[var(--color-accent-border)] bg-[var(--color-accent-bg)]',
+  awaiting_user: 'text-[var(--color-info)] border-[var(--color-info-border)] bg-[var(--color-info-bg)]',
+  blocked: 'text-[var(--color-danger)] border-[var(--color-danger-border)] bg-[var(--color-danger-bg)]',
+  done: 'text-[var(--color-success)] border-[var(--color-success-border)] bg-[var(--color-success-bg)]',
+  invalidated: 'text-[var(--color-text-quaternary)] border-[var(--color-border-subtle)]',
+  cancelled: 'text-[var(--color-text-quaternary)] border-[var(--color-border-subtle)]',
+}
+
+/** The words a person would use, not the enum. */
+const STATUS_LABEL = {
+  pending: 'Not started',
+  running: 'Running',
+  awaiting_user: 'Waiting for you',
+  blocked: 'Blocked',
+  done: 'Done',
+  invalidated: 'Needs re-running',
+  cancelled: 'Cancelled',
+}
+
+export function StatusChip({ status }) {
+  return (
+    <span className={`rounded px-1.5 py-0.5 text-xs font-semibold border ${STATUS_STYLE[status] ?? STATUS_STYLE.pending}`}>
+      {STATUS_LABEL[status] ?? status}
+    </span>
+  )
+}
+
+export function Button({ children, onClick, variant = 'secondary', disabled, type = 'button', ariaLabel }) {
+  const styles = {
+    primary: 'bg-[var(--color-accent)] text-[var(--color-bg-deep)] hover:opacity-90',
+    secondary: 'border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]',
+    danger: 'border border-[var(--color-danger-border)] text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]',
+  }
+  return (
+    <button
+      type={type}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-opacity
+        disabled:opacity-40 disabled:cursor-not-allowed ${styles[variant]}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Human time, because "2026-09-30T04:15:48.021Z" is not a last-activity column. */
+export function when(iso) {
+  if (!iso) return '—'
+  const then = new Date(iso).getTime()
+  if (Number.isNaN(then)) return '—'
+  const secs = Math.round((Date.now() - then) / 1000)
+  if (secs < 60) return 'just now'
+  if (secs < 3600) return `${Math.round(secs / 60)}m ago`
+  if (secs < 86_400) return `${Math.round(secs / 3600)}h ago`
+  return `${Math.round(secs / 86_400)}d ago`
+}

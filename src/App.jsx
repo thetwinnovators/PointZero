@@ -61,6 +61,7 @@ const MCPExecutionLogPage    = lazy(() => import('./mcp/pages/MCPExecutionLogPag
 const MCPToolDetailPage      = lazy(() => import('./mcp/pages/MCPToolDetailPage.jsx'))
 const MCPUseCasesPage        = lazy(() => import('./mcp/pages/MCPUseCasesPage.jsx'))
 const CodeAcademy            = lazy(() => import('./views/CodeAcademy.jsx'))
+const FlowCodeBuild          = lazy(() => import('./flow-code-build/BuildPage.jsx'))
 const VentureFlow            = lazy(() => import('./views/VentureFlow.jsx'))
 const TokenFlow              = lazy(() => import('./views/TokenFlow.jsx'))
 const VentureFlowDetail      = lazy(() => import('./views/VentureFlowDetail.jsx'))
@@ -196,6 +197,7 @@ function AnimatedRoutes({ isWorkspace }) {
           <Route path="/chat/:id"                      element={<Chat />} />
           <Route path="/education"                     element={<Education />} />
           <Route path="/code-academy"                  element={<CodeAcademy />} />
+          <Route path="/code-academy/build"            element={<FlowCodeBuild />} />
           <Route path="/briefs"                        element={<Alerts defaultTab="briefs" />} />
           <Route path="/operator" element={<OperatorShell />}>
             <Route index element={<Navigate to="terminal" replace />} />

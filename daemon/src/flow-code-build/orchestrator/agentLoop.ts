@@ -55,6 +55,17 @@ export interface AgentLoopResult {
 const DEFAULT_MAX_TURNS = 14
 /** Result text handed back to a model; longer than this is noise in context. */
 const MAX_RESULT_CHARS = 4_000
+/**
+ * Exchanges kept behind the system prompt and the task.
+ *
+ * The conversation grows by two or three messages per turn, each carrying a
+ * tool result. Left alone it passes the model's context window somewhere around
+ * turn twelve, and what happens then is not an error — the model quietly starts
+ * ignoring the oldest part, which is the task. So the window is trimmed here,
+ * keeping the instructions and the most recent work, and a note is left in
+ * place of what was dropped so the model knows it is not seeing everything.
+ */
+const KEPT_EXCHANGES = 16
 
 function toolSpecs(toolkit: Toolkit): ToolSpec[] {
   return toolkit.definitions().map((d) => ({
@@ -82,15 +93,44 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
   let turns = 0
   let lastText = ''
   let idleTurns = 0
+  let timeouts = 0
+
+  /** System prompt and task always survive; the middle is what gets dropped. */
+  const windowed = (): ConversationMessage[] => {
+    const head = conversation.slice(0, 2)
+    const tail = conversation.slice(2)
+    if (tail.length <= KEPT_EXCHANGES) return conversation
+    const dropped = tail.length - KEPT_EXCHANGES
+    return [
+      ...head,
+      {
+        role: 'user' as const,
+        content: `[${dropped} earlier message(s) from this session are no longer shown. `
+          + `Files written so far: ${[...filesTouched].join(', ') || 'none'}. `
+          + 'Read a file rather than assuming what is in it.]',
+      },
+      ...tail.slice(-KEPT_EXCHANGES),
+    ]
+  }
 
   while (turns < maxTurns) {
     turns++
 
     let turn
     try {
-      turn = await provider.chatWithTools(conversation, specs, { model, numCtx: 16384 })
+      turn = await provider.chatWithTools(windowed(), specs, { model, numCtx: 16384 })
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err)
+      // A turn that timed out is not the same as a model that cannot do the
+      // work: a slow local model on a long conversation will do it on the next
+      // attempt with less context behind it. Once, then it counts as blocked.
+      const timedOut = /abort|timeout|timed out/i.test(reason)
+      if (timedOut && timeouts === 0) {
+        timeouts++
+        log(`the model timed out; retrying once with a shorter window`)
+        conversation.splice(2, Math.max(0, conversation.length - 2 - 6))
+        continue
+      }
       return {
         stop: 'blocked', turns, toolCalls, filesTouched: [...filesTouched],
         finalText: lastText, reason, conversation,
