@@ -38,4 +38,13 @@
   --specimen-body: 0.8125rem;
   --specimen-small: 0.75rem;
   --specimen-title: 1.3rem;
+
+  /*
+   * The terminal surface. FlowAgent's darkest token, --color-bg-deep, is a
+   * near-black with a blue cast that belongs to the app chrome; a terminal
+   * reads as a different kind of surface and wants true black behind it.
+   * Named rather than inlined, so there is one place to change it.
+   */
+  --terminal-bg: #000000;
+  --terminal-fg: rgba(255, 255, 255, 0.72);
 }

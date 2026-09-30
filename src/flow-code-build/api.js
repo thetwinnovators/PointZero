@@ -58,6 +58,10 @@ export const buildApi = {
   listRuns: (projectId) => req('GET', `${base}/runs${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`),
   startRun: (projectId, input) => req('POST', `${base}/runs`, { projectId, input }),
   getRun: (id) => req('GET', `${base}/runs/${encodeURIComponent(id)}`),
+  // A file a phase wrote into the run's workspace — the Gate 0 scores, the
+  // three directions, the critique. Served through the daemon's path jail.
+  getArtifact: (id, path) =>
+    req('GET', `${base}/runs/${encodeURIComponent(id)}/artifact?path=${encodeURIComponent(path)}`),
 
   gateDecision: (id, decision) => req('POST', `${base}/runs/${encodeURIComponent(id)}/gate-decision`, decision),
   directionDecision: (id, decision) => req('POST', `${base}/runs/${encodeURIComponent(id)}/direction`, decision),

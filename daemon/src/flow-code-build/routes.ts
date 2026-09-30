@@ -12,6 +12,7 @@
  * of a run, and the event stream is how progress is meant to be watched.
  */
 
+import { readFileSync } from 'node:fs'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { Engine } from './orchestrator/engine.js'
@@ -23,6 +24,8 @@ import { BuildInput, PHASES } from './contracts.js'
 import { isValidSlug } from './execution/workspace.js'
 
 export interface BuildRoutesDeps {
+  /** Opens the workspace a run builds into, so its artifacts can be served. */
+  workspaceFor: (projectId: string) => { resolve(rel: string): string } | null
   store: RunStore
   engine: Engine
   events: EventBus
@@ -127,6 +130,44 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
       nodes: store.nodes(id),
       artifacts: store.artifacts(id),
       approvals: approvals.pending(id),
+    }
+  })
+
+  /**
+   * One artifact from a run's workspace.
+   *
+   * The checkpoints need the files their phases wrote — the Gate 0 scores, the
+   * three directions, the critique — and those live on disk rather than in the
+   * run record because they are what a person reads afterwards. Served through
+   * the same jail every tool goes through: a path outside the workspace, or on
+   * the secrets denylist, is refused here exactly as it would be there.
+   */
+  app.get(`${base}/runs/:id/artifact`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const { path } = (req.query ?? {}) as { path?: string }
+    if (!path) return reply.code(400).send({ error: 'path is required' })
+
+    const run = store.getRun(id)
+    if (!run) return reply.code(404).send({ error: 'no such run' })
+
+    const workspace = deps.workspaceFor(run.projectId)
+    if (!workspace) return reply.code(404).send({ error: 'that run has no workspace' })
+
+    let abs: string
+    try {
+      abs = workspace.resolve(path)
+    } catch (e) {
+      return reply.code(403).send({ error: e instanceof Error ? e.message : 'refused' })
+    }
+
+    try {
+      const content = readFileSync(abs, 'utf8')
+      return { path, content }
+    } catch {
+      // Absent is an ordinary answer here: a checkpoint asks for a file the
+      // phase may not have reached yet.
+      return reply.code(404).send({ error: `${path} has not been written` })
     }
   })
 

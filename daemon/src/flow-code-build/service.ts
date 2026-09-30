@@ -45,6 +45,8 @@ export interface BuildServiceOptions {
 }
 
 export interface BuildService {
+  /** Opens a project's workspace — used by the artifact route. */
+  workspaceFor: (projectId: string) => { resolve(rel: string): string } | null
   toolkit: ReturnType<typeof createToolkit>
   limiter: ReturnType<typeof createLimiter>
   store: RunStore
@@ -113,6 +115,13 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
   return {
     store, engine, events, router, approvals, processes, toolkit, limiter,
 
+    workspaceFor(projectId) {
+      const project = store.getProject(projectId)
+      if (!project) return null
+      try { return ensureWorkspace(opts.configDir, project.slug) } catch { return null }
+    },
+
+
     async resumeInterrupted() {
       const interrupted = engine.resumable()
       for (const run of interrupted) {
@@ -138,6 +147,7 @@ export function registerFlowCodeBuild(
   requireAuth: (req: FastifyRequest, reply: FastifyReply) => boolean,
 ): void {
   registerBuildRoutes(app, {
+    workspaceFor: service.workspaceFor,
     store: service.store,
     engine: service.engine,
     events: service.events,
