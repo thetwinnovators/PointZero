@@ -62,7 +62,7 @@ export function Problem({ error, onRetry }) {
   const message = error instanceof Error ? error.message : String(error)
   return (
     <div
-      className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-3"
+      className="rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-3"
       role="alert"
     >
       <div className="flex items-start gap-2.5">
@@ -72,7 +72,7 @@ export function Problem({ error, onRetry }) {
           {onRetry && (
             <button
               onClick={onRetry}
-              className="mt-2 text-xs font-semibold text-[var(--color-accent)] hover:underline"
+              className="mt-2 text-xs font-semibold text-[var(--color-accent-soft)] hover:underline"
             >
               Try again
             </button>
@@ -89,7 +89,7 @@ export function Empty({ children }) {
 
 const STATUS_STYLE = {
   pending: 'text-[var(--color-text-quaternary)] border-[var(--color-border-subtle)]',
-  running: 'text-[var(--color-accent)] border-[var(--color-accent-border)] bg-[var(--color-accent-bg)]',
+  running: 'text-[var(--color-accent-text)] border-[var(--color-accent-border)] bg-[var(--color-accent-bg)]',
   awaiting_user: 'text-[var(--color-info)] border-[var(--color-info-border)] bg-[var(--color-info-bg)]',
   blocked: 'text-[var(--color-danger)] border-[var(--color-danger-border)] bg-[var(--color-danger-bg)]',
   done: 'text-[var(--color-success)] border-[var(--color-success-border)] bg-[var(--color-success-bg)]',
@@ -116,11 +116,38 @@ export function StatusChip({ status }) {
   )
 }
 
-export function Button({ children, onClick, variant = 'secondary', disabled, type = 'button', ariaLabel }) {
+/**
+ * FlowAgent's accent family is teal — `--color-accent-soft`, `-bg`, `-border`
+ * and `-text` are all teal, and `--color-accent` (#d946ef) is the brand
+ * magenta, used for glow and emphasis rather than for chrome. Pairing the teal
+ * background with the magenta foreground, which an earlier version of this did,
+ * produces a control that belongs to neither.
+ */
+/**
+ * FlowAgent's buttons are a tinted background with matching text and border —
+ * `bg-teal-500/20 text-teal-400 border-teal-500/40` on the Signals page, and
+ * the same shape everywhere else. Not solid fills, which an earlier version of
+ * this used and which read as belonging to a different product.
+ *
+ * The tints come from tokens rather than the Tailwind palette: `--color-accent-bg`
+ * is that same teal at 15%, `--color-accent-border` at 30%, `--color-accent-text`
+ * the pale teal that sits on them.
+ */
+export function Button({ children, onClick, variant = 'secondary', size = 'md', disabled, type = 'button', ariaLabel }) {
   const styles = {
-    primary: 'bg-[var(--color-accent)] text-[var(--color-bg-deep)] hover:opacity-90',
-    secondary: 'border border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]',
-    danger: 'border border-[var(--color-danger-border)] text-[var(--color-danger)] hover:bg-[var(--color-danger-bg)]',
+    primary: 'bg-[var(--color-accent-bg)] text-[var(--color-accent-text)] border border-[var(--color-accent-border)] '
+      + 'hover:border-[var(--color-accent-soft)]',
+    secondary: 'border border-[var(--color-border-default)] text-[var(--color-text-secondary)] '
+      + 'hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]',
+    ghost: 'text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)]',
+    danger: 'bg-[var(--color-danger-bg)] text-[var(--color-danger)] border border-[var(--color-danger-border)] '
+      + 'hover:border-[var(--color-danger)]',
+  }
+  // The app's own size, and a compact one for toolbars — a control the same
+  // height as the bar it sits in makes the bar read as a button.
+  const sizes = {
+    md: 'text-sm px-3 py-1.5',
+    sm: 'text-xs px-2 py-1',
   }
   return (
     <button
@@ -128,8 +155,8 @@ export function Button({ children, onClick, variant = 'secondary', disabled, typ
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-opacity
-        disabled:opacity-40 disabled:cursor-not-allowed ${styles[variant]}`}
+      className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors
+        disabled:opacity-50 disabled:cursor-not-allowed ${sizes[size]} ${styles[variant]}`}
     >
       {children}
     </button>

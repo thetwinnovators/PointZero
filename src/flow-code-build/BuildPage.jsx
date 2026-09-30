@@ -13,7 +13,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, Cpu, AlertTriangle } from 'lucide-react'
+import { Plus, Cpu, AlertTriangle, Hammer } from 'lucide-react'
 import { buildApi } from './api.js'
 import { Panel, Button, StatusChip, Busy, Problem, SectionLabel, when } from './components/shared.jsx'
 import RunView from './components/RunView.jsx'
@@ -32,7 +32,7 @@ function CapabilityNotice({ models }) {
   if (!models?.warning) return null
   return (
     <div
-      className="rounded-lg border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-3"
+      className="rounded-xl border border-[var(--color-danger-border)] bg-[var(--color-danger-bg)] px-4 py-3"
       role="alert"
     >
       <div className="flex items-start gap-2.5">
@@ -216,10 +216,14 @@ export default function BuildPage() {
   }, [])
 
   return (
-    <section id="flow-code-build" aria-label="Build" className="p-5">
-      <header className="mb-4">
-        <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">Build</h1>
-        <p className="mt-0.5 text-xs text-[var(--color-text-tertiary)] leading-relaxed max-w-xl">
+    <section id="flow-code-build" aria-label="Build" className="p-6">
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5 mb-1
+          text-[var(--color-text-primary)]">
+          <Hammer size={20} className="text-[var(--color-accent-soft)]" aria-hidden="true" />
+          Build
+        </h1>
+        <p className="text-sm text-[var(--color-text-tertiary)] max-w-2xl">
           Turn a concept, existing HTML or a design reference into a working application, in a sandboxed
           workspace on this machine. Build stops and asks before installing anything or running a command
           it does not recognise.

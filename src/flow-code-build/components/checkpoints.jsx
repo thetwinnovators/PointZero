@@ -73,7 +73,7 @@ export function GateHaltCard({ gate, onDecide, busy }) {
                       : 'border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)]'}`}
                 >
                   <div className="flex items-start gap-2">
-                    <span className={`mt-0.5 shrink-0 ${on ? 'text-[var(--color-accent)]' : 'text-[var(--color-text-quaternary)]'}`}>
+                    <span className={`mt-0.5 shrink-0 ${on ? 'text-[var(--color-accent-text)]' : 'text-[var(--color-text-quaternary)]'}`}>
                       <Check size={13} aria-hidden="true" />
                     </span>
                     <span className="min-w-0">

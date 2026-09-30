@@ -60,7 +60,7 @@ function PhaseStrip({ nodes, current }) {
             : node.status === 'awaiting_user'
               ? 'text-[var(--color-info)]'
               : node.status === 'running'
-                ? 'text-[var(--color-accent)]'
+                ? 'text-[var(--color-accent-text)]'
                 : 'text-[var(--color-text-quaternary)]'
         return (
           <li key={node.phase} className="flex items-center gap-1 shrink-0">
@@ -87,7 +87,23 @@ function PhaseStrip({ nodes, current }) {
  * not say for what, and it sits nowhere near the control that answers it. This
  * says what stopped and what happens next, immediately above the choice.
  */
-function NeedsYou({ phase, node }) {
+function NeedsYou({ phase, node, hasData }) {
+  // Before the phase's own file is in hand, the banner must not describe what
+  // is in it. "Three directions are ready" over an empty panel is worse than
+  // saying nothing, because it sends the reader looking for something.
+  if (!hasData) {
+    return (
+      <div className="rounded-xl border border-[var(--color-info-border)] bg-[var(--color-info-bg)] px-4 py-3" role="status">
+        <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+          Your turn — {PHASE_LABEL[phase] ?? phase}
+        </p>
+        <p className="mt-0.5 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+          The run is parked here and needs you to start it again.
+        </p>
+      </div>
+    )
+  }
+
   const ask = {
     gate0: {
       what: 'Build scored this as likely to come out generic, and stopped before writing anything.',
@@ -107,7 +123,7 @@ function NeedsYou({ phase, node }) {
   }
 
   return (
-    <div className="rounded-lg border border-[var(--color-info-border)] bg-[var(--color-info-bg)] px-4 py-3" role="status">
+    <div className="rounded-xl border border-[var(--color-info-border)] bg-[var(--color-info-bg)] px-4 py-3" role="status">
       <p className="text-sm font-semibold text-[var(--color-text-primary)]">
         Your turn — {PHASE_LABEL[phase] ?? phase}
       </p>
@@ -272,7 +288,7 @@ export default function RunView({ runId, onBack }) {
   const approvalsBadge = approvals.length ? ` (${approvals.length})` : ''
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       {/* ── Toolbar ──────────────────────────────────────────────────── */}
       <header className="flex items-center gap-3 flex-wrap">
         <Button onClick={onBack} ariaLabel="Back to projects">
@@ -289,15 +305,34 @@ export default function RunView({ runId, onBack }) {
       </header>
 
       {/* ── Phase strip ──────────────────────────────────────────────── */}
-      <div className="rounded-lg border border-[var(--color-border-subtle)] px-2">
-        <PhaseStrip nodes={nodes} current={run.currentPhase} />
+      <div className="glass-panel flex items-center gap-3 rounded-xl px-3 py-1.5">
+        <div className="min-w-0 flex-1">
+          <PhaseStrip nodes={nodes} current={run.currentPhase} />
+        </div>
+        {/*
+          Re-running a phase is a normal thing to want and used to live beside
+          each one in the old layout. Scoped to the current phase rather than
+          offered on all eight, because re-running an earlier one invalidates
+          everything after it and that should be a deliberate act, not a
+          mis-click in a toolbar.
+        */}
+        {run.currentPhase && run.status !== 'running' && (
+          <Button
+            onClick={() => decide(() => buildApi.rerunPhase(runId, run.currentPhase))}
+            disabled={busy}
+            size="sm"
+            ariaLabel={`Re-run the ${PHASE_LABEL[run.currentPhase] ?? run.currentPhase} phase`}
+          >
+            <RotateCw size={12} aria-hidden="true" /> Re-run {PHASE_LABEL[run.currentPhase] ?? run.currentPhase}
+          </Button>
+        )}
       </div>
 
       {run.error && <Problem error={run.error} />}
 
       {/* ── Explorer | work ──────────────────────────────────────────── */}
-      <div className="grid gap-2 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="glass-panel rounded-lg overflow-hidden" aria-label="Workspace files">
+      <div className="grid gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="glass-panel rounded-xl overflow-hidden" aria-label="Workspace files">
           <p className="border-b border-[var(--color-border-subtle)] px-3 py-2 text-xs font-semibold text-[var(--color-text-tertiary)]">
             Workspace
           </p>
@@ -307,13 +342,40 @@ export default function RunView({ runId, onBack }) {
         </aside>
 
         <main className="min-w-0 flex flex-col gap-3">
-          {waitingOn && <NeedsYou phase={waitingOn} node={nodes.find((n) => n.phase === waitingOn)} />}
+          {waitingOn && (
+            <NeedsYou
+              phase={waitingOn}
+              node={nodes.find((n) => n.phase === waitingOn)}
+              hasData={checkpoint.status === 'ready'}
+            />
+          )}
 
           {waitingOn && checkpoint.status === 'loading' && <Busy label="Reading what it produced…" />}
 
+          {/*
+            The file is missing rather than unreadable in the common case: a run
+            parked by an older build of FlowAgent, before this phase had a
+            handler. Running the phase is the whole fix, so the button is here
+            rather than somewhere the user has to go looking for it.
+          */}
           {waitingOn && checkpoint.status === 'error' && (
-            <Problem error={`The run is waiting, but ${CHECKPOINT_FILE[waitingOn]} could not be read: `
-              + `${checkpoint.error?.message ?? 'unknown'}. Re-running this phase will produce it again.`} />
+            <Panel title={`${PHASE_LABEL[waitingOn] ?? waitingOn} has not produced anything yet`}>
+              <p className="mb-3 text-sm text-[var(--color-text-secondary)] leading-relaxed">
+                This run stopped here before {PHASE_LABEL[waitingOn] ?? waitingOn} could run — usually because it
+                was started by a version of FlowAgent that did not have this phase. Everything before it is
+                intact; running it now picks up from there.
+              </p>
+              <p className="mb-3 text-xs text-[var(--color-text-quaternary)] font-mono break-all">
+                {checkpoint.error?.message ?? 'file not found'}
+              </p>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={() => decide(() => buildApi.rerunPhase(runId, waitingOn))}
+              >
+                <RotateCw size={12} aria-hidden="true" /> Run {PHASE_LABEL[waitingOn] ?? waitingOn} now
+              </Button>
+            </Panel>
           )}
 
           {waitingOn === 'gate0' && checkpoint.status === 'ready' && (
@@ -391,7 +453,7 @@ export default function RunView({ runId, onBack }) {
       </div>
 
       {/* ── Terminal panel ───────────────────────────────────────────── */}
-      <section className="glass-panel rounded-lg overflow-hidden" aria-label="Build output">
+      <section className="glass-panel rounded-xl overflow-hidden" aria-label="Build output">
         <div role="tablist" aria-label="Output panels" className="flex gap-1 border-b border-[var(--color-border-subtle)] px-2 py-1.5">
           {[['log', 'Terminal', Terminal], ['approvals', `Approvals${approvalsBadge}`, ShieldQuestion]].map(([id, label, Icon]) => (
             <button
@@ -401,7 +463,7 @@ export default function RunView({ runId, onBack }) {
               onClick={() => setPanelTab(id)}
               className={`flex items-center gap-1.5 rounded px-2 py-1 text-xs font-semibold transition-colors
                 ${panelTab === id
-                  ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent)]'
+                  ? 'bg-[var(--color-accent-bg)] text-[var(--color-accent-text)]'
                   : 'text-[var(--color-text-quaternary)] hover:text-[var(--color-text-secondary)]'}`}
             >
               <Icon size={11} aria-hidden="true" /> {label}
