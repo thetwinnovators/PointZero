@@ -24,6 +24,9 @@ import { runPreflight, type PreflightReport } from './preflight/index.js'
 import { createOllamaProvider } from './models/ollamaProvider.js'
 import { createApprovalService, type ApprovalService } from './execution/approvals.js'
 import { createProcessManager, cleanUpOnExit, type ProcessManager } from './execution/processManager.js'
+import { createCommandLog } from './execution/commandLog.js'
+import { createCompletionContract } from './verification/contract.js'
+import { createTaskStore } from './orchestrator/tasks.js'
 import { ensureWorkspace, projectsRoot } from './execution/workspace.js'
 import { gate0Phase } from './phases/gate0.js'
 import { createResearchPhase } from './phases/research.js'
@@ -32,7 +35,7 @@ import { designPhase } from './phases/design.js'
 import { createImplementationPhase } from './phases/implementation.js'
 import { createCritiquePhase } from './phases/critique.js'
 import { createHardeningPhase } from './phases/hardening.js'
-import { donePhase } from './phases/done.js'
+import { createDonePhase } from './phases/done.js'
 import { createToolkit } from './execution/tools.js'
 import { createLimiter } from './execution/limits.js'
 import { registerBuildRoutes } from './routes.js'
@@ -113,6 +116,24 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
   // events go to the terminal and the activity timeline.
   const toolkit = createToolkit({ approvals, processes, limiter, db, events })
 
+  /*
+   * The record the completion gate reads.
+   *
+   * Built here rather than inside the phase so that one run's checks, one
+   * run's commands and one run's tasks are the same rows the routes serve —
+   * a second contract over the same database would work and would be a
+   * second thing to keep in step.
+   */
+  const commands = createCommandLog(db)
+  const checks = createCompletionContract(db)
+  const tasks = createTaskStore(db)
+  const lastMutationId = (runId: string): string | null => {
+    const row = db.prepare(
+      'SELECT id FROM fcb_mutations WHERE run_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1',
+    ).get(runId) as { id?: string } | undefined
+    return row?.id ?? null
+  }
+
   const engine = createEngine({
     store, router, events, limiter,
     handlers: [
@@ -120,10 +141,10 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
       createResearchPhase({ searx: opts.searx ?? null }),
       architecturePhase,
       designPhase,
-      createImplementationPhase({ toolkit, limiter }),
+      createImplementationPhase({ toolkit, limiter, tasks, lastMutationId }),
       createCritiquePhase({ toolkit, limiter, processes }),
       createHardeningPhase({ processes }),
-      donePhase,
+      createDonePhase({ toolkit, commands, checks }),
     ],
     workspaceFor: (project) => ensureWorkspace(opts.configDir, project.slug),
   })

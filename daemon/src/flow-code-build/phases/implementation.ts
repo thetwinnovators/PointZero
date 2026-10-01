@@ -22,6 +22,7 @@ import { lintSource, formatForCoder, type LintFile, type LintResult } from '../d
 import { checkStartable } from '../verification/startable.js'
 import { checkImports } from '../verification/imports.js'
 import { runAgentLoop } from '../orchestrator/agentLoop.js'
+import type { TaskStore } from '../orchestrator/tasks.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { Toolkit } from '../execution/tools.js'
 import type { Limiter } from '../execution/limits.js'
@@ -30,6 +31,14 @@ import type { Workspace } from '../execution/workspace.js'
 export interface ImplementationDeps {
   toolkit: Toolkit
   limiter: Limiter
+  /**
+   * Where layer progress is kept, so a resume starts at the first unfinished
+   * one. Optional: without it the phase behaves as it always did and runs
+   * every layer from the top, which is what the acceptance harnesses do.
+   */
+  tasks?: TaskStore
+  /** The most recent mutation of a run, used as a task's checkpoint. */
+  lastMutationId?: (runId: string) => string | null
 }
 
 /** Spec §10.2's build order. Each entry is one pass of the agent loop. */
@@ -218,8 +227,38 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
       const layersDone: string[] = []
       let lastLint: LintResult | null = null
 
+      /*
+       * ── The layers, as rows that survive this process ─────────────────────
+       *
+       * `plan` keeps whatever is already there, so a resume meets the tasks it
+       * left rather than a second copy of them. A layer that finished stays
+       * finished: the loop below skips it instead of asking a model to build,
+       * for the second time, something that is already on disk — which is how
+       * a timeout on the seventh layer used to cost all seven, and how the
+       * second attempt came back subtly different from the first.
+       */
+      const tasks = deps.tasks?.plan(run.id, 'implementation', LAYERS.map((l) => ({
+        key: l.id,
+        goal: l.goal,
+        validationPlan: 'the anti-slop linter passes over the source this layer wrote',
+      })))
+
       for (const layer of LAYERS) {
+        const task = tasks?.find((t) => t.key === layer.id)
+
+        if (task && task.status === 'done') {
+          ctx.log(`── ${layer.id} — already done, skipping ──`)
+          layersDone.push(layer.id)
+          continue
+        }
+
         ctx.log(`── ${layer.id} ──`)
+        if (task) {
+          // The checkpoint is the last mutation before this layer touched
+          // anything, so undoing exactly this layer is a question with an
+          // answer rather than a guess at where it started.
+          deps.tasks?.start(task.id, deps.lastMutationId?.(run.id) ?? null)
+        }
         const result = await runAgentLoop({
           provider, model, toolkit: deps.toolkit, signal: ctx.signal, limiter: deps.limiter,
           // Each layer is its own task: a command recorded against
@@ -270,10 +309,25 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
          * on the way out.
          */
         if (result.stop === 'cancelled') {
+          if (task) {
+            deps.tasks?.finish(task.id, {
+              status: 'pending', actualFiles: result.filesTouched,
+              validationDetail: 'cancelled before it finished',
+            })
+          }
           return { status: 'blocked', reason: `${layer.id}: cancelled`, model }
         }
 
         if (result.stop === 'blocked' || result.stop === 'no_progress') {
+          // Recorded as failed with what it touched, so a resume knows where
+          // it stopped and what it had already changed when it did.
+          if (task) {
+            deps.tasks?.finish(task.id, {
+              status: 'failed', actualFiles: result.filesTouched,
+              validationState: 'failed',
+              validationDetail: result.reason ?? 'the agent could not continue',
+            })
+          }
           return {
             status: 'blocked',
             reason: `${layer.id}: ${result.reason ?? 'the agent could not continue'}`,
@@ -283,6 +337,15 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
         // `max_turns` wrote something but did not finish. Recorded as what it
         // is rather than promoted to complete or treated as a failure.
         layersDone.push(result.stop === 'max_turns' ? `${layer.id} (incomplete)` : layer.id)
+        if (task) {
+          deps.tasks?.finish(task.id, {
+            status: 'done',
+            actualFiles: result.filesTouched,
+            validationDetail: result.stop === 'max_turns'
+              ? 'ran out of turns; what it wrote is kept'
+              : null,
+          })
+        }
 
         // ── Lint this layer before building on it ──────────────────────────
         lastLint = lintSource(collectSource(workspace), {

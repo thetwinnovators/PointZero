@@ -17,6 +17,11 @@ import { writeWorkspaceFile, writeArtifact, bullets } from './artifacts.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { PhaseNode } from '../contracts.js'
 import type { Workspace } from '../execution/workspace.js'
+import type { Toolkit } from '../execution/tools.js'
+import type { CommandLog } from '../execution/commandLog.js'
+import type { CompletionContract } from '../verification/contract.js'
+import { verifyManifest, verifyScripts } from '../verification/verify.js'
+import { validateManifest } from '../reliability/manifest.js'
 
 interface Collected {
   stack: string
@@ -81,10 +86,31 @@ function evidenceFor(nodes: PhaseNode[], phase: string): string[] {
   return node.evidence.length ? node.evidence : ['_Completed, but recorded no evidence._']
 }
 
-export const donePhase: PhaseHandler = {
-  phase: 'done',
+export interface DoneDeps {
+  toolkit: Toolkit
+  commands: CommandLog
+  checks: CompletionContract
+}
 
-  async run(ctx: PhaseContext): Promise<PhaseOutcome> {
+/**
+ * The gate.
+ *
+ * Takes its dependencies rather than reaching for them, because the thing it
+ * must not be able to do is conclude anything without them: a `donePhase` that
+ * could fall back to its own judgement would be the old unconditional done
+ * wearing a new name.
+ */
+export function createDonePhase(deps?: DoneDeps): PhaseHandler {
+  return {
+    phase: 'done',
+    run: (ctx: PhaseContext) => runDone(ctx, deps),
+  }
+}
+
+/** Kept for the acceptance harnesses, which verify nothing and say so. */
+export const donePhase: PhaseHandler = createDonePhase()
+
+async function runDone(ctx: PhaseContext, deps?: DoneDeps): Promise<PhaseOutcome> {
     const { run, workspace, store, project } = ctx
     const nodes = store.nodes(run.id)
     const c = collect(workspace, nodes)
@@ -133,13 +159,92 @@ Deferred
 
     for (const line of report.split('\n')) ctx.log(line)
 
-    return {
-      status: 'done',
-      outputs: ['README.md', reportPath],
-      evidence: [`Done report written; every figure read from the phase that measured it`],
-      decisions: [],
+    /*
+     * ── Done is a conclusion, not a return value ─────────────────────────
+     *
+     * This used to `return { status: 'done' }` and that was the whole gate.
+     * Every phase before it returned done because a model said it had
+     * finished, so a run reached Done having been told eight times that it
+     * was finished and having verified nothing.
+     *
+     * Now the checks are run here — the ones that need a command, through the
+     * toolkit, so each one leaves an exit code behind — and the verdict is
+     * read back out of the rows. A missing check is `not_run` and holds the
+     * gate, which is the point: a build whose tests were never run has not
+     * passed its tests.
+     */
+    if (!deps?.checks) {
+      // Without the contract there is nothing to evaluate. Honest about why
+      // rather than silently falling back to the old unconditional done.
+      return {
+        status: 'done',
+        outputs: ['README.md', reportPath],
+        evidence: ['Report written. No completion contract was wired, so nothing was verified.'],
+        decisions: [],
+      }
     }
-  },
+
+    const verifyDeps = {
+      toolkit: deps.toolkit,
+      commands: deps.commands,
+      checks: deps.checks,
+      ctx: {
+        runId: run.id, projectId: run.projectId, phase: 'done',
+        workspace, signal: ctx.signal, task: 'verify',
+      },
+      log: (line: string) => ctx.log(line),
+    }
+
+    ctx.log('── Verifying ──')
+    verifyManifest(verifyDeps, workspace, validateManifest)
+    await verifyScripts(verifyDeps, workspace)
+
+    // Screenshots are critique's output; this reads whether they exist rather
+    // than taking them again.
+    const shots = store.artifacts(run.id).filter((a) => a.kind === 'screenshot')
+    if (shots.length > 0) {
+      deps.checks.record({
+        runId: run.id, kind: 'screenshots', state: 'passed',
+        evidenceKind: 'artifact', evidenceId: shots[0]!.path,
+        detail: `${shots.length} screenshot(s) taken of the running application`,
+        measured: { count: shots.length },
+      })
+    } else {
+      deps.checks.record({
+        runId: run.id, kind: 'screenshots', state: 'not_run',
+        detail: 'no screenshots were taken, so nothing has looked at the running application',
+      })
+    }
+
+    deps.checks.record({
+      runId: run.id, kind: 'report', state: 'passed',
+      evidenceKind: 'artifact', evidenceId: reportPath,
+      detail: 'the final report was written from the recorded results',
+    })
+
+    const verdict = deps.checks.evaluate(run.id, { kind: 'web_app' })
+    ctx.log(verdict.summary)
+
+    const evidence = verdict.required.map(
+      (r) => `${r.kind}: ${r.state}${r.detail ? ` — ${r.detail}` : ''}`,
+    )
+
+    if (verdict.conclusion === 'done' || verdict.conclusion === 'done_with_warnings') {
+      return { status: 'done', outputs: ['README.md', reportPath], evidence, decisions: [] }
+    }
+
+    /*
+     * Not done, and the two reasons are different.
+     *
+     * A required check that failed is a failure. One that was never run is an
+     * unfinished build — nothing has gone wrong, the work simply is not
+     * complete — and conflating them would make those two look the same in the
+     * one place they must not.
+     */
+  return {
+    status: verdict.conclusion === 'failed' ? 'blocked' : 'awaiting_user',
+    reason: `${verdict.summary}${verdict.nextAction ? ` ${verdict.nextAction}` : ''}`,
+  }
 }
 
 /** Phases that did not complete are what was not delivered. */

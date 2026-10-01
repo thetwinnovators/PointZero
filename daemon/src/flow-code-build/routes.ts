@@ -30,6 +30,7 @@ import type { PreflightReport } from './preflight/index.js'
 import type Database from 'better-sqlite3'
 import { createCommandLog } from './execution/commandLog.js'
 import { createNoProgressGuard } from './execution/noProgress.js'
+import { createCompletionContract } from './verification/contract.js'
 
 export interface BuildRoutesDeps {
   /** Measured runtime health; a run is refused when a required part is down. */
@@ -169,6 +170,26 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     }
 
     const run = store.createRun(project.id, BuildInput.parse(parsed.data.input ?? {}))
+
+    /*
+     * The preflight that just gated this run, recorded as the run's own.
+     *
+     * It is written here rather than inferred later because this is the only
+     * moment it is true of: preflight measured the runtime a second ago, and
+     * nothing afterwards can establish what it was at the start. The run was
+     * refused above if it failed, so reaching this line is the evidence —
+     * which is why the artifact pointed at is the report itself.
+     */
+    createCompletionContract(deps.db).record({
+      runId: run.id,
+      kind: 'preflight',
+      state: health.checks.some((c) => c.status === 'slow') ? 'passed_with_warnings' : 'passed',
+      evidenceKind: 'artifact',
+      evidenceId: 'preflight',
+      detail: health.summary,
+      measured: Object.fromEntries(health.checks.map((c) => [c.id, c.status])),
+    })
+
     // Not awaited: the run outlives the request. Failures land on the run's
     // nodes, which is where anything looking for them will look.
     void engine.advance(run.id).catch(() => { /* recorded on the node */ })

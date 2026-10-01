@@ -238,6 +238,71 @@ const INDEXES = [
     created_at       TEXT NOT NULL
   )`,
 
+  /*
+   * What has actually been verified about a run, and what proves it.
+   *
+   * ── Why evidence is a column and not a convention ───────────────────────
+   *
+   * A run used to reach Done because the phases ahead of it returned
+   * `{status: 'done'}`, and a phase returned that because a model said it had
+   * finished. Nothing in the chain had looked at the project. That is how
+   * "The webpack-dev-server has been installed successfully" became a
+   * completed phase while nothing was installed.
+   *
+   * So a check row carries `evidence_kind` and `evidence_id`, and the writer
+   * refuses to record `passed` without them. The evidence is a row in
+   * fcb_commands — the exit code of the thing that actually ran — or an
+   * artifact on disk. Model text is not an evidence kind, which is the whole
+   * point: there is no way to spell "it told me it worked".
+   *
+   * `not_run` is the default state of everything, and it is a real answer. A
+   * check nobody performed is not a check that passed, and the Done gate
+   * treats the two as far apart as they are.
+   */
+  `CREATE TABLE IF NOT EXISTS fcb_checks (
+    id             TEXT PRIMARY KEY,
+    run_id         TEXT NOT NULL,
+    kind           TEXT NOT NULL,
+    state          TEXT NOT NULL,
+    evidence_kind  TEXT NOT NULL,
+    evidence_id    TEXT,
+    detail         TEXT,
+    measured_json  TEXT,
+    created_at     TEXT NOT NULL
+  )`,
+
+  /*
+   * Implementation, as units that survive a restart.
+   *
+   * A phase that failed on its sixth layer used to begin again at the first,
+   * because the only record of progress was a list in a local variable. The
+   * work was still on disk, so the second attempt rebuilt what was already
+   * there — and the model, reading a workspace that already had what it was
+   * being asked to create, wrote it differently the second time.
+   *
+   * `checkpoint_mutation_id` is the last mutation before this task started, so
+   * "undo this task" is a question with an answer.
+   */
+  `CREATE TABLE IF NOT EXISTS fcb_tasks (
+    id                     TEXT PRIMARY KEY,
+    run_id                 TEXT NOT NULL,
+    phase                  TEXT NOT NULL,
+    ordinal                INTEGER NOT NULL,
+    task_key               TEXT NOT NULL,
+    goal                   TEXT NOT NULL,
+    expected_files_json    TEXT NOT NULL,
+    actual_files_json      TEXT NOT NULL,
+    checkpoint_mutation_id TEXT,
+    validation_plan        TEXT,
+    validation_state       TEXT NOT NULL,
+    validation_detail      TEXT,
+    status                 TEXT NOT NULL,
+    retries                INTEGER NOT NULL DEFAULT 0,
+    started_at             TEXT,
+    finished_at            TEXT,
+    created_at             TEXT NOT NULL
+  )`,
+
   `CREATE INDEX IF NOT EXISTS fcb_approvals_run_idx    ON fcb_approvals (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_approvals_status_idx ON fcb_approvals (status)`,
   `CREATE INDEX IF NOT EXISTS fcb_runs_project_idx     ON fcb_runs (project_id)`,
@@ -254,6 +319,11 @@ const INDEXES = [
   // The no-progress query: this run, this fingerprint, how many times.
   `CREATE INDEX IF NOT EXISTS fcb_commands_sig_idx     ON fcb_commands (run_id, signature)`,
   `CREATE INDEX IF NOT EXISTS fcb_blocks_run_idx       ON fcb_blocks (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_checks_run_idx       ON fcb_checks (run_id, kind)`,
+  `CREATE INDEX IF NOT EXISTS fcb_tasks_run_idx        ON fcb_tasks (run_id, ordinal)`,
+  // One row per task per run: a resume must find the existing task, not add
+  // a second one beside it and start again.
+  `CREATE UNIQUE INDEX IF NOT EXISTS fcb_tasks_key_idx ON fcb_tasks (run_id, phase, task_key)`,
 ]
 
 export function migrateFlowCodeBuild(db: Database.Database): void {
