@@ -303,6 +303,37 @@ export const Blueprint = z.object({
 })
 export type Blueprint = z.infer<typeof Blueprint>
 
+/**
+ * The plan a run has when Architecture was left out.
+ *
+ * Not a guess at the one Architecture would have written — that would be
+ * fiction with a schema around it. It states the two things that *are* known
+ * without that phase: the stack, because the scaffold template is
+ * deterministic and pinned, and the concept, because somebody wrote it.
+ *
+ * Everything Architecture would have decided — the contracts, the state
+ * model, the component inventory — is left empty rather than invented, so a
+ * reader can see that nobody planned it.
+ */
+export function templateBlueprint(input: { concept?: string; stack?: string }): Blueprint {
+  return {
+    stack: {
+      name: input.stack?.trim() || 'vite-react-ts',
+      rationale: 'Architecture was skipped for this run; the verified scaffold template decides the stack.',
+    },
+    contracts: [],
+    stateModel: [],
+    components: { primitives: [], composites: [], patterns: [], features: [], views: [] },
+    directories: ['src'],
+    risks: [{
+      risk: 'Nothing planned the structure before it was built',
+      mitigation: 'Architecture was skipped deliberately; the template supplies the scaffold and the '
+        + 'concept supplies the intent.',
+    }],
+    flowMapping: [],
+  }
+}
+
 /** Which core flows the blueprint does not actually account for. */
 export function unmappedFlows(flows: string[], blueprint: Blueprint): string[] {
   const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()

@@ -288,3 +288,16 @@ export function validateTemplate(template: Template): { ok: boolean; problems: s
 
   return { ok: problems.length === 0, problems }
 }
+
+/**
+ * The template's own custom properties, as a token sheet.
+ *
+ * For a run that skipped Design and therefore has no compiled tokens. These
+ * are real values the scaffold already uses, not a placeholder — so the
+ * anti-slop linter has something true to check the source against, and the
+ * model has a palette to build with rather than inventing one per file.
+ */
+export function templateTokens(): string {
+  const css = WEB_APP_TEMPLATE.files.find((f) => f.path === 'src/styles/global.css')
+  return css?.contents ?? ''
+}

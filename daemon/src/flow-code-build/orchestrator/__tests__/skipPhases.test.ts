@@ -164,3 +164,59 @@ describe('skipping nothing', () => {
     expect(store.nodes(run.id).every((n) => n.status === 'done')).toBe(true)
   })
 })
+
+/*
+ * ── The guards that read an upstream file ────────────────────────────────
+ *
+ * Four phases refused outright when a file they read was absent, which was
+ * right while skipping was impossible: absence could only mean something had
+ * broken. The first real use of the opt-out hit three of them one after
+ * another — Design, then Architecture, then Implementation twice — each time
+ * reporting a parser's complaint in place of "the phase was skipped".
+ *
+ * These assert the fallbacks exist and are honest about themselves, so the
+ * next person to find a fifth finds it here rather than in a blocked run.
+ */
+describe('the stand-ins for a phase that was left out', () => {
+  it('turns a concept into findings without inventing research', async () => {
+    const { conceptAsFindings } = await import('../../contracts.js')
+    const f = conceptAsFindings('A local-first personal scheduler.')
+
+    expect(f.jobsToBeDone[0]).toContain('scheduler')
+    expect(f.users, 'nobody named a user, so it does not name one').toEqual(['the person who asked for this'])
+    expect(f.constraints.join(' '), 'and it says where it came from').toMatch(/Research was skipped/)
+    expect(f.nonGoals, 'nothing is invented to fill the shape').toEqual([])
+  })
+
+  it('still parses as the schema the phases expect', async () => {
+    const { conceptAsFindings, ResearchFindings } = await import('../../contracts.js')
+    expect(() => ResearchFindings.parse(conceptAsFindings('x'))).not.toThrow()
+    expect(() => ResearchFindings.parse(conceptAsFindings(''))).not.toThrow()
+  })
+
+  it('gives a blueprint that admits nobody planned it', async () => {
+    const { templateBlueprint, Blueprint } = await import('../../contracts.js')
+    const bp = templateBlueprint({ concept: 'a scheduler' })
+
+    expect(() => Blueprint.parse(bp)).not.toThrow()
+    expect(bp.stack.rationale).toMatch(/skipped/)
+    expect(bp.contracts, 'what Architecture would have decided is left empty').toEqual([])
+    expect(bp.components.features).toEqual([])
+    expect(bp.risks[0]?.risk).toMatch(/Nothing planned/)
+  })
+
+  it('honours a pinned stack rather than overriding it', async () => {
+    const { templateBlueprint } = await import('../../contracts.js')
+    expect(templateBlueprint({ stack: 'vite-svelte' }).stack.name).toBe('vite-svelte')
+    expect(templateBlueprint({}).stack.name).toBe('vite-react-ts')
+  })
+
+  it('supplies real tokens from the template, not a placeholder', async () => {
+    const { templateTokens } = await import('../../templates/webApp.js')
+    const css = templateTokens()
+
+    expect(css).toContain('--bg')
+    expect(css).toContain('--fg')
+    expect(css, 'and a dark-mode block, because the scaffold has one').toContain('prefers-color-scheme')
+  })
+})

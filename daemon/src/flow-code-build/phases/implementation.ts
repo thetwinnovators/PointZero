@@ -16,14 +16,14 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { loadPrompt, asData } from '../prompts/index.js'
 import { writeArtifact } from './artifacts.js'
-import { Blueprint, ResearchFindings } from '../contracts.js'
+import { Blueprint, ResearchFindings, templateBlueprint, conceptAsFindings } from '../contracts.js'
 import { Direction } from '../design-engine/directions.js'
 import { lintSource, formatForCoder, type LintFile, type LintResult } from '../design-engine/antiSlop.js'
 import { checkStartable } from '../verification/startable.js'
 import { checkImports } from '../verification/imports.js'
 import { runAgentLoop } from '../orchestrator/agentLoop.js'
 import type { TaskStore } from '../orchestrator/tasks.js'
-import { WEB_APP_TEMPLATE, validateTemplate } from '../templates/webApp.js'
+import { WEB_APP_TEMPLATE, validateTemplate, templateTokens } from '../templates/webApp.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { Toolkit } from '../execution/tools.js'
 import type { Limiter } from '../execution/limits.js'
@@ -258,14 +258,48 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
         }
       }
 
-      const { blueprint, tokens, direction, research } = context(workspace)
-      if (!tokens) return { status: 'blocked', reason: 'tokens/tokens.css is missing; Design has not compiled a direction' }
+      const { blueprint, tokens: compiledTokens, direction, research } = context(workspace)
 
+      /*
+       * The fourth guard of the same kind.
+       *
+       * Design compiles tokens.css, so a run that skipped Design arrives
+       * without one and this refused — correctly, while skipping was
+       * impossible. The template carries its own stylesheet of custom
+       * properties, which is a real token set rather than a stand-in, so a
+       * run without Design has something to build against and the anti-slop
+       * linter still has something to check source against.
+       */
+      const tokens = compiledTokens
+        || ((run.input.skipPhases ?? []).includes('design') ? templateTokens() : '')
+
+      if (!tokens) {
+        return { status: 'blocked', reason: 'tokens/tokens.css is missing; Design has not compiled a direction' }
+      }
+
+      /*
+       * ── The third phase that read an upstream file and refused without it ──
+       *
+       * Design and Architecture had the same guard and the same fix. This one
+       * reads both, so a run that skipped either arrived here with an empty
+       * string and "Unexpected end of JSON input" — a parser's complaint
+       * standing in for "Architecture did not run", which it does not resemble.
+       *
+       * Skipped on purpose, the concept stands in for the research and the
+       * template stands in for the blueprint: the scaffold is deterministic,
+       * so a run without Architecture still knows what it is building into.
+       * Missing for any other reason, something broke and this still refuses.
+       */
+      const skipped = run.input.skipPhases ?? []
       let bp: Blueprint
       let findings: ResearchFindings
       try {
-        bp = Blueprint.parse(JSON.parse(blueprint))
-        findings = ResearchFindings.parse(JSON.parse(research))
+        bp = blueprint
+          ? Blueprint.parse(JSON.parse(blueprint))
+          : (skipped.includes('architecture') ? templateBlueprint(run.input) : Blueprint.parse(JSON.parse('')))
+        findings = research
+          ? ResearchFindings.parse(JSON.parse(research))
+          : (skipped.includes('research') ? conceptAsFindings(run.input.concept) : ResearchFindings.parse(JSON.parse('')))
       } catch (e) {
         return { status: 'blocked', reason: `the blueprint or research could not be read: ${e instanceof Error ? e.message : String(e)}` }
       }
