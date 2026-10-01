@@ -303,6 +303,29 @@ export function createRunStore(db: Database.Database): RunStore {
     },
 
     recordArtifact(runId, phase, kind, path) {
+      /*
+       * ── One row per file, however many times it is written ──────────────
+       *
+       * A phase that re-runs writes its artifact again and recorded it again,
+       * so the workspace explorer showed gate0.json twice, blueprint.md twice
+       * and 0001-stack.md twice. Nothing was wrong with the files — the list
+       * of them was counting writes rather than naming what exists, which is
+       * not what a file tree is for.
+       *
+       * The newest write wins: the row keeps the phase and kind it was last
+       * recorded with, and its timestamp moves. An artifact is a file on
+       * disk, and there is only ever one of those at a given path.
+       */
+      const existing = db.prepare(
+        'SELECT id FROM fcb_artifacts WHERE run_id = ? AND path = ?',
+      ).get(runId, path) as { id?: string } | undefined
+
+      if (existing?.id) {
+        db.prepare(
+          'UPDATE fcb_artifacts SET phase = ?, kind = ?, created_at = ? WHERE id = ?',
+        ).run(phase, kind, now(), existing.id)
+        return
+      }
       q.insArtifact.run(randomUUID(), runId, phase, kind, path, now())
     },
 

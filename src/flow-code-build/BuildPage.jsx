@@ -187,14 +187,36 @@ function BuildCard({ run, project, onOpen, onDelete }) {
    * card clickable *and* lets the chip and the bin sit next to each other in
    * ordinary flow, where neither can land on the other.
    */
+  const [problem, setProblem] = useState(null)
+
   const remove = async () => {
     setBusy(true)
+    setProblem(null)
     try {
-      await onDelete(project?.id ?? run.projectId)
+      const result = await onDelete(project?.id ?? run.projectId)
+      /*
+       * ── The dialog promises the folder goes, so it has to say when it did not ──
+       *
+       * On Windows a process still holding the directory open makes the
+       * removal fail, and the records are already gone by then. Silence would
+       * leave a folder nobody can reach from here and a promise quietly
+       * broken — the card simply vanishes and the disk still has the code.
+       */
+      if (result && result.workspaceRemoved === false) {
+        setProblem(
+          `The build was removed, but its folder could not be deleted${
+            result.workspaceError ? `: ${result.workspaceError}` : ''
+          }. Something may still be using it.`,
+        )
+        return
+      }
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e))
+      return
     } finally {
       setBusy(false)
-      setConfirming(false)
     }
+    setConfirming(false)
   }
 
   return (
@@ -214,6 +236,9 @@ function BuildCard({ run, project, onOpen, onDelete }) {
             This removes the build, everything it recorded, and the workspace folder with the
             generated code in it. There is no undo.
           </p>
+          {problem && (
+            <p className="text-xs leading-relaxed text-[var(--color-danger)]">{problem}</p>
+          )}
           <div className="flex gap-2">
             <Button variant="danger" size="sm" onClick={remove} disabled={busy}>
               {busy ? 'Deleting…' : 'Delete'}
@@ -372,10 +397,12 @@ function ProjectsView({ onNew, onOpen }) {
             project={data.projects.find((p) => p.id === run.projectId)}
             onOpen={onOpen}
             onDelete={async (projectId) => {
-              await buildApi.deleteProject(projectId)
+              const result = await buildApi.deleteProject(projectId)
               // Re-read rather than splice: deleting a project takes its other
               // runs with it, so the list after is not this list minus one row.
               await load()
+              // Handed back so the card can say if the folder outlived the records.
+              return result
             }}
           />
         ))}
@@ -491,21 +518,97 @@ function FileDrop({ files, onFiles, disabled }) {
   )
 }
 
+/** How people start a sentence when they are asking for something built. */
+const LEAD_IN = /^\s*(?:i(?:'d like| would like| want)? to\s+|please\s+|can you\s+|build(?:\s+me)?\s+|create\s+|make(?:\s+me)?\s+|a\s+|an\s+|the\s+)+/i
+
+/** Words a name should not end on, and where a noun phrase usually stops. */
+const PHRASE_BREAK = new Set([
+  'for', 'with', 'that', 'which', 'where', 'by', 'to', 'in', 'on', 'from',
+  'and', 'or', 'of', 'so', 'then', 'using', 'when', 'while',
+])
+
+/**
+ * A name from a concept, for the field to start from.
+ *
+ * ── Why it cuts at a phrase and not at a word count ─────────────────────
+ *
+ * The first version took the first six words, which produced "A booking tool
+ * for an independent" — a sentence sliced mid-thought, and worse than no
+ * suggestion because somebody has to notice it is wrong before fixing it.
+ *
+ * So it drops the way people open a request ("I want to", "Build me a") and
+ * stops at the word where the noun phrase ends. "A booking tool for an
+ * independent climbing gym" becomes "Booking tool"; "Build a local-first
+ * personal scheduler with create, edit and delete" becomes "Local-first
+ * personal scheduler".
+ *
+ * It keeps capitals and punctuation, unlike the slug this replaced — the slug
+ * names a directory and has rules a title should not have to obey.
+ */
+function suggestName(concept) {
+  const firstSentence = String(concept).split(/[.\n!?]/)[0]?.trim() ?? ''
+  if (!firstSentence) return ''
+
+  const words = firstSentence.replace(LEAD_IN, '').split(/\s+/).filter(Boolean)
+  if (words.length === 0) return ''
+
+  // Up to the phrase break, but never fewer than two words — cutting at the
+  // first break can leave a single verb, which says less than the slice did.
+  let end = words.findIndex((w, i) => i >= 2 && PHRASE_BREAK.has(w.toLowerCase().replace(/[^a-z-]/g, '')))
+  if (end === -1) end = Math.min(words.length, 5)
+  end = Math.min(end, 5)
+
+  const kept = words.slice(0, Math.max(end, Math.min(2, words.length)))
+  while (kept.length > 1 && PHRASE_BREAK.has(kept[kept.length - 1].toLowerCase().replace(/[^a-z-]/g, ''))) {
+    kept.pop()
+  }
+
+  const joined = kept.join(' ').replace(/[,;:]+$/, '')
+  return joined.charAt(0).toUpperCase() + joined.slice(1)
+}
+
 function IntakeView({ models, onStarted, onCancel }) {
   const [concept, setConcept] = useState('')
+  const [name, setName] = useState('')
+  /*
+   * ── Why the name stops following the concept ──────────────────────────
+   *
+   * The field fills itself in as you describe the build, which is what makes
+   * it feel like a suggestion rather than a chore. The moment you edit it, it
+   * is yours and nothing overwrites it — a field that kept rewriting what
+   * somebody had just typed would be worse than no field at all.
+   */
+  const [nameEdited, setNameEdited] = useState(false)
   const [stack, setStack] = useState('')
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
+  const effectiveName = (nameEdited ? name : suggestName(concept)).trim()
+
   const start = async () => {
     setBusy(true)
     setError(null)
     try {
-      const slug = slugify(concept.split(/[.\n]/)[0] ?? 'build')
+      /*
+       * ── The name is the person's; the slug is the machine's ────────────
+       *
+       * These used to be the same string. The project name was the slug with
+       * its hyphens turned back into spaces, so a build came out called
+       * "i want to update my pda workshop companion tool" — lowercase,
+       * punctuation gone, a fragment of a sentence standing in for a title.
+       * The card showed a name nobody had chosen, and there was nowhere to
+       * choose one.
+       *
+       * Now the name is typed and kept verbatim, and the slug is derived from
+       * it for the directory. They can differ, which is the point: a folder
+       * has rules a title should not have to obey.
+       */
+      const finalName = effectiveName || 'Untitled build'
+      const slug = slugify(finalName)
       let project
       try {
-        project = (await buildApi.createProject(slug, slug.replace(/-/g, ' '))).project
+        project = (await buildApi.createProject(slug, finalName)).project
       } catch (e) {
         // A slug collision is not a failure; reuse the project.
         const existing = (await buildApi.listProjects()).projects.find((p) => p.slug === slug)
@@ -541,6 +644,18 @@ function IntakeView({ models, onStarted, onCancel }) {
       <CapabilityNotice models={models} />
 
       <Panel title="New build">
+        {/*
+          ── The form now has the two fields the card has always shown ──────
+
+          A card carries a name and a description. The form asked for one
+          thing, so the name was invented from the first sentence of the
+          other — which is why builds ended up called
+          "i want to update my pda workshop companion tool".
+
+          Description first, because that is what somebody arrives wanting to
+          write; the name fills itself in underneath as they type, and stays
+          theirs once touched.
+        */}
         <label className="block mb-4">
           <span className="block text-xs font-semibold text-[var(--color-text-tertiary)] mb-2">
             What are you building?
@@ -555,6 +670,24 @@ function IntakeView({ models, onStarted, onCancel }) {
           <span className="mt-1.5 block text-xs text-[var(--color-text-quaternary)] leading-relaxed">
             Say who uses it and what they are trying to do. Build scores this before it starts, and a
             one-line request usually comes back as &ldquo;this would be generic&rdquo; with suggestions.
+          </span>
+        </label>
+
+        <label className="block mb-5">
+          <span className="block text-xs font-semibold text-[var(--color-text-tertiary)] mb-2">
+            Call it
+          </span>
+          <input
+            value={effectiveName}
+            onChange={(e) => { setNameEdited(true); setName(e.target.value) }}
+            maxLength={120}
+            className="glass-input w-full text-sm"
+            placeholder="Gym bookings"
+          />
+          <span className="mt-1.5 block text-xs text-[var(--color-text-quaternary)] leading-relaxed">
+            {nameEdited
+              ? 'This is the name on the card and at the top of the build. You can change it later.'
+              : 'Filled in from your description — type over it if you would rather call it something else.'}
           </span>
         </label>
 

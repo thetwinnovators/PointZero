@@ -329,4 +329,21 @@ const INDEXES = [
 export function migrateFlowCodeBuild(db: Database.Database): void {
   for (const sql of TABLES) db.exec(sql)
   for (const sql of INDEXES) db.exec(sql)
+
+  /*
+   * ── Artifacts recorded more than once ──────────────────────────────────
+   *
+   * A re-running phase wrote its artifact again and recorded it again, so the
+   * workspace explorer listed gate0.json twice and blueprint.md twice. The
+   * writer is now idempotent per (run_id, path); this clears what it left
+   * behind, keeping the most recent row for each file.
+   *
+   * Safe to run every start: with no duplicates it deletes nothing.
+   */
+  db.exec(`
+    DELETE FROM fcb_artifacts
+     WHERE rowid NOT IN (
+       SELECT MAX(rowid) FROM fcb_artifacts GROUP BY run_id, path
+     )
+  `)
 }
