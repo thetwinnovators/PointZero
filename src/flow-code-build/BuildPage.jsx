@@ -14,7 +14,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRef } from 'react'
-import { Plus, Cpu, AlertTriangle, Hammer, Upload, X, FileCode2, ArrowLeft } from 'lucide-react'
+import { Plus, Cpu, AlertTriangle, Hammer, Upload, X, FileCode2, ArrowLeft, ChevronRight } from 'lucide-react'
 import { buildApi } from './api.js'
 import { Panel, Button, StatusChip, Busy, Problem, SectionLabel, when } from './components/shared.jsx'
 import RunView from './components/RunView.jsx'
@@ -69,14 +69,21 @@ function progressOf(run, nodesByRun) {
   return { done, total: nodes.length }
 }
 
+/**
+ * Centred, and the same height as the cards beside it.
+ *
+ * `h-full` on the item and the button is what makes that true: the grid
+ * stretches the row to its tallest card, and without it this one sat at its
+ * own content height and left a hole in the row.
+ */
 function NewBuildCard({ onNew }) {
   return (
-    <li>
+    <li className="h-full">
       <button
         type="button"
         onClick={onNew}
         className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-lg border
-          border-dashed p-6 text-center transition-colors border-[var(--color-border-default)]
+          border-dashed p-4 text-center transition-colors border-[var(--color-border-default)]
           hover:border-[var(--color-border-strong)]"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg
@@ -84,9 +91,11 @@ function NewBuildCard({ onNew }) {
           <Plus size={18} className="text-[var(--color-accent-text)]" aria-hidden="true" />
         </span>
         <span className="min-w-0">
-          <span className="block text-sm font-semibold text-[var(--color-text-primary)]">New build</span>
-          <span className="mt-1 block text-xs leading-snug text-[var(--color-text-secondary)]">
-            A concept, some HTML, or a design reference — Build scaffolds it, then you iterate
+          <span className="block text-lg font-semibold leading-tight tracking-tight
+            text-[var(--color-text-primary)]">New build</span>
+          <span className="mt-1.5 block text-xs font-light leading-relaxed
+            text-[var(--color-text-quaternary)]">
+            A concept, some HTML, or a design reference
           </span>
         </span>
       </button>
@@ -94,32 +103,119 @@ function NewBuildCard({ onNew }) {
   )
 }
 
+/**
+ * The bar beside the title, coloured by what the run is doing.
+ *
+ * It carries the status twice over — the chip says it in words, this says it
+ * in a colour you read without reading. Scanning a dozen builds for the one
+ * that stopped should not require reading a dozen labels.
+ */
+const STATUS_BAR = {
+  running: 'bg-[var(--color-accent-text)]',
+  awaiting_user: 'bg-[var(--color-info)]',
+  blocked: 'bg-[var(--color-danger)]',
+  done: 'bg-[var(--color-success)]',
+  cancelled: 'bg-[var(--color-border-strong)]',
+  pending: 'bg-[var(--color-border-strong)]',
+  invalidated: 'bg-[var(--color-border-strong)]',
+}
+
+/**
+ * ── Why this card is laid out the way it is ──────────────────────────────
+ *
+ * The previous one put an icon, a title, a status chip, a description and a
+ * metadata line into a single left-aligned block, and the cards came out
+ * different heights because the metadata wrapped to two lines when a stack was
+ * recorded and one when it was not. A grid of cards that do not line up reads
+ * as broken before anybody works out why.
+ *
+ * So: one region per job, each with a fixed call on its height.
+ *
+ *  · The status sits top-right on its own row, where the eye goes first and
+ *    where it cannot push the title around.
+ *  · The title gets a coloured bar, which is the thing you actually scan for.
+ *  · The description is clamped to two lines *and* given the height of two,
+ *    so a one-line concept and a three-line one occupy the same space.
+ *  · A divider separates what this is from where it has got to.
+ *  · The footer is pushed to the bottom with `mt-auto`, so every card's
+ *    footer sits on the same line whatever is above it.
+ */
 function BuildCard({ run, project, onOpen }) {
   const phase = run.currentPhase ?? 'gate0'
+  const bar = STATUS_BAR[run.status] ?? STATUS_BAR.pending
+
   return (
-    <li className="group rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-glass)]
-      transition-colors hover:border-[var(--color-border-strong)]">
+    <li className="group h-full">
       <button
         type="button"
         onClick={() => onOpen(run.id)}
-        className="flex w-full items-start gap-3 p-3 text-left"
+        className="flex h-full w-full flex-col rounded-lg border border-[var(--color-border-subtle)]
+          bg-[var(--color-bg-glass)] p-4 text-left transition-colors
+          hover:border-[var(--color-border-strong)]"
       >
-        <span className="mt-0.5 shrink-0 rounded-lg bg-[var(--color-bg-glass)] p-2">
-          <Hammer size={15} className="text-[var(--color-accent-soft)]" aria-hidden="true" />
+        {/*
+          ── Four roles, four treatments ───────────────────────────────────
+
+          The previous version set the eyebrow, the title, the description and
+          the footer at nearly the same weight, with the title one step above
+          the body — 14px against 12px — which is not a step anyone sees. Four
+          things competing at the same volume read as a paragraph, not a card.
+
+          The ladder is built from weight, colour, case and tracking rather
+          than from size, because sizes make cards taller and there is one
+          piece of information here that deserves to be big.
+
+           1. Eyebrow — which phase. Uppercase, tracked, quietest colour:
+              unmistakably metadata, and it carries something that actually
+              varies. It used to read "Build" on every card, beside a status
+              pill, saying nothing twice.
+           2. Title — 16px, semibold, tight. The one thing you are scanning
+              for, and now the only thing at that size.
+           3. Description — 12px, relaxed, tertiary. Pushed back a step so it
+              supports the title instead of competing with it.
+           4. Action — the only accent-coloured text on the card, which is how
+              you know it is the thing to press.
+        */}
+        <span className="mb-2.5 flex items-start justify-between gap-2">
+          <span className="min-w-0 flex-1 truncate text-xs font-medium uppercase tracking-wider
+            text-[var(--color-text-quaternary)]">
+            {PHASE_LABEL[phase] ?? phase}
+          </span>
+          <StatusChip status={run.status} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--color-text-primary)]">
-              {project?.name ?? 'Build'}
-            </span>
-            <StatusChip status={run.status} />
+
+        {/* The bar is the scannable part; the title is the readable one. */}
+        <span className="flex items-start gap-2.5">
+          <span className={`mt-1 w-0.5 shrink-0 self-stretch rounded-full ${bar}`} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-lg font-semibold leading-tight tracking-tight
+            text-[var(--color-text-primary)]">
+            {project?.name ?? 'Build'}
           </span>
-          <span className="mt-1 block line-clamp-2 text-xs leading-snug text-[var(--color-text-secondary)]">
-            {run.input?.concept || 'No concept recorded'}
+        </span>
+
+        {/*
+          Clamped to two lines and sized for two, so the cards line up.
+
+          Quaternary and light: against an 18px semibold title this has to
+          recede, and the gap between them is what makes the title read as the
+          heading rather than as the first line of the paragraph.
+        */}
+        <span className="mt-2 block min-h-8 line-clamp-2 text-xs font-light leading-relaxed
+          text-[var(--color-text-quaternary)]">
+          {run.input?.concept || 'No concept recorded'}
+        </span>
+
+        <span className="my-3 block border-t border-[var(--color-border-subtle)]" aria-hidden="true" />
+
+        {/* `mt-auto` puts every footer on the same line, whatever is above. */}
+        <span className="mt-auto flex items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 truncate text-xs text-[var(--color-text-quaternary)]">
+            {when(run.updatedAt)}
           </span>
-          <span className="mt-2 block text-xs text-[var(--color-text-quaternary)]">
-            {PHASE_LABEL[phase] ?? phase} · {when(run.updatedAt)}
-            {run.input?.stack ? ` · ${run.input.stack}` : ''}
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold
+            text-[var(--color-accent-text)]">
+            Open
+            <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </span>
         </span>
       </button>
@@ -147,7 +243,17 @@ function ProjectsView({ onNew, onOpen }) {
   return (
     <section aria-label="Builds">
       <h2 className="mb-2 text-xs font-semibold text-[var(--color-text-tertiary)]">Your builds</h2>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {/*
+        Three columns across a 1800px window gave each card 600px to hold a
+        title and two lines of description, which is why they read as stretched
+        rather than as cards. More columns as the window grows keeps a card
+        roughly a card's width — around 340px — at every size.
+
+        `items-stretch` is the grid default and is written out because it is
+        load-bearing here: it is what makes every card in a row the same
+        height.
+      */}
+      <ul className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         <NewBuildCard onNew={onNew} />
         {data.runs.map((run) => (
           <BuildCard

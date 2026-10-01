@@ -27,6 +27,7 @@ import { createProcessManager, cleanUpOnExit, type ProcessManager } from './exec
 import { createCommandLog } from './execution/commandLog.js'
 import { createCompletionContract } from './verification/contract.js'
 import { createTaskStore } from './orchestrator/tasks.js'
+import { createFileService } from './reliability/fileService.js'
 import { ensureWorkspace, projectsRoot } from './execution/workspace.js'
 import { gate0Phase } from './phases/gate0.js'
 import { createResearchPhase } from './phases/research.js'
@@ -141,7 +142,18 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
       createResearchPhase({ searx: opts.searx ?? null }),
       architecturePhase,
       designPhase,
-      createImplementationPhase({ toolkit, limiter, tasks, lastMutationId }),
+      createImplementationPhase({
+        toolkit, limiter, tasks, lastMutationId,
+        // The scaffold goes through the same governed service as every other
+        // change: snapshotted, recorded and reversible. A deterministic
+        // template is still a set of changes somebody may want to undo.
+        writeFile: (runId, relPath, contents) => {
+          const project = store.getRun(runId)?.projectId
+          const ws = project ? workspaceFor(project) : null
+          if (!ws) throw new Error(`no_workspace: run ${runId}`)
+          createFileService(db, ws).create(relPath, contents, { runId, phase: 'implementation' })
+        },
+      }),
       createCritiquePhase({ toolkit, limiter, processes }),
       createHardeningPhase({ processes }),
       createDonePhase({ toolkit, commands, checks }),

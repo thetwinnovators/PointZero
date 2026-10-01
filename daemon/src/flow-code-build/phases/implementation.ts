@@ -23,14 +23,71 @@ import { checkStartable } from '../verification/startable.js'
 import { checkImports } from '../verification/imports.js'
 import { runAgentLoop } from '../orchestrator/agentLoop.js'
 import type { TaskStore } from '../orchestrator/tasks.js'
+import { WEB_APP_TEMPLATE, validateTemplate } from '../templates/webApp.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { Toolkit } from '../execution/tools.js'
 import type { Limiter } from '../execution/limits.js'
 import type { Workspace } from '../execution/workspace.js'
 
+/**
+ * Write the verified scaffold, or say why it could not be written.
+ *
+ * The template is validated first. It is a constant, so the only way it is
+ * wrong is that somebody edited it — and catching that here, before anything
+ * is on disk, is the difference between a clear message and a build that fails
+ * three layers later for a reason nobody connects to this file.
+ */
+function writeTemplate(
+  ctx: PhaseContext, workspace: Workspace, deps: ImplementationDeps,
+): { ok: boolean; detail: string; files: string[] } {
+  const template = WEB_APP_TEMPLATE
+  const validity = validateTemplate(template)
+  if (!validity.ok) {
+    return {
+      ok: false,
+      files: [],
+      detail: `the ${template.id} template is not sound: ${validity.problems.join('; ')}`,
+    }
+  }
+
+  ctx.log(`── scaffold — writing the verified ${template.id} template ──`)
+  const written: string[] = []
+  for (const file of template.files) {
+    try {
+      // Through the file service like everything else: snapshotted, recorded
+      // against the run and reversible. A deterministic scaffold is still a
+      // set of changes somebody may want to undo.
+      deps.writeFile?.(ctx.run.id, file.path, file.contents)
+      written.push(file.path)
+    } catch (e) {
+      return {
+        ok: false,
+        files: written,
+        detail: `could not write ${file.path}: ${e instanceof Error ? e.message : String(e)}`,
+      }
+    }
+  }
+
+  ctx.log(`scaffold: ${written.length} files written verbatim, no model involved`)
+  return {
+    ok: true,
+    files: written,
+    detail: `${template.id} written verbatim and validated before use`,
+  }
+}
+
 export interface ImplementationDeps {
   toolkit: Toolkit
   limiter: Limiter
+  /**
+   * Writes a scaffold file through the governed file service.
+   *
+   * Passed in rather than reached for, so this phase has no second way to
+   * touch a workspace — the one rule the file service exists to keep.
+   */
+  writeFile?: (runId: string, relPath: string, contents: string) => void
+  /** Set false to have the model build the scaffold, as it used to. */
+  template?: false
   /**
    * Where layer progress is kept, so a resume starts at the first unfinished
    * one. Optional: without it the phase behaves as it always did and runs
@@ -249,6 +306,41 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
         if (task && task.status === 'done') {
           ctx.log(`── ${layer.id} — already done, skipping ──`)
           layersDone.push(layer.id)
+          continue
+        }
+
+        /*
+         * ── The scaffold is written, not asked for ────────────────────────
+         *
+         * Every file in it has one right answer for a Vite React project, and
+         * none of them varies by what the app does. Asking a 7B model to
+         * reproduce that boilerplate from memory under a turn budget produced
+         * the same failures every time — a dependency with no version, a
+         * config importing a plugin that was never declared — and they
+         * surfaced three layers later as "cannot find module", by which point
+         * the model was debugging its own typo with no memory of making it.
+         *
+         * The template is validated before it is written, so a fault in it is
+         * caught at its source. What the model is asked for is the
+         * application, which is the part that varies.
+         */
+        if (layer.id === 'scaffold' && deps.template !== false) {
+          const outcome = writeTemplate(ctx, workspace, deps)
+          if (!outcome.ok) {
+            if (task) {
+              deps.tasks?.finish(task.id, {
+                status: 'failed', validationState: 'failed', validationDetail: outcome.detail,
+              })
+            }
+            return { status: 'blocked', reason: `scaffold: ${outcome.detail}`, model }
+          }
+          layersDone.push(layer.id)
+          if (task) {
+            deps.tasks?.finish(task.id, {
+              status: 'done', actualFiles: outcome.files,
+              validationState: 'passed', validationDetail: outcome.detail,
+            })
+          }
           continue
         }
 
