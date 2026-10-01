@@ -162,7 +162,7 @@ export function createResearchPhase(deps: ResearchDeps = {}): PhaseHandler {
           { role: 'user', content: `${asData('CONCEPT', run.input.concept)}\n\n${sourceBlock}` },
         ],
         ResearchFindings,
-        { model, temperature: 0.3, numCtx: 8192 },
+        { signal: ctx.signal, model, temperature: 0.3, numCtx: 8192 },
       )
 
       // R1 — snapshot and inventory the originals before anything touches them.

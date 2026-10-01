@@ -49,21 +49,47 @@ describe('describeOllamaFailure', () => {
 
   it('reports a timeout as a timeout, with the limit that was hit', () => {
     const abort = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
-    const out = describeOllamaFailure(abort, URL, 420_000)
+    const out = describeOllamaFailure(abort, URL, 420_000, { abortCause: 'timeout' })
     expect(out.message).toContain('timed out after 420s')
+    expect(out.classification).toBe('timeout')
+    expect(out.waitedMs).toBe(420_000)
   })
 
-  it('keeps a timeout matchable by the agent loop, which retries those with less context', () => {
+  it('reports an abort it did not cause as a cancellation, not a timeout', () => {
+    /*
+     * This used to say "timed out" for both, because the AbortError is
+     * identical and the only controller was ours. Now a caller can hold one
+     * too, and calling their cancellation a timeout is how the agent loop came
+     * to retry it — the one retry that is always wrong.
+     */
     const abort = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
     const out = describeOllamaFailure(abort, URL, 420_000)
-    // The loop tests /abort|timeout|timed out/i against the message. Rewriting
-    // it must not quietly disable that retry.
-    expect(/abort|timeout|timed out/i.test(out.message)).toBe(true)
+    expect(out.classification).toBe('aborted')
+    expect(out.retryable).toBe(false)
+    expect(out.message).toMatch(/aborted/i)
   })
 
-  it('leaves an error it does not recognise alone', () => {
+  it('gives an unrecognised error a classification rather than passing it through', () => {
+    /*
+     * It used to return the identical object. That kept the message and lost
+     * the thing every caller now needs: something to branch on. A failure with
+     * no classification at all is one the retry policy cannot see, which is
+     * how the shared client's timeout — a plain Error with no code — went
+     * unnoticed for the whole text path.
+     *
+     * 'unknown' is the honest answer here, and it is not retryable.
+     */
     const plain = new Error('ollama 500: model not found')
-    expect(describeOllamaFailure(plain, URL, 420_000)).toBe(plain)
+    const out = describeOllamaFailure(plain, URL, 420_000)
+    expect(out.message).toBe('ollama 500: model not found')
+    expect(out.classification).toBe('unknown')
+    expect(out.retryable).toBe(false)
+    expect(out.cause).toBe(plain)
+  })
+
+  it('passes one of its own straight back, rather than wrapping it twice', () => {
+    const already = describeOllamaFailure(fetchFailure('ECONNRESET', 'socket hang up'), URL, 1_000)
+    expect(describeOllamaFailure(already, URL, 1_000)).toBe(already)
   })
 
   it('handles a TypeError with no cause without inventing one', () => {

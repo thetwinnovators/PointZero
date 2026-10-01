@@ -16,6 +16,9 @@
 
 import { Agent, fetch as undiciFetch } from 'undici'
 import { OllamaClient } from '../../ai/ollamaClient.js'
+import {
+  ProviderError, isProviderError, isRetryable, transportClassOf, transportDetail, REMEDY,
+} from './providerError.js'
 import type {
   ChatMessage, CallOptions, ModelProvider, ProviderCapabilities, TextResult,
   ToolSpec, ToolTurnResult, ToolCall, ConversationMessage,
@@ -73,103 +76,151 @@ export interface OllamaProviderOptions {
  * That happened on 2026-09-30 and the cause was unrecoverable afterwards,
  * because nothing had written it down while it existed.
  *
- * So the cause is read here and put in the message, the original is kept on
- * `cause` for anything that wants to inspect it, and the two failures a person
- * can actually act on — Ollama not running, and Ollama dropping the connection
- * — say what to do about it.
- */
-export function describeOllamaFailure(err: unknown, url: string, timeoutMs: number): Error {
-  // An abort is our own timer, not a transport failure. Say how long it waited,
-  // because the next question is always "how long is the limit".
-  if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
-    const out = new Error(`ollama timed out after ${Math.round(timeoutMs / 1000)}s at ${url}`)
-    out.cause = err
-    return out
-  }
-
-  const cause = (err as { cause?: { code?: string; message?: string } })?.cause
-  if (err instanceof TypeError && cause) {
-    const code = cause.code ?? ''
-    const detail = cause.message ?? String(cause)
-    const hint = code === 'ECONNREFUSED'
-      ? ' — nothing is listening there; is `ollama serve` running?'
-      : code === 'ECONNRESET' || code === 'UND_ERR_SOCKET'
-        ? ' — the server closed the connection mid-request, which it does when it evicts a model to make room for another'
-        : ''
-    const out = new Error(`ollama unreachable at ${url}: ${code || 'transport failure'}${hint} (${detail})`)
-    out.cause = err
-    return out
-  }
-
-  return err instanceof Error ? err : new Error(String(err))
-}
-
-/**
- * Whether a failure is worth one more attempt.
+ * So the cause is read here, put in the message for a person *and* in a
+ * classification for the code that has to decide what to do about it. The
+ * original stays on `cause` for anything that wants to look closer.
  *
- * A dropped socket to a server on this machine is not a model that cannot do
- * the work — it is Ollama restarting a runner, which it does under VRAM
- * pressure. Retrying the same request is safe: a refused connection ran
- * nothing, and a reset one lost its result either way.
+ * ── `cause` is the one thing a caller must pass in ───────────────────────
  *
- * A timeout is deliberately not in here. That one is handled a layer up, by
- * retrying with less context, because a timeout usually means the request was
- * too big rather than that the connection was unlucky.
+ * An abort and a timeout are the same `AbortError`, and no amount of looking
+ * at it will say which happened. Whoever owns the controller knows, so they
+ * say: `cause: 'timeout'` when their own timer fired, `cause: 'aborted'` when
+ * somebody asked for it to stop. Left unsaid it is `aborted`, because an abort
+ * we did not cause is somebody else's.
  */
-const TRANSIENT_CODES = new Set(['ECONNRESET', 'ECONNREFUSED', 'UND_ERR_SOCKET', 'EPIPE', 'ECONNABORTED'])
+export function describeOllamaFailure(
+  err: unknown,
+  url: string,
+  timeoutMs: number,
+  hint: { abortCause?: 'timeout' | 'aborted' } = {},
+): ProviderError {
+  if (isProviderError(err)) return err
 
-function isTransientTransport(err: unknown): boolean {
   /*
-   * Walks the cause chain rather than checking one level.
+   * The caller's word first, and not only for an AbortError.
    *
-   * The shared client wraps a fetch failure in an Error of its own, so the
-   * TypeError carrying the code sits one link down. Checking only the top
-   * meant the text phases — Gate 0, Research, Architecture, Design — got no
-   * retry at all, while the tool path did. On this machine Ollama runs in WSL
-   * behind a port relay, and a relay dropping a long generation is the most
-   * ordinary failure there is.
+   * The shared client catches its own abort and rethrows a plain Error — "
+   * Ollama request timed out after 120s" — so by the time it arrives here the
+   * name is 'Error' and nothing about it says it was an abort at all. That is
+   * why it landed in 'unknown', invisible to a retry policy looking for codes.
+   * It knows which timer fired and it says so; this believes it.
    */
-  let node: unknown = err
-  for (let depth = 0; node && depth < 5; depth++) {
-    const code = (node as { code?: string }).code
-    if (code && TRANSIENT_CODES.has(code)) return true
-    node = (node as { cause?: unknown }).cause
+  const abortCause = hint.abortCause
+    ?? (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')
+      ? 'aborted'
+      : null)
+
+  if (abortCause) {
+    const why = abortCause
+    return why === 'timeout'
+      ? new ProviderError(
+        `ollama timed out after ${Math.round(timeoutMs / 1000)}s at ${url}`,
+        'timeout', { cause: err, url, waitedMs: timeoutMs },
+      )
+      : new ProviderError(
+        `the request to ollama at ${url} was aborted before it finished`,
+        'aborted', { cause: err, url, waitedMs: timeoutMs },
+      )
   }
-  return false
+
+  const transport = transportClassOf(err)
+  if (transport) {
+    const remedy = REMEDY[transport]
+    return new ProviderError(
+      `ollama unreachable at ${url}: ${transport}${remedy ? ` — ${remedy}` : ''} (${transportDetail(err)})`,
+      transport, { cause: err, url, waitedMs: timeoutMs },
+    )
+  }
+
+  // A TypeError from fetch with a cause we do not recognise is still a
+  // transport failure; saying "unknown" is more honest than picking one.
+  if (err instanceof TypeError && (err as { cause?: unknown }).cause) {
+    return new ProviderError(
+      `ollama unreachable at ${url}: transport failure (${transportDetail(err)})`,
+      'unknown', { cause: err, url, waitedMs: timeoutMs },
+    )
+  }
+
+  return new ProviderError(
+    err instanceof Error ? err.message : String(err),
+    'unknown', { cause: err, url, waitedMs: timeoutMs },
+  )
 }
 
 const RETRY_DELAY_MS = 750
 
-async function postJson(url: string, body: unknown, timeoutMs: number): Promise<any> {
-  const attempt = async (): Promise<any> => {
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs)
-    try {
-      const res = await undiciFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: ctrl.signal,
-        dispatcher: patientDispatcher,
-      })
-      if (!res.ok) throw new Error(`ollama ${res.status}: ${(await res.text()).slice(0, 300)}`)
-      return await res.json()
-    } finally {
-      clearTimeout(timer)
-    }
-  }
+/**
+ * One request, with its deadline and its caller's wish to stop both honoured.
+ *
+ * The two signals are kept separate on purpose. Merging them into one
+ * controller would work and would throw away the only fact that distinguishes
+ * a timeout from a cancellation — which is the fact the retry policy turns on.
+ */
+async function sendOnce(
+  url: string, body: unknown, timeoutMs: number, signal?: AbortSignal,
+): Promise<any> {
+  const ctrl = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; ctrl.abort() }, timeoutMs)
+  const relay = () => ctrl.abort()
+  signal?.addEventListener('abort', relay, { once: true })
 
   try {
-    return await attempt()
-  } catch (err) {
-    if (!isTransientTransport(err)) throw describeOllamaFailure(err, url, timeoutMs)
-    // One more, after long enough for a runner to come back up.
-    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
-    try {
-      return await attempt()
-    } catch (again) {
-      throw describeOllamaFailure(again, url, timeoutMs)
+    if (signal?.aborted) {
+      throw new ProviderError(`cancelled before the request to ${url} was sent`, 'aborted', { url })
     }
+    const res = await undiciFetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+      dispatcher: patientDispatcher,
+    })
+    if (!res.ok) {
+      const text = (await res.text()).slice(0, 300)
+      // A 404 from /api/chat is Ollama saying it has never heard of the model,
+      // which is a different problem from a server that is unwell.
+      const missing = res.status === 404 && /model|not found/i.test(text)
+      throw new ProviderError(
+        `ollama ${res.status}: ${text}`,
+        missing ? 'model_missing' : 'http_error',
+        { url, status: res.status },
+      )
+    }
+    return await res.json()
+  } catch (err) {
+    /*
+     * The hint is only offered when there was actually an abort.
+     *
+     * Passing `abortCause: timedOut ? 'timeout' : 'aborted'` unconditionally
+     * reads fine and is wrong: a dropped socket never aborts anything, so
+     * every connection reset on this path was being reported as a
+     * cancellation — and cancellations are never retried, which quietly
+     * disabled the retry this whole path exists to do.
+     */
+    throw describeOllamaFailure(err, url, timeoutMs, {
+      abortCause: ctrl.signal.aborted ? (timedOut ? 'timeout' : 'aborted') : undefined,
+    })
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', relay)
+  }
+}
+
+async function postJson(
+  url: string, body: unknown, timeoutMs: number, signal?: AbortSignal,
+): Promise<any> {
+  try {
+    return await sendOnce(url, body, timeoutMs, signal)
+  } catch (err) {
+    if (!isRetryable(err)) throw err
+    // One more, after long enough for a runner to come back up — unless the
+    // caller stopped caring while we waited.
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
+    if (signal?.aborted) {
+      throw new ProviderError(`cancelled while waiting to retry ${url}`, 'aborted', { url, cause: err })
+    }
+    return await sendOnce(url, body, timeoutMs, signal)
   }
 }
 
@@ -247,30 +298,48 @@ export function createOllamaProvider(opts: OllamaProviderOptions = {}): ModelPro
          * always a limit rather than a coincidence.
          */
         const timeoutMs = callOpts.timeoutMs ?? TOOL_TIMEOUT_MS
-        const send = () => client.chat(messages.map((m) => ({ role: m.role, content: m.content })), {
-          model: callOpts.model,
-          temperature: callOpts.temperature,
-          numCtx: callOpts.numCtx,
-          timeoutMs,
-        })
+        const send = async () => {
+          if (callOpts.signal?.aborted) {
+            throw new ProviderError(`cancelled before the request to ${url} was sent`, 'aborted', { url })
+          }
+          try {
+            return await client.chat(messages.map((m) => ({ role: m.role, content: m.content })), {
+              model: callOpts.model,
+              temperature: callOpts.temperature,
+              numCtx: callOpts.numCtx,
+              timeoutMs,
+              signal: callOpts.signal,
+            })
+          } catch (err) {
+            /*
+             * The shared client reports its own timeout as a plain Error with
+             * no code at all, which the old retry policy — a set of errno
+             * strings — could not see. It says which of the two happened on
+             * `abortCause`, and that is passed straight through.
+             */
+            throw describeOllamaFailure(err, url, timeoutMs, {
+              abortCause: (err as { abortCause?: 'timeout' | 'aborted' }).abortCause,
+            })
+          }
+        }
+
         try {
           return await send()
         } catch (err) {
-          if (!isTransientTransport(err)) throw describeOllamaFailure(err, url, timeoutMs)
+          if (!isRetryable(err)) throw err
           await new Promise((r) => setTimeout(r, RETRY_DELAY_MS))
-          try {
-            return await send()
-          } catch (again) {
-            throw describeOllamaFailure(again, url, timeoutMs)
+          if (callOpts.signal?.aborted) {
+            throw new ProviderError(`cancelled while waiting to retry ${url}`, 'aborted', { url, cause: err })
           }
+          return await send()
         }
       }
 
       const model = callOpts.model ?? opts.defaultModel
-      if (!model) throw new Error('no model configured for an image request')
+      if (!model) throw new ProviderError('no model configured for an image request', 'model_missing')
       const caps = await capabilitiesOf(model)
       if (caps.source === 'reported' && !caps.vision) {
-        throw new Error(`model_cannot_see: ${model} does not accept images`)
+        throw new ProviderError(`model_cannot_see: ${model} does not accept images`, 'model_incapable')
       }
 
       const started = Date.now()
@@ -280,23 +349,27 @@ export function createOllamaProvider(opts: OllamaProviderOptions = {}): ModelPro
         stream: false,
         keep_alive: -1,
         options: { temperature: callOpts.temperature ?? 0.3, num_ctx: callOpts.numCtx ?? 8192 },
-      }, callOpts.timeoutMs ?? TOOL_TIMEOUT_MS)
+      }, callOpts.timeoutMs ?? TOOL_TIMEOUT_MS, callOpts.signal)
 
       const text = String(json?.message?.content ?? '').trim()
-      if (!text) throw new Error('the model returned an empty response to an image')
+      if (!text) {
+        throw new ProviderError('the model returned an empty response to an image', 'empty_response')
+      }
       return { text, model, ms: Date.now() - started }
     },
 
     async chatWithTools(messages, tools: ToolSpec[], callOpts: CallOptions = {}): Promise<ToolTurnResult> {
       const model = callOpts.model ?? opts.defaultModel
-      if (!model) throw new Error('no model configured for a tool-calling request')
+      if (!model) throw new ProviderError('no model configured for a tool-calling request', 'model_missing')
 
       const caps = await capabilitiesOf(model)
       if (caps.source === 'reported' && !caps.tools) {
         // Loud, not a fallback. A model that cannot call tools will happily
         // describe the edits it would make, and an agent loop reading prose as
         // success writes nothing and reports progress.
-        throw new Error(`model_cannot_call_tools: ${model} does not support tool calling`)
+        throw new ProviderError(
+          `model_cannot_call_tools: ${model} does not support tool calling`, 'model_incapable',
+        )
       }
 
       const started = Date.now()
@@ -310,7 +383,7 @@ export function createOllamaProvider(opts: OllamaProviderOptions = {}): ModelPro
         stream: false,
         keep_alive: -1,
         options: { temperature: callOpts.temperature ?? 0.2, num_ctx: callOpts.numCtx ?? 16384 },
-      }, callOpts.timeoutMs ?? TOOL_TIMEOUT_MS)
+      }, callOpts.timeoutMs ?? TOOL_TIMEOUT_MS, callOpts.signal)
 
       const raw = json?.message?.tool_calls
       const toolCalls: ToolCall[] = Array.isArray(raw)

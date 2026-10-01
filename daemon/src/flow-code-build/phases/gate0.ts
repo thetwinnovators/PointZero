@@ -72,7 +72,7 @@ export const gate0Phase: PhaseHandler = {
         { role: 'user', content: describe(run.input) },
       ],
       Gate0Verdict,
-      { model, temperature: 0.2 },
+      { signal: ctx.signal, model, temperature: 0.2 },
     )
 
     const scored = scoreGate0(value)

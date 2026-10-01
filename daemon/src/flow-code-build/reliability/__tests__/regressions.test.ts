@@ -79,17 +79,27 @@ describe('2. DNS failure', () => {
       .rejects.toThrow(/ENOTFOUND|EAI_AGAIN|unreachable/)
   }, 20_000)
 
-  it.fails('is classified as dns_failure, distinctly from a refused connection', async () => {
-    // Milestone B. Today both arrive as prose with no machine-readable class,
-    // so nothing downstream can treat "the host does not exist" differently
-    // from "nothing is listening", though the remedies are different.
-    const err = describeOllamaFailure(
+  it('is classified as dns_failure, distinctly from a refused connection', async () => {
+    const dns = describeOllamaFailure(
       Object.assign(new TypeError('fetch failed'), {
         cause: Object.assign(new Error('getaddrinfo ENOTFOUND x'), { code: 'ENOTFOUND' }),
       }),
       DNS_FAILURE_URL, 8_000,
-    ) as { classification?: string }
-    expect(err.classification).toBe('dns_failure')
+    )
+    expect(dns.classification).toBe('dns_failure')
+
+    const refused = describeOllamaFailure(
+      Object.assign(new TypeError('fetch failed'), {
+        cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:1'), { code: 'ECONNREFUSED' }),
+      }),
+      REFUSED_URL, 8_000,
+    )
+    expect(refused.classification).toBe('connection_refused')
+
+    // The distinction has to be worth making: a second lookup will not create
+    // a host, so this is the one of the two that must not be retried.
+    expect(dns.retryable).toBe(false)
+    expect(refused.retryable).toBe(true)
   })
 })
 
@@ -123,14 +133,79 @@ describe('4. explicit abort', () => {
     expect(describeOllamaFailure(aborted, 'http://x', 1_000).message).toMatch(/timed out|abort/i)
   })
 
-  it.fails('is distinguishable from a timeout, because a cancel must never be retried', () => {
-    // Milestone B. A user pressing cancel and a request outliving its budget
-    // are the same AbortError today, so retry policy cannot tell them apart —
-    // and retrying a cancellation is the one retry that is always wrong.
-    const cancelled = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
-    const described = describeOllamaFailure(cancelled, 'http://x', 1_000) as { classification?: string }
-    expect(described.classification).toBe('aborted')
+  it('is distinguishable from a timeout, because a cancel must never be retried', () => {
+    /*
+     * The two arrive as the identical AbortError, so nothing about the error
+     * can separate them. Whoever owns the controller knows which timer fired
+     * and says so; unsaid, it is a cancellation, because an abort we did not
+     * cause is somebody else's.
+     */
+    const abortError = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
+
+    expect(describeOllamaFailure(abortError, 'http://x', 1_000).classification).toBe('aborted')
+    expect(describeOllamaFailure(abortError, 'http://x', 1_000, { abortCause: 'timeout' }).classification)
+      .toBe('timeout')
+    expect(describeOllamaFailure(abortError, 'http://x', 1_000, { abortCause: 'aborted' }).classification)
+      .toBe('aborted')
   })
+
+  it('is never retried, whatever else is', () => {
+    const abortError = Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })
+    expect(describeOllamaFailure(abortError, 'http://x', 1_000).retryable).toBe(false)
+    expect(describeOllamaFailure(abortError, 'http://x', 1_000, { abortCause: 'timeout' }).retryable)
+      .toBe(false)
+  })
+
+  it('stops a run that is already in flight, rather than relabelling it', async () => {
+    /*
+     * Measured before this existed, on a stub engine: a run cancelled during
+     * Gate 0 went on to run research, architecture, design, implementation,
+     * critique and hardening to completion, and finished `awaiting_user`.
+     * Cancel set a status that the walk then overwrote.
+     */
+    const { createEngine } = await import('../../orchestrator/engine.js')
+    const { createRunStore } = await import('../../orchestrator/store.js')
+    const { createEventBus } = await import('../../events.js')
+    const { createModelRouter, DEFAULT_ROLES } = await import('../../models/router.js')
+    const { ensureWorkspace } = await import('../../execution/workspace.js')
+    const { PHASES } = await import('../../contracts.js')
+
+    const store = createRunStore(db)
+    const ran: string[] = []
+    let entered = () => {}
+    let release = () => {}
+    const inGate0 = new Promise<void>((r) => { entered = r })
+    const held = new Promise<void>((r) => { release = r })
+
+    const engine = createEngine({
+      store,
+      router: createModelRouter({ providers: {}, defaults: DEFAULT_ROLES }),
+      events: createEventBus(),
+      handlers: PHASES.filter((p) => p !== 'done').map((phase) => ({
+        phase,
+        async run() {
+          ran.push(phase)
+          if (phase === 'gate0') { entered(); await held }
+          return { status: 'done' as const }
+        },
+      })),
+      workspaceFor: (project) => ensureWorkspace(ws.root, project.slug),
+    })
+
+    const project = store.createProject({ slug: 'proj', name: 'Proj', workspacePath: 'x' })
+    const run = store.createRun(project.id, {
+      concept: 'c', htmlFiles: [], tokenFiles: [], references: [], gateApproved: false,
+    })
+
+    const walking = engine.advance(run.id)
+    await inGate0
+    engine.cancel(run.id)
+    release()
+    await walking.catch(() => {})
+
+    expect(store.getRun(run.id)?.status, 'the run must end cancelled').toBe('cancelled')
+    expect(ran, 'nothing after the cancelled phase may run').toEqual(['gate0'])
+  }, 20_000)
 })
 
 describe('5. timeout', () => {

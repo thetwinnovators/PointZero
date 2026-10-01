@@ -39,6 +39,18 @@ export interface PhaseContext {
   router: ModelRouter
   events: EventBus
   log(line: string): void
+  /**
+   * Aborted when the run is cancelled. Pass it to every model call and check
+   * it between units of work.
+   *
+   * Before this existed, cancel set a status and nothing else. Measured on a
+   * stub engine: a run cancelled during Gate 0 went on to run research,
+   * architecture, design, implementation, critique and hardening to
+   * completion, and finished `awaiting_user`. The label changed; the work did
+   * not stop, the model kept being called and the workspace kept being
+   * written to.
+   */
+  signal: AbortSignal
 }
 
 export type PhaseOutcome =
@@ -111,6 +123,23 @@ export function createEngine(opts: EngineOptions): Engine {
   /** Guards against two advances of one run interleaving. */
   const running = new Set<string>()
 
+  /**
+   * One per run in flight, aborted by `cancel`.
+   *
+   * Kept here rather than on the run record because it is a live object, not
+   * state: a daemon restart leaves no controller behind, and a run resumed
+   * after one gets a new one. The database already remembers that a run was
+   * cancelled; this is only how the work in this process is told.
+   */
+  const controllers = new Map<string, AbortController>()
+  const controllerFor = (runId: string): AbortController => {
+    const existing = controllers.get(runId)
+    if (existing && !existing.signal.aborted) return existing
+    const fresh = new AbortController()
+    controllers.set(runId, fresh)
+    return fresh
+  }
+
   const log = (runId: string, line: string): void =>
     events.emit({ type: 'log.line', runId, line })
 
@@ -129,8 +158,27 @@ export function createEngine(opts: EngineOptions): Engine {
     const project = store.getProject(run.projectId)
     if (!project) throw new Error(`no_such_project: ${run.projectId}`)
     const workspace = opts.workspaceFor(project)
+    const { signal } = controllerFor(runId)
+
+    /**
+     * Stop here, and say the run was cancelled rather than finishing it.
+     *
+     * The old `return run` at the top of the walk was the only check there
+     * was, so it caught a run cancelled before it started and nothing else.
+     * Cancelling one that was already going left every remaining phase to run
+     * out, and the status the walk wrote afterwards overwrote 'cancelled'.
+     */
+    const stopped = (): BuildRun | null => {
+      if (!signal.aborted && store.getRun(runId)?.status !== 'cancelled') return null
+      const at = store.getRun(runId)?.currentPhase ?? null
+      log(runId, 'Cancelled.')
+      return finish(runId, 'cancelled', at)
+    }
 
     for (const phase of PHASES) {
+      const haltedBefore = stopped()
+      if (haltedBefore) return haltedBefore
+
       const node = store.node(runId, phase)
       if (!node) throw new Error(`missing_node: ${phase}`)
       if (node.status === 'done') continue
@@ -161,14 +209,32 @@ export function createEngine(opts: EngineOptions): Engine {
       try {
         outcome = await handler.run({
           run: store.getRun(runId)!,
-          project, workspace, store, router, events,
+          project, workspace, store, router, events, signal,
           log: (line) => log(runId, line),
         })
       } catch (err) {
+        /*
+         * A phase that stopped because it was cancelled did not fail, and
+         * recording it as blocked would put a cancellation in the place
+         * reserved for things that went wrong.
+         */
+        const haltedByCancel = stopped()
+        if (haltedByCancel) {
+          store.updateNode(runId, phase, { status: 'pending', completedAt: null })
+          return haltedByCancel
+        }
         const reason = err instanceof Error ? err.message : String(err)
         store.updateNode(runId, phase, { status: 'blocked', error: reason, completedAt: new Date().toISOString() })
         events.emit({ type: 'phase.blocked', runId, phase, reason })
         return finish(runId, 'blocked', phase, reason)
+      }
+
+      // Cancelled while this phase was running, and it finished anyway —
+      // recording it as done would be the run carrying on past the stop.
+      const haltedAfter = stopped()
+      if (haltedAfter) {
+        store.updateNode(runId, phase, { status: 'pending', completedAt: null })
+        return haltedAfter
       }
 
       if (outcome.status === 'blocked') {
@@ -327,6 +393,9 @@ Design direction from the user after review: ${decision.text}`,
     },
 
     cancel(runId) {
+      // The abort is the part that stops anything. The status is what a person
+      // sees, and it used to be all this did.
+      controllers.get(runId)?.abort()
       finish(runId, 'cancelled', store.getRun(runId)?.currentPhase ?? null)
     },
 

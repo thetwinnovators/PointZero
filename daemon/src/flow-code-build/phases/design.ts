@@ -153,7 +153,7 @@ export const designPhase: PhaseHandler = {
         { role: 'user', content: asData('RESEARCH', JSON.stringify(findings, null, 2)) },
       ],
       Brief,
-      { model, temperature: 0.4, numCtx: 8192 },
+      { signal: ctx.signal, model, temperature: 0.4, numCtx: 8192 },
     )
     const briefPath = writeArtifact(workspace, 'brief.md', renderBrief(brief))
     writeArtifact(workspace, 'brief.json', `${JSON.stringify(brief, null, 2)}\n`)
@@ -203,7 +203,7 @@ ${rejected[rejected.length - 1]}` : '',
             },
           ],
           Direction,
-          { model, temperature: attempt === 1 ? 0.75 : 0.95, numCtx: 8192 },
+          { signal: ctx.signal, model, temperature: attempt === 1 ? 0.75 : 0.95, numCtx: 8192 },
         )
 
         const candidate = { ...value, id: slot }

@@ -22,6 +22,7 @@
 import type { ModelProvider, ConversationMessage, ToolSpec } from '../models/provider.js'
 import type { Toolkit, ExecContext } from '../execution/tools.js'
 import type { Limiter } from '../execution/limits.js'
+import { classOf } from '../models/providerError.js'
 
 export interface AgentLoopParams {
   provider: ModelProvider
@@ -48,9 +49,18 @@ export interface AgentLoopParams {
   history?: ConversationMessage[]
   /** Recorded against the run, so the audit trail covers what the agent did. */
   onToolCall?: (call: { tool: string; args: unknown; error?: string; durationMs: number }) => void
+  /**
+   * Aborted when the run is cancelled.
+   *
+   * Checked between turns as well as passed to the model, because most of a
+   * long unit is spent running tools, not waiting on a reply — a loop that
+   * only noticed on the next model call would keep writing files for the rest
+   * of the turn.
+   */
+  signal?: AbortSignal
 }
 
-export type LoopStop = 'complete' | 'max_turns' | 'blocked' | 'no_progress'
+export type LoopStop = 'complete' | 'max_turns' | 'blocked' | 'no_progress' | 'cancelled'
 
 export interface AgentLoopResult {
   stop: LoopStop
@@ -135,18 +145,43 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
   while (turns < maxTurns) {
     turns++
 
+    if (params.signal?.aborted) {
+      return {
+        stop: 'cancelled', turns, toolCalls, filesTouched: [...filesTouched],
+        finalText: lastText, reason: 'cancelled', conversation,
+      }
+    }
+
     let turn
     try {
-      turn = await provider.chatWithTools(windowed(), specs, { model, numCtx: 16384 })
+      turn = await provider.chatWithTools(windowed(), specs, {
+        model, numCtx: 16384, signal: params.signal,
+      })
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err)
-      // A turn that timed out is not the same as a model that cannot do the
-      // work: a slow local model on a long conversation will do it on the next
-      // attempt with less context behind it. Once, then it counts as blocked.
-      const timedOut = /abort|timeout|timed out/i.test(reason)
-      if (timedOut && timeouts === 0) {
+
+      /*
+       * ── Why this reads a classification and not the message ─────────────
+       *
+       * This was `/abort|timeout|timed out/i.test(reason)`, and a cancelled
+       * request says "aborted". So pressing cancel matched the retry branch:
+       * the loop trimmed the conversation and asked the model again, which is
+       * the one retry that is always wrong. The person had already said stop.
+       *
+       * A timeout is still worth one more go with less context behind it — a
+       * slow local model on a long conversation usually manages it the second
+       * time. That is a different fact, and now it is a different value.
+       */
+      const failure = classOf(err)
+      if (failure === 'aborted') {
+        return {
+          stop: 'cancelled', turns, toolCalls, filesTouched: [...filesTouched],
+          finalText: lastText, reason: 'cancelled', conversation,
+        }
+      }
+      if (failure === 'timeout' && timeouts === 0) {
         timeouts++
-        log(`the model timed out; retrying once with a shorter window`)
+        log('the model timed out; retrying once with a shorter window')
         conversation.splice(2, Math.max(0, conversation.length - 2 - 6))
         continue
       }
@@ -201,6 +236,15 @@ export async function runAgentLoop(params: AgentLoopParams): Promise<AgentLoopRe
     const writesThisTurn = new Map<string, number>()
 
     for (const call of turn.toolCalls) {
+      // A turn can arrive holding a hundred tool calls. Checking only between
+      // turns would let every one of them run after the stop.
+      if (params.signal?.aborted) {
+        return {
+          stop: 'cancelled', turns, toolCalls, filesTouched: [...filesTouched],
+          finalText: lastText, reason: 'cancelled', conversation,
+        }
+      }
+
       const budget = limiter.tool(budgetKey)
       if (!budget.ok) {
         return {

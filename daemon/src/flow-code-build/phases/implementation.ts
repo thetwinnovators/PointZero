@@ -221,7 +221,7 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
       for (const layer of LAYERS) {
         ctx.log(`── ${layer.id} ──`)
         const result = await runAgentLoop({
-          provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
+          provider, model, toolkit: deps.toolkit, signal: ctx.signal, execCtx, limiter: deps.limiter,
           system,
           task: `${sharedContext}\n\n## This pass: ${layer.id}\n\n${layer.goal}`,
           maxTurns: layer.maxTurns,
@@ -257,6 +257,19 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
          * A phase that says it built eight layers when it built none is the
          * one failure this system exists to not have.
          */
+        /*
+         * Cancelled stops the phase here rather than at the next layer.
+         *
+         * Without it the loop would push this layer onto layersDone as though
+         * it had been built, lint it, and start the next one — where the first
+         * model call throws and the whole thing repeats. The engine turns this
+         * into a cancelled run; what matters is not claiming a layer was built
+         * on the way out.
+         */
+        if (result.stop === 'cancelled') {
+          return { status: 'blocked', reason: `${layer.id}: cancelled`, model }
+        }
+
         if (result.stop === 'blocked' || result.stop === 'no_progress') {
           return {
             status: 'blocked',
@@ -277,7 +290,7 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
         if (lastLint.errors.length > 0 || lastLint.escalated) {
           ctx.log(`linter: ${lastLint.errors.length} error(s), ${lastLint.warnings.length} warning(s)${lastLint.escalated ? ' — escalated' : ''}`)
           const fix = await runAgentLoop({
-            provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
+            provider, model, toolkit: deps.toolkit, signal: ctx.signal, execCtx, limiter: deps.limiter,
             system,
             task: `The design linter rejected what was just written. Fix every item, then stop.\n\n${formatForCoder(lastLint)}`,
             maxTurns: 10,
@@ -335,7 +348,7 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
       if (!health.ok) {
         for (const problem of health.problems) ctx.log(`cannot run: ${problem}`)
         const fix = await runAgentLoop({
-          provider, model, toolkit: deps.toolkit, execCtx, limiter: deps.limiter,
+          provider, model, toolkit: deps.toolkit, signal: ctx.signal, execCtx, limiter: deps.limiter,
           system,
           task: 'The application cannot be started, so nothing can look at it.\n\n'
             + `${health.problems.join('\n\n')}\n\n`

@@ -17,6 +17,7 @@
  */
 
 import type { ZodTypeAny } from 'zod'
+import { ProviderError } from './providerError.js'
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -30,6 +31,15 @@ export interface CallOptions {
   temperature?: number
   numCtx?: number
   timeoutMs?: number
+  /**
+   * The caller's wish to stop, which is not the same as running out of time.
+   *
+   * A timeout may be worth another attempt with less context. A cancellation
+   * never is: somebody has already said stop. Providers must report the two
+   * differently — `timeout` and `aborted` in FailureClass — which they can
+   * only do by knowing which of the two signals fired.
+   */
+  signal?: AbortSignal
 }
 
 export interface TextResult {
@@ -166,6 +176,10 @@ export async function askForJson<S extends ZodTypeAny>(
   let lastProblem = ''
 
   for (let attempt = 0; attempt < 2; attempt++) {
+    // The second attempt is for a model that produced the wrong shape. It is
+    // not for a run somebody has stopped.
+    if (opts.signal?.aborted) throw new ProviderError('cancelled', 'aborted')
+
     const convo = attempt === 0 ? messages : [
       ...messages,
       { role: 'assistant' as const, content: lastRaw.slice(0, 2000) },

@@ -41,6 +41,16 @@ export interface OllamaCallOptions {
   temperature?: number
   numCtx?: number
   timeoutMs?: number
+  /**
+   * The caller's wish to stop, separate from the deadline.
+   *
+   * Optional and additive: every existing caller passes nothing and behaves
+   * exactly as before. One that does pass a signal gets `abortCause` on the
+   * thrown error saying which of the two fired, because the error itself is
+   * identical either way and the distinction decides whether a retry is
+   * reasonable or insulting.
+   */
+  signal?: AbortSignal
 }
 
 export interface OllamaTextResult {
@@ -68,15 +78,34 @@ async function fetchJsonWithTimeout(
   url: string,
   init: RequestInit,
   timeoutMs: number,
+  callerSignal?: AbortSignal,
 ): Promise<any> {
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; ctrl.abort() }, timeoutMs)
+  const relay = () => ctrl.abort()
+  callerSignal?.addEventListener('abort', relay, { once: true })
   let res: Response
   try {
+    if (callerSignal?.aborted) {
+      throw Object.assign(new Error('Ollama request cancelled before it was sent'), { abortCause: 'aborted' })
+    }
     res = await undiciFetch(url, { ...init, signal: ctrl.signal, dispatcher: patientDispatcher } as never) as unknown as Response
   } catch (err: any) {
+    if (err?.abortCause) throw err
     if (ctrl.signal.aborted) {
-      throw new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`)
+      /*
+       * The same AbortError either way, so the reason comes from which timer
+       * fired rather than from the error. `abortCause` carries it; the timeout
+       * message is unchanged, because things match on it.
+       */
+      if (!timedOut) {
+        throw Object.assign(new Error('Ollama request was cancelled'), { abortCause: 'aborted' })
+      }
+      throw Object.assign(
+        new Error(`Ollama request timed out after ${Math.round(timeoutMs / 1000)}s`),
+        { abortCause: 'timeout' },
+      )
     }
     /*
      * `err.message` here is always the four words "fetch failed" — Node puts
@@ -95,6 +124,7 @@ async function fetchJsonWithTimeout(
     throw wrapped
   } finally {
     clearTimeout(timer)
+    callerSignal?.removeEventListener('abort', relay)
   }
   if (!res.ok) {
     const hint =
@@ -178,6 +208,7 @@ export class OllamaClient {
         }),
       },
       opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      opts.signal,
     )
     const text = String(json?.message?.content ?? '').trim()
     if (!text) throw new Error('Ollama returned an empty response')

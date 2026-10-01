@@ -126,7 +126,7 @@ export const architecturePhase: PhaseHandler = {
         },
       ],
       Blueprint,
-      { model, temperature: 0.2, numCtx: 8192 },
+      { signal: ctx.signal, model, temperature: 0.2, numCtx: 8192 },
     )
 
     // The exit criterion, checked.

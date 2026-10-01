@@ -143,7 +143,7 @@ export function createCritiquePhase(deps: CritiqueDeps): PhaseHandler {
               },
             ],
             CritiqueVerdict,
-            { model: criticModel, temperature: 0.2, numCtx: 8192 },
+            { signal: ctx.signal, model: criticModel, temperature: 0.2, numCtx: 8192 },
           )
 
           const outcome = judge(verdict)
@@ -174,7 +174,7 @@ export function createCritiquePhase(deps: CritiqueDeps): PhaseHandler {
 
           ctx.log(`fixing ${issues.length} issue(s)`)
           const fix = await runAgentLoop({
-            provider: coderProvider, model: coderModel, toolkit: deps.toolkit, limiter: deps.limiter,
+            provider: coderProvider, model: coderModel, toolkit: deps.toolkit, signal: ctx.signal, limiter: deps.limiter,
             execCtx: { runId: run.id, projectId: run.projectId, phase: 'critique', workspace },
             system: loadPrompt('implement').text,
             task: `A design review of the running application found these. Fix them, then stop.\n\n`
