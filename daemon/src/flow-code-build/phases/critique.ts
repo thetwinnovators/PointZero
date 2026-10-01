@@ -175,7 +175,7 @@ export function createCritiquePhase(deps: CritiqueDeps): PhaseHandler {
           ctx.log(`fixing ${issues.length} issue(s)`)
           const fix = await runAgentLoop({
             provider: coderProvider, model: coderModel, toolkit: deps.toolkit, signal: ctx.signal, limiter: deps.limiter,
-            execCtx: { runId: run.id, projectId: run.projectId, phase: 'critique', workspace },
+            execCtx: { runId: run.id, projectId: run.projectId, phase: 'critique', workspace, signal: ctx.signal },
             system: loadPrompt('implement').text,
             task: `A design review of the running application found these. Fix them, then stop.\n\n`
               + `${formatIssues(issues)}\n\n`

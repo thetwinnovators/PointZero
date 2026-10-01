@@ -174,6 +174,70 @@ const INDEXES = [
     created_at    TEXT NOT NULL
   )`,
 
+  /*
+   * Every command this system has run, and what it decided before running it.
+   *
+   * Separate from fcb_tool_calls on purpose. A tool call records that
+   * `run_command` happened with some arguments; this records the thing that
+   * actually ran — the argv as spawned, the directory it ran in, the tier that
+   * let it through, the exit code, and the output as a person would read it.
+   *
+   * `signature` is what makes the no-progress rule possible across a restart:
+   * the normalised error fingerprint, so "this same failure, a third time" is
+   * a query rather than something held in a process that may have gone.
+   *
+   * `output` is already redacted when it arrives here. `output_hash` is over
+   * the redacted text, so two identical outputs hash alike and nothing in the
+   * column needs reading to compare them.
+   */
+  `CREATE TABLE IF NOT EXISTS fcb_commands (
+    id            TEXT PRIMARY KEY,
+    run_id        TEXT NOT NULL,
+    phase         TEXT,
+    task          TEXT,
+    command       TEXT NOT NULL,
+    argv_json     TEXT NOT NULL,
+    cwd           TEXT NOT NULL,
+    decision      TEXT NOT NULL,
+    decision_key  TEXT,
+    decision_why  TEXT,
+    approval_id   TEXT,
+    status        TEXT NOT NULL,
+    exit_code     INTEGER,
+    timed_out     INTEGER NOT NULL DEFAULT 0,
+    duration_ms   INTEGER,
+    output_hash   TEXT,
+    output        TEXT,
+    signature     TEXT,
+    started_at    TEXT NOT NULL,
+    finished_at   TEXT
+  )`,
+
+  /*
+   * A phase stopped because trying again would not help.
+   *
+   * Written when the same failure fingerprint has been seen `maxRepeats`
+   * times. It holds what a person needs in order to decide what to do: the
+   * error, what was attempted, what was changed on the way, and whether the
+   * workspace is in a state worth resuming from.
+   */
+  `CREATE TABLE IF NOT EXISTS fcb_blocks (
+    id               TEXT PRIMARY KEY,
+    run_id           TEXT NOT NULL,
+    phase            TEXT,
+    task             TEXT,
+    signature        TEXT NOT NULL,
+    root_error       TEXT NOT NULL,
+    attempts         INTEGER NOT NULL,
+    commands_json    TEXT NOT NULL,
+    files_json       TEXT NOT NULL,
+    hypothesis       TEXT,
+    recommendation   TEXT NOT NULL,
+    rollback_json    TEXT NOT NULL,
+    cleared_at       TEXT,
+    created_at       TEXT NOT NULL
+  )`,
+
   `CREATE INDEX IF NOT EXISTS fcb_approvals_run_idx    ON fcb_approvals (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_approvals_status_idx ON fcb_approvals (status)`,
   `CREATE INDEX IF NOT EXISTS fcb_runs_project_idx     ON fcb_runs (project_id)`,
@@ -186,6 +250,10 @@ const INDEXES = [
   `CREATE INDEX IF NOT EXISTS fcb_design_mem_proj_idx  ON fcb_design_memory (project_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_critique_run_idx     ON fcb_critique_rounds (run_id)`,
   `CREATE INDEX IF NOT EXISTS fcb_chat_run_idx         ON fcb_chat_messages (run_id)`,
+  `CREATE INDEX IF NOT EXISTS fcb_commands_run_idx     ON fcb_commands (run_id)`,
+  // The no-progress query: this run, this fingerprint, how many times.
+  `CREATE INDEX IF NOT EXISTS fcb_commands_sig_idx     ON fcb_commands (run_id, signature)`,
+  `CREATE INDEX IF NOT EXISTS fcb_blocks_run_idx       ON fcb_blocks (run_id)`,
 ]
 
 export function migrateFlowCodeBuild(db: Database.Database): void {

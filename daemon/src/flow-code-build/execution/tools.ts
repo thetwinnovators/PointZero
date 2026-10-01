@@ -32,6 +32,10 @@ import type { ProcessManager } from './processManager.js'
 import type { Limiter } from './limits.js'
 import type Database from 'better-sqlite3'
 import { createFileService, type WorkspaceFileService } from '../reliability/fileService.js'
+import { createCommandLog, type CommandLog } from './commandLog.js'
+import { createNoProgressGuard, type NoProgressGuard } from './noProgress.js'
+import { redact, processSecrets } from './redaction.js'
+import type { EventBus } from '../events.js'
 
 const MAX_READ_BYTES = 2 * 1024 * 1024
 const MAX_SEARCH_RESULTS = 200
@@ -43,6 +47,10 @@ export interface ExecContext {
   /** Which phase is spending the budget. */
   phase: string
   workspace: Workspace
+  /** The unit of work inside the phase, when there is one. */
+  task?: string | null
+  /** Aborted when the run is cancelled; no command starts once it has fired. */
+  signal?: AbortSignal
 }
 
 export interface ToolDefinition {
@@ -71,6 +79,17 @@ export interface ToolkitOptions {
   commandTimeoutMs?: number
   maxOutputChars?: number
   onToolCall?: (call: { tool: string; params: unknown; ctx: ExecContext }) => void
+  /** Where command and activity events go, for the terminal and the timeline. */
+  events?: EventBus
+  /**
+   * Scripts preflight actually ran and proved startable.
+   *
+   * A `dev` script in package.json is a claim; one preflight has started and
+   * seen serve is a fact, and only the second earns running unattended.
+   */
+  verifiedScripts?: string[]
+  /** Identical failures before a command is refused. Default three. */
+  maxRepeats?: number
 }
 
 export interface Toolkit {
@@ -81,6 +100,22 @@ export interface Toolkit {
 const str = { type: 'string' } as const
 const obj = (props: Record<string, unknown>, required: string[]) =>
   ({ type: 'object', properties: props, required, additionalProperties: false })
+
+/** Each script and the command it runs, from the workspace's own package.json. */
+function workspaceScriptCommands(ws: Workspace): Record<string, string> {
+  try {
+    const pkg = JSON.parse(readFileSync(ws.resolve('package.json'), 'utf8'))
+    const scripts = pkg?.scripts
+    if (!scripts || typeof scripts !== 'object' || Array.isArray(scripts)) return {}
+    const out: Record<string, string> = {}
+    for (const [name, body] of Object.entries(scripts)) {
+      if (typeof body === 'string') out[name] = body
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
 
 /** Script names declared by the workspace's own package.json. */
 function workspaceScripts(ws: Workspace): string[] {
@@ -110,8 +145,29 @@ function walk(dir: string, out: string[], root: string, recursive: boolean): voi
   }
 }
 
+/** One command, in one place of one run — the key its failure is remembered by. */
+const signatureKey = (ctx: ExecContext, command: string, args: string[]): string =>
+  `${ctx.runId}\u0000${ctx.phase}\u0000${command} ${args.join(' ')}`
+
 export function createToolkit(opts: ToolkitOptions): Toolkit {
-  const { approvals, processes, limiter } = opts
+  const { approvals, processes, limiter, events } = opts
+
+  const commands: CommandLog = createCommandLog(opts.db)
+  const noProgress: NoProgressGuard = createNoProgressGuard(opts.db, commands, {
+    maxRepeats: opts.maxRepeats,
+  })
+  const ownSecrets = processSecrets()
+
+  /*
+   * The fingerprint of what this command last failed with.
+   *
+   * Held in memory only as a pointer: the count it is used to look up lives in
+   * the database, so a restart loses the pointer and not the history. Losing
+   * the pointer costs one extra attempt, which is the right way round — the
+   * alternative is refusing a command because of something nobody can see.
+   */
+  const lastFailureSignature = new Map<string, string>()
+  const lastFailureText = new Map<string, string>()
 
   /*
    * One file service per workspace, built on first use.
@@ -141,9 +197,36 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
   async function gatedCommand(
     command: string, args: string[], ctx: ExecContext,
   ): Promise<RunCommandResult> {
-    const verdict = classifyCommand(command, args, { scripts: workspaceScripts(ctx.workspace) })
+    /*
+     * ── Nothing starts on a run that has been stopped ─────────────────────
+     *
+     * Checked here rather than only in the agent loop, because this is the
+     * only door. A loop that noticed a cancellation between turns would still
+     * let every tool call of the turn it was in run to completion — and those
+     * are the calls that start dev servers and install packages.
+     */
+    if (ctx.signal?.aborted) {
+      throw new Error(
+        `cancelled: the run was stopped, so \`${command} ${args.join(' ')}\` was not started.`,
+      )
+    }
+
+    const scriptCommands = workspaceScriptCommands(ctx.workspace)
+    const verdict = classifyCommand(command, args, {
+      scripts: Object.keys(scriptCommands),
+      // What each script actually runs, so the policy judges the command
+      // rather than the name the model chose for it.
+      scriptCommands,
+      // Scripts preflight has started and watched work.
+      verifiedScripts: opts.verifiedScripts,
+    })
 
     if (verdict.tier === 'never') {
+      commands?.start({
+        runId: ctx.runId, phase: ctx.phase, task: ctx.task,
+        command, argv: args, cwd: ctx.workspace.root,
+        decision: 'refused', decisionKey: verdict.key, decisionWhy: verdict.reason,
+      })
       throw new SandboxViolation(`${command} ${args.join(' ')}: ${verdict.reason}`)
     }
     /*
@@ -191,7 +274,12 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
       )
     }
 
+    let approvalId: string | null = null
     if (verdict.tier === 'ask') {
+      events?.emit({
+        type: 'command.awaiting_approval', runId: ctx.runId,
+        command: `${command} ${args.join(' ')}`.trim(), reason: verdict.reason,
+      })
       const outcome = await approvals.request({
         runId: ctx.runId,
         projectId: ctx.projectId,
@@ -199,17 +287,101 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
         action: `${command} ${args.join(' ')}`.trim(),
         reason: verdict.reason,
       })
+      approvalId = outcome.id ?? null
       if (!outcome.allowed) {
+        commands?.start({
+          runId: ctx.runId, phase: ctx.phase, task: ctx.task,
+          command, argv: args, cwd: ctx.workspace.root,
+          decision: 'denied', decisionKey: verdict.key, decisionWhy: verdict.reason,
+          approvalId,
+        })
         throw new Error(`approval_${outcome.status}: ${command} ${args.join(' ')}`)
       }
     }
 
+    /*
+     * ── Refusing the fourth attempt at the third identical failure ────────
+     *
+     * Asked before the command runs, so the attempt that would be over the
+     * limit never happens. Asking afterwards would mean a run that is going
+     * nowhere still pays for one more install, one more four-minute test
+     * suite, one more everything.
+     *
+     * The count comes out of the database rather than a counter in this
+     * process: a daemon restart mid-build would otherwise hand the model a
+     * fresh three attempts at what has already failed six times.
+     */
+    const priorSignature = noProgress && lastFailureSignature.get(signatureKey(ctx, command, args))
+    if (noProgress && priorSignature && noProgress.exhausted(ctx.runId, priorSignature)) {
+      const report = noProgress.record({
+        runId: ctx.runId, phase: ctx.phase, task: ctx.task,
+        signature: priorSignature,
+        rootError: lastFailureText.get(signatureKey(ctx, command, args)) ?? 'the same failure, repeatedly',
+      })
+      events?.emit({
+        type: 'command.blocked', runId: ctx.runId,
+        command: `${command} ${args.join(' ')}`.trim(),
+        attempts: report.attempts, recommendation: report.recommendation,
+      })
+      throw new Error(
+        `no_progress: \`${command} ${args.join(' ')}\` has failed ${report.attempts} times with the `
+        + `same error, and was not run again.\n\n${report.rootError}\n\n${report.recommendation}`,
+      )
+    }
+
+    const record = commands?.start({
+      runId: ctx.runId, phase: ctx.phase, task: ctx.task,
+      command, argv: args, cwd: ctx.workspace.root,
+      decision: verdict.tier === 'ask' ? 'approved' : 'auto',
+      decisionKey: verdict.key, decisionWhy: verdict.reason,
+      approvalId,
+    })
+    events?.emit({
+      type: 'command.started', runId: ctx.runId,
+      command: `${command} ${args.join(' ')}`.trim(),
+      decision: verdict.tier === 'ask' ? 'approved' : 'auto',
+    })
+
+    /*
+     * ── Live output, redacted a line at a time ───────────────────────────
+     *
+     * Not per chunk. A pipe delivers whatever happened to arrive, so a token
+     * can be split across two reads and neither half matches anything — the
+     * stored copy would be clean and the terminal would show the secret,
+     * which is the worst of both.
+     *
+     * Lines are the smallest unit a secret reliably sits inside. The tail,
+     * with no newline after it, is held until the command finishes rather
+     * than emitted half-formed.
+     */
+    const partial: Record<'stdout' | 'stderr', string> = { stdout: '', stderr: '' }
+    const emitLines = (stream: 'stdout' | 'stderr', chunk: string, flush = false): void => {
+      if (!events || !record) return
+      partial[stream] += chunk
+      const pieces = partial[stream].split(/\r?\n/)
+      partial[stream] = flush ? '' : (pieces.pop() ?? '')
+      for (const line of pieces) {
+        if (line === '') continue
+        events.emit({
+          type: 'command.output', runId: ctx.runId, commandId: record.id,
+          stream, chunk: redact(line, ownSecrets).text,
+        })
+      }
+      if (flush && pieces.length === 0) return
+    }
+
+    const startedAt = Date.now()
     const result = await runCommand({
       command, args,
       cwd: ctx.workspace.root,
       timeoutMs: opts.commandTimeoutMs,
       maxOutputChars: opts.maxOutputChars,
+      signal: ctx.signal,
+      onOutput: (stream, chunk) => emitLines(stream, chunk),
     })
+    emitLines('stdout', '', true)
+    emitLines('stderr', '', true)
+    const durationMs = Date.now() - startedAt
 
     /*
      * ── A command that failed must not come back looking like one that worked ──
@@ -233,20 +405,68 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
      * success. Tests that fail arrive this way too, which is right: a red suite
      * is something to react to, and the output comes with it.
      */
-    if (result.exitCode !== 0) {
-      const said = [result.stderr, result.stdout]
-        .map((part) => (part ?? '').trim())
-        .filter(Boolean)
-        .join('\n')
-        .slice(0, 1_200)
-      throw new Error(
-        `command_failed: ${command} ${args.join(' ')} exited ${result.exitCode}`
-        + (result.timedOut ? ' (timed out)' : '')
-        + (said ? `\n${said}` : ' It printed nothing.'),
-      )
+    /*
+     * ── Redacted once, here, and that is the only version anyone sees ─────
+     *
+     * The same text goes to the model, to the database, to the terminal and
+     * into the error message. Redacting separately at each would guarantee
+     * they eventually disagree, and the one that drifted would be whichever
+     * nobody was looking at.
+     *
+     * `npm install` prints the registry it authenticated to; a failing script
+     * echoes its environment. Neither is caught by refusing to read .env — the
+     * file was never read, the value arrived on stdout.
+     */
+    const safe: RunCommandResult = {
+      ...result,
+      stdout: redact(result.stdout, ownSecrets).text,
+      stderr: redact(result.stderr, ownSecrets).text,
+    }
+    const combined = [safe.stdout, safe.stderr]
+      .map((part) => (part ?? '').trim()).filter(Boolean).join('\n')
+    const key = signatureKey(ctx, command, args)
+
+    if (safe.exitCode !== 0) {
+      const said = [safe.stderr, safe.stdout]
+        .map((part) => (part ?? '').trim()).filter(Boolean).join('\n').slice(0, 1_200)
+      const message = `command_failed: ${command} ${args.join(' ')} exited ${safe.exitCode}`
+        + (safe.timedOut ? ' (timed out)' : '')
+        + (said ? `\n${said}` : ' It printed nothing.')
+
+      const finished = record && commands?.finish(record.id, {
+        status: safe.timedOut ? 'timed_out' : 'failed',
+        exitCode: safe.exitCode, timedOut: safe.timedOut,
+        durationMs, output: combined, errorText: message,
+      })
+
+      // Remembered so the *next* attempt at this command is refused before it
+      // runs, rather than after it has cost its four minutes.
+      if (finished?.signature) {
+        lastFailureSignature.set(key, finished.signature)
+        lastFailureText.set(key, message)
+      }
+
+      limiter.failure(ctx.phase, message)
+      events?.emit({
+        type: safe.timedOut ? 'command.timed_out' : 'command.failed',
+        runId: ctx.runId, command: `${command} ${args.join(' ')}`.trim(),
+        exitCode: safe.exitCode, ms: durationMs,
+      })
+      throw new Error(message)
     }
 
-    return result
+    // A command that works is a materially different outcome, so the run is
+    // no longer repeating itself — whatever it does next starts from zero.
+    lastFailureSignature.delete(key)
+    lastFailureText.delete(key)
+
+    if (record) commands?.finish(record.id, { status: 'ok', exitCode: 0, durationMs, output: combined })
+    events?.emit({
+      type: 'command.completed', runId: ctx.runId,
+      command: `${command} ${args.join(' ')}`.trim(), exitCode: 0, ms: durationMs,
+    })
+
+    return safe
   }
 
   const defs: Array<ToolDefinition & { handler: (p: any, ctx: ExecContext) => Promise<unknown> }> = [

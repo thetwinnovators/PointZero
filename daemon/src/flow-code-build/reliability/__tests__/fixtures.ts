@@ -220,6 +220,22 @@ export function failingScript(ws: TempWorkspace, exitCode = 1): string {
   ].join('\n'))
 }
 
+/**
+ * A failing script with a message of its own, for the "different failures"
+ * case.
+ *
+ * The word has to be a word. `signatureOf` normalises digits to `<n>`, quite
+ * deliberately — the same error reported at a different line number is the
+ * same error — so "failure 1" and "failure 2" share a fingerprint and would
+ * test the opposite of what they appear to.
+ */
+export function failingScriptSaying(ws: TempWorkspace, word: string): string {
+  return ws.file(`fail-${word}.mjs`, [
+    `console.error('npm ERR! ${word} could not be resolved')`,
+    'process.exit(1)',
+  ].join('\n'))
+}
+
 /** A script that reads stdin and reports what it got, for the prompt case. */
 export function stdinScript(ws: TempWorkspace): string {
   return ws.file('ask.mjs', [

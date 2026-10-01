@@ -25,7 +25,7 @@ import { join } from 'node:path'
 
 import {
   tempWorkspace, tempOutside, linkEscape, writeManifest, MANIFESTS,
-  stubModelServer, REFUSED_URL, DNS_FAILURE_URL, failingScript,
+  stubModelServer, REFUSED_URL, DNS_FAILURE_URL, failingScript, failingScriptSaying,
   type TempWorkspace,
 } from './fixtures.js'
 
@@ -380,19 +380,59 @@ describe('12. the same command failing over and over', () => {
     ).rejects.toThrow(/command_failed.*exited 1[\s\S]*ERESOLVE/)
   }, 30_000)
 
-  it.fails('is blocked after a small number of identical failures', async () => {
-    // Milestone E. `limiter.failure()` implements exactly this and is called
-    // from nowhere in production — dead code, like `limiter.reset()` was until
-    // this morning. Nothing stops a phase retrying one failing command until
-    // its budget is gone.
+  it('is blocked after a small number of identical failures', async () => {
+    /*
+     * `limiter.failure()` implemented exactly this from the beginning and was
+     * called from nowhere. The budget caught these runs eventually — after a
+     * hundred and twenty tool calls — which is a cost ceiling rather than a
+     * stop: by then the model had written eight layers on a workspace that
+     * never built.
+     */
     const script = failingScript(ws)
     const kit = toolkit()
-    let blocked = false
-    for (let i = 0; i < 5; i++) {
-      try { await kit.run('run_command', { command: 'node', args: [script] }, ctx()) }
-      catch (e) { if (/no_progress|repeated|blocked/i.test(String(e))) { blocked = true; break } }
+    let blocked = 0
+    let ran = 0
+    for (let i = 0; i < 6; i++) {
+      try {
+        await kit.run('run_command', { command: 'node', args: [script] }, ctx())
+        ran++
+      } catch (e) {
+        if (/no_progress/i.test(String(e))) blocked++
+        else ran++
+      }
     }
-    expect(blocked).toBe(true)
+    expect(blocked, 'it must stop rather than keep trying').toBeGreaterThan(0)
+    expect(ran, 'and stop at three attempts, not six').toBe(3)
+  }, 60_000)
+
+  it('says what was tried and what to do instead, rather than only refusing', async () => {
+    const script = failingScript(ws)
+    const kit = toolkit()
+    let said = ''
+    for (let i = 0; i < 4; i++) {
+      try { await kit.run('run_command', { command: 'node', args: [script] }, ctx()) }
+      catch (e) { said = String(e) }
+    }
+    expect(said).toMatch(/no_progress/)
+    expect(said, 'the count').toMatch(/failed 3 times/)
+    expect(said, 'the error itself').toMatch(/ERESOLVE/)
+    expect(said, 'and what would have to change').toMatch(/edit_package_manifest|materially different/)
+  }, 60_000)
+
+  it('does not block a run that is making progress through different failures', async () => {
+    // The word doing the work in the rule is "same". A model that fixes one
+    // error and uncovers the next is working, and cutting it off would be the
+    // rule doing more harm than the thing it prevents.
+    const kit = toolkit()
+    let refused = 0
+    // Words, not numbers: signatureOf normalises digits, so "failure 1" and
+    // "failure 2" would share a fingerprint and this would test its opposite.
+    for (const word of ['alpha', 'bravo', 'charlie', 'delta', 'echo']) {
+      const script = failingScriptSaying(ws, word)
+      try { await kit.run('run_command', { command: 'node', args: [script] }, ctx()) }
+      catch (e) { if (/no_progress/i.test(String(e))) refused++ }
+    }
+    expect(refused).toBe(0)
   }, 60_000)
 })
 

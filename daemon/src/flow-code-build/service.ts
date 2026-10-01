@@ -106,10 +106,10 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
   // per-phase, and a fresh one per run would make "this phase has spent its
   // budget" mean nothing across a resume.
   const limiter = createLimiter()
-  // With the database, every file change is snapshotted, recorded against the
-  // run, and reversible. Without it the tools fall back to writing directly,
-  // which is what the pre-Milestone-C behaviour was.
-  const toolkit = createToolkit({ approvals, processes, limiter, db })
+  // Every file change is snapshotted, recorded against the run and reversible;
+  // every command is recorded with the decision that let it through, and the
+  // events go to the terminal and the activity timeline.
+  const toolkit = createToolkit({ approvals, processes, limiter, db, events })
 
   const engine = createEngine({
     store, router, events, limiter,

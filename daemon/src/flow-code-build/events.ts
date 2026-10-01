@@ -25,6 +25,28 @@ export type BuildEvent =
   | { type: 'log.line'; runId: string; line: string; at: string }
   | { type: 'run.status'; runId: string; status: RunStatus; at: string }
   | { type: 'run.done'; runId: string; status: RunStatus; at: string }
+  /*
+   * ── Commands, separately from the narration ──────────────────────────────
+   *
+   * `log.line` carries what a phase says it is doing. These carry what the
+   * machine did. They were the same stream, which is why the terminal showed a
+   * tidy row of ticks while four installs were failing: the narration said the
+   * dependencies were installed and nothing contradicted it, because the thing
+   * that knew had nowhere to say so.
+   */
+  | { type: 'command.started'; runId: string; command: string; decision: string; at: string }
+  | { type: 'command.awaiting_approval'; runId: string; command: string; reason: string; at: string }
+  | { type: 'command.completed'; runId: string; command: string; exitCode: number; ms: number; at: string }
+  | { type: 'command.failed'; runId: string; command: string; exitCode: number; ms: number; at: string }
+  | { type: 'command.timed_out'; runId: string; command: string; exitCode: number; ms: number; at: string }
+  | { type: 'command.cancelled'; runId: string; command: string; at: string }
+  | { type: 'command.retry'; runId: string; command: string; attempt: number; at: string }
+  | {
+    type: 'command.blocked'; runId: string; command: string;
+    attempts: number; recommendation: string; at: string
+  }
+  /** Raw bytes from a command, for the terminal. Already redacted. */
+  | { type: 'command.output'; runId: string; commandId: string; stream: 'stdout' | 'stderr'; chunk: string; at: string }
 
 export type EventListener = (event: BuildEvent) => void
 

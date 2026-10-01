@@ -205,7 +205,7 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
       }
 
       const system = loadPrompt('implement').text
-      const execCtx = { runId: run.id, projectId: run.projectId, phase: 'implementation', workspace }
+      const execCtx = { runId: run.id, projectId: run.projectId, phase: 'implementation', workspace, signal: ctx.signal }
       const whitelist = [...run.input.lintWhitelist, ...(direction?.allowedPatterns ?? [])]
 
       const sharedContext = [
@@ -221,7 +221,10 @@ export function createImplementationPhase(deps: ImplementationDeps): PhaseHandle
       for (const layer of LAYERS) {
         ctx.log(`── ${layer.id} ──`)
         const result = await runAgentLoop({
-          provider, model, toolkit: deps.toolkit, signal: ctx.signal, execCtx, limiter: deps.limiter,
+          provider, model, toolkit: deps.toolkit, signal: ctx.signal, limiter: deps.limiter,
+          // Each layer is its own task: a command recorded against
+          // 'implementation' says nothing about which of eight passes ran it.
+          execCtx: { ...execCtx, task: layer.id },
           system,
           task: `${sharedContext}\n\n## This pass: ${layer.id}\n\n${layer.goal}`,
           maxTurns: layer.maxTurns,

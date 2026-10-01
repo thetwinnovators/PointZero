@@ -382,13 +382,25 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     return { accepted: true }
   })
 
-  app.post(`${base}/runs/:id/cancel`, (req, reply) => {
+  app.post(`${base}/runs/:id/cancel`, async (req, reply) => {
     if (!requireAuth(req, reply)) return
     const { id } = req.params as { id: string }
     if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+
+    /*
+     * ── Three things, and it used to do two ──────────────────────────────
+     *
+     * The engine stops the walk and settles the approvals nobody will answer.
+     * Neither touches the processes this run started, so a dev server it
+     * launched went on serving after the run that owned it had been cancelled
+     * — holding its port, so the next run failed to bind for a reason that
+     * looked like a bug in the code it was building.
+     */
     engine.cancel(id)
     approvals.cancelAll(id)
-    return { run: store.getRun(id) }
+    const stopped = await deps.processes.stopRun(id)
+
+    return { run: store.getRun(id), processesStopped: stopped }
   })
 
   app.post(`${base}/approvals/:id`, (req, reply) => {

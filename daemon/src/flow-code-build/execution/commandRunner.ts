@@ -26,6 +26,10 @@ export interface RunCommandParams {
   /** Added on top of the scrubbed base. Never includes secrets. */
   env?: Record<string, string>
   maxOutputChars?: number
+  /** Aborted when the run is cancelled; the process tree is killed with it. */
+  signal?: AbortSignal
+  /** Called with output as it arrives, for a terminal that shows it live. */
+  onOutput?: (stream: 'stdout' | 'stderr', chunk: string) => void
 }
 
 export interface RunCommandResult {
@@ -36,6 +40,8 @@ export interface RunCommandResult {
   timedOut: boolean
   /** True when output hit the cap and was cut. */
   truncated: boolean
+  /** True when it was stopped because the run was cancelled. */
+  cancelled: boolean
 }
 
 const DEFAULT_TIMEOUT = 120_000
@@ -130,9 +136,11 @@ export function runCommand(params: RunCommandParams): Promise<RunCommandResult> 
     let stderr = ''
     let truncated = false
     let timedOut = false
+    let cancelled = false
 
     const collect = (into: 'out' | 'err') => (d: Buffer): void => {
       const text = d.toString('utf8')
+      params.onOutput?.(into === 'out' ? 'stdout' : 'stderr', text)
       if (into === 'out') {
         if (stdout.length >= cap) { truncated = true; return }
         stdout += text.slice(0, cap - stdout.length)
@@ -146,9 +154,14 @@ export function runCommand(params: RunCommandParams): Promise<RunCommandResult> 
     child.stdout?.on('data', collect('out'))
     child.stderr?.on('data', collect('err'))
 
-    const timer = setTimeout(() => {
-      timedOut = true
-      // The tree, not just the child — `npm run x` is a shim over the real work.
+    /**
+     * The tree, not just the child.
+     *
+     * `npm run dev` is a shim: killing it leaves the server it started holding
+     * the port, and the next attempt fails for a reason that has nothing to do
+     * with the code.
+     */
+    const killTree = (): void => {
       try {
         if (process.platform === 'win32' && child.pid !== undefined) {
           spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, shell: false })
@@ -156,22 +169,33 @@ export function runCommand(params: RunCommandParams): Promise<RunCommandResult> 
           process.kill(-child.pid, 'SIGKILL')
         }
       } catch { child.kill('SIGKILL') }
-    }, timeoutMs)
+    }
+
+    const timer = setTimeout(() => { timedOut = true; killTree() }, timeoutMs)
+
+    // A cancelled run must not leave a four-minute install running to the end.
+    const onAbort = (): void => { cancelled = true; killTree() }
+    params.signal?.addEventListener('abort', onAbort, { once: true })
+    const done = (): void => {
+      clearTimeout(timer)
+      params.signal?.removeEventListener('abort', onAbort)
+    }
 
     child.on('error', (err) => {
-      clearTimeout(timer)
+      done()
       reject(new Error(`command_failed: ${err.message}`))
     })
 
     child.on('close', (code) => {
-      clearTimeout(timer)
+      done()
       resolve({
         stdout,
         stderr,
-        exitCode: timedOut ? -1 : (code ?? -1),
+        exitCode: timedOut || cancelled ? -1 : (code ?? -1),
         durationMs: Date.now() - start,
         timedOut,
         truncated,
+        cancelled,
       })
     })
   })
