@@ -80,12 +80,26 @@ export const DirectionSet = z.object({
 
 // ── Distinctness ────────────────────────────────────────────────────────────
 
-export type Axis = 'type family' | 'layout concept' | 'palette' | 'density' | 'signature element'
+export type Axis =
+  | 'type family'
+  /** Read from the wireframe, not from the sentence describing it. */
+  | 'layout shape'
+  | 'palette'
+  | 'density'
+  | 'signature element'
+  | 'radius'
 
 export interface DistinctnessReport {
   distinct: boolean
   /** Which pair is too close, when they are. */
-  problems: Array<{ a: string; b: string; shared: Axis[]; differing: Axis[] }>
+  problems: Array<{
+    a: string
+    b: string
+    shared: Axis[]
+    differing: Axis[]
+    /** Set when the fault is about the whole lineup rather than a pair. */
+    setWide?: string
+  }>
 }
 
 const REQUIRED_DIFFERING_AXES = 3
@@ -115,17 +129,92 @@ const firstFamily = (stack: string): string =>
   (stack.split(',')[0] ?? '').replace(/['"]/g, '').trim().toLowerCase()
 
 /** The normalised value of each axis, for comparison. */
+/**
+ * The shape of a screen, read from its wireframe rather than its description.
+ *
+ * ── Why the description cannot be an axis ────────────────────────────────
+ *
+ * It used to be: `layout.concept`, lowercased and reduced to six sorted
+ * words. That is prose the model writes, so it differed whenever the model
+ * chose different words — which is always. Every pair collected a free point
+ * towards the three it needed, and three directions that were the same design
+ * in three different sentences passed as distinct.
+ *
+ * The wireframe is ASCII art of the actual screen, so it can be measured. Two
+ * layouts with the same number of columns, the same depth and the same
+ * furniture are the same layout however differently they are described.
+ */
+export function layoutShape(wireframe: string): string {
+  const lines = String(wireframe).split('\n').map((l) => l.trimEnd()).filter((l) => l.trim().length > 0)
+  if (lines.length === 0) return 'empty'
+
+  // Columns: the most vertical bars on any row is the clearest signal of how
+  // many columns the thing is divided into.
+  const columns = Math.max(0, ...lines.map((l) => (l.match(/\|/g) ?? []).length))
+  const rows = lines.length <= 6 ? 'short' : lines.length <= 14 ? 'medium' : 'tall'
+  const widest = Math.max(...lines.map((l) => l.length))
+  const width = widest <= 30 ? 'narrow' : widest <= 60 ? 'medium' : 'wide'
+
+  // Furniture the wireframe names, which is structure rather than adjective.
+  const text = wireframe.toLowerCase()
+  const parts = ['sidebar', 'nav', 'header', 'footer', 'grid', 'table', 'timeline', 'calendar', 'card', 'list']
+    .filter((p) => text.includes(p))
+
+  return `${columns}col/${rows}/${width}/${parts.join('+') || 'plain'}`
+}
+
+/** Sharp, soft or round — the corner is a visible decision, so it counts. */
+export function radiusBand(px: number): 'sharp' | 'soft' | 'round' {
+  if (px <= 2) return 'sharp'
+  if (px <= 10) return 'soft'
+  return 'round'
+}
+
+/**
+ * How far apart two accents are, perceptually.
+ *
+ * The temperature bucket said `#4a90e2` and `#3498db` were both "cool" and
+ * therefore the same, which is true and useless: they are both mid blues a
+ * person could not tell apart on a button. OKLCH is near enough perceptually
+ * uniform that a plain weighted distance separates "two blues" from "a blue
+ * and a yellow" the way an eye does.
+ */
+export function accentDistance(a: string, b: string): number {
+  const ra = parseHex(a)
+  const rb = parseHex(b)
+  if (!ra || !rb) return 0
+
+  const oa = rgbToOklch(ra)
+  const ob = rgbToOklch(rb)
+
+  // Hue is circular, and only meaningful when there is chroma to carry it.
+  let dh = Math.abs(oa.h - ob.h) % 360
+  if (dh > 180) dh = 360 - dh
+  const chromaWeight = Math.min(oa.c, ob.c) / 0.15
+  const hueTerm = (dh / 180) * Math.min(1, chromaWeight)
+
+  return Math.sqrt(
+    ((oa.l - ob.l) ** 2) + ((oa.c - ob.c) ** 2) * 4 + (hueTerm ** 2),
+  )
+}
+
+/** Below this, two accents read as the same colour choice. */
+const MIN_ACCENT_DISTANCE = 0.18
+
 function axes(d: Direction): Record<Axis, string> {
   return {
     'type family': [firstFamily(d.type.sans), firstFamily(d.type.display ?? '')].filter(Boolean).join('+'),
-    'layout concept': d.layout.concept.toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/).slice(0, 6).sort().join(' '),
+    'layout shape': layoutShape(d.layout.wireframe),
     palette: `${paletteTemperature(d.palette.accent)}/${contrastStrategy(d.palette.surface, d.palette.text)}`,
     density: d.layout.density,
     'signature element': d.signature.kind,
+    radius: radiusBand(d.radiusPx),
   }
 }
 
-const ALL_AXES: Axis[] = ['type family', 'layout concept', 'palette', 'density', 'signature element']
+const ALL_AXES: Axis[] = [
+  'type family', 'layout shape', 'palette', 'density', 'signature element', 'radius',
+]
 
 export function checkDistinctness(directions: Direction[]): DistinctnessReport {
   const problems: DistinctnessReport['problems'] = []
@@ -138,12 +227,54 @@ export function checkDistinctness(directions: Direction[]): DistinctnessReport {
       const ax = axes(a)
       const bx = axes(b)
       const differing = ALL_AXES.filter((k) => ax[k] !== bx[k])
-      if (differing.length >= REQUIRED_DIFFERING_AXES) continue
+      const shared = ALL_AXES.filter((k) => ax[k] === bx[k])
+
+      /*
+       * Two blues are not two palettes.
+       *
+       * The temperature bucket passed `#4a90e2` and `#3498db` as different
+       * enough to count, because one axis compared strings and both strings
+       * said "cool/light". A person looking at the two buttons sees one
+       * colour, so a pair whose accents are that close has not differed on
+       * palette whatever the buckets say.
+       */
+      const accentsTooClose = accentDistance(a.palette.accent, b.palette.accent) < MIN_ACCENT_DISTANCE
+      const effectivelyDiffering = accentsTooClose
+        ? differing.filter((k) => k !== 'palette')
+        : differing
+
+      if (effectivelyDiffering.length >= REQUIRED_DIFFERING_AXES) continue
       problems.push({
         a: a.name,
         b: b.name,
-        shared: ALL_AXES.filter((k) => ax[k] === bx[k]),
-        differing,
+        shared: accentsTooClose && !shared.includes('palette') ? [...shared, 'palette'] : shared,
+        differing: effectivelyDiffering,
+      })
+    }
+  }
+
+  /*
+   * ── And one rule about the set, not the pairs ────────────────────────────
+   *
+   * Three directions came back in Inter, Inter and Inter. Every pair passed,
+   * because each had three *other* axes to differ on, and nothing was looking
+   * at the set as a whole — so the single most visible sameness in the lineup
+   * went unremarked.
+   *
+   * Type is the loudest decision a design makes. Three of them may not all be
+   * the same one.
+   */
+  if (directions.length >= 3) {
+    const families = new Set(directions.map((d) => firstFamily(d.type.sans).toLowerCase()).filter(Boolean))
+    if (families.size === 1) {
+      const only = [...families][0]
+      problems.push({
+        a: directions[0]?.name ?? 'all',
+        b: directions[directions.length - 1]?.name ?? 'all',
+        shared: ['type family'],
+        differing: [],
+        setWide: `all ${directions.length} directions use ${only}; type is the loudest decision a design `
+          + 'makes and they may not all make the same one',
       })
     }
   }
@@ -153,12 +284,18 @@ export function checkDistinctness(directions: Direction[]): DistinctnessReport {
 
 /** What the designer is told when a pair is too close, in its own terms. */
 export function describeProblems(report: DistinctnessReport): string {
-  return report.problems.map((p) =>
-    `"${p.a}" and "${p.b}" are the same design in different colours: they share ${p.shared.join(', ')}`
-    + `${p.differing.length ? `, differing only in ${p.differing.join(' and ')}` : ''}. `
-    + 'Replace one of them with a direction that takes a genuinely different approach to the layout and the type, '
-    + 'not a different palette.',
-  ).join('\n')
+  return report.problems.map((p) => {
+    // A fault about the whole lineup needs different words from one about a
+    // pair: "replace one of them" means nothing when all three share it.
+    if (p.setWide) {
+      return `${p.setWide}. Give this one a different typeface, and let the rest of its `
+        + 'decisions follow from it.'
+    }
+    return `"${p.a}" and "${p.b}" are the same design in different colours: they share ${p.shared.join(', ')}`
+      + `${p.differing.length ? `, differing only in ${p.differing.join(' and ')}` : ''}. `
+      + 'Replace one of them with a direction that takes a genuinely different approach to the layout and the type, '
+      + 'not a different palette.'
+  }).join('\n')
 }
 
 /** Density decides the spacing scale, so it is read from the direction. */

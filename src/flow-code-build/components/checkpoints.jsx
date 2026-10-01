@@ -130,8 +130,36 @@ export function GateHaltCard({ gate, onDecide, busy }) {
  * properties set on the card. Setting a custom property from a runtime value is
  * the one inline style the token rules allow, and it is exactly this case.
  */
+/**
+ * Density, as the spacing it actually means.
+ *
+ * It was a word in a list beside the picture, so a compact direction and a
+ * spacious one looked the same and the difference was something you had to
+ * take on trust. These are the same steps the daemon compiles tokens from, so
+ * the specimen shows what the built project will do.
+ */
+const DENSITY_SPACING = {
+  compact: { pad: 10, g1: 2, g2: 4, g3: 8 },
+  comfortable: { pad: 16, g1: 4, g2: 8, g3: 12 },
+  spacious: { pad: 24, g1: 6, g2: 12, g3: 20 },
+}
+
 function Specimen({ direction }) {
   const p = direction.palette
+  const space = DENSITY_SPACING[direction.layout?.density] ?? DENSITY_SPACING.comfortable
+
+  /*
+   * The proposed type scale, applied rather than described.
+   *
+   * `basePx` and `ratio` were in every direction and used by nothing here, so
+   * a direction proposing 17px at 1.33 rendered identically to one proposing
+   * 14px at 1.2 — and the panel claimed they differed in type.
+   */
+  const base = Number(direction.type?.basePx) || 16
+  const ratio = Number(direction.type?.ratio) || 1.25
+  // Two steps up for a heading, which is what the compiled scale does.
+  const title = Math.round(base * ratio * ratio)
+
   return (
     <div
       className="rounded-lg border border-[var(--color-border-subtle)] overflow-hidden"
@@ -141,6 +169,14 @@ function Specimen({ direction }) {
         '--sp-accent': p.accent,
         '--sp-font': direction.type?.sans,
         '--sp-radius': `${direction.radiusPx ?? 8}px`,
+        '--sp-pad': `${space.pad}px`,
+        '--sp-gap-1': `${space.g1}px`,
+        '--sp-gap-2': `${space.g2}px`,
+        '--sp-gap-3': `${space.g3}px`,
+        '--sp-base': `${base}px`,
+        '--sp-small': `${Math.max(11, Math.round(base * 0.82))}px`,
+        '--sp-title': `${title}px`,
+        '--sp-align': direction.layout?.alignment?.toLowerCase().includes('cent') ? 'center' : 'left',
       }}
     >
       <div className="specimen">
@@ -173,15 +209,42 @@ export function DirectionPicker({ directions, onDecide, busy }) {
         </Button>
       )}
     >
+      {/*
+        ── Say what is shown, not what is hoped for ──────────────────────────
+
+        This read "They differ in layout, density, type and signature — not
+        just colour", beside three specimens that could render none of those
+        four. Three directions in the same font on the same white arrived
+        looking identical, and the sentence above them insisted otherwise.
+
+        The specimen now applies density, the type scale and alignment, and
+        the layout is shown as the wireframe rather than claimed. So the copy
+        describes what is on the screen.
+      */}
       <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed mb-4">
-        Each is shown with its own tokens applied to a sample of the real screen. They differ in
-        layout, density, type and signature — not just colour.
+        Each specimen uses its own colours, typeface, type scale, spacing and corners, on the same
+        sample screen — so what you see is what that direction would build. The plan underneath
+        each one is its proposed layout.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {directions.map((d) => (
           <div key={d.id} className="flex flex-col gap-2">
             <Specimen direction={d} />
+
+            {/*
+              The wireframe, which is the layout difference the specimen
+              cannot render. Shown rather than summarised: two of these side by
+              side say "one has a sidebar and one does not" without anybody
+              having to be told.
+            */}
+            {d.layout?.wireframe && (
+              <div className="rounded-lg border border-[var(--color-border-subtle)]
+                bg-[var(--color-bg-glass)] p-2">
+                <pre className="specimen-wireframe">{d.layout.wireframe}</pre>
+              </div>
+            )}
+
             <dl className="text-xs space-y-0.5 px-0.5">
               <div className="flex gap-2">
                 <dt className="text-[var(--color-text-quaternary)] w-16 shrink-0">Signature</dt>
@@ -193,7 +256,9 @@ export function DirectionPicker({ directions, onDecide, busy }) {
               </div>
               <div className="flex gap-2">
                 <dt className="text-[var(--color-text-quaternary)] w-16 shrink-0">Type</dt>
-                <dd className="text-[var(--color-text-secondary)]">{d.type?.sans}</dd>
+                <dd className="text-[var(--color-text-secondary)]">
+                  {d.type?.sans} · {d.type?.basePx}px / {d.type?.ratio}
+                </dd>
               </div>
             </dl>
             <Button

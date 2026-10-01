@@ -14,48 +14,73 @@
 
 @import './tokens.extensions.css';
 
+/*
+ * ── What the specimen used to show, and what it claimed ──────────────────
+ *
+ * Five properties reached it: surface, text, accent, font family and radius.
+ * The panel above it said the three directions "differ in layout, density,
+ * type and signature — not just colour", and of those four it could render
+ * exactly none. Density and the type scale were in the direction and unused;
+ * layout was a sentence in a list beside the picture.
+ *
+ * So three directions with the same font and three whites looked identical,
+ * which was the honest outcome of showing nothing that differed. A person was
+ * asked to choose between them anyway.
+ *
+ * Density now drives the spacing, the type scale drives the sizes, and
+ * alignment is applied. Everything the specimen cannot show — the layout
+ * itself — is shown as the wireframe instead of described, because an ASCII
+ * plan of the screen is a real difference a person can read.
+ */
+
 .specimen {
   background: var(--sp-surface);
   color: var(--sp-text);
   font-family: var(--sp-font, inherit);
-  padding: var(--space-4);
+  /* Density decides the padding, so a compact direction looks compact. */
+  padding: var(--sp-pad, var(--space-4));
+  text-align: var(--sp-align, left);
+  font-size: var(--sp-base, var(--specimen-body));
 }
 
 .specimen-title {
-  font-size: var(--specimen-title);
+  /* The proposed type scale, not a fixed step: a direction with a 1.5 ratio
+     has a visibly bigger heading than one with 1.2, which is the whole point
+     of proposing a ratio. */
+  font-size: var(--sp-title, var(--specimen-title));
   font-weight: 700;
   line-height: 1.15;
 }
 
 .specimen-sub {
-  font-size: var(--specimen-body);
+  font-size: var(--sp-base, var(--specimen-body));
   opacity: 0.7;
-  margin-top: var(--space-1);
+  margin-top: var(--sp-gap-1, var(--space-1));
 }
 
 .specimen-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-2);
-  padding-bottom: var(--space-2);
+  gap: var(--sp-gap-3, var(--space-3));
+  margin-top: var(--sp-gap-3, var(--space-3));
+  padding-top: var(--sp-gap-2, var(--space-2));
+  padding-bottom: var(--sp-gap-2, var(--space-2));
   border-top: 1px solid currentColor;
-  font-size: var(--specimen-body);
+  font-size: var(--sp-base, var(--specimen-body));
   opacity: 0.9;
 }
 
 .specimen-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  gap: var(--sp-gap-2, var(--space-2));
+  margin-top: var(--sp-gap-3, var(--space-3));
 }
 
 .specimen-button {
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--specimen-small);
+  padding: var(--sp-gap-1, var(--space-1)) var(--sp-gap-3, var(--space-3));
+  font-size: var(--sp-small, var(--specimen-small));
   font-weight: 600;
   background: var(--sp-accent);
   color: var(--sp-surface);
@@ -64,17 +89,35 @@
 
 .specimen-input {
   flex: 1;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--specimen-small);
+  padding: var(--sp-gap-1, var(--space-1)) var(--sp-gap-3, var(--space-3));
+  font-size: var(--sp-small, var(--specimen-small));
   opacity: 0.6;
   border: 1px solid currentColor;
   border-radius: var(--sp-radius);
 }
 
 .specimen-empty {
-  margin-top: var(--space-3);
-  font-size: var(--specimen-small);
+  margin-top: var(--sp-gap-3, var(--space-3));
+  font-size: var(--sp-small, var(--specimen-small));
   opacity: 0.5;
+}
+
+/*
+ * The layout, as proposed rather than as described.
+ *
+ * The specimen cannot render an arbitrary screen plan, and pretending to
+ * would be the same fault in a new place. The wireframe is what the designer
+ * actually proposed, and a person can read two of them side by side and see
+ * that one has a sidebar and the other does not.
+ */
+.specimen-wireframe {
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--specimen-small);
+  line-height: 1.35;
+  white-space: pre;
+  color: var(--color-text-tertiary);
 }
 
 /* A score bar whose length is a runtime value, set as a custom property. */
