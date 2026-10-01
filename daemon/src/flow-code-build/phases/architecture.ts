@@ -9,7 +9,7 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { Blueprint, ResearchFindings, unmappedFlows } from '../contracts.js'
+import { Blueprint, ResearchFindings, unmappedFlows, conceptAsFindings } from '../contracts.js'
 import { askForJson } from '../models/provider.js'
 import { loadPrompt, asData } from '../prompts/index.js'
 import { writeArtifact, bullets } from './artifacts.js'
@@ -106,9 +106,22 @@ export const architecturePhase: PhaseHandler = {
       const raw = readFileSync(workspace.resolve('.flow/build/research.json'), 'utf8')
       findings = ResearchFindings.parse(JSON.parse(raw))
     } catch (e) {
-      return {
-        status: 'blocked',
-        reason: `research.json is missing or unreadable, so there is nothing to plan against: ${e instanceof Error ? e.message : String(e)}`,
+      /*
+       * Absent for two different reasons, needing two different answers.
+       *
+       * This refused outright, which was right while every run did every
+       * phase: research.json could only be missing because something had
+       * broken. A run may now skip Research deliberately, and then there is
+       * still a concept to plan against — refusing would make the opt-out a
+       * way of breaking your own run, which is exactly what it must not be.
+       */
+      if (run.input.skipPhases?.includes('research')) {
+        findings = conceptAsFindings(run.input.concept)
+      } else {
+        return {
+          status: 'blocked',
+          reason: `research.json is missing or unreadable, so there is nothing to plan against: ${e instanceof Error ? e.message : String(e)}`,
+        }
       }
     }
 

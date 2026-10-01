@@ -16,7 +16,7 @@ import { z } from 'zod'
 import { askForJson } from '../models/provider.js'
 import { loadPrompt, asData } from '../prompts/index.js'
 import { writeArtifact, writeWorkspaceFile, bullets } from './artifacts.js'
-import { ResearchFindings } from '../contracts.js'
+import { ResearchFindings, conceptAsFindings } from '../contracts.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import {
   Brief, Direction, DirectionSet, checkDistinctness, describeProblems, spacingFor,
@@ -125,8 +125,26 @@ export const designPhase: PhaseHandler = {
     const provider = router.providerFor('designer')
     const model = router.configFor('designer').model
 
+    /*
+     * ── Design when Research was left out ────────────────────────────────
+     *
+     * This refused outright, which was right while every run did every
+     * phase and research.json could only be absent because something had
+     * gone wrong. Now that a run may skip Research deliberately, absence
+     * has two meanings and they need different answers — the first build
+     * to skip it blocked here with "there is nothing to design against",
+     * which was not true: there was a concept.
+     *
+     * So the distinction is whether the phase was skipped or simply has no
+     * output. Skipped, the concept is the brief and Design works from it;
+     * absent without being skipped, something broke and this still refuses.
+     */
     const findings = readJson(workspace, 'research.json', ResearchFindings)
-    if (!findings) return { status: 'blocked', reason: 'research.json is missing; there is nothing to design against' }
+      ?? (run.input.skipPhases?.includes('research') ? conceptAsFindings(run.input.concept) : null)
+
+    if (!findings) {
+      return { status: 'blocked', reason: 'research.json is missing; there is nothing to design against' }
+    }
 
     // ── Second pass: a direction has been chosen, compile it ──────────────
     const chosenId = run.input.chosenDirectionId

@@ -239,6 +239,31 @@ export const ResearchFindings = z.object({
 })
 export type ResearchFindings = z.infer<typeof ResearchFindings>
 
+/**
+ * The concept, in the shape Research would have produced.
+ *
+ * For a run that skipped Research on purpose. Deliberately thin: it states
+ * what is actually known — somebody asked for this — and invents nothing
+ * else. No users nobody named, no success criteria nobody set. A richer guess
+ * would read like research that was never done, and the point of skipping the
+ * phase is that its findings are not available.
+ *
+ * The one thing that *is* known is the concept, which is what the person
+ * wrote, and that is a reasonable thing to plan and design against.
+ */
+export function conceptAsFindings(concept: string): ResearchFindings {
+  const text = String(concept ?? '').trim() || 'an application'
+  return {
+    users: ['the person who asked for this'],
+    jobsToBeDone: [text.slice(0, 300)],
+    coreFlows: [text.slice(0, 300)],
+    nonGoals: [],
+    successCriteria: ['it does what the concept describes'],
+    constraints: ['Research was skipped for this run, so nothing here was investigated'],
+    targetState: text.slice(0, 300),
+  }
+}
+
 export const Blueprint = z.object({
   stack: z.object({
     name: z.string().min(1),
