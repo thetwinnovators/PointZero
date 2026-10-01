@@ -560,7 +560,26 @@ export default function RunView({ runId }) {
     let cancelled = false
     ;(async () => {
       try {
-        abort = await subscribeToRun(runId, (event) => {
+        /*
+         * ── Closing a stream that opened after we stopped caring ──────────
+         *
+         * `abort` used to be assigned only once this await resolved, so a
+         * cleanup running in the gap found it null, set `cancelled`, and left
+         * the connection to open unattended with nothing holding a handle to
+         * close it. React's StrictMode unmounts and remounts every component
+         * in development, which puts a cleanup in that gap on every mount.
+         *
+         * What that cost is not established. It was written up here as the
+         * cause of a hang on "Reading your builds…", and the measurement
+         * disagreed: two connections to the daemon, seven to the dev server,
+         * nothing near a limit, and the list loaded normally after a hard
+         * reload. The hang was something else — most likely stale module
+         * state after a hot reload — and is not evidence for this.
+         *
+         * The fix stands on its own: a stream nobody can close is a leak
+         * whether or not it is the leak that was being looked for.
+         */
+        const stop = await subscribeToRun(runId, (event) => {
           if (cancelled) return
           if (event.type === 'log.line') {
             setLog((prev) => [...prev.slice(-MAX_LOG_LINES), event.line])
@@ -572,6 +591,9 @@ export default function RunView({ runId }) {
           }
           void reload()
         }, (e) => { if (!cancelled) setError(e) })
+
+        if (cancelled) { stop?.(); return }
+        abort = stop
       } catch (e) {
         if (!cancelled) setError(e)
       }

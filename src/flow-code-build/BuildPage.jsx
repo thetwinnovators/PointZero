@@ -75,16 +75,17 @@ function NewBuildCard({ onNew }) {
       <button
         type="button"
         onClick={onNew}
-        className="flex h-full w-full items-start gap-3 rounded-lg border border-dashed p-3 text-left
-          transition-colors border-[var(--color-border-default)] hover:border-[var(--color-border-strong)]"
+        className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-lg border
+          border-dashed p-6 text-center transition-colors border-[var(--color-border-default)]
+          hover:border-[var(--color-border-strong)]"
       >
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg
           border border-[var(--color-accent-border)] bg-[var(--color-accent-bg)]">
-          <Plus size={15} className="text-[var(--color-accent-text)]" aria-hidden="true" />
+          <Plus size={18} className="text-[var(--color-accent-text)]" aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0">
           <span className="block text-sm font-semibold text-[var(--color-text-primary)]">New build</span>
-          <span className="mt-0.5 block text-xs leading-snug text-[var(--color-text-secondary)]">
+          <span className="mt-1 block text-xs leading-snug text-[var(--color-text-secondary)]">
             A concept, some HTML, or a design reference — Build scaffolds it, then you iterate
           </span>
         </span>
