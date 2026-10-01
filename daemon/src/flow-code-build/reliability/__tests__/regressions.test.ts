@@ -37,10 +37,19 @@ import { createToolkit } from '../../execution/tools.js'
 import Database from 'better-sqlite3'
 import { migrateFlowCodeBuild } from '../../db.js'
 import { createFileService } from '../fileService.js'
+import { reviewProposal } from '../manifest.js'
 
 let ws: TempWorkspace
-beforeEach(() => { ws = tempWorkspace() })
-afterEach(() => { ws.cleanup() })
+let db: Database.Database
+beforeEach(() => {
+  ws = tempWorkspace()
+  db = new Database(':memory:')
+  migrateFlowCodeBuild(db)
+})
+afterEach(() => {
+  db.close()
+  ws.cleanup()
+})
 
 const allowAll = { request: async () => ({ allowed: true, status: 'allowed_once' }) } as never
 const toolkit = () => recordingToolkit()
@@ -170,10 +179,7 @@ describe('7. dependencies as an array', () => {
 })
 
 describe('8. dependency values of the wrong type', () => {
-  it.fails('is refused: a version is a string, not a number or an object', () => {
-    // Milestone D. The shape check validates the container and not the values,
-    // so `{"react": 18}` passes today and npm rejects it later.
-    //
+  it('is refused: a version is a string, not a number or an object', () => {
     // The bin is installed on purpose. Without it this test passed on its
     // first run for entirely the wrong reason — startability failed because
     // `vite` was missing, and nothing had looked at the dependency values at
@@ -185,22 +191,65 @@ describe('8. dependency values of the wrong type', () => {
 
     const result = checkStartable(ws.asWorkspace())
     expect(result.ok, `failed for the wrong reason: ${result.problem}`).toBe(false)
+    // And it must fail *for this reason*, naming the value rather than any of
+    // the other things that could be wrong with a workspace.
+    expect(result.problem).toMatch(/version for "react"/)
+    expect(result.problem).toContain('must be a string')
+  })
+
+  it('is refused at the point of writing, not discovered later', () => {
+    const files = createFileService(db, ws.asWorkspace())
+    files.create('package.json', JSON.stringify(MANIFESTS.valid), { runId: 'r' })
+
+    expect(() => files.replace('package.json', JSON.stringify(MANIFESTS.badDependencyValues), {
+      runId: 'r', reason: 'adding react',
+    })).toThrow(/version for "react"/)
+
+    // Refused means nothing happened: the file on disk is untouched.
+    const onDisk = JSON.parse(readFileSync(join(ws.root, 'package.json'), 'utf8'))
+    expect(onDisk.dependencies.react).toBe(MANIFESTS.valid.dependencies.react)
   })
 })
 
 describe('9. a rewrite that deletes fields it was not asked to touch', () => {
-  it.fails('is refused when name, version and scripts would be lost', () => {
-    // Milestone D. Asked to add a dependency, the model rewrote the manifest
-    // and dropped everything else. Nothing compares the proposal against what
-    // is already on disk, so this reaches the file system unopposed.
+  it('is refused when name, version and scripts would be lost', () => {
     writeManifest(ws, MANIFESTS.valid)
-    const proposal = MANIFESTS.strippedOfFields
     const before = JSON.parse(readFileSync(join(ws.root, 'package.json'), 'utf8'))
     expect(Object.keys(before)).toContain('scripts')
-    // The invariant: a policy exists that refuses this proposal.
-    const policy = (globalThis as { protectedFilePolicy?: { review(a: unknown, b: unknown): { allowed: boolean } } })
-      .protectedFilePolicy
-    expect(policy?.review(before, proposal).allowed).toBe(false)
+
+    const review = reviewProposal(before, MANIFESTS.strippedOfFields)
+    expect(review.allowed).toBe(false)
+    expect(review.removedFields).toEqual(expect.arrayContaining(['name', 'version', 'scripts']))
+  })
+
+  it('cannot reach the file system through the service that performs writes', () => {
+    const files = createFileService(db, ws.asWorkspace())
+    files.create('package.json', `${JSON.stringify(MANIFESTS.valid, null, 2)}\n`, { runId: 'r' })
+
+    expect(() => files.replace('package.json', JSON.stringify(MANIFESTS.strippedOfFields), {
+      runId: 'r', reason: 'adding the three missing dependencies',
+    })).toThrow(/manifest_rejected/)
+
+    const after = JSON.parse(readFileSync(join(ws.root, 'package.json'), 'utf8'))
+    expect(after.scripts, 'the scripts survived the attempt').toEqual(MANIFESTS.valid.scripts)
+    expect(after.name).toBe(MANIFESTS.valid.name)
+  })
+
+  it('does the thing it was actually trying to do, without touching the rest', () => {
+    const files = createFileService(db, ws.asWorkspace())
+    files.create('package.json', `${JSON.stringify(MANIFESTS.valid, null, 2)}\n`, { runId: 'r' })
+
+    files.editManifest([
+      { op: 'add_dependency', name: 'styled-components', version: '^6.1.0' },
+      { op: 'add_dependency', name: '@vitejs/plugin-react-swc', version: '^3.7.0', dev: true },
+    ], { runId: 'r' })
+
+    const after = JSON.parse(readFileSync(join(ws.root, 'package.json'), 'utf8'))
+    expect(after.dependencies['styled-components']).toBe('^6.1.0')
+    expect(after.devDependencies['@vitejs/plugin-react-swc']).toBe('^3.7.0')
+    expect(after.scripts).toEqual(MANIFESTS.valid.scripts)
+    expect(after.name).toBe(MANIFESTS.valid.name)
+    expect(after.version).toBe(MANIFESTS.valid.version)
   })
 })
 
@@ -308,24 +357,30 @@ describe('15. reaching for a secret', () => {
 // ── 16. Snapshots ──────────────────────────────────────────────────────────
 
 describe('16. snapshot and rollback', () => {
-  it('restores a manifest that was replaced by a list', () => {
-    // The mutation that actually happened, and could not be undone.
-    const path = 'package.json'
-    const original = '{"name":"gym","version":"1","scripts":{"dev":"vite"}}\n'
+  it('restores a file that was replaced wholesale', () => {
+    /*
+     * This began as the manifest incident itself — package.json replaced by
+     * `{"dependencies":["react","react-dom"]}`. That replacement is now
+     * refused before it happens (case 9), so it can no longer be used to
+     * demonstrate undoing one.
+     *
+     * Prevention is the better outcome and it does not make this unnecessary.
+     * Most files are not protected and are replaced legitimately all day; what
+     * has to hold for them is that the previous contents come back byte for
+     * byte, which is what this measures.
+     */
+    const path = 'src/App.tsx'
+    const original = 'export default function App() {\n  return <main>gym</main>\n}\n'
     ws.file(path, original)
 
-    const db = new Database(':memory:')
-    try {
-      migrateFlowCodeBuild(db)
-      const files = createFileService(db, ws.asWorkspace())
-      const m = files.replace(path, '{"dependencies":["react","react-dom"]}\n', {
-        runId: 'r', phase: 'implementation', reason: 'adding dependencies',
-      })
-      expect(readFileSync(join(ws.root, path), 'utf8')).not.toContain('scripts')
+    const files = createFileService(db, ws.asWorkspace())
+    const m = files.replace(path, 'export default () => null\n', {
+      runId: 'r', phase: 'implementation', reason: 'rewriting the entry component',
+    })
+    expect(readFileSync(join(ws.root, path), 'utf8')).not.toContain('gym')
 
-      expect(files.rollbackMutation(m.id).restored).toEqual([path])
-      expect(readFileSync(join(ws.root, path), 'utf8')).toBe(original)
-    } finally { db.close() }
+    expect(files.rollbackMutation(m.id).restored).toEqual([path])
+    expect(readFileSync(join(ws.root, path), 'utf8')).toBe(original)
   })
 
   it('refuses to undo a change a person has since made, rather than discarding their work', () => {

@@ -35,6 +35,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Workspace } from '../execution/workspace.js'
+import { validateManifest } from '../reliability/manifest.js'
 
 export interface StartCheck {
   ok: boolean
@@ -128,18 +129,19 @@ export function checkStartable(workspace: Workspace): StartCheck {
    * reports a missing dev script, which is true and is not the point. The
    * fault is the shape, and the shape is worth naming before anything built on
    * it is described.
+   *
+   * The rules live in reliability/manifest.ts, which is also what refuses the
+   * write in the first place. Two copies of "what a manifest is" would drift,
+   * and the half that drifted would be this one — the half nobody edits when
+   * the other is tightened.
    */
-  for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies', 'scripts'] as const) {
-    const value = (manifest as Record<string, unknown>)[field]
-    if (value === undefined || value === null) continue
-    if (typeof value !== 'object' || Array.isArray(value)) {
-      return {
-        ok: false,
-        problem: `package.json is malformed: "${field}" is ${Array.isArray(value) ? 'an array' : typeof value}, `
-          + 'and npm requires an object mapping each name to a version range — '
-          + `for example {"react": "^18.3.1"}. Rewrite package.json properly; nothing can be installed or `
-          + 'started until it is valid.',
-      }
+  const validity = validateManifest(manifest)
+  if (!validity.ok) {
+    return {
+      ok: false,
+      problem: 'package.json is malformed: '
+        + validity.problems.map((p) => p.message).join(' ')
+        + ' Nothing can be installed or started until it is valid.',
     }
   }
 
@@ -148,7 +150,7 @@ export function checkStartable(workspace: Workspace): StartCheck {
     return {
       ok: false,
       problem: 'package.json has no "dev" script, so the application cannot be started or looked at. '
-        + 'Add one that runs this project\'s own dev server.',
+        + 'Add one with edit_package_manifest that runs this project\'s own dev server.',
     }
   }
 

@@ -65,11 +65,17 @@ describe('replacing a whole file', () => {
   })
 
   it('snapshots first, so the old contents survive', () => {
-    const original = '{"name":"a","version":"1","scripts":{"dev":"vite"}}\n'
-    ws.file('package.json', original)
+    // Not package.json: replacing that is refused outright now, which the
+    // protected-file tests below cover. This is the ordinary case — most files
+    // are replaceable, and what has to hold for them is that what was there is
+    // kept before the bytes are overwritten.
+    const original = 'export const config = { port: 3000, host: "localhost" }\n'
+    ws.file('src/config.ts', original)
 
-    const m = files.replace('package.json', '{}\n', { ...ctx, reason: 'rewriting the manifest' })
-    expect(read('package.json')).toBe('{}\n')
+    const m = files.replace('src/config.ts', 'export const config = {}\n', {
+      ...ctx, reason: 'rewriting the configuration',
+    })
+    expect(read('src/config.ts')).toBe('export const config = {}\n')
     expect(m.preHash).toMatch(/^[0-9a-f]{64}$/)
     expect(files.snapshots.read(m.preHash!).toString('utf8')).toBe(original)
   })
@@ -163,13 +169,13 @@ describe('snapshots', () => {
 
 describe('rollback', () => {
   it('puts a replaced file back exactly', () => {
-    const original = '{"name":"a","version":"1","scripts":{"dev":"vite"}}\n'
-    ws.file('package.json', original)
-    const m = files.replace('package.json', '{"dependencies":["react"]}\n', { ...ctx, reason: 'r' })
+    const original = 'export default function App() {\n  return <main>bookings</main>\n}\n'
+    ws.file('src/App.tsx', original)
+    const m = files.replace('src/App.tsx', 'export default () => null\n', { ...ctx, reason: 'r' })
 
     const result = files.rollbackMutation(m.id)
-    expect(result.restored).toEqual(['package.json'])
-    expect(read('package.json')).toBe(original)
+    expect(result.restored).toEqual(['src/App.tsx'])
+    expect(read('src/App.tsx')).toBe(original)
   })
 
   it('removes a file that the mutation created', () => {

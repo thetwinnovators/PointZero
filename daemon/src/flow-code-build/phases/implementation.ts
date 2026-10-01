@@ -144,15 +144,30 @@ function suggestFix(health: {
   if (!health.imports.ok && health.imports.missing.length > 0) {
     const names = health.imports.missing.map((m) => m.pkg)
     parts.push(
+      /*
+       * This is the sentence that caused the incident.
+       *
+       * "Add the ones this project needs to dependencies" was read as "write
+       * the dependencies block", and the model wrote the whole file: a list of
+       * names with no versions, no name, no version, no scripts. The
+       * instruction was not wrong, it was simply open about *how*, and the
+       * cheapest how was a rewrite.
+       *
+       * It now names the tool that cannot do that. The write is refused either
+       * way — but a refusal the model walked into after following its
+       * instructions is a round trip spent on something that should never have
+       * been suggested.
+       */
       `package.json does not declare ${names.join(', ')}, but the source imports them. `
-      + 'Read package.json, add the ones this project actually needs to dependencies or '
-      + 'devDependencies, remove the imports for any it does not, then run npm install.',
+      + 'Add the ones this project actually needs with edit_package_manifest, one add_dependency '
+      + 'operation each, and remove the imports for any it does not need. Then run npm install. '
+      + 'Do not rewrite package.json as a whole; that is refused, and it would lose the scripts.',
     )
   }
   if (!health.start.ok) {
     parts.push(
       `The "dev" script is \`${health.start.devScript ?? '(none)'}\`, which does not serve the application. `
-      + "Read package.json and set it to this project's own dev server.",
+      + "Set it with edit_package_manifest — one set_script operation — to this project's own dev server.",
     )
   }
   return parts.length > 0 ? parts.join('\n\n') : null

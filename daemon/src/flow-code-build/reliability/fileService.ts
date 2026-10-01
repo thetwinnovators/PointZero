@@ -42,6 +42,11 @@ import { dirname } from 'node:path'
 import type Database from 'better-sqlite3'
 import type { Workspace } from '../execution/workspace.js'
 import { createSnapshotStore, type SnapshotStore } from './snapshots.js'
+import { protectionFor, assessReplacement } from './protectedFiles.js'
+import {
+  parseManifest, validateManifest, reviewProposal, applyOperations, serialiseManifest,
+  type ManifestOperation, type Manifest,
+} from './manifest.js'
 
 export type MutationOperation = 'create' | 'replace' | 'patch' | 'delete' | 'move'
 
@@ -95,6 +100,13 @@ export interface WorkspaceFileService {
   patch(relPath: string, oldText: string, newText: string, ctx: MutationContext): MutationRecord
   /** Remove a file, keeping its contents so the removal can be undone. */
   remove(relPath: string, ctx: MutationContext): MutationRecord
+  /**
+   * Change package.json a field at a time.
+   *
+   * The only way to edit a structured file that cannot lose the fields it was
+   * not asked to touch, because it never rewrites them.
+   */
+  editManifest(operations: ManifestOperation[], ctx: MutationContext): MutationRecord
 
   /** Every mutation for a run, newest last. */
   history(runId: string): MutationRecord[]
@@ -145,6 +157,79 @@ export function createFileService(db: Database.Database, workspace: Workspace): 
     return full
   }
 
+  /** The manifest as it stands, or null if there isn't one yet. */
+  const currentManifest = (relPath: string): Manifest | null => {
+    const abs = workspace.resolve(relPath)
+    if (!existsSync(abs)) return null
+    const parsed = parseManifest(readFileSync(abs, 'utf8'))
+    // An unparseable manifest is not treated as "no manifest": that would let a
+    // broken file be silently papered over by a rewrite. It is a null here and
+    // the guard below reports it, because fixing it is the model's job.
+    return parsed.ok ? parsed.manifest : null
+  }
+
+  /*
+   * ── The gate every byte passes through ───────────────────────────────────
+   *
+   * Called with what the file would become, before anything is written. It
+   * throws, and a throw means nothing happened — no snapshot, no record, no
+   * half-written file. That ordering is the whole guarantee: a check that ran
+   * after the write would be a report, not a protection.
+   *
+   * It is deliberately silent about the overwhelming majority of files. The
+   * registry in protectedFiles.ts is short on purpose, and anything not in it
+   * reaches the disk unexamined.
+   *
+   * Nothing here re-implements the jail. Traversal, symlink escapes and the
+   * secrets denylist are refused by `workspace.resolve`, which every path in
+   * this file calls first.
+   */
+  const guard = (relPath: string, proposed: string, operation: MutationOperation): void => {
+    const protection = protectionFor(relPath)
+    if (!protection) return
+
+    if (protection.level === 'structured') {
+      const parsed = parseManifest(proposed)
+      if (!parsed.ok) throw new Error(`invalid_manifest: ${parsed.message} Nothing was changed.`)
+
+      const current = currentManifest(relPath)
+      if (current === null) {
+        // Nothing to compare against — a first write, or a file already broken.
+        // Validity is all that can be asked, and it is still asked.
+        const validity = validateManifest(parsed.manifest)
+        if (!validity.ok) {
+          throw new Error(
+            `invalid_manifest: ${relPath} would not be a usable package.json.\n`
+            + validity.problems.map((p) => `- ${p.message}`).join('\n')
+            + '\nNothing was changed.',
+          )
+        }
+        return
+      }
+
+      const review = reviewProposal(current, parsed.manifest)
+      if (!review.allowed) throw new Error(`manifest_rejected: ${review.message}`)
+      return
+    }
+
+    // Sensitive: replaceable, but not by accident. A patch that happens to
+    // remove a lot is caught here too — the operation it arrived by matters
+    // less than how much it throws away.
+    if (operation === 'create') return
+    const abs = workspace.resolve(relPath)
+    if (!existsSync(abs)) return
+
+    const risk = assessReplacement(readFileSync(abs, 'utf8'), proposed)
+    if (risk.level === 'high') {
+      throw new Error(
+        `protected_file: ${relPath} is protected because ${protection.because}.\n`
+        + risk.reasons.map((r) => `- ${r}`).join('\n')
+        + '\nNothing was changed. Use edit_file to change the part that needs changing. If the file really '
+        + 'should go, delete it and write a new one — two deliberate steps, both recorded and both reversible.',
+      )
+    }
+  }
+
   /** Writes the bytes and returns what was written. Parents are created. */
   const put = (relPath: string, contents: string): { hash: string; bytes: number } => {
     const abs = workspace.resolve(relPath)
@@ -164,6 +249,7 @@ export function createFileService(db: Database.Database, workspace: Workspace): 
           + 'replace it explicitly with a reason if the whole file should go.',
         )
       }
+      guard(relPath, contents, 'create')
       const written = put(relPath, contents)
       return record({
         runId: ctx.runId, phase: ctx.phase ?? null, toolCallId: ctx.toolCallId ?? null,
@@ -186,6 +272,7 @@ export function createFileService(db: Database.Database, workspace: Workspace): 
           + 'to change the part that needs changing.',
         )
       }
+      guard(relPath, contents, 'replace')
       const before = snapshots.take(relPath)
       const bytesBefore = statSync(abs).size
       const written = put(relPath, contents)
@@ -215,8 +302,12 @@ export function createFileService(db: Database.Database, workspace: Workspace): 
         )
       }
 
-      const before = snapshots.take(relPath)
       const next = `${current.slice(0, first)}${newText}${current.slice(first + oldText.length)}`
+      // A targeted edit is still an edit: a one-character patch can make a
+      // manifest unparseable, and the check is on the result, not the intent.
+      guard(relPath, next, 'patch')
+
+      const before = snapshots.take(relPath)
       const written = put(relPath, next)
       return record({
         runId: ctx.runId, phase: ctx.phase ?? null, toolCallId: ctx.toolCallId ?? null,
@@ -229,6 +320,17 @@ export function createFileService(db: Database.Database, workspace: Workspace): 
     remove(relPath, ctx) {
       const abs = workspace.resolve(relPath)
       if (!existsSync(abs)) throw new Error(`no_such_file: ${relPath}`)
+
+      // Deleting one of these is as costly as corrupting it, and the snapshot
+      // makes it undoable — so this asks for a reason rather than refusing.
+      const protection = protectionFor(relPath)
+      if (protection && !ctx.reason) {
+        throw new Error(
+          `reason_required: ${relPath} is protected because ${protection.because}. `
+          + 'Deleting it needs a reason. Nothing was changed.',
+        )
+      }
+
       const before = snapshots.take(relPath)
       const bytesBefore = statSync(abs).size
       rmSync(abs)
@@ -236,6 +338,60 @@ export function createFileService(db: Database.Database, workspace: Workspace): 
         runId: ctx.runId, phase: ctx.phase ?? null, toolCallId: ctx.toolCallId ?? null,
         operation: 'delete', relPath, preHash: before?.hash ?? null, postHash: null,
         bytesBefore, bytesAfter: null, reason: ctx.reason ?? null,
+      })
+    },
+
+    /*
+     * The trusted path, and the only one that may remove a script.
+     *
+     * It does not go through `guard`. The guard's job is to catch a rewrite
+     * that lost something nobody meant to lose, which it does by comparing two
+     * whole documents — and that comparison cannot tell "the model forgot the
+     * scripts" from "the model was asked to remove one". Here the difference is
+     * known, because the change is stated as operations rather than inferred
+     * from a diff.
+     *
+     * What is still checked is the result: an operation carrying a version that
+     * is not a string produces an invalid manifest, and it is refused here.
+     */
+    editManifest(operations, ctx) {
+      const relPath = 'package.json'
+      const abs = workspace.resolve(relPath)
+      if (!existsSync(abs)) {
+        throw new Error(
+          'no_such_file: there is no package.json to edit. Create one with write_file first.',
+        )
+      }
+
+      const text = readFileSync(abs, 'utf8')
+      const parsed = parseManifest(text)
+      if (!parsed.ok) throw new Error(`invalid_manifest: ${parsed.message} Nothing was changed.`)
+
+      const next = applyOperations(parsed.manifest, operations)
+      const validity = validateManifest(next)
+      if (!validity.ok) {
+        throw new Error(
+          'invalid_manifest: those operations would leave package.json unusable.\n'
+          + validity.problems.map((p) => `- ${p.message}`).join('\n')
+          + '\nNothing was changed.',
+        )
+      }
+
+      const contents = serialiseManifest(next)
+      if (contents === text) {
+        throw new Error(
+          'no_change: those operations leave package.json exactly as it is. '
+          + 'Read it before deciding what to change.',
+        )
+      }
+
+      const before = snapshots.take(relPath)
+      const written = put(relPath, contents)
+      return record({
+        runId: ctx.runId, phase: ctx.phase ?? null, toolCallId: ctx.toolCallId ?? null,
+        operation: 'patch', relPath, preHash: before?.hash ?? null, postHash: written.hash,
+        bytesBefore: Buffer.byteLength(text, 'utf8'), bytesAfter: written.bytes,
+        reason: ctx.reason ?? operations.map((o) => o.op).join(', '),
       })
     },
 

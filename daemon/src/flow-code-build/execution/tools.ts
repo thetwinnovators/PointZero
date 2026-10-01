@@ -267,7 +267,8 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
       description:
         'Create a NEW file. Params: path, content. Parent directories are created. '
         + 'This fails if the file already exists — use edit_file to change part of one, or replace_file '
-        + 'with a reason to discard all of it.',
+        + 'with a reason to discard all of it. A package.json written here must be a valid one: '
+        + 'dependencies map a name to a version string, never a list of names.',
       schema: z.object({ path: z.string().min(1), content: z.string() }).strict(),
       parameters: obj({ path: str, content: str }, ['path', 'content']),
       async handler(p, ctx) {
@@ -280,7 +281,8 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
       description:
         'Discard all of an existing file and write new contents. Params: path, content, reason. '
         + 'High-risk: prefer edit_file for a targeted change. The previous contents are kept and the '
-        + 'change can be undone.',
+        + 'change can be undone. This will not rewrite package.json — use edit_package_manifest — and '
+        + 'it refuses a rewrite of build configuration that would throw most of the file away.',
       schema: z.object({
         path: z.string().min(1), content: z.string(), reason: z.string().min(1),
       }).strict(),
@@ -302,6 +304,43 @@ export function createToolkit(opts: ToolkitOptions): Toolkit {
       async handler(p, ctx) {
         const m = filesFor(ctx).patch(p.path, p.old_string, p.new_string, mutationCtx(ctx))
         return { replaced: 1, mutationId: m.id }
+      },
+    },
+    {
+      name: 'edit_package_manifest',
+      description:
+        'Change package.json one field at a time. Params: operations (a list), reason (optional). '
+        + 'Each operation is one of: {"op":"add_dependency","name":"react","version":"^18.3.1","dev":false}, '
+        + '{"op":"remove_dependency","name":"left-pad"}, {"op":"set_script","name":"dev","command":"vite"}, '
+        + '{"op":"remove_script","name":"dev"}. Everything you do not name is left exactly as it is, so '
+        + 'this is the ONLY way to change package.json — writing the whole file is refused. '
+        + 'Adding a dependency here does not install it; run the install separately.',
+      schema: z.object({
+        operations: z.array(z.union([
+          z.object({
+            op: z.literal('add_dependency'), name: z.string().min(1),
+            version: z.string().min(1), dev: z.boolean().optional(),
+          }).strict(),
+          z.object({ op: z.literal('remove_dependency'), name: z.string().min(1) }).strict(),
+          z.object({
+            op: z.literal('set_script'), name: z.string().min(1), command: z.string().min(1),
+          }).strict(),
+          z.object({ op: z.literal('remove_script'), name: z.string().min(1) }).strict(),
+        ])).min(1),
+        reason: z.string().optional(),
+      }).strict(),
+      parameters: obj({
+        operations: {
+          type: 'array',
+          description: 'One or more operations. Each has an "op" of add_dependency, remove_dependency, '
+            + 'set_script or remove_script, plus that operation\'s fields.',
+          items: { type: 'object' },
+        },
+        reason: str,
+      }, ['operations']),
+      async handler(p, ctx) {
+        const m = filesFor(ctx).editManifest(p.operations, mutationCtx(ctx, p.reason))
+        return { applied: p.operations.length, mutationId: m.id, bytesWritten: m.bytesAfter }
       },
     },
     {

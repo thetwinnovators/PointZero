@@ -66,7 +66,8 @@ describe('the definitions a model is shown', () => {
     const names = toolkit.definitions().map((d) => d.name)
     expect(names).not.toContain('screenshot')
     expect(names).toEqual(expect.arrayContaining([
-      'read_file', 'write_file', 'edit_file', 'list_files', 'search_code',
+      'read_file', 'write_file', 'replace_file', 'edit_file', 'edit_package_manifest',
+      'list_files', 'search_code',
       'create_directory', 'run_command', 'run_tests', 'start_server',
       'stop_server', 'inspect_output', 'git_diff', 'git_commit',
     ]))
@@ -100,6 +101,53 @@ describe('files', () => {
     await toolkit.run('write_file', { path: 'a.ts', content: 'x\n' }, ctx)
     await expect(toolkit.run('edit_file', { path: 'a.ts', old_string: 'zzz', new_string: 'y' }, ctx))
       .rejects.toThrow(/no_match/)
+  })
+
+  /*
+   * The protected-file policy is tested properly against the file service, in
+   * reliability/__tests__/protectedFiles.test.ts. What is tested here is the
+   * thing that file cannot test: that the tools still go *through* that
+   * service. A handler that wrote the bytes itself would pass every test over
+   * there and be exactly the hole the service exists to close.
+   */
+  it('cannot rewrite package.json through replace_file', async () => {
+    const original = '{"name":"x","version":"1","scripts":{"dev":"vite"}}'
+    await toolkit.run('write_file', { path: 'package.json', content: original }, ctx)
+
+    await expect(toolkit.run('replace_file', {
+      path: 'package.json', content: '{"dependencies":["react"]}', reason: 'adding react',
+    }, ctx)).rejects.toThrow(/manifest_rejected/)
+
+    expect(readFileSync(join(ctx.workspace.root, 'package.json'), 'utf8')).toBe(original)
+  })
+
+  it('cannot create an invalid package.json through write_file', async () => {
+    await expect(toolkit.run('write_file', {
+      path: 'package.json', content: '{"dependencies":["react","react-dom"]}',
+    }, ctx)).rejects.toThrow(/invalid_manifest/)
+  })
+
+  it('changes package.json through edit_package_manifest, keeping the rest', async () => {
+    await toolkit.run('write_file', {
+      path: 'package.json', content: '{"name":"x","version":"1","scripts":{"dev":"vite"}}',
+    }, ctx)
+
+    const res: any = await toolkit.run('edit_package_manifest', {
+      operations: [{ op: 'add_dependency', name: 'react', version: '^18.3.1' }],
+    }, ctx)
+    expect(res.applied).toBe(1)
+
+    const after = JSON.parse(readFileSync(join(ctx.workspace.root, 'package.json'), 'utf8'))
+    expect(after.dependencies.react).toBe('^18.3.1')
+    expect(after.scripts.dev).toBe('vite')
+    expect(after.name).toBe('x')
+  })
+
+  it('refuses an operation it does not have, rather than guessing', async () => {
+    await toolkit.run('write_file', { path: 'package.json', content: '{"name":"x"}' }, ctx)
+    await expect(toolkit.run('edit_package_manifest', {
+      operations: [{ op: 'set_name', name: 'y' }],
+    }, ctx)).rejects.toThrow(/bad_params/)
   })
 
   it('lists and searches, skipping node_modules', async () => {
