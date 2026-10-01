@@ -20,6 +20,7 @@
 import { readFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import type { Workspace } from '../execution/workspace.js'
+import { preparePage } from '../browser.js'
 
 export interface ContentBlock {
   /** The element it came from, so a heading moving into a <p> is visible. */
@@ -99,6 +100,7 @@ export async function takeInventory(workspace: Workspace, htmlFiles: string[]): 
 
       const html = readFileSync(abs, 'utf8')
       const page = await b.newPage()
+      await preparePage(page)
       // `setContent` runs the real parser, including its error recovery, so
       // malformed markup is inventoried the way a browser would see it.
       await page.setContent(html, { waitUntil: 'domcontentloaded' })

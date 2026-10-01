@@ -115,6 +115,42 @@ export class ModelOutputError extends Error {
  * regex, because the last `}` in a reply is often in a trailing sentence about
  * the JSON rather than in the JSON.
  */
+/**
+ * Escape raw control characters that appear inside JSON string literals.
+ *
+ * Only inside strings: the same in-string/escaped walk the extractor uses, so
+ * a control character between tokens — where it is legitimate whitespace — is
+ * left exactly as it is. Nothing structural changes, which is what keeps this
+ * a repair rather than a guess.
+ */
+function escapeControlCharsInStrings(json: string): string {
+  const ESCAPES: Record<string, string> = {
+    '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f',
+  }
+  let out = ''
+  let inString = false
+  let escaped = false
+
+  for (const ch of json) {
+    if (inString) {
+      if (escaped) { out += ch; escaped = false; continue }
+      if (ch === '\\') { out += ch; escaped = true; continue }
+      if (ch === '"') { out += ch; inString = false; continue }
+      if (ch < ' ') {
+        out += ESCAPES[ch] ?? `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`
+        continue
+      }
+      out += ch
+      continue
+    }
+    if (ch === '"') inString = true
+    out += ch
+  }
+  return out
+}
+
+export const __jsonTesting = { escapeControlCharsInStrings }
+
 export function extractJson(text: string): unknown {
   const trimmed = String(text ?? '').trim()
   if (!trimmed) throw new ModelOutputError('the model returned nothing', trimmed)
@@ -145,7 +181,29 @@ export function extractJson(text: string): unknown {
       depth--
       if (depth === 0) {
         const slice = body.slice(start, i + 1)
-        try { return JSON.parse(slice) } catch (e) {
+        try {
+          return JSON.parse(slice)
+        } catch (e) {
+          /*
+           * ── One repair, for the one thing they always get wrong ─────────
+           *
+           * JSON forbids a raw newline inside a string literal; it has to be
+           * written `\n`. Models write prose into a string field and press
+           * return, and V8 says "Bad control character in string literal" —
+           * which blocked a Design phase here after two attempts, both
+           * failing the same way, because asking again produces prose with
+           * newlines in it again.
+           *
+           * The repair is narrow on purpose. Control characters are escaped
+           * only where the scanner already knows it is inside a string, so
+           * nothing structural is touched: a genuinely malformed object still
+           * fails, and fails with its own message. This is not a general
+           * "make the model's JSON work" pass, which would hide real faults.
+           */
+          const repaired = escapeControlCharsInStrings(slice)
+          if (repaired !== slice) {
+            try { return JSON.parse(repaired) } catch { /* report the original */ }
+          }
           throw new ModelOutputError(`the JSON did not parse: ${(e as Error).message}`, trimmed)
         }
       }

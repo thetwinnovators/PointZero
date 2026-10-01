@@ -17,6 +17,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { preparePage } from '../browser.js'
 
 export interface Shot {
   route: string
@@ -69,6 +70,7 @@ export async function renderRoutes(opts: RenderOptions): Promise<Shot[]> {
           deviceScaleFactor: 1,
         })
         const page = await context.newPage()
+        await preparePage(page)
         const consoleErrors: string[] = []
         page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)) })
         page.on('pageerror', (e) => consoleErrors.push(`uncaught: ${e.message.slice(0, 300)}`))

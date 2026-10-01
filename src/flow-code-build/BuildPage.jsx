@@ -334,8 +334,21 @@ function BuildCard({ run, project, onOpen, onDelete }) {
           recede, and the gap between them is what makes the title read as the
           heading rather than as the first line of the paragraph.
         */}
-        <span className="mt-2 block min-h-8 line-clamp-2 text-xs font-light leading-relaxed
-          text-[var(--color-text-quaternary)]">
+        {/*
+          ── `block` and `line-clamp-2` both set display, and block was winning ──
+
+          So the clamp never worked. Every card looked right anyway, because a
+          concept is usually a sentence or two and two lines is what it wanted
+          regardless — until somebody pasted a specification into the box and
+          the card grew to 4,984 pixels, taking the whole grid row with it.
+
+          `line-clamp-2` brings its own `display: -webkit-box`, so there is
+          nothing for `block` to add here and everything for it to break.
+          `max-h-8` is the belt to that braces: whatever happens to the
+          display, the element cannot exceed two lines.
+        */}
+        <span className="mt-2 line-clamp-2 min-h-8 max-h-8 overflow-hidden text-xs font-light
+          leading-relaxed text-[var(--color-text-quaternary)]">
           {run.input?.concept || 'No concept recorded'}
         </span>
 
@@ -546,7 +559,27 @@ const PHRASE_BREAK = new Set([
  * names a directory and has rules a title should not have to obey.
  */
 function suggestName(concept) {
-  const firstSentence = String(concept).split(/[.\n!?]/)[0]?.trim() ?? ''
+  /*
+   * Markdown first, because people paste specifications in here.
+   *
+   * A pasted document starts "# PDA Workshop Companion: rebuild guide", and
+   * the name came out with the hash still on it. The heading is in fact the
+   * best title in the file — it just needs its syntax taken off.
+   */
+  const firstLine = String(concept)
+    .split('\n')
+    .map((l) => l.trim())
+    .find((l) => l.length > 0) ?? ''
+
+  const plain = firstLine
+    .replace(/^#{1,6}\s+/, '')          // heading
+    .replace(/^[-*+]\s+/, '')           // list item
+    .replace(/^>\s+/, '')               // quote
+    .replace(/\*\*(.+?)\*\*/g, '$1')    // bold
+    .replace(/`(.+?)`/g, '$1')          // code span
+    .trim()
+
+  const firstSentence = plain.split(/[.!?]|\s+[–—-]\s+/)[0]?.trim() ?? ''
   if (!firstSentence) return ''
 
   const words = firstSentence.replace(LEAD_IN, '').split(/\s+/).filter(Boolean)

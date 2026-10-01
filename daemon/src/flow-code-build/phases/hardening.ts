@@ -25,6 +25,7 @@ import type { Inventory } from '../refactor/inventory.js'
 import { runCommand } from '../execution/commandRunner.js'
 import type { PhaseHandler, PhaseContext, PhaseOutcome } from '../orchestrator/engine.js'
 import type { ProcessManager } from '../execution/processManager.js'
+import { preparePage } from '../browser.js'
 
 export interface HardeningDeps {
   processes: ProcessManager
@@ -69,6 +70,7 @@ export function createHardeningPhase(deps: HardeningDeps): PhaseHandler {
         for (const width of BREAKPOINTS) {
           const context = await browser.newContext({ viewport: { width, height: 900 } })
           const page = await context.newPage()
+          await preparePage(page)
           await page.goto(url, { waitUntil: 'domcontentloaded' })
           await page.waitForTimeout(400)
           routeChecks.push(await checkLayout(page, '/', width))
@@ -78,6 +80,7 @@ export function createHardeningPhase(deps: HardeningDeps): PhaseHandler {
 
         const kbContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
         const kbPage = await kbContext.newPage()
+        await preparePage(kbPage)
         await kbPage.goto(url, { waitUntil: 'domcontentloaded' })
         await kbPage.waitForTimeout(400)
         keyboard = await checkKeyboard(kbPage, '/')
@@ -93,12 +96,14 @@ export function createHardeningPhase(deps: HardeningDeps): PhaseHandler {
 
         const zoomContext = await browser.newContext({ viewport: { width: 1280, height: 800 } })
         const zoomPage = await zoomContext.newPage()
+        await preparePage(zoomPage)
         zoom = await checkZoom(zoomPage, '/', url)
         await zoomContext.close()
 
         // Reduced motion: the page must still render and reach the same content.
         const rmContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
         const rmPage = await rmContext.newPage()
+        await preparePage(rmPage)
         await rmPage.goto(url, { waitUntil: 'domcontentloaded' })
         await rmPage.waitForTimeout(400)
         reducedMotionOk = await rmPage.evaluate(() => (document.body?.innerText?.trim().length ?? 0) > 0)
