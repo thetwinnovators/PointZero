@@ -159,6 +159,12 @@ export function createEngine(opts: EngineOptions): Engine {
     if (!project) throw new Error(`no_such_project: ${run.projectId}`)
     const workspace = opts.workspaceFor(project)
     const { signal } = controllerFor(runId)
+    /*
+     * `done` can never be skipped: it is where the run's own conclusion is
+     * drawn, and a run that skipped its own ending would have no verdict at
+     * all. Everything else is the person's to leave out.
+     */
+    const skipped = new Set<string>((run.input.skipPhases ?? []).filter((p) => p !== 'done'))
 
     /**
      * Stop here, and say the run was cancelled rather than finishing it.
@@ -181,7 +187,29 @@ export function createEngine(opts: EngineOptions): Engine {
 
       const node = store.node(runId, phase)
       if (!node) throw new Error(`missing_node: ${phase}`)
-      if (node.status === 'done') continue
+      if (node.status === 'done' || node.status === 'skipped') continue
+
+      /*
+       * ── A phase the person asked to leave out ────────────────────────────
+       *
+       * Marked `skipped` rather than `done`, and the difference is the whole
+       * point: a run must never claim work it did not do. Everything that
+       * reads the run afterwards — the completion checks, the report, the
+       * phase rail — sees that this did not happen and says so.
+       *
+       * The eight phases were a conveyor belt; this is the first piece of
+       * making them things you choose.
+       */
+      if (skipped.has(phase)) {
+        store.updateNode(runId, phase, {
+          status: 'skipped',
+          completedAt: new Date().toISOString(),
+          error: null,
+        })
+        events.emit({ type: 'phase.status', runId, phase, status: 'skipped' })
+        log(runId, `${phase}: skipped, because this run asked for it to be left out.`)
+        continue
+      }
 
       const handler = byPhase.get(phase)
       if (!handler) {
@@ -192,7 +220,17 @@ export function createEngine(opts: EngineOptions): Engine {
         return finish(runId, 'awaiting_user', phase)
       }
 
-      const blockingDeps = node.dependsOn.filter((d) => store.node(runId, d)?.status !== 'done')
+      /*
+       * A skipped dependency satisfies the dependency.
+       *
+       * Otherwise skipping Research would block Architecture for ever, and
+       * the opt-out would amount to a way of breaking your own run.
+       * Downstream phases already tolerate a missing upstream artifact — they
+       * read it through a helper that returns an empty string — so the
+       * question is whether the phase ran, not whether it produced something.
+       */
+      const satisfied = new Set(['done', 'skipped'])
+      const blockingDeps = node.dependsOn.filter((d) => !satisfied.has(store.node(runId, d)?.status ?? ''))
       if (blockingDeps.length > 0) {
         const reason = `${phase} depends on ${blockingDeps.join(', ')}, which ${blockingDeps.length === 1 ? 'is' : 'are'} not done`
         store.updateNode(runId, phase, { status: 'blocked', error: reason })

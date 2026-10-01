@@ -32,6 +32,15 @@ export const PHASE_DEPENDENCIES: Record<Phase, Phase[]> = {
 
 export const PhaseStatus = z.enum([
   'pending', 'running', 'awaiting_user', 'blocked', 'done', 'invalidated',
+  /**
+   * Deliberately not run, because the person said not to.
+   *
+   * Distinct from `done` and distinct from `pending`: a skipped phase did not
+   * happen and is not waiting to. Recording it as done would make the run
+   * claim work it never did, which is the one thing this system exists to not
+   * do; recording it as pending would make a finished run look unfinished.
+   */
+  'skipped',
 ])
 export type PhaseStatus = z.infer<typeof PhaseStatus>
 
@@ -90,6 +99,27 @@ export const BuildInput = z.object({
   chosenDirectionId: z.string().optional(),
   /** Rule ids the chosen direction deliberately asks for (spec §4.4). */
   lintWhitelist: z.array(z.string()).default([]),
+  /**
+   * Phases to leave out of this run.
+   *
+   * The eight phases are one way to work, not the only one. Somebody arriving
+   * with a specification already written should not have to sit through
+   * viability scoring and web research to get it built, and a run that is
+   * really an edit does not need a design critique.
+   *
+   * A skipped phase is recorded as `skipped`, never as done: the run says what
+   * it did and what it did not, and the completion checks read that honestly.
+   */
+  skipPhases: z.array(z.enum(PHASES)).default([]),
+  /**
+   * Let Design choose a direction instead of stopping to ask.
+   *
+   * The pick halts every build at `awaiting_user`. That is worth it when the
+   * three directions genuinely differ and worth nothing when they do not —
+   * and whether they do is not something the person should have to discover
+   * by being asked.
+   */
+  autoDirection: z.boolean().default(false),
 })
 export type BuildInput = z.infer<typeof BuildInput>
 

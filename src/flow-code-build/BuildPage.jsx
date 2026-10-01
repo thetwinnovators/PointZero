@@ -600,6 +600,22 @@ function suggestName(concept) {
   return joined.charAt(0).toUpperCase() + joined.slice(1)
 }
 
+/**
+ * The phases a run may leave out, and why somebody would.
+ *
+ * `done` is absent on purpose: it is where the run's verdict is drawn, and a
+ * run that skipped its own ending would have no conclusion at all.
+ * Implementation and Hardening are absent because a build that skips both is
+ * not a build.
+ */
+const OPTIONAL_PHASES = [
+  { id: 'gate0', label: 'Gate 0', why: 'Scores whether the idea is worth building. Pointless when you already know.' },
+  { id: 'research', label: 'Research', why: 'Looks the problem up, and inventories any HTML you supplied.' },
+  { id: 'architecture', label: 'Architecture', why: 'Decides the stack and the file plan. Skip it if your spec already has one.' },
+  { id: 'design', label: 'Design', why: 'Produces a brief, three directions and the tokens. Skip it and the look is the model’s own.' },
+  { id: 'critique', label: 'Critique', why: 'Screenshots the result and scores it against the brief.' },
+]
+
 function IntakeView({ models, onStarted, onCancel }) {
   const [concept, setConcept] = useState('')
   const [name, setName] = useState('')
@@ -613,6 +629,8 @@ function IntakeView({ models, onStarted, onCancel }) {
    */
   const [nameEdited, setNameEdited] = useState(false)
   const [stack, setStack] = useState('')
+  const [skipPhases, setSkipPhases] = useState([])
+  const [autoDirection, setAutoDirection] = useState(false)
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -662,6 +680,8 @@ function IntakeView({ models, onStarted, onCancel }) {
       const { run } = await buildApi.startRun(project.id, {
         concept: concept.trim(),
         ...(stack.trim() ? { stack: stack.trim() } : {}),
+        ...(skipPhases.length > 0 ? { skipPhases } : {}),
+        ...(autoDirection ? { autoDirection: true } : {}),
         ...supplied,
       })
       onStarted(run.id)
@@ -723,6 +743,65 @@ function IntakeView({ models, onStarted, onCancel }) {
               : 'Filled in from your description — type over it if you would rather call it something else.'}
           </span>
         </label>
+
+        {/*
+          ── The phases are a choice, not a conveyor belt ──────────────────
+
+          Every build used to run all eight and stop at the direction pick,
+          whether or not any of it applied. Somebody arriving with a
+          specification already written should be able to say "just build it"
+          — and a run that is really an edit does not need a design critique.
+
+          A phase left out is recorded as skipped, never as done, so the run
+          stays honest about what it did not do.
+        */}
+        <fieldset className="mb-5">
+          <legend className="block text-xs font-semibold text-[var(--color-text-tertiary)] mb-2">
+            Phases <span className="normal-case font-normal">(all on by default)</span>
+          </legend>
+          <div className="rounded-lg border border-[var(--color-border-default)] p-3">
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              {OPTIONAL_PHASES.map((p) => (
+                <li key={p.id}>
+                  <label className="flex items-start gap-2 text-xs leading-relaxed
+                    text-[var(--color-text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={!skipPhases.includes(p.id)}
+                      onChange={(e) => setSkipPhases((prev) => (e.target.checked
+                        ? prev.filter((x) => x !== p.id)
+                        : [...prev, p.id]))}
+                      className="mt-0.5 shrink-0 accent-[var(--color-accent-text)]"
+                    />
+                    <span className="min-w-0">
+                      <span className="font-medium text-[var(--color-text-primary)]">{p.label}</span>
+                      <span className="block text-[var(--color-text-quaternary)]">{p.why}</span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+
+            <label className="mt-3 flex items-start gap-2 border-t border-[var(--color-border-subtle)]
+              pt-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+              <input
+                type="checkbox"
+                checked={autoDirection}
+                onChange={(e) => setAutoDirection(e.target.checked)}
+                className="mt-0.5 shrink-0 accent-[var(--color-accent-text)]"
+              />
+              <span className="min-w-0">
+                <span className="font-medium text-[var(--color-text-primary)]">
+                  Choose the design direction for me
+                </span>
+                <span className="block text-[var(--color-text-quaternary)]">
+                  Design otherwise stops and asks you to pick one of three. All three are still
+                  written to directions.md either way.
+                </span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
 
         <label className="block mb-5">
           <span className="block text-xs font-semibold text-[var(--color-text-tertiary)] mb-2">

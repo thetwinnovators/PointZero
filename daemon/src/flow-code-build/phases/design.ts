@@ -234,6 +234,28 @@ ${rejected[rejected.length - 1]}` : '',
     store.recordArtifact(run.id, 'design', 'brief', briefPath)
     store.recordArtifact(run.id, 'design', 'directions', dirPath)
 
+    /*
+     * ── Asking is a choice, and it was not being made ────────────────────
+     *
+     * This halted every build. That is worth doing when the three directions
+     * genuinely differ, and worth nothing when they do not — and whether they
+     * do is not something a person should have to discover by being asked.
+     *
+     * With `autoDirection` the first is taken and the run carries on. The
+     * three are still written to directions.json and still shown, so the
+     * decision is available to anybody who wants it; it is simply no longer
+     * a toll on the way past.
+     */
+    if (run.input.autoDirection) {
+      const chosen = directions[0]
+      if (!chosen) {
+        return { status: 'blocked', reason: 'no directions were produced, so none could be chosen', model }
+      }
+      ctx.log(`Direction chosen automatically: ${chosen.name}. The other ${directions.length - 1} are in directions.md.`)
+      store.updateRunInput(run.id, { chosenDirectionId: chosen.id })
+      return compileAndFinish(ctx, chosen, model)
+    }
+
     ctx.log('Waiting for a direction to be chosen.')
     return { status: 'awaiting_user', reason: 'three directions are ready; pick one, blend two, or ask for three more', model }
   },
