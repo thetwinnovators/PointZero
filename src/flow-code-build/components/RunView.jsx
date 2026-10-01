@@ -411,7 +411,7 @@ function RunTitle({ projectId, name, onRenamed }) {
           if (e.key === 'Escape') { setDraft(name); setEditing(false) }
         }}
         aria-label="Build name"
-        className="glass-input min-w-0 flex-1 text-sm font-semibold"
+        className="glass-input min-w-0 flex-1 text-2xl font-semibold tracking-tight"
       />
     )
   }
@@ -422,9 +422,11 @@ function RunTitle({ projectId, name, onRenamed }) {
       className="group flex min-w-0 flex-1 items-center gap-1.5 text-left"
       aria-label={`Rename this build, currently ${name}`}
     >
-      <span className="min-w-0 truncate text-sm font-semibold text-[var(--color-text-primary)]">{name}</span>
+      <span className="min-w-0 truncate text-2xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+        {name}
+      </span>
       <Pencil
-        size={11}
+        size={13}
         className="shrink-0 text-[var(--color-text-quaternary)] opacity-0 transition-opacity group-hover:opacity-100"
         aria-hidden="true"
       />
@@ -623,18 +625,47 @@ export default function RunView({ runId }) {
   return (
     <div className="flex flex-col gap-3">
       {/* ── Toolbar ──────────────────────────────────────────────────── */}
-      {/* The way back lives in the page header — see BuildPage. */}
-      <header className="flex items-center gap-3 flex-wrap">
-        <RunTitle
-          projectId={run.projectId}
-          name={state.projectName ?? run.input?.concept?.slice(0, 60) ?? 'Build'}
-          onRenamed={(name) => { setState((prev) => ({ ...prev, projectName: name })); void reload() }}
-        />
-        {run.status === 'running' && (
-          <Button variant="danger" onClick={() => decide(() => buildApi.cancel(runId))} disabled={busy}>
-            <Ban size={12} aria-hidden="true" /> Cancel
-          </Button>
-        )}
+      {/*
+        The same header every other project page in FlowAgent uses: the name is
+        the title and is editable, the line under it says what this is, and the
+        folder is stated in full. A build is a project like a report is, and it
+        was the only one wearing a different hat — its own name sat at 13px
+        under a heading that said "Build", which is the section, not the thing.
+
+        The way back is above this, in BuildPage, as "All builds".
+      */}
+      <header className="mb-5 mt-3 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="group flex items-center gap-2">
+            <RunTitle
+              projectId={run.projectId}
+              name={state.projectName ?? run.input?.concept?.slice(0, 60) ?? 'Build'}
+              onRenamed={(name) => { setState((prev) => ({ ...prev, projectName: name })); void reload() }}
+            />
+          </h1>
+
+          <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">
+            {PHASE_LABEL[run.currentPhase] ?? run.currentPhase} · {run.status} ·
+            {' '}nothing leaves this machine
+          </p>
+
+          {state.workspacePath && (
+            <p
+              className="mt-1 select-text break-all font-mono text-xs text-[var(--color-text-quaternary)]"
+              title="The workspace this build writes into"
+            >
+              {state.workspacePath}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {run.status === 'running' && (
+            <Button variant="danger" onClick={() => decide(() => buildApi.cancel(runId))} disabled={busy}>
+              <Ban size={12} aria-hidden="true" /> Cancel
+            </Button>
+          )}
+        </div>
       </header>
 
       {/* ── Phase strip ──────────────────────────────────────────────── */}

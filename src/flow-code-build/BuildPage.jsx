@@ -387,6 +387,24 @@ export default function BuildPage() {
 
   return (
     <section id="flow-code-build" aria-label="Build" className="p-6">
+      {/*
+        On a run the page header belongs to the build, not to the section — the
+        same way a Flow Reports project page is titled after the project rather
+        than after "Flow Reports". So this collapses to a back link and RunView
+        provides the header.
+      */}
+      {view === 'run' && runId && (
+        <button
+          type="button"
+          onClick={() => { setRunId(null); setView('projects') }}
+          className="inline-flex items-center gap-1.5 text-xs text-[var(--color-text-tertiary)]
+            transition-colors hover:text-[var(--color-text-primary)]"
+        >
+          <ArrowLeft size={13} aria-hidden="true" /> All builds
+        </button>
+      )}
+
+      {view !== 'run' && (
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold tracking-tight inline-flex items-center gap-2.5
@@ -420,11 +438,12 @@ export default function BuildPage() {
             </Button>
           )
           : (
-            <Button onClick={() => { setRunId(null); setView('projects') }} ariaLabel="Back to projects">
-              <ArrowLeft size={13} aria-hidden="true" /> Back to projects
+            <Button onClick={() => setView('projects')} ariaLabel="Back to builds">
+              <ArrowLeft size={13} aria-hidden="true" /> Back to builds
             </Button>
           )}
       </header>
+      )}
 
       {view === 'projects' && (
         <div className="flex flex-col gap-4">

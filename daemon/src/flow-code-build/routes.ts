@@ -187,6 +187,11 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
       // it. Without this the run view went on showing the concept after a
       // rename while the gallery beside it showed the new name.
       projectName: store.getProject(run.projectId)?.name ?? null,
+      // Where the work is, so the header can say it the way every other
+      // project page in FlowAgent does. Local and absolute on purpose: this
+      // never leaves the machine, and "which folder is this" is the first
+      // question anybody asks of a workspace.
+      workspacePath: deps.workspaceFor(run.projectId)?.root ?? null,
       nodes: store.nodes(id),
       artifacts: store.artifacts(id),
       approvals: approvals.pending(id),
