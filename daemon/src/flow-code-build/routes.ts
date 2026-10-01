@@ -27,6 +27,9 @@ import type { ApprovalService } from './execution/approvals.js'
 import { BuildInput, PHASES } from './contracts.js'
 import { isValidSlug } from './execution/workspace.js'
 import type { PreflightReport } from './preflight/index.js'
+import type Database from 'better-sqlite3'
+import { createCommandLog } from './execution/commandLog.js'
+import { createNoProgressGuard } from './execution/noProgress.js'
 
 export interface BuildRoutesDeps {
   /** Measured runtime health; a run is refused when a required part is down. */
@@ -40,6 +43,8 @@ export interface BuildRoutesDeps {
   events: EventBus
   router: ModelRouter
   approvals: ApprovalService
+  /** For the command record and the blocked report, which are read straight. */
+  db: Database.Database
   /** The daemon's own auth check, so Build is no more open than anything else. */
   requireAuth: (req: FastifyRequest, reply: FastifyReply) => boolean
 }
@@ -195,7 +200,31 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
       nodes: store.nodes(id),
       artifacts: store.artifacts(id),
       approvals: approvals.pending(id),
+      /*
+       * Why a run stopped, when it stopped because trying again would not
+       * help.
+       *
+       * Sent with the run rather than behind another request: a blocked build
+       * is exactly when somebody is looking, and the two questions they have —
+       * what happened, and is the workspace safe to resume — should not need a
+       * second round trip to answer.
+       */
+      blocks: createNoProgressGuard(deps.db, createCommandLog(deps.db)).open(id),
     }
+  })
+
+  /**
+   * Every command this run has run.
+   *
+   * The output is already redacted, which is why this can exist at all: the
+   * raw bytes are never stored, so there is nothing here to leak by serving
+   * it.
+   */
+  app.get(`${base}/runs/:id/commands`, (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    if (!store.getRun(id)) return reply.code(404).send({ error: 'no such run' })
+    return { commands: createCommandLog(deps.db).forRun(id) }
   })
 
   /**

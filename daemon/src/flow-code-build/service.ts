@@ -58,6 +58,8 @@ export interface BuildService {
   router: ModelRouter
   approvals: ApprovalService
   processes: ProcessManager
+  /** The build database, for the routes that read the command and block records. */
+  db: Database.Database
   /**
    * What this machine can actually do right now.
    *
@@ -140,7 +142,7 @@ export function createBuildService(opts: BuildServiceOptions): BuildService {
   })
 
   return {
-    store, engine, events, router, approvals, processes, toolkit, limiter, chat, workspaceFor,
+    store, engine, events, router, approvals, processes, toolkit, limiter, chat, workspaceFor, db,
 
     preflight: () => runPreflight({
       router,
@@ -183,6 +185,7 @@ export function registerFlowCodeBuild(
     events: service.events,
     router: service.router,
     approvals: service.approvals,
+    db: service.db,
     requireAuth,
   })
 }

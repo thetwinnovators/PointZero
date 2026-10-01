@@ -19,6 +19,7 @@ import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react
 import {
   Ban, RotateCw, Terminal, ShieldQuestion, FileCode2, FolderTree, Sparkles,
   ChevronRight, ChevronDown, CircleDot, Check, CircleSlash, Clock, Pencil, Monitor, Loader2,
+  Activity,
 } from 'lucide-react'
 import { buildApi, subscribeToRun } from '../api.js'
 import { Panel, Button, Busy, Problem, Tabs, when } from './shared.jsx'
@@ -40,6 +41,125 @@ const CHECKPOINT_FILE = {
 }
 
 const MAX_LOG_LINES = 500
+
+/**
+ * One event, as a line in the timeline — or null if it belongs elsewhere.
+ *
+ * The timeline is what happened, in order, with a tone that says how it went.
+ * Everything that changes the state of the run appears here; the terminal
+ * beside it carries only what commands printed.
+ */
+function activityEntryFor(event) {
+  const base = { at: event.at, key: `${event.at}-${event.type}` }
+  switch (event.type) {
+    case 'log.line':
+      return { ...base, tone: 'muted', text: event.line }
+    case 'command.started':
+      return {
+        ...base,
+        tone: 'running',
+        text: `$ ${event.command}`,
+        note: event.decision === 'approved' ? 'approved' : null,
+      }
+    case 'command.awaiting_approval':
+      return { ...base, tone: 'waiting', text: `Waiting for you: ${event.command}`, note: event.reason }
+    case 'command.completed':
+      return { ...base, tone: 'ok', text: `${event.command} — done in ${formatMs(event.ms)}` }
+    case 'command.failed':
+      return { ...base, tone: 'bad', text: `${event.command} — exited ${event.exitCode} after ${formatMs(event.ms)}` }
+    case 'command.timed_out':
+      return { ...base, tone: 'bad', text: `${event.command} — timed out after ${formatMs(event.ms)}` }
+    case 'command.cancelled':
+      return { ...base, tone: 'waiting', text: `${event.command} — cancelled` }
+    case 'command.retry':
+      return { ...base, tone: 'waiting', text: `${event.command} — attempt ${event.attempt}` }
+    case 'command.blocked':
+      return {
+        ...base,
+        tone: 'bad',
+        text: `Stopped: ${event.command} failed ${event.attempts} times with the same error`,
+        note: event.recommendation,
+      }
+    case 'phase.started':
+      return { ...base, tone: 'running', text: `${PHASE_LABEL[event.phase] ?? event.phase} started` }
+    case 'phase.completed':
+      return { ...base, tone: 'ok', text: `${PHASE_LABEL[event.phase] ?? event.phase} done` }
+    case 'phase.blocked':
+      return { ...base, tone: 'bad', text: `${PHASE_LABEL[event.phase] ?? event.phase} blocked — ${event.reason}` }
+    default:
+      return null
+  }
+}
+
+const formatMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`)
+
+const ACTIVITY_TONE = {
+  muted: 'text-[var(--color-text-tertiary)]',
+  running: 'text-[var(--color-accent-text)]',
+  waiting: 'text-[var(--color-warning)]',
+  ok: 'text-[var(--color-success)]',
+  bad: 'text-[var(--color-danger)]',
+}
+
+/**
+ * Why a run stopped, and what state it left the workspace in.
+ *
+ * The second half is the part worth building a component for. "Blocked" on its
+ * own sends somebody to look through a folder wondering what is half-finished;
+ * what they actually need to know is whether anything was written, and whether
+ * anything has checked it. An unverified change is not a broken one, and
+ * saying which is which is the difference between resuming and starting again.
+ */
+function BlockedReport({ blocks }) {
+  return (
+    <div className="mb-3 space-y-3 font-sans">
+      {blocks.map((block) => (
+        <div
+          key={block.id}
+          className="rounded-lg border border-[var(--color-danger-border)]
+            bg-[var(--color-danger-bg)] p-3"
+        >
+          <p className="text-xs font-semibold text-[var(--color-danger)]">
+            Stopped after {block.attempts} attempts at the same error
+          </p>
+
+          <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap rounded
+            bg-[var(--terminal-bg)] p-2 font-mono text-[11px] text-[var(--color-text-secondary)]">
+            {block.rootError}
+          </pre>
+
+          <p className="mt-2 text-xs text-[var(--color-text-secondary)]">{block.recommendation}</p>
+
+          {block.commands?.length > 0 && (
+            <ul className="mt-2 space-y-0.5 font-mono text-[11px] text-[var(--color-text-tertiary)]">
+              {block.commands.map((c, i) => (
+                <li key={`${block.id}-cmd-${i}`}>
+                  $ {c.command} {c.argv?.join(' ')} <span className="opacity-60">→ exit {c.exitCode}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* The question somebody actually has when they find this. */}
+          <div className="mt-3 rounded border border-[var(--color-border-subtle)] p-2">
+            <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+              {block.rollback?.safeToResume ? 'Safe to resume' : 'Needs attention before resuming'}
+              {block.rollback?.unverifiedChanges ? ' — with unverified changes' : ''}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-text-tertiary)]">{block.rollback?.because}</p>
+            {block.files?.length > 0 && (
+              <p className="mt-1 text-[11px] text-[var(--color-text-quaternary)]">
+                {block.files.length} file{block.files.length === 1 ? '' : 's'} changed by this run:{' '}
+                <span className="font-mono">{block.files.slice(0, 6).map((f) => f.path).join(', ')}</span>
+                {block.files.length > 6 ? ` and ${block.files.length - 6} more` : ''}
+              </p>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 /** Below this the workspace stops shrinking and the page scrolls instead. */
 const MIN_WORKSPACE_H = 360
@@ -437,8 +557,22 @@ function RunTitle({ projectId, name, onRenamed }) {
 export default function RunView({ runId }) {
   const [state, setState] = useState(null)
   const [error, setError] = useState(null)
-  const [log, setLog] = useState([])
-  const [panelTab, setPanelTab] = useState('log')
+  /*
+   * ── Two streams, because they answer two questions ──────────────────────
+   *
+   * They used to be one. `log.line` carries what a phase *says* it is doing,
+   * and it was the only thing the terminal showed — so the panel read as a
+   * tidy row of ticks while four installs were failing underneath it. The
+   * narration said the dependencies were installed and nothing could
+   * contradict it, because the part that knew had nowhere to speak.
+   *
+   * `output` is what commands actually printed, and nothing else goes in it.
+   * `activity` is the record of what happened and when: a command starting,
+   * a question waiting, a failure, a cancellation, a block.
+   */
+  const [output, setOutput] = useState([])
+  const [activity, setActivity] = useState([])
+  const [panelTab, setPanelTab] = useState('output')
   const [sideTab, setSideTab] = useState('files')
   const [pendingPrompt, setPendingPrompt] = useState(null)
 
@@ -581,10 +715,25 @@ export default function RunView({ runId }) {
          */
         const stop = await subscribeToRun(runId, (event) => {
           if (cancelled) return
-          if (event.type === 'log.line') {
-            setLog((prev) => [...prev.slice(-MAX_LOG_LINES), event.line])
+
+          // Command output, and only command output.
+          if (event.type === 'command.output') {
+            setOutput((prev) => [
+              ...prev.slice(-MAX_LOG_LINES),
+              { stream: event.stream, text: event.chunk, at: event.at },
+            ])
             return
           }
+
+          const entry = activityEntryFor(event)
+          if (entry) {
+            setActivity((prev) => [...prev.slice(-MAX_LOG_LINES), entry])
+            // A command finishing changes the run record too, but reloading on
+            // every line of output would be a request per line.
+            if (event.type !== 'log.line' && event.type !== 'command.started') void reload()
+            return
+          }
+
           if (event.type === 'snapshot') {
             setState((prev) => ({ ...(prev ?? {}), run: event.run, nodes: event.nodes, approvals: event.approvals }))
             return
@@ -603,7 +752,7 @@ export default function RunView({ runId }) {
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
-  }, [log])
+  }, [output])
 
   const run = state?.run
   const nodes = state?.nodes ?? []
@@ -611,6 +760,7 @@ export default function RunView({ runId }) {
 
 
   const artifacts = state?.artifacts ?? []
+  const blocks = state?.blocks ?? []
   const waitingOn = run?.status === 'awaiting_user' ? run.currentPhase : null
 
   // The checkpoint's own file, read only when the run is actually waiting on it.
@@ -885,7 +1035,7 @@ export default function RunView({ runId }) {
               <RunningNow
                 label={PHASE_LABEL[run.currentPhase] ?? run.currentPhase}
                 since={nodes.find((n) => n.phase === run.currentPhase)?.startedAt}
-                lastLine={log[log.length - 1]}
+                lastLine={activity[activity.length - 1]?.text}
                 waiting={waiting}
               />
             </Panel>
@@ -923,7 +1073,8 @@ export default function RunView({ runId }) {
               onChange={setPanelTab}
               className="border-b border-[var(--color-border-subtle)] px-2 py-1.5"
               tabs={[
-                { id: 'log', label: 'Terminal', icon: Terminal },
+                { id: 'output', label: 'Terminal', icon: Terminal },
+                { id: 'activity', label: 'Activity', icon: Activity },
                 {
                   id: 'approvals',
                   label: 'Approvals',
@@ -933,18 +1084,40 @@ export default function RunView({ runId }) {
               ]}
             />
 
-        {panelTab === 'log' && (
+        {/*
+          ── The terminal shows what commands printed, and nothing else ─────
+
+          It used to show the phase narration instead, which is how it came to
+          read as a tidy row of ticks while four installs were failing: the
+          model said the dependencies were installed, and the output that would
+          have contradicted it went nowhere. What a command said is now the
+          only thing in here.
+        */}
+        {panelTab === 'output' && (
           <div
             ref={logRef}
             className="min-h-0 flex-1 overflow-y-auto bg-[var(--terminal-bg)] p-3 font-mono text-xs leading-relaxed"
             role="log"
             aria-live="polite"
-            aria-label="Build activity"
+            aria-label="Command output"
           >
-            {log.length === 0 && approvals.length === 0
-              ? <p className="text-[var(--color-text-quaternary)]">Nothing yet. Activity appears here as the run works.</p>
-              : log.map((line, i) => (
-                <p key={`${i}-${line.slice(0, 12)}`} className="text-[var(--terminal-fg)] break-words">{line}</p>
+            {output.length === 0 && approvals.length === 0
+              ? (
+                <p className="text-[var(--color-text-quaternary)]">
+                  No commands have run yet. What they print appears here; what the build is doing is on Activity.
+                </p>
+              )
+              : output.map((line, i) => (
+                <p
+                  key={`${line.at}-${i}`}
+                  className={`break-words whitespace-pre-wrap ${
+                    line.stream === 'stderr'
+                      ? 'text-[var(--color-danger)]'
+                      : 'text-[var(--terminal-fg)]'
+                  }`}
+                >
+                  {line.text}
+                </p>
               ))}
 
             {/*
@@ -966,6 +1139,32 @@ export default function RunView({ runId }) {
                 ))}
               </ul>
             )}
+          </div>
+        )}
+
+        {panelTab === 'activity' && (
+          <div
+            className="min-h-0 flex-1 overflow-y-auto bg-[var(--terminal-bg)] p-3 text-xs leading-relaxed"
+            role="log"
+            aria-live="polite"
+            aria-label="Build activity"
+          >
+            {blocks.length > 0 && <BlockedReport blocks={blocks} />}
+
+            {activity.length === 0
+              ? <p className="text-[var(--color-text-quaternary)]">Nothing yet. What the build does appears here as it happens.</p>
+              : (
+                <ol className="space-y-1">
+                  {activity.map((entry, i) => (
+                    <li key={`${entry.key}-${i}`} className={ACTIVITY_TONE[entry.tone] ?? ACTIVITY_TONE.muted}>
+                      <span className="font-mono break-words">{entry.text}</span>
+                      {entry.note && (
+                        <span className="ml-2 text-[var(--color-text-quaternary)]">— {entry.note}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
           </div>
         )}
 
