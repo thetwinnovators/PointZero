@@ -30,6 +30,14 @@ export interface RunStore {
   getProjectBySlug(slug: string): BuildProject | null
   listProjects(): BuildProject[]
   renameProject(id: string, name: string): BuildProject | null
+  /**
+   * Remove a project and everything keyed to it, in one transaction.
+   *
+   * Returns what went, so the caller can say so rather than claiming it. Does
+   * not touch the workspace on disk — that is the service's to remove, because
+   * this module owns rows and knows nothing about directories.
+   */
+  deleteProject(id: string): { runs: number; rows: Record<string, number> } | null
 
   createRun(projectId: string, input: z.input<typeof BuildInput>): BuildRun
   getRun(id: string): BuildRun | null
@@ -134,6 +142,68 @@ export function createRunStore(db: Database.Database): RunStore {
       if (!trimmed) return this.getProject(id)
       db.prepare(`UPDATE fcb_projects SET name = ? WHERE id = ?`).run(trimmed.slice(0, 120), id)
       return this.getProject(id)
+    },
+
+    deleteProject(id) {
+      const project = this.getProject(id)
+      if (!project) return null
+
+      /*
+       * ── The tables are found, not listed ─────────────────────────────────
+       *
+       * Fifteen tables key on a run or a project today. A hand-written list
+       * here would be a second place to remember that, and it would be the
+       * one that drifts: somebody adds a table, the delete keeps working, and
+       * the rows it leaves behind are invisible until a database somebody
+       * exports turns out to be full of orphans.
+       *
+       * So the schema is asked. A new table with a run_id or a project_id is
+       * covered the day it is created, without anybody editing this.
+       */
+      const tables = (db.prepare(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'fcb_%'",
+      ).all() as Array<{ name: string }>).map((r) => r.name)
+
+      const columnsOf = (table: string): string[] =>
+        (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>)
+          .map((c) => c.name)
+
+      const runIds = (db.prepare('SELECT id FROM fcb_runs WHERE project_id = ?').all(id) as Array<{ id: string }>)
+        .map((r) => r.id)
+
+      const rows: Record<string, number> = {}
+
+      const remove = db.transaction(() => {
+        for (const table of tables) {
+          if (table === 'fcb_projects') continue
+          const columns = columnsOf(table)
+
+          if (columns.includes('run_id') && runIds.length > 0) {
+            // Chunked: SQLite has a limit on how many parameters one statement
+            // may carry, and a project with hundreds of runs would hit it.
+            let removed = 0
+            for (let i = 0; i < runIds.length; i += 400) {
+              const slice = runIds.slice(i, i + 400)
+              const info = db.prepare(
+                `DELETE FROM ${table} WHERE run_id IN (${slice.map(() => '?').join(',')})`,
+              ).run(...slice)
+              removed += Number(info.changes ?? 0)
+            }
+            rows[table] = (rows[table] ?? 0) + removed
+          }
+
+          if (columns.includes('project_id')) {
+            const info = db.prepare(`DELETE FROM ${table} WHERE project_id = ?`).run(id)
+            rows[table] = (rows[table] ?? 0) + Number(info.changes ?? 0)
+          }
+        }
+
+        const info = db.prepare('DELETE FROM fcb_projects WHERE id = ?').run(id)
+        rows.fcb_projects = Number(info.changes ?? 0)
+      })
+
+      remove()
+      return { runs: runIds.length, rows }
     },
 
     createRun(projectId, input) {

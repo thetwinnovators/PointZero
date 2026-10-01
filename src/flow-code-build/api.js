@@ -54,6 +54,9 @@ export const buildApi = {
   listProjects: () => req('GET', `${base}/projects`),
   createProject: (slug, name) => req('POST', `${base}/projects`, { slug, name }),
   renameProject: (id, name) => req('PATCH', `${base}/projects/${encodeURIComponent(id)}`, { name }),
+  // Removes the records *and* the workspace on disk. There is no undo, which
+  // is why the only caller asks first.
+  deleteProject: (id) => req('DELETE', `${base}/projects/${encodeURIComponent(id)}`),
   // HTML, CSS and token files the build should work from. Sent as text, since
   // that is what they are; the daemon writes them into the workspace.
   uploadFiles: (projectId, files) =>

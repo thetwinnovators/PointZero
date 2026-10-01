@@ -14,18 +14,39 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRef } from 'react'
-import { Plus, Cpu, AlertTriangle, Hammer, Upload, X, FileCode2, ArrowLeft, ChevronRight } from 'lucide-react'
+import { Plus, Cpu, AlertTriangle, Hammer, Upload, X, FileCode2, ArrowLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { buildApi } from './api.js'
 import { Panel, Button, StatusChip, Busy, Problem, SectionLabel, when } from './components/shared.jsx'
 import RunView from './components/RunView.jsx'
 
+/**
+ * A concept, as a directory name the daemon will accept.
+ *
+ * ── The order of the last two steps is the whole function ───────────────
+ *
+ * Trimming the hyphens used to happen before the truncation, so whenever the
+ * 48-character cut landed on a word boundary the slug came back ending in a
+ * hyphen — and the daemon requires a slug to end in a letter or a digit,
+ * quite rightly, because it names a folder.
+ *
+ * "I want to update my PDA workshop companion tool by changing the fonts to
+ * Roboto" is exactly that case: character 48 is the hyphen after "tool". The
+ * build could not be started, and the message blamed a slug the person had
+ * never seen, let alone typed.
+ *
+ * So the trim goes last. Nothing else can put a hyphen back afterwards.
+ */
 function slugify(text) {
-  return String(text)
+  const slug = String(text)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
     .replace(/-{2,}/g, '-')
-    .slice(0, 48) || 'build'
+    .slice(0, 48)
+    .replace(/^-+|-+$/g, '')
+
+  // The daemon's pattern needs a first and a last character, so one letter is
+  // not a valid slug however reasonable it looks.
+  return slug.length >= 2 ? slug : 'build'
 }
 
 /** §3's warning, in the place it can still change a decision. */
@@ -140,19 +161,90 @@ const STATUS_BAR = {
  *  · The footer is pushed to the bottom with `mt-auto`, so every card's
  *    footer sits on the same line whatever is above it.
  */
-function BuildCard({ run, project, onOpen }) {
+function BuildCard({ run, project, onOpen, onDelete }) {
   const phase = run.currentPhase ?? 'gate0'
   const bar = STATUS_BAR[run.status] ?? STATUS_BAR.pending
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  /*
+   * ── Why the card is not a button ──────────────────────────────────────
+   *
+   * It was, and that forced every other control to be an overlay on top of
+   * it — a button inside a button is invalid HTML, so there was nowhere else
+   * to put them. The delete control landed at top-right, which is exactly
+   * where the status chip sits, and on hover the bin covered the word
+   * "Blocked".
+   *
+   * Moving it somewhere else would have been choosing a different collision:
+   * the eyebrow occupies the top-left, the timestamp and the Open affordance
+   * occupy the footer. The card has no empty corner because it is a
+   * well-filled card.
+   *
+   * So the card is a div, and the open target is a transparent button
+   * stretched across it underneath the content. The content ignores pointer
+   * events and the controls inside it take them back, which leaves the whole
+   * card clickable *and* lets the chip and the bin sit next to each other in
+   * ordinary flow, where neither can land on the other.
+   */
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await onDelete(project?.id ?? run.projectId)
+    } finally {
+      setBusy(false)
+      setConfirming(false)
+    }
+  }
 
   return (
-    <li className="group h-full">
-      <button
-        type="button"
-        onClick={() => onOpen(run.id)}
-        className="flex h-full w-full flex-col rounded-lg border border-[var(--color-border-subtle)]
+    <li className="group relative h-full">
+      {confirming && (
+        <div className="absolute inset-0 z-20 flex flex-col justify-center gap-3 rounded-lg
+          border border-[var(--color-danger-border)] bg-[var(--color-bg-deep)] p-4">
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+            Delete “{project?.name ?? 'this build'}”?
+          </p>
+          {/*
+            Says what goes, because the workspace is the part people do not
+            expect — the records disappearing is obvious, the generated code
+            disappearing with them is not.
+          */}
+          <p className="text-xs leading-relaxed text-[var(--color-text-tertiary)]">
+            This removes the build, everything it recorded, and the workspace folder with the
+            generated code in it. There is no undo.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="danger" size="sm" onClick={remove} disabled={busy}>
+              {busy ? 'Deleting…' : 'Delete'}
+            </Button>
+            <Button size="sm" onClick={() => setConfirming(false)} disabled={busy}>Cancel</Button>
+          </div>
+        </div>
+      )}
+
+      <div
+        className="relative flex h-full w-full flex-col rounded-lg border border-[var(--color-border-subtle)]
           bg-[var(--color-bg-glass)] p-4 text-left transition-colors
-          hover:border-[var(--color-border-strong)]"
+          group-hover:border-[var(--color-border-strong)]"
       >
+        {/*
+          The open target: the whole card, underneath everything, so the card
+          reads as one large button while the controls above it stay real.
+        */}
+        <button
+          type="button"
+          onClick={() => onOpen(run.id)}
+          className="absolute inset-0 z-0 rounded-lg"
+        >
+          <span className="sr-only">Open {project?.name ?? 'this build'}</span>
+        </button>
+
+        {/*
+          Above the target but transparent to the mouse, so a click anywhere
+          that is not a control still opens the card.
+        */}
+        <div className="pointer-events-none relative z-10 flex h-full flex-col">
         {/*
           ── Four roles, four treatments ───────────────────────────────────
 
@@ -176,12 +268,29 @@ function BuildCard({ run, project, onOpen }) {
            4. Action — the only accent-coloured text on the card, which is how
               you know it is the thing to press.
         */}
-        <span className="mb-2.5 flex items-start justify-between gap-2">
+        <span className="mb-2.5 flex items-center justify-between gap-2">
           <span className="min-w-0 flex-1 truncate text-xs font-medium uppercase tracking-wider
             text-[var(--color-text-quaternary)]">
             {PHASE_LABEL[phase] ?? phase}
           </span>
           <StatusChip status={run.status} />
+          {/*
+            Beside the chip, not on top of it. Hidden until the card is hovered
+            or something inside it has focus — `focus-within` is what keeps it
+            reachable by keyboard, since opacity alone would hide a tab stop
+            that is genuinely there.
+          */}
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            aria-label={`Delete ${project?.name ?? 'this build'}`}
+            className="pointer-events-auto -mr-1 shrink-0 rounded p-1 text-[var(--color-text-quaternary)]
+              opacity-0 transition-opacity transition-colors hover:bg-[var(--color-danger-bg)]
+              hover:text-[var(--color-danger)] focus-visible:opacity-100
+              group-hover:opacity-100 group-focus-within:opacity-100"
+          >
+            <Trash2 size={13} aria-hidden="true" />
+          </button>
         </span>
 
         {/* The bar is the scannable part; the title is the readable one. */}
@@ -218,7 +327,8 @@ function BuildCard({ run, project, onOpen }) {
             <ChevronRight size={13} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </span>
         </span>
-      </button>
+        </div>
+      </div>
     </li>
   )
 }
@@ -261,6 +371,12 @@ function ProjectsView({ onNew, onOpen }) {
             run={run}
             project={data.projects.find((p) => p.id === run.projectId)}
             onOpen={onOpen}
+            onDelete={async (projectId) => {
+              await buildApi.deleteProject(projectId)
+              // Re-read rather than splice: deleting a project takes its other
+              // runs with it, so the list after is not this list minus one row.
+              await load()
+            }}
           />
         ))}
       </ul>

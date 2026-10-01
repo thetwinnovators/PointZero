@@ -12,7 +12,7 @@
  * of a run, and the event stream is how progress is meant to be watched.
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Workspace } from './execution/workspace.js'
 import type { ChatService } from './chat.js'
@@ -194,6 +194,63 @@ export function registerBuildRoutes(app: FastifyInstance, deps: BuildRoutesDeps)
     // nodes, which is where anything looking for them will look.
     void engine.advance(run.id).catch(() => { /* recorded on the node */ })
     return { run }
+  })
+
+  /**
+   * Delete a project: its runs, its records and its workspace.
+   *
+   * ── The order matters ────────────────────────────────────────────────
+   *
+   * Cancel first, then kill the processes, then remove the rows, then remove
+   * the directory. A dev server this project started holds its port and holds
+   * the folder open — on Windows the removal simply fails — and a run still
+   * walking would carry on writing into a workspace that is being deleted
+   * underneath it.
+   *
+   * The directory goes with the records on purpose. A project whose files
+   * remain is a folder nobody can find from the interface and nobody will ever
+   * open again.
+   */
+  app.delete(`${base}/projects/:id`, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const { id } = req.params as { id: string }
+    const project = store.getProject(id)
+    if (!project) return reply.code(404).send({ error: 'no such project' })
+
+    const runs = store.listRuns(id)
+    let processesStopped = 0
+    for (const run of runs) {
+      engine.cancel(run.id)
+      approvals.cancelAll(run.id)
+      processesStopped += await deps.processes.stopRun(run.id)
+    }
+
+    const workspace = deps.workspaceFor(id)
+    const removed = store.deleteProject(id)
+
+    let workspaceRemoved = false
+    let workspaceError: string | null = null
+    if (workspace) {
+      try {
+        rmSync(workspace.root, { recursive: true, force: true })
+        workspaceRemoved = true
+      } catch (e) {
+        // Said, not swallowed. A half-deleted project is worth knowing about,
+        // and the rows are already gone — so the folder is now an orphan and
+        // the only chance to mention it is now.
+        workspaceError = e instanceof Error ? e.message : String(e)
+      }
+    }
+
+    return {
+      deleted: true,
+      project: { id: project.id, name: project.name },
+      runs: removed?.runs ?? 0,
+      rows: removed?.rows ?? {},
+      processesStopped,
+      workspaceRemoved,
+      workspaceError,
+    }
   })
 
   app.get(`${base}/runs`, (req, reply) => {
