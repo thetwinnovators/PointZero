@@ -97,7 +97,7 @@ describe('PointZero server', () => {
 
 describe('proxy target is pinned', () => {
   it('rejects paths that would resolve to another host', async () => {
-    for (const url of ['/api/ollama//evil.example/x', '/api/ollama/\\\\evil.example/x', '/api/searxng//evil.example/search', '/api/ollama/http://evil.example/x']) {
+    for (const url of ['/api/ollama//evil.example/x', '/api/ollama/\\\\evil.example/x', '/api/ollama/http://evil.example/x']) {
       const r = await app.inject({ method: 'GET', url, headers: H })
       expect(r.statusCode, url).toBe(400)
     }
@@ -113,6 +113,39 @@ describe('proxy target is pinned', () => {
       const r = await app.inject({ method: 'GET', url: '/api/ollama/api/tags', headers })
       expect(r.statusCode).toBe(502)
     }
+  })
+})
+
+describe('web research routes', () => {
+  it('the browser has no SearXNG passthrough any more (RS-2)', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/searxng/search?q=x&format=json', headers: H })
+    expect(r.statusCode).toBe(404)
+  })
+
+  it('require the token', async () => {
+    for (const [method, url] of [['GET', '/api/research/settings'], ['POST', '/api/research/test'], ['POST', '/api/research/search'], ['POST', '/api/sprints/vf_t1/research']] as const) {
+      const r = await app.inject({ method, url, headers: H, payload: {} })
+      expect(r.statusCode, url).toBe(401)
+    }
+  })
+
+  it('settings validate the URL', async () => {
+    const bad = await app.inject({ method: 'PUT', url: '/api/research/settings', headers: auth(), payload: { searxngUrl: 'file:///etc/passwd' } })
+    expect(bad.statusCode).toBe(400)
+    const good = await app.inject({ method: 'GET', url: '/api/research/settings', headers: auth() })
+    expect(good.json()).toMatchObject({ freshMonths: 24, agingMonths: 60 })
+  })
+
+  it('a run is refused on a sprint that has not opted in', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/sprints/vf_t1/research', headers: auth(), payload: { pillars: ['Viability'] } })
+    expect(r.statusCode).toBe(409)
+    expect(r.json().error).toMatch(/Web research is off/)
+  })
+
+  it('an unreachable service is reported by Test connection, not thrown', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/research/test', headers: auth() })
+    expect(r.statusCode).toBe(200)
+    expect(r.json().health).toMatchObject({ ok: false, reachable: false })
   })
 })
 

@@ -7,7 +7,7 @@
 //   GET  /api/health      liveness
 //   ...  /api/sprints/*   sprint storage, PDF export, Idea Scout (sprints/routes.ts)
 //   ANY  /api/ollama/*    streamed through to Ollama (target pinned, same-origin only)
-//   ANY  /api/searxng/*   streamed through to SearXNG (same)
+//   ...  /api/research/*  web research through SearXNG, server-side only (research/routes.ts)
 //
 // Plus the app from dist-pointzero/, with a 404 status for any path that is
 // not a PointZero route (the app renders its not-found page).
@@ -22,7 +22,7 @@
 //   POINTZERO_LEGACY_DB   where to import from ("none" to skip); default in migrate/legacyImport.ts
 //   POINTZERO_DIST        default <repo>/dist-pointzero
 //   OLLAMA_BASE_URL       default http://127.0.0.1:11434
-//   SEARXNG_URL           default http://127.0.0.1:8888
+//   SEARXNG_URL           first-run default for the research settings (then ~/.pointzero/research.json)
 //   IDEA_SCOUT=off        disables the weekly scout (on-demand still works)
 
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -39,6 +39,10 @@ import { registerSprintRoutes } from './sprints/routes.js'
 import { IdeaScout } from './sprints/ideaScout.js'
 import { OllamaClient } from './llm/ollama.js'
 import { importLegacySprints, type ImportReport } from './migrate/legacyImport.js'
+import { ResearchService } from './research/service.js'
+import { ResearchRunner } from './research/runner.js'
+import { registerResearchRoutes } from './research/routes.js'
+import { fetchPageDate } from './research/pageDate.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(here, '..', '..', '..')
@@ -124,7 +128,7 @@ function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: s
 }
 
 export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
-  app: FastifyInstance; port: number; token: string; legacyImport: ImportReport | null
+  app: FastifyInstance; port: number; token: string; legacyImport: ImportReport | null; research: ResearchService
 }> {
   const port = o.port ?? Number(process.env['POINTZERO_PORT'] ?? 5180)
   const home = o.home ?? process.env['POINTZERO_HOME'] ?? DEFAULT_HOME
@@ -168,6 +172,16 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     : await importLegacySprints({ db: svc.db, home, ...(legacyDbPath ? { legacyDbPath } : {}) })
   const ollama = new OllamaClient({ baseUrl: ollamaUrl })
 
+  // Web research (research update): the browser never talks to SearXNG; this
+  // server does, and only to the configured URL.
+  const research = new ResearchService({ home, db: svc.db, defaultUrl: searxngUrl })
+  const runner = new ResearchRunner({
+    sprints: svc,
+    research,
+    generate: async (prompt, opts) => (await ollama.generate(prompt, { ...opts, timeoutMs: 180_000 })).text,
+    pageDate: (url, signal) => fetchPageDate(url, { signal }),
+  })
+
   // Idea Scout works from PointZero's own sprints: they stand in for the
   // documents and saved research it would otherwise read as evidence.
   const ideaScout = new IdeaScout({
@@ -184,6 +198,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   await app.register(async (api) => {
     registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout })
+    registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
   }, { prefix: '/api' })
 
   // PointZero's own origins: this server, and the Vite dev server (:5181)
@@ -192,7 +207,6 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     [port, 5181].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`, `http://[::1]:${p}`]),
   )
   registerPassthrough(app, '/api/ollama', ollamaUrl, allowedOrigins)
-  registerPassthrough(app, '/api/searxng', searxngUrl, allowedOrigins)
 
   // ── The app ───────────────────────────────────────────────────────────────
   const indexFile = join(dist, 'pointzero.html')
@@ -228,12 +242,12 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   app.addHook('onClose', async () => { ideaScout.stop(); svc.close() })
 
-  return { app, port, token, legacyImport }
+  return { app, port, token, legacyImport, research }
 }
 
 // Run directly: `tsx src/pointzero/server.ts`
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { app, port, legacyImport } = await createPointZeroServer()
+  const { app, port, legacyImport, research } = await createPointZeroServer()
   if (legacyImport?.state === 'imported') {
     console.info(`[PointZero] imported ${legacyImport.imported} sprint(s) from ${legacyImport.source}; backup at ${legacyImport.backup}`)
   }
@@ -241,6 +255,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.info(`[PointZero] picked up ${legacyImport.kitsPickedUp} Launch Kit(s) saved since the import`)
   }
   await app.listen({ port, host: '127.0.0.1' })
+  // Startup health check (RS-4): logged, and kept for /api/research/health. Not awaited:
+  // the app works without web research.
+  research.checkHealth().then((h) => console.info(`[PointZero] web research: ${h.ok ? 'ready' : 'unavailable'}${h.message ? ` — ${h.message}` : ''}`))
   console.info(`[PointZero] http://localhost:${port}`)
   const stop = () => { app.close().finally(() => process.exit(0)) }
   process.on('SIGINT', stop)

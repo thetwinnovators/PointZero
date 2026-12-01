@@ -10,7 +10,7 @@
 
 const NUM_CTX = 4096
 
-export interface GenerateOptions { temperature?: number; timeoutMs?: number; model?: string }
+export interface GenerateOptions { temperature?: number; timeoutMs?: number; model?: string; maxTokens?: number }
 
 export class OllamaClient {
   constructor(private readonly o: { baseUrl: string; model?: string }) {}
@@ -24,7 +24,7 @@ export class OllamaClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model, prompt: text, stream: false, keep_alive: -1,
-        options: { temperature: opts.temperature ?? 0.3, num_ctx: NUM_CTX },
+        options: { temperature: opts.temperature ?? 0.3, num_ctx: NUM_CTX, num_predict: opts.maxTokens ?? -1 },
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
     })

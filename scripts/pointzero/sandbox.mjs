@@ -29,7 +29,10 @@ console.info(`[PointZero sandbox] data in ${SANDBOX}`)
 const env = { ...process.env, POINTZERO_HOME: SANDBOX, POINTZERO_DB: join(SANDBOX, 'pointzero.db'), IDEA_SCOUT: 'off' }
 if (process.argv.includes('--empty')) env.POINTZERO_LEGACY_DB = 'none'
 
-const child = spawn(process.execPath, [join(DAEMON, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/pointzero/server.ts'], {
+// --use-system-ca as everywhere else in this repo (daemon/.npmrc, the npm scripts):
+// without it, sites that rely on the OS certificate store to complete their
+// chain fail with UNABLE_TO_VERIFY_LEAF_SIGNATURE (seen on page-date fetches).
+const child = spawn(process.execPath, ['--use-system-ca', join(DAEMON, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/pointzero/server.ts'], {
   cwd: DAEMON, stdio: 'inherit', env,
 })
 const stop = () => child.kill('SIGTERM')
