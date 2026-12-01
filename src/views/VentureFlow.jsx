@@ -23,6 +23,7 @@ import {
 } from '../venture-flow/ventureFlowShared.js'
 import { buildExplainPrompt } from '../lib/flowAI/buildExplainPrompt.js'
 import { openChatWithMessage } from '../lib/chatPanelState.js'
+import { POINTZERO } from '../venture-flow/edition.js'
 
 // ── Pillar radial chart ────────────────────────────────────────────────────────
 
@@ -411,6 +412,8 @@ function VentureCard({ item, onOpen, onDelete, onRetry }) {
     items.push({ label: 'Copy title', icon: Copy, onClick: () => navigator.clipboard.writeText(item.conceptTitle || item.title || '') })
     items.push({ divider: true })
     items.push({ label: 'Delete', icon: Trash2, danger: true, onClick: () => onDelete?.(item.id) })
+    // "Explain" opens the Flow.AI chat, which PointZero does not include.
+    if (POINTZERO) return items
     items.push({ divider: true })
     items.push({
       label: `Explain this venture`,
@@ -913,7 +916,8 @@ export default function VentureFlow() {
     { id: 'ideas',   label: 'Venture Ideas', count: items.length },
     { id: 'compare', label: 'Compare',       count: compareRows(items).length },
     { id: 'submit',  label: 'New Analysis' },
-    { id: 'intel',   label: 'Problem Intelligence' },
+    // Venture Intel is a separate FlowAgent subsystem; PointZero leaves it out.
+    ...(POINTZERO ? [] : [{ id: 'intel', label: 'Problem Intelligence' }]),
   ]
 
   return (
@@ -1056,7 +1060,7 @@ export default function VentureFlow() {
       {/* ── Compare tab — portfolio table across scored ideas ── */}
       {/* The intelligence loop sits beside the existing tabs — it feeds Venture
           Flow evidence-backed problems rather than replacing how ideas work. */}
-      {tab === 'intel' && <IntelligenceTab />}
+      {!POINTZERO && tab === 'intel' && <IntelligenceTab />}
 
       {tab === 'compare' && (
         <div className="px-6 py-6 flex-1">

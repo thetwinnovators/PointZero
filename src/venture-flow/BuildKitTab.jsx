@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { showToast } from '../notifications/toastStore.js'
+import { POINTZERO } from './edition.js'
 import {
   ideaName, slugify, isBuildKitUnlocked,
   loadKitState, saveKitState, hydrateKitState,
@@ -122,6 +123,10 @@ function PreviewBlock({ text, maxH = 240 }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
+
+// PointZero keeps kit artifacts with the sprint (item.buildKit); FlowAgent also
+// files them as documents in its Knowledge store.
+const KIT_HOME = POINTZERO ? 'this sprint' : 'Knowledge → Build Kit'
 
 export default function BuildKitTab({ item, verdictInfo, onError, onKitChange }) {
   const unlocked = isBuildKitUnlocked(verdictInfo?.verdict)
@@ -237,7 +242,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         fileName: `${slugify(idea)}-product-prototype.html`,
       })
       recordArtifact('prototype', { docId: doc.id, docTitle: doc.title, html })
-      showToast('Product prototype generated and saved to Knowledge → Build Kit', 'success')
+      showToast(`Product prototype generated and saved to ${KIT_HOME}`, 'success')
       return true
     } finally {
       setBusy(null)
@@ -263,7 +268,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         fileName: `${slugify(idea)}-landing-page.html`,
       })
       recordArtifact('landingPage', { docId: doc.id, docTitle: doc.title, html })
-      showToast('Landing page generated and saved to Knowledge → Build Kit', 'success')
+      showToast(`Landing page generated and saved to ${KIT_HOME}`, 'success')
       return true
     } finally {
       setBusy(null)
@@ -320,7 +325,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       if (md == null) return false
       const doc = saveKitDocument({ title: `${idea} — Experiment Plan`, content: md, tags: ['experiment-plan'] })
       recordArtifact('experimentPlan', { docId: doc.id, docTitle: doc.title, markdown: md })
-      showToast('Experiment plan saved to Knowledge → Build Kit', 'success')
+      showToast(`Experiment plan saved to ${KIT_HOME}`, 'success')
       return true
     } finally {
       setBusy(null)
@@ -335,7 +340,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       const md = buildOnePagerMarkdown(item, verdictInfo)
       const doc = saveKitDocument({ title: `${idea} — One-Pager`, content: md, tags: ['one-pager'] })
       recordArtifact('onePager', { docId: doc.id, docTitle: doc.title, markdown: md })
-      showToast('One-pager saved to Knowledge → Build Kit', 'success')
+      showToast(`One-pager saved to ${KIT_HOME}`, 'success')
       return true
     } finally {
       setBusy(null)
@@ -354,7 +359,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       // Skip task creation when tasks already exist — a re-run would duplicate
       // them in FlowTask. The dedicated button below still allows an explicit re-create.
       const existing = loadKitState(item.id)?.artifacts?.checklist?.taskIds?.length ?? 0
-      if (existing === 0) await createTasks()
+      if (existing === 0 && !POINTZERO) await createTasks()
       await generateExperiments()
       assembleOnePager()
     } finally {
@@ -377,7 +382,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         </p>
         <p className="text-[11px] text-white/25 leading-relaxed max-w-md mx-auto mt-3">
           The kit turns a validated idea into a working product prototype, a landing page,
-          a FlowTask launch checklist, an experiment plan, and a shareable one-pager.
+          {POINTZERO ? 'a launch checklist' : 'a FlowTask launch checklist'}, an experiment plan, and a shareable one-pager.
         </p>
       </div>
     )
@@ -401,7 +406,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
           <div className="text-[13px] font-semibold text-white/80">Launch kit for {idea}</div>
           <div className="text-[11px] text-white/35 mt-0.5">
             {kit?.generatedAt
-              ? <>Last generated {fmtWhen(kit.generatedAt)} · {kit.documents?.length ?? 0} document{(kit.documents?.length ?? 0) === 1 ? '' : 's'} · {kit.tasksCreated ?? 0} FlowTask task{(kit.tasksCreated ?? 0) === 1 ? '' : 's'}</>
+              ? <>Last generated {fmtWhen(kit.generatedAt)} · {kit.documents?.length ?? 0} document{(kit.documents?.length ?? 0) === 1 ? '' : 's'}{!POINTZERO && <> · {kit.tasksCreated ?? 0} FlowTask task{(kit.tasksCreated ?? 0) === 1 ? '' : 's'}</>}</>
               : 'Nothing generated yet — run the full kit or generate artifacts one by one.'}
           </div>
         </div>
@@ -463,7 +468,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         )}
         {prototype && busy !== 'prototype' && (
           <SavedNote>
-            Saved to Knowledge → Build Kit as "{prototype.docTitle ?? `${idea} — Product Prototype`}" ({fmtWhen(prototype.generatedAt)}).
+            Saved to {KIT_HOME} as "{prototype.docTitle ?? `${idea} — Product Prototype`}" ({fmtWhen(prototype.generatedAt)}).
             Everything runs on mock data in the file — open it, click through the screens, and put it in front of a real user.
           </SavedNote>
         )}
@@ -512,7 +517,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         )}
         {landing && busy !== 'landing' && (
           <SavedNote>
-            Saved to Knowledge → Build Kit as "{landing.docTitle ?? `${idea} — Landing Page`}" ({fmtWhen(landing.generatedAt)}).
+            Saved to {KIT_HOME} as "{landing.docTitle ?? `${idea} — Landing Page`}" ({fmtWhen(landing.generatedAt)}).
             The waitlist form stores signups in the visitor's browser only — deploy it and wire a real form backend to launch.
           </SavedNote>
         )}
@@ -522,11 +527,13 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       <ArtifactCard
         icon={ListChecks}
         iconColor="text-indigo-400/60"
-        title="Launch checklist → FlowTask"
-        subtitle={`${checklist.length} launch steps derived from the sprint's 30-day plan plus standard launch moves — created as manual FlowTask tasks prefixed with the idea name. No AI involved.`}
+        title={POINTZERO ? 'Launch checklist' : 'Launch checklist → FlowTask'}
+        subtitle={POINTZERO
+          ? `${checklist.length} launch steps derived from the sprint's 30-day plan plus standard launch moves. Copy them into whatever you track work in. No AI involved.`
+          : `${checklist.length} launch steps derived from the sprint's 30-day plan plus standard launch moves — created as manual FlowTask tasks prefixed with the idea name. No AI involved.`}
       >
         <div className="flex items-center gap-2 flex-wrap">
-          {busy === 'tasks' ? (
+          {POINTZERO ? null : busy === 'tasks' ? (
             <BusyRow label="Creating tasks in FlowTask…" hasOutput />
           ) : (
             <button
@@ -549,7 +556,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
           <CopyButton getText={() => checklistToText(item, checklist)} label="Copy checklist" />
         </div>
 
-        {taskFailure && (
+        {!POINTZERO && taskFailure && (
           <div className="rounded-lg p-3 mt-3" style={{ background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.25)' }}>
             <div className="text-[11px] font-semibold text-amber-400/80 mb-1">
               Tasks were not created — FlowTask is unreachable
@@ -577,7 +584,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
           </ol>
         )}
 
-        {tasksDone && !taskFailure && (
+        {!POINTZERO && tasksDone && !taskFailure && (
           <SavedNote>
             {tasksDone.tasksCreated} task{tasksDone.tasksCreated === 1 ? '' : 's'} created in FlowTask ({fmtWhen(tasksDone.generatedAt)}).{' '}
             <Link to="/flowtask" className="underline hover:text-teal-300 transition-colors">Open FlowTask</Link>
@@ -612,7 +619,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         {experiments && busy !== 'experiments' && (
           <>
             <SavedNote>
-              Saved to Knowledge → Build Kit as "{experiments.docTitle ?? `${idea} — Experiment Plan`}" ({fmtWhen(experiments.generatedAt)}).
+              Saved to {KIT_HOME} as "{experiments.docTitle ?? `${idea} — Experiment Plan`}" ({fmtWhen(experiments.generatedAt)}).
             </SavedNote>
             {experiments.markdown && <PreviewBlock text={experiments.markdown} maxH={220} />}
           </>
@@ -643,7 +650,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
         {onePager && (
           <>
             <SavedNote>
-              Saved to Knowledge → Build Kit as "{onePager.docTitle ?? `${idea} — One-Pager`}" ({fmtWhen(onePager.generatedAt)}).
+              Saved to {KIT_HOME} as "{onePager.docTitle ?? `${idea} — One-Pager`}" ({fmtWhen(onePager.generatedAt)}).
             </SavedNote>
             {onePager.markdown && <PreviewBlock text={onePager.markdown} maxH={220} />}
           </>
@@ -652,9 +659,9 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
 
       {/* Honest persistence note */}
       <p className="text-[10px] text-white/20 leading-relaxed">
-        Kit state (what was generated, when, and which documents/tasks came out of it) is stored locally in this
-        browser — the daemon's venture-flow schema doesn't carry a buildKit field yet. The generated documents
-        themselves live in the Knowledge store and sync to the daemon like any other document.
+        The kit (what was generated, when, and the generated content) is saved with this sprint on the daemon,
+        and cached in this browser.
+        {!POINTZERO && ' The generated documents are also filed in the Knowledge store and sync like any other document.'}
       </p>
     </div>
   )

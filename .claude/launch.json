@@ -4,15 +4,31 @@
     {
       "name": "Vite Dev (trusting-bhaskara)",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--force"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--force"
+      ],
       "port": 5273,
       "autoPort": true
     },
     {
       "name": "Vite Preview Server",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "preview"],
+      "runtimeArgs": [
+        "run",
+        "preview"
+      ],
       "port": 4173
+    },
+    {
+      "name": "PointZero (sandbox)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/pointzero/sandbox.mjs"
+      ],
+      "port": 5180
     }
   ]
 }

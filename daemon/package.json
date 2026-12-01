@@ -8,7 +8,8 @@
     "start": "tsx src/server.ts",
     "build": "tsc",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "pointzero": "tsx src/pointzero/server.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.0",
