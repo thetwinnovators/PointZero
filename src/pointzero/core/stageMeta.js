@@ -24,6 +24,7 @@ export const STAGE_EXPECTED = {
 
 /** What a stage error means, and what to do (FR-17: empty responses get their own message). */
 export const STAGE_ERROR_TEXT = {
+  'thinking-empty': 'The model spent its whole answer thinking and wrote no answer. This is how thinking models (for example the qwen3 family) fail at this budget. Pick a non-thinking model in Settings, then retry.',
   'empty-response': 'The model answered with nothing. This often happens with thinking models, or when the model is still loading. Retry, or pick another model.',
   'model-incomplete': 'The model stopped part-way through its answer. Retrying usually fixes this.',
   'parse-failed': 'The model\'s answer could not be read as the expected structure. Retrying, or a larger model, usually fixes this.',

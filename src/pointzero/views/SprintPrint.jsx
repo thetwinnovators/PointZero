@@ -26,18 +26,19 @@ const PRINT_CSS = `
   }
   html, body, #root { background: #ffffff !important; }
   .vf-print-root {
-    background: #ffffff;
-    color: #1f2937;
+    background: #FFFFFF;
+    color: #231F20;
     min-height: 100vh;
     padding: 48px 56px;
-    font-family: var(--font-sans, system-ui, sans-serif);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-weight: 400;
     max-width: 860px;
     margin: 0 auto;
   }
-  .vf-print-root h1 { font-size: 26px; font-weight: 700; color: #111827; margin: 0 0 4px; }
-  .vf-print-root .vf-print-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #6366f1; margin-bottom: 18px; }
-  .vf-print-root .vf-print-problem { font-size: 13px; color: #4b5563; line-height: 1.6; margin: 16px 0 28px; white-space: pre-wrap; }
-  .vf-print-root .vf-print-notice { font-size: 13px; color: #6b7280; border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px 20px; background: #f9fafb; }
+  .vf-print-root h1 { font-size: 28px; font-weight: 600; color: #231F20; margin: 0 0 4px; padding-bottom: 12px; border-bottom: 2px solid #006E74; }
+  .vf-print-root .vf-print-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #006E74; margin-bottom: 18px; }
+  .vf-print-root .vf-print-problem { font-size: 14px; color: #231F20; line-height: 1.6; margin: 16px 0 28px; white-space: pre-wrap; }
+  .vf-print-root .vf-print-notice { font-size: 13px; color: #231F20; border: 1px solid #EBEBEB; border-radius: 4px; padding: 18px 20px; background: #F3F2F4; }
 `
 
 export default function SprintPrint({ type = 'sprint' }) {

@@ -155,6 +155,20 @@ const absent = (what: string): string =>
   `<p class="absent">${esc(what)} This sprint did not produce that stage, so this `
   + 'section is empty rather than estimated.</p>'
 
+// The PRD's pillars and weights (FR-11). The app maps other names onto these
+// or leaves them out of the score (src/pointzero/core/pillars.js); the PDF
+// shows the same thing: the model's own weights are not used.
+const PILLAR_WEIGHTS: Record<string, number> = { Desirability: 25, Feasibility: 25, Viability: 20, Defensibility: 15, Responsibility: 15 }
+
+/** "4/5 pillars" (FR-8), from the coverage the app stored (FR-12) or the pillar names. */
+function pillarCoverageLine(it: SprintItem): string {
+  const pc = (it as Record<string, any>)['pillarCoverage']
+  const pillars = ((it.stage5 ?? {}) as Record<string, any>)['pillars'] ?? {}
+  const scored = typeof pc?.scored === 'number' ? pc.scored
+    : Object.keys(PILLAR_WEIGHTS).filter((n) => typeof pillars[n]?.score === 'number').length
+  return `${scored}/5 pillars${scored < 5 ? ', not comparable with other sprints' : ''}`
+}
+
 function coverPage(it: SprintItem, generatedAt: string): string {
   const title = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
   const verdict = str(it.verdict).toUpperCase()
@@ -173,7 +187,8 @@ function coverPage(it: SprintItem, generatedAt: string): string {
       <div class="k">Verdict</div>
       <div class="v words" style="color:${verdictColour(verdict)}">${esc(verdict)}</div>
       ${score !== null ? `<div class="k" style="margin-top:4mm">Composite</div>
-        <div class="v">${score}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / 100</span></div>` : ''}
+        <div class="v">${score}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / 100</span></div>
+        <div class="k" style="margin-top:2mm">${esc(pillarCoverageLine(it))}</div>` : ''}
     </div>` : ''}
     <div class="meta">
       <div><div class="k">Status</div><div class="v">${esc(it.status ?? 'unknown')}</div></div>
@@ -528,7 +543,13 @@ function scoring(it: SprintItem): string {
   const bars = names.map((n) => {
     const p = pillars[n]!
     const score = Number(p['score'] ?? 0)
-    const weight = Number(p['weight'] ?? 0)
+    const weight = PILLAR_WEIGHTS[n]
+    if (weight === undefined) {
+      return `<div class="bar-row">
+      <div class="bar-l">${esc(n)}<span class="bar-w">not one of the five pillars; left out of the score</span></div>
+      <div class="bar-t"></div><div class="bar-v">${esc(p['score'] ?? '—')}<span>/10</span></div>
+    </div>`
+    }
     const pct = Math.max(0, Math.min(10, score)) * 10
     const colour = score >= 7 ? TEAL_ON_LIGHT : score >= 5 ? INK_SECONDARY : ACCENT_ON_LIGHT
     return `<div class="bar-row">
@@ -575,6 +596,26 @@ function scoring(it: SprintItem): string {
  * several separate pains converge on one mechanism, and that the mechanism is
  * what produces the outcome.
  */
+/**
+ * The Launch Kit (FR-23): the experiment plan and the one-pager as text. The
+ * landing page and prototype are model-written HTML; they are named, not
+ * reproduced, because a PDF of untrusted HTML is a risk (see htmlPdf.ts).
+ */
+function launchKit(it: SprintItem): string {
+  const kit = (it as Record<string, any>)['buildKit']
+  const a = kit && typeof kit === 'object' ? (kit['artifacts'] ?? {}) : {}
+  const md = (k: string): string => (typeof a[k]?.markdown === 'string' ? a[k].markdown.trim() : '')
+  const plan = md('experimentPlan')
+  const onePager = md('onePager')
+  const html = ['landingPage', 'prototype'].filter((k) => typeof a[k]?.html === 'string' && a[k].html.trim())
+  if (!plan && !onePager && !html.length) return ''
+  const names: Record<string, string> = { landingPage: 'a landing page', prototype: 'a product prototype' }
+  return `${pageHead('10', 'Launch kit', 'What was prepared to test the idea in the market.')}
+  ${onePager ? `<h2>One-pager</h2><div class="prose">${markdownToHtml(onePager)}</div>` : ''}
+  ${plan ? `<h2>Experiment plan</h2><div class="prose">${markdownToHtml(plan)}</div>` : ''}
+  ${html.length ? `<p class="note">Also generated: ${html.map((k) => names[k]).join(' and ')} (HTML, opened from PointZero; not reproduced in this report).</p>` : ''}`
+}
+
 function solution(it: SprintItem): string {
   const concepts = arr<Record<string, unknown>>(it.stage3)
   if (concepts.length === 0) {
@@ -663,8 +704,8 @@ export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOS
   const font = fontFace()
   const sections = [
     recommendation(it), framing(it), discovery(it), painPoints(it),
-    preparation(it), execution(it), scoring(it), curated(it), solution(it),
-  ]
+    preparation(it), execution(it), scoring(it), curated(it), solution(it), launchKit(it),
+  ].filter(Boolean)
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${font.css}
@@ -681,9 +722,6 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
 .cover { page: cover; break-after: page; width: 297mm; height: 210mm;
   background: ${CANVAS}; color: ${TEXT_PRIMARY}; padding: 18mm 22mm;
   position: relative; overflow: hidden; }
-.cover::before { content: ''; position: absolute; top: -70mm; right: -50mm;
-  width: 190mm; height: 190mm; border-radius: 50%;
-  background: radial-gradient(circle, rgba(134,59,255,.30) 0%, rgba(134,59,255,0) 68%); }
 .cover > * { position: relative; }
 .brandline { display: flex; align-items: center; gap: 3.5mm; }
 .brandline .name { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt;
@@ -765,7 +803,7 @@ table.grid.compact td, table.grid.compact th { padding-top: 1.6mm; padding-botto
 .chip { flex: 1; padding: 3.4mm 0 3.4mm 3.5mm; border-left: 1px solid ${BORDER_LIGHT};
   display: flex; align-items: baseline; gap: 1.8mm; }
 .chip:first-child { border-left: 0; padding-left: 0; }
-.chip .dot { width: 2.1mm; height: 2.1mm; border-radius: 50%; display: inline-block;
+.chip .dot { width: 2.1mm; height: 2.1mm; border-radius: 0; display: inline-block;
   align-self: center; }
 .chip .n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 14pt; }
 .chip .l { font-size: 7.6pt; letter-spacing: .14em; text-transform: uppercase;
@@ -854,9 +892,9 @@ ${sections.map((s) => `<section>${s}</section>`).join('\n')}
  * somebody attributes to the wrong idea.
  */
 export function runningChrome(it: SprintItem, generatedAt: string): { header: string; footer: string } {
-  const bar = 'font-family:-apple-system,Segoe UI,Roboto,sans-serif;width:100%;'
+  const bar = 'font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;width:100%;'
     + 'padding:0 20mm;box-sizing:border-box;display:flex;justify-content:space-between;'
-  const caps = 'font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#8b90a0;'
+  const caps = 'font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#231F20;'
   const name = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
 
   return {
@@ -864,7 +902,7 @@ export function runningChrome(it: SprintItem, generatedAt: string): { header: st
       <span style="${caps}">${esc(name)} / PointZero innovation sprint</span>
       <span style="${caps}">Internal · a sprint's own output, not a measurement</span>
     </div>`,
-    footer: `<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#8b90a0;">
+    footer: `<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#231F20;">
       <span>Prepared with PointZero · ${esc(generatedAt)}</span>
       <span>internal · page <span class="pageNumber"></span>
         of <span class="totalPages"></span></span>

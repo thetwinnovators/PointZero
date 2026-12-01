@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cwd } from 'node:process'
 import { RuleTester } from 'eslint'
-import { checkSource, contrast, tokenColours, checkContrast } from '../../../scripts/pointzero/check-design.mjs'
+import { checkSource, contrast, tokenColours, checkContrast, checkExport } from '../../../scripts/pointzero/check-design.mjs'
 import plugin from '../../../scripts/pointzero/eslint-plugin-pointzero.mjs'
 
 const rules = (text, opts) => checkSource('f.jsx', text, opts).map((f) => f.rule)
@@ -61,6 +61,21 @@ describe('check-design', () => {
 RuleTester.describe = describe
 RuleTester.it = it
 RuleTester.itOnly = it.only
+describe('export rules', () => {
+  const rules = (t) => checkExport('x.js', t).map((f) => f.rule)
+  it('palette colours only, Inter, weight 300–600, radius 0–4, no circles', () => {
+    expect(rules(`color: #231F20; background:#e8f6f7; fill: '006E74'`)).toEqual([])
+    expect(rules(`color: #6366f1`)).toEqual(['export-colour'])
+    expect(rules(`{ color: '4f46e5' }`)).toEqual(['export-colour'])
+    expect(rules(`{ bold: true }`)).toEqual(['weight'])
+    expect(rules(`font-weight: 700`)).toEqual(['weight'])
+    expect(rules(`border-radius: 8px; rx="6"`)).toEqual(['radius', 'radius'])
+    expect(rules(`<circle r="3"/>`)).toEqual(['radius'])
+    expect(rules(`font-family: Georgia, serif`)).toEqual(['font'])
+    expect(rules(`font-family: Inter, system-ui`)).toEqual([])
+  })
+})
+
 describe('pointzero/require-anchor', () => {
   const tester = new RuleTester({ languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } } })
   {

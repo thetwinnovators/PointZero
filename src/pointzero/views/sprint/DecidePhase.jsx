@@ -36,7 +36,7 @@ function PillarRow({ s, row, now }) {
       <button
         type="button"
         data-pz-id="decide.pillar.toggle"
-        data-pz-entity-id={row.name}
+        data-pz-entity-id={row.key}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="grid w-full grid-cols-[20px_1fr] items-center gap-x-2 gap-y-1 px-3 py-3 text-left hover:bg-subtle md:grid-cols-[20px_180px_1fr_auto]"
@@ -44,7 +44,9 @@ function PillarRow({ s, row, now }) {
         {open ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />}
         <span className="text-body font-medium text-ink">
           {row.name}
-          {row.weight != null ? <span className="text-caption font-normal"> · weight {row.weight}</span> : <span className="text-caption font-normal"> · not one of the five pillars; counted with a default weight of 20</span>}
+          {row.mapped
+            ? <span className="text-caption font-normal"> · weight {row.weight}{row.key !== row.name ? ` (named “${row.key}” in the scorecard)` : ''}</span>
+            : <span className="text-caption font-normal"> · {row.reason === 'duplicate' ? 'a second name for a pillar already scored' : 'not one of the five pillars'}; left out of the score</span>}
         </span>
         <span className="col-start-2 flex items-center gap-2 md:col-start-auto">
           <span className="h-2 w-full max-w-60 overflow-hidden rounded-xs bg-subtle" aria-hidden="true"><span className="block h-full bg-primary" style={{ width: `${pct}%` }} /></span>
@@ -59,8 +61,9 @@ function PillarRow({ s, row, now }) {
       </button>
       {open && (
         <div className="px-3 pb-4 md:pl-8">
+          {!row.mapped && <p className="mb-2 text-caption font-normal text-ink">Evidence here does not count toward the verdict, because this is not one of the five pillars.</p>}
           <p className="mb-2 text-caption font-normal text-ink">Web sources: {freshnessLine(row.freshness)}{row.freshness.oldest ? `; oldest ${row.freshness.oldest.slice(0, 10)}` : ''}.</p>
-          <EvidencePanel s={s} pillar={row.name} now={now} />
+          <EvidencePanel s={s} pillar={row.key} now={now} />
         </div>
       )}
     </li>
@@ -137,7 +140,7 @@ export default function DecidePhase({ s }) {
             <Term concept="concept.freshness">
               <span className="text-caption font-normal text-ink">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>
             </Term>
-            {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink">Not one of the five pillars: {cov.pillars.unmapped.join(', ')}. The model named it; it is counted in the score with a default weight of 20.</p>}
+            {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink">Left out of the score (not one of the five pillars): {cov.pillars.unmapped.join(', ')}.</p>}
           </div>
         </div>
 
@@ -148,6 +151,18 @@ export default function DecidePhase({ s }) {
               <VerdictBadge verdict={verdict.verdict} />
             </div>
             <p className="text-body text-ink">{verdict.rationale}</p>
+            {Array.isArray(item.verdictHistory) && item.verdictHistory.length > 0 && (
+              <details className="text-caption">
+                <summary data-pz-id="decide.verdict.history" className="cursor-pointer text-primary">
+                  Verdict history ({item.verdictHistory.length}): last changed {String(item.verdictHistory.at(-1).at).slice(0, 10)}
+                </summary>
+                <ol className="mt-2 flex flex-col gap-1">
+                  {[...item.verdictHistory].reverse().map((h, i) => (
+                    <li key={i} className="font-normal text-ink"><span className="tabular-nums">{String(h.at).slice(0, 10)}</span>: {h.note}</li>
+                  ))}
+                </ol>
+              </details>
+            )}
           </div>
         )}
 

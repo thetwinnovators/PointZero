@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { mergeServerOwned, mergeEvidence } from '../merge.js'
 import { SprintService } from '../service.js'
-import { FIELDS, columnSql } from '../fields.js'
+import { FIELDS, columnSql, SCHEMA_VERSION } from '../fields.js'
 
 const draft = (id: string, extra = {}) => ({ id, claim: `claim ${id}`, source: 'llm', confirmedAt: null, ...extra })
 
@@ -74,7 +74,7 @@ describe('schema 4 → 5', () => {
   it('moves validated / parked / dropped from the status into the disposition', () => {
     tmp = mkdtempSync(join(tmpdir(), 'pz-s5-'))
     const file = join(tmp, 'pz.db')
-    const v4 = FIELDS.filter((f) => f.key !== 'disposition')
+    const v4 = FIELDS.filter((f) => !['disposition', 'pillarCoverage', 'verdictHistory', 'contextWarnings'].includes(f.key))
     const db = new Database(file)
     db.prepare(`CREATE TABLE sprints (${v4.map(columnSql).join(', ')})`).run()
     const ins = db.prepare(`INSERT INTO sprints (id, title, problem_statement, status, stage5_json, schema_version, created_at, updated_at) VALUES (?, 't', 'p', ?, ?, 4, '2026-01-01', '2026-02-02')`)
@@ -88,7 +88,7 @@ describe('schema 4 → 5', () => {
       expect(svc.getItem('a')).toMatchObject({ status: 'complete', disposition: { value: 'validated', decidedAt: '2026-02-02' } })
       expect(svc.getItem('b')).toMatchObject({ status: 'partial', disposition: { value: 'dropped' } })
       expect(svc.getItem('c')).toMatchObject({ status: 'complete', disposition: null })
-      expect(svc.getItem('a')!['schemaVersion']).toBe(5)
+      expect(svc.getItem('a')!['schemaVersion']).toBe(SCHEMA_VERSION)
     } finally { svc.close() }
   })
 })

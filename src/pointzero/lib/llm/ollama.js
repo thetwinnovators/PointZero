@@ -240,6 +240,9 @@ export async function* streamChat(messages, opts = {}) {
         try {
           const json = JSON.parse(line)
           const content = json?.message?.content
+          // Thinking models stream their reasoning separately; a reply that
+          // is all thinking and no answer is reported, not silently empty (FR-17).
+          if (json?.message?.thinking && opts.meta) opts.meta.thinking = true
           if (content) yield content
           if (json?.done) return
         } catch { /* malformed chunk — skip */ }

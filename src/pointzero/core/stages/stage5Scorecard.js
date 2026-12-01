@@ -2,6 +2,7 @@
 
 import { stripFences, extractFirstBlock, repairTruncated } from './parseUtils.js'
 import { computeCompositeScore } from '../shared.js'
+import { normalisePillarNames, mapPillars } from '../pillars.js'
 
 /**
  * Pre-process raw text before JSON parsing to fix known model quirks:
@@ -124,8 +125,16 @@ export function extractStage5(rawBlock) {
   if (!result) return { data: null, status: 'parse-failed' }
 
   const { parsed } = result
+  // Pillar names are mapped onto the five (FR-11) as the scorecard is read,
+  // so stored sprints carry the canonical names; names that are not pillars
+  // stay under their own name, are listed, and take no part in the score.
   const data = parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-    ? { ...parsed, compositeScore: computeCompositeScore(parsed.pillars) }
+    ? {
+        ...parsed,
+        pillars: normalisePillarNames(parsed.pillars),
+        unmappedPillars: mapPillars(parsed.pillars).unmapped,
+        compositeScore: computeCompositeScore(parsed.pillars),
+      }
     : parsed
 
   if (!isValidScorecard(data)) {

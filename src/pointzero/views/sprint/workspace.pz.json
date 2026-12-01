@@ -758,6 +758,17 @@
       ],
       "help": "Use it when the server is down.",
       "explain": "Same content as the PDF, as text."
+    },
+    {
+      "id": "decide.verdict.history",
+      "label": "Verdict history",
+      "description": "Disclosure under the verdict.",
+      "does": "Lists every change of verdict, with the date and why it changed.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Open it to see when the verdict moved and what moved it: evidence, a new scorecard, or a recalculation.",
+      "explain": "PointZero records each verdict change. The verdict is always computed by code; this is its record."
     }
   ]
 }

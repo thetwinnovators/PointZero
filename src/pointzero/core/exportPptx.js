@@ -7,9 +7,10 @@
 // is one long page, a deck is a sequence of fixed frames, so everything here is
 // about pagination — measuring each block and deciding where a slide ends.
 //
-// Slides carry the palette of the light-mode report exports: a page-grey
-// canvas, a white content card, and a coloured spine that identifies which part
-// of the report you are looking at.
+// Slides follow the PointZero brand: white canvas, a white content card with a
+// hairline border, a teal spine (red, green or blue-teal for the few sections
+// that carry a signal), all text 231F20 in Inter, emphasis from size, weight
+// and teal only. The cover alone is 002F35 with white text.
 
 import {
   SLIDE_W, SLIDE_H, shape, textBox, table, para, slideXml, packPptx, ptToPx,
@@ -18,13 +19,12 @@ import { wrapLines, fontOf } from './textMeasure.js'
 import { computeVerdict, wedgeLabel } from './shared.js'
 
 const C = {
-  ink: '#111827', ink2: '#374151', ink3: '#6b7280', muted: '#9ca3af',
-  line: '#e5e7eb', bg: '#f5f6f8', card: '#ffffff', soft: '#fafbfc',
-  ladder: '#4f46e5', anti: '#e11d48', fut: '#0284c7', verd: '#059669',
-  research: '#7c3aed', amber: '#b45309',
+  ink: '#231F20', line: '#EBEBEB', bg: '#FFFFFF', card: '#FFFFFF', panel: '#E8F6F7',
+  teal: '#006E74', cover: '#002F35', coverRule: '#4D9A9E', white: '#FFFFFF',
+  anti: '#F92C1F', fut: '#0097AC', verd: '#007C3C', research: '#005974',
 }
 
-/** Which spine colour a section carries. Falls through to indigo. */
+/** Which spine colour a section carries. Falls through to teal. */
 function accentFor(title) {
   const t = String(title).toLowerCase()
   if (/anti-goal|guardrail/.test(t)) return C.anti
@@ -32,7 +32,7 @@ function accentFor(title) {
   if (/verdict|discovery verdict/.test(t)) return C.verd
   if (/competitive|research|market/.test(t)) return C.research
   if (/pain|risk|detract/.test(t)) return C.anti
-  return C.ladder
+  return C.teal
 }
 
 // ── geometry ───────────────────────────────────────────────────────────────
@@ -61,7 +61,7 @@ const softMd = (s) => String(s ?? '')
   .replace(/\[(.+?)\]\((.+?)\)/g, '$1')
   .replace(/\s+/g, ' ')
 
-/** `**bold** rest` → styled runs, so a lead-in label keeps its emphasis. */
+/** `**bold** rest` → styled runs; the lead-in label keeps its emphasis as teal. */
 function runsOf(text, base = {}) {
   const out = []
   const re = /\*\*(.+?)\*\*/g
@@ -69,7 +69,7 @@ function runsOf(text, base = {}) {
   const src = String(text ?? '')
   while ((m = re.exec(src))) {
     if (m.index > last) out.push({ ...base, t: softMd(src.slice(last, m.index)) })
-    out.push({ ...base, t: softMd(m[1]).trim(), b: true, color: C.ink })
+    out.push({ ...base, t: softMd(m[1]).trim(), color: C.teal })
     last = m.index + m[0].length
   }
   if (last < src.length) out.push({ ...base, t: softMd(src.slice(last)) })
@@ -152,15 +152,17 @@ export function parseBlocks(md) {
 // ── measurement ────────────────────────────────────────────────────────────
 
 const STYLE = {
-  h3:    { size: 15,   bold: true,  color: C.ink,  after: 7,  before: 12, lh: 1.3 },
-  h4:    { size: 12.5, bold: true,  color: C.ink,  after: 5,  before: 9,  lh: 1.3 },
-  h5:    { size: 11.5, bold: true,  color: C.ink2, after: 4,  before: 7,  lh: 1.3 },
-  p:     { size: 12,   bold: false, color: C.ink2, after: 9,  before: 0,  lh: 1.4 },
-  li:    { size: 12,   bold: false, color: C.ink2, after: 5,  before: 0,  lh: 1.35 },
-  num:   { size: 12,   bold: false, color: C.ink2, after: 5,  before: 0,  lh: 1.35 },
-  quote: { size: 13,   bold: false, color: C.ink,  after: 10, before: 2,  lh: 1.4 },
-  code:  { size: 10,   bold: false, color: C.ink2, after: 10, before: 2,  lh: 1.35 },
-  rung:  { size: 11.5, bold: false, color: C.ink2, after: 5,  before: 0,  lh: 1.35 },
+  // Headings are teal and larger; the deck has no bold, so size and colour
+  // carry the hierarchy. `head` only selects the heavier measuring weight.
+  h3:    { size: 16,   head: true,  color: C.teal, after: 7,  before: 12, lh: 1.3 },
+  h4:    { size: 13.5, head: true,  color: C.teal, after: 5,  before: 9,  lh: 1.3 },
+  h5:    { size: 12.5, head: true,  color: C.teal, after: 4,  before: 7,  lh: 1.3 },
+  p:     { size: 12,   head: false, color: C.ink,  after: 9,  before: 0,  lh: 1.4 },
+  li:    { size: 12,   head: false, color: C.ink,  after: 5,  before: 0,  lh: 1.35 },
+  num:   { size: 12,   head: false, color: C.ink,  after: 5,  before: 0,  lh: 1.35 },
+  quote: { size: 13,   head: false, color: C.ink,  after: 10, before: 2,  lh: 1.4 },
+  code:  { size: 10,   head: false, color: C.ink,  after: 10, before: 2,  lh: 1.35 },
+  rung:  { size: 11.5, head: false, color: C.ink,  after: 5,  before: 0,  lh: 1.35 },
 }
 const styleOf = (b) => STYLE[b.t] ?? (b.t === 'h2' || b.t === 'h1' ? STYLE.h3 : STYLE.p)
 const indentPx = (b) => (b.t === 'li' || b.t === 'num' ? 20 + (b.depth ?? 0) * 22 : 0)
@@ -173,7 +175,7 @@ function blockHeight(b, w) {
   // before/after are emitted as points; everything here is px, so convert.
   const gaps = ptToPx(st.after) + ptToPx(st.before)
   if (b.t === 'code') return b.lines.length * ptToPx(st.size) * st.lh + gaps
-  const f = fontOf({ size: ptToPx(st.size), weight: st.bold ? 700 : 400 })
+  const f = fontOf({ size: ptToPx(st.size), weight: st.head ? 600 : 400 })
   const src = b.t === 'rung' ? `${b.lead}   ${b.text}` : stripMd(b.text)
   const lines = wrapLines(src, w - indentPx(b), f).length
   return lines * ptToPx(st.size) * st.lh + gaps
@@ -205,25 +207,25 @@ function chrome(id, { eyebrow, title, accent, footL, footR, cardH = CARD.h }) {
   const h = Math.min(CARD.h, Math.max(150, cardH))
   const s = []
   s.push(shape(id(), { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H, fill: C.bg }))
-  s.push(shape(id(), { x: CARD.x, y: CARD.y, w: 20, h, fill: accent, radius: 12 }))
-  s.push(shape(id(), { x: CARD.x + 5, y: CARD.y, w: CARD.w - 5, h, fill: C.card, stroke: C.line, radius: 12 }))
+  s.push(shape(id(), { x: CARD.x, y: CARD.y, w: 8, h, fill: accent }))
+  s.push(shape(id(), { x: CARD.x + 5, y: CARD.y, w: CARD.w - 5, h, fill: C.card, stroke: C.line }))
   if (eyebrow) {
     s.push(textBox(id(), {
       x: PAD_X + 4, y: 44, w: SLIDE_W - PAD_X * 2, h: 20,
-      paras: [para([{ t: eyebrow.toUpperCase(), color: accent, b: true }], { size: 9.5, after: 0, lh: 1.2 })],
+      paras: [para([{ t: eyebrow.toUpperCase(), color: C.teal }], { size: 10, after: 0, lh: 1.2 })],
     }))
   }
   s.push(textBox(id(), {
     x: PAD_X + 4, y: 62, w: SLIDE_W - PAD_X * 2 - 90, h: 46,
-    paras: [para([{ t: title, color: C.ink, b: true }], { size: 21, after: 0, lh: 1.15 })],
+    paras: [para([{ t: title, color: C.ink }], { size: 22, after: 0, lh: 1.15 })],
   }))
   s.push(textBox(id(), {
     x: PAD_X + 4, y: SLIDE_H - 46, w: SLIDE_W - PAD_X * 2 - 60, h: 20,
-    paras: [para([{ t: footL, color: C.muted }], { size: 9, after: 0, lh: 1.2 })],
+    paras: [para([{ t: footL, color: C.ink }], { size: 9, after: 0, lh: 1.2 })],
   }))
   s.push(textBox(id(), {
     x: SLIDE_W - PAD_X - 60, y: SLIDE_H - 46, w: 56, h: 20,
-    paras: [para([{ t: footR, color: C.muted }], { size: 9, after: 0, lh: 1.2, align: 'r' })],
+    paras: [para([{ t: footR, color: C.ink }], { size: 9, after: 0, lh: 1.2, align: 'r' })],
   }))
   return s
 }
@@ -253,7 +255,7 @@ function renderBlocks(id, blocks, accent) {
       shapes.push(table(id(), {
         x: BODY.x, y: y + 4, w: BODY.w, cols: share,
         rows: [b.header.map(stripMd), ...b.rows.map((r) => r.map(stripMd))],
-        headFill: '#f1f5f9',
+        headFill: C.panel,
       }))
       y += h
       continue
@@ -261,7 +263,7 @@ function renderBlocks(id, blocks, accent) {
 
     if (b.t === 'quote') {
       flushRun()
-      shapes.push(shape(id(), { x: BODY.x, y: y + 2, w: 3, h: h - 10, fill: accent, radius: 1.5 }))
+      shapes.push(shape(id(), { x: BODY.x, y: y + 2, w: 3, h: h - 10, fill: accent }))
       shapes.push(textBox(id(), {
         x: BODY.x + 12, y, w: BODY.w - 12, h,
         paras: [para(runsOf(b.text, { color: C.ink }), { size: 13, lh: 1.4, after: 0 })],
@@ -272,12 +274,12 @@ function renderBlocks(id, blocks, accent) {
 
     const st = styleOf(b)
     const p = b.t === 'code'
-      ? b.lines.map((ln) => para([{ t: ln, color: C.ink2, mono: true }], { size: st.size, lh: st.lh, after: 0, mono: true }))
+      ? b.lines.map((ln) => para([{ t: ln, color: C.ink }], { size: st.size, lh: st.lh, after: 0 }))
       : b.t === 'rung'
-        ? [para([{ t: b.lead, b: true, color: C.ink }, { t: `   ${b.text}`, color: st.color }],
+        ? [para([{ t: b.lead, color: C.teal }, { t: `   ${b.text}`, color: st.color }],
           { size: st.size, lh: st.lh, after: st.after })]
         : [para(runsOf(b.text, { color: st.color }), {
-        size: st.size, color: st.color, bold: st.bold, lh: st.lh,
+        size: st.size, color: st.color, lh: st.lh,
         after: st.after, before: st.before,
         bullet: b.t === 'li' ? (b.depth ? 'sub' : true) : b.t === 'num' ? 'num' : undefined,
         indent: b.t === 'li' || b.t === 'num' ? (b.depth ?? 0) : 0,
@@ -297,20 +299,20 @@ function coverSlide(id, item, stamp) {
   const title = item.conceptTitle || item.title || 'Untitled idea'
   const v = item.verdict ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' } : computeVerdict(item)
   const s = []
-  s.push(shape(id(), { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H, fill: C.bg }))
-  s.push(shape(id(), { x: 0, y: 0, w: SLIDE_W, h: 6, fill: C.ladder }))
+  s.push(shape(id(), { x: 0, y: 0, w: SLIDE_W, h: SLIDE_H, fill: C.cover }))
+  s.push(shape(id(), { x: 0, y: 0, w: SLIDE_W, h: 6, fill: C.coverRule }))
   s.push(textBox(id(), {
     x: 80, y: 150, w: SLIDE_W - 300, h: 24,
-    paras: [para([{ t: 'POINTZERO · POINTZERO', color: C.ladder, b: true }], { size: 11, lh: 1.2, after: 0 })],
+    paras: [para([{ t: 'POINTZERO · POINTZERO', color: C.white }], { size: 12, lh: 1.2, after: 0 })],
   }))
   s.push(textBox(id(), {
     x: 80, y: 186, w: SLIDE_W - 240, h: 130,
-    paras: [para([{ t: title, color: C.ink, b: true }], { size: 40, lh: 1.1, after: 0 })],
+    paras: [para([{ t: title, color: C.white }], { size: 40, lh: 1.1, after: 0 })],
   }))
   if (item.problemStatement) {
     s.push(textBox(id(), {
       x: 80, y: 330, w: 760, h: 110,
-      paras: [para([{ t: clip(stripMd(item.problemStatement), 320), color: C.ink3 }], { size: 13.5, lh: 1.5, after: 0 })],
+      paras: [para([{ t: clip(stripMd(item.problemStatement), 320), color: C.white }], { size: 14, lh: 1.5, after: 0 })],
     }))
   }
 
@@ -318,16 +320,16 @@ function coverSlide(id, item, stamp) {
   let x = 80
   const chipRow = []
   if (v?.verdict) chipRow.push({ label: 'Verdict', value: v.verdict, tone: C.verd })
-  if (item.compositeScore != null) chipRow.push({ label: 'Composite score', value: `${item.compositeScore} / 100`, tone: C.ladder })
-  if (item.wedge) chipRow.push({ label: 'Wedge', value: wedgeLabel(item.wedge), tone: C.fut })
+  if (item.compositeScore != null) chipRow.push({ label: 'Composite score', value: `${item.compositeScore} / 100`, tone: C.teal })
+  if (item.wedge) chipRow.push({ label: 'Wedge', value: wedgeLabel(item.wedge), tone: C.research })
   for (const cch of chipRow) {
     const w = Math.max(190, 26 + cch.value.length * 9)
-    s.push(shape(id(), { x, y: 470, w, h: 62, fill: C.card, stroke: C.line, radius: 10 }))
+    s.push(shape(id(), { x, y: 470, w, h: 62, fill: C.card, stroke: C.line }))
     s.push(textBox(id(), {
       x: x + 14, y: 478, w: w - 24, h: 48,
       paras: [
-        para([{ t: cch.label.toUpperCase(), color: C.muted, b: true }], { size: 8.5, lh: 1.2, after: 3 }),
-        para([{ t: cch.value, color: cch.tone, b: true }], { size: 14, lh: 1.2, after: 0 }),
+        para([{ t: cch.label.toUpperCase(), color: C.ink }], { size: 9, lh: 1.2, after: 3 }),
+        para([{ t: cch.value, color: cch.tone }], { size: 15, lh: 1.2, after: 0 }),
       ],
     }))
     x += w + 14
@@ -335,14 +337,14 @@ function coverSlide(id, item, stamp) {
 
   s.push(textBox(id(), {
     x: 80, y: SLIDE_H - 62, w: SLIDE_W - 160, h: 22,
-    paras: [para([{ t: `Generated ${stamp}`, color: C.muted }], { size: 9.5, lh: 1.2, after: 0 })],
+    paras: [para([{ t: `Generated ${stamp}`, color: C.white }], { size: 9.5, lh: 1.2, after: 0 })],
   }))
   return slideXml(s)
 }
 
 function contentsSlide(id, item, titles, stamp) {
   const s = chrome(id, {
-    eyebrow: 'Contents', title: 'What this deck covers', accent: C.ladder,
+    eyebrow: 'Contents', title: 'What this deck covers', accent: C.teal,
     footL: item.conceptTitle || item.title, footR: '2',
   })
   const half = Math.ceil(titles.length / 2)
@@ -352,13 +354,13 @@ function contentsSlide(id, item, titles, stamp) {
     s.push(textBox(id(), {
       x: BODY.x + ci * (BODY.w / 2), y: BODY.y, w: BODY.w / 2 - 20, h: BODY.h,
       paras: col.map((t, i) => para(
-        [{ t: `${String(ci * half + i + 1).padStart(2, '0')}   `, color: C.muted, b: true }, { t, color: C.ink2 }],
+        [{ t: `${String(ci * half + i + 1).padStart(2, '0')}   `, color: C.teal }, { t, color: C.ink }],
         { size: 12.5, lh: 1.35, after: 9 })),
     }))
   })
   s.push(textBox(id(), {
     x: BODY.x, y: BODY.y + BODY.h - 26, w: BODY.w, h: 22,
-    paras: [para([{ t: `Generated ${stamp}`, color: C.muted }], { size: 9, lh: 1.2, after: 0 })],
+    paras: [para([{ t: `Generated ${stamp}`, color: C.ink }], { size: 9, lh: 1.2, after: 0 })],
   }))
   return slideXml(s)
 }

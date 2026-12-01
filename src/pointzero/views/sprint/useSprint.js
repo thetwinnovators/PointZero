@@ -18,10 +18,13 @@ import { loadItems, saveItem } from '../../core/storage.js'
 import { runSprint } from '../../core/runner.js'
 import { researchSearch } from '../../core/api.js'
 import { streamChat } from '../../lib/llm/ollama.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
+import { contextPressure } from '../../lib/llm/context.js'
 import { debounce } from '../../lib/debounce.js'
 import { showToast } from '../../ui/toastStore.js'
 import { DISCOVERY_STAGES } from '../../core/intentDiscovery.js'
 import { buildCompetitiveResearchPayload } from '../../core/sprintDocs.js'
+import { syncDerived } from '../../core/evidenceOps.js'
 
 export const TEXT_FIELDS = [
   'followUpQuestions', 'problemDiscovery', 'competitiveResearch', 'intentDiscovery',
@@ -54,7 +57,16 @@ export function useSprint(id) {
   useEffect(() => {
     let live = true
     fetchItem()
-      .then((found) => { if (!live) return; if (found) setItem(found); else setMissing(true) })
+      .then((found) => {
+        if (!live) return
+        if (!found) { setMissing(true); return }
+        // A sprint scored by older rules gets its stored score, verdict and
+        // coverage brought in line with the code (recorded in its history),
+        // so exports and lists show what this page shows.
+        const synced = syncDerived(found)
+        setItem(synced.item)
+        if (synced.changed && found.status !== 'running') saveItem(synced.item).catch(() => {})
+      })
       .catch(() => { if (live) setMissing(true) })
     return () => { live = false; runAbort.current?.abort(); genAbort.current?.abort() }
   }, [fetchItem, setItem])
@@ -129,11 +141,16 @@ export function useSprint(id) {
     setGenerateError(null)
     setItem({ ...base, [field]: '' })
     let text = ''
+    const meta = {}
+    const messages = [
+      { role: 'system', content: payload.systemOverride },
+      { role: 'user', content: payload.message },
+    ]
+    // FR-18: say so before sending a prompt that leaves little room to answer.
+    const pressure = contextPressure(messages, OLLAMA_CONFIG.numCtx)
+    if (pressure.tight) showToast({ severity: 'warning', title: 'Long prompt', body: `This uses about ${pressure.estimatedTokens} of the model's ${pressure.numCtx} tokens, so the answer may be cut short. Shorter source text leaves more room.`, durationMs: 9000 })
     try {
-      for await (const chunk of streamChat([
-        { role: 'system', content: payload.systemOverride },
-        { role: 'user', content: payload.message },
-      ], { signal: ctrl.signal })) {
+      for await (const chunk of streamChat(messages, { signal: ctrl.signal, meta })) {
         if (ctrl.signal.aborted) break
         text += chunk
         setItem({ ...latest.current, [field]: text })
@@ -144,7 +161,9 @@ export function useSprint(id) {
       setGenerating(null)
       genAbort.current = null
       if (!text && !ctrl.signal.aborted) {
-        setGenerateError((prev) => prev ?? { field, message: 'The model sent back nothing. Ollama may be offline, or the model failed to load.' })
+        setGenerateError((prev) => prev ?? { field, message: meta.thinking
+          ? 'The model spent its whole answer thinking and wrote nothing. Thinking models (for example qwen3) do this; pick a non-thinking model in Settings.'
+          : 'The model sent back nothing. Ollama may be offline, or the model failed to load.' })
       }
       // Keep what was there if nothing came back; otherwise save the new text.
       await save({ ...latest.current, [field]: text || base[field] || '', updatedAt: now() })

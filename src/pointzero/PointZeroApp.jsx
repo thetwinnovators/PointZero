@@ -6,13 +6,15 @@
 //   /ideas                     every sprint, with filters, and Scout's suggestions
 //   /sprints/:id               one sprint: Define, Analyse, Decide, Build (?phase=)
 //   /sprints/:id/print/:type   printable sprint, user-test and PRD views
+//   /settings                  the model and web research
 //   anything else              NotFound (the server also answers it with 404)
 
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, NavLink, Link } from 'react-router-dom'
 import ToastContainer from './ui/ToastContainer.jsx'
 import { initModelSelection } from './lib/llm/modelSelector.js'
-import { warmupOllama } from './lib/llm/ollama.js'
+import { refreshHealth } from './lib/llm/health.js'
+import HealthBanner from './views/settings/HealthBanner.jsx'
 import NotFound from './NotFound.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
@@ -20,6 +22,7 @@ const HomeView    = lazy(() => import('./views/home/HomeView.jsx'))
 const IdeasView   = lazy(() => import('./views/ideas/IdeasView.jsx'))
 const SprintWorkspace = lazy(() => import('./views/sprint/SprintWorkspace.jsx'))
 const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
+const SettingsView = lazy(() => import('./views/settings/SettingsView.jsx'))
 
 const navClass = ({ isActive }) =>
   `inline-flex h-14 items-center border-b-2 px-1 text-body transition-colors ${isActive ? 'border-primary font-medium text-ink' : 'border-transparent text-ink hover:border-line'}`
@@ -35,6 +38,7 @@ function Header() {
         <nav aria-label="Primary" className="flex items-center gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass}>New sprint</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass}>Ideas</NavLink>
+          <NavLink to="/settings" data-pz-id="shell.nav.settings" className={navClass}>Settings</NavLink>
         </nav>
       </div>
     </header>
@@ -52,8 +56,9 @@ function Loading() {
 }
 
 export default function PointZeroApp() {
-  // Pick the best installed Ollama model, then load it so the first call is fast.
-  useEffect(() => { initModelSelection().finally(() => warmupOllama()) }, [])
+  // Pick the best installed Ollama model, then check that it answers (FR-16).
+  // The check loads the model, so the first real call is fast too.
+  useEffect(() => { initModelSelection().finally(() => refreshHealth()) }, [])
 
   return (
     <div className="flex min-h-screen flex-col bg-page text-ink">
@@ -61,6 +66,7 @@ export default function PointZeroApp() {
         Skip to content
       </a>
       <Header />
+      <HealthBanner />
       <main id="main" className="min-w-0 flex-1">
         <Suspense fallback={<Loading />}>
           <Routes>
@@ -70,6 +76,7 @@ export default function PointZeroApp() {
             <Route path="/sprints/:id/print/sprint" element={<SprintPrint type="sprint" />} />
             <Route path="/sprints/:id/print/user-test" element={<SprintPrint type="user-test" />} />
             <Route path="/sprints/:id/print/prd" element={<SprintPrint type="prd" />} />
+            <Route path="/settings" element={<SettingsView />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

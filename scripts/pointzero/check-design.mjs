@@ -34,6 +34,67 @@ const SCAN_FILES = ['src/pointzero/PointZeroApp.jsx', 'src/pointzero/NotFound.js
 const PALETTE = 'white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 const UTIL = 'text|bg|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow'
 const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4])
+
+// ── Exports (PDF, PPTX, HTML, SVG, print views) ─────────────────────────────
+// Files that write documents outside the app's stylesheet, so they may hold
+// colour values, but only colours from the PRD palette (§7.3), and the same
+// radius and weight rules apply ("exports included", user rules 2026-12-01).
+export const EXPORT_FILES = [
+  'daemon/src/pointzero/report/sprintPdf.ts',
+  'daemon/src/pointzero/report/htmlPdf.ts',
+  'daemon/src/pointzero/report/brand.ts',
+  'daemon/src/pointzero/report/markdown.ts',
+  'src/pointzero/core/exportPptx.js',
+  'src/pointzero/core/intentDiscoveryExport.js',
+  'src/pointzero/core/intentDiscoverySvg.js',
+  'src/pointzero/views/SprintPrint.jsx',
+]
+export const PRD_PALETTE = new Set([
+  '#FFFFFF',
+  '#002F35', '#006E74', '#4D9A9E', '#BFDBDC',   // teal
+  '#005974', '#0097AC', '#82CCD6', '#E8F6F7',   // blue-teal
+  '#050404', '#231F20', '#939192', '#EBEBEB',   // neutral
+  '#490447', '#881E87', '#C591C4', '#F4EBF4',   // purple
+  '#007C3C', '#01B27C', '#82D9BF', '#E8F8F3',   // green
+  '#000E1A', '#003C51', '#82A0AA', '#E8EEEF',   // navy
+  '#F92C1F', '#FC6A59', '#FEB6AE', '#FFF2F0',   // red / coral
+  '#BCAF8C', '#DBD3BD', '#EDE9DF', '#FCFBF9',   // sand
+  '#3A3540', '#7A7480', '#BEBBC1', '#F3F2F4',   // slate
+])
+
+/** Findings for an export file: palette colours only, radius and weight rules, no bold. */
+export function checkExport(file, text) {
+  const out = []
+  text.split(/\r?\n/).forEach((line, i) => {
+    const hit = (rule, msg) => out.push({ file, line: i + 1, rule, msg })
+    for (const m of line.matchAll(/(?<![\w&/#-])#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g)) {
+      const hex = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1]
+      if (!PRD_PALETTE.has(`#${hex.toUpperCase()}`)) hit('export-colour', `#${m[1]} is not a PointZero palette colour`)
+    }
+    // PPTX colours are written without '#'
+    for (const m of line.matchAll(/\b(?:color|fill|lineColor|fontColor|bgColor)\s*:\s*['"]([0-9a-fA-F]{6})['"]/g)) {
+      if (!PRD_PALETTE.has(`#${m[1].toUpperCase()}`)) hit('export-colour', `${m[1]} is not a PointZero palette colour`)
+    }
+    if (/\bbold\s*:\s*true\b|\bb="1"/.test(line)) hit('weight', 'bold (700) in an export; use semibold (600)')
+    for (const m of line.matchAll(/font-?weight\s*:\s*['"]?(\d{3}|bold(?:er)?)/gi)) {
+      const n = /^bold/i.test(m[1]) ? 700 : Number(m[1])
+      if (n > 600 || n < 300) hit('weight', `${m[0]}: weight is 300–600`)
+    }
+    for (const m of line.matchAll(/border-radius\s*:\s*([\d.]+)(px|%)?/gi)) {
+      const v = Number(m[1])
+      if (m[2] === '%' ? v > 0 : v > 4) hit('radius', `${m[0]}: radius is 0, 2, 3 or 4 px`)
+    }
+    for (const m of line.matchAll(/\b(rx|ry|rectRadius)\s*[=:]\s*['"]?([\d.]+)/g)) {
+      if (Number(m[2]) > 4) hit('radius', `${m[0]}: radius is 0, 2, 3 or 4 px`)
+    }
+    if (/<circle\b/.test(line)) hit('radius', '<circle>: shapes have corners of 0–4 px')
+    for (const m of line.matchAll(/font-family\s*:\s*([^;"'`]+)/gi)) {
+      if (!/Inter|STACK|\$\{/.test(m[1])) hit('font', `${m[0].trim()}: exports use Inter`)
+    }
+  })
+  return out
+}
+
 const ALLOWED_WEIGHTS = new Set([300, 400, 500, 600])
 
 /** Rule findings for one file's text. Pure; exported for tests. */
@@ -166,6 +227,7 @@ function main() {
   for (const p of files) {
     const r = rel(p)
     const text = readFileSync(p, 'utf8')
+    if (EXPORT_FILES.includes(r)) continue          // checked by checkExport below
     const legacy = isLegacy(r) || r === LEGACY_CSS
     findings.push(...checkSource(r, text, { legacy, tokens: r === TOKENS }))
     if (isLegacy(r) && checkSource(r, text).length === 0) legacyClean.push(r)
@@ -174,13 +236,17 @@ function main() {
   for (const r of legacyClean) findings.push({ file: r, line: 0, rule: 'legacy-list', msg: 'follows every rule now; take it off the legacy list' })
   if (LEGACY_FILES.length === 0 && existsSync(join(ROOT, LEGACY_CSS))) findings.push({ file: LEGACY_CSS, line: 0, rule: 'legacy-list', msg: 'no legacy files remain; delete this file' })
 
+  for (const f of EXPORT_FILES) {
+    if (existsSync(join(ROOT, f))) findings.push(...checkExport(f, readFileSync(join(ROOT, f), 'utf8')))
+  }
+
   const colours = tokenColours(readFileSync(join(ROOT, TOKENS), 'utf8'))
   findings.push(...checkContrast(colours))
 
   const html = readFileSync(join(ROOT, 'pointzero.html'), 'utf8')
   if (!/<meta name="color-scheme" content="light"/.test(html)) findings.push({ file: 'pointzero.html', line: 0, rule: 'dark-mode', msg: 'missing <meta name="color-scheme" content="light">' })
 
-  console.log(`PointZero design check: ${files.length} files (${LEGACY_FILES.length} legacy, skipped for colour, radius and weight), ${PAIRS.length} contrast pairs.`)
+  console.log(`PointZero design check: ${files.length} files (${LEGACY_FILES.length} legacy, skipped for colour, radius and weight), ${EXPORT_FILES.length} export files, ${PAIRS.length} contrast pairs.`)
   if (findings.length) {
     for (const f of findings) console.error(`  ${f.file}${f.line ? `:${f.line}` : ''}  [${f.rule}] ${f.msg}`)
     console.error(`\nFAIL — ${findings.length} finding(s).`)

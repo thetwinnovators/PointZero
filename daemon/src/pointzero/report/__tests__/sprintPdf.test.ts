@@ -266,3 +266,40 @@ describe('the discovery section', () => {
     expect(none).toContain('The discovery stage writes this interview.')
   })
 })
+
+describe('Phase 4c: PRD weights, coverage, launch kit, brand', () => {
+  const base = {
+    id: 's', title: 'Gym churn', problemStatement: 'p', verdict: 'VALIDATE', compositeScore: 80,
+    pillarCoverage: { scored: 4, total: 5, unmapped: ['Impact'] },
+    stage5: { pillars: { Desirability: { score: 8, weight: 99 }, Feasibility: { score: 8 }, Viability: { score: 8 }, Defensibility: { score: 8 }, Impact: { score: 2, weight: 20 } } },
+  }
+
+  it('shows the PRD weights, never the model\'s, and marks unknown pillars as left out', () => {
+    const html = renderSprintHtml(base as any, '2026-12-01')
+    expect(html).toContain('25% weight')
+    expect(html).not.toContain('99% weight')
+    expect(html).toMatch(/Impact<span class="bar-w">not one of the five pillars; left out of the score/)
+    expect(html).toContain('4/5 pillars, not comparable with other sprints')
+  })
+
+  it('includes the launch kit text, escapes it, and names the HTML artifacts without embedding them (FR-23)', () => {
+    const html = renderSprintHtml({ ...base, buildKit: { artifacts: {
+      onePager: { markdown: '# Gym churn\nA one-pager <script>x</script>' },
+      experimentPlan: { markdown: '1. Smoke test' },
+      landingPage: { html: '<html><script>alert(1)</script></html>' },
+    } } } as any, '2026-12-01')
+    expect(html).toContain('Launch kit')
+    expect(html).toContain('Smoke test')
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('Also generated: a landing page')
+  })
+
+  it('leaves the launch kit section out when there is none', () => {
+    expect(renderSprintHtml(base as any, '2026-12-01')).not.toContain('Launch kit')
+  })
+
+  it('the mark is square, and the cover has no circles', () => {
+    const html = renderSprintHtml(base as any, '2026-12-01')
+    expect(html).not.toMatch(/<circle|border-radius:\s*50%/)
+  })
+})

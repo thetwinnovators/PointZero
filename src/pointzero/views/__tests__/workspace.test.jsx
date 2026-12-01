@@ -86,8 +86,11 @@ describe('workspace', () => {
     }
     await waitFor(() => expect(store.saved.at(-1).verdict).toBe('BUILD'))
     expect(store.saved.at(-1).verdictRationale).toMatch(/60%/)
-    expect(store.saved.at(-1).compositeScore).toBeUndefined()                                // never written here
-    expect(await screen.findByText(/Validate → Build/)).toBeTruthy()                         // change note (FR-10)
+    expect(store.saved.at(-1).compositeScore).toBe(80)                                       // computed by code from the pillars, unchanged by evidence
+    // The change note (FR-10): in a toast now, and kept in the verdict history.
+    await waitFor(() => expect(screen.getAllByText(/Validate → Build/).length).toBeGreaterThanOrEqual(2))
+    expect(screen.getByText(/Verdict history \(1\)/)).toBeTruthy()
+    expect(store.saved.at(-1).verdictHistory).toHaveLength(1)
   })
 
   it('records a disposition without changing the run status', async () => {

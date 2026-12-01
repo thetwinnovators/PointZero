@@ -68,6 +68,7 @@ function RunPanel({ s }) {
           const Icon = m.icon
           const retryable = !isRunning && ready && st.state !== 'done' && st.state !== 'running'
           const raw = item.stageRaw?.[st.key]
+          const ctx = item.contextWarnings?.[st.key]
           return (
             <li key={st.key} className="flex flex-col gap-1 px-3 py-2" data-pz-entity="stage" data-pz-entity-id={st.key}>
               <div className="flex flex-wrap items-center gap-2">
@@ -89,6 +90,12 @@ function RunPanel({ s }) {
               </div>
               {(st.state === 'failed' || st.state === 'empty') && (
                 <p className="text-caption font-normal text-ink">{STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing} Expected: {STAGE_EXPECTED[st.key]}</p>
+              )}
+              {ctx && (
+                <p className="flex items-start gap-1.5 text-caption font-normal text-ink">
+                  <AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-park-accent" aria-hidden="true" />
+                  The prompt for this stage used about {ctx.estimatedTokens} of the model's {ctx.numCtx} tokens, leaving little room for the answer; it may have been cut short. A shorter problem statement or discovery leaves more room.
+                </p>
               )}
               {raw && (
                 <details className="text-caption">

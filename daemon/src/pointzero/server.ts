@@ -51,6 +51,7 @@ const REPO_ROOT = resolve(here, '..', '..', '..')
 export const APP_ROUTES = [
   /^\/$/,
   /^\/ideas\/?$/,
+  /^\/settings\/?$/,
   /^\/sprints\/[^/]+\/?$/,
   /^\/sprints\/[^/]+\/print\/(sprint|user-test|prd)\/?$/,
 ]

@@ -114,3 +114,20 @@ describe('Ideas list rows', () => {
     expect(sortRows(rows, 'title', 'asc').map((r) => r.id)).toEqual(['a', 'b', 'c'])
   })
 })
+
+describe('PRD prompt evidence (FR-22)', async () => {
+  const { buildGeneratePRDPayload } = await import('../sprintChatBridge.js')
+  it('carries pillar coverage, the evidence count and the qualifying items; never calls suggestions validated', () => {
+    const p = five(8)
+    p.Desirability.evidence = [{ id: 'u', source: 'user_discovery', kind: 'interview', claim: '9 of 12 owners track lapses by hand', date: '2026-11-20' }]
+    p.Viability.evidence = [{ id: 'd', source: 'llm', claim: 'draft only', url: 'https://x.org' }]
+    const { message, systemOverride } = buildGeneratePRDPayload({ title: 'T', problemStatement: 'p', stage5: { pillars: p }, stage6: { next30Days: ['a'] } })
+    expect(message).toMatch(/5\/5 pillars scored/)
+    expect(message).toMatch(/1 of 5 pillars have evidence that is not the model's own/)
+    expect(message).toMatch(/Desirability: 9 of 12 owners track lapses by hand \(your interview, 2026-11-20\)/)
+    expect(message).not.toMatch(/draft only/)
+    expect(message).not.toMatch(/Validated next steps/)
+    expect(message).toMatch(/Evidence and confidence/)
+    expect(systemOverride).toMatch(/Never claim evidence/)
+  })
+})

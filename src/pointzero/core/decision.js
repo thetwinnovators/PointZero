@@ -3,33 +3,43 @@
 // the same rules computeVerdict applies (composite ≥ 70, no pillar below 4,
 // qualifying evidence on ≥ 60% of pillars) and never decides anything itself.
 
-import { computeCompositeScore, PILLAR_WEIGHTS } from './shared.js'
+import { computeCompositeScore } from './shared.js'
+import { PILLAR_WEIGHTS, mapPillars } from './pillars.js'
 import { PILLAR_NAMES, scoredPillars, evidenceCoverage, toScore } from './coverage.js'
 import { DEFAULT_FRESHNESS, evidenceQualifies, blockedReason, summariseEvidence } from './freshness.js'
 
-/** One row per pillar: score, weight, evidence counts by source, freshness picture. */
+/**
+ * One row per pillar: the five first (FR-11 mapping), then any name the
+ * scorecard used that is not one of them (left out of the score). `name` is
+ * what to show, `key` is where the entry is stored in stage5.pillars (what
+ * evidence actions address).
+ */
 export function pillarRows(item, now = new Date()) {
   const pillars = item?.stage5?.pillars ?? {}
   const th = item?.researchSettings ?? DEFAULT_FRESHNESS
-  const names = [...PILLAR_NAMES, ...Object.keys(pillars).filter((n) => !PILLAR_NAMES.includes(n))]
-  return names.map((name) => {
-    const p = pillars[name]
+  const { byPillar, unmapped } = mapPillars(pillars)
+  const row = (name, key, mapped) => {
+    const p = pillars[key]
     const ev = (Array.isArray(p?.evidence) ? p.evidence : []).filter((e) => e && !e.rejectedAt)
     const score = toScore(p?.score)
     return {
-      name,
-      mapped: PILLAR_NAMES.includes(name),
+      name, key, mapped,
+      reason: mapped ? null : (unmapped.find((u) => u.name === key)?.reason ?? 'unknown'),
       score: Number.isFinite(score) ? score : null,
-      weight: PILLAR_WEIGHTS[name] ?? null,
+      weight: mapped ? PILLAR_WEIGHTS[name] : null,
       counts: {
         discovery: ev.filter((e) => e.source === 'user_discovery').length,
         web: ev.filter((e) => e.source === 'web' && e.confirmedAt).length,
         drafts: ev.filter((e) => e.source === 'llm' || (e.source === 'web' && !e.confirmedAt)).length,
       },
-      qualifying: ev.some((e) => evidenceQualifies(e, now, th)),
+      qualifying: mapped && ev.some((e) => evidenceQualifies(e, now, th)),
       freshness: summariseEvidence(ev, now, th),
     }
-  }).filter((r) => r.mapped || r.score != null || r.counts.discovery + r.counts.web + r.counts.drafts > 0)
+  }
+  return [
+    ...PILLAR_NAMES.map((p) => row(p, byPillar[p]?.name ?? p, true)),
+    ...unmapped.map((u) => row(u.name, u.name, false)),
+  ]
 }
 
 /** Freshness over every pillar (Decision view: oldest source and breakdown, RS-13). */
@@ -63,7 +73,10 @@ export function whyNotBuild(item, now = new Date()) {
   if (blocked.stale || blocked.undated) {
     out.push({ kind: 'age', text: `Confirmed sources not counted because of their age: ${[blocked.stale && `${blocked.stale} stale`, blocked.undated && `${blocked.undated} undated`].filter(Boolean).join(', ')}. Add a recent source, or record why the old one still holds.` })
   }
-  const mapped = entries.filter((p) => PILLAR_NAMES.includes(p.name)).length
-  if (mapped < PILLAR_NAMES.length) out.push({ kind: 'coverage', text: `Only ${mapped} of 5 pillars have a score, so this score is not comparable with other sprints. Re-run the scorecard (stage 5).` })
+  if (entries.length < PILLAR_NAMES.length) {
+    const { unmapped } = mapPillars(item.stage5.pillars)
+    const extra = unmapped.length ? ` The scorecard also used ${unmapped.map((u) => `"${u.name}"`).join(', ')}, which ${unmapped.length === 1 ? 'is' : 'are'} not one of the five and ${unmapped.length === 1 ? 'is' : 'are'} left out.` : ''
+    out.push({ kind: 'coverage', text: `Only ${entries.length} of 5 pillars have a score, so this score is not comparable with other sprints.${extra} Re-run the scorecard (stage 5).` })
+  }
   return out
 }

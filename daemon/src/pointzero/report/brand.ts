@@ -67,10 +67,15 @@ export function fontFace(): { css: string; missing: string[] } {
   return cached
 }
 
-/** The PointZero mark: a ring with its origin point. Flat SVG, print-safe. */
+/**
+ * The PointZero mark: a square frame with its origin point, the same square
+ * as the app's header. Square because PointZero's corners are 0–4 px, in
+ * exports too. Flat SVG, print-safe.
+ */
 export function wordmark(height: number, colour = '#FFFFFF'): string {
-  const r = height / 2
+  const inset = 1.2
+  const dot = height / 4.5
   return `<svg width="${height}" height="${height}" viewBox="0 0 ${height} ${height}" fill="none" aria-hidden="true">`
-    + `<circle cx="${r}" cy="${r}" r="${(r - 2).toFixed(1)}" stroke="${colour}" stroke-width="2.4"/>`
-    + `<circle cx="${r}" cy="${r}" r="${(height / 9).toFixed(1)}" fill="${colour}"/></svg>`
+    + `<rect x="${inset}" y="${inset}" width="${(height - 2 * inset).toFixed(1)}" height="${(height - 2 * inset).toFixed(1)}" rx="2" stroke="${colour}" stroke-width="2.4"/>`
+    + `<rect x="${((height - dot) / 2).toFixed(1)}" y="${((height - dot) / 2).toFixed(1)}" width="${dot.toFixed(1)}" height="${dot.toFixed(1)}" fill="${colour}"/></svg>`
 }

@@ -1,0 +1,177 @@
+// src/pointzero/views/settings/SettingsView.jsx — Settings: the model and web research.
+//
+// Model: Ollama's status, the installed models (thinking models flagged,
+// FR-17), the context window (never above 4096), and a test that the model
+// answers (FR-16). Web research: the search service's address, engines,
+// freshness thresholds, a connection test, and the privacy notice
+// (research update §3.7).
+
+import { useEffect, useState } from 'react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { TextField } from '../../design/components/Field.jsx'
+import { Section } from '../sprint/parts.jsx'
+import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
+import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
+import { getResearchSettings, saveResearchSettings, testResearch } from '../../core/api.js'
+import { showToast } from '../../ui/toastStore.js'
+
+const CONTEXT_OPTIONS = [2048, 3072, 4096]
+const RECOMMENDED = 'qwen2.5:7b'
+
+function HealthLine({ health, checking }) {
+  if (checking && !health) return <p className="text-body text-ink" role="status">Checking the model…</p>
+  if (!health) return null
+  const ok = health.state === 'ok'
+  const Icon = ok ? CheckCircle2 : AlertTriangle
+  return (
+    <p className="flex items-start gap-2 text-body text-ink" role="status">
+      <Icon size={16} strokeWidth={1.5} className={`mt-0.5 flex-shrink-0 ${ok ? 'text-build' : 'text-drop-accent'}`} aria-hidden="true" />
+      <span>{ok ? `“${health.model}” is installed and answers.` : health.message}{checking ? ' Checking again…' : ''}</span>
+    </p>
+  )
+}
+
+function ModelSettings() {
+  const [models, setModels] = useState(null)
+  const [model, setModel] = useState(OLLAMA_CONFIG.model)
+  const [ctx, setCtx] = useState(OLLAMA_CONFIG.numCtx)
+  const [h, setH] = useState({ health: null, checking: false })
+
+  useEffect(() => subscribeHealth((health, checking) => setH({ health, checking })), [])
+  useEffect(() => { listModels().then(setModels) }, [])
+
+  function choose(name) {
+    setModel(name)
+    setOllamaModel(name, { explicit: true })
+    refreshHealth()
+  }
+
+  return (
+    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis.">
+      <HealthLine health={h.health} checking={h.checking} />
+      <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
+
+      {models === null ? (
+        <p className="text-body text-ink">Ollama could not be reached, so the installed models cannot be listed. Start Ollama, then reload this page.</p>
+      ) : models.length === 0 ? (
+        <p className="text-body text-ink">No models are installed. In a terminal: <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code></p>
+      ) : (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 text-caption text-ink">Installed models</legend>
+          {models.map((m) => (
+            <label key={m.name} className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-body text-ink ${model === m.name ? 'border-primary bg-primary-tint' : 'border-line'}`}>
+              <input type="radio" name="model" data-pz-id="settings.model.choice" data-pz-entity-id={m.name} checked={model === m.name} onChange={() => choose(m.name)} className="accent-primary" />
+              <span className="font-medium">{m.name}</span>
+              {m.size ? <span className="text-caption font-normal tabular-nums">{(m.size / 1e9).toFixed(1)} GB</span> : null}
+              {m.name.startsWith(RECOMMENDED) && <span className="text-caption font-normal">Recommended</span>}
+              {isThinkingModel(m.name) && (
+                <span className="inline-flex items-center gap-1 text-caption font-normal">
+                  <AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />Thinking model: stages may come back empty
+                </span>
+              )}
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      <label className="flex flex-col gap-1.5 text-caption text-ink">
+        Context window (tokens)
+        <select
+          data-pz-id="settings.model.context"
+          value={ctx}
+          onChange={(e) => { const v = Number(e.target.value); setOllamaNumCtx(v); setCtx(OLLAMA_CONFIG.numCtx) }}
+          className="h-9 w-40 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink"
+        >
+          {CONTEXT_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <span className="font-normal">At most {MAX_NUM_CTX}. Larger windows do not fit this computer's GPU and make requests hang instead of fail. A smaller window is faster but leaves less room; PointZero warns when a prompt is close to the limit.</span>
+      </label>
+    </Section>
+  )
+}
+
+function ResearchSettings() {
+  const [s, setS] = useState(null)
+  const [form, setForm] = useState(null)
+  const [error, setError] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [testing, setTesting] = useState(false)
+  const [report, setReport] = useState(null)
+
+  useEffect(() => {
+    getResearchSettings()
+      .then((r) => { setS(r); setForm({ searxngUrl: r.searxngUrl ?? '', engines: (r.engines ?? []).join(', '), freshMonths: String(r.freshMonths ?? 24), agingMonths: String(r.agingMonths ?? 60) }) })
+      .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  }, [])
+
+  async function save() {
+    setSaving(true); setError(null)
+    try {
+      const next = await saveResearchSettings({
+        searxngUrl: form.searxngUrl.trim(),
+        engines: form.engines.split(',').map((x) => x.trim()).filter(Boolean),
+        freshMonths: Number(form.freshMonths), agingMonths: Number(form.agingMonths),
+      })
+      setS(next)
+      showToast({ severity: 'success', title: 'Research settings saved', durationMs: 3000 })
+    } catch (e) { setError(`${e?.message ?? e}`) } finally { setSaving(false) }
+  }
+
+  async function test() {
+    setTesting(true)
+    try { setReport((await testResearch()).health ?? null) } catch (e) { setReport({ ok: false, message: `${e?.message ?? e}` }) } finally { setTesting(false) }
+  }
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
+  return (
+    <Section id="settings-research" title="Web research" icon={Globe} description="Used only by sprints where you turn web research on. Searches go through a SearXNG service you run, never from the browser.">
+      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
+        <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
+        <span><span className="font-medium">Privacy: </span>Web research sends your search queries to the search engines your SearXNG instance uses. Your sprint content is not sent unless it appears in a query.</span>
+      </p>
+      {error && <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{error}</p>}
+      {form && (
+        <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save() }}>
+          <TextField pzId="settings.research.url" label="Search service address" value={form.searxngUrl} onChange={set('searxngUrl')} hint="Your SearXNG instance, for example http://127.0.0.1:8888. JSON output must be enabled in its settings." />
+          <TextField pzId="settings.research.engines" label="Engines (comma-separated; empty for the service's defaults)" value={form.engines} onChange={set('engines')} hint="Engines that answer on your instance, for example: bing, yandex, semantic scholar, arxiv." />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField pzId="settings.research.fresh" label="Fresh for (months)" type="number" min="1" max="240" value={form.freshMonths} onChange={set('freshMonths')} />
+            <TextField pzId="settings.research.aging" label="Aging until (months)" type="number" min="2" max="480" value={form.agingMonths} onChange={set('agingMonths')} hint="Older sources are stale and count only with a written reason." />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button pzId="settings.research.save" type="submit" variant="secondary" size="sm" icon={Save} loading={saving}>Save</Button>
+            <Button pzId="settings.research.test" variant="tertiary" size="sm" icon={RefreshCw} loading={testing} onClick={test}>Test connection</Button>
+          </div>
+        </form>
+      )}
+      {report && (
+        <div className="flex flex-col gap-1 rounded-md border border-line p-3 text-body text-ink" role="status">
+          <p className="flex items-center gap-2">
+            {report.ok ? <CheckCircle2 size={16} strokeWidth={1.5} className="text-build" aria-hidden="true" /> : <AlertTriangle size={16} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
+            {report.ok ? `Working: ${report.resultCount} results for a test search.` : 'Not working.'}
+          </p>
+          {report.message && <p className="text-caption font-normal">{report.message}</p>}
+          {report.reachable === false && <p className="text-caption font-normal">The service did not answer at {s?.searxngUrl}.</p>}
+          {report.jsonEnabled === false && <p className="text-caption font-normal">JSON output is off: add json to search.formats in its settings.yml.</p>}
+          {report.rateLimited && <p className="text-caption font-normal">The service is rate-limiting PointZero: allow-list this computer or turn its limiter off.</p>}
+          {report.failedEngines?.length > 0 && !report.message && <p className="text-caption font-normal">Engines that failed: {report.failedEngines.map((f) => `${f.engine} (${f.reason})`).join(', ')}.</p>}
+          {report.lastSuccessAt && <p className="text-caption font-normal">Last successful search: {new Date(report.lastSuccessAt).toLocaleString()}.</p>}
+        </div>
+      )}
+    </Section>
+  )
+}
+
+export default function SettingsView() {
+  return (
+    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-h1 text-ink">Settings</h1>
+        <p className="text-body text-ink">The local model PointZero uses, and the search service for web research.</p>
+      </div>
+      <ModelSettings />
+      <ResearchSettings />
+    </div>
+  )
+}

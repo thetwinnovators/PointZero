@@ -11,7 +11,9 @@
 
 import { evidenceQualifies, DEFAULT_FRESHNESS } from './freshness.js'
 
-export const PILLAR_NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+import { PILLAR_NAMES, mapPillars } from './pillars.js'
+
+export { PILLAR_NAMES }
 
 /**
  * A pillar's score as a number, or NaN when it has none. null, '' and
@@ -25,11 +27,16 @@ export function toScore(v) {
   return NaN
 }
 
-/** Scored pillars as [{ name, score, evidence }]; entries without a numeric score are left out. */
+/**
+ * The scored pillars among the five, as [{ name, key, score, evidence }]:
+ * `name` is the pillar (FR-11 mapping), `key` the name the scorecard used.
+ * Names that are not one of the five, and entries without a numeric score,
+ * are left out: they take no part in the score, the verdict or coverage.
+ */
 export function scoredPillars(pillars) {
-  if (!pillars || typeof pillars !== 'object') return []
-  return Object.entries(pillars)
-    .map(([name, v]) => ({ name, score: toScore(v?.score), evidence: Array.isArray(v?.evidence) ? v.evidence : null }))
+  const { byPillar } = mapPillars(pillars)
+  return PILLAR_NAMES.filter((p) => byPillar[p])
+    .map((p) => ({ name: p, key: byPillar[p].name, score: toScore(byPillar[p].entry?.score), evidence: Array.isArray(byPillar[p].entry?.evidence) ? byPillar[p].entry.evidence : null }))
     .filter((p) => Number.isFinite(p.score))
 }
 
@@ -41,14 +48,13 @@ export function evidenceCoverage(entries, now = new Date(), thresholds = DEFAULT
   return { backed, total, fraction: total ? backed / total : 0, none }
 }
 
-/** { scored, total: 5, unmapped: string[] } */
+/** { scored, total: 5, unmapped: string[] } — unmapped: names left out of the score (FR-11, FR-12). */
 export function pillarCoverage(pillars) {
-  const entries = scoredPillars(pillars)
-  const names = new Set(entries.map((p) => p.name))
+  const { unmapped } = mapPillars(pillars)
   return {
-    scored: PILLAR_NAMES.filter((n) => names.has(n)).length,
+    scored: scoredPillars(pillars).length,
     total: PILLAR_NAMES.length,
-    unmapped: entries.map((p) => p.name).filter((n) => !PILLAR_NAMES.includes(n)),
+    unmapped: unmapped.map((u) => u.name),
   }
 }
 

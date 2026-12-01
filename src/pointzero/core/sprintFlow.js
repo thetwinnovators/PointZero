@@ -43,7 +43,7 @@ export function stageStates(item, { running = false } = {}) {
     const err = errors[key]
     let state
     if ((running || item?.status === 'running') && (n === current + (doneInLog ? 1 : 0) || (!Number.isFinite(current) && n === 1 && item?.[key] == null))) state = 'running'
-    else if (err === 'empty-response') state = 'empty'
+    else if (err === 'empty-response' || err === 'thinking-empty') state = 'empty'
     else if (typeof err === 'string' && err && err !== 'not-run') state = 'failed'
     else if (item?.[key] != null) state = 'done'
     else if (item?.status === 'complete' || item?.status === 'partial') state = 'failed'

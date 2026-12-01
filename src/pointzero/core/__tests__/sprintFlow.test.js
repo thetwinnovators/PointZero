@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { phaseStates, stageStates, nextBestAction } from '../sprintFlow.js'
 import {
   confirmEvidence, unconfirmEvidence, rejectEvidence, restoreEvidence, setAgeReason,
-  addDiscoveryEvidence, setDisposition, withVerdict,
+  addDiscoveryEvidence, setDisposition, withVerdict, syncDerived,
 } from '../evidenceOps.js'
 import { evidenceQualifies, summariseEvidence } from '../freshness.js'
 
@@ -63,7 +63,9 @@ describe('evidence operations', () => {
     for (const n of NAMES.slice(0, 3)) ({ item, change } = confirmEvidence(item, n, `${n}-1`, NOW))
     expect(item.verdict).toBe('BUILD')
     expect(item.verdictRationale).toMatch(/60%/)
-    expect(change).toEqual({ from: 'VALIDATE', to: 'BUILD', note: 'Validate → Build: 3 of 5 pillars now have qualifying evidence.' })
+    expect(change).toEqual({ at: NOW.toISOString(), from: 'VALIDATE', to: 'BUILD', cause: 'evidence', note: 'Validate → Build: 3 of 5 pillars now have qualifying evidence.' })
+    expect(item.verdictHistory).toEqual([change])                       // kept on the sprint (FR-10)
+    expect(item.pillarCoverage).toEqual({ scored: 5, total: 5, unmapped: [] })  // FR-12
     expect(item.stage5.pillars.Desirability.evidence[0]).toMatchObject({ source: 'web', confirmedAt: NOW.toISOString() })
   })
 
@@ -107,11 +109,22 @@ describe('evidence operations', () => {
     expect(() => addDiscoveryEvidence(sprint(8), 'Viability', { claim: ' ' })).toThrow()
   })
 
-  it('never changes the composite score', () => {
+  it('the composite stays what the code computes from the pillars; evidence does not move it', () => {
     const before = { ...sprint(8), compositeScore: 80 }
     const { item } = confirmEvidence(before, 'Desirability', 'Desirability-1', NOW)
     expect(item.compositeScore).toBe(80)
     expect(withVerdict(before, before, NOW).change).toBeNull()
+  })
+
+  it('syncDerived brings an older stored score and verdict in line, and records why', () => {
+    const old = { ...sprint(8), compositeScore: 61, verdict: 'PARK', verdictRationale: 'old rules' }
+    old.stage5.pillars.Impact = { score: 1, weight: 20 }   // counted 20 by the old rules
+    const { item, changed, change } = syncDerived(old, NOW)
+    expect(changed).toBe(true)
+    expect(item).toMatchObject({ compositeScore: 80, verdict: 'VALIDATE', pillarCoverage: { scored: 5, unmapped: ['Impact'] } })
+    expect(change).toMatchObject({ from: 'PARK', to: 'VALIDATE', cause: 'recalculated' })
+    expect(change.note).toMatch(/score 61 → 80/)
+    expect(syncDerived(item, NOW).changed).toBe(false)     // already in line: nothing to save
   })
 })
 

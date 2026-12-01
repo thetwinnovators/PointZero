@@ -32,8 +32,9 @@ export interface FieldSpec {
 
 // 3: PointZero's first release. 4: web research fields (researchRuns,
 // researchRaw, researchSettings). 5: disposition, kept apart from the run
-// status (FR-20, FR-21). Upgrades are in db.ts.
-export const SCHEMA_VERSION = 5
+// status (FR-20, FR-21). 6: pillarCoverage (FR-12), verdictHistory (FR-10),
+// contextWarnings (FR-18). Upgrades are in db.ts.
+export const SCHEMA_VERSION = 6
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -86,6 +87,15 @@ export const FIELDS: readonly FieldSpec[] = [
   // What the person decided after the verdict: { value: 'validated' | 'parked'
   // | 'dropped', reason, decidedAt }, or null. The run status stays as it was.
   { key: 'disposition',         column: 'disposition_json',      kind: 'json', empty: null },
+  // ── Schema 6 ──
+  // { scored, total, unmapped: string[] }: which of the five pillars the
+  // scorecard scored, computed by code (FR-11, FR-12). Shown beside the score.
+  { key: 'pillarCoverage',      column: 'pillar_coverage_json',  kind: 'json', empty: null },
+  // [{ at, from, to, note, cause }]: every change of verdict, with why (FR-10).
+  { key: 'verdictHistory',      column: 'verdict_history_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // { stage1: { estimatedTokens, numCtx }, … }: prompts that came close to the
+  // model's context limit on the last run (FR-18).
+  { key: 'contextWarnings',     column: 'context_warnings_json', kind: 'json', empty: {}, sqlDefault: "'{}'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

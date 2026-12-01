@@ -12,15 +12,31 @@ const P = (scores, extra = {}) => Object.fromEntries(
 )
 
 describe('composite score: pillar names the rubric does not define', () => {
-  // Current behaviour, recorded on purpose. PRD FR-11 changes this (unknown
-  // names become "unmapped" and are excluded); that change must update this
-  // test deliberately.
-  it('an invented pillar name is weighted 20 by the unknown-name fallback', () => {
+  // PRD FR-11 (Phase 4c): names are mapped onto the five; unknown names are
+  // unmapped and excluded, and the PRD's weights apply whatever the model
+  // writes. This replaces the old "weighted 20" fallback on purpose.
+  it('an invented pillar name is left out of the score', () => {
     const five = { Desirability: 7, Feasibility: 7, Viability: 7, Defensibility: 7, Responsibility: 7 }
-    const withInvented = { ...five, WillingnessToPay: 1 }
-    // (7·100 + 1·20) / 120 × 10 = 60
-    expect(computeCompositeScore(P(withInvented))).toBe(60)
+    expect(computeCompositeScore(P({ ...five, WillingnessToPay: 1 }))).toBe(70)
     expect(computeCompositeScore(P(five))).toBe(70)
+    // An invented pillar at 1 cannot trip the "pillar at 2 or below" DROP rule.
+    expect(computeVerdict({ stage5: { pillars: P({ ...five, Impact: 1 }) } }).verdict).not.toBe('DROP')
+  })
+
+  it('spelling variants and named compounds map onto the five; related concepts do not', () => {
+    const p = P({ desirability: 8, 'Technical Feasibility': 6, BUSINESS_VIABILITY: 7, Defensibility: 5, 'ethical-responsibility': 9, ProblemSeverity: 1 })
+    expect(computeCompositeScore(p)).toBe(Math.round((8 * 25 + 6 * 25 + 7 * 20 + 5 * 15 + 9 * 15) / 100 * 10))
+  })
+
+  it('a weight the model writes is ignored; the PRD weights apply', () => {
+    const p = P({ Desirability: 10, Feasibility: 0, Viability: 0, Defensibility: 0, Responsibility: 0 }, { weight: 1 })
+    p.Desirability.weight = 99
+    expect(computeCompositeScore(p)).toBe(25)
+  })
+
+  it('a second name for the same pillar is ignored; the exact name wins', () => {
+    const p = P({ 'Customer Desirability': 2, Desirability: 8, Feasibility: 8, Viability: 8, Defensibility: 8, Responsibility: 8 })
+    expect(computeCompositeScore(p)).toBe(80)
   })
 
   it('a missing pillar shrinks the denominator: four pillars are rescaled to 0–100', () => {
@@ -132,6 +148,21 @@ describe('runSprint', async () => {
     expect(saveItem.mock.calls.at(-1)[0].status).toBe('failed')
   })
 
+  it('a thinking model that answers with only thinking is reported as such (FR-17)', async () => {
+    let i = 0
+    streamChat.mockImplementation(async function* (_m, opts) { i++; if (i === 3 && opts?.meta) opts.meta.thinking = true; yield i === 3 ? '' : raw(i) })
+    await runSprint(item)
+    expect(saveItem.mock.calls.at(-1)[0].stageErrors.stage3).toBe('thinking-empty')
+  })
+
+  it('a stage whose prompt nearly fills the context window is recorded (FR-18)', async () => {
+    replies([raw(1), raw(2), raw(3), raw(4), raw(5), raw(6)])
+    await runSprint({ ...item, problemStatement: 'x'.repeat(12000) })
+    const final = saveItem.mock.calls.at(-1)[0]
+    expect(final.contextWarnings.stage1).toMatchObject({ numCtx: 4096 })
+    expect(final.contextWarnings.stage1.estimatedTokens).toBeGreaterThan(2596)
+  })
+
   it('cancelling returns the item to draft', async () => {
     const ctl = new AbortController()
     streamChat.mockImplementation(async function* () { ctl.abort(); yield raw(1) })
@@ -185,6 +216,19 @@ describe('runSprint', async () => {
 })
 
 describe('model context ceiling', () => {
+  it('the context window can never be set above 4096', async () => {
+    const { clampNumCtx, setOllamaNumCtx, OLLAMA_CONFIG } = await import('../../lib/llm/ollamaConfig.js')
+    expect(clampNumCtx(8192)).toBe(4096)
+    expect(clampNumCtx(2048)).toBe(2048)
+    expect(clampNumCtx('junk')).toBe(4096)
+    setOllamaNumCtx(16384)
+    expect(OLLAMA_CONFIG.numCtx).toBe(4096)
+    localStorage.setItem('pz_ollama_num_ctx', '8192')
+    vi.resetModules()
+    expect((await import('../../lib/llm/ollamaConfig.js')).OLLAMA_CONFIG.numCtx).toBe(4096)
+    localStorage.removeItem('pz_ollama_num_ctx')
+  })
+
   it('the default num_ctx is 4096 (raising it hangs local requests)', async () => {
     localStorage.removeItem('pz_ollama_num_ctx')
     vi.resetModules()

@@ -11,8 +11,8 @@
 //    record of what was found and turned down stays on the sprint, and the
 //    server's save merge never has to tell a deletion from a stale copy.
 
-import { computeVerdict } from './shared.js'
-import { coverageSummary } from './coverage.js'
+import { computeVerdict, computeCompositeScore } from './shared.js'
+import { coverageSummary, pillarCoverage } from './coverage.js'
 
 const iso = (now) => (now instanceof Date ? now : new Date(now ?? Date.now())).toISOString()
 
@@ -31,20 +31,56 @@ const patchOne = (id, patch) => (list) => {
   return list.map((e) => (e?.id === id ? { ...e, ...patch } : e))
 }
 
+const cap = (v) => v.charAt(0) + v.slice(1).toLowerCase()
+const sameCoverage = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+
 /**
- * Recompute the verdict after an evidence or score-input change. Returns the
- * new item and, when the verdict moved, a change note (FR-10), e.g.
- * "Validate → Build: 3 of 5 pillars now have qualifying evidence."
+ * Everything derived from the scorecard, computed by code: the composite,
+ * the verdict and its rationale (FR-10), and pillar coverage (FR-12). When
+ * the verdict changes, an entry is added to verdictHistory saying why.
+ * `cause`: 'evidence' (an evidence change), 'analysis' (a new scorecard) or
+ * 'recalculated' (the stored copy was made by older scoring rules).
+ * Returns { item, change } where change is the new history entry or null.
  */
-export function withVerdict(before, after, now = new Date()) {
-  const prev = computeVerdict(before, { now })
-  const next = computeVerdict(after, { now })
-  const item = { ...after, verdict: next?.verdict ?? null, verdictRationale: next?.rationale ?? null, updatedAt: iso(now) }
-  if (!prev || !next || prev.verdict === next.verdict) return { item, change: null }
-  const cov = coverageSummary(after, { now })?.evidence
-  const cap = (v) => v.charAt(0) + v.slice(1).toLowerCase()
-  const note = `${cap(prev.verdict)} → ${cap(next.verdict)}: ${cov ? `${cov.backed} of ${cov.total} pillars now have qualifying evidence.` : next.rationale}`
-  return { item, change: { from: prev.verdict, to: next.verdict, note } }
+export function recompute(before, after, now = new Date(), cause = 'evidence') {
+  const pillars = after?.stage5?.pillars
+  const composite = computeCompositeScore(pillars)
+  const next = computeVerdict(composite != null ? { ...after, compositeScore: composite } : after, { now })
+  const prevVerdict = before?.verdict ?? computeVerdict(before, { now })?.verdict ?? null
+  const item = {
+    ...after,
+    compositeScore: composite ?? after?.compositeScore ?? null,
+    verdict: next?.verdict ?? null,
+    verdictRationale: next?.rationale ?? null,
+    pillarCoverage: pillars ? pillarCoverage(pillars) : null,
+    updatedAt: iso(now),
+  }
+  if (!prevVerdict || !next || prevVerdict === next.verdict) return { item, change: null }
+  const cov = coverageSummary(item, { now })?.evidence
+  const why = cause === 'evidence'
+    ? (cov ? `${cov.backed} of ${cov.total} pillars now have qualifying evidence.` : next.rationale)
+    : cause === 'analysis'
+      ? `the scorecard was produced again; the score is now ${composite}.`
+      : `recalculated with the current scoring rules (score ${before?.compositeScore ?? '—'} → ${composite ?? '—'}).`
+  const change = { at: iso(now), from: prevVerdict, to: next.verdict, cause, note: `${cap(prevVerdict)} → ${cap(next.verdict)}: ${why}` }
+  return { item: { ...item, verdictHistory: [...(Array.isArray(after?.verdictHistory) ? after.verdictHistory : []), change] }, change }
+}
+
+/** Kept for callers: recompute after an evidence change. */
+export const withVerdict = (before, after, now = new Date()) => recompute(before, after, now, 'evidence')
+
+/**
+ * The stored score, verdict, rationale and pillar coverage, brought in line
+ * with what the code computes now (a sprint scored by older rules, or never
+ * given coverage). Returns { item, changed, change } — `changed` false means
+ * nothing needs saving.
+ */
+export function syncDerived(item, now = new Date()) {
+  if (!item?.stage5?.pillars) return { item, changed: false, change: null }
+  const { item: next, change } = recompute(item, item, now, 'recalculated')
+  const changed = next.compositeScore !== item.compositeScore || next.verdict !== item.verdict
+    || next.verdictRationale !== item.verdictRationale || !sameCoverage(next.pillarCoverage, item.pillarCoverage)
+  return changed ? { item: next, changed, change } : { item, changed: false, change: null }
 }
 
 function apply(item, pillar, fn, now) {

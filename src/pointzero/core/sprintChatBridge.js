@@ -12,6 +12,9 @@
  * @param {object} vfItem  A SprintItem (v2 schema)
  */
 
+import { coverageSummary, scoredPillars } from './coverage.js'
+import { evidenceQualifies, DEFAULT_FRESHNESS } from './freshness.js'
+
 function dispatch(message, systemOverride) {
   window.dispatchEvent(new CustomEvent('pz-chat-inject', { detail: { message, systemOverride } }))
 }
@@ -92,17 +95,40 @@ export function openVirtualUserTesting(vfItem) {
 
 // ── Generate PRD ─────────────────────────────────────────────────────────────
 
+/**
+ * The evidence picture for the PRD prompt (FR-22): pillar coverage, how many
+ * pillars have qualifying evidence, and up to six of those items. Short, to
+ * stay inside the 4096-token context.
+ */
+export function prdEvidenceLines(item, now = new Date()) {
+  const pillars = item?.stage5?.pillars
+  const cov = coverageSummary(item, { now })
+  if (!cov) return []
+  const th = item?.researchSettings ?? DEFAULT_FRESHNESS
+  const backedItems = scoredPillars(pillars).flatMap((p) => (p.evidence ?? [])
+    .filter((e) => evidenceQualifies(e, now, th))
+    .map((e) => `- ${p.name}: ${String(e.claim ?? '').slice(0, 160)} (${e.source === 'user_discovery' ? `your ${e.kind ?? 'discovery'}${e.date ? `, ${e.date}` : ''}` : `${e.domain ?? 'web'}${e.publishedDate ? `, ${String(e.publishedDate).slice(0, 10)}` : ''}`})`))
+    .slice(0, 6)
+  return [
+    `**Pillar coverage:** ${cov.pillars.scored}/5 pillars scored${cov.pillars.scored < 5 ? ' (not comparable with other sprints)' : ''}.`,
+    `**Evidence:** ${cov.evidence.backed} of ${cov.evidence.total} pillars have evidence that is not the model's own.`,
+    ...(backedItems.length ? ['**Evidence on record:**', ...backedItems] : ['**Evidence on record:** none yet; everything below is unvalidated.']),
+  ]
+}
+
 export function buildGeneratePRDPayload(vfItem) {
   const conceptName = vfItem.conceptTitle || vfItem.title
   const score = vfItem.compositeScore != null ? ` (Score: ${vfItem.compositeScore}/100)` : ''
   const s6 = vfItem.stage6 ?? {}
   const nextSteps = Array.isArray(s6.next30Days) ? s6.next30Days.join('; ') : ''
+  const evidence = prdEvidenceLines(vfItem)
 
   const message = [
     `Generate a **Product Requirements Document (PRD)** for "${conceptName}"${score}.`,
     '',
     `**Problem:** ${vfItem.problemStatement}`,
-    nextSteps ? `**Validated next steps:** ${nextSteps}` : '',
+    nextSteps ? `**Suggested next steps (from the analysis, not yet validated):** ${nextSteps}` : '',
+    ...evidence,
     '',
     'Structure the PRD with these sections:',
     '1. **Executive Summary** — 2 sentences',
@@ -113,12 +139,14 @@ export function buildGeneratePRDPayload(vfItem) {
     '6. **Out of Scope** — explicit list of what v1 will NOT include',
     '7. **Technical Constraints** — integration dependencies, compliance requirements',
     '8. **Launch Checklist** — 5 items required before public launch',
+    '9. **Evidence and confidence** — repeat the pillar coverage and evidence above as given; mark every requirement that rests on no evidence as an assumption to test',
   ].filter(Boolean).join('\n')
 
   const systemOverride = [
     'You are a senior product manager writing a concise, actionable PRD.',
     'Be specific and measurable — avoid vague requirements.',
     'Focus on v1 scope only. Flag any assumption that is not yet validated.',
+    'Never claim evidence that is not listed in the request.',
   ].join(' ')
 
   return { message, systemOverride }

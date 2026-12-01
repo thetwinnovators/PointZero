@@ -50,18 +50,18 @@ export function shape(id, { x, y, w, h, fill, stroke, strokeW = 1, radius = 0, r
 
 /**
  * One paragraph inside a text box.
- * `runs` is [{ t, b, i, color, size, mono }] so a bold lead-in can share a line.
+ * `runs` is [{ t, b, i, color, size }] so a bold lead-in can share a line.
  */
 export function para(runs, o = {}) {
   const {
-    size = 12, color = '#374151', align = 'l', bullet, indent = 0,
-    lh = 1.35, after = 4, before = 0, bold = false, italic = false, mono = false,
+    size = 12, color = '#231F20', align = 'l', bullet, indent = 0,
+    lh = 1.35, after = 4, before = 0, bold = false, italic = false,
   } = o
   const marL = bullet ? 200000 + indent * 200000 : indent * 200000
   const buXml = bullet === 'num'
-    ? '<a:buFont typeface="Arial"/><a:buAutoNum type="arabicPeriod"/>'
+    ? '<a:buFont typeface="Inter"/><a:buAutoNum type="arabicPeriod"/>'
     : bullet
-      ? `<a:buSzPct val="85000"/><a:buFont typeface="Arial"/><a:buChar char="${bullet === 'sub' ? '–' : '•'}"/>`
+      ? `<a:buSzPct val="85000"/><a:buFont typeface="Inter"/><a:buChar char="${bullet === 'sub' ? '–' : '•'}"/>`
       : '<a:buNone/>'
   // Exact point spacing, not spcPct: a percentage multiplies the font's own
   // line height (~1.2x the point size), so a caller asking for 1.35 would get
@@ -72,7 +72,7 @@ export function para(runs, o = {}) {
     + `<a:spcAft><a:spcPts val="${Math.round(after * 100)}"/></a:spcAft>${buXml}</a:pPr>`
 
   const body = (runs.length ? runs : [{ t: '' }]).map((rn) => {
-    const face = rn.mono ?? mono ? 'Consolas' : 'Arial'
+    const face = 'Inter'   // PowerPoint substitutes if Inter is not installed
     const rPr = `<a:rPr lang="en-GB" sz="${pt(rn.size ?? size)}"`
       + `${(rn.b ?? bold) ? ' b="1"' : ''}${(rn.i ?? italic) ? ' i="1"' : ''} dirty="0">`
       + `<a:solidFill><a:srgbClr val="${String(rn.color ?? color).replace('#', '')}"/></a:solidFill>`
@@ -93,13 +93,13 @@ export function textBox(id, { x, y, w, h, paras, anchor = 't', pad = 0, wrapText
 }
 
 /** Native PowerPoint table — stays editable, unlike an image of one. */
-export function table(id, { x, y, w, cols, rows, headFill = '#f1f5f9', size = 10 }) {
+export function table(id, { x, y, w, cols, rows, headFill = '#E8F6F7', size = 10 }) {
   const total = cols.reduce((a, b) => a + b, 0)
   const grid = cols.map((c) => `<a:gridCol w="${emu((c / total) * w)}"/>`).join('')
   const rowH = 26
 
   const cell = (txt, isHead, colFill) => {
-    const runs = [{ t: String(txt ?? ''), b: isHead, color: isHead ? '#111827' : '#374151' }]
+    const runs = [{ t: String(txt ?? ''), color: '#231F20' }]
     return '<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>'
       + para(runs, { size, lh: 1.25, after: 0, align: 'l' })
       + '</a:txBody><a:tcPr marL="68580" marR="68580" marT="45720" marB="45720" anchor="t">'
@@ -107,7 +107,7 @@ export function table(id, { x, y, w, cols, rows, headFill = '#f1f5f9', size = 10
       // PowerPoint's built-in table style draw its heavy black outer border,
       // which is nothing like the hairline grid the report uses everywhere else.
       + ['L', 'R', 'T', 'B'].map((side) =>
-        `<a:ln${side} w="9525"><a:solidFill><a:srgbClr val="E5E7EB"/></a:solidFill></a:ln${side}>`).join('')
+        `<a:ln${side} w="9525"><a:solidFill><a:srgbClr val="EBEBEB"/></a:solidFill></a:ln${side}>`).join('')
       + fillOf(isHead ? headFill : (colFill ?? '#ffffff'))
       + '</a:tcPr></a:tc>'
   }
@@ -158,8 +158,8 @@ const THEME = XML
   + '<a:accent5><a:srgbClr val="F59E0B"/></a:accent5><a:accent6><a:srgbClr val="7C3AED"/></a:accent6>'
   + '<a:hlink><a:srgbClr val="0284C7"/></a:hlink><a:folHlink><a:srgbClr val="6B7280"/></a:folHlink>'
   + '</a:clrScheme><a:fontScheme name="PointZero">'
-  + '<a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
-  + '<a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>'
+  + '<a:majorFont><a:latin typeface="Inter"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
+  + '<a:minorFont><a:latin typeface="Inter"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>'
   + '</a:fontScheme><a:fmtScheme name="PointZero"><a:fillStyleLst>'
   + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3)
   + '</a:fillStyleLst><a:lnStyleLst>'

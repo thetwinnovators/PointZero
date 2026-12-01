@@ -42,6 +42,19 @@ function readStringOverride(key) {
   } catch { return null }
 }
 
+/**
+ * The context window, never above 4096 (a project invariant: larger windows
+ * do not fit this GPU, and the request hangs instead of failing). A stored
+ * larger value from an earlier release is read as 4096. Smaller values are
+ * allowed, down to 1024.
+ */
+export const MAX_NUM_CTX = 4096
+export function clampNumCtx(value) {
+  const n = Math.floor(Number(value))
+  if (!Number.isFinite(n) || n <= 0) return MAX_NUM_CTX
+  return Math.max(1024, Math.min(MAX_NUM_CTX, n))
+}
+
 const _enabledOverride = readBoolOverride(ENABLED_OVERRIDE_KEY)
 const _modelOverride = readStringOverride(MODEL_OVERRIDE_KEY)
 const _numCtxOverride = readStringOverride(NUMCTX_OVERRIDE_KEY)
@@ -84,7 +97,7 @@ export const OLLAMA_CONFIG = {
   // request indefinitely — which silently broke every AI feature (TA agent,
   // PointZero, chat). Raise this only if you have the VRAM headroom, via
   // localStorage key `pz_ollama_num_ctx`.
-  numCtx: Number(_numCtxOverride) > 0 ? Number(_numCtxOverride) : 4096,
+  numCtx: clampNumCtx(_numCtxOverride),
 }
 
 export function setOllamaEnabled(enabled) {
@@ -122,8 +135,7 @@ export function isOllamaModelPinned() {
 }
 
 export function setOllamaNumCtx(numCtx) {
-  const n = Number(numCtx)
-  OLLAMA_CONFIG.numCtx = n > 0 ? n : 4096
+  OLLAMA_CONFIG.numCtx = clampNumCtx(numCtx)
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(NUMCTX_OVERRIDE_KEY, String(OLLAMA_CONFIG.numCtx))

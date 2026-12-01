@@ -4,6 +4,7 @@
 
 import { DEFAULT_FRESHNESS, blockedReason } from './freshness.js'
 import { scoredPillars, evidenceCoverage, toScore } from './coverage.js'
+import { PILLAR_WEIGHTS, mapPillars } from './pillars.js'
 
 // ── Wedge taxonomy ────────────────────────────────────────────────────────────
 
@@ -56,36 +57,29 @@ export function normalizeScoreEntry(entry) {
 // The composite is computed in code from the parsed pillar values — the LLM's
 // own arithmetic is ignored entirely (it routinely contradicted its pillars).
 
-export const PILLAR_WEIGHTS = {
-  Desirability:   25,
-  Feasibility:    25,
-  Viability:      20,
-  Defensibility:  15,
-  Responsibility: 15,
-}
+export { PILLAR_WEIGHTS }
 
 /**
  * Compute the 0–100 composite score from a stage-5 pillars object.
- * round(Σ(pillar.score × pillar.weight) / Σweights × 10) — scores are 1–10.
- * Missing/invalid weights fall back to PILLAR_WEIGHTS (or 20 for unknown
- * pillar names); scores are clamped to [0, 10]. Returns null when no pillar
- * carries a numeric score.
+ * round(Σ(score × weight) / Σweights × 10) over the five pillars, with the
+ * PRD's weights; scores are 1–10, clamped to [0, 10]. Names are mapped onto
+ * the five (pillars.js, FR-11); a name that is not one of them is left out,
+ * and so is a weight the model wrote. Returns null when no pillar carries a
+ * numeric score.
  *
- * @param {Record<string, { score?: number, weight?: number }>} pillars
+ * @param {Record<string, { score?: number }>} pillars
  * @returns {number | null}
  */
 export function computeCompositeScore(pillars) {
   if (!pillars || typeof pillars !== 'object') return null
   let weighted = 0
   let totalWeight = 0
-  for (const [name, val] of Object.entries(pillars)) {
-    const score = toScore(val?.score)
+  const { byPillar } = mapPillars(pillars)
+  for (const [pillar, { entry }] of Object.entries(byPillar)) {
+    const score = toScore(entry?.score)
     if (!Number.isFinite(score)) continue
     const clamped = Math.max(0, Math.min(10, score))
-    const rawWeight = Number(val?.weight)
-    const weight = Number.isFinite(rawWeight) && rawWeight > 0
-      ? rawWeight
-      : (PILLAR_WEIGHTS[name] ?? 20)
+    const weight = PILLAR_WEIGHTS[pillar]
     weighted += clamped * weight
     totalWeight += weight
   }

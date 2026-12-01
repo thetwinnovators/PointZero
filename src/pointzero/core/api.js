@@ -59,6 +59,10 @@ export const migrateItems = (items)   => call('/sprints/import',     { method: '
 export const researchSearch = (query, { timeRange = 'any', categories } = {}) =>
   call('/research/search', { method: 'POST', body: { query, timeRange, ...(categories ? { categories } : {}) } })
 // ── Web research for one sprint (daemon/src/pointzero/research/routes.ts) ──
+/** Web research settings: { searxngUrl, freshMonths, agingMonths, engines }. */
+export const getResearchSettings  = ()      => call('/research/settings')
+/** Save research settings; refused with the reason when invalid. */
+export const saveResearchSettings = (patch) => call('/research/settings', { method: 'PUT', body: patch })
 /** The search service's last health check: { health: { ok, message, failedEngines, … } }. */
 export const researchHealth = ()  => call('/research/health')
 /** Check the search service now. */

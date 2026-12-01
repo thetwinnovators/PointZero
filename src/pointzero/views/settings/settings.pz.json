@@ -1,0 +1,124 @@
+{
+  "pages": [
+    {
+      "id": "page.settings",
+      "title": "Settings",
+      "route": "/settings",
+      "purpose": "Choose and test the local model, set the context window, and set up the search service for web research.",
+      "phase": "Settings"
+    }
+  ],
+  "components": [
+    {
+      "id": "shell.nav.settings",
+      "label": "Settings",
+      "description": "Navigation link in the header.",
+      "does": "Opens Settings: the model and web research.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.settings"],
+      "help": "Open Settings to pick a model or set up web research.",
+      "explain": "Settings hold what PointZero runs on: the local model and the search service."
+    },
+    {
+      "id": "shell.health.pick-model",
+      "label": "Pick a model",
+      "description": "Button on the red banner shown when the model is not ready.",
+      "does": "Opens Settings, where you can choose an installed model.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "help": "When the banner says the model is not ready, pick an installed, non-thinking model.",
+      "explain": "PointZero checks at start-up that the model is installed and answers. The banner says what failed and how to fix it."
+    },
+    {
+      "id": "shell.health.recheck",
+      "label": "Check again",
+      "description": "Button on the model banner.",
+      "does": "Runs the model check again.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build", "page.settings"],
+      "help": "Use it after starting Ollama or installing the model.",
+      "explain": "The check asks the model for one word; the banner disappears once it answers."
+    },
+    {
+      "id": "settings.model.test",
+      "label": "Test the model",
+      "description": "Button in Settings, Model.",
+      "does": "Checks that Ollama is reachable, the chosen model is installed, and it answers with text.",
+      "appearsOn": ["page.settings"],
+      "help": "Test after changing the model or starting Ollama.",
+      "explain": "A model that answers with nothing (often a thinking model) would make every stage come back empty; the test finds that first."
+    },
+    {
+      "id": "settings.model.choice",
+      "label": "Installed model",
+      "description": "One of the models installed in Ollama.",
+      "does": "Makes it the model PointZero uses, and tests it.",
+      "affects": "Every analysis, generation and Scout run.",
+      "appearsOn": ["page.settings"],
+      "help": "qwen2.5:7b is recommended. Models marked as thinking models may return empty stages.",
+      "explain": "Your choice is kept; PointZero no longer switches models on its own once you have picked one."
+    },
+    {
+      "id": "settings.model.context",
+      "label": "Context window",
+      "description": "Drop-down in Settings, Model.",
+      "does": "Sets how many tokens the model reads and writes per call: 2048, 3072 or 4096.",
+      "appearsOn": ["page.settings"],
+      "help": "Keep 4096 unless the model is slow. It cannot go higher.",
+      "explain": "4096 is the most this computer's GPU holds; larger windows make requests hang instead of fail. PointZero warns when a prompt nearly fills it."
+    },
+    {
+      "id": "settings.research.url",
+      "label": "Search service address",
+      "description": "Field in Settings, Web research.",
+      "does": "Sets where the PointZero server sends web searches.",
+      "appearsOn": ["page.settings"],
+      "help": "The address of your SearXNG, for example http://127.0.0.1:8888, with JSON output enabled.",
+      "explain": "Searches go from the PointZero server to this service, never from the browser."
+    },
+    {
+      "id": "settings.research.engines",
+      "label": "Engines",
+      "description": "Field in Settings, Web research.",
+      "does": "Limits searches to these engines of your search service.",
+      "appearsOn": ["page.settings"],
+      "help": "List engines that answer on your instance; Test connection shows which fail.",
+      "explain": "Many engines block automated searches. Pinning working ones avoids empty results."
+    },
+    {
+      "id": "settings.research.fresh",
+      "label": "Fresh for (months)",
+      "description": "Freshness threshold in Settings, Web research.",
+      "does": "Sources newer than this are fresh.",
+      "appearsOn": ["page.settings"],
+      "terms": ["freshness"],
+      "help": "Default 24 months.",
+      "explain": "Fresh and aging sources count toward BUILD once confirmed; stale ones need a written reason."
+    },
+    {
+      "id": "settings.research.aging",
+      "label": "Aging until (months)",
+      "description": "Freshness threshold in Settings, Web research.",
+      "does": "Sources older than this are stale.",
+      "appearsOn": ["page.settings"],
+      "terms": ["freshness"],
+      "help": "Default 60 months. Must be longer than Fresh.",
+      "explain": "Stale sources are shown but count only with a written reason."
+    },
+    {
+      "id": "settings.research.save",
+      "label": "Save",
+      "description": "Save button in Settings, Web research.",
+      "does": "Saves the search settings on the PointZero server.",
+      "appearsOn": ["page.settings"],
+      "help": "Invalid values are refused with the reason.",
+      "explain": "Settings are stored by the server, so every browser uses the same ones."
+    },
+    {
+      "id": "settings.research.test",
+      "label": "Test connection",
+      "description": "Button in Settings, Web research.",
+      "does": "Runs one test search and reports what works: reachable, JSON output, rate limiting, failed engines.",
+      "appearsOn": ["page.settings"],
+      "help": "Test after setting up SearXNG or changing engines.",
+      "explain": "The same check runs before every research run; a failing service stops the run with the reason."
+    }
+  ]
+}

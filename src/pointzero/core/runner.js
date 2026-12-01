@@ -11,7 +11,8 @@ import { streamChat }          from '../lib/llm/ollama.js'
 import { OLLAMA_CONFIG }        from '../lib/llm/ollamaConfig.js'
 import { saveItem }            from './storage.js'
 import { buildStageMessages }  from './prompts.js'
-import { computeVerdict }      from './shared.js'
+import { contextPressure }     from '../lib/llm/context.js'
+import { recompute }           from './evidenceOps.js'
 
 // Stage problems are recorded on the item (stageErrors) for the UI; this is
 // the developer-facing trace of the same event.
@@ -47,25 +48,23 @@ export const STAGES = [
  * Logs a warning when the prompt is close to the configured num_ctx limit so
  * the developer knows context truncation may be occurring.
  */
-function warnIfContextTight(messages, num_ctx = 8192, stageLabel = '') {
-  const chars = messages.reduce((n, m) => n + (m.content?.length ?? 0), 0)
-  const estimatedTokens = Math.ceil(chars / 4)
-  if (estimatedTokens > num_ctx - 1500) {
-    console.warn(
-      `[PointZero] ${stageLabel}: estimated prompt ~${estimatedTokens} tokens ` +
-      `(num_ctx=${num_ctx}). Risk of truncation — context summaries may be too long.`
-    )
+function warnIfContextTight(messages, num_ctx = 4096, stageLabel = '') {
+  const p = contextPressure(messages, num_ctx)
+  if (p.tight) {
+    console.warn(`[PointZero] ${stageLabel}: estimated prompt ~${p.estimatedTokens} tokens (num_ctx=${num_ctx}). Risk of truncation.`)
   }
+  return p
 }
 
 // ---------------------------------------------------------------------------
 // Stream a single stage call and collect the full response text
 // ---------------------------------------------------------------------------
 
-async function streamStage(messages, signal) {
+async function streamStage(messages, signal, meta) {
   let text = ''
   for await (const chunk of streamChat(messages, {
     signal,
+    meta,
     temperature: 0.35,
     // num_ctx is clamped to OLLAMA_CONFIG.numCtx (GPU-safe ceiling) in the
     // bridge. Each stage prompt (system + compact prior-stage summary + output)
@@ -141,6 +140,8 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   })
   onProgress?.('Starting analysis…')
 
+  // Prompts that came close to the context limit on this run (FR-18).
+  const contextWarnings = selected ? { ...(item.contextWarnings ?? {}) } : {}
   const stageData   = {}  // { stage1: <parsed>, stage2: <parsed>, … }
   const stageErrors = {}
   const stageRaw    = {}
@@ -166,16 +167,20 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       const messages = buildStageMessages(n, item, stageData)
 
       // §3 — warn if the prompt is approaching the context window limit
-      warnIfContextTight(messages, OLLAMA_CONFIG.numCtx, `stage${n}`)
+      const pressure = warnIfContextTight(messages, OLLAMA_CONFIG.numCtx, `stage${n}`)
+      if (pressure.tight) contextWarnings[key] = { estimatedTokens: pressure.estimatedTokens, numCtx: pressure.numCtx }
+      else delete contextWarnings[key]
 
       // Stream the response
-      const rawText = await streamStage(messages, signal)
+      const meta = {}
+      const rawText = await streamStage(messages, signal, meta)
 
       if (signal?.aborted) throw new DOMException('Cancelled by user', 'AbortError')
 
       // Parse
       if (!rawText) {
-        stageErrors[key] = 'empty-response'
+        // A thinking model can spend its whole answer thinking (FR-17).
+        stageErrors[key] = meta.thinking ? 'thinking-empty' : 'empty-response'
         stageRaw[key]    = ''
         captureError({
           type:    'sprint.stage-empty',
@@ -224,6 +229,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
         ...processedStages,
         stageErrors: normalizedStageErrors,
         stageRaw:    { ...stageRaw },
+        contextWarnings: { ...contextWarnings },
       })
     }
 
@@ -253,9 +259,10 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
 
     // Deterministic verdict (spec §3.2) — stored on the item so cards and the
     // Compare view don't have to recompute it on every render.
-    // With the sprint's evidence and freshness settings, so a re-run does not
-    // forget evidence the user has already confirmed.
-    const verdictInfo = computeVerdict({ ...item, stage5: s5data, compositeScore })
+    // Score, verdict, rationale and pillar coverage, by code, with the
+    // sprint's evidence and freshness settings (so a re-run does not forget
+    // confirmed evidence); a changed verdict is recorded with why (FR-10).
+    const derived = recompute(item, { ...item, stage5: s5data, compositeScore }, new Date(), 'analysis').item
 
     const conceptTitle = typeof s6data?.conceptTitle === 'string' && s6data.conceptTitle
       ? s6data.conceptTitle
@@ -291,9 +298,12 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       stage6:       stageData.stage6,
       stageErrors:  finalStageErrors,
       stageRaw,
-      compositeScore,
-      verdict:          verdictInfo?.verdict ?? null,
-      verdictRationale: verdictInfo?.rationale ?? null,
+      compositeScore:   s5data ? derived.compositeScore : compositeScore,
+      verdict:          derived.verdict,
+      verdictRationale: derived.verdictRationale,
+      pillarCoverage:   derived.pillarCoverage,
+      verdictHistory:   derived.verdictHistory ?? item.verdictHistory ?? [],
+      contextWarnings,
       conceptTitle,
       shortSummary,
       wedge,
