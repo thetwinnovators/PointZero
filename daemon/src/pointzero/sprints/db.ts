@@ -1,0 +1,39 @@
+// daemon/src/pointzero/sprints/db.ts
+//
+// The PointZero database: ~/.pointzero/pointzero.db.
+//   sprints   one row per sprint; columns generated from FIELDS
+//   pz_meta   key/value facts about this database (schema version, what was
+//             imported from where and when)
+
+import type Database from 'better-sqlite3'
+import { FIELDS, SCHEMA_VERSION, columnSql } from './fields.js'
+
+export function initPointZeroDb(db: Database.Database): void {
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  db.prepare(`CREATE TABLE IF NOT EXISTS sprints (\n  ${FIELDS.map(columnSql).join(',\n  ')}\n)`).run()
+
+  // Columns added to FIELDS after a database was created are added here. A
+  // new NOT NULL column needs a DEFAULT for existing rows, which columnSql
+  // gives every NOT NULL field except the required ones.
+  const have = new Set((db.prepare(`PRAGMA table_info(sprints)`).all() as Array<{ name: string }>).map((c) => c.name))
+  for (const f of FIELDS) {
+    if (!have.has(f.column)) db.prepare(`ALTER TABLE sprints ADD COLUMN ${columnSql(f)}`).run()
+  }
+
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_sprints_status     ON sprints(status)`).run()
+  db.prepare(`CREATE INDEX IF NOT EXISTS idx_sprints_created_at ON sprints(created_at DESC)`).run()
+  db.prepare(`CREATE TABLE IF NOT EXISTS pz_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`).run()
+  db.prepare(`INSERT INTO pz_meta (key, value) VALUES ('schema_version', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(String(SCHEMA_VERSION))
+}
+
+export function getMeta(db: Database.Database, key: string): string | null {
+  const row = db.prepare(`SELECT value FROM pz_meta WHERE key = ?`).get(key) as { value: string } | undefined
+  return row?.value ?? null
+}
+
+export function setMeta(db: Database.Database, key: string, value: string): void {
+  db.prepare(`INSERT INTO pz_meta (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, value)
+}

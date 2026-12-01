@@ -1,0 +1,129 @@
+// daemon/src/pointzero/sprints/fields.ts
+//
+// Every field a sprint carries, in one table.
+//
+// ── Why one table ────────────────────────────────────────────────────────────
+// A sprint field used to need three edits that nothing checked: the route's
+// allowlist, a database column, and the service's row mapping. Miss one and
+// the field round-tripped to nothing with no error (PRD FR-15; the Launch Kit
+// was lost that way for months). Here the allowlist, the schema and both
+// directions of the mapping are generated from FIELDS, so adding a field is
+// one line, and fields.test.ts fails if the table and the database disagree.
+//
+// kind:
+//   text   string or null
+//   int    integer or null
+//   real   number or null
+//   bool   stored 0/1, read as boolean
+//   json   JSON; `empty` is what a missing value reads and writes as
+//   now    timestamp; created_at keeps the first value, updated_at is set on
+//          every write
+
+export type FieldKind = 'text' | 'int' | 'real' | 'bool' | 'json' | 'now'
+
+export interface FieldSpec {
+  key: string            // property on the client item
+  column: string         // column in the sprints table
+  kind: FieldKind
+  required?: boolean     // NOT NULL, and the PUT route refuses an item without it
+  empty?: unknown        // json only: value for a missing/null field ([], {}, or null)
+  sqlDefault?: string    // column DEFAULT, for NOT NULL columns
+}
+
+export const SCHEMA_VERSION = 3
+
+export const FIELDS: readonly FieldSpec[] = [
+  { key: 'id',                  column: 'id',                    kind: 'text', required: true },
+  { key: 'title',               column: 'title',                 kind: 'text', required: true },
+  { key: 'problemStatement',    column: 'problem_statement',     kind: 'text', required: true },
+  { key: 'status',              column: 'status',                kind: 'text', sqlDefault: "'draft'" },
+  { key: 'wedge',               column: 'wedge',                 kind: 'text' },
+  { key: 'ideaScore',           column: 'idea_score',            kind: 'int' },
+  { key: 'shortSummary',        column: 'short_summary',         kind: 'text' },
+  { key: 'conceptTitle',        column: 'concept_title',         kind: 'text' },
+  { key: 'markdownOutput',      column: 'markdown_output',       kind: 'text' },
+  { key: 'assumptions',         column: 'assumptions_json',      kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'evidenceSummary',     column: 'evidence_summary_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'toolsUsed',           column: 'tools_used_json',       kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'runLogs',             column: 'run_logs_json',         kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'error',               column: 'error_message',         kind: 'text' },
+  { key: 'createdAt',           column: 'created_at',            kind: 'now' },
+  { key: 'updatedAt',           column: 'updated_at',            kind: 'now' },
+  { key: 'stage1',              column: 'stage1_json',           kind: 'json', empty: null },
+  { key: 'stage2',              column: 'stage2_json',           kind: 'json', empty: null },
+  { key: 'stage3',              column: 'stage3_json',           kind: 'json', empty: null },
+  { key: 'stage4',              column: 'stage4_json',           kind: 'json', empty: null },
+  { key: 'stage5',              column: 'stage5_json',           kind: 'json', empty: null },
+  { key: 'stage6',              column: 'stage6_json',           kind: 'json', empty: null },
+  { key: 'stageErrors',         column: 'stage_errors_json',     kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  { key: 'stageRaw',            column: 'stage_raw_json',        kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  { key: 'compositeScore',      column: 'composite_score',       kind: 'real' },
+  { key: 'schemaVersion',       column: 'schema_version',        kind: 'int' },
+  { key: 'deepResearchEnabled', column: 'deep_research_enabled', kind: 'bool', sqlDefault: '0' },
+  { key: 'source',              column: 'source',                kind: 'text' },
+  { key: 'aiConcept',           column: 'ai_concept',            kind: 'text' },
+  { key: 'userTestingNotes',    column: 'user_testing_notes',    kind: 'text' },
+  { key: 'prdNotes',            column: 'prd_notes',             kind: 'text' },
+  { key: 'techSpecNotes',       column: 'tech_spec_notes',       kind: 'text' },
+  { key: 'followUpQuestions',   column: 'followup_questions',    kind: 'text' },
+  { key: 'problemDiscovery',    column: 'problem_discovery',     kind: 'text' },
+  { key: 'verdict',             column: 'verdict',               kind: 'text' },
+  { key: 'verdictRationale',    column: 'verdict_rationale',     kind: 'text' },
+  { key: 'buildKit',            column: 'build_kit_json',        kind: 'json', empty: null },
+  { key: 'competitiveResearch', column: 'competitive_research',  kind: 'text' },
+  { key: 'intentDiscovery',     column: 'intent_discovery',      kind: 'text' },
+]
+
+export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))
+
+export const VALID_STATUS: ReadonlySet<string> = new Set([
+  'proposed',                                                  // scouted, waiting for approval
+  'draft', 'running', 'complete', 'failed', 'partial',         // runtime
+  'legacy',                                                    // imported v1 item
+  'validated', 'parked', 'dropped',                            // post-verdict dispositions
+])
+
+const SQL_TYPE: Record<FieldKind, string> = { text: 'TEXT', int: 'INTEGER', real: 'REAL', bool: 'INTEGER', json: 'TEXT', now: 'TEXT' }
+
+/** The column definition for a field, as used in CREATE TABLE / ADD COLUMN. */
+export function columnSql(f: FieldSpec): string {
+  const pk = f.key === 'id' ? ' PRIMARY KEY' : ''
+  const notNull = f.required || f.kind === 'now' || f.sqlDefault != null ? ' NOT NULL' : ''
+  const def = f.sqlDefault != null ? ` DEFAULT ${f.sqlDefault}` : ''
+  return `${f.column} ${SQL_TYPE[f.kind]}${pk}${notNull}${def}`
+}
+
+/** Client item → column values, in FIELDS order. */
+export function toRow(item: Record<string, any>, now: string): unknown[] {
+  return FIELDS.map((f) => {
+    const v = item[f.key]
+    switch (f.kind) {
+      case 'json': return v == null ? (f.empty == null ? null : JSON.stringify(f.empty)) : JSON.stringify(v)
+      case 'bool': return v ? 1 : 0
+      case 'now':  return f.key === 'createdAt' ? (v ?? now) : now
+      case 'int':  return f.key === 'schemaVersion' ? (v ?? SCHEMA_VERSION) : (v ?? null)
+      // A missing value for a NOT NULL text column (status) takes its default
+      // instead of failing the write.
+      default:     return v ?? (f.sqlDefault ? f.sqlDefault.replace(/^'|'$/g, '') : null)
+    }
+  })
+}
+
+/** Database row → client item. */
+export function fromRow(row: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {}
+  for (const f of FIELDS) {
+    const v = row[f.column]
+    switch (f.kind) {
+      case 'json': {
+        if (v == null) { out[f.key] = f.empty ?? null; break }
+        try { out[f.key] = JSON.parse(v) } catch { out[f.key] = f.empty ?? null }
+        break
+      }
+      case 'bool': out[f.key] = !!v; break
+      case 'int':  out[f.key] = v ?? (f.key === 'schemaVersion' ? SCHEMA_VERSION : null); break
+      default:     out[f.key] = v ?? null
+    }
+  }
+  return out
+}

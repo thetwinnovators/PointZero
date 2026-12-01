@@ -1,51 +1,44 @@
 // daemon/src/pointzero/server.ts
 //
-// The PointZero server: one process that serves the built PointZero app and
-// everything it calls. It registers the venture routes and nothing else from
-// the FlowAgent daemon: no Flow OS, trade, memory, workflows, MCP, media or
-// schedulers.
+// The PointZero server: one process that serves the built app and everything
+// it calls, and nothing else.
 //
-// It replaces four things the FlowAgent build only gets from the Vite dev
-// server (vite-plugin-daemon-info.js and vite.config.js proxies), which is why
-// a FlowAgent production build has no API:
+//   GET  /api/info        { port, token } for the app's Bearer auth
+//   GET  /api/health      liveness
+//   ...  /api/sprints/*   sprint storage, PDF export, Idea Scout (sprints/routes.ts)
+//   ANY  /api/ollama/*    streamed through to Ollama (target pinned, same-origin only)
+//   ANY  /api/searxng/*   streamed through to SearXNG (same)
 //
-//   GET  /api/daemon/info        { port, token } for the client's Bearer auth
-//   ANY  /api/daemon-proxy/*     the venture routes, mounted in-process
-//   ANY  /api/ollama/*           streamed through to Ollama
-//   ANY  /api/searxng/*          streamed through to SearXNG
+// Plus the app from dist-pointzero/, with a 404 status for any path that is
+// not a PointZero route (the app renders its not-found page).
 //
-// Plus the app itself from dist-pointzero/, with a 404 status for any path
-// that is not a PointZero route (the client renders its not-found page).
-//
-// ── Data location (Phase 2) ─────────────────────────────────────────────────
-// Until the Phase 3 migration, PointZero reads and writes the same SQLite file
-// FlowAgent uses (~/.flowagent/jobs.db, table venture_flow_items), so both
-// apps see the same sprints. SQLite in WAL mode handles the two processes.
-// Its own config (port, token) lives in ~/.pointzero/daemon.json.
+// On start it imports sprints from the previous product once (see
+// migrate/legacyImport.ts), before it accepts a request.
 //
 // Environment:
-//   POINTZERO_PORT   default 5180
-//   POINTZERO_HOME   default ~/.pointzero
-//   POINTZERO_DB     default ~/.flowagent/jobs.db
-//   POINTZERO_DIST   default <repo>/dist-pointzero
-//   OLLAMA_BASE_URL  default http://127.0.0.1:11434
-//   SEARXNG_URL      default http://127.0.0.1:8888
-//   IDEA_SCOUT=off   disables the weekly scout (on-demand still works)
+//   POINTZERO_PORT        default 5180
+//   POINTZERO_HOME        default ~/.pointzero          (server.json, backups/)
+//   POINTZERO_DB          default <home>/pointzero.db
+//   POINTZERO_LEGACY_DB   where to import from ("none" to skip); default in migrate/legacyImport.ts
+//   POINTZERO_DIST        default <repo>/dist-pointzero
+//   OLLAMA_BASE_URL       default http://127.0.0.1:11434
+//   SEARXNG_URL           default http://127.0.0.1:8888
+//   IDEA_SCOUT=off        disables the weekly scout (on-demand still works)
 
 import Fastify, { type FastifyInstance } from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
+import { timingSafeEqual } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadOrCreateConfig } from '../config.js'
-import { verifyAuthHeader } from '../auth.js'
-import { VentureFlowService } from '../venture-flow/ventureFlowService.js'
-import { registerVentureFlowRoutes } from '../venture-flow/routes.js'
-import { IdeaScout } from '../venture-flow/ideaScout.js'
-import { OllamaClient } from '../ai/ollamaClient.js'
+import { loadOrCreateConfig, DEFAULT_HOME } from './config.js'
+import { SprintService } from './sprints/service.js'
+import { registerSprintRoutes } from './sprints/routes.js'
+import { IdeaScout } from './sprints/ideaScout.js'
+import { OllamaClient } from './llm/ollama.js'
+import { importLegacySprints, type ImportReport } from './migrate/legacyImport.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(here, '..', '..', '..')
@@ -53,9 +46,9 @@ const REPO_ROOT = resolve(here, '..', '..', '..')
 /** Client-side routes the app answers. Anything else gets a 404 status. */
 export const APP_ROUTES = [
   /^\/$/,
-  /^\/venture-flow\/?$/,
-  /^\/venture-flow\/[^/]+\/?$/,
-  /^\/venture-flow\/[^/]+\/print\/(sprint|user-test|prd)\/?$/,
+  /^\/ideas\/?$/,
+  /^\/sprints\/[^/]+\/?$/,
+  /^\/sprints\/[^/]+\/print\/(sprint|user-test|prd)\/?$/,
 ]
 export const isAppRoute = (path: string): boolean => APP_ROUTES.some((re) => re.test(path))
 
@@ -63,6 +56,8 @@ export interface PointZeroOptions {
   port?: number
   home?: string
   dbPath?: string
+  /** The previous product's database to import from; false skips the import. */
+  legacyDbPath?: string | false
   dist?: string
   ollamaUrl?: string
   searxngUrl?: string
@@ -128,10 +123,14 @@ function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: s
   })
 }
 
-export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{ app: FastifyInstance; port: number; token: string }> {
+export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
+  app: FastifyInstance; port: number; token: string; legacyImport: ImportReport | null
+}> {
   const port = o.port ?? Number(process.env['POINTZERO_PORT'] ?? 5180)
-  const home = o.home ?? process.env['POINTZERO_HOME'] ?? join(homedir(), '.pointzero')
-  const dbPath = o.dbPath ?? process.env['POINTZERO_DB'] ?? join(homedir(), '.flowagent', 'jobs.db')
+  const home = o.home ?? process.env['POINTZERO_HOME'] ?? DEFAULT_HOME
+  const dbPath = o.dbPath ?? process.env['POINTZERO_DB'] ?? join(home, 'pointzero.db')
+  const envLegacy = process.env['POINTZERO_LEGACY_DB']
+  const legacyDbPath = o.legacyDbPath ?? (envLegacy === 'none' ? false : envLegacy)
   const dist = o.dist ?? process.env['POINTZERO_DIST'] ?? join(REPO_ROOT, 'dist-pointzero')
   const ollamaUrl = o.ollamaUrl ?? process.env['OLLAMA_BASE_URL'] ?? 'http://127.0.0.1:11434'
   const searxngUrl = o.searxngUrl ?? process.env['SEARXNG_URL'] ?? 'http://127.0.0.1:8888'
@@ -149,8 +148,10 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     }
   })
 
+  const expected = Buffer.from(`Bearer ${token}`)
   function requireAuth(req: any, reply: any): boolean {
-    if (!verifyAuthHeader(req.headers.authorization, token)) {
+    const got = Buffer.from(String(req.headers.authorization ?? ''))
+    if (got.length !== expected.length || !timingSafeEqual(got, expected)) {
       reply.code(401).send({ error: 'unauthorized' })
       return false
     }
@@ -159,14 +160,16 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   // ── API ───────────────────────────────────────────────────────────────────
   app.get('/api/health', async () => ({ ok: true, app: 'pointzero' }))
-  app.get('/api/daemon/info', async () => ({ port, token, app: 'pointzero' }))
+  app.get('/api/info', async () => ({ port, token, app: 'pointzero' }))
 
-  const svc = new VentureFlowService(dbPath)
+  const svc = new SprintService(dbPath)
+  // Before any request: sprints from the previous product, once.
+  const legacyImport = legacyDbPath === false ? null
+    : await importLegacySprints({ db: svc.db, home, ...(legacyDbPath ? { legacyDbPath } : {}) })
   const ollama = new OllamaClient({ baseUrl: ollamaUrl })
 
-  // Idea Scout on PointZero's own sprints only: no FlowAgent state.json, no
-  // knowledge.db. The user's existing sprints stand in for the documents it
-  // would otherwise read as evidence.
+  // Idea Scout works from PointZero's own sprints: they stand in for the
+  // documents and saved research it would otherwise read as evidence.
   const ideaScout = new IdeaScout({
     loadState: async () => null,
     listDocuments: () => svc.listItems({ limit: 200 })
@@ -180,8 +183,8 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   if (o.ideaScoutSchedule ?? process.env['IDEA_SCOUT'] !== 'off') ideaScout.start()
 
   await app.register(async (api) => {
-    registerVentureFlowRoutes(api, svc, requireAuth, { scout: () => ideaScout })
-  }, { prefix: '/api/daemon-proxy' })
+    registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout })
+  }, { prefix: '/api' })
 
   // PointZero's own origins: this server, and the Vite dev server (:5181)
   // whose proxy forwards the browser's Origin unchanged.
@@ -195,9 +198,16 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   const indexFile = join(dist, 'pointzero.html')
   const built = existsSync(indexFile)
   if (built) {
-    await app.register(fastifyStatic, { root: dist, prefix: '/', index: false, wildcard: false })
+    // wildcard: true looks each file up when it is requested. With false, the
+    // plugin registers one route per file present at start, and a rebuild
+    // while the server runs (new hashed names) answers the app's own scripts
+    // with 404: a blank page. Unknown paths fall through to the handler below.
+    await app.register(fastifyStatic, { root: dist, prefix: '/', index: false, wildcard: true })
   }
   const page = (): string => readFileSync(indexFile, 'utf8')
+  // `/` is a directory to the static plugin (403 without an index), so it
+  // gets the app explicitly.
+  if (built) app.get('/', async (_req, reply) => reply.type('text/html').send(page()))
 
   app.setNotFoundHandler((req, reply) => {
     const path = req.url.split('?')[0] ?? '/'
@@ -218,12 +228,18 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   app.addHook('onClose', async () => { ideaScout.stop(); svc.close() })
 
-  return { app, port, token }
+  return { app, port, token, legacyImport }
 }
 
 // Run directly: `tsx src/pointzero/server.ts`
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { app, port } = await createPointZeroServer()
+  const { app, port, legacyImport } = await createPointZeroServer()
+  if (legacyImport?.state === 'imported') {
+    console.info(`[PointZero] imported ${legacyImport.imported} sprint(s) from ${legacyImport.source}; backup at ${legacyImport.backup}`)
+  }
+  if (legacyImport?.kitsPickedUp) {
+    console.info(`[PointZero] picked up ${legacyImport.kitsPickedUp} Launch Kit(s) saved since the import`)
+  }
   await app.listen({ port, host: '127.0.0.1' })
   console.info(`[PointZero] http://localhost:${port}`)
   const stop = () => { app.close().finally(() => process.exit(0)) }

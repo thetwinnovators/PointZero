@@ -1,0 +1,899 @@
+// daemon/src/pointzero/report/sprintPdf.ts
+//
+// An innovation sprint, as the document somebody takes into a room.
+//
+// ── Why this is here and not in the browser ──────────────────────────────────
+//
+// The export used to build Georgia-serif HTML in the SPA, open it in a tab and
+// leave the reader at the browser's print dialog. That produces a different
+// file on every machine — system fonts, whatever paper size is set, headers and
+// footers the browser adds — and it cannot do the things the Flow Reports PDF
+// does: a full-bleed cover, an embedded typeface, a landscape page.
+//
+// The sprint data is already in the daemon, so this renders exactly the way
+// Flow Reports does: the same brand tokens, the same font faces, the same
+// Playwright renderer, the same page box. What comes back is a real file rather
+// than an invitation to print one.
+//
+// ── The order is the argument ────────────────────────────────────────────────
+//
+// Recommendation first, because a reader who stops after one page should still
+// have the answer. Then what was found, then what to do about it, and the
+// solution LAST — after the evidence that earns it, and carrying a diagram,
+// because the shape of a thing is read faster than it is described.
+//
+// The discovery interview sits third, right behind the framing it produced. It
+// used to be one entry among seven in the appendix, which put the longest piece
+// of reasoning the sprint holds six sections away from the claims derived from
+// it — the pain points are read out of those answers, the score weighs those
+// pains, and the verdict follows the score. A reader deciding whether to
+// believe page one has to be able to reach what page one was built on.
+//
+// ── It says only what the sprint said ────────────────────────────────────────
+//
+// Nothing here is generated at export time. Every section is a view of stage
+// output the sprint already produced, and a stage that produced nothing prints
+// as absent rather than being filled in — an export that quietly invents a
+// 30-day plan is worse than one that admits the sprint never made one.
+
+import { htmlToPdf } from './htmlPdf.js'
+import { markdownToHtml } from './markdown.js'
+import {
+  fontFace, wordmark,
+  ACCENT_ON_LIGHT, TEAL_ON_LIGHT, BRAND, CANVAS,
+  TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY,
+  INK, INK_SECONDARY, INK_TERTIARY,
+  BORDER_DARK, BORDER_LIGHT, WASH,
+  HEADING_STACK, BODY_STACK,
+} from './brand.js'
+import { icon } from './icons.js'
+
+const esc = (s: unknown): string =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** Text that may hold the model's markdown emphasis, rendered as emphasis. */
+const rich = (s: unknown): string => esc(s)
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+  .replace(/\*(.+?)\*/g, '<em>$1</em>')
+
+const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : [])
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+
+/**
+ * A list entry the stages write two ways.
+ *
+ * Some are plain strings, some are `{ label, detail }`, and reading them all as
+ * strings printed a column of "[object Object]" where the drivers and
+ * detractors should be — visible in the first export of a real sprint. Where
+ * both parts are present they are kept apart, because the label is the point
+ * and the detail is why.
+ */
+function entry(v: unknown): { label: string; detail: string } | null {
+  if (typeof v === 'string') return v.trim() ? { label: v.trim(), detail: '' } : null
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const label = str(o['label']) || str(o['title']) || str(o['name'])
+    || str(o['text']) || str(o['assumption'])
+  const detail = str(o['detail']) || str(o['description']) || str(o['rationale'])
+  if (!label && !detail) return null
+  return { label: label || detail, detail: label ? detail : '' }
+}
+
+/** Entries as list items, label bold where there is a detail to separate. */
+const entryList = (items: unknown[]): string => items
+  .map(entry)
+  .filter((e): e is { label: string; detail: string } => e !== null)
+  .map((e) => `<li>${e.detail ? `<strong>${rich(e.label)}</strong> ${rich(e.detail)}` : rich(e.label)}</li>`)
+  .join('')
+
+/** The shape this reads. Everything is optional: sprints are produced stage by
+ *  stage and a partial one still has to export. */
+export interface SprintItem {
+  id?: string
+  title?: string
+  conceptTitle?: string
+  shortSummary?: string
+  problemStatement?: string
+  problemDiscovery?: string
+  wedge?: string
+  status?: string
+  verdict?: string
+  verdictRationale?: string
+  compositeScore?: number | null
+  ideaScore?: number | null
+  assumptions?: unknown[]
+  createdAt?: string
+  updatedAt?: string
+  stage1?: Record<string, unknown>
+  stage2?: unknown[]
+  stage3?: unknown[]
+  stage4?: unknown[]
+  stage5?: Record<string, unknown>
+  stage6?: Record<string, unknown>
+  [extra: string]: unknown
+}
+
+/**
+ * The verdict, as a colour.
+ *
+ * Two hues and a neutral, the same rule the rest of the brand follows: teal
+ * where things are fine, magenta where they want attention, slate where the
+ * sprint declined to say. A third hue would make the reader learn a new scale
+ * for one badge.
+ */
+const VERDICT_COLOUR: Record<string, string> = {
+  VALIDATE: TEAL_ON_LIGHT,
+  PROCEED: TEAL_ON_LIGHT,
+  PIVOT: ACCENT_ON_LIGHT,
+  PARK: INK_TERTIARY,
+  KILL: ACCENT_ON_LIGHT,
+}
+
+const verdictColour = (v: string): string => VERDICT_COLOUR[v.toUpperCase()] ?? INK_TERTIARY
+
+/** Severity of a pain point, on the same two hues. */
+const PAIN_COLOUR: Record<string, string> = {
+  critical: ACCENT_ON_LIGHT,
+  high: ACCENT_ON_LIGHT,
+  medium: INK_SECONDARY,
+  low: TEAL_ON_LIGHT,
+}
+
+// ── Sections ─────────────────────────────────────────────────────────────────
+
+/** A heading with its lede, which travel together across a page break. */
+const pageHead = (n: string, title: string, lede: string): string =>
+  `<div class="sec-head"><div class="sec-n">${esc(n)}</div>`
+  + `<h1 class="page-title">${esc(title)}</h1></div>`
+  + (lede ? `<p class="page-lede">${rich(lede)}</p>` : '')
+
+/** Printed where a stage produced nothing, instead of the section vanishing. */
+const absent = (what: string): string =>
+  `<p class="absent">${esc(what)} This sprint did not produce that stage, so this `
+  + 'section is empty rather than estimated.</p>'
+
+function coverPage(it: SprintItem, generatedAt: string): string {
+  const title = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
+  const verdict = str(it.verdict).toUpperCase()
+  const score = typeof it.compositeScore === 'number' ? it.compositeScore
+    : typeof it.ideaScore === 'number' ? it.ideaScore : null
+  const summary = str(it.shortSummary) || str((it.stage6 as Record<string, unknown>)?.['shortSummary'])
+
+  return `<div class="cover">
+    <div class="brandline">${wordmark(26)}<span class="name">PointZero</span>
+      <span class="sub">Innovation sprint</span></div>
+    <div class="hr-dark"></div>
+    <div class="kicker">Innovation sprint report</div>
+    <h1>${esc(title)}</h1>
+    ${summary ? `<p class="standfirst">${esc(summary)}</p>` : ''}
+    ${verdict ? `<div class="score-box">
+      <div class="k">Verdict</div>
+      <div class="v words" style="color:${verdictColour(verdict)}">${esc(verdict)}</div>
+      ${score !== null ? `<div class="k" style="margin-top:4mm">Composite</div>
+        <div class="v">${score}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / 100</span></div>` : ''}
+    </div>` : ''}
+    <div class="meta">
+      <div><div class="k">Status</div><div class="v">${esc(it.status ?? 'unknown')}</div></div>
+      <div><div class="k">Run</div><div class="v">${esc(dateOf(it.createdAt))}</div></div>
+      <div><div class="k">Exported</div><div class="v">${esc(generatedAt)}</div></div>
+      <div><div class="k">Sprint</div><div class="v">${esc(it.id ?? '—')}</div></div>
+    </div>
+  </div>`
+}
+
+const dateOf = (v: unknown): string => {
+  const d = v ? new Date(String(v)) : null
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '—'
+}
+
+/**
+ * The recommendation, in full, first.
+ *
+ * A reader who stops after one page should still have the answer. The verdict
+ * is the sprint's own, the rationale is the sprint's own, and where it gave no
+ * rationale that is said rather than covered with a sentence written here.
+ */
+function recommendation(it: SprintItem): string {
+  const verdict = str(it.verdict).toUpperCase()
+  const rationale = str(it.verdictRationale)
+  const wedge = str(it.wedge) || str((it.stage6 as Record<string, unknown>)?.['wedge'])
+  const summary = str(it.shortSummary) || str((it.stage6 as Record<string, unknown>)?.['shortSummary'])
+  const score = typeof it.compositeScore === 'number' ? it.compositeScore : null
+
+  if (!verdict && !rationale && !summary) return pageHead('01', 'Recommendation', '')
+    + absent('A verdict is produced by the scoring stage.')
+
+  return `${pageHead('01', 'Recommendation', summary)}
+  <div class="rec">
+    <div class="rec-badge" style="border-color:${verdictColour(verdict)}">
+      <div class="k">The sprint says</div>
+      <div class="v" style="color:${verdictColour(verdict)}">${esc(verdict || 'No verdict')}</div>
+      ${score !== null ? `<div class="s">${score} / 100 composite</div>` : ''}
+    </div>
+    <div class="rec-body">
+      ${rationale
+    ? `<p>${rich(rationale)}</p>`
+    : '<p class="absent">The sprint recorded a verdict without a rationale.</p>'}
+      ${wedge ? `<div class="callout">${icon('target', 4.2, ACCENT_ON_LIGHT)}
+        <div><div class="callout-k">Where it goes in</div><div>${rich(wedge)}</div></div></div>` : ''}
+    </div>
+  </div>`
+}
+
+/**
+ * A stage field the model writes either as a sentence or as a small object.
+ *
+ * `whyHow` comes back as prose on some sprints and as `{ rootCause, ... }` on
+ * others. Read as a string it was silently empty on the second kind, which took
+ * the root cause out of the report altogether.
+ */
+function proseOf(v: unknown): string {
+  if (typeof v === 'string') return v.trim()
+  if (!v || typeof v !== 'object') return ''
+  const o = v as Record<string, unknown>
+  return [str(o['summary']), str(o['why']), str(o['how']), str(o['detail'])]
+    .filter(Boolean).join(' ')
+}
+
+/**
+ * One question from the discovery interview, and the answer it got.
+ *
+ * The stage writes a regular shape — a numbered heading, a bold question that
+ * opens with the lens it is asking through, then the answer as markdown:
+ *
+ *     ### Q1:
+ *     **WHO: What specific pain points do batch developers experience?**
+ *
+ *     - **Batch Developers:**
+ *       - Frequent delays …
+ */
+export interface DiscoveryQA { n: string; label: string; question: string; answer: string }
+
+/**
+ * The interview, split back into the exchanges it was written as.
+ *
+ * Returns nothing when the text has no numbered questions to split on, which is
+ * the case when somebody typed their own answers straight into the box. The
+ * caller prints the whole thing as prose then — losing the structure is far
+ * better than losing the content.
+ */
+export function parseDiscovery(raw: unknown): DiscoveryQA[] {
+  const text = str(raw)
+  if (!text) return []
+
+  const chunks = text.split(/^[ \t]*#{1,6}[ \t]*Q[ \t]*(\d+)[ \t]*[:.]?[ \t]*$/gim)
+  if (chunks.length < 3) return []
+
+  const out: DiscoveryQA[] = []
+  for (let i = 1; i < chunks.length; i += 2) {
+    const body = (chunks[i + 1] ?? '').trim()
+    if (!body) continue
+
+    let label = ''
+    let question = ''
+    let answer = body
+
+    // The question is the first bold run. Everything after it is the answer.
+    const bold = body.match(/^\*\*([\s\S]+?)\*\*/)
+    if (bold) {
+      const q = bold[1]!.trim()
+      // "WHO: …", "CURRENT STATE: …" — the lens the question asks through.
+      const lens = q.match(/^([A-Z][A-Z \-/&]{1,28}):\s*([\s\S]+)$/)
+      if (lens) { label = lens[1]!.trim(); question = lens[2]!.trim() } else { question = q }
+      answer = body.slice(bold[0].length).trim()
+    }
+
+    out.push({ n: chunks[i]!, label, question, answer })
+  }
+  return out
+}
+
+/**
+ * The discovery interview, printed as the exchange it was.
+ *
+ * ── Why it is here and not buried in the appendix ────────────────────────────
+ *
+ * It was already in the export — as one more entry in "Curated information and
+ * data", six sections back, rendered as an undifferentiated wall of markdown.
+ * That is the wrong place for it twice over. It is the longest piece of
+ * reasoning the sprint holds, and every stage after it is derived from it: the
+ * pain points are read out of these answers, the scoring weighs those pains,
+ * and the verdict follows the score. A reader who wants to know whether to
+ * believe the recommendation has to be able to read what it was built on.
+ *
+ * ── And it says where the answers came from ──────────────────────────────────
+ *
+ * The answers are written in the target user's voice, by PointZero unless
+ * somebody typed over them. That has to be on the page. A document that
+ * presents a model's impression of a batch developer as though it were an
+ * interview with one is the most misleading thing this export could do — the
+ * reader would weigh it as field evidence, and the whole chain above rests on
+ * it.
+ */
+function discovery(it: SprintItem): string {
+  const raw = str(it.problemDiscovery)
+  const head = pageHead('03', 'The discovery interview',
+    'Answered in the target user\'s voice — by PointZero unless somebody typed over it. These are '
+    + 'stated experience, not observed behaviour, and every stage below is derived from them.')
+
+  if (!raw) {
+    return pageHead('03', 'The discovery interview', '')
+      + absent('The discovery stage writes this interview.')
+  }
+
+  const qas = parseDiscovery(raw)
+  if (qas.length === 0) {
+    // Typed in by hand, with no question headings to split on.
+    return `${head}<div class="doc"><div class="doc-b">${markdownToHtml(raw)}</div></div>`
+  }
+
+  return head + qas.map((qa) => `<div class="qa">
+    <div class="qa-h"><span class="qa-n">Q${esc(qa.n)}</span>${
+  qa.label ? `<span class="qa-k">${esc(qa.label)}</span>` : ''}</div>
+    ${qa.question ? `<p class="qa-q">${rich(qa.question)}</p>` : ''}
+    <div class="doc-b qa-a">${markdownToHtml(qa.answer)}</div>
+  </div>`).join('')
+}
+
+/** What the sprint was asked to look at, and who it concerns. */
+function framing(it: SprintItem): string {
+  const s1 = (it.stage1 ?? {}) as Record<string, unknown>
+  const problem = str(it.problemStatement)
+  const who = s1['who'] as Record<string, unknown> | undefined
+  const whyHow = s1['whyHow']
+  const rootCause = str((whyHow as Record<string, unknown>)?.['rootCause']) || str(s1['rootCause'])
+
+  const rows: Array<[string, string]> = ([
+    ['Who', [str(who?.['primary']), arr<string>(who?.['adjacent']).join(', ')].filter(Boolean).join(' · ')],
+    ['What', str(s1['what'])],
+    ['When', str(s1['when'])],
+    ['Where', str(s1['where'])],
+    ['Why and how', proseOf(whyHow)],
+    ['Root cause', rootCause],
+  ] as Array<[string, string]>).filter((r) => r[1].length > 0)
+
+  // `evidence` is a list of `{ claim, source }`, not a sentence. Read as a
+  // string it printed nothing at all, which made a sprint that HAD evidence
+  // look like one that had none.
+  const evidence = arr<unknown>(s1['evidence']).map((e) => {
+    if (typeof e === 'string') return e.trim() ? `<li>${rich(e)}</li>` : ''
+    const o = (e ?? {}) as Record<string, unknown>
+    const claim = str(o['claim']) || str(o['text'])
+    if (!claim) return ''
+    const src = str(o['source'])
+    return `<li>${rich(claim)}${src ? ` <span class="src">source: ${rich(src)}</span>` : ''}</li>`
+  }).join('')
+
+  if (!problem && rows.length === 0 && !evidence) {
+    return pageHead('02', 'The problem', '') + absent('Framing comes from the discovery stage.')
+  }
+  return `${pageHead('02', 'The problem', problem)}
+  ${rows.length ? `<table class="kv">${rows.map(([k, v]) =>
+    `<tr><th>${esc(k)}</th><td>${rich(v)}</td></tr>`).join('')}</table>` : ''}
+  ${evidence ? `<div class="note"><span class="note-k">Evidence the sprint had</span>
+    <ul>${evidence}</ul></div>` : ''}`
+}
+
+/**
+ * Everything the sprint wrote at length, carried through rather than summarised.
+ *
+ * ── Why this section exists ──────────────────────────────────────────────────
+ *
+ * The first version of this export had seven sections and looked complete. It
+ * was not: BatchFlowPro alone carries 21,775 characters of intent discovery and
+ * 1,427 of AI-enhanced concept, and neither appeared anywhere. A reader with
+ * the old markdown export beside the new PDF would have found the PDF shorter
+ * and had no way to know what was missing.
+ *
+ * These are long-form documents the stages produced as markdown. They are
+ * printed whole, in the order the sprint produced them, and a sprint that never
+ * ran one of these stages simply has no entry for it — which is different from
+ * the stage producing nothing, and is why the empty ones are not listed.
+ */
+function curated(it: SprintItem): string {
+  const docs: Array<[string, string]> = ([
+    ['Intent-driven discovery', str(it.intentDiscovery)],
+    ['Competitive research', str(it.competitiveResearch)],
+    ['AI-enhanced concept', str(it.aiConcept)],
+    ['Virtual user testing', str(it.userTestingNotes)],
+    ['Product requirements', str(it.prdNotes)],
+    ['Technical specification', str(it.techSpecNotes)],
+  ] as Array<[string, string]>).filter((d) => d[1].length > 0)
+
+  if (docs.length === 0) {
+    return pageHead('08', 'Curated information and data', '')
+      + absent('The long-form stages — discovery, competitive research, the PRD — write these.')
+  }
+
+  return `${pageHead('08', 'Curated information and data',
+    `${docs.length} long-form ${docs.length === 1 ? 'document' : 'documents'} the sprint produced, `
+    + 'carried through in full rather than summarised.')}
+  ${docs.map(([name, body]) => `<div class="doc">
+    <h2>${esc(name)}</h2>
+    <div class="doc-b">${markdownToHtml(body)}</div>
+  </div>`).join('')}`
+}
+
+/** The pain points, which is the curated data the rest rests on. */
+function painPoints(it: SprintItem): string {
+  const pains = arr<Record<string, unknown>>(it.stage2)
+  if (pains.length === 0) {
+    return pageHead('04', 'What people hit', '') + absent('Pain points come from the discovery stage.')
+  }
+  const rows = pains.map((p) => {
+    const sev = str(p['severity']).toLowerCase()
+    return `<tr>
+      <td class="id">${esc(p['id'])}</td>
+      <td><strong>${esc(p['title'])}</strong><div class="sub">${esc(p['description'])}</div></td>
+      <td><span class="sev" style="color:${PAIN_COLOUR[sev] ?? INK_SECONDARY}">${esc(sev || '—')}</span></td>
+      <td>${esc(p['category'] ?? '—')}</td>
+      <td class="who">${esc(p['affectedPersona'] ?? '—')}</td>
+    </tr>`
+  }).join('')
+
+  const bySev = pains.reduce<Record<string, number>>((m, p) => {
+    const k = str(p['severity']).toLowerCase() || 'unrated'
+    m[k] = (m[k] ?? 0) + 1
+    return m
+  }, {})
+
+  return `${pageHead('04', 'What people hit', `${pains.length} pain points, as the sprint recorded them.`)}
+  <div class="chips">${Object.entries(bySev).map(([k, n]) =>
+    `<div class="chip"><span class="dot" style="background:${PAIN_COLOUR[k] ?? INK_TERTIARY}"></span>
+      <span class="n">${n}</span><span class="l">${esc(k)}</span></div>`).join('')}</div>
+  <table class="grid">
+    <thead><tr><th>ID</th><th>Pain</th><th>Severity</th><th>Kind</th><th>Who it lands on</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`
+}
+
+/**
+ * Preparation, as steps.
+ *
+ * Built from what the sprint said needs establishing — its assumptions — rather
+ * than from a template of good practice. An assumption is exactly a thing to
+ * settle before building, so the list already is the preparation; numbering it
+ * and saying what settles each one is the whole transformation.
+ */
+function preparation(it: SprintItem): string {
+  const s6 = (it.stage6 ?? {}) as Record<string, unknown>
+  const assumptions = arr<unknown>(s6['assumptions']).length
+    ? arr<unknown>(s6['assumptions'])
+    : arr<unknown>(it.assumptions)
+
+  if (assumptions.length === 0) {
+    return pageHead('05', 'Before you build', '')
+      + absent('Assumptions come from the synthesis stage.')
+  }
+
+  const steps = assumptions.map(entry).filter((a): a is { label: string; detail: string } => a !== null)
+    .map((a, i) => {
+    const text = a.detail ? `${a.label} — ${a.detail}` : a.label
+    return `<li><div class="step-n">${String(i + 1).padStart(2, '0')}</div>
+      <div class="step-b"><div class="step-t">${rich(text)}</div>
+      <div class="step-c">${icon('search', 3.6, INK_TERTIARY)} Settle this before it becomes a
+      dependency. An assumption carried into a build is a decision nobody made.</div></div></li>`
+  }).join('')
+
+  return `${pageHead('05', 'Before you build',
+    'Each of these is something the sprint assumed rather than established. They are the '
+    + 'preparation: the work that decides whether the rest is worth doing.')}
+  <ol class="steps">${steps}</ol>`
+}
+
+/** Execution: the sprint's own thirty days, numbered, with its success tests. */
+function execution(it: SprintItem): string {
+  const s6 = (it.stage6 ?? {}) as Record<string, unknown>
+  const plan = arr<unknown>(s6['next30Days'])
+  if (plan.length === 0) {
+    return pageHead('06', 'Execution', '') + absent('The 30-day plan comes from the synthesis stage.')
+  }
+
+  const steps = plan.map((p, i) => {
+    const e = entry(p)
+    const raw = e ? (e.detail ? `${e.label} — ${e.detail}` : e.label) : ''
+    // The stage writes "do the thing — success = the test". Split on it so the
+    // test can be set apart, and print the whole line unchanged where it does
+    // not follow that shape.
+    const m = raw.split(/\s+[—-]\s*success\s*=\s*/i)
+    const action = m[0] ?? raw
+    const test = m.length > 1 ? m.slice(1).join(' ') : ''
+    return `<li><div class="step-n">${String(i + 1).padStart(2, '0')}</div>
+      <div class="step-b"><div class="step-t">${rich(action)}</div>
+      ${test ? `<div class="step-c success">${icon('check', 3.6, TEAL_ON_LIGHT)}
+        <span><strong>Done when</strong> ${rich(test)}</span></div>` : ''}</div></li>`
+  }).join('')
+
+  return `${pageHead('06', 'Execution',
+    `The first thirty days, as the sprint set them out. ${plan.length} steps, in order.`)}
+  <ol class="steps">${steps}</ol>`
+}
+
+/** How it scored, which is the data behind the verdict on page one. */
+function scoring(it: SprintItem): string {
+  const criteria = arr<Record<string, unknown>>(it.stage4)
+  const s5 = (it.stage5 ?? {}) as Record<string, unknown>
+  const pillars = (s5['pillars'] ?? {}) as Record<string, Record<string, unknown>>
+  const names = Object.keys(pillars)
+
+  if (criteria.length === 0 && names.length === 0) {
+    return pageHead('07', 'How it scored', '') + absent('Scoring comes from the evaluation stage.')
+  }
+
+  // A bar per pillar, drawn rather than described: the shape of a lopsided
+  // score is the thing a reader takes away, and a column of numbers is not it.
+  const bars = names.map((n) => {
+    const p = pillars[n]!
+    const score = Number(p['score'] ?? 0)
+    const weight = Number(p['weight'] ?? 0)
+    const pct = Math.max(0, Math.min(10, score)) * 10
+    const colour = score >= 7 ? TEAL_ON_LIGHT : score >= 5 ? INK_SECONDARY : ACCENT_ON_LIGHT
+    return `<div class="bar-row">
+      <div class="bar-l">${esc(n)}<span class="bar-w">${weight}% weight</span></div>
+      <div class="bar-t"><div class="bar-f" style="width:${pct}%;background:${colour}"></div></div>
+      <div class="bar-v" style="color:${colour}">${score}<span>/10</span></div>
+    </div>`
+  }).join('')
+
+  const sub = names.flatMap((n) => arr<Record<string, unknown>>(pillars[n]!['subFactors'])
+    .map((f) => `<tr><td>${esc(n)}</td><td>${esc(f['name'])}</td><td class="num">${esc(f['score'])}</td></tr>`))
+    .join('')
+
+  const critRows = criteria.map((c) => `<tr>
+    <td>${esc(c['name'])}</td>
+    <td class="num">${esc(c['weightPct'])}%</td>
+    <td class="num">${c['modelScore'] ?? '—'}</td>
+    <td class="num">${c['userScore'] ?? '<span class="dim">not rated</span>'}</td>
+    <td class="sub">${esc(c['rationale'])}</td>
+  </tr>`).join('')
+
+  return `${pageHead('07', 'How it scored',
+    'The numbers behind the verdict. A pillar is a weighted view of the concept; the criteria '
+    + 'below it are what the model actually rated.')}
+  ${bars ? `<div class="bars">${bars}</div>` : ''}
+  ${sub ? `<table class="grid compact"><thead><tr><th>Pillar</th><th>Sub-factor</th><th class="num">Score</th></tr></thead>
+    <tbody>${sub}</tbody></table>` : ''}
+  ${critRows ? `<h2>Criteria</h2><table class="grid">
+    <thead><tr><th>Criterion</th><th class="num">Weight</th><th class="num">Model</th><th class="num">You</th><th>Why</th></tr></thead>
+    <tbody>${critRows}</tbody></table>` : ''}
+  ${arr<unknown>(s5['drivers']).length || arr<unknown>(s5['detractors']).length ? `<div class="two-col">
+    <div class="note"><span class="note-k">What carries it</span>
+      <ul>${entryList(arr<unknown>(s5['drivers']))}</ul></div>
+    <div class="note"><span class="note-k">What holds it back</span>
+      <ul>${entryList(arr<unknown>(s5['detractors']))}</ul></div>
+  </div>` : ''}`
+}
+
+/**
+ * The solution, last, with the diagram.
+ *
+ * Last because a proposal read before the evidence is a pitch, and read after
+ * it is a conclusion. The diagram carries the one thing prose is worst at: that
+ * several separate pains converge on one mechanism, and that the mechanism is
+ * what produces the outcome.
+ */
+function solution(it: SprintItem): string {
+  const concepts = arr<Record<string, unknown>>(it.stage3)
+  if (concepts.length === 0) {
+    return pageHead('09', 'The solution', '') + absent('Concepts come from the ideation stage.')
+  }
+  const pains = arr<Record<string, unknown>>(it.stage2)
+  const painTitle = (id: string): string =>
+    str(pains.find((p) => str(p['id']) === id)?.['title']) || id
+
+  const lead = concepts[0]!
+  const addressed = arr<string>(lead['addressesPainIds'])
+
+  const cards = concepts.map((c, i) => `<div class="concept${i === 0 ? ' lead' : ''}">
+    <div class="concept-h">
+      <span class="concept-n">${String(i + 1).padStart(2, '0')}</span>
+      <strong>${esc(c['title'])}</strong>
+      ${i === 0 ? '<span class="tag">Lead concept</span>' : ''}
+    </div>
+    <p class="pitch">${rich(c['pitch'])}</p>
+    ${str(c['mechanism']) ? `<div class="mech"><span class="note-k">How it works</span>
+      ${rich(str(c['mechanism']))}</div>` : ''}
+    ${arr<string>(c['addressesPainIds']).length ? `<div class="addresses">${
+  arr<string>(c['addressesPainIds']).map((id) =>
+    `<span class="pill">${esc(painTitle(id))}</span>`).join('')}</div>` : ''}
+  </div>`).join('')
+
+  return `${pageHead('09', 'The solution',
+    'Read last, on purpose: a proposal met before the evidence is a pitch, and met after it is '
+    + 'a conclusion.')}
+  ${solutionDiagram(str(lead['title']), addressed.map(painTitle), str(it.wedge))}
+  ${cards}`
+}
+
+/**
+ * Pains converging on a mechanism, and what comes out.
+ *
+ * Drawn in SVG rather than fetched: this renders in a headless browser with no
+ * network, so an icon font from a CDN would print as empty boxes. Every glyph
+ * here is a path in the document.
+ */
+export function solutionDiagram(concept: string, pains: string[], outcome: string): string {
+  const shown = pains.slice(0, 4)
+  if (shown.length === 0) return ''
+  const H = 26 + shown.length * 17
+  const midY = H / 2
+  const boxes = shown.map((p, i) => {
+    const y = 14 + i * 17
+    return `<g>
+      <rect x="0" y="${y}" width="74" height="13" rx="1" fill="${WASH}" stroke="${BORDER_LIGHT}"/>
+      <text x="5" y="${y + 8.4}" font-size="4.4" fill="${INK_SECONDARY}"
+        font-family="${BODY_STACK}">${esc(p.slice(0, 40))}</text>
+      <path d="M74 ${y + 6.5} L104 ${midY}" stroke="${BORDER_LIGHT}" stroke-width="0.7" fill="none"/>
+    </g>`
+  }).join('')
+
+  return `<figure class="diagram">
+  <svg viewBox="0 0 250 ${H}" width="100%" role="img"
+    aria-label="Pain points converging on ${esc(concept)}">
+    <text x="0" y="7" font-size="4.2" fill="${INK_TERTIARY}" font-family="${BODY_STACK}"
+      letter-spacing="1.2">WHAT PEOPLE HIT</text>
+    <text x="104" y="7" font-size="4.2" fill="${INK_TERTIARY}" font-family="${BODY_STACK}"
+      letter-spacing="1.2">THE MECHANISM</text>
+    <text x="186" y="7" font-size="4.2" fill="${INK_TERTIARY}" font-family="${BODY_STACK}"
+      letter-spacing="1.2">WHAT CHANGES</text>
+    ${boxes}
+    <rect x="104" y="${midY - 11}" width="72" height="22" rx="1"
+      fill="${CANVAS}" stroke="${BRAND}" stroke-width="0.8"/>
+    <text x="140" y="${midY + 1.6}" font-size="5.4" fill="#fff" text-anchor="middle"
+      font-family="${HEADING_STACK}" font-weight="600">${esc(concept.slice(0, 22))}</text>
+    <path d="M176 ${midY} L186 ${midY}" stroke="${BRAND}" stroke-width="0.9"/>
+    <path d="M183 ${midY - 2.2} L186 ${midY} L183 ${midY + 2.2}" stroke="${BRAND}"
+      stroke-width="0.9" fill="none"/>
+    <rect x="186" y="${midY - 9}" width="64" height="18" rx="1"
+      fill="none" stroke="${TEAL_ON_LIGHT}" stroke-width="0.8"/>
+    <text x="190" y="${midY + 1.4}" font-size="4.4" fill="${TEAL_ON_LIGHT}"
+      font-family="${BODY_STACK}">${esc((outcome || 'The wedge').slice(0, 34))}</text>
+  </svg>
+  <figcaption>Each pain on the left is one the lead concept claims to address. The arrow is a
+    claim the sprint made, not a result it measured.</figcaption>
+</figure>`
+}
+
+// ── The document ─────────────────────────────────────────────────────────────
+
+export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOString().slice(0, 10)): string {
+  const font = fontFace()
+  const sections = [
+    recommendation(it), framing(it), discovery(it), painPoints(it),
+    preparation(it), execution(it), scoring(it), curated(it), solution(it),
+  ]
+
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+${font.css}
+@page { size: 297mm 210mm; margin: 15mm 20mm 14mm; }
+@page cover { margin: 0; }
+* { box-sizing: border-box; }
+/* PointZero type is never heavier than semibold (600). Elements a browser
+   makes bold by default are capped here; specific rules below stay at 600. */
+strong, b, th, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
+html, body { margin: 0; padding: 0; }
+body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height: 1.62;
+  background: #fff; }
+
+.cover { page: cover; break-after: page; width: 297mm; height: 210mm;
+  background: ${CANVAS}; color: ${TEXT_PRIMARY}; padding: 18mm 22mm;
+  position: relative; overflow: hidden; }
+.cover::before { content: ''; position: absolute; top: -70mm; right: -50mm;
+  width: 190mm; height: 190mm; border-radius: 50%;
+  background: radial-gradient(circle, rgba(134,59,255,.30) 0%, rgba(134,59,255,0) 68%); }
+.cover > * { position: relative; }
+.brandline { display: flex; align-items: center; gap: 3.5mm; }
+.brandline .name { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt;
+  letter-spacing: -.01em; color: #fff; }
+.brandline .sub { font-size: 8pt; color: ${TEXT_TERTIARY}; margin-left: auto;
+  letter-spacing: .16em; text-transform: uppercase; }
+.hr-dark { height: 1px; background: ${BORDER_DARK}; margin: 5mm 0 0; }
+.kicker { font-size: 7.5pt; letter-spacing: .26em; text-transform: uppercase;
+  color: ${TEXT_SECONDARY}; font-weight: 600; margin: 24mm 0 5mm; }
+.cover h1 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 38pt;
+  line-height: 1.04; letter-spacing: -.025em; margin: 0 0 6mm; color: #fff; max-width: 170mm; }
+.standfirst { font-size: 10.5pt; line-height: 1.65; color: ${TEXT_SECONDARY};
+  max-width: 155mm; margin: 0; }
+.score-box { position: absolute; top: 50mm; right: 22mm; width: 62mm;
+  border: 1px solid ${BORDER_DARK}; background: rgba(255,255,255,.04); padding: 6mm; }
+.score-box .k { font-size: 7.1pt; letter-spacing: .2em; text-transform: uppercase;
+  color: ${TEXT_TERTIARY}; font-weight: 600; }
+.score-box .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
+  line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
+.score-box .v.words { font-size: 17pt; }
+.cover .meta { position: absolute; left: 22mm; right: 22mm; bottom: 16mm;
+  display: grid; grid-template-columns: repeat(4, 1fr); }
+.cover .meta > div { border-left: 1px solid ${BORDER_DARK}; padding: 0 4mm; }
+.cover .meta > div:first-child { border-left: 0; padding-left: 0; }
+.cover .meta .k { font-size: 7.1pt; letter-spacing: .18em; text-transform: uppercase;
+  color: ${TEXT_TERTIARY}; font-weight: 600; }
+.cover .meta .v { font-size: 9.5pt; margin-top: 1.5mm; color: ${TEXT_PRIMARY};
+  word-break: break-word; }
+
+section { break-before: page; }
+.sec-head { display: flex; align-items: baseline; gap: 4mm; break-after: avoid; }
+.sec-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11pt;
+  color: ${INK_TERTIARY}; letter-spacing: .04em; }
+h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
+  letter-spacing: -.025em; margin: 0 0 2mm; break-after: avoid; }
+h2 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt; margin: 8mm 0 3mm;
+  break-after: avoid; }
+.page-lede { font-size: 10.5pt; color: ${INK_SECONDARY}; max-width: 175mm; margin: 0 0 7mm;
+  break-after: avoid; break-inside: avoid; }
+.absent { font-size: 10pt; color: ${INK_TERTIARY}; border-left: 2px solid ${BORDER_LIGHT};
+  padding-left: 4mm; max-width: 170mm; }
+
+.rec { display: grid; grid-template-columns: 62mm 1fr; gap: 8mm; break-inside: avoid; }
+.rec-badge { border: 1px solid; padding: 5mm; }
+.rec-badge .k { font-size: 7.1pt; letter-spacing: .2em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; font-weight: 600; }
+.rec-badge .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 20pt;
+  margin-top: 2mm; letter-spacing: -.02em; }
+.rec-badge .s { font-size: 9pt; color: ${INK_SECONDARY}; margin-top: 2mm; }
+.rec-body p { margin: 0 0 4mm; font-size: 10.6pt; line-height: 1.7; }
+.callout { display: flex; gap: 3mm; background: ${WASH}; padding: 4mm; border-radius: 3px; }
+.callout-k, .note-k { display: block; font-size: 7.1pt; letter-spacing: .18em;
+  text-transform: uppercase; color: ${INK_TERTIARY}; font-weight: 600; margin-bottom: 1.5mm; }
+.note { background: ${WASH}; padding: 4mm 5mm; margin: 5mm 0; break-inside: avoid; }
+.note ul { margin: 0; padding-left: 4mm; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+
+table.kv, table.grid { border-collapse: collapse; width: 100%; font-size: 9.4pt; margin: 0 0 6mm; }
+table.kv th { text-align: left; width: 32mm; vertical-align: top; padding: 2.4mm 4mm 2.4mm 0;
+  color: ${INK_TERTIARY}; font-size: 7.6pt; letter-spacing: .14em; text-transform: uppercase;
+  border-bottom: 1px solid ${BORDER_LIGHT}; font-weight: 600; }
+table.kv td { padding: 2.4mm 0; border-bottom: 1px solid ${BORDER_LIGHT}; vertical-align: top; }
+table.grid th { text-align: left; font-size: 7.6pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; border-bottom: 1px solid ${INK}; padding: 0 3mm 2mm 0; font-weight: 600; }
+table.grid td { padding: 2.6mm 3mm 2.6mm 0; border-bottom: 1px solid ${BORDER_LIGHT};
+  vertical-align: top; }
+table.grid tr { break-inside: avoid; }
+table.grid .num, table.grid th.num { text-align: right; padding-right: 3mm;
+  font-variant-numeric: tabular-nums; }
+table.grid .id { font-size: 8pt; color: ${INK_TERTIARY}; white-space: nowrap; }
+table.grid .who { font-size: 8.4pt; color: ${INK_SECONDARY}; }
+table.grid.compact td, table.grid.compact th { padding-top: 1.6mm; padding-bottom: 1.6mm; }
+.sub { font-size: 8.8pt; color: ${INK_SECONDARY}; margin-top: 1mm; }
+.dim { color: ${INK_TERTIARY}; }
+.sev { font-weight: 600; text-transform: capitalize; }
+
+.chips { display: flex; border-top: 1px solid ${BORDER_LIGHT};
+  border-bottom: 1px solid ${BORDER_LIGHT}; margin: 0 0 6mm; }
+.chip { flex: 1; padding: 3.4mm 0 3.4mm 3.5mm; border-left: 1px solid ${BORDER_LIGHT};
+  display: flex; align-items: baseline; gap: 1.8mm; }
+.chip:first-child { border-left: 0; padding-left: 0; }
+.chip .dot { width: 2.1mm; height: 2.1mm; border-radius: 50%; display: inline-block;
+  align-self: center; }
+.chip .n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 14pt; }
+.chip .l { font-size: 7.6pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; }
+
+ol.steps { list-style: none; margin: 0; padding: 0; }
+ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding: 3.5mm 0;
+  border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
+.step-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 15pt;
+  color: ${BORDER_LIGHT}; line-height: 1; }
+.step-t { font-size: 10.4pt; line-height: 1.6; }
+.step-c { display: flex; gap: 2mm; align-items: flex-start; margin-top: 2mm;
+  font-size: 8.8pt; color: ${INK_TERTIARY}; }
+.step-c.success { color: ${INK_SECONDARY}; }
+
+.bars { margin: 0 0 7mm; }
+.bar-row { display: grid; grid-template-columns: 52mm 1fr 18mm; gap: 4mm;
+  align-items: center; padding: 2.2mm 0; break-inside: avoid; }
+.bar-l { font-size: 9.6pt; }
+.bar-w { display: block; font-size: 7.6pt; color: ${INK_TERTIARY}; }
+.bar-t { height: 3.4mm; background: ${WASH}; }
+.bar-f { height: 100%; }
+.bar-v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt; text-align: right; }
+.bar-v span { font-size: 8pt; color: ${INK_TERTIARY}; }
+
+.diagram { margin: 0 0 8mm; break-inside: avoid; }
+.diagram figcaption { font-size: 8.4pt; color: ${INK_TERTIARY}; margin-top: 2.5mm;
+  max-width: 170mm; }
+.src { color: ${INK_TERTIARY}; font-size: 8.4pt; }
+.doc { break-inside: auto; margin: 0 0 7mm; }
+.doc h2 { border-bottom: 1px solid ${INK}; padding-bottom: 1.5mm; }
+.doc-b { font-size: 9.6pt; }
+.doc-b h1, .doc-b h2, .doc-b h3, .doc-b h4 { font-family: ${HEADING_STACK}; font-weight: 600;
+  font-size: 10.6pt; margin: 5mm 0 2mm; break-after: avoid; }
+.doc-b p { margin: 0 0 2.6mm; }
+.doc-b ul, .doc-b ol { margin: 0 0 3mm; padding-left: 5mm; }
+.doc-b li { margin: 0 0 1.2mm; }
+.doc-b li > ul, .doc-b li > ol { margin: 1mm 0 1.5mm; }
+.doc-b table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 0 0 4mm; }
+.doc-b th { text-align: left; font-size: 7.4pt; letter-spacing: .12em; text-transform: uppercase;
+  color: ${INK_TERTIARY}; border-bottom: 1px solid ${INK}; padding: 0 2.5mm 1.5mm 0; }
+.doc-b td { padding: 1.8mm 2.5mm 1.8mm 0; border-bottom: 1px solid ${BORDER_LIGHT};
+  vertical-align: top; }
+.doc-b blockquote { margin: 0 0 3mm; padding-left: 4mm; border-left: 2px solid ${BORDER_LIGHT};
+  color: ${INK_SECONDARY}; }
+.doc-b pre { background: ${WASH}; padding: 3mm; font-size: 8.4pt; white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+/* Question and answer. A question stays with the start of its answer, but the
+   block as a whole is allowed to break: some answers run half a page, and
+   refusing to split them would leave the page before mostly empty. */
+.qa { border-top: 1px solid ${BORDER_LIGHT}; padding: 4.5mm 0; max-width: 205mm; }
+.qa-h { display: flex; align-items: baseline; gap: 3mm; break-after: avoid; }
+.qa-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11.5pt;
+  color: ${INK_TERTIARY}; }
+.qa-k { font-size: 7.4pt; letter-spacing: .16em; text-transform: uppercase;
+  color: ${ACCENT_ON_LIGHT}; font-weight: 600; }
+.qa-q { font-size: 11pt; font-weight: 600; line-height: 1.5; margin: 1.5mm 0 3mm;
+  max-width: 180mm; break-after: avoid; }
+.qa-a { color: ${INK_SECONDARY}; }
+.qa-a > *:last-child { margin-bottom: 0; }
+
+.concept { border-top: 1px solid ${BORDER_LIGHT}; padding: 4mm 0; break-inside: avoid; }
+.concept.lead { border-top: 2px solid ${INK}; }
+.concept-h { display: flex; align-items: baseline; gap: 3mm; font-size: 11.5pt; }
+.concept-n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${INK_TERTIARY}; }
+.tag { font-size: 7.4pt; letter-spacing: .14em; text-transform: uppercase;
+  color: ${BRAND}; border: 1px solid ${BRAND}; padding: .6mm 2mm; margin-left: auto; }
+.pitch { margin: 2mm 0 0; font-size: 10.2pt; color: ${INK_SECONDARY}; }
+.mech { margin-top: 3mm; font-size: 9.6pt; }
+.addresses { margin-top: 3mm; display: flex; flex-wrap: wrap; gap: 2mm; }
+.pill { font-size: 8.2pt; background: ${WASH}; padding: 1.2mm 2.5mm; border-radius: 3px;
+  color: ${INK_SECONDARY}; }
+</style></head><body>
+${coverPage(it, generatedAt)}
+${sections.map((s) => `<section>${s}</section>`).join('\n')}
+</body></html>`
+}
+
+/**
+ * The running header and footer.
+ *
+ * Same construction as the repository report's, because a reader with both on a
+ * desk should not have to work out that they came from the same tool. The page
+ * number matters more here than it looks: a sprint gets printed and passed
+ * around, and a loose page with no idea which sprint it belongs to is a page
+ * somebody attributes to the wrong idea.
+ */
+export function runningChrome(it: SprintItem, generatedAt: string): { header: string; footer: string } {
+  const bar = 'font-family:-apple-system,Segoe UI,Roboto,sans-serif;width:100%;'
+    + 'padding:0 20mm;box-sizing:border-box;display:flex;justify-content:space-between;'
+  const caps = 'font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#8b90a0;'
+  const name = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
+
+  return {
+    header: `<div style="${bar}align-items:flex-end;height:11mm;">
+      <span style="${caps}">${esc(name)} / PointZero innovation sprint</span>
+      <span style="${caps}">Internal · a sprint's own output, not a measurement</span>
+    </div>`,
+    footer: `<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#8b90a0;">
+      <span>Prepared with PointZero · ${esc(generatedAt)}</span>
+      <span>internal · page <span class="pageNumber"></span>
+        of <span class="totalPages"></span></span>
+    </div>`,
+  }
+}
+
+/**
+ * The sprint, as a PDF.
+ *
+ * `stamp` rather than the clock, so two exports of an unchanged sprint are the
+ * same bytes — the property the repository report's tests pin, and the reason a
+ * reader can tell a re-export from a re-run.
+ */
+export async function renderSprintPdf(
+  it: SprintItem,
+  o: { stamp?: Date } = {},
+): Promise<Buffer> {
+  const stamp = o.stamp ?? new Date(str(it.updatedAt) || str(it.createdAt) || 0)
+  const generatedAt = dateOf(stamp.toISOString())
+  const html = renderSprintHtml(it, generatedAt)
+  const name = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
+
+  return htmlToPdf(html, {
+    stamp,
+    title: `${name} — PointZero innovation sprint`,
+    subject: 'Innovation sprint report — internal',
+    running: {
+      ...runningChrome(it, generatedAt),
+      // Chromium draws the templates inside these margins and ignores the CSS
+      // `@page` margin once `running` is set, so the numbers live here.
+      margin: { top: '20mm', right: '20mm', bottom: '17mm', left: '20mm' },
+    },
+  })
+}
