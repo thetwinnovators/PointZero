@@ -26,10 +26,25 @@ const KNOWN_FIELDS = new Set([
   'buildKit','competitiveResearch','intentDiscovery',
 ])
 
+/** What the scout route needs from IdeaScout (see ./ideaScout.ts). */
+export interface ScoutRunner {
+  runOnce(extras?: { signals?: any[]; clusters?: any[] }): Promise<unknown>
+}
+
+export interface VentureFlowRouteOptions {
+  /**
+   * Idea Scout, behind a getter because hosts construct it after the routes
+   * are registered (it needs the service, the LLM client and a notifier).
+   * Without one, POST /venture-flow/scout answers 503.
+   */
+  scout?: () => ScoutRunner | null | undefined
+}
+
 export function registerVentureFlowRoutes(
   app: FastifyInstance,
   svc: VentureFlowService,
   requireAuth: (req: any, reply: any) => boolean,
+  opts: VentureFlowRouteOptions = {},
 ): void {
 
   app.get('/venture-flow/items', async (req, reply) => {
@@ -113,5 +128,25 @@ export function registerVentureFlowRoutes(
     }
     svc.migrateItems(items)
     return { migrated: items.length }
+  })
+
+  /**
+   * Idea Scout, on demand. Used to be registered inline in server.ts, away
+   * from every other venture route; it lives here now so each host (FlowAgent,
+   * PointZero) gets it by registering this module.
+   *
+   * The frontend may pass radar signals/clusters (browser-only data the daemon
+   * cannot reach) in the body.
+   */
+  app.post('/venture-flow/scout', async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const scout = opts.scout?.()
+    if (!scout) return reply.code(503).send({ error: 'Idea Scout is not available on this server' })
+    const body = (req.body ?? {}) as { signals?: any[]; clusters?: any[] }
+    const extras = {
+      signals: Array.isArray(body.signals) ? body.signals.slice(0, 30) : undefined,
+      clusters: Array.isArray(body.clusters) ? body.clusters.slice(0, 10) : undefined,
+    }
+    return scout.runOnce(extras)
   })
 }

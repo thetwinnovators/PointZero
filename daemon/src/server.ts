@@ -279,7 +279,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
 
   // ── Venture Flow ──────────────────────────────────────────────────────────
   const ventureFlowSvc = new VentureFlowService(opts.dbPath)
-  registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth)
+  // POST /venture-flow/scout is registered by this module too; IdeaScout is
+  // constructed further down, hence the getter (only called per request).
+  registerVentureFlowRoutes(app, ventureFlowSvc, requireAuth, { scout: () => ideaScout })
 
   // ── Flow Academy ──────────────────────────────────────────────────────────
   // No service and no table: courses live in the browser, so the one route
@@ -1136,18 +1138,6 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.post('/producers/run', async (req, reply) => {
     if (!requireAuth(req, reply)) return
     return producers.runOnce()
-  })
-
-  // Manual trigger — the frontend passes radar signals/clusters (localStorage-
-  // only data the daemon can't reach) in the body.
-  app.post('/venture-flow/scout', async (req, reply) => {
-    if (!requireAuth(req, reply)) return
-    const body = (req.body ?? {}) as { signals?: any[]; clusters?: any[] }
-    const extras = {
-      signals: Array.isArray(body.signals) ? body.signals.slice(0, 30) : undefined,
-      clusters: Array.isArray(body.clusters) ? body.clusters.slice(0, 10) : undefined,
-    }
-    return ideaScout.runOnce(extras)
   })
 
   app.addHook('onClose', async () => {

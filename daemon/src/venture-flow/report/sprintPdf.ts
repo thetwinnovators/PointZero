@@ -37,7 +37,7 @@
 // 30-day plan is worse than one that admits the sprint never made one.
 
 import { htmlToPdf } from '../../integrations/poschi/reports/htmlPdf.js'
-import { markdownToHtml } from '../../integrations/poschi/security/securityPdf.js'
+import { markdownToHtml } from './markdown.js'
 import {
   flowAgentFontFace, boltMark,
   ACCENT_ON_LIGHT, TEAL_ON_LIGHT, BOLT_VIOLET, CANVAS,
