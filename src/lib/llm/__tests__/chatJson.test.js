@@ -4,11 +4,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { chatJson } from '../ollama.js'
 import { setOllamaEnabled } from '../ollamaConfig.js'
 
+// chatJson streams (stream: true) and reads NDJSON from the body — see the
+// note above chatJson in ollama.js: non-streamed requests are not cancelled by
+// Ollama when the connection drops. The mock answers the same way Ollama does.
 function mockFetch(responseBody, ok = true) {
+  const bytes = new TextEncoder().encode(JSON.stringify(responseBody) + '\n')
+  let sent = false
   return vi.fn().mockResolvedValue({
     ok,
     status: ok ? 200 : 500,
-    json: () => Promise.resolve(responseBody),
+    body: { getReader: () => ({ read: async () => (sent ? { done: true } : ((sent = true), { done: false, value: bytes })) }) },
   })
 }
 
@@ -29,7 +34,7 @@ describe('chatJson', () => {
     expect(result).toBeNull()
   })
 
-  it('calls /api/ollama/api/chat with format: json and stream: false', async () => {
+  it('calls /api/ollama/api/chat with format: json and stream: true', async () => {
     const fetch = mockFetch({
       message: { role: 'assistant', content: '{"action":"answer","thought":"ok","answer":"done"}' },
       done: true,
@@ -42,7 +47,7 @@ describe('chatJson', () => {
     const [, init] = fetch.mock.calls[0]
     const body = JSON.parse(init.body)
     expect(body.format).toBe('json')
-    expect(body.stream).toBe(false)
+    expect(body.stream).toBe(true)
     expect(body.messages).toHaveLength(2)
   })
 

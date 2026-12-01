@@ -326,6 +326,7 @@ export async function chatJson(messages, opts = {}) {
   if (!reader) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
+    release()   // without this, two bodiless responses deadlock every later call
     return null
   }
 
