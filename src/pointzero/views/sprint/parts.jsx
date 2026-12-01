@@ -8,6 +8,7 @@ import {
 import Button from '../../design/components/Button.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
 import { classifyFreshness } from '../../core/freshness.js'
+import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 
 /** A titled section of a phase. */
 export function Section({ title, icon: Icon, actions, children, description, id }) {
@@ -155,22 +156,24 @@ export function SourceChip({ evidence, now, thresholds }) {
   const fresh = classifyFreshness(evidence.publishedDate, now, thresholds)
   const date = evidence.publishedDate ? String(evidence.publishedDate).slice(0, 10) : 'no date'
   const how = evidence.dateStatus === 'inferred' ? ' (read from the page)' : ''
+  // Only http(s) sources become links (ui/safeUrl.js).
+  const href = safeExternalUrl(evidence.url)
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      {evidence.url ? (
+      {href ? (
         <a
-          href={evidence.url}
+          href={href}
           target="_blank"
           rel="noopener noreferrer"
           data-pz-id="decide.evidence.open-source"
           data-pz-entity-id={evidence.id}
           className="inline-flex items-center gap-1 text-caption text-primary underline underline-offset-2"
         >
-          {evidence.domain || new URL(evidence.url).hostname}
+          {evidence.domain || hostOf(href)}
           <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
           <span className="sr-only">(opens in a new tab)</span>
         </a>
-      ) : null}
+      ) : evidence.url ? <span className="text-caption font-normal text-ink">{evidence.domain || 'Source link not shown: not a web address'}</span> : null}
       <span className="text-caption font-normal text-ink tabular-nums">{date}{how}</span>
       <FreshnessBadge freshness={fresh} />
     </span>

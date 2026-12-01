@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
+import { safeExternalUrl, isAppPath } from './safeUrl.js'
 
 const lightTheme = themes.github
 
@@ -133,18 +134,22 @@ function renderInlineText(text) {
     if (m[1] != null) {
       // [label](href)
       const label = m[1], href = m[2]
-      if (href.startsWith('/')) {
+      const external = safeExternalUrl(href)
+      if (isAppPath(href)) {
         parts.push(
           <Link key={key++} to={href} onClick={(e) => e.stopPropagation()}
             data-pz-id="content.markdown.link" className="text-primary underline underline-offset-2 hover:text-primary-hover">
             {label}
           </Link>
         )
+      } else if (!external) {
+        // javascript:, data:, //host and other non-web targets: text, never a link.
+        parts.push(label)
       } else {
         const k = key++
         parts.push(
           <Fragment key={k}>
-            <a href={href} target="_blank" rel="noopener noreferrer"
+            <a href={external} target="_blank" rel="noopener noreferrer"
               data-pz-id="content.markdown.link" className="text-primary underline underline-offset-2 hover:text-primary-hover">
               {label}
             </a>
@@ -154,14 +159,15 @@ function renderInlineText(text) {
     } else if (m[3] != null) {
       // Bare external URL
       const k = key++
-      parts.push(
+      const external = safeExternalUrl(m[3])
+      parts.push(external ? (
         <Fragment key={k}>
-          <a href={m[3]} target="_blank" rel="noopener noreferrer"
+          <a href={external} target="_blank" rel="noopener noreferrer"
             data-pz-id="content.markdown.link" className="break-all text-primary underline underline-offset-2 hover:text-primary-hover">
             {m[3]}
           </a>
         </Fragment>
-      )
+      ) : m[3])
     } else if (m[4] != null) {
       // Bare internal PointZero path
       parts.push(

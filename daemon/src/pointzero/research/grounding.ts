@@ -125,10 +125,18 @@ export function sanitiseSnippet(s: string, max = 420): string {
  * which is what the first live run did. Undated picks are dated afterwards
  * from their pages. IDs are assigned after ranking.
  */
+export function isWebUrl(url: unknown): boolean {
+  if (typeof url !== 'string') return false
+  try { const u = new URL(url); return u.protocol === 'http:' || u.protocol === 'https:' } catch { return false }
+}
+
 export function toSources(found: FoundResult[], now: Date, limit = 8): Omit<SourceRecord, 'id'>[] {
   const best = new Map<string, FoundResult>()
   for (const f of found) {
     if (!sanitiseSnippet(f.result.content)) continue
+    // Only http(s) results become sources: the URL is shown as a link in the
+    // app, and a javascript: or data: URL there would run on its origin.
+    if (!isWebUrl(f.result.url)) continue
     const key = f.result.url.replace(/[#?].*$/, '').replace(/\/+$/, '')
     const prev = best.get(key)
     if (!prev || f.result.score > prev.result.score) best.set(key, f)

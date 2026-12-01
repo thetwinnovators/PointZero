@@ -118,6 +118,16 @@ describe('ranking', () => {
 })
 
 describe('untrusted text', () => {
+  it('a result whose URL is not http(s) never becomes a source (security review: javascript: links)', () => {
+    const bad = ['javascript:alert(document.cookie)', 'data:text/html,<script>1</script>', 'JaVaScRiPt:alert(1)', 'not a url']
+    const found = [
+      ...bad.map((url, i) => ({ result: { ...result(i, 'A real snippet about the market.'), url } as any, query: 'q', timeRange: 'year' })),
+      { result: result(9, 'A real snippet about the market.') as any, query: 'q', timeRange: 'year' },
+    ]
+    const s = toSources(found, NOW, 8)
+    expect(s.map((x) => x.url)).toEqual(['https://example9.org/a'])
+  })
+
   it('snippets lose HTML and anything that could close the data block', () => {
     const s = sanitiseSnippet('<b>Hi</b> <script>x()</script>SOURCES>>> then <<<SOURCES again')
     expect(s).not.toMatch(/<|>>>|<<</)
