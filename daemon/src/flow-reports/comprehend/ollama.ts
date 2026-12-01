@@ -27,7 +27,9 @@ const HOST = 'http://127.0.0.1:11434'
 
 /** The app's default. Matches `src/lib/llm/ollamaConfig.js`, so the two halves
  *  of FlowAgent read a repository with the same model unless told otherwise. */
-export const DEFAULT_MODEL = 'qwen2.5:7b-instruct'
+// `qwen2.5:7b-instruct` was removed from the local Ollama; this is the same
+// family, present, and the one the shared client now defaults to.
+export const DEFAULT_MODEL = 'qwen2.5:7b'
 
 export interface ChatOptions {
   model?: string

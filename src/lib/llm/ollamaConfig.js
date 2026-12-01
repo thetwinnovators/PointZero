@@ -54,10 +54,24 @@ export const OLLAMA_CONFIG = {
   // Vite proxy path; not the actual Ollama URL. See vite.config.js for that.
   baseUrl: '/api/ollama',
 
-  // Default model: prefer qwen2.5:7b-instruct (best tool-calling quality).
-  // modelSelector.initModelSelection() auto-switches to the best installed
-  // model on boot; this is only the compile-time default.
-  model: _modelOverride || 'qwen2.5:7b-instruct',
+  // Default model. modelSelector.initModelSelection() auto-switches to the
+  // best installed model on boot; this is only the compile-time default.
+  //
+  // ── It has to be a tag that exists ─────────────────────────────────────
+  //
+  // This read `qwen2.5:7b-instruct` until 2026-11-13, by which time that tag
+  // had been removed from the local Ollama. Nothing had written a model
+  // override to localStorage, so every browser-side AI call — Venture Flow,
+  // Flow.AI chat, the TA agent — asked for a model that was not there and got
+  // `model not found`.
+  //
+  // It read as "Ollama isn't working". Ollama was fine: /api/tags answered in
+  // 88ms with eleven models, and the Vite proxy was healthy. Only the tag was
+  // wrong, and a compile-time default is the one setting nothing corrects for
+  // you when the auto-selector does not get a chance to run.
+  //
+  // `qwen2.5:7b` is the same family without the instruct tag, and is present.
+  model: _modelOverride || 'qwen2.5:7b',
 
   // Per-request timeout. Raised to 5 min to allow long code-generation
   // responses to stream to completion without the abort timer firing.

@@ -114,8 +114,8 @@ export function createModelRouter(opts: RouterOptions): ModelRouter {
  * small local model does both is how §3's warning gets skipped.
  */
 export const DEFAULT_ROLES: Record<Role, RoleConfig> = {
-  planner:  { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
-  designer: { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
+  planner:  { provider: 'ollama', model: 'qwen2.5:7b' },
+  designer: { provider: 'ollama', model: 'qwen2.5:7b' },
   /*
    * ── Do not put qwen2.5-coder:7b here ────────────────────────────────────
    *
@@ -138,6 +138,8 @@ export const DEFAULT_ROLES: Record<Role, RoleConfig> = {
    * real technique and a deliberate piece of work — not something to acquire by
    * accident while changing a default.
    */
-  coder:    { provider: 'ollama', model: 'qwen2.5:7b-instruct' },
-  critic:   { provider: 'ollama', model: 'llava:latest' },
+  coder:    { provider: 'ollama', model: 'qwen2.5:7b' },
+  // llava:latest was removed too. qwen2.5vl:3b is the only vision model
+  // present, and the critic cannot work without one.
+  critic:   { provider: 'ollama', model: 'qwen2.5vl:3b' },
 }

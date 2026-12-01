@@ -26,7 +26,31 @@ import { Agent, fetch as undiciFetch } from 'undici'
 const patientDispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 })
 
 const DEFAULT_BASE_URL = 'http://127.0.0.1:11434'
-const DEFAULT_MODEL = 'qwen2.5:7b-instruct'
+/*
+ * ── This is the model every feature falls back to, so it must exist ──────
+ *
+ * It read `qwen2.5:7b-instruct` until 2026-11-13, by which time that tag had
+ * been removed from the local Ollama. Every call that did not override it
+ * returned `model 'qwen2.5:7b-instruct' not found`, and the features built on
+ * this client — Venture Flow among them — failed the moment anybody pressed
+ * Run. Ollama itself was healthy and answering /api/tags in 88ms, which is
+ * what made it look like the server was fine.
+ *
+ * `qwen2.5:7b` is the same family without the instruct tag and is present.
+ *
+ * ── Why not qwen3 ────────────────────────────────────────────────────────
+ *
+ * qwen3:8b and qwen3:14b are installed, newer, and report `thinking`. Asked
+ * for one word with a small token budget they return an *empty* response:
+ * the budget is spent reasoning, and Ollama puts that in a separate
+ * `thinking` field. Measured — qwen3:8b needed 69 tokens and 12.3s to say
+ * "READY", where qwen2.5:7b said it immediately.
+ *
+ * Anywhere this client is called with a tight `num_predict`, a thinking
+ * model would return nothing and look like a silent failure rather than a
+ * misconfiguration. Adopting one needs thinking-aware budgets first.
+ */
+const DEFAULT_MODEL = 'qwen2.5:7b'
 const DEFAULT_NUM_CTX = 4096      // hard ceiling — larger values hang local GPUs
 const DEFAULT_TIMEOUT_MS = 120_000
 const PROBE_TIMEOUT_MS = 5_000

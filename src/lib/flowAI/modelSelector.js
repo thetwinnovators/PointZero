@@ -13,8 +13,33 @@
 
 import { OLLAMA_CONFIG, setOllamaModel, isOllamaModelPinned } from '../llm/ollamaConfig.js'
 
-// Best-first. qwen2.5:7b-instruct is the strongest at structured tool-calling;
-// llama3.1:8b is the strong general fallback. Matched against exact Ollama tags.
+// Best-first, matched against exact Ollama tags.
+//
+// ── Why the big models are not here ──────────────────────────────────────
+//
+// qwen3-coder:30b (18.6GB), gpt-oss:20b (13.8GB) and qwen3:14b (9.3GB) are
+// installed and are better models. They are deliberately not preferred:
+//
+//  · Size. numCtx below is pinned to 4096 because that is what keeps
+//    qwen2.5:7b entirely on this GPU. A model that does not fit spills to
+//    CPU, and the comment on that setting records what happens then — the
+//    KV cache overflows and the request hangs indefinitely rather than
+//    failing, which silently broke every AI feature once already.
+//
+//  · Thinking. The qwen3 family emits reasoning before its answer, which
+//    Ollama returns in a separate `thinking` field. Measured on 2026-11-13:
+//    asked for one word with a small token budget, qwen3:8b returned an
+//    empty response, and needed 69 tokens and 12.3s to say "READY".
+//    qwen2.5:7b said it immediately. Anywhere a caller sets a tight
+//    num_predict, a thinking model returns nothing and looks like a silent
+//    failure rather than a misconfiguration.
+//
+// Adopting either class needs VRAM headroom and thinking-aware budgets
+// first. Until then the 7–8B tier is what this machine can actually run.
+//
+// qwen2.5:7b-instruct is kept at the top in case it is pulled again; it was
+// the best of these at structured tool-calling, and the list skips any tag
+// that is not installed.
 const PREFERRED = [
   'qwen2.5:7b-instruct',
   'qwen2.5:7b',
@@ -26,7 +51,8 @@ const PREFERRED = [
 
 const UPGRADE_PROMPT_KEY = 'fm_model_upgrade_prompt_seen'
 
-export const RECOMMENDED_MODEL = 'qwen2.5:7b-instruct'
+// The tag actually present on this machine; the instruct variant was removed.
+export const RECOMMENDED_MODEL = 'qwen2.5:7b'
 
 async function listInstalledModels() {
   try {
