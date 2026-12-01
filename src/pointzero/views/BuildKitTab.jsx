@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { streamChat } from '../lib/llm/ollama.js'
 import { showToast } from '../ui/toastStore.js'
+import { openSandboxedPreview } from '../ui/sandboxedPreview.js'
 import {
   ideaName, slugify, isBuildKitUnlocked,
   loadKitState, saveKitState, hydrateKitState,
@@ -200,12 +201,11 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
   }
 
   // ── HTML artifact preview/download (shared by prototype + landing) ─────────
-  function previewHtml(html) {
+  // Generated HTML is previewed in a sandbox with an opaque origin, never on
+  // PointZero's own origin (see ui/sandboxedPreview.js).
+  function previewHtml(html, title = 'Preview') {
     if (!html) return
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
-    const win = window.open(url, '_blank')
-    if (!win) showToast({ severity: 'info', title: 'Pop-up blocked', body: 'Allow pop-ups for this site, then try again.' })
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    if (!openSandboxedPreview(html, title)) showToast({ severity: 'info', title: 'Pop-up blocked', body: 'Allow pop-ups for this site, then try again.' })
   }
 
   function downloadHtml(html, fileName) {
@@ -273,12 +273,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
   }
 
   function previewLanding() {
-    const html = artifacts.landingPage?.html
-    if (!html) return
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }))
-    const win = window.open(url, '_blank')
-    if (!win) showToast({ severity: 'info', title: 'Pop-up blocked', body: 'Allow pop-ups for this site, then try again.' })
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    previewHtml(artifacts.landingPage?.html, `${idea} — landing page`)
   }
 
   function downloadLanding() {
@@ -419,7 +414,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
           {prototype?.html && busy !== 'prototype' && (
             <>
               <button
-                onClick={() => previewHtml(prototype.html)}
+                onClick={() => previewHtml(prototype.html, `${idea} — prototype`)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium transition-colors hover:bg-white/[0.06]"
                 style={{ color: 'rgba(255,255,255,0.55)', border: '1px solid var(--color-border-subtle)' }}
               >

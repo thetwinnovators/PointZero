@@ -43,6 +43,15 @@ let shared: Browser | null = null
  * Held as a promise rather than a flag, so two exports starting at once wait
  * for the same warm-up instead of racing it.
  */
+/**
+ * Abort every request the page makes. Everything a document needs (fonts,
+ * marks, charts) is inlined, so the only requests a page could make are ones
+ * its content asked for, and sprint content is not trusted to make any.
+ */
+async function isolate(page: import('playwright').Page): Promise<void> {
+  await page.route('**/*', (route) => route.abort())
+}
+
 let warming: Promise<void> | null = null
 
 async function warmUp(b: Browser, html: string): Promise<void> {
@@ -50,8 +59,12 @@ async function warmUp(b: Browser, html: string): Promise<void> {
   warming = (async () => {
     const page = await b.newPage({
       viewport: { width: Math.round(297 * (96 / 25.4)), height: Math.round(210 * (96 / 25.4)) },
+      // Sprint text comes from the model and the user: the page runs no script
+      // of its own (our page.evaluate calls still work) and reaches no network.
+      javaScriptEnabled: false,
     })
     try {
+      await isolate(page)
       await page.setContent(html, { waitUntil: 'load' })
       await page.evaluate(async () => {
         const f = (document as unknown as { fonts?: { ready?: Promise<unknown> } }).fonts
@@ -345,12 +358,16 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
   // One viewport, the same one, for both.
   const page = await b.newPage({
     viewport: { width: Math.round(297 * (96 / 25.4)), height: Math.round(210 * (96 / 25.4)) },
+      // Sprint text comes from the model and the user: the page runs no script
+      // of its own (our page.evaluate calls still work) and reaches no network.
+      javaScriptEnabled: false,
   })
   try {
     // `setContent` with no network: everything — font, marks, charts — is
     // inlined, so nothing can be missing because a fetch failed silently and
     // left a fallback face on a client's desk.
-    await page.setContent(html, { waitUntil: 'load' })
+    await isolate(page)
+      await page.setContent(html, { waitUntil: 'load' })
     await page.emulateMedia({ media: 'print' })
 
     await repaginate(page)

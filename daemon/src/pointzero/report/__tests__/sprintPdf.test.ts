@@ -245,7 +245,7 @@ describe('the discovery section', () => {
 
   // The single most important sentence on the page.
   it('says the answers are written in the user\'s voice, not gathered from one', () => {
-    expect(html).toMatch(/Answered in the target user's voice/)
+    expect(html).toMatch(/Answered in the target user(?:'|&#39;)s voice/)
     expect(html).toMatch(/stated experience, not observed behaviour/)
   })
 

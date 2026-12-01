@@ -48,8 +48,11 @@ import {
 } from './brand.js'
 import { icon } from './icons.js'
 
+// Text from the model and the user goes into element content and into
+// attributes, so quotes are escaped too.
 const esc = (s: unknown): string =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 /** Text that may hold the model's markdown emphasis, rendered as emphasis. */
 const rich = (s: unknown): string => esc(s)
@@ -542,8 +545,8 @@ function scoring(it: SprintItem): string {
   const critRows = criteria.map((c) => `<tr>
     <td>${esc(c['name'])}</td>
     <td class="num">${esc(c['weightPct'])}%</td>
-    <td class="num">${c['modelScore'] ?? '—'}</td>
-    <td class="num">${c['userScore'] ?? '<span class="dim">not rated</span>'}</td>
+    <td class="num">${esc(c['modelScore'] ?? '—')}</td>
+    <td class="num">${c['userScore'] != null ? esc(c['userScore']) : '<span class="dim">not rated</span>'}</td>
     <td class="sub">${esc(c['rationale'])}</td>
   </tr>`).join('')
 
