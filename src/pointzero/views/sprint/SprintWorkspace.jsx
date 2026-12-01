@@ -1,0 +1,126 @@
+// src/pointzero/views/sprint/SprintWorkspace.jsx — one sprint (PRD §6.1–6.2).
+//
+// A sticky header (title, status, verdict, Next best action), the four-phase
+// stepper, and the current phase: Define, Analyse, Decide, Build. The phase is
+// in the address (?phase=), so links, Back and Copilot's Show me can reach it.
+// Replaces the old eight-tab page (views/SprintView.jsx, deleted in Phase 4b).
+
+import { useEffect, useRef } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
+import { Skeleton } from '../../design/components/Misc.jsx'
+import { Stepper } from './parts.jsx'
+import { useSprint } from './useSprint.js'
+import DefinePhase from './DefinePhase.jsx'
+import AnalysePhase from './AnalysePhase.jsx'
+import DecidePhase from './DecidePhase.jsx'
+import BuildPhase from './BuildPhase.jsx'
+import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates } from '../../core/sprintFlow.js'
+import { buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
+import { buildGeneratePRDPayload } from '../../core/sprintChatBridge.js'
+
+const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
+const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
+
+const scrollTo = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+
+export default function SprintWorkspace() {
+  const { id } = useParams()
+  const [params, setParams] = useSearchParams()
+  const s = useSprint(id)
+  const { item } = s
+  const autoRun = useRef(false)
+
+  const requested = params.get('phase')
+  const nba = item ? nextBestAction(item, { running: s.running }) : null
+  const phase = PHASES.includes(requested) ? requested : (nba?.phase ?? 'define')
+  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); return n })
+
+  // From the home page's Start: write the discovery questions once.
+  useEffect(() => {
+    if (!item || autoRun.current || params.get('run') !== 'questions') return
+    autoRun.current = true
+    setParams((cur) => { const n = new URLSearchParams(cur); n.delete('run'); n.set('phase', 'define'); return n }, { replace: true })
+    if (!(item.followUpQuestions ?? '').trim()) s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
+  }, [item, params, setParams, s])
+
+  if (s.missing) {
+    return (
+      <div className="mx-auto mt-24 max-w-lg px-6 text-center" role="alert">
+        <h1 className="mb-2 text-h2 text-ink">Sprint not found</h1>
+        <p className="mb-6 text-body text-ink">It may have been deleted, or the PointZero server is not running.</p>
+        <Link to="/ideas" data-pz-id="sprint.missing.ideas" className="text-body text-primary underline underline-offset-2">Go to your ideas</Link>
+      </div>
+    )
+  }
+  if (!item) {
+    return (
+      <div className="mx-auto max-w-[1280px] space-y-3 px-6 py-8" role="status" aria-label="Loading the sprint">
+        <Skeleton className="h-8 w-80" /><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+
+  const verdict = itemVerdict(item)
+  const states = phaseStates(item, { running: s.running })
+  const View = PHASE_VIEW[phase]
+
+  function doNext() {
+    const a = nba
+    goTo(a.phase)
+    if (a.id === 'generate-questions') s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
+    else if (a.id === 'answer-questions') scrollTo('define-problem')
+    else if (a.id === 'run') s.run()
+    else if (a.id === 'retry-failed') {
+      const broken = stageStates(item).filter((x) => x.state !== 'done').map((x) => x.key)
+      s.run({ only: broken })
+    } else if (a.id === 'gather-evidence') scrollTo('decide-research')
+    else if (a.id === 'generate-prd') s.generate('prdNotes', buildGeneratePRDPayload(item))
+    else if (a.id === 'set-disposition') scrollTo('decide-disposition')
+    else if (a.id === 'export') scrollTo('build-exports')
+  }
+  const nbaBusy = (nba.id === 'run' || nba.id === 'retry-failed') ? s.running : (nba.id === 'generate-questions' || nba.id === 'generate-prd') && !!s.generating
+
+  return (
+    <div className="flex flex-col">
+      <div className="sticky top-14 z-20 border-b border-line bg-page">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 py-3">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
+            <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Ideas</Link>
+            <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
+            <span aria-current="page" className="truncate">{item.conceptTitle || item.title}</span>
+          </nav>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={item.conceptTitle || item.title}>{item.conceptTitle || item.title}</h1>
+            <StatusChip status={s.running ? 'running' : item.status} />
+            {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
+            {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
+            <div className="flex items-center gap-2">
+              <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>
+              <Button pzId="sprint.next-best-action" variant="primary" iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
+                {nba.label}
+              </Button>
+            </div>
+          </div>
+          <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={phase} onSelect={goTo} />
+        </div>
+      </div>
+
+      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={`${PHASE_LABELS[phase]} phase`}>
+        {s.generateError && (
+          <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
+            <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
+            <div className="flex-1 text-body text-ink">
+              <p className="font-medium">Generation failed</p>
+              <p>{s.generateError.message} Check that Ollama is running and a model is installed, then try again.</p>
+            </div>
+            <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
+          </div>
+        )}
+        <View s={s} />
+      </div>
+    </div>
+  )
+}

@@ -4,4 +4,3 @@
 @import "tailwindcss" source(".");
 @import "./design/tokens.css";
 @import "./design/base.css";
-@import "./design/legacy.css";

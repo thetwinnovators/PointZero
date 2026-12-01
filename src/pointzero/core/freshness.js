@@ -21,6 +21,8 @@
 //     only when it is fresh or aging, or carries an `evergreen` or `override`
 //     record with a written reason.
 //   - `llm` evidence, unconfirmed drafts, and anything else: never.
+//   - Anything rejected (`rejectedAt`): never, and it is left out of every
+//     count. Rejected items are kept on the sprint as a record, not deleted.
 
 export const DEFAULT_FRESHNESS = Object.freeze({ freshMonths: 24, agingMonths: 60 })
 
@@ -75,7 +77,7 @@ const hasReason = (r) => Boolean(r && typeof r === 'object' && String(r.reason ?
 
 /** Whether one evidence item counts toward the BUILD evidence threshold. */
 export function evidenceQualifies(e, now = new Date(), thresholds = DEFAULT_FRESHNESS) {
-  if (!e || typeof e !== 'object') return false
+  if (!e || typeof e !== 'object' || e.rejectedAt) return false
   if (e.source === 'user_discovery') return true
   if (e.source !== 'web' || !e.confirmedAt) return false
   if (hasReason(e.evergreen) || hasReason(e.override)) return true
@@ -88,7 +90,7 @@ export function evidenceQualifies(e, now = new Date(), thresholds = DEFAULT_FRES
  * confirmed web item: 'stale' | 'undated'.
  */
 export function blockedReason(e, now = new Date(), thresholds = DEFAULT_FRESHNESS) {
-  if (!e || e.source !== 'web' || !e.confirmedAt) return null
+  if (!e || e.rejectedAt || e.source !== 'web' || !e.confirmedAt) return null
   if (evidenceQualifies(e, now, thresholds)) return null
   const f = classifyFreshness(e.publishedDate, now, thresholds)
   return f === 'stale' || f === 'undated' ? f : null
@@ -101,6 +103,7 @@ export function blockedReason(e, now = new Date(), thresholds = DEFAULT_FRESHNES
 export function summariseEvidence(evidence, now = new Date(), thresholds = DEFAULT_FRESHNESS) {
   const out = { fresh: 0, aging: 0, stale: 0, undated: 0, oldest: null, qualifying: 0, drafts: 0 }
   for (const e of Array.isArray(evidence) ? evidence : []) {
+    if (!e || e.rejectedAt) continue
     if (evidenceQualifies(e, now, thresholds)) out.qualifying++
     if (e?.source === 'llm' || (e?.source === 'web' && !e?.confirmedAt)) out.drafts++
     if (e?.url == null && e?.source !== 'web' && e?.source !== 'llm') continue

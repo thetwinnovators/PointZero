@@ -37,13 +37,13 @@ describe('storage with the daemon down', () => {
     expect(stored()[0]).toMatchObject({ status: 'complete', compositeScore: 61, title: 'Title' })
   })
 
-  it('loadItems returns what browser storage holds; a v1 item is upgraded to the current schema (4)', async () => {
+  it('loadItems returns what browser storage holds; a v1 item is upgraded to the current schema', async () => {
     localStorage.setItem(KEY, JSON.stringify([
       { id: 'a', title: 'v2 item', schemaVersion: 2, status: 'complete' },
       { id: 'b', title: 'v1 item', markdownOutput: '# old', ideaScore: 7 },
     ]))
     const items = await storage.loadItems()
-    expect(items.map((i) => [i.id, i.status, i.schemaVersion])).toEqual([['a', 'complete', 2], ['b', 'legacy', 4]])
+    expect(items.map((i) => [i.id, i.status, i.schemaVersion])).toEqual([['a', 'complete', 2], ['b', 'legacy', storage.SCHEMA_VERSION]])
   })
 
   it('a failed migration does not set the migrated flag, so it retries later', async () => {

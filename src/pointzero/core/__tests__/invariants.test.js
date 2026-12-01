@@ -138,6 +138,50 @@ describe('runSprint', async () => {
     await expect(runSprint(item, undefined, ctl.signal)).rejects.toThrow()
     expect(saveItem.mock.calls.at(-1)[0].status).toBe('draft')
   })
+
+  // ── Per-stage retry (FR-4) ──
+  async function fullRun(texts = [raw(1), raw(2), '', raw(4), raw(5), raw(6)]) {
+    replies(texts)
+    await runSprint(item)
+    const done = saveItem.mock.calls.at(-1)[0]
+    streamChat.mockReset(); saveItem.mockClear()
+    return done
+  }
+
+  it('retrying one stage calls the model once, fills that stage, and keeps the other five as they were', async () => {
+    const partial = await fullRun()
+    expect(partial.status).toBe('partial')
+    replies([raw(3)])
+    await runSprint(partial, undefined, undefined, { only: ['stage3'] })
+    expect(streamChat).toHaveBeenCalledTimes(1)
+    const final = saveItem.mock.calls.at(-1)[0]
+    expect(final.status).toBe('complete')
+    expect(final.stage3).toBeTruthy()
+    expect(final.stageErrors.stage3).toBeNull()
+    for (const k of ['stage1', 'stage2', 'stage4', 'stage5', 'stage6']) expect(final[k]).toEqual(partial[k])
+    expect(final.stageRaw.stage1).toBe(partial.stageRaw.stage1)
+  })
+
+  it('a retry that gets nothing back keeps the sprint partial, never failed', async () => {
+    const partial = await fullRun()
+    replies([''])
+    await expect(runSprint(partial, undefined, undefined, { only: ['stage3'] })).rejects.toThrow(/No output received/)
+    const final = saveItem.mock.calls.at(-1)[0]
+    expect(final.status).toBe('partial')
+    expect(final.stage5).toEqual(partial.stage5)
+  })
+
+  it('re-running the scorecard keeps the evidence on the pillars, and the verdict counts it', async () => {
+    const done = await fullRun([raw(1), raw(2), raw(3), raw(4), raw(5), raw(6)])
+    const names = Object.keys(done.stage5.pillars)
+    const mine = { id: 'ev1', source: 'user_discovery', claim: '12 interviews' }
+    const withEvidence = { ...done, stage5: { ...done.stage5, pillars: Object.fromEntries(names.map((n) => [n, { ...done.stage5.pillars[n], evidence: [mine] }])) } }
+    replies([raw(5)])
+    await runSprint(withEvidence, undefined, undefined, { only: ['stage5'] })
+    const final = saveItem.mock.calls.at(-1)[0]
+    for (const n of names) expect(final.stage5.pillars[n].evidence).toEqual([mine])
+    expect(final.verdict).toBe(computeVerdict(final).verdict)
+  })
 })
 
 describe('model context ceiling', () => {

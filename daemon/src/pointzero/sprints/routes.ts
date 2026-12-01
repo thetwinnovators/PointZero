@@ -11,6 +11,7 @@
 // Registered under /api by the server.
 
 import type { FastifyInstance } from 'fastify'
+import { mergeServerOwned } from './merge.js'
 import type { SprintService, Sprint } from './service.js'
 import { FIELD_KEYS, FIELDS, VALID_STATUS } from './fields.js'
 
@@ -79,7 +80,9 @@ export function registerSprintRoutes(
     if (missing.length) return reply.code(400).send({ error: `${missing.join(', ')} required` })
     if (body['id'] !== (req.params as any).id) return reply.code(400).send({ error: 'id in the body does not match the URL' })
     if (body['status'] && !VALID_STATUS.has(body['status'])) return reply.code(400).send({ error: `Invalid status '${body['status']}'` })
-    return svc.upsertItem(known(body))
+    // Research runs and evidence written by the server survive a save from an
+    // older copy of the page (merge.ts).
+    return svc.upsertItem(mergeServerOwned(known(body), svc.getItem(body['id'])) as never)
   })
 
   app.delete('/sprints/:id', async (req, reply) => {

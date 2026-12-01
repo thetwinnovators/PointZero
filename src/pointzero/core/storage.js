@@ -6,7 +6,7 @@ const STORAGE_KEY    = 'pz_sprints'
 const MIGRATED_KEY   = 'pz_sprints_imported'
 const MAX_ITEMS      = 100
 // Matches the server (daemon/src/pointzero/sprints/fields.ts).
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 // ── localStorage helpers (fallback) ───────────────────────────────────────────
 

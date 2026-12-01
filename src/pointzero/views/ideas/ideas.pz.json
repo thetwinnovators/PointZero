@@ -40,8 +40,8 @@
     {
       "id": "ideas.filter",
       "label": "Filters",
-      "description": "The Status, Verdict and Source drop-downs above the list.",
-      "does": "Narrows the list by run status, verdict, or whether you or Scout created the sprint.",
+      "description": "The Status, Verdict, Decision and Source drop-downs above the list.",
+      "does": "Narrows the list by run status, verdict, your recorded decision, or whether you or Scout created the sprint.",
       "appearsOn": ["page.ideas"],
       "terms": ["verdict"],
       "help": "Choose a status, verdict or source. Filters are kept in the page address, so you can bookmark a view.",

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Copy, Check, ExternalLink } from 'lucide-react'
 import { Highlight, themes } from 'prism-react-renderer'
 
-const oneDark = themes.oneDark
+const lightTheme = themes.github
 
 // ─── Block parser ────────────────────────────────────────────────────────────
 
@@ -17,7 +17,7 @@ const oneDark = themes.oneDark
  *   { type: 'code',      lang: string, code: string }
  *   { type: 'paragraph', text: string }
  */
-export function parseBlocks(content) {
+function parseBlocks(content) {
   if (!content) return []
   const blocks = []
   const lines = content.replace(/\r\n?/g, '\n').split('\n')
@@ -119,7 +119,7 @@ export function parseBlocks(content) {
 // path, inline code, bold (**), italic (* or _).
 const INLINE_RE = /\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"')\]]+)|(\/(?:topics|documents|discover|memory|chat|education|search)(?:\/[A-Za-z0-9_-]+)?|\/topic\/[A-Za-z0-9_-]+)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|_([^_]+)_/g
 
-export function renderInlineText(text) {
+function renderInlineText(text) {
   if (!text) return null
   const parts = []
   let last = 0
@@ -136,7 +136,7 @@ export function renderInlineText(text) {
       if (href.startsWith('/')) {
         parts.push(
           <Link key={key++} to={href} onClick={(e) => e.stopPropagation()}
-            className="underline text-teal-700 hover:text-teal-500 transition-colors">
+            data-pz-id="content.markdown.link" className="text-primary underline underline-offset-2 hover:text-primary-hover">
             {label}
           </Link>
         )
@@ -145,7 +145,7 @@ export function renderInlineText(text) {
         parts.push(
           <Fragment key={k}>
             <a href={href} target="_blank" rel="noopener noreferrer"
-              className="underline text-teal-700 hover:text-teal-500 transition-colors">
+              data-pz-id="content.markdown.link" className="text-primary underline underline-offset-2 hover:text-primary-hover">
               {label}
             </a>
           </Fragment>
@@ -157,7 +157,7 @@ export function renderInlineText(text) {
       parts.push(
         <Fragment key={k}>
           <a href={m[3]} target="_blank" rel="noopener noreferrer"
-            className="underline text-teal-600/80 hover:text-teal-600 transition-colors break-all">
+            data-pz-id="content.markdown.link" className="break-all text-primary underline underline-offset-2 hover:text-primary-hover">
             {m[3]}
           </a>
         </Fragment>
@@ -166,16 +166,16 @@ export function renderInlineText(text) {
       // Bare internal PointZero path
       parts.push(
         <Link key={key++} to={m[4]} onClick={(e) => e.stopPropagation()}
-          className="underline text-teal-600/80 hover:text-teal-600 transition-colors break-all">
+          data-pz-id="content.markdown.link" className="break-all text-primary underline underline-offset-2 hover:text-primary-hover">
           {m[4]}
         </Link>
       )
     } else if (m[5] != null) {
       parts.push(
-        <code key={key++} className="bg-indigo-50 border border-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-md font-mono text-[0.85em]">{m[5]}</code>
+        <code key={key++} className="rounded-xs border border-line bg-subtle px-1.5 py-0.5 font-mono text-caption font-normal text-ink">{m[5]}</code>
       )
     } else if (m[6] != null) {
-      parts.push(<strong key={key++} className="font-semibold">{m[6]}</strong>)
+      parts.push(<strong key={key++} className="font-semibold text-ink">{m[6]}</strong>)
     } else if (m[7] != null || m[8] != null) {
       parts.push(<em key={key++}>{m[7] ?? m[8]}</em>)
     }
@@ -238,26 +238,28 @@ function CodeBlock({ lang, code }) {
   }
 
   return (
-    <div className="rounded-lg bg-white/[0.05] border border-white/[0.08] overflow-hidden mb-4">
+    <div className="mb-4 overflow-hidden rounded-md border border-line bg-subtle">
       {/* Toolbar */}
-      <div className="flex items-center justify-between px-4 py-2 bg-white/[0.04] border-b border-white/[0.06]">
-        <span className="text-[11px] text-white/40 font-mono">{lang || 'code'}</span>
+      <div className="flex items-center justify-between border-b border-line bg-page px-4 py-2">
+        <span className="font-mono text-caption font-normal text-ink">{lang || 'code'}</span>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={handleCopy}
-            className="text-[11px] flex items-center gap-1 text-white/40 hover:text-white/80 transition-colors"
+            data-pz-id="content.markdown.copy-code"
+            className="flex items-center gap-1 text-caption font-normal text-ink hover:text-primary"
           >
-            {copied ? <Check size={12} /> : <Copy size={12} />}
+            {copied ? <Check size={12} strokeWidth={1.5} /> : <Copy size={12} strokeWidth={1.5} />}
             {copied ? 'Copied' : 'Copy'}
           </button>
           {showPreview && (
             <button
               type="button"
               onClick={handlePreview}
-              className="text-[11px] flex items-center gap-1 text-white/40 hover:text-white/80 transition-colors"
+              data-pz-id="content.markdown.preview-code"
+              className="flex items-center gap-1 text-caption font-normal text-ink hover:text-primary"
             >
-              <ExternalLink size={12} />
+              <ExternalLink size={12} strokeWidth={1.5} />
               Preview
             </button>
           )}
@@ -265,13 +267,13 @@ function CodeBlock({ lang, code }) {
       </div>
       {/* Code body — syntax highlighted */}
       <Highlight
-        theme={oneDark}
+        theme={lightTheme}
         code={code}
         language={lang || 'text'}
       >
         {({ tokens, getLineProps, getTokenProps }) => (
           <pre
-            className="px-4 py-3 font-mono text-sm leading-relaxed whitespace-pre-wrap break-words m-0 max-h-[640px] overflow-y-auto"
+            className="m-0 max-h-[640px] overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 font-mono text-body font-normal"
             style={{ background: 'transparent' }}
           >
             {tokens.map((line, i) => (
@@ -294,7 +296,7 @@ const ChatMessage = memo(function ChatMessage({ content }) {
   const blocks = useMemo(() => parseBlocks(content), [content])
 
   return (
-    <div className="lesson-prose">
+    <div className="text-body font-normal text-ink">
       {blocks.map((block, idx) => {
         switch (block.type) {
           case 'code':
@@ -302,38 +304,38 @@ const ChatMessage = memo(function ChatMessage({ content }) {
 
           case 'heading':
             return block.level === 1
-              ? <h2 key={idx} className="text-2xl font-bold text-slate-900 mt-5 mb-2 first:mt-0">{renderInlineText(block.text)}</h2>
-              : <h3 key={idx} className="text-xl font-bold text-slate-800 mt-5 mb-2 first:mt-0">{renderInlineText(block.text)}</h3>
+              ? <h2 key={idx} className="mb-2 mt-5 text-h2 font-semibold text-ink first:mt-0">{renderInlineText(block.text)}</h2>
+              : <h3 key={idx} className="mb-2 mt-5 text-h3 font-semibold text-ink first:mt-0">{renderInlineText(block.text)}</h3>
 
           case 'list':
             return block.ordered
               ? (
-                <ol key={idx} className="list-decimal pl-5 space-y-1.5 mb-3 text-slate-700">
+                <ol key={idx} className="mb-3 list-decimal space-y-1.5 pl-5 text-body text-ink">
                   {block.items.map((item, i) => <li key={i}>{renderInlineText(item)}</li>)}
                 </ol>
               )
               : (
-                <ul key={idx} className="list-disc pl-5 space-y-1.5 mb-3 text-slate-700">
+                <ul key={idx} className="mb-3 list-disc space-y-1.5 pl-5 text-body text-ink">
                   {block.items.map((item, i) => <li key={i}>{renderInlineText(item)}</li>)}
                 </ul>
               )
 
           case 'table':
             return (
-              <div key={idx} className="overflow-x-auto my-3 rounded-lg border border-white/10">
-                <table className="w-full text-sm">
-                  <thead className="bg-white/5">
+              <div key={idx} className="my-3 overflow-x-auto rounded-md border border-line">
+                <table className="w-full text-body text-ink">
+                  <thead className="bg-subtle">
                     <tr>
                       {block.headers.map((h, hi) => (
-                        <th key={hi} className="px-3 py-2 text-left text-white/80 font-medium">{h}</th>
+                        <th key={hi} className="px-3 py-2 text-left font-semibold text-ink">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {block.rows.map((row, ri) => (
-                      <tr key={ri} className="border-t border-white/5">
+                      <tr key={ri} className="border-t border-line">
                         {row.map((cell, ci) => (
-                          <td key={ci} className="px-3 py-2 text-white/70">{renderInlineText(cell)}</td>
+                          <td key={ci} className="px-3 py-2 font-normal text-ink">{renderInlineText(cell)}</td>
                         ))}
                       </tr>
                     ))}
@@ -343,7 +345,7 @@ const ChatMessage = memo(function ChatMessage({ content }) {
             )
 
           default: // paragraph
-            return <p key={idx} className="text-slate-700 mb-3 last:mb-0">{renderInlineText(block.text)}</p>
+            return <p key={idx} className="mb-3 text-body text-ink last:mb-0">{renderInlineText(block.text)}</p>
         }
       })}
     </div>

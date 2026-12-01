@@ -2,7 +2,7 @@
 // and its filters (PRD §6.2). Pure; the views only render these rows.
 
 import { computeCompositeScore, computeVerdict } from './shared.js'
-import { coverageSummary, PILLAR_NAMES } from './coverage.js'
+import { coverageSummary, PILLAR_NAMES, toScore } from './coverage.js'
 
 /** Statuses that count as "in progress" on the home page pill. */
 export const IN_PROGRESS = ['draft', 'running', 'partial', 'failed']
@@ -13,11 +13,12 @@ export function ideaRow(item, now = new Date()) {
   // fallback for sprints that kept no pillars.
   const stored = Number(item?.compositeScore)
   const score = computeCompositeScore(pillars) ?? (item?.compositeScore != null && Number.isFinite(stored) ? stored : null)
-  const verdict = item?.verdict
-    ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' }
-    : computeVerdict({ ...item, compositeScore: score }, { now })
+  // Computed by code from the pillars as they are now; the stored copy only
+  // for a sprint with nothing to compute from.
+  const verdict = computeVerdict({ ...item, compositeScore: score }, { now })
+    ?? (item?.verdict ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' } : null)
   const pillarScores = Object.fromEntries(PILLAR_NAMES.map((p) => {
-    const s = Number(pillars?.[p]?.score)
+    const s = toScore(pillars?.[p]?.score)
     return [p, Number.isFinite(s) ? s : null]
   }))
   return {
@@ -26,6 +27,8 @@ export function ideaRow(item, now = new Date()) {
     title: item.conceptTitle || item.title || 'Untitled sprint',
     summary: item.shortSummary ?? '',
     status: item.status ?? 'draft',
+    // The decision after the verdict (schema 5); older sprints kept it in the status.
+    disposition: item.disposition?.value ?? (['validated', 'parked', 'dropped'].includes(item.status) ? item.status : null),
     source: item.source === 'idea_scout' ? 'scout' : 'user',
     score,
     verdict,
@@ -36,13 +39,14 @@ export function ideaRow(item, now = new Date()) {
 }
 
 /** Filter and search. `status` 'in-progress' means any of IN_PROGRESS. */
-export function filterRows(rows, { query = '', status = 'all', verdict = 'all', source = 'all' } = {}) {
+export function filterRows(rows, { query = '', status = 'all', verdict = 'all', source = 'all', decision = 'all' } = {}) {
   const q = query.trim().toLowerCase()
   return rows.filter((r) =>
     (!q || r.title.toLowerCase().includes(q))
     && (status === 'all' || (status === 'in-progress' ? IN_PROGRESS.includes(r.status) : r.status === status))
     && (verdict === 'all' || (verdict === 'none' ? !r.verdict : r.verdict?.verdict === verdict))
-    && (source === 'all' || r.source === source))
+    && (source === 'all' || r.source === source)
+    && (decision === 'all' || (decision === 'none' ? !r.disposition : r.disposition === decision)))
 }
 
 const SORTS = {

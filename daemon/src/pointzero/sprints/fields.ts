@@ -31,8 +31,9 @@ export interface FieldSpec {
 }
 
 // 3: PointZero's first release. 4: web research fields (researchRuns,
-// researchRaw, researchSettings). Upgrades are in db.ts.
-export const SCHEMA_VERSION = 4
+// researchRaw, researchSettings). 5: disposition, kept apart from the run
+// status (FR-20, FR-21). Upgrades are in db.ts.
+export const SCHEMA_VERSION = 5
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -81,6 +82,10 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'researchRaw',         column: 'research_raw_json',     kind: 'json', empty: {}, sqlDefault: "'{}'" },
   // Per sprint: { enabled, timeRange, freshMonths?, agingMonths? }. Off by default.
   { key: 'researchSettings',    column: 'research_settings_json', kind: 'json', empty: null },
+  // ── Schema 5 ──
+  // What the person decided after the verdict: { value: 'validated' | 'parked'
+  // | 'dropped', reason, decidedAt }, or null. The run status stays as it was.
+  { key: 'disposition',         column: 'disposition_json',      kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

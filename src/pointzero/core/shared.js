@@ -1,9 +1,9 @@
 // src/pointzero/core/shared.js
-// Constants and small helpers shared between IdeasView.jsx and SprintView.jsx.
+// Scoring, the verdict, and small helpers shared across PointZero.
 // Single source of truth — update here, both views pick it up.
 
 import { DEFAULT_FRESHNESS, blockedReason } from './freshness.js'
-import { scoredPillars, evidenceCoverage } from './coverage.js'
+import { scoredPillars, evidenceCoverage, toScore } from './coverage.js'
 
 // ── Wedge taxonomy ────────────────────────────────────────────────────────────
 
@@ -79,7 +79,7 @@ export function computeCompositeScore(pillars) {
   let weighted = 0
   let totalWeight = 0
   for (const [name, val] of Object.entries(pillars)) {
-    const score = Number(val?.score)
+    const score = toScore(val?.score)
     if (!Number.isFinite(score)) continue
     const clamped = Math.max(0, Math.min(10, score))
     const rawWeight = Number(val?.weight)
@@ -93,16 +93,6 @@ export function computeCompositeScore(pillars) {
   return Math.round((weighted / totalWeight) * 10)
 }
 
-// ── Pillar colour scale (0–10 domain) ────────────────────────────────────────
-// Single source of truth for every pillar / sub-factor render. Do NOT use
-// ScoreRing's scoreColor (0–100 domain) for 1–10 pillar values.
-
-export function pillarColor(s10) {
-  if (s10 >= 7.5) return 'var(--color-success)'
-  if (s10 >= 5.5) return '#a78bfa'
-  if (s10 >= 4)   return 'var(--color-warning)'
-  return 'var(--color-danger)'
-}
 
 // ── Anchored 1–10 scale definitions ──────────────────────────────────────────
 // Shipped as data so the scoring prompt and the UI tooltips read the same
@@ -128,12 +118,6 @@ export const SCORE_ANCHOR_PROMPT = SCORE_ANCHORS
 
 // ── Deterministic verdict (spec §3.2) ────────────────────────────────────────
 
-export const VERDICT_BADGE = {
-  BUILD:    { label: 'Build',    bg: 'rgba(45,212,191,0.14)', color: 'var(--color-success)', border: 'rgba(45,212,191,0.3)'  },
-  VALIDATE: { label: 'Validate', bg: 'rgba(99,102,241,0.14)', color: '#a5b4fc',              border: 'rgba(99,102,241,0.3)'  },
-  PARK:     { label: 'Park',     bg: 'rgba(245,158,11,0.14)', color: 'var(--color-warning)', border: 'rgba(245,158,11,0.3)'  },
-  DROP:     { label: 'Drop',     bg: 'rgba(239,68,68,0.14)',  color: 'var(--color-danger)',  border: 'rgba(239,68,68,0.3)'   },
-}
 
 /**
  * Deterministic verdict from a sprint's scorecard. Pure function.
@@ -243,15 +227,3 @@ export function timeAgo(iso) {
 // C3: 'partial' is renamed to 'legacy' so it cannot be confused with a runtime
 // status. Backward-compat alias keeps old stored items rendering correctly.
 
-export const STATUS_BADGE = {
-  draft:    { label: 'Draft',    bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',              border: 'rgba(148,163,184,0.2)'  },
-  legacy:   { label: 'Legacy',   bg: 'rgba(148,163,184,0.12)', color: '#94a3b8',              border: 'rgba(148,163,184,0.2)'  },
-  running:  { label: 'Running',  bg: 'rgba(99,102,241,0.12)',  color: 'var(--color-info)',     border: 'rgba(99,102,241,0.25)'  },
-  complete: { label: 'Complete', bg: 'rgba(13,148,136,0.12)',  color: 'var(--color-success)',  border: 'rgba(45,212,191,0.2)'   },
-  partial:  { label: 'Partial',  bg: 'rgba(245,158,11,0.12)', color: 'var(--color-warning)',  border: 'rgba(245,158,11,0.3)'   },
-  failed:   { label: 'Failed',   bg: 'rgba(239,68,68,0.12)',   color: 'var(--color-danger)',   border: 'rgba(239,68,68,0.2)'    },
-  // Lifecycle statuses that follow a verdict (spec §3.2)
-  validated: { label: 'Validated', bg: 'rgba(45,212,191,0.12)', color: 'var(--color-success)', border: 'rgba(45,212,191,0.25)' },
-  parked:    { label: 'Parked',    bg: 'rgba(245,158,11,0.12)', color: 'var(--color-warning)', border: 'rgba(245,158,11,0.3)'  },
-  dropped:   { label: 'Dropped',   bg: 'rgba(239,68,68,0.12)',  color: 'var(--color-danger)',  border: 'rgba(239,68,68,0.2)'   },
-}

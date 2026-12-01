@@ -65,7 +65,7 @@ describe('sprint fields', () => {
     expect(FIELD_KEYS.size).toBe(FIELDS.length)
   })
 
-  it('a schema 3 database upgrades to 4: research columns added, data kept, version raised', () => {
+  it('a schema 3 database upgrades to the current schema: research columns added, data kept, version raised', () => {
     svc.close()
     const path = join(tmp, 'v3.db')
     const old = new Database(path)
@@ -76,7 +76,7 @@ describe('sprint fields', () => {
     old.close()
     svc = new SprintService(path)
     const it = svc.getItem('old')!
-    expect(it).toMatchObject({ title: 'Old sprint', status: 'complete', schemaVersion: 4, researchRuns: [], researchRaw: {}, researchSettings: null })
+    expect(it).toMatchObject({ title: 'Old sprint', status: 'complete', schemaVersion: SCHEMA_VERSION, researchRuns: [], researchRaw: {}, researchSettings: null, disposition: null })
   })
 
   it('an older database gains columns added to FIELDS since', () => {

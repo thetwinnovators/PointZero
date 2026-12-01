@@ -1,0 +1,112 @@
+// The sprint workspace (PRD §6.1–6.2): stepper and Next best action, per-stage
+// retry, the Decision view (verdict always shown with its rationale, Why not
+// Build), confirming evidence (only by a click; verdict recomputed in code),
+// the disposition, and web research being off until turned on.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+
+const store = vi.hoisted(() => ({ items: [], saved: [] }))
+vi.mock('../../core/storage.js', () => ({
+  loadItems: vi.fn(async () => store.items.map((i) => structuredClone(i))),
+  saveItem: vi.fn(async (it) => { store.saved.push(structuredClone(it)); store.items = store.items.map((x) => (x.id === it.id ? structuredClone(it) : x)) }),
+}))
+const runSprint = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../../core/runner.js', () => ({ runSprint }))
+vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'text' }) }))
+vi.mock('../../core/api.js', () => ({
+  researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(),
+  startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
+}))
+
+import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+import { _reset as resetToasts } from '../../ui/toastStore.js'
+import ToastContainer from '../../ui/ToastContainer.jsx'
+
+const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+const draft = (n) => ({ id: `ev-${n}`, source: 'llm', confirmedAt: null, url: `https://example.org/${n}`, domain: 'example.org', claim: `${n} claim`, publishedDate: '2026-06-01', snippet: 'text' })
+function sprint(extra = {}) {
+  return {
+    id: 's1', title: 'Gym churn', problemStatement: 'Independent gym owners lose members silently.', status: 'complete',
+    followUpQuestions: 'Q1', problemDiscovery: 'A1',
+    stage1: { what: 'x' }, stage2: [], stage3: [], stage4: [], stage6: { next30Days: ['a'] },
+    stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 8, evidence: [draft(n)] }])) },
+    stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
+    ...extra,
+  }
+}
+
+function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
+const open = (path) => render(
+  <MemoryRouter initialEntries={[path]}>
+    <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /><ToastContainer /></>} /></Routes>
+  </MemoryRouter>,
+)
+
+beforeEach(() => { store.items = []; store.saved = []; runSprint.mockClear(); resetToasts() })
+
+describe('workspace', () => {
+  it('opens on the phase the next best action points to, and the stepper switches phases', async () => {
+    store.items = [sprint()]
+    open('/sprints/s1')
+    await screen.findByText('Gym churn', { selector: 'h1' })
+    expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')
+    expect(screen.getByRole('tab', { name: /Decide/, selected: true })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: /Analyse/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=analyse')
+    expect(screen.getByRole('button', { name: 'Re-run all stages' })).toBeTruthy()
+  })
+
+  it('retries one failed stage only, from the stage list (FR-4) and from the next best action', async () => {
+    store.items = [sprint({ status: 'partial', stage4: null, stageErrors: { stage4: 'empty-response' } })]
+    open('/sprints/s1?phase=analyse')
+    expect(await screen.findByText(/The model answered with nothing/)).toBeTruthy()         // FR-17
+    fireEvent.click(screen.getByRole('button', { name: 'Retry this stage' }))
+    await waitFor(() => expect(runSprint).toHaveBeenCalledTimes(1))
+    expect(runSprint.mock.calls[0][3]).toEqual({ only: ['stage4'] })
+  })
+
+  it('shows the verdict with its rationale and why it is not Build', async () => {
+    store.items = [sprint()]
+    open('/sprints/s1?phase=decide')
+    const verdict = (await screen.findAllByText('Validate'))[0]
+    expect(verdict).toBeTruthy()
+    expect(screen.getByText(/meets the BUILD bar, but the scores carry no recorded evidence|only 0% of pillars/)).toBeTruthy()
+    expect(screen.getByText(/0 of 5 pillars have evidence that is not the model's own; BUILD needs 60%, so 3 more/)).toBeTruthy()
+  })
+
+  it('confirming sources is a click per source; the verdict moves to Build in code and is saved', async () => {
+    store.items = [sprint()]
+    open('/sprints/s1?phase=decide')
+    for (const n of NAMES.slice(0, 3)) {
+      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${n}`) }))
+      const row = screen.getByText(`${n} claim`).closest('li')
+      fireEvent.click(within(row).getByRole('button', { name: 'Confirm source' }))
+      await waitFor(() => expect(within(screen.getByText(`${n} claim`).closest('li')).getByText(/Confirmed, counts/)).toBeTruthy())
+    }
+    await waitFor(() => expect(store.saved.at(-1).verdict).toBe('BUILD'))
+    expect(store.saved.at(-1).verdictRationale).toMatch(/60%/)
+    expect(store.saved.at(-1).compositeScore).toBeUndefined()                                // never written here
+    expect(await screen.findByText(/Validate → Build/)).toBeTruthy()                         // change note (FR-10)
+  })
+
+  it('records a disposition without changing the run status', async () => {
+    store.items = [sprint()]
+    open('/sprints/s1?phase=decide')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Parked' }))
+    fireEvent.change(screen.getByLabelText(/Reason \(optional\)/), { target: { value: 'Waiting for pricing' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
+    await waitFor(() => expect(store.saved.at(-1).disposition).toMatchObject({ value: 'parked', reason: 'Waiting for pricing' }))
+    expect(store.saved.at(-1).status).toBe('complete')
+  })
+
+  it('web research is off until turned on, and the privacy notice is shown', async () => {
+    store.items = [sprint()]
+    open('/sprints/s1?phase=decide')
+    expect(await screen.findByText(/Web research sends your search queries to the search engines your SearXNG instance uses/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Propose queries' })).toBeNull()
+    fireEvent.click(screen.getByLabelText(/Use web research for this sprint/))
+    await waitFor(() => expect(store.saved.at(-1).researchSettings).toMatchObject({ enabled: true }))
+    expect(await screen.findByRole('button', { name: 'Propose queries' })).toBeTruthy()
+  })
+})

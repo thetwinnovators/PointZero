@@ -27,8 +27,9 @@ const UNDO_MS = 10_000
 const STALE_RUN_MS = 5 * 60 * 1000
 
 const FILTERS = [
-  { key: 'status', label: 'Status', options: [['all', 'Any status'], ['in-progress', 'In progress'], ['draft', 'Draft'], ['running', 'Running'], ['complete', 'Complete'], ['partial', 'Partial'], ['failed', 'Failed'], ['legacy', 'Imported'], ['validated', 'Validated'], ['parked', 'Parked'], ['dropped', 'Dropped']] },
+  { key: 'status', label: 'Status', options: [['all', 'Any status'], ['in-progress', 'In progress'], ['draft', 'Draft'], ['running', 'Running'], ['complete', 'Complete'], ['partial', 'Partial'], ['failed', 'Failed'], ['legacy', 'Imported']] },
   { key: 'verdict', label: 'Verdict', options: [['all', 'Any verdict'], ['BUILD', 'Build'], ['VALIDATE', 'Validate'], ['PARK', 'Park'], ['DROP', 'Drop'], ['none', 'No verdict yet']] },
+  { key: 'decision', label: 'Decision', options: [['all', 'Any decision'], ['validated', 'Validated'], ['parked', 'Parked'], ['dropped', 'Dropped'], ['none', 'Not decided']] },
   { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Scout']] },
 ]
 
@@ -60,6 +61,7 @@ export default function IdeasView() {
     status: params.get('status') ?? 'all',
     verdict: params.get('verdict') ?? 'all',
     source: params.get('source') ?? 'all',
+    decision: params.get('decision') ?? 'all',
   }
   const setFilter = (key, value) => {
     const next = new URLSearchParams(params)
@@ -67,7 +69,7 @@ export default function IdeasView() {
     if (!value || value === 'all') next.delete(param); else next.set(param, value)
     setParams(next, { replace: true })
   }
-  const filtered = filters.query || filters.status !== 'all' || filters.verdict !== 'all' || filters.source !== 'all'
+  const filtered = filters.query || ['status', 'verdict', 'source', 'decision'].some((k) => filters[k] !== 'all')
 
   const [items, setItems] = useState(null)
   const [hidden, setHidden] = useState(() => new Set())
@@ -117,7 +119,7 @@ export default function IdeasView() {
   const rows = useMemo(() => {
     const own = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).map((i) => ideaRow(i))
     return sortRows(filterRows(own, filters), sort.key, sort.dir)
-  }, [items, hidden, filters.query, filters.status, filters.verdict, filters.source, sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, hidden, filters.query, filters.status, filters.verdict, filters.source, filters.decision, sort]) // eslint-disable-line react-hooks/exhaustive-deps
   const total = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).length
   const paged = usePaged(rows, PAGE[view])
 

@@ -71,6 +71,8 @@ describe('pointzero/require-anchor', () => {
         { code: '<div className="x">plain</div>', filename: '/r/src/pointzero/views/x.jsx' },
         { code: '<input type="hidden" name="t" />', filename: '/r/src/pointzero/views/x.jsx' },
         { code: '<button data-pz-id={pzId} />', filename: '/r/src/pointzero/design/components/Button.jsx' },
+        { code: '<Button pzId={pzId} />', filename: '/r/src/pointzero/views/x.jsx' },
+        { code: '<Button pzId={props.pzId} />', filename: '/r/src/pointzero/views/x.jsx' },
       ],
       invalid: [
         { code: '<button>x</button>', filename: '/r/src/pointzero/views/x.jsx', errors: [{ messageId: 'missing' }] },
@@ -78,6 +80,7 @@ describe('pointzero/require-anchor', () => {
         { code: '<div onClick={f} />', filename: '/r/src/pointzero/views/x.jsx', errors: [{ messageId: 'missing' }] },
         { code: '<span role="button" />', filename: '/r/src/pointzero/views/x.jsx', errors: [{ messageId: 'missing' }] },
         { code: '<button data-pz-id={id} />', filename: '/r/src/pointzero/views/x.jsx', errors: [{ messageId: 'literal' }] },
+        { code: '<button data-pz-id={`${pzId}.text`} />', filename: '/r/src/pointzero/views/x.jsx', errors: [{ messageId: 'literal' }] },
       ],
     })
   }

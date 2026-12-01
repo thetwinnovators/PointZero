@@ -9,7 +9,7 @@
 // is clamped on every render against the current length rather than only when
 // the user clicks.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 /**
  * @param {Array} items    full list
@@ -18,16 +18,13 @@ import { useEffect, useMemo, useState } from 'react'
  *            slice:Array, total:number, needsPaging:boolean }}
  */
 export function usePaged(items, pageSize = 10) {
-  const list = Array.isArray(items) ? items : []
+  const list = useMemo(() => (Array.isArray(items) ? items : []), [items])
   const total = list.length
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
   const [page, setPage] = useState(1)
 
-  // The list shrank past the current page — step back rather than show nothing.
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount)
-  }, [page, pageCount])
-
+  // The list shrank past the current page: show its last page rather than
+  // nothing. Clamped on every render, so no effect is needed.
   const safePage = Math.min(page, pageCount)
   const slice = useMemo(
     () => list.slice((safePage - 1) * pageSize, safePage * pageSize),

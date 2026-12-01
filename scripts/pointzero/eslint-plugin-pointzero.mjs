@@ -4,7 +4,8 @@
 // carries a stable anchor, data-pz-id="area.element" (or pzId="…" on the
 // design components, which pass it through). Outside src/pointzero/design/
 // components the value must be a string literal, so check-manifest.mjs can
-// read it without running the code. Per-item instances share one anchor and
+// read it without running the code; a wrapper may hand its caller's literal
+// down unchanged (pzId={pzId}). Per-item instances share one anchor and
 // add data-pz-entity-id for the instance.
 
 const INTERACTIVE = new Set([
@@ -12,6 +13,17 @@ const INTERACTIVE = new Set([
   'Link', 'NavLink', 'Button', 'TextField', 'TextArea', 'Checkbox', 'Segmented', 'IconButton',
 ])
 const HANDLERS = new Set(['onClick', 'onKeyDown', 'onMouseDown'])
+
+/**
+ * `pzId={pzId}` or `pzId={props.pzId}`: a wrapper handing its caller's anchor
+ * down. The caller writes the literal, where the manifest check reads it.
+ */
+function handsDown(anchor) {
+  const e = anchor.value?.type === 'JSXExpressionContainer' ? anchor.value.expression : null
+  if (!e) return false
+  return (e.type === 'Identifier' && e.name === 'pzId')
+    || (e.type === 'MemberExpression' && !e.computed && e.property?.name === 'pzId')
+}
 
 function attr(node, name) {
   return node.attributes.find((a) => a.type === 'JSXAttribute' && a.name?.name === name)
@@ -45,7 +57,7 @@ const requireAnchor = {
           context.report({ node, messageId: 'missing', data: { name } })
           return
         }
-        if (!passThrough && anchor.value?.type !== 'Literal') context.report({ node: anchor, messageId: 'literal', data: { name } })
+        if (!passThrough && anchor.value?.type !== 'Literal' && !handsDown(anchor)) context.report({ node: anchor, messageId: 'literal', data: { name } })
       },
     }
   },

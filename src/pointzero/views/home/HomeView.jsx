@@ -55,7 +55,9 @@ export default function HomeView() {
     if (!run && !effectiveTitle.trim()) return
     setBusy(true)
     try {
-      const item = { ...createItem(effectiveTitle.trim(), statement.trim()), deepResearchEnabled: research }
+      // researchSettings.enabled is what the server checks before any web search;
+      // deepResearchEnabled is kept for older readers.
+      const item = { ...createItem(effectiveTitle.trim(), statement.trim()), deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null }
       await saveItem(item)
       if (run) navigate(`/sprints/${item.id}?run=questions`)
       else {

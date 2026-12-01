@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom'
 import { Trash2, RotateCcw, Loader2, AlertTriangle } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Card, Meter, Term } from '../../design/components/Misc.jsx'
-import { StatusChip, VerdictBadge } from '../../design/components/Badge.jsx'
+import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { timeAgo } from '../../core/shared.js'
 
 export function ScoreBlock({ row, compact = false }) {
@@ -51,6 +51,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusChip status={row.status} />
         {row.verdict && <VerdictBadge verdict={row.verdict.verdict} title={row.verdict.rationale} />}
+        {row.disposition && <Chip>Decision: {row.disposition.charAt(0).toUpperCase() + row.disposition.slice(1)}</Chip>}
         <span className="ml-auto text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
       </div>
 

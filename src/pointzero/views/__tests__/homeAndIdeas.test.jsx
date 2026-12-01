@@ -52,7 +52,7 @@ describe('HomeView', () => {
     fireEvent.click(screen.getByLabelText(/Research thoroughly/))
     fireEvent.click(start)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
-    expect(store.saved[0]).toMatchObject({ title: 'Gym churn', deepResearchEnabled: true })
+    expect(store.saved[0]).toMatchObject({ title: 'Gym churn', deepResearchEnabled: true, researchSettings: { enabled: true } })
   })
 
   it('counts sprints in progress and links to them', async () => {

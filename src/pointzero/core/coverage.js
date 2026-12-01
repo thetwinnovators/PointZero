@@ -13,11 +13,23 @@ import { evidenceQualifies, DEFAULT_FRESHNESS } from './freshness.js'
 
 export const PILLAR_NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 
+/**
+ * A pillar's score as a number, or NaN when it has none. null, '' and
+ * whitespace are "no score", not 0: Number(null) is 0, and a missing pillar
+ * scored 0 would drag the composite down and trip the "pillar at 2 or
+ * below" DROP rule (found in Phase 4b).
+ */
+export function toScore(v) {
+  if (typeof v === 'number') return v
+  if (typeof v === 'string' && v.trim() !== '') return Number(v)
+  return NaN
+}
+
 /** Scored pillars as [{ name, score, evidence }]; entries without a numeric score are left out. */
 export function scoredPillars(pillars) {
   if (!pillars || typeof pillars !== 'object') return []
   return Object.entries(pillars)
-    .map(([name, v]) => ({ name, score: Number(v?.score), evidence: Array.isArray(v?.evidence) ? v.evidence : null }))
+    .map(([name, v]) => ({ name, score: toScore(v?.score), evidence: Array.isArray(v?.evidence) ? v.evidence : null }))
     .filter((p) => Number.isFinite(p.score))
 }
 

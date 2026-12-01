@@ -1,0 +1,88 @@
+{
+  "components": [
+    {
+      "id": "define.discovery.tempting",
+      "label": "Why this is tempting",
+      "description": "Expandable line under an anti-goal and guardrail pair in the Define step.",
+      "does": "Shows or hides the explanation of why the risky shortcut is attractive.",
+      "appearsOn": ["page.sprint.define"],
+      "help": "Select Why this is tempting to read why people take this shortcut.",
+      "explain": "Each anti-goal is a shortcut that would defeat the purpose of the work. This opens the reasoning for why it is easy to fall for."
+    },
+    {
+      "id": "build.kit.generate-all",
+      "label": "Generate full kit",
+      "description": "Main button at the top of the Launch kit.",
+      "does": "Creates the product prototype, landing page and experiment plan one after another, then assembles the one-pager.",
+      "affects": "Saves new documents with this sprint and replaces any earlier kit versions.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Generate full kit to build every launch artifact in one run.",
+      "explain": "Runs the whole launch kit in order using the local model: prototype, landing page, experiment plan, then the one-pager."
+    },
+    {
+      "id": "build.kit.stop",
+      "label": "Stop",
+      "description": "Button shown next to the progress message while something is being generated.",
+      "does": "Cancels the generation that is running.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Stop to cancel the artifact that is being written.",
+      "explain": "Stops the model from writing the current artifact. Nothing half-finished is saved."
+    },
+    {
+      "id": "build.kit.generate",
+      "label": "Generate artifact",
+      "description": "Button on the prototype, landing page and experiment plan cards.",
+      "does": "Asks the local model to write that one artifact and saves it with this sprint.",
+      "affects": "Replaces the previous version of that artifact.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Generate (or Regenerate) on a card to create just that artifact.",
+      "explain": "Writes one launch artifact from your sprint using the local model. Regenerating replaces the saved version."
+    },
+    {
+      "id": "build.kit.preview",
+      "label": "Preview",
+      "description": "Button on the prototype and landing page cards once they exist.",
+      "does": "Opens the generated page in a separate, isolated browser window.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Preview to see the page. Allow pop-ups if nothing opens.",
+      "explain": "Shows the generated page in a sandboxed window that cannot reach PointZero or your data."
+    },
+    {
+      "id": "build.kit.download",
+      "label": "Download",
+      "description": "Button on the prototype and landing page cards once they exist.",
+      "does": "Saves the generated page to your computer as an HTML file.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Download to keep the page as a file you can host or share.",
+      "explain": "Downloads the generated page as a single self-contained HTML file."
+    },
+    {
+      "id": "build.kit.toggle-checklist",
+      "label": "Show or hide steps",
+      "description": "Button on the Launch checklist card.",
+      "does": "Expands or collapses the list of launch steps.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Show steps to read the checklist, Hide steps to collapse it.",
+      "explain": "Reveals the launch steps taken from the sprint's 30-day plan plus standard launch moves."
+    },
+    {
+      "id": "build.kit.copy",
+      "label": "Copy",
+      "description": "Button on the checklist, experiment plan and one-pager cards.",
+      "does": "Copies that artifact's text to your clipboard.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Copy to paste the text into your own tools.",
+      "explain": "Puts the text of the checklist, experiment plan or one-pager on your clipboard."
+    },
+    {
+      "id": "build.kit.assemble-onepager",
+      "label": "Assemble one-pager",
+      "description": "Button on the One-pager card.",
+      "does": "Builds a shareable one-page summary directly from the sprint, with no model involved.",
+      "affects": "Saves the one-pager with this sprint and replaces any earlier one.",
+      "appearsOn": ["page.sprint.build"],
+      "help": "Select Assemble one-pager to produce a summary you can share.",
+      "explain": "Assembles the pitch, verdict, evidence, riskiest assumptions and next steps exactly as the sprint found them."
+    }
+  ]
+}

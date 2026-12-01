@@ -43,6 +43,18 @@ describe('coverage', () => {
     expect(computeVerdict({ stage5: { pillars: p } }, { now: NOW }).verdict).toBe('VALIDATE')
   })
 
+  it('a pillar with no score (null or blank) is missing, not scored 0 (found in Phase 4b)', async () => {
+    const { computeCompositeScore } = await import('../shared.js')
+    const p = five(8)
+    p.Responsibility.score = null
+    p.Defensibility.score = '  '
+    expect(computeCompositeScore(p)).toBe(80)                       // was 59 with null and blank read as 0
+    expect(pillarCoverage(p)).toMatchObject({ scored: 3 })
+    expect(computeVerdict({ stage5: { pillars: p } }, { now: NOW }).verdict).not.toBe('DROP')
+    p.Viability.score = '7'
+    expect(computeCompositeScore(p)).toBe(77)                       // numeric strings still count
+  })
+
   it('coverageSummary is null without scored pillars', () => {
     expect(coverageSummary({})).toBeNull()
   })
@@ -89,6 +101,10 @@ describe('Ideas list rows', () => {
     expect(filterRows(rows, { verdict: 'VALIDATE' }).map((r) => r.id)).toEqual(['a'])
     expect(filterRows(rows, { verdict: 'none' }).map((r) => r.id)).toEqual(['b', 'c'])
     expect(filterRows(rows, { source: 'scout' }).map((r) => r.id)).toEqual(['c'])
+    const decided = [{ ...scored, disposition: { value: 'parked' } }, { ...draft, status: 'dropped' }, scout].map((i) => ideaRow(i, NOW))
+    expect(filterRows(decided, { decision: 'parked' }).map((r) => r.id)).toEqual(['a'])
+    expect(filterRows(decided, { decision: 'dropped' }).map((r) => r.id)).toEqual(['b'])   // older sprints: status
+    expect(filterRows(decided, { decision: 'none' }).map((r) => r.id)).toEqual(['c'])
   })
 
   it('sorts by updated (default), score and title', () => {

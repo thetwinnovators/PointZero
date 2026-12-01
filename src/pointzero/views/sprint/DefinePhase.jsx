@@ -1,0 +1,179 @@
+// src/pointzero/views/sprint/DefinePhase.jsx — phase 1: the problem, made clear
+// and pressure-tested (PRD §6.1): problem statement, follow-up questions, the
+// discovery interview, and intent-driven discovery.
+
+import { useState } from 'react'
+import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { TextArea, TextField } from '../../design/components/Field.jsx'
+import ChatMessage from '../../ui/Markdown.jsx'
+import { Section, GeneratedField } from './parts.jsx'
+import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
+import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble } from '../../core/intentDiscovery.js'
+import { downloadDiscoveryHtml } from '../../core/intentDiscoveryExport.js'
+import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
+import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
+import { validateNewSprint } from '../../core/newSprint.js'
+import { hasOutput } from '../../core/sprintFlow.js'
+
+function ProblemCard({ s }) {
+  const { item } = s
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState('')
+  const [statement, setStatement] = useState('')
+  const check = validateNewSprint({ title, statement })
+
+  async function saveEdit(andRun) {
+    if (!check.ok) return
+    const next = { ...item, title: title.trim(), problemStatement: statement.trim(), updatedAt: new Date().toISOString() }
+    await s.save(next)
+    setEditing(false)
+    if (andRun) s.run()
+  }
+
+  return (
+    <Section
+      id="define-problem"
+      title="Problem"
+      icon={FileText}
+      actions={!editing && !s.running && (
+        <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
+          Edit
+        </Button>
+      )}
+    >
+      {editing ? (
+        <div className="flex flex-col gap-3">
+          <TextField pzId="define.problem.title" label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} error={check.errors.title} />
+          <TextArea pzId="define.problem.statement" label="Problem statement" required rows={6} value={statement} onChange={(e) => setStatement(e.target.value)} error={check.errors.statement} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button pzId="define.problem.save" variant="secondary" size="sm" disabled={!check.ok} onClick={() => saveEdit(false)}>Save</Button>
+            {hasOutput(item) && <Button pzId="define.problem.save-run" variant="tertiary" size="sm" disabled={!check.ok || s.running} onClick={() => saveEdit(true)}>Save and re-run the analysis</Button>}
+            <Button pzId="define.problem.cancel" variant="tertiary" size="sm" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <p className="whitespace-pre-wrap text-body text-ink">{item.problemStatement || 'No problem statement yet. Select Edit to add one.'}</p>
+      )}
+    </Section>
+  )
+}
+
+function IntentDiscovery({ s }) {
+  const { item } = s
+  const busy = s.generating === 'intentDiscovery'
+  const parsed = parseIntentDiscovery(item.intentDiscovery ?? '')
+  return (
+    <>
+      <GeneratedField
+        pzId="define.intent.generate"
+        title="Intent-driven discovery"
+        icon={Compass}
+        description="Treats the idea as a proposed solution, not a confirmed problem: finds the intent beneath it, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months. The analysis reads its reframed request and guardrails."
+        value={item.intentDiscovery ?? ''}
+        onChange={(v) => s.editField('intentDiscovery', v)}
+        onGenerate={s.generateIntentDiscovery}
+        onStop={s.stopGenerating}
+        generating={busy}
+        busyText={s.discoveryStep ? `Step ${s.discoveryStep.n} of ${s.discoveryStep.of}: ${s.discoveryStep.label}…` : 'Loading the model; the first words can take about 30 seconds…'}
+        generateLabel={`Run discovery (${DISCOVERY_STAGES.length} steps)`}
+        placeholder="Run discovery, or paste your own analysis."
+        disabled={!!s.generating && !busy}
+        rows={14}
+        extraActions={item.intentDiscovery?.trim() && !busy && (
+          <>
+            <Button pzId="define.intent.download-html" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoveryHtml(item, item.intentDiscovery)}>HTML</Button>
+            <Button pzId="define.intent.download-svg" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoverySvg(item, item.intentDiscovery)}>SVG</Button>
+          </>
+        )}
+      />
+      {!hasResearchContext(item) && !item.intentDiscovery && (
+        <p className="rounded-md border border-park-accent bg-park-tint px-3 py-2 text-caption font-normal text-ink">
+          No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
+        </p>
+      )}
+      {parsed && !busy && (parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest) && (
+        <Section title="What the analysis reads" icon={Compass} description="The reframed request and the guardrails become the starting constraints for ideation, feasibility and the report.">
+          {parsed.coreIntent && <div><h3 className="text-caption text-ink">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
+          {parsed.reframedRequest && <div><h3 className="text-caption text-ink">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
+          {parsed.antiGoalPairs.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-caption text-ink">Anti-goals and their guardrails ({parsed.antiGoalPairs.length})</h3>
+              {parsed.antiGoalPairs.map((a, i) => (
+                <div key={i} className="grid overflow-hidden rounded-md border border-line md:grid-cols-2">
+                  <div className="border-b border-line bg-drop-tint px-3 py-2 md:border-b-0 md:border-r">
+                    <div className="text-caption text-ink">{a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`}: must not happen</div>
+                    <p className="text-body text-ink">{mdText(a.antiGoal)}</p>
+                  </div>
+                  <div className="px-3 py-2">
+                    <div className="text-caption text-ink">Guardrail</div>
+                    <p className="text-body text-ink">{mdText(a.guardrail)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {parsed.openQuestions.length > 0 && (
+            <div><h3 className="text-caption text-ink">Still unanswered</h3>
+              <ul className="list-disc pl-5 text-body text-ink">{parsed.openQuestions.map((q, i) => <li key={i}>{mdText(q)}</li>)}</ul>
+            </div>
+          )}
+        </Section>
+      )}
+      {!busy && <DiscoveryFraming sections={discoveryPreamble(item.intentDiscovery ?? '')} />}
+      {!busy && discoverySections(item.intentDiscovery ?? '').map((sec) => <DiscoveryExercise key={sec.id} section={sec} />)}
+    </>
+  )
+}
+
+export default function DefinePhase({ s }) {
+  const { item } = s
+  const questions = item.followUpQuestions ?? ''
+  return (
+    <div className="flex flex-col gap-5">
+      {item.legacy && (
+        <Section title="Imported from the previous release" icon={Archive} description="This sprint was run before the six-stage analysis. Run the analysis to rebuild every stage.">
+          {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4"><ChatMessage content={item.legacy.markdownOutput} /></div>}
+        </Section>
+      )}
+
+      <ProblemCard s={s} />
+
+      <GeneratedField
+        pzId="define.questions.generate"
+        title="Follow-up questions"
+        icon={HelpCircle}
+        description="The questions to answer before designing anything: who exactly has the problem, what they have tried, what it costs."
+        value={questions}
+        onChange={(v) => s.editField('followUpQuestions', v)}
+        onGenerate={() => s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))}
+        onStop={s.stopGenerating}
+        generating={s.generating === 'followUpQuestions'}
+        busyText={questions ? 'Writing…' : 'Loading the model; the first words can take about 30 seconds…'}
+        generateLabel="Generate questions"
+        placeholder="Write your own questions, or generate them."
+        disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
+      />
+
+      <GeneratedField
+        pzId="define.interview.generate"
+        title="Discovery interview"
+        icon={MessageSquare}
+        description="The answers, as the target user would give them. Write them from real interviews if you have them; otherwise PointZero answers in the user's voice, and the answers are its inference, not evidence. The analysis unlocks once there are answers."
+        value={item.problemDiscovery ?? ''}
+        onChange={(v) => s.editField('problemDiscovery', v)}
+        onGenerate={() => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))}
+        onStop={s.stopGenerating}
+        generating={s.generating === 'problemDiscovery'}
+        busyText="Interviewing…"
+        generateLabel="Answer as the target user"
+        regenerateLabel="Answer again"
+        placeholder="Write the answers here, question by question."
+        disabled={!questions.trim() || (!!s.generating && s.generating !== 'problemDiscovery')}
+        rows={10}
+      />
+
+      <IntentDiscovery s={s} />
+    </div>
+  )
+}

@@ -1,10 +1,10 @@
 // eslint.pointzero.config.js — lint config for PointZero (npm run lint:pointzero).
 //
 // The repository's rules, plus Node globals for PointZero's scripts and Vite
-// config, plus one temporary override: three React-structure rules report
-// as warnings, because their 14 findings sit in the two large view files
-// Phase 4 splits apart. Remove the override block then; every other rule
-// already gates at error.
+// config, plus PointZero's own rule: Copilot anchors on every interactive
+// element (scripts/pointzero/eslint-plugin-pointzero.mjs). The temporary
+// downgrade of three React rules ended in Phase 4b, when the large views
+// were split; every rule gates at error.
 
 import globals from 'globals'
 import { defineConfig, globalIgnores } from 'eslint/config'
@@ -18,14 +18,6 @@ export default defineConfig([
   {
     files: ['scripts/pointzero/**/*.mjs', 'vite.pointzero.config.js'],
     languageOptions: { globals: globals.node },
-  },
-  {
-    files: ['src/pointzero/**/*.{js,jsx}'],
-    rules: {
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/static-components': 'warn',
-      'react-refresh/only-export-components': 'warn',
-    },
   },
   {
     // Copilot anchors (AW-1) on every interactive element of the new design.

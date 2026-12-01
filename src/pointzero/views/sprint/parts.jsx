@@ -1,0 +1,207 @@
+// src/pointzero/views/sprint/parts.jsx — pieces the four phases share.
+
+import { useId, useState } from 'react'
+import {
+  Sparkles, Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
+  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight,
+} from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import ChatMessage from '../../ui/Markdown.jsx'
+import { classifyFreshness } from '../../core/freshness.js'
+
+/** A titled section of a phase. */
+export function Section({ title, icon: Icon, actions, children, description, id }) {
+  return (
+    <section id={id} className="rounded-md border border-line bg-page" aria-labelledby={id ? `${id}-h` : undefined}>
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+        <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-ink">
+          {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
+          {title}
+        </h2>
+        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+      </header>
+      <div className="flex flex-col gap-3 p-4">
+        {description && <p className="text-body text-ink">{description}</p>}
+        {children}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * A text field the model can fill (streamed) and the person can edit. Shows
+ * Generate/Stop, a plain textarea, and a formatted preview once there is
+ * text. `generateLabel` names the outcome ("Generate questions").
+ */
+export function GeneratedField({
+  pzId, title, icon, description, value, onChange, onGenerate, onStop,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions,
+}) {
+  const id = useId()
+  const [preview, setPreview] = useState(true)
+  const has = typeof value === 'string' && value.trim().length > 0
+  return (
+    <Section
+      title={title}
+      icon={icon}
+      description={description}
+      actions={(
+        <>
+          {extraActions}
+          {generating ? (
+            <>
+              <span className="text-caption font-normal text-ink" role="status">{busyText}</span>
+              <Button pzId="sprint.generated.stop" data-pz-entity-id={pzId} variant="destructive" size="sm" icon={Square} onClick={onStop}>Stop</Button>
+            </>
+          ) : (
+            <Button pzId={pzId} variant="secondary" size="sm" icon={Sparkles} onClick={onGenerate} disabled={disabled}>
+              {has ? regenerateLabel : generateLabel}
+            </Button>
+          )}
+        </>
+      )}
+    >
+      <label htmlFor={id} className="sr-only">{title}</label>
+      <textarea
+        id={id}
+        data-pz-id="sprint.generated.text"
+        data-pz-entity-id={pzId}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={generating || disabled}
+        rows={has ? Math.max(rows, Math.min(30, value.split('\n').length + 1)) : 4}
+        placeholder={placeholder}
+        className="w-full resize-y rounded-md border border-ink-muted bg-page px-3 py-2 text-body text-ink disabled:bg-subtle"
+      />
+      {has && !generating && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            data-pz-id="sprint.generated.preview"
+            data-pz-entity-id={pzId}
+            onClick={() => setPreview((v) => !v)}
+            aria-expanded={preview}
+            className="inline-flex items-center gap-1 self-start text-caption text-primary"
+          >
+            {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
+            Formatted view
+          </button>
+          {preview && <div className="rounded-md border border-line bg-subtle p-4"><ChatMessage content={value} /></div>}
+        </div>
+      )}
+    </Section>
+  )
+}
+
+const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTriangle, open: Circle, locked: Lock }
+const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Locked' }
+
+/** The four-phase stepper (PRD §6.1, FR-1). Each step is a tab. */
+export function Stepper({ phases, states, current, onSelect }) {
+  return (
+    <nav aria-label="Sprint phases">
+      <ol role="tablist" className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {phases.map((p, i) => {
+          const s = states[p.id]
+          const Icon = STEP_ICON[s.state]
+          const on = current === p.id
+          return (
+            <li key={p.id} className="flex">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-current={on ? 'step' : undefined}
+                data-pz-id="sprint.stepper.phase"
+                data-pz-entity-id={p.id}
+                onClick={() => onSelect(p.id)}
+                className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary-soft'}`}
+              >
+                <span className="flex items-center gap-2 text-body font-medium text-ink">
+                  <span className="tabular-nums">{i + 1}</span>
+                  {p.label}
+                  <Icon size={14} strokeWidth={1.5} className={`ml-auto ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
+                  <span className="sr-only">({STEP_WORD[s.state]})</span>
+                </span>
+                <span className="text-caption font-normal text-ink">{s.note}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
+const FRESHNESS = {
+  fresh: { label: 'Fresh', icon: Leaf, cls: 'bg-build-tint text-build border-build-accent' },
+  aging: { label: 'Aging', icon: Clock, cls: 'bg-park-tint text-ink border-park-accent' },
+  stale: { label: 'Stale', icon: CalendarX, cls: 'bg-drop-tint text-ink border-drop-accent' },
+  undated: { label: 'Undated', icon: HelpCircle, cls: 'bg-subtle text-ink border-line' },
+}
+
+export function FreshnessBadge({ freshness }) {
+  const f = FRESHNESS[freshness] ?? FRESHNESS.undated
+  const Icon = f.icon
+  return (
+    <span className={`inline-flex h-6 items-center gap-1 rounded-sm border px-1.5 text-caption ${f.cls}`}>
+      <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{f.label}
+    </span>
+  )
+}
+
+/** Source chip (research update §3.7): domain, date, freshness badge, and an "open source" link. */
+export function SourceChip({ evidence, now, thresholds }) {
+  const fresh = classifyFreshness(evidence.publishedDate, now, thresholds)
+  const date = evidence.publishedDate ? String(evidence.publishedDate).slice(0, 10) : 'no date'
+  const how = evidence.dateStatus === 'inferred' ? ' (read from the page)' : ''
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {evidence.url ? (
+        <a
+          href={evidence.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-pz-id="decide.evidence.open-source"
+          data-pz-entity-id={evidence.id}
+          className="inline-flex items-center gap-1 text-caption text-primary underline underline-offset-2"
+        >
+          {evidence.domain || new URL(evidence.url).hostname}
+          <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      ) : null}
+      <span className="text-caption font-normal text-ink tabular-nums">{date}{how}</span>
+      <FreshnessBadge freshness={fresh} />
+    </span>
+  )
+}
+
+const BANDS = [
+  { from: 0, to: 45, label: 'Drop', cls: 'bg-drop-tint' },
+  { from: 45, to: 55, label: 'Park', cls: 'bg-park-tint' },
+  { from: 55, to: 70, label: 'Validate', cls: 'bg-validate-tint' },
+  { from: 70, to: 100, label: 'Build', cls: 'bg-build-tint' },
+]
+
+/** The 0–100 score on the verdict bands, with the number written out. */
+export function ScoreGauge({ score }) {
+  const s = Math.max(0, Math.min(100, Number(score) || 0))
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline gap-1" data-numeric>
+        <span className="text-display text-ink">{Math.round(s)}</span>
+        <span className="text-body text-ink">/ 100</span>
+      </div>
+      <div className="relative" role="img" aria-label={`Score ${Math.round(s)} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
+        <div className="flex h-3 overflow-hidden rounded-xs border border-line">
+          {BANDS.map((b) => <div key={b.label} className={b.cls} style={{ width: `${b.to - b.from}%` }} />)}
+        </div>
+        <div className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
+        <div className="mt-1 flex text-caption font-normal text-ink" aria-hidden="true">
+          {BANDS.map((b) => <span key={b.label} style={{ width: `${b.to - b.from}%` }}>{b.label}</span>)}
+        </div>
+      </div>
+    </div>
+  )
+}

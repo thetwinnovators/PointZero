@@ -1,15 +1,19 @@
 // src/pointzero/views/components/PainSolutionMap.jsx
 import { useState, useRef, useEffect } from 'react'
-import { Plus, X, Lightbulb, MapPin, Target } from 'lucide-react'
+import { Plus, X, Lightbulb, MapPin, Target, Check } from 'lucide-react'
 import StickyNote from './StickyNote.jsx'
+import Button from '../../design/components/Button.jsx'
+import { TextField, TextArea } from '../../design/components/Field.jsx'
+
+const SELECT_CLASS = 'h-9 w-full rounded-md border border-ink-muted bg-page px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-focus'
 
 // ── Column section header (Pain Points / Solutions) ─────────────────────────────
-function SectionHeader({ icon: Icon, label, count, color }) {
+function SectionHeader({ icon: Icon, label, count }) {
   return (
-    <div className="flex items-center gap-2 mb-3">
-      <Icon size={12} className={color} aria-hidden="true" />
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-white/35">{label}</span>
-      {count > 0 && <span className="text-[10px] text-white/20">{count}</span>}
+    <div className="mb-3 flex items-center gap-2">
+      <Icon size={14} strokeWidth={1.5} className="text-ink" aria-hidden="true" />
+      <span className="text-caption font-semibold text-ink">{label}</span>
+      {count > 0 && <span className="text-caption font-normal text-ink">{count}</span>}
     </div>
   )
 }
@@ -21,6 +25,7 @@ function ArrowOverlay({ paths }) {
 
   return (
     <svg
+      aria-hidden="true"
       style={{
         position: 'absolute',
         inset: 0,
@@ -40,10 +45,7 @@ function ArrowOverlay({ paths }) {
           orient="auto"
           markerUnits="strokeWidth"
         >
-          <polygon
-            points="0 0, 6 3, 0 6"
-            fill="rgba(99,102,241,0.55)"
-          />
+          <polygon points="0 0, 6 3, 0 6" className="fill-primary" />
         </marker>
       </defs>
 
@@ -59,7 +61,7 @@ function ArrowOverlay({ paths }) {
             key={id}
             d={d}
             fill="none"
-            stroke="rgba(99,102,241,0.5)"
+            className="stroke-primary"
             strokeWidth="1.5"
             strokeDasharray="4 3"
             markerEnd="url(#arrowhead)"
@@ -70,22 +72,40 @@ function ArrowOverlay({ paths }) {
   )
 }
 
-// ── Add pain card (inline form in a sticky-note modal) ───────────────────────
+// ── Add pain card (inline form in a modal) ───────────────────────────────────
 
 const SEVERITY_OPTIONS = ['critical', 'significant', 'minor']
 const CATEGORY_OPTIONS = ['emotional', 'financial', 'time', 'risk', 'social', 'productivity']
 
-// Pastel sticky-note colour palette
+// Note colour choices — design tokens only. `value` is what gets saved as
+// noteColor (undefined = tinted by severity, as before).
 const NOTE_PALETTE = [
-  { id: 'yellow', bg: '#fde68a', label: 'Yellow'  },
-  { id: 'rose',   bg: '#fecdd3', label: 'Rose'    },
-  { id: 'green',  bg: '#a7f3d0', label: 'Green'   },
-  { id: 'blue',   bg: '#bfdbfe', label: 'Blue'    },
-  { id: 'purple', bg: '#e9d5ff', label: 'Lavender'},
-  { id: 'pink',   bg: '#fbcfe8', label: 'Pink'    },
-  { id: 'sky',    bg: '#bae6fd', label: 'Sky'     },
-  { id: 'lime',   bg: '#d9f99d', label: 'Lime'    },
+  { id: 'auto',    value: undefined,                   label: 'By severity', cls: 'bg-page' },
+  { id: 'subtle',  value: 'var(--color-subtle)',       label: 'Grey',        cls: 'bg-subtle' },
+  { id: 'primary', value: 'var(--color-primary-tint)', label: 'Teal',        cls: 'bg-primary-tint' },
+  { id: 'copilot', value: 'var(--color-copilot-tint)', label: 'Purple',      cls: 'bg-copilot-tint' },
+  { id: 'build',   value: 'var(--color-build-tint)',   label: 'Green',       cls: 'bg-build-tint' },
+  { id: 'park',    value: 'var(--color-park-tint)',    label: 'Sand',        cls: 'bg-park-tint' },
+  { id: 'drop',    value: 'var(--color-drop-tint)',    label: 'Rose',        cls: 'bg-drop-tint' },
 ]
+
+// Dialog panel; the backdrop (with its own anchor) is written by each caller.
+function ModalPanel({ children, label }) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      className="relative max-h-full w-full max-w-lg overflow-y-auto rounded-md border border-line bg-page p-6 shadow-pop"
+    >
+      {children}
+    </div>
+  )
+}
+
+function backdropClose(onClose) {
+  return (e) => { if (e.target === e.currentTarget) onClose() }
+}
 
 function AddPainCard({ onAdd }) {
   const [open,        setOpen]        = useState(false)
@@ -94,11 +114,11 @@ function AddPainCard({ onAdd }) {
   const [severity,    setSeverity]    = useState('significant')
   const [category,    setCategory]    = useState('emotional')
   const [persona,     setPersona]     = useState('')
-  const [noteColor,   setNoteColor]   = useState(NOTE_PALETTE[0].bg)  // default yellow
+  const [noteColor,   setNoteColor]   = useState(NOTE_PALETTE[0].value)  // default: by severity
 
   function reset() {
     setTitle(''); setDescription(''); setSeverity('significant')
-    setCategory('emotional'); setPersona(''); setNoteColor(NOTE_PALETTE[0].bg)
+    setCategory('emotional'); setPersona(''); setNoteColor(NOTE_PALETTE[0].value)
   }
   function handleClose() { setOpen(false); reset() }
 
@@ -120,7 +140,7 @@ function AddPainCard({ onAdd }) {
       severity,
       category,
       affectedPersona: persona.trim() || null,
-      noteColor:       noteColor !== NOTE_PALETTE[0].bg ? noteColor : undefined,
+      noteColor:       noteColor !== NOTE_PALETTE[0].value ? noteColor : undefined,
     })
     handleClose()
   }
@@ -128,154 +148,123 @@ function AddPainCard({ onAdd }) {
   return (
     <>
       {/* Placeholder card — same min-height as a sticky note */}
-      <div
+      <button
+        type="button"
+        data-pz-id="analyse.ideation.add-pain"
         onClick={() => setOpen(true)}
-        className="relative p-3 min-h-[100px] rounded-sm cursor-pointer transition-all duration-200 flex flex-col items-center justify-center gap-2"
-        style={{ border: '2px dashed rgba(156,163,175,0.35)', background: 'rgba(255,255,255,0.04)' }}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(156,163,175,0.6)' }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(156,163,175,0.35)' }}
+        className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:bg-primary-tint"
       >
-        <Plus size={18} className="text-white/25" />
-        <span className="text-[11px] text-white/25 select-none">Add pain point</span>
-      </div>
+        <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+        <span className="text-caption font-medium">Add pain point</span>
+      </button>
 
-      {/* Modal form */}
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(6px)' }}
-          onClick={handleClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-subtle p-6"
+          data-pz-id="analyse.ideation.pain-backdrop"
+          onClick={backdropClose(handleClose)}
         >
-          <div
-            className="relative w-full max-w-md rounded-md shadow-2xl p-6"
-            style={{ background: noteColor, transform: 'rotate(-0.5deg)', border: '1px solid rgba(0,0,0,0.18)', transition: 'background 0.2s' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={handleClose}
-              className="absolute top-3 right-3 text-gray-500 hover:text-gray-800 transition-colors"
-              aria-label="Close"
-            >
-              <X size={18} strokeWidth={2} />
-            </button>
+        <ModalPanel label="New pain point">
+          <div className="absolute right-3 top-3">
+            <Button pzId="analyse.ideation.pain-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={handleClose} />
+          </div>
 
-            <div className="text-[14px] font-bold text-gray-700 mb-4">New Pain Point</div>
+          <div className="mb-4 text-h3 text-ink">New pain point</div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-              {/* Title */}
-              <div>
-                <label className="text-[11px] font-semibold text-gray-600 block mb-1">
-                  Title <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Too much manual work"
-                  className="w-full px-3 py-2 rounded-md text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400/50"
-                  style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.15)' }}
-                  autoFocus
-                  required
-                />
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <TextField
+              pzId="analyse.ideation.pain-title"
+              label="Title"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Too much manual work"
+              autoFocus
+            />
+
+            <TextArea
+              pzId="analyse.ideation.pain-description"
+              label="Description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Optional detail…"
+              rows={2}
+            />
+
+            <div className="flex gap-3">
+              <div className="flex flex-1 flex-col gap-1.5">
+                <label htmlFor="pz-pain-severity" className="text-caption text-ink">Severity</label>
+                <select
+                  id="pz-pain-severity"
+                  data-pz-id="analyse.ideation.pain-severity"
+                  value={severity}
+                  onChange={(e) => setSeverity(e.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  {SEVERITY_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
+                  ))}
+                </select>
               </div>
-
-              {/* Description */}
-              <div>
-                <label className="text-[11px] font-semibold text-gray-600 block mb-1">Description</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional detail…"
-                  rows={2}
-                  className="w-full px-3 py-2 rounded-md text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400/50 resize-none"
-                  style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.15)' }}
-                />
+              <div className="flex flex-1 flex-col gap-1.5">
+                <label htmlFor="pz-pain-category" className="text-caption text-ink">Category</label>
+                <select
+                  id="pz-pain-category"
+                  data-pz-id="analyse.ideation.pain-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className={SELECT_CLASS}
+                >
+                  {CATEGORY_OPTIONS.map((o) => (
+                    <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
+                  ))}
+                </select>
               </div>
+            </div>
 
-              {/* Severity + Category */}
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <label className="text-[11px] font-semibold text-gray-600 block mb-1">Severity</label>
-                  <select
-                    value={severity}
-                    onChange={(e) => setSeverity(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md text-[12px] text-gray-800 focus:outline-none capitalize"
-                    style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.15)' }}
-                  >
-                    {SEVERITY_OPTIONS.map((o) => (
-                      <option key={o} value={o} className="capitalize">{o.charAt(0).toUpperCase() + o.slice(1)}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex-1">
-                  <label className="text-[11px] font-semibold text-gray-600 block mb-1">Category</label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md text-[12px] text-gray-800 focus:outline-none capitalize"
-                    style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.15)' }}
-                  >
-                    {CATEGORY_OPTIONS.map((o) => (
-                      <option key={o} value={o} className="capitalize">{o.charAt(0).toUpperCase() + o.slice(1)}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+            <TextField
+              pzId="analyse.ideation.pain-persona"
+              label="Affected persona"
+              value={persona}
+              onChange={(e) => setPersona(e.target.value)}
+              placeholder="e.g. Freelance designer"
+            />
 
-              {/* Persona */}
-              <div>
-                <label className="text-[11px] font-semibold text-gray-600 block mb-1">Affected Persona</label>
-                <input
-                  value={persona}
-                  onChange={(e) => setPersona(e.target.value)}
-                  placeholder="e.g. Freelance designer"
-                  className="w-full px-3 py-2 rounded-md text-[13px] text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-400/50"
-                  style={{ background: 'rgba(255,255,255,0.65)', border: '1px solid rgba(0,0,0,0.15)' }}
-                />
-              </div>
-
-              {/* Colour picker */}
-              <div>
-                <label className="text-[11px] font-semibold text-gray-600 block mb-1.5">Note Colour</label>
-                <div className="flex gap-2 flex-wrap">
-                  {NOTE_PALETTE.map((c) => (
+            {/* Colour picker */}
+            <div>
+              <div className="mb-1.5 text-caption text-ink">Note colour</div>
+              <div className="flex flex-wrap gap-2">
+                {NOTE_PALETTE.map((c) => {
+                  const selected = noteColor === c.value
+                  return (
                     <button
                       key={c.id}
                       type="button"
+                      data-pz-id="analyse.ideation.pain-color"
+                      data-pz-entity-id={c.id}
                       title={c.label}
-                      onClick={() => setNoteColor(c.bg)}
-                      className="w-6 h-6 rounded-full transition-transform hover:scale-110 focus:outline-none"
-                      style={{
-                        background:  c.bg,
-                        border:      noteColor === c.bg ? '2.5px solid rgba(0,0,0,0.5)' : '1.5px solid rgba(0,0,0,0.18)',
-                        boxShadow:   noteColor === c.bg ? '0 0 0 2px rgba(0,0,0,0.2)' : 'none',
-                        transform:   noteColor === c.bg ? 'scale(1.18)' : 'scale(1)',
-                      }}
-                      aria-pressed={noteColor === c.bg}
-                    />
-                  ))}
-                </div>
+                      aria-label={c.label}
+                      aria-pressed={selected}
+                      onClick={() => setNoteColor(c.value)}
+                      className={`flex h-8 w-8 items-center justify-center rounded-sm border text-ink ${c.cls} ${selected ? 'border-2 border-primary' : 'border-ink-muted'}`}
+                    >
+                      {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
+                    </button>
+                  )
+                })}
               </div>
+            </div>
 
-              {/* Actions */}
-              <div className="flex gap-2 mt-1">
-                <button
-                  type="submit"
-                  disabled={!title.trim()}
-                  className="flex-1 py-2 rounded-lg text-[13px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{ background: 'rgba(31,41,55,0.85)', color: '#fff' }}
-                >
-                  Add Pain Point
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="px-4 py-2 rounded-lg text-[13px] font-medium text-gray-600 hover:bg-gray-200/50 transition-colors"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
+            <div className="mt-1 flex gap-2">
+              <Button pzId="analyse.ideation.pain-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
+                Add pain point
+              </Button>
+              <Button pzId="analyse.ideation.pain-cancel" variant="secondary" onClick={handleClose}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </ModalPanel>
         </div>
       )}
     </>
@@ -292,37 +281,37 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
   return (
     <div
       data-solution-id={id}
-      className="glass-panel p-4 mb-3 rounded-xl cursor-default"
-      style={{ boxShadow: 'inset 0 1px 0 var(--color-bg-glass-strong)' }}
+      className="mb-3 cursor-default rounded-md border border-line bg-page p-4"
       onMouseEnter={() => onMouseEnter && onMouseEnter(id)}
       onMouseLeave={() => onMouseLeave && onMouseLeave()}
     >
-      <div className="text-[13px] font-semibold text-white/90 mb-1">{title}</div>
+      <div className="mb-1 text-body font-semibold text-ink">{title}</div>
       {pitch && (
-        <div className="text-[12px] text-indigo-300/80 mb-2 italic">{pitch}</div>
+        <div className="mb-2 text-body font-normal text-ink">{pitch}</div>
       )}
       {mechanism && (
-        <div className="text-[12px] text-white/55 mb-2">{mechanism}</div>
+        <div className="mb-2 text-caption font-normal text-ink">{mechanism}</div>
       )}
       {v1Scope && (
-        <div className="text-[11px] font-medium text-teal-400/80">
-          ✓ {v1Scope}
+        <div className="flex items-start gap-1.5 text-caption font-medium text-ink">
+          <Check size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-build" aria-hidden="true" />
+          <span>v1 scope: {v1Scope}</span>
         </div>
       )}
       {successSignal && (
-        <div className="flex items-start gap-1.5 mt-1.5 text-[11px] text-amber-300/75">
-          <Target size={10} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
+        <div className="mt-1.5 flex items-start gap-1.5 text-caption font-normal text-ink">
+          <Target size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
           <span>
-            <span className="font-medium text-amber-300/85">Success signal:</span> {successSignal}
+            <span className="font-medium">Success signal:</span> {successSignal}
           </span>
         </div>
       )}
       {addressesPainIds.length > 0 && (
-        <div className="flex flex-wrap gap-1 mt-2">
+        <div className="mt-2 flex flex-wrap gap-1">
           {addressesPainIds.map((pid) => (
             <span
               key={pid}
-              className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300/80 border border-indigo-500/20"
+              className="rounded-xs border border-primary-soft bg-primary-tint px-1.5 py-0.5 text-caption font-normal text-ink"
             >
               {pid}
             </span>
@@ -375,169 +364,123 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
     handleClose()
   }
 
+  const selectedRefs = painRefs.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean)
+
   return (
     <>
-      {/* "Add solution" button below the solution list */}
-      <div
+      <button
+        type="button"
+        data-pz-id="analyse.ideation.add-solution"
         onClick={() => setOpen(true)}
-        className="glass-panel p-4 rounded-xl cursor-pointer transition-all duration-200 flex items-center gap-3 group"
-        style={{ border: '1px dashed rgba(99,102,241,0.25)', background: 'rgba(99,102,241,0.04)' }}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(99,102,241,0.45)' }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(99,102,241,0.25)' }}
+        className="flex w-full items-center gap-3 rounded-md border border-dashed border-ink-muted bg-page p-4 text-left text-ink transition-colors hover:bg-primary-tint"
       >
-        <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-          style={{ background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.25)' }}
-        >
-          <Plus size={13} className="text-indigo-400" />
-        </div>
-        <div>
-          <div className="text-[12px] font-semibold text-white/55 group-hover:text-white/75 transition-colors">Add a solution</div>
-          <div className="text-[10px] text-white/25">Describe a concept that addresses one or more pain points</div>
-        </div>
-      </div>
+        <Plus size={16} strokeWidth={1.5} className="flex-shrink-0" aria-hidden="true" />
+        <span>
+          <span className="block text-body font-medium">Add a solution</span>
+          <span className="block text-caption font-normal">Describe a concept that addresses one or more pain points</span>
+        </span>
+      </button>
 
-      {/* Modal form */}
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
-          onClick={handleClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-subtle p-6"
+          data-pz-id="analyse.ideation.solution-backdrop"
+          onClick={backdropClose(handleClose)}
         >
-          <div
-            className="relative w-full max-w-lg rounded-2xl shadow-2xl p-6"
-            style={{ background: 'rgba(12,12,22,0.97)', border: '1px solid rgba(99,102,241,0.25)', boxShadow: '0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(99,102,241,0.15)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              onClick={handleClose}
-              className="absolute top-4 right-4 text-white/25 hover:text-white/60 transition-colors"
-              aria-label="Close"
-            >
-              <X size={17} strokeWidth={2} />
-            </button>
+        <ModalPanel label="New solution concept">
+          <div className="absolute right-3 top-3">
+            <Button pzId="analyse.ideation.solution-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={handleClose} />
+          </div>
 
-            {/* Header */}
-            <div className="flex items-center gap-2.5 mb-5">
-              <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)' }}>
-                <Lightbulb size={14} className="text-indigo-400" />
-              </div>
-              <div className="text-[15px] font-bold text-white/85">New Solution Concept</div>
-            </div>
+          <div className="mb-5 flex items-center gap-2">
+            <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" />
+            <div className="text-h3 text-ink">New solution concept</div>
+          </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
-              {/* Title */}
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <TextField
+              pzId="analyse.ideation.solution-title"
+              label="Name"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. SmartBudget AI"
+              autoFocus
+            />
+
+            <TextField
+              pzId="analyse.ideation.solution-pitch"
+              label="One-line pitch"
+              value={pitch}
+              onChange={(e) => setPitch(e.target.value)}
+              placeholder="e.g. Personalised debt payoff plan in 60 seconds"
+            />
+
+            <TextArea
+              pzId="analyse.ideation.solution-mechanism"
+              label="How it works"
+              value={mechanism}
+              onChange={(e) => setMechanism(e.target.value)}
+              placeholder="Brief description of the core mechanism…"
+              rows={2}
+            />
+
+            <TextField
+              pzId="analyse.ideation.solution-scope"
+              label="v1 scope"
+              value={v1Scope}
+              onChange={(e) => setV1Scope(e.target.value)}
+              placeholder="e.g. Expense tracking and goal-setting"
+            />
+
+            {existingPainIds.length > 0 && (
               <div>
-                <label className="text-[11px] font-semibold text-white/45 block mb-1.5">
-                  Name <span className="text-rose-400">*</span>
-                </label>
-                <input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. SmartBudget AI"
-                  className="w-full px-3 py-2.5 rounded-lg text-[13px] text-white/85 placeholder-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-                  autoFocus
-                  required
+                <TextField
+                  pzId="analyse.ideation.solution-pain-refs"
+                  label="Addresses pain IDs"
+                  value={painRefs}
+                  onChange={(e) => setPainRefs(e.target.value)}
+                  placeholder={existingPainIds.slice(0, 4).join(', ') + '…'}
+                  className="font-mono"
                 />
-              </div>
-
-              {/* Pitch */}
-              <div>
-                <label className="text-[11px] font-semibold text-white/45 block mb-1.5">One-line pitch</label>
-                <input
-                  value={pitch}
-                  onChange={(e) => setPitch(e.target.value)}
-                  placeholder="e.g. Personalised debt payoff plan in 60 seconds"
-                  className="w-full px-3 py-2.5 rounded-lg text-[13px] text-white/85 placeholder-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-                />
-              </div>
-
-              {/* Mechanism */}
-              <div>
-                <label className="text-[11px] font-semibold text-white/45 block mb-1.5">How it works</label>
-                <textarea
-                  value={mechanism}
-                  onChange={(e) => setMechanism(e.target.value)}
-                  placeholder="Brief description of the core mechanism…"
-                  rows={2}
-                  className="w-full px-3 py-2.5 rounded-lg text-[13px] text-white/85 placeholder-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 resize-none"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-                />
-              </div>
-
-              {/* V1 scope */}
-              <div>
-                <label className="text-[11px] font-semibold text-white/45 block mb-1.5">v1 scope</label>
-                <input
-                  value={v1Scope}
-                  onChange={(e) => setV1Scope(e.target.value)}
-                  placeholder="e.g. Expense tracking and goal-setting"
-                  className="w-full px-3 py-2.5 rounded-lg text-[13px] text-white/85 placeholder-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-                />
-              </div>
-
-              {/* Pain IDs */}
-              {existingPainIds.length > 0 && (
-                <div>
-                  <label className="text-[11px] font-semibold text-white/45 block mb-1.5">Addresses pain IDs</label>
-                  <input
-                    value={painRefs}
-                    onChange={(e) => setPainRefs(e.target.value)}
-                    placeholder={existingPainIds.slice(0, 4).join(', ') + '…'}
-                    className="w-full px-3 py-2.5 rounded-lg text-[13px] text-white/85 placeholder-white/20 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 font-mono"
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}
-                  />
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {existingPainIds.map((pid) => (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {existingPainIds.map((pid) => {
+                    const selected = painRefs.includes(pid)
+                    return (
                       <button
                         key={pid}
                         type="button"
+                        data-pz-id="analyse.ideation.solution-pain-toggle"
+                        data-pz-entity-id={pid}
+                        aria-pressed={selected}
                         onClick={() => {
-                          const current = painRefs.split(/[\s,]+/).map(s => s.trim()).filter(Boolean)
-                          if (current.includes(pid)) {
-                            setPainRefs(current.filter(p => p !== pid).join(', '))
+                          if (selectedRefs.includes(pid)) {
+                            setPainRefs(selectedRefs.filter((p) => p !== pid).join(', '))
                           } else {
-                            setPainRefs([...current, pid].join(', '))
+                            setPainRefs([...selectedRefs, pid].join(', '))
                           }
                         }}
-                        className="text-[10px] px-1.5 py-0.5 rounded transition-colors"
-                        style={{
-                          background: painRefs.includes(pid) ? 'rgba(99,102,241,0.25)' : 'rgba(99,102,241,0.1)',
-                          border: `1px solid ${painRefs.includes(pid) ? 'rgba(99,102,241,0.5)' : 'rgba(99,102,241,0.2)'}`,
-                          color: painRefs.includes(pid) ? 'rgba(165,180,252,0.9)' : 'rgba(165,180,252,0.5)',
-                        }}
+                        className={`inline-flex h-8 items-center gap-1 rounded-xs border px-2 text-caption font-normal text-ink ${selected ? 'border-primary bg-primary-tint' : 'border-ink-muted bg-page'}`}
                       >
+                        {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
                         {pid}
                       </button>
-                    ))}
-                  </div>
+                    )
+                  })}
                 </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-2 mt-1">
-                <button
-                  type="submit"
-                  disabled={!title.trim()}
-                  className="flex-1 py-2.5 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.8) 0%, rgba(139,92,246,0.8) 100%)', color: 'rgba(255,255,255,0.92)', border: '1px solid rgba(99,102,241,0.4)' }}
-                >
-                  Add Solution
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClose}
-                  className="px-5 py-2.5 rounded-xl text-[13px] font-medium text-white/35 hover:text-white/60 transition-colors"
-                  style={{ border: '1px solid rgba(255,255,255,0.08)' }}
-                >
-                  Cancel
-                </button>
               </div>
-            </form>
-          </div>
+            )}
+
+            <div className="mt-1 flex gap-2">
+              <Button pzId="analyse.ideation.solution-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
+                Add solution
+              </Button>
+              <Button pzId="analyse.ideation.solution-cancel" variant="secondary" onClick={handleClose}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </ModalPanel>
         </div>
       )}
     </>
@@ -602,7 +545,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
   if (!showPainCol && !hasSolutions) {
     return (
-      <div className="text-[13px] text-white/40 text-center py-10">
+      <div className="py-10 text-center text-body text-ink">
         No pain points or solutions yet.
       </div>
     )
@@ -615,18 +558,19 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
       {/* Two-column map */}
       <div
         ref={containerRef}
-        className="relative flex flex-col md:flex-row gap-14"
+        className="relative flex flex-col gap-14 md:flex-row"
       >
         {/* Arrow overlay — absolutely positioned over the container */}
         <ArrowOverlay paths={arrowPaths} />
 
         {/* Left column: pain notes grid (40%) */}
         {showPainCol && (
-          <div className="md:w-[40%] w-full">
-            <SectionHeader icon={MapPin} label="Pain Points" count={Array.isArray(stage2) ? stage2.length : 0} color="text-rose-400/70" />
+          <div className="w-full md:w-[40%]">
+            <SectionHeader icon={MapPin} label="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} />
             <div className="grid grid-cols-2 gap-3">
               {(Array.isArray(stage2) ? stage2 : []).map((painPoint) => (
                 <StickyNote
+                  data-pz-id="analyse.ideation.note"
                   key={painPoint.id}
                   painPoint={painPoint}
                   isHighlighted={highlightedPainIds.has(painPoint.id)}
@@ -640,8 +584,8 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
         )}
 
         {/* Right column: solution cards (60%) */}
-        <div className="md:w-[60%] w-full">
-          <SectionHeader icon={Lightbulb} label="Solutions" count={hasSolutions ? stage3.length : 0} color="text-indigo-400/70" />
+        <div className="w-full md:w-[60%]">
+          <SectionHeader icon={Lightbulb} label="Solutions" count={hasSolutions ? stage3.length : 0} />
           {hasSolutions ? (
             stage3.map((solution) => (
               <SolutionCard
@@ -653,7 +597,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
             ))
           ) : (
             !onAddSolution && (
-              <div className="text-[13px] text-white/40 text-center py-8">
+              <div className="py-8 text-center text-body text-ink">
                 No solutions defined yet.
               </div>
             )
@@ -669,14 +613,11 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
       {/* Buildable Concept summary — shown only when solutions exist */}
       {hasSolutions && (
-        <div
-          className="glass-panel p-5 mt-6 rounded-xl"
-          style={{ borderColor: 'rgba(99,102,241,0.2)' }}
-        >
-          <div className="text-[11px] uppercase tracking-wider text-indigo-400/60 mb-2">
-            Buildable Concept — v1
+        <div className="mt-6 rounded-md border border-primary-soft bg-primary-tint p-5">
+          <div className="mb-2 text-caption font-semibold text-ink">
+            Buildable concept, v1
           </div>
-          <div className="text-[13px] text-white/70">
+          <div className="text-body text-ink">
             {stage3.map((s) => s.title).join(' · ')}
           </div>
         </div>

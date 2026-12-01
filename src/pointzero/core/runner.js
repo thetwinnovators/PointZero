@@ -29,7 +29,7 @@ import { extractStage6 }       from './stages/stage6Report.js'
 // Stage descriptor table
 // ---------------------------------------------------------------------------
 
-const STAGES = [
+export const STAGES = [
   { n: 1, key: 'stage1', label: 'Problem Deconstruction', extract: extractStage1 },
   { n: 2, key: 'stage2', label: 'Pain Point Map',         extract: extractStage2 },
   { n: 3, key: 'stage3', label: 'Solution Concepts',      extract: extractStage3 },
@@ -82,6 +82,28 @@ async function streamStage(messages, signal) {
 // ---------------------------------------------------------------------------
 
 /**
+ * A re-generated scorecard rebuilds the pillars; the evidence on them (the
+ * user's discovery records, confirmed or rejected sources, drafts) belongs to
+ * the user and is carried across by pillar name. Evidence on a pillar the new
+ * scorecard does not name stays on an unscored entry, which scoring ignores.
+ * The server keeps it the same way on save (sprints/merge.ts).
+ */
+export function carryEvidence(next, prev) {
+  const prevPillars = prev?.pillars
+  if (!next || typeof next !== 'object' || !prevPillars || typeof prevPillars !== 'object') return next
+  const pillars = { ...(next.pillars ?? {}) }
+  for (const [name, p] of Object.entries(prevPillars)) {
+    const ev = Array.isArray(p?.evidence) ? p.evidence : []
+    if (!ev.length) continue
+    const have = Array.isArray(pillars[name]?.evidence) ? pillars[name].evidence : []
+    const ids = new Set(have.map((e) => e?.id).filter(Boolean))
+    const merged = [...have, ...ev.filter((e) => !e?.id || !ids.has(e.id))]
+    pillars[name] = pillars[name] && typeof pillars[name] === 'object' ? { ...pillars[name], evidence: merged } : { evidence: merged }
+  }
+  return { ...next, pillars }
+}
+
+/**
  * Run a PointZero analysis for `item`.
  *
  * Makes 6 sequential focused Ollama calls — one per stage.  Each call
@@ -91,13 +113,24 @@ async function streamStage(messages, signal) {
  * @param {object}      item        SprintItem from storage.createItem()
  * @param {Function}    onProgress  Called with a status string as analysis progresses
  * @param {AbortSignal} signal      Optional AbortSignal to cancel mid-stream
+ * @param {{ only?: string[] }} [opts]  Per-stage retry (FR-4): run only these
+ *        stage keys ('stage1'…'stage6'). The other stages keep their stored
+ *        output and serve as context. A failed or cancelled retry leaves the
+ *        sprint's status as it was and records the error; it never marks a
+ *        sprint failed that had output before.
  */
-export async function runSprint(item, onProgress, signal) {
+export async function runSprint(item, onProgress, signal, { only } = {}) {
   if (!item?.title || !item?.problemStatement) {
     throw new Error(
       'SprintItem is missing required fields: title and problemStatement must be set.',
     )
   }
+
+  const selected = Array.isArray(only) && only.length
+    ? new Set(STAGES.map((s) => s.key).filter((k) => only.includes(k)))
+    : null
+  if (selected && selected.size === 0) throw new Error(`Unknown stage: ${only.join(', ')}`)
+  const statusBefore = item.status
 
   // ── Initial save — mark as running ────────────────────────────────────────
   await saveItem({
@@ -111,10 +144,20 @@ export async function runSprint(item, onProgress, signal) {
   const stageData   = {}  // { stage1: <parsed>, stage2: <parsed>, … }
   const stageErrors = {}
   const stageRaw    = {}
+  if (selected) {
+    // Stages not being retried keep what they have, and feed the ones that are.
+    for (const { key } of STAGES) {
+      if (selected.has(key)) continue
+      stageData[key]   = item[key] ?? null
+      stageErrors[key] = item.stageErrors?.[key] ?? null
+      if (item.stageRaw?.[key] != null) stageRaw[key] = item.stageRaw[key]
+    }
+  }
 
   try {
     // ── 6 sequential stage calls ──────────────────────────────────────────
     for (const { n, key, label, extract } of STAGES) {
+      if (selected && !selected.has(key)) continue
       if (signal?.aborted) throw new DOMException('Cancelled by user', 'AbortError')
 
       onProgress?.(`Stage ${n}: ${label}…`)
@@ -145,7 +188,7 @@ export async function runSprint(item, onProgress, signal) {
       }
 
       const { data, status } = extract(rawText)
-      stageData[key]   = data
+      stageData[key]   = key === 'stage5' ? carryEvidence(data, item.stage5) : data
       stageErrors[key] = status === 'success' ? null : status
       // The complete response (PRD FR-19): a parser bug can be diagnosed, and
       // the parsers re-tested, from what the model actually wrote. A stage is
@@ -186,7 +229,8 @@ export async function runSprint(item, onProgress, signal) {
 
     // ── Guard: all stages empty → treat as Ollama failure ────────────────
     const successCount = STAGES.filter(({ key }) => stageData[key] != null).length
-    if (successCount === 0) {
+    const retriedOk = selected ? [...selected].some((k) => stageData[k] != null) : successCount > 0
+    if (successCount === 0 || !retriedOk) {
       throw new Error(
         'No output received from the model. Make sure Ollama is running and a model is installed (ollama list).',
       )
@@ -209,7 +253,9 @@ export async function runSprint(item, onProgress, signal) {
 
     // Deterministic verdict (spec §3.2) — stored on the item so cards and the
     // Compare view don't have to recompute it on every render.
-    const verdictInfo = computeVerdict({ stage5: s5data, compositeScore })
+    // With the sprint's evidence and freshness settings, so a re-run does not
+    // forget evidence the user has already confirmed.
+    const verdictInfo = computeVerdict({ ...item, stage5: s5data, compositeScore })
 
     const conceptTitle = typeof s6data?.conceptTitle === 'string' && s6data.conceptTitle
       ? s6data.conceptTitle
@@ -262,9 +308,15 @@ export async function runSprint(item, onProgress, signal) {
     const isAbort = err?.name === 'AbortError'
     const msg     = isAbort ? 'Cancelled by user' : (err?.message ?? 'Unknown error')
 
+    // A retry of some stages never fails the sprint: what it had stays.
+    const hadOutput = STAGES.some(({ key }) => item[key] != null)
+    const status = selected && hadOutput
+      ? (statusBefore === 'running' ? 'partial' : statusBefore)
+      : (isAbort ? 'draft' : 'failed')
     await saveItem({
       ...item,
-      status:    isAbort ? 'draft' : 'failed',
+      ...(selected ? { stageErrors: { ...(item.stageErrors ?? {}) } } : {}),
+      status,
       error:     msg,
       updatedAt: new Date().toISOString(),
       runLogs:   [msg],

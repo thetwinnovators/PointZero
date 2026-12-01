@@ -1,0 +1,60 @@
+{
+  "pages": [
+    {
+      "id": "page.sprint.define",
+      "title": "Define",
+      "route": "/sprints/:id?phase=define",
+      "purpose": "State and pressure-test the problem: the problem statement, follow-up questions, the discovery interview and intent-driven discovery.",
+      "phase": "Define",
+      "prerequisites": [
+        "A sprint created from the home page"
+      ]
+    },
+    {
+      "id": "page.sprint.analyse",
+      "title": "Analyse",
+      "route": "/sprints/:id?phase=analyse",
+      "purpose": "The six-stage analysis: run it, follow its progress, retry a stage, and read the problem deconstruction, pain points, solutions, feasibility, report and competitive research.",
+      "phase": "Analyse",
+      "prerequisites": [
+        "Discovery answered, or an earlier run"
+      ]
+    },
+    {
+      "id": "page.sprint.decide",
+      "title": "Decide",
+      "route": "/sprints/:id?phase=decide",
+      "purpose": "The score, the five pillars with their evidence, the verdict and its reason, web research, and the disposition.",
+      "phase": "Decide",
+      "prerequisites": [
+        "A scorecard from the analysis"
+      ]
+    },
+    {
+      "id": "page.sprint.build",
+      "title": "Build",
+      "route": "/sprints/:id?phase=build",
+      "purpose": "Turn the decision into artefacts: PRD, technical specification, user testing, the launch kit, and exports.",
+      "phase": "Build",
+      "prerequisites": [
+        "A verdict"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "sprint.breadcrumb.link",
+      "label": "Breadcrumb",
+      "description": "The trail of links at the top of a sprint, starting with Ideas.",
+      "does": "Takes you back to the page named in the link.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Use the breadcrumb at the top of a sprint to go back to the Ideas list.",
+      "explain": "Shows where this sprint sits in PointZero; each link goes back one level."
+    }
+  ]
+}

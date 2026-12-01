@@ -1,0 +1,77 @@
+{
+  "components": [
+    {
+      "id": "decide.scorecard.pillars",
+      "label": "Pillar breakdown",
+      "description": "Panel with a radar chart and one bar per pillar, each with its score out of 10.",
+      "does": "Shows how the idea scored on each pillar. Hover a bar to see what that score means.",
+      "appearsOn": ["page.sprint.decide"],
+      "help": "Read the number beside each bar; the radar shows the same scores as a shape.",
+      "explain": "These are the pillar scores the analysis produced, from 1 to 10. They are displayed as given and never recalculated here."
+    },
+    {
+      "id": "decide.scorecard.drivers",
+      "label": "What's driving the score",
+      "description": "List of the strongest reasons the score is as high as it is.",
+      "does": "Lists the factors that raise the score, each with a short explanation.",
+      "appearsOn": ["page.sprint.decide"],
+      "help": "Use this list to see which strengths the result depends on.",
+      "explain": "The factors from the analysis that pushed the score up."
+    },
+    {
+      "id": "decide.scorecard.detractors",
+      "label": "What's pulling it down",
+      "description": "List of the main reasons the score is held back.",
+      "does": "Lists the factors that lower the score, each with a short explanation.",
+      "appearsOn": ["page.sprint.decide"],
+      "help": "Use this list to see which weaknesses to fix or test first.",
+      "explain": "The factors from the analysis that pushed the score down."
+    },
+    {
+      "id": "decide.scorecard.subfactors",
+      "label": "Sub-factor scores",
+      "description": "Panel grouping each pillar with the smaller factors behind its score.",
+      "does": "Shows every sub-factor of each pillar as a bar with its score out of 10.",
+      "appearsOn": ["page.sprint.decide"],
+      "help": "Look here to find which part of a pillar is strong or weak.",
+      "explain": "The detailed factors that make up each pillar score, as given by the analysis."
+    },
+    {
+      "id": "decide.scorecard.audit",
+      "label": "Score audit",
+      "description": "Highlighted box listing the top score, the lowest score and the most uncertain point.",
+      "does": "Calls out where the score is most and least solid, and what would settle the biggest uncertainty.",
+      "appearsOn": ["page.sprint.decide"],
+      "help": "Check this box before trusting the score; it shows what to verify.",
+      "explain": "A reality check on the scores: the highest, the lowest, and the item the analysis is least sure about."
+    },
+    {
+      "id": "content.markdown.copy-code",
+      "label": "Copy code",
+      "description": "Button in the header of a code block.",
+      "does": "Copies the code in that block to your clipboard.",
+      "appearsOn": ["page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "help": "Select Copy to put the code on your clipboard.",
+      "explain": "Copies the whole code block so you can paste it elsewhere."
+    },
+    {
+      "id": "content.markdown.preview-code",
+      "label": "Preview code",
+      "description": "Button in the header of an HTML or untyped code block.",
+      "does": "Opens the block's HTML in a new browser tab.",
+      "affects": "Opens a new tab; nothing is saved.",
+      "appearsOn": ["page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "help": "Select Preview to see how the HTML looks in a new tab.",
+      "explain": "Renders the block as a web page in a new tab so you can see the result."
+    },
+    {
+      "id": "content.markdown.link",
+      "label": "Link in text",
+      "description": "Underlined link inside written text.",
+      "does": "Opens the page it points to; outside links open in a new tab.",
+      "appearsOn": ["page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "help": "Select the underlined text to open the link.",
+      "explain": "A link written into the text, to a page in PointZero or to an outside website."
+    }
+  ]
+}

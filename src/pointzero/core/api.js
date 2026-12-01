@@ -32,7 +32,13 @@ async function call(path, opts = {}) {
 
   let res = await attempt()
   if (res.status === 401) { _tokenCache = null; res = await attempt() }
-  if (!res.ok) throw new Error(`PointZero API ${path}: HTTP ${res.status}`)
+  if (!res.ok) {
+    // The server explains refusals ({ error: "Web research is off for this
+    // sprint…" }); keep its words, so the person sees the cause and the fix.
+    let detail = ''
+    try { detail = (await res.json())?.error ?? '' } catch { /* no JSON body */ }
+    throw Object.assign(new Error(detail || `PointZero API ${path}: HTTP ${res.status}`), { status: res.status })
+  }
   if (res.status === 204) return {}
   const ct = res.headers.get('content-type') ?? ''
   if (!ct.includes('json')) return {}
@@ -52,6 +58,18 @@ export const migrateItems = (items)   => call('/sprints/import',     { method: '
  */
 export const researchSearch = (query, { timeRange = 'any', categories } = {}) =>
   call('/research/search', { method: 'POST', body: { query, timeRange, ...(categories ? { categories } : {}) } })
+// ── Web research for one sprint (daemon/src/pointzero/research/routes.ts) ──
+/** The search service's last health check: { health: { ok, message, failedEngines, … } }. */
+export const researchHealth = ()  => call('/research/health')
+/** Check the search service now. */
+export const testResearch   = ()  => call('/research/test', { method: 'POST', body: {} })
+/** Proposed queries per pillar, for the person to edit: { queries: { Pillar: [{ query, category }] } }. */
+export const planResearch   = (id, pillars) => call(`/sprints/${id}/research/queries`, { method: 'POST', body: { pillars } })
+/** Start a run: { pillars, queries?, timeRange? } → { runId }. Refused (409) when research is off for the sprint. */
+export const startResearch  = (id, body) => call(`/sprints/${id}/research`, { method: 'POST', body })
+export const getResearchRun = (id, runId) => call(`/sprints/${id}/research/runs/${runId}`)
+export const cancelResearch = (id, runId) => call(`/sprints/${id}/research/runs/${runId}/cancel`, { method: 'POST', body: {} })
+
 /** Idea Scout: drafts cited ideas from the sprints already saved. */
 export const scoutIdeas   = ()        => call('/sprints/scout',      { method: 'POST', body: {} })
 

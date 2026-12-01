@@ -4,7 +4,7 @@
 //
 //   /                          the composer: start a sprint (home)
 //   /ideas                     every sprint, with filters, and Scout's suggestions
-//   /sprints/:id               one sprint (old design inside <LegacySurface> until Phase 4b)
+//   /sprints/:id               one sprint: Define, Analyse, Decide, Build (?phase=)
 //   /sprints/:id/print/:type   printable sprint, user-test and PRD views
 //   anything else              NotFound (the server also answers it with 404)
 
@@ -18,7 +18,7 @@ import { Skeleton } from './design/components/Misc.jsx'
 
 const HomeView    = lazy(() => import('./views/home/HomeView.jsx'))
 const IdeasView   = lazy(() => import('./views/ideas/IdeasView.jsx'))
-const SprintView  = lazy(() => import('./views/SprintView.jsx'))
+const SprintWorkspace = lazy(() => import('./views/sprint/SprintWorkspace.jsx'))
 const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 
 const navClass = ({ isActive }) =>
@@ -39,16 +39,6 @@ function Header() {
       </div>
     </header>
   )
-}
-
-/**
- * TEMPORARY (until Phase 4b): the sprint workspace still has its old design,
- * built for a dark page. It renders inside this panel, which supplies the old
- * variables and classes (design/legacy.css), so the rest of the app can be
- * light without breaking it.
- */
-function LegacySurface({ children }) {
-  return <div className="pz-legacy min-h-[calc(100vh-56px)] px-6 py-6">{children}</div>
 }
 
 function Loading() {
@@ -76,7 +66,7 @@ export default function PointZeroApp() {
           <Routes>
             <Route path="/" element={<HomeView />} />
             <Route path="/ideas" element={<IdeasView />} />
-            <Route path="/sprints/:id" element={<LegacySurface><SprintView /></LegacySurface>} />
+            <Route path="/sprints/:id" element={<SprintWorkspace />} />
             <Route path="/sprints/:id/print/sprint" element={<SprintPrint type="sprint" />} />
             <Route path="/sprints/:id/print/user-test" element={<SprintPrint type="user-test" />} />
             <Route path="/sprints/:id/print/prd" element={<SprintPrint type="prd" />} />

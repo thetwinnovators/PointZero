@@ -1,0 +1,31 @@
+// src/pointzero/core/stageMeta.js — the six analysis stages, for display.
+// The runner's STAGES table is the source for execution; this is the same
+// order and labels without the runner's imports, so views stay light.
+
+export const STAGE_KEYS = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']
+
+export const STAGE_LABELS = {
+  stage1: 'Problem deconstruction',
+  stage2: 'Pain point map',
+  stage3: 'Solution concepts',
+  stage4: 'Feasibility matrix',
+  stage5: 'Idea scorecard',
+  stage6: 'Sprint report',
+}
+
+export const STAGE_EXPECTED = {
+  stage1: 'Who has the problem, what is broken, five whys, the root cause and evidence.',
+  stage2: 'Customer pain points with severity.',
+  stage3: 'Solution concepts that address the pain points.',
+  stage4: 'A weighted feasibility matrix.',
+  stage5: 'Five pillar scores; the code computes the score and verdict from them.',
+  stage6: 'A concept summary, a 30-day plan and the assumptions made.',
+}
+
+/** What a stage error means, and what to do (FR-17: empty responses get their own message). */
+export const STAGE_ERROR_TEXT = {
+  'empty-response': 'The model answered with nothing. This often happens with thinking models, or when the model is still loading. Retry, or pick another model.',
+  'model-incomplete': 'The model stopped part-way through its answer. Retrying usually fixes this.',
+  'parse-failed': 'The model\'s answer could not be read as the expected structure. Retrying, or a larger model, usually fixes this.',
+  missing: 'This stage produced no output on the last run.',
+}

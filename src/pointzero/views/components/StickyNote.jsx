@@ -1,6 +1,7 @@
 // src/pointzero/views/components/StickyNote.jsx
 import { useState, useEffect } from 'react'
-import { DollarSign, Heart, Clock, ShieldAlert, Users, Zap, X } from 'lucide-react'
+import { DollarSign, Heart, Clock, ShieldAlert, Users, Zap, X, OctagonAlert, TriangleAlert, Info } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
 
 // ── Category icon map ──────────────────────────────────────────────────────────
 
@@ -13,28 +14,30 @@ const CATEGORY_ICONS = {
   productivity: Zap,
 }
 
-// ── Severity → background color ────────────────────────────────────────────────
+// ── Severity → tint, icon and label (never colour alone) ───────────────────────
 
 const SEVERITY_BG = {
-  critical:    'bg-rose-200/90',
-  significant: 'bg-amber-200/90',
-  minor:       'bg-emerald-200/90',
+  critical:    'bg-drop-tint',
+  significant: 'bg-park-tint',
+  minor:       'bg-build-tint',
 }
-
-// ── Severity → icon color ──────────────────────────────────────────────────────
-
-const SEVERITY_ICON_COLOR = {
-  critical:    'text-rose-600',
-  significant: 'text-amber-600',
-  minor:       'text-emerald-600',
-}
-
-// ── Severity → border color (for expanded modal) ───────────────────────────────
 
 const SEVERITY_BORDER = {
-  critical:    'border-rose-400/40',
-  significant: 'border-amber-400/40',
-  minor:       'border-emerald-400/40',
+  critical:    'border-drop-accent',
+  significant: 'border-park-accent',
+  minor:       'border-build-accent',
+}
+
+const SEVERITY_ICON = {
+  critical:    OctagonAlert,
+  significant: TriangleAlert,
+  minor:       Info,
+}
+
+const SEVERITY_LABEL = {
+  critical:    'Critical',
+  significant: 'Significant',
+  minor:       'Minor',
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -54,21 +57,18 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
 
   const { id, title, description, severity = 'minor', category, affectedPersona, noteColor } = painPoint
 
-  // Alternate rotation based on id suffix digit or fallback to index trick via id string
-  const lastChar = id ? id.slice(-1) : '0'
-  const isOdd    = parseInt(lastChar, 10) % 2 !== 0
-  const rotation = isOdd ? 'rotate-[-1deg]' : 'rotate-[1deg]'
+  const sev        = SEVERITY_BG[severity] ? severity : 'minor'
+  const bg         = SEVERITY_BG[sev]
+  const SevIcon    = SEVERITY_ICON[sev]
+  const sevLabel   = SEVERITY_LABEL[sev]
+  const Icon       = CATEGORY_ICONS[category] || null
+  const noteStyle  = noteColor ? { backgroundColor: noteColor } : undefined
 
-  const bg         = SEVERITY_BG[severity]        || SEVERITY_BG.minor
-  const iconColor  = SEVERITY_ICON_COLOR[severity] || SEVERITY_ICON_COLOR.minor
-  const borderClr  = SEVERITY_BORDER[severity]     || SEVERITY_BORDER.minor
-  const Icon       = CATEGORY_ICONS[category]      || null
-
-  const highlightClasses = isHighlighted
-    ? 'ring-2 ring-indigo-400 ring-offset-1 scale-[1.03] z-10'
-    : ''
-
-  const dimClasses = isDimmed ? 'opacity-50' : 'opacity-100'
+  const stateClasses = isHighlighted
+    ? 'border-primary ring-2 ring-primary z-10'
+    : isDimmed
+      ? 'border-line'
+      : SEVERITY_BORDER[sev]
 
   function handleClick() {
     onClick(id)
@@ -83,115 +83,80 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
   return (
     <>
       {/* ── Compact card ──────────────────────────────────────────────────────── */}
-      <div
+      <button
+        type="button"
+        data-pz-id="analyse.ideation.note"
+        data-pz-entity-id={id}
         data-pain-id={id}
         onClick={handleClick}
         className={[
-          'relative p-3 min-h-[100px] rounded-sm shadow-md cursor-pointer select-none transition-all duration-200',
-          rotation,
+          'relative flex min-h-[100px] flex-col items-start gap-1 rounded-sm border p-3 text-left text-ink shadow-pop transition-colors',
           noteColor ? '' : bg,
-          highlightClasses,
-          dimClasses,
+          stateClasses,
         ].join(' ')}
-        style={noteColor ? { backgroundColor: noteColor } : undefined}
+        style={noteStyle}
       >
-        {/* Category icon — top-right */}
-        {Icon && (
-          <div className={`absolute top-2 right-2 ${iconColor}`}>
-            <Icon size={14} strokeWidth={2} />
-          </div>
-        )}
+        {/* Severity + category — top row */}
+        <span className="flex w-full items-center gap-1.5 text-caption font-medium text-ink">
+          <SevIcon size={14} strokeWidth={1.5} aria-hidden="true" />
+          {sevLabel}
+          {Icon && <Icon size={14} strokeWidth={1.5} className="ml-auto" aria-label={category} />}
+        </span>
 
-        {/* Title */}
-        <div className="text-[13px] font-semibold text-gray-800 leading-tight mb-1 pr-5">
-          {title}
-        </div>
+        <span className="block text-body font-semibold text-ink">{title}</span>
 
-        {/* Description — truncated at 2 lines */}
         {description && (
-          <div className="text-[11px] text-gray-600 leading-relaxed line-clamp-2">
-            {description}
-          </div>
+          <span className="line-clamp-2 block text-caption font-normal text-ink">{description}</span>
         )}
 
-        {/* Persona footer */}
         {affectedPersona && (
-          <div className="text-[10px] text-gray-500 mt-2 italic">
-            {affectedPersona}
-          </div>
+          <span className="mt-auto block text-caption font-normal text-ink">{affectedPersona}</span>
         )}
-      </div>
+      </button>
 
       {/* ── Expanded overlay ───────────────────────────────────────────────────── */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(6px)' }}
-          onClick={handleClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-subtle p-6"
+          data-pz-id="analyse.ideation.note-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget) handleClose(e) }}
         >
           <div
-            className={[
-              'relative w-full max-w-lg rounded-md shadow-2xl p-7',
-              'border',
-              noteColor ? '' : bg,
-              borderClr,
-            ].join(' ')}
-            style={{ transform: 'rotate(-0.5deg)', ...(noteColor ? { backgroundColor: noteColor } : {}) }}
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            className={['relative w-full max-w-lg rounded-md border p-7 text-ink shadow-pop', noteColor ? '' : bg, SEVERITY_BORDER[sev]].join(' ')}
+            style={noteStyle}
           >
-            {/* Close button */}
-            <button
-              onClick={handleClose}
-              className="absolute top-3 right-3 text-gray-500 hover:text-gray-800 transition-colors"
-              aria-label="Close"
-            >
-              <X size={18} strokeWidth={2} />
-            </button>
+            <div className="absolute right-3 top-3">
+              <Button pzId="analyse.ideation.note-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={handleClose} data-pz-entity-id={id} />
+            </div>
 
             {/* Category + severity row */}
-            <div className="flex items-center gap-2 mb-4">
-              {Icon && (
-                <div className={`${iconColor}`}>
-                  <Icon size={18} strokeWidth={2} />
-                </div>
-              )}
-              <span className={`text-[11px] font-bold uppercase tracking-widest ${iconColor}`}>
-                {severity}{category ? ` · ${category}` : ''}
-              </span>
+            <div className="mb-4 flex items-center gap-2 text-caption font-medium text-ink">
+              <SevIcon size={16} strokeWidth={1.5} aria-hidden="true" />
+              <span>{sevLabel}{category ? ` · ${category}` : ''}</span>
+              {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" />}
             </div>
 
-            {/* Title */}
-            <div className="text-[22px] font-bold text-gray-800 leading-snug mb-4 pr-6">
-              {title}
-            </div>
+            <div className="mb-4 pr-8 text-h2 text-ink">{title}</div>
 
-            {/* Description */}
             {description ? (
-              <div className="text-[14px] text-gray-700 leading-relaxed mb-5">
-                {description}
-              </div>
+              <div className="mb-5 text-body text-ink">{description}</div>
             ) : (
-              <div className="text-[13px] text-gray-400 italic mb-5">No description provided.</div>
+              <div className="mb-5 text-body text-ink">No description provided.</div>
             )}
 
-            {/* Persona */}
             {affectedPersona && (
-              <div
-                className="text-[12px] text-gray-600 italic pt-4 mt-1"
-                style={{ borderTop: '1px solid rgba(0,0,0,0.12)' }}
-              >
-                Affected persona: <span className="font-semibold not-italic text-gray-700">{affectedPersona}</span>
+              <div className="mt-1 border-t border-line pt-4 text-caption font-normal text-ink">
+                Affected persona: <span className="font-semibold">{affectedPersona}</span>
               </div>
             )}
 
-            {/* Pain ID */}
-            <div className="text-[10px] text-gray-400 mt-3 font-mono tracking-wide">
-              {id}
-            </div>
+            <div className="mt-3 font-mono text-caption font-normal text-ink">{id}</div>
 
-            {/* Hint */}
-            <div className="text-[10px] text-gray-400 mt-4 text-center">
-              Press <kbd className="px-1 py-0.5 rounded text-[10px] bg-gray-200 text-gray-600">Esc</kbd> or click outside to close
+            <div className="mt-4 text-center text-caption font-normal text-ink">
+              Press <kbd className="rounded-xs border border-line bg-page px-1 py-0.5 text-caption">Esc</kbd> or click outside to close
             </div>
           </div>
         </div>

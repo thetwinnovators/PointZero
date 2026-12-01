@@ -1,0 +1,126 @@
+// Stepper and stage status (FR-1), Next best action (FR-2), and the evidence
+// and disposition operations (FR-6, FR-10, FR-20, RS-12/14).
+import { describe, it, expect } from 'vitest'
+import { phaseStates, stageStates, nextBestAction } from '../sprintFlow.js'
+import {
+  confirmEvidence, unconfirmEvidence, rejectEvidence, restoreEvidence, setAgeReason,
+  addDiscoveryEvidence, setDisposition, withVerdict,
+} from '../evidenceOps.js'
+import { evidenceQualifies, summariseEvidence } from '../freshness.js'
+
+const NOW = new Date('2026-12-01T12:00:00Z')
+const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+const stages = { stage1: {}, stage2: [], stage3: [], stage4: [], stage6: {} }
+const draft = (id, date = '2026-06-01') => ({ id, source: 'llm', confirmedAt: null, url: `https://example.org/${id}`, claim: 'c', publishedDate: date })
+const sprint = (score = 8, extra = {}) => ({
+  id: 's', title: 'T', problemStatement: 'p', status: 'complete', problemDiscovery: 'answers', ...stages,
+  stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score, evidence: [draft(`${n}-1`)] }])) },
+  stageErrors: Object.fromEntries(['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6'].map((k) => [k, null])),
+  ...extra,
+})
+
+describe('stage and phase status', () => {
+  it('reads each stage from the stored errors and data; empty responses are told apart', () => {
+    const s = stageStates({ ...sprint(), stage3: null, stageErrors: { stage3: 'empty-response', stage4: 'parse-failed' } })
+    expect(s.map((x) => x.state)).toEqual(['done', 'done', 'empty', 'failed', 'done', 'done'])
+  })
+
+  it('marks the stage being run from the run log', () => {
+    const s = stageStates({ status: 'running', runLogs: ['Stage 2: Pain Point Map complete'], stage1: {}, stage2: [] })
+    expect(s.find((x) => x.state === 'running').n).toBe(3)
+  })
+
+  it('locks phases until what they need exists', () => {
+    expect(phaseStates({ title: 't' })).toMatchObject({ define: { state: 'open' }, analyse: { state: 'locked' }, decide: { state: 'locked' }, build: { state: 'locked' } })
+    const p = phaseStates(sprint(), { now: NOW })
+    expect(p).toMatchObject({ define: { state: 'done' }, analyse: { state: 'done' }, decide: { state: 'open' }, build: { state: 'open' } })
+    expect(phaseStates(setDisposition(sprint(), 'parked'), { now: NOW }).decide.state).toBe('done')
+  })
+})
+
+describe('next best action', () => {
+  it('follows discovery, run, retry, evidence, PRD, decision, export', () => {
+    expect(nextBestAction({ title: 't' }).id).toBe('generate-questions')
+    expect(nextBestAction({ followUpQuestions: 'q' }).id).toBe('answer-questions')
+    expect(nextBestAction({ followUpQuestions: 'q', problemDiscovery: 'a' }).id).toBe('run')
+    expect(nextBestAction({ status: 'running' }).id).toBe('watch')
+    const partial = { ...sprint(), stage4: null, stageErrors: { stage4: 'parse-failed' } }
+    expect(nextBestAction(partial, { now: NOW })).toMatchObject({ id: 'retry-failed', label: 'Retry stage 4' })
+    expect(nextBestAction(sprint(), { now: NOW })).toMatchObject({ id: 'gather-evidence', phase: 'decide' })
+    const backed = sprint(8)
+    for (const n of NAMES.slice(0, 3)) backed.stage5.pillars[n].evidence = [{ id: n, source: 'user_discovery', claim: 'x' }]
+    expect(nextBestAction(backed, { now: NOW }).id).toBe('generate-prd')
+    expect(nextBestAction({ ...backed, prdNotes: 'prd' }, { now: NOW }).id).toBe('set-disposition')
+    expect(nextBestAction(setDisposition({ ...backed, prdNotes: 'prd' }, 'validated'), { now: NOW }).id).toBe('export')
+    expect(nextBestAction(sprint(2), { now: NOW }).id).toBe('set-disposition')   // DROP: evidence will not save it
+  })
+})
+
+describe('evidence operations', () => {
+  it('confirming sources on 3 of 5 pillars moves the verdict to BUILD, in code, with a change note', () => {
+    let item = sprint(8)
+    let change = null
+    for (const n of NAMES.slice(0, 3)) ({ item, change } = confirmEvidence(item, n, `${n}-1`, NOW))
+    expect(item.verdict).toBe('BUILD')
+    expect(item.verdictRationale).toMatch(/60%/)
+    expect(change).toEqual({ from: 'VALIDATE', to: 'BUILD', note: 'Validate → Build: 3 of 5 pillars now have qualifying evidence.' })
+    expect(item.stage5.pillars.Desirability.evidence[0]).toMatchObject({ source: 'web', confirmedAt: NOW.toISOString() })
+  })
+
+  it('a confirmed source that is stale counts only with a written reason, which is stored', () => {
+    let item = sprint(8)
+    item.stage5.pillars.Desirability.evidence = [draft('old', '2015-01-01')]
+    ;({ item } = confirmEvidence(item, 'Desirability', 'old', NOW))
+    expect(evidenceQualifies(item.stage5.pillars.Desirability.evidence[0], NOW)).toBe(false)
+    ;({ item } = setAgeReason(item, 'Desirability', 'old', 'evergreen', 'The regulation text has not changed.', NOW))
+    expect(item.stage5.pillars.Desirability.evidence[0].evergreen).toEqual({ reason: 'The regulation text has not changed.', at: NOW.toISOString() })
+    expect(evidenceQualifies(item.stage5.pillars.Desirability.evidence[0], NOW)).toBe(true)
+    ;({ item } = setAgeReason(item, 'Desirability', 'old', 'evergreen', '   ', NOW))
+    expect(evidenceQualifies(item.stage5.pillars.Desirability.evidence[0], NOW)).toBe(false)
+  })
+
+  it('rejecting marks, never deletes; a rejected item never counts and is left out of counts', () => {
+    let { item } = confirmEvidence(sprint(8), 'Desirability', 'Desirability-1', NOW)
+    ;({ item } = rejectEvidence(item, 'Desirability', 'Desirability-1', NOW))
+    const e = item.stage5.pillars.Desirability.evidence
+    expect(e).toHaveLength(1)
+    expect(e[0]).toMatchObject({ source: 'llm', confirmedAt: null, rejectedAt: NOW.toISOString() })
+    expect(evidenceQualifies(e[0], NOW)).toBe(false)
+    expect(summariseEvidence(e, NOW)).toMatchObject({ drafts: 0, fresh: 0 })
+    ;({ item } = restoreEvidence(item, 'Desirability', 'Desirability-1', NOW))
+    expect(item.stage5.pillars.Desirability.evidence[0].rejectedAt).toBeNull()
+    ;({ item } = unconfirmEvidence(item, 'Desirability', 'Desirability-1', NOW))
+    expect(item.stage5.pillars.Desirability.evidence[0].source).toBe('llm')
+  })
+
+  it('a source without a link cannot be confirmed as web evidence', () => {
+    const item = sprint(8)
+    item.stage5.pillars.Desirability.evidence = [{ id: 'x', source: 'llm', claim: 'no link' }]
+    expect(() => confirmEvidence(item, 'Desirability', 'x', NOW)).toThrow(/link/)
+  })
+
+  it('the person adds discovery evidence, tagged user_discovery, which counts', () => {
+    const { item } = addDiscoveryEvidence(sprint(8), 'Viability', { claim: '14 of 20 interviewees pay for a workaround', kind: 'interview', date: '2026-11-20' }, NOW)
+    const added = item.stage5.pillars.Viability.evidence.at(-1)
+    expect(added).toMatchObject({ source: 'user_discovery', kind: 'interview', date: '2026-11-20' })
+    expect(evidenceQualifies(added, NOW)).toBe(true)
+    expect(() => addDiscoveryEvidence(sprint(8), 'Viability', { claim: ' ' })).toThrow()
+  })
+
+  it('never changes the composite score', () => {
+    const before = { ...sprint(8), compositeScore: 80 }
+    const { item } = confirmEvidence(before, 'Desirability', 'Desirability-1', NOW)
+    expect(item.compositeScore).toBe(80)
+    expect(withVerdict(before, before, NOW).change).toBeNull()
+  })
+})
+
+describe('disposition', () => {
+  it('records value, reason and date without touching the run status; null clears it', () => {
+    const d = setDisposition(sprint(), 'parked', 'Waiting for pricing data', NOW)
+    expect(d.status).toBe('complete')
+    expect(d.disposition).toEqual({ value: 'parked', reason: 'Waiting for pricing data', decidedAt: NOW.toISOString() })
+    expect(setDisposition(d, null, '', NOW).disposition).toBeNull()
+    expect(() => setDisposition(d, 'shipped')).toThrow()
+  })
+})

@@ -22,8 +22,14 @@ export function initPointZeroDb(db: Database.Database): void {
   }
 
   // Rows from an earlier schema: the new columns above arrived with their
-  // empty defaults, which is all a 3 → 4 upgrade needs, so only the version
-  // is raised. A future upgrade that transforms data goes here, per version.
+  // empty defaults, which is all a 3 → 4 upgrade needs.
+  // 4 → 5: a disposition used to replace the status ('validated', 'parked',
+  // 'dropped'), losing whether the run was complete or partial. It moves to
+  // the disposition column; the status becomes what the stage data shows.
+  db.prepare(`UPDATE sprints
+      SET disposition_json = json_object('value', status, 'reason', NULL, 'decidedAt', updated_at),
+          status = CASE WHEN stage5_json IS NOT NULL AND stage5_json != 'null' THEN 'complete' ELSE 'partial' END
+    WHERE status IN ('validated', 'parked', 'dropped') AND (schema_version IS NULL OR schema_version < 5)`).run()
   db.prepare(`UPDATE sprints SET schema_version = ? WHERE schema_version IS NULL OR schema_version < ?`).run(SCHEMA_VERSION, SCHEMA_VERSION)
 
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_sprints_status     ON sprints(status)`).run()
