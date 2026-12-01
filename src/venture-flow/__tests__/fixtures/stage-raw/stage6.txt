@@ -1,0 +1,15 @@
+{
+  "conceptTitle": "GardenPlotTracker",
+  "shortSummary": "GardenPlotTracker provides real-time updates and transparency for community garden waiting lists, reducing wait times and plot abandonment.",
+  "next30Days": [
+    "Validate the demand for real-time updates by surveying 50 waiting list applicants — success = 70% or more express interest in real-time notifications",
+    "Build a prototype dashboard to test the usability and information clarity — success = 80% or more find the dashboard easy to use and understand",
+    "Measure the reduction in plot abandonment by comparing the first month of usage to historical data — success = 20% or more decrease in abandoned plots"
+  ],
+  "assumptions": [
+    "Residents are willing to use a digital platform for garden waiting lists",
+    "Real-time updates will significantly reduce plot abandonment",
+    "The dashboard will be easy to use and understand for the target users"
+  ],
+  "wedge": "COMMUNITY_GARDEN"
+}
