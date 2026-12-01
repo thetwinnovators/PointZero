@@ -2,6 +2,8 @@
 // Constants and small helpers shared between IdeasView.jsx and SprintView.jsx.
 // Single source of truth — update here, both views pick it up.
 
+import { DEFAULT_FRESHNESS, evidenceQualifies, blockedReason } from './freshness.js'
+
 // ── Wedge taxonomy ────────────────────────────────────────────────────────────
 
 export const WEDGE_LABELS = {
@@ -136,21 +138,26 @@ export const VERDICT_BADGE = {
  * Deterministic verdict from a sprint's scorecard. Pure function.
  *
  *   BUILD     composite ≥ 70 AND no pillar < 4 AND ≥ 60% of pillars carry
- *             non-LLM evidence
+ *             qualifying non-LLM evidence
  *   VALIDATE  composite ≥ 55 AND no pillar ≤ 2 (also the cap when BUILD
- *             thresholds are met but evidence is LLM-only / below 60%)
+ *             thresholds are met but qualifying evidence is below 60%)
  *   PARK      composite in [45, 55)
  *   DROP      composite < 45 OR any pillar ≤ 2
  *
- * Evidence per pillar is an optional `evidence: [{ claim, source }]` array
- * (source: user_discovery | llm | web). Existing data has no evidence arrays →
- * treated as LLM-only: BUILD is never awarded and the rationale says why.
+ * Evidence per pillar is an optional `evidence: [...]` array. Which items
+ * qualify is decided by freshness.js (`evidenceQualifies`): the user's own
+ * discovery evidence; confirmed web sources that are fresh or aging, or
+ * carry a written evergreen/override reason. LLM drafts never count. When
+ * confirmed sources are excluded for being stale or undated, the rationale
+ * says so (research update RS-15).
  *
  * @param {object} item  Needs stage5.pillars; uses item.compositeScore when
  *                       present, else recomputes it from the pillars.
+ * @param {{ now?: Date }} [ctx]  `now` for freshness; thresholds come from
+ *                       item.researchSettings, else the defaults (24 / 60).
  * @returns {{ verdict: 'BUILD'|'VALIDATE'|'PARK'|'DROP', rationale: string } | null}
  */
-export function computeVerdict(item) {
+export function computeVerdict(item, ctx = {}) {
   const pillars = item?.stage5?.pillars
   if (!pillars || typeof pillars !== 'object') return null
 
@@ -169,12 +176,26 @@ export function computeVerdict(item) {
 
   const min = entries.reduce((m, p) => (p.score < m.score ? p : m))
 
-  // Evidence coverage: fraction of pillars with ≥1 evidence item whose source
-  // is not 'llm'. No evidence arrays at all → LLM-only data (coverage 0).
+  // Evidence coverage: fraction of pillars with ≥1 qualifying evidence item.
+  // No evidence arrays at all → LLM-only data (coverage 0).
+  const now = ctx.now ?? new Date()
+  const thresholds = item?.researchSettings ?? DEFAULT_FRESHNESS
   const evidenceMissing = entries.every((p) => !p.evidence || p.evidence.length === 0)
   const coverage = evidenceMissing
     ? 0
-    : entries.filter((p) => (p.evidence ?? []).some((e) => e?.source && e.source !== 'llm')).length / entries.length
+    : entries.filter((p) => (p.evidence ?? []).some((e) => evidenceQualifies(e, now, thresholds))).length / entries.length
+  // Confirmed web sources that do not count only because of their age.
+  const blocked = { stale: 0, undated: 0 }
+  for (const p of entries) for (const e of p.evidence ?? []) {
+    const why = blockedReason(e, now, thresholds)
+    if (why) blocked[why]++
+  }
+  const blockedNote = blocked.stale || blocked.undated
+    ? ` Confirmed sources not counted: ${[
+        blocked.stale ? `${blocked.stale} stale` : null,
+        blocked.undated ? `${blocked.undated} undated` : null,
+      ].filter(Boolean).join(', ')} (add a dated source, or record an evergreen or override reason).`
+    : ''
 
   const fatal = entries.find((p) => p.score <= 2)
   if (fatal) {
@@ -190,14 +211,14 @@ export function computeVerdict(item) {
     if (coverage >= 0.6) {
       return {
         verdict: 'BUILD',
-        rationale: `Composite ${composite}, no pillar below 4, and ${Math.round(coverage * 100)}% of pillars backed by non-LLM evidence.`,
+        rationale: `Composite ${composite}, no pillar below 4, and ${Math.round(coverage * 100)}% of pillars backed by qualifying non-LLM evidence.`,
       }
     }
     return {
       verdict: 'VALIDATE',
       rationale: evidenceMissing
         ? `Composite ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only) — capped at VALIDATE until real evidence is gathered.`
-        : `Composite ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have non-LLM evidence (60% needed) — capped at VALIDATE.`,
+        : `Composite ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed) — capped at VALIDATE.${blockedNote}`,
     }
   }
   if (composite >= 55) {

@@ -115,7 +115,8 @@ describe('computeVerdict', () => {
     const p = pillars(8, 8, 7, 6, 7, {
       Desirability:  { evidence: userEvidence },
       Feasibility:   { evidence: userEvidence },
-      Viability:     { evidence: [{ claim: 'searx result', source: 'web' }] },
+      // A confirmed web source dated within the fresh window (research update RS-12).
+      Viability:     { evidence: [{ claim: 'searx result', source: 'web', confirmedAt: '2026-11-20T00:00:00Z', publishedDate: new Date(Date.now() - 30 * 864e5).toISOString() }] },
       Defensibility: { evidence: llmEvidence },
       Responsibility:{ evidence: llmEvidence },
     })

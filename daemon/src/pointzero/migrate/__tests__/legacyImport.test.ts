@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { importLegacySprints, LEGACY_TABLE } from '../legacyImport.js'
 import { SprintService } from '../../sprints/service.js'
-import { FIELDS } from '../../sprints/fields.js'
+import { FIELDS, SCHEMA_VERSION } from '../../sprints/fields.js'
 import { FIXTURE, ROWS } from './makeLegacyFixture.js'
 
 const sha = (p: string) => createHash('sha256').update(readFileSync(p)).digest('hex')
@@ -41,7 +41,9 @@ describe('importLegacySprints', () => {
       expect(row, String(old['id'])).toBeTruthy()
       for (const f of FIELDS) {
         const legacyCol = f.column === 'followup_questions' ? 'followup_questions_json' : f.column
-        if (f.column === 'schema_version') expect(row[f.column]).toBe(3)
+        if (f.column === 'schema_version') expect(row[f.column]).toBe(SCHEMA_VERSION)
+        // Columns the legacy table never had (added in later PointZero schemas) take their empty default.
+        else if (!(legacyCol in old)) expect(row[f.column], f.column).toBe(f.sqlDefault ? f.sqlDefault.replace(/^'|'$/g, '') : null)
         else expect(row[f.column], `${old['id']}.${f.column}`).toEqual(old[legacyCol])
       }
     }
@@ -55,7 +57,7 @@ describe('importLegacySprints', () => {
       if (k === 'updatedAt' || k === 'schemaVersion') continue
       expect(it[k], k).toEqual(src[k])
     }
-    expect(it['schemaVersion']).toBe(3)
+    expect(it['schemaVersion']).toBe(SCHEMA_VERSION)
     expect(svc.getItem('vf_scouted')).toMatchObject({ status: 'proposed', source: 'scout' })
   })
 

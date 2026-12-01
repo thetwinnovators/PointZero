@@ -5,7 +5,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FIELDS, FIELD_KEYS, SCHEMA_VERSION } from '../fields.js'
+import Database from 'better-sqlite3'
+import { FIELDS, FIELD_KEYS, SCHEMA_VERSION, columnSql } from '../fields.js'
 import { SprintService } from '../service.js'
 
 /** A distinct, non-default value for every field, by kind. */
@@ -62,6 +63,20 @@ describe('sprint fields', () => {
     expect(new Set(FIELDS.map((f) => f.key)).size).toBe(FIELDS.length)
     expect(new Set(FIELDS.map((f) => f.column)).size).toBe(FIELDS.length)
     expect(FIELD_KEYS.size).toBe(FIELDS.length)
+  })
+
+  it('a schema 3 database upgrades to 4: research columns added, data kept, version raised', () => {
+    svc.close()
+    const path = join(tmp, 'v3.db')
+    const old = new Database(path)
+    const v3 = FIELDS.filter((f) => !f.column.startsWith('research_'))
+    old.prepare(`CREATE TABLE sprints (${v3.map(columnSql).join(', ')})`).run()
+    old.prepare(`INSERT INTO sprints (id, title, problem_statement, status, created_at, updated_at, schema_version)
+      VALUES ('old', 'Old sprint', 'p', 'complete', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 3)`).run()
+    old.close()
+    svc = new SprintService(path)
+    const it = svc.getItem('old')!
+    expect(it).toMatchObject({ title: 'Old sprint', status: 'complete', schemaVersion: 4, researchRuns: [], researchRaw: {}, researchSettings: null })
   })
 
   it('an older database gains columns added to FIELDS since', () => {

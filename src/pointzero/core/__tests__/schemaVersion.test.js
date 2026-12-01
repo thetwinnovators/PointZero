@@ -15,9 +15,10 @@ vi.mock('../api.js', () => ({
 beforeEach(() => { localStorage.clear(); localStorage.setItem('pz_sprints_imported', '1') })
 
 describe('schema version', () => {
-  it('a new sprint is version 3', async () => {
-    const { createItem } = await import('../storage.js')
-    expect(createItem('t', 'p').schemaVersion).toBe(3)
+  it('a new sprint is the current version (4)', async () => {
+    const { createItem, SCHEMA_VERSION } = await import('../storage.js')
+    expect(SCHEMA_VERSION).toBe(4)
+    expect(createItem('t', 'p').schemaVersion).toBe(SCHEMA_VERSION)
   })
 
   it('version 3 items load unchanged: no downgrade, and a partial run stays partial', async () => {

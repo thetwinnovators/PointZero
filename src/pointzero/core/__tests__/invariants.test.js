@@ -38,7 +38,7 @@ describe('every verdict carries a rationale naming the number or pillar behind i
   const cases = [
     { label: 'BUILD',              pillars: P({ Desirability: 8, Feasibility: 8, Viability: 8, Defensibility: 8, Responsibility: 8 }, { evidence: [{ claim: 'x', source: 'user_discovery' }] }), verdict: 'BUILD',    mentions: ['80'] },
     { label: 'VALIDATE (capped)',  pillars: P({ Desirability: 8, Feasibility: 8, Viability: 8, Defensibility: 8, Responsibility: 8 }), verdict: 'VALIDATE', mentions: ['80', 'LLM-only'] },
-    { label: 'VALIDATE (partial evidence)', pillars: { ...P({ Desirability: 8, Feasibility: 8, Viability: 8, Defensibility: 8 }), Responsibility: { score: 8, evidence: [{ claim: 'x', source: 'web' }] } }, verdict: 'VALIDATE', mentions: ['80', '20%', '60%'] },
+    { label: 'VALIDATE (partial evidence)', pillars: { ...P({ Desirability: 8, Feasibility: 8, Viability: 8, Defensibility: 8 }), Responsibility: { score: 8, evidence: [{ claim: 'x', source: 'web', confirmedAt: '2026-11-20T00:00:00Z', publishedDate: new Date(Date.now() - 30 * 864e5).toISOString() }] } }, verdict: 'VALIDATE', mentions: ['80', '20%', '60%'] },
     { label: 'VALIDATE (band)',    pillars: P({ Desirability: 7, Feasibility: 6, Viability: 6, Defensibility: 5, Responsibility: 6 }), verdict: 'VALIDATE', mentions: ['Defensibility', '5/10'] },
     { label: 'PARK',               pillars: P({ Desirability: 5, Feasibility: 5, Viability: 5, Defensibility: 5, Responsibility: 5 }), verdict: 'PARK',     mentions: ['50'] },
     { label: 'DROP (floor)',       pillars: P({ Desirability: 4, Feasibility: 4, Viability: 4, Defensibility: 4, Responsibility: 4 }), verdict: 'DROP',     mentions: ['40', '45'] },

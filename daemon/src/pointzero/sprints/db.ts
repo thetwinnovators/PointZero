@@ -21,6 +21,11 @@ export function initPointZeroDb(db: Database.Database): void {
     if (!have.has(f.column)) db.prepare(`ALTER TABLE sprints ADD COLUMN ${columnSql(f)}`).run()
   }
 
+  // Rows from an earlier schema: the new columns above arrived with their
+  // empty defaults, which is all a 3 → 4 upgrade needs, so only the version
+  // is raised. A future upgrade that transforms data goes here, per version.
+  db.prepare(`UPDATE sprints SET schema_version = ? WHERE schema_version IS NULL OR schema_version < ?`).run(SCHEMA_VERSION, SCHEMA_VERSION)
+
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_sprints_status     ON sprints(status)`).run()
   db.prepare(`CREATE INDEX IF NOT EXISTS idx_sprints_created_at ON sprints(created_at DESC)`).run()
   db.prepare(`CREATE TABLE IF NOT EXISTS pz_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`).run()

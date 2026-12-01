@@ -30,7 +30,9 @@ export interface FieldSpec {
   sqlDefault?: string    // column DEFAULT, for NOT NULL columns
 }
 
-export const SCHEMA_VERSION = 3
+// 3: PointZero's first release. 4: web research fields (researchRuns,
+// researchRaw, researchSettings). Upgrades are in db.ts.
+export const SCHEMA_VERSION = 4
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -72,6 +74,13 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'buildKit',            column: 'build_kit_json',        kind: 'json', empty: null },
   { key: 'competitiveResearch', column: 'competitive_research',  kind: 'text' },
   { key: 'intentDiscovery',     column: 'intent_discovery',      kind: 'text' },
+  // ── Web research (schema 4) ──
+  // Runs: queries, time ranges, engines, failures, progress, timestamps.
+  { key: 'researchRuns',        column: 'research_runs_json',    kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // Raw SearXNG responses and raw model output per run, for debugging (RS-19).
+  { key: 'researchRaw',         column: 'research_raw_json',     kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  // Per sprint: { enabled, timeRange, freshMonths?, agingMonths? }. Off by default.
+  { key: 'researchSettings',    column: 'research_settings_json', kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))
