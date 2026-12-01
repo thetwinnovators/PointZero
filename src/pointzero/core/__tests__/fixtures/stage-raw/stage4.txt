@@ -1,0 +1,65 @@
+[
+    {
+        "name": "Ease of build",
+        "weightPct": 15,
+        "modelScore": 8,
+        "userScore": null,
+        "rationale": "Developing a web or mobile app with real-time updates and notifications is feasible with modern development tools."
+    },
+    {
+        "name": "Cost to build",
+        "weightPct": 10,
+        "modelScore": 6,
+        "userScore": null,
+        "rationale": "Development costs can vary, but with open-source tools and cloud hosting, the cost is manageable."
+    },
+    {
+        "name": "Cost to maintain",
+        "weightPct": 10,
+        "modelScore": 5,
+        "userScore": null,
+        "rationale": "Ongoing maintenance costs are moderate, including hosting, security updates, and user support."
+    },
+    {
+        "name": "Integration complexity",
+        "weightPct": 10,
+        "modelScore": 7,
+        "userScore": null,
+        "rationale": "Integrating with existing spreadsheet systems and local council databases can be complex but is feasible."
+    },
+    {
+        "name": "Compliance burden",
+        "weightPct": 10,
+        "modelScore": 5,
+        "userScore": null,
+        "rationale": "Ensuring data privacy and security is a concern but can be managed with appropriate measures."
+    },
+    {
+        "name": "GTM difficulty",
+        "weightPct": 10,
+        "modelScore": 6,
+        "userScore": null,
+        "rationale": "Promoting the tool to local communities and councils requires engagement and education efforts."
+    },
+    {
+        "name": "Willingness to pay",
+        "weightPct": 10,
+        "modelScore": 4,
+        "userScore": null,
+        "rationale": "Residents may be willing to pay for a subscription, but the cost must be carefully considered to ensure adoption."
+    },
+    {
+        "name": "Competitive pressure",
+        "weightPct": 10,
+        "modelScore": 5,
+        "userScore": null,
+        "rationale": "There may be existing or potential competitors, but the value proposition can be differentiated."
+    },
+    {
+        "name": "Problem severity",
+        "weightPct": 15,
+        "modelScore": 9,
+        "userScore": null,
+        "rationale": "The long wait times and resource waste are significant issues affecting community garden usage and efficiency."
+    }
+]

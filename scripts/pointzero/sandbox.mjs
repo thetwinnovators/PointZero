@@ -1,48 +1,36 @@
 #!/usr/bin/env node
-// Run the PointZero server against a snapshot of your data, never the live file.
+// scripts/pointzero/sandbox.mjs — run the PointZero server on throwaway data.
 //
-//   node scripts/pointzero/sandbox.mjs            snapshot ~/.flowagent/jobs.db, then serve
-//   node scripts/pointzero/sandbox.mjs --empty    start from an empty database
+//   node scripts/pointzero/sandbox.mjs            fresh data, with the one-time import of earlier sprints
+//   node scripts/pointzero/sandbox.mjs --empty    fresh data, no import
 //
-// The snapshot is taken with SQLite's online backup, opening the live file
-// read-only, into <os tmpdir>/pointzero-sandbox/. The server's config (port,
-// token) also goes there, so nothing is written to ~/.pointzero or
-// ~/.flowagent. Each start replaces the previous sandbox.
+// Everything the server writes (its token, pointzero.db, the import's backup)
+// goes to <os tmpdir>/pointzero-sandbox/, which each start replaces. Nothing is
+// written to ~/.pointzero. The import only reads the earlier database (it
+// opens it read-only and copies it with SQLite's online backup).
 //
 // Serves dist-pointzero/ on http://localhost:5180 (build it first with
 // `npm run build:pointzero`).
 
 import { spawn } from 'node:child_process'
-import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { mkdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DAEMON = join(ROOT, 'daemon')
 const SANDBOX = join(tmpdir(), 'pointzero-sandbox')
-const LIVE_DB = join(homedir(), '.flowagent', 'jobs.db')
-const empty = process.argv.includes('--empty')
 
 rmSync(SANDBOX, { recursive: true, force: true })
 mkdirSync(SANDBOX, { recursive: true })
-const dbPath = join(SANDBOX, 'jobs.db')
+console.info(`[PointZero sandbox] data in ${SANDBOX}`)
 
-if (!empty && existsSync(LIVE_DB)) {
-  const Database = createRequire(join(DAEMON, 'package.json'))('better-sqlite3')
-  const live = new Database(LIVE_DB, { readonly: true, fileMustExist: true })
-  await live.backup(dbPath)
-  live.close()
-  console.info(`[PointZero sandbox] snapshot of ${LIVE_DB} → ${dbPath}`)
-} else {
-  console.info(`[PointZero sandbox] empty database at ${dbPath}`)
-}
+const env = { ...process.env, POINTZERO_HOME: SANDBOX, POINTZERO_DB: join(SANDBOX, 'pointzero.db'), IDEA_SCOUT: 'off' }
+if (process.argv.includes('--empty')) env.POINTZERO_LEGACY_DB = 'none'
 
 const child = spawn(process.execPath, [join(DAEMON, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/pointzero/server.ts'], {
-  cwd: DAEMON,
-  stdio: 'inherit',
-  env: { ...process.env, POINTZERO_DB: dbPath, POINTZERO_HOME: join(SANDBOX, 'home'), IDEA_SCOUT: 'off' },
+  cwd: DAEMON, stdio: 'inherit', env,
 })
 const stop = () => child.kill('SIGTERM')
 process.on('SIGINT', stop)

@@ -16,7 +16,6 @@
 import * as flowtaskApi from '../flowtask/flowtaskApi.js'
 import { addDocumentDirect } from '../store/directDocumentStorage.js'
 import { computeVerdict, wedgeLabel } from './ventureFlowShared.js'
-import { POINTZERO } from './edition.js'
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -104,9 +103,6 @@ export function ensureBuildKitFolder() {
 
 /** Save one kit artifact as a knowledge document tagged 'build-kit'. Returns doc meta. */
 export function saveKitDocument({ title, content, tags = [], fileName = null }) {
-  // PointZero has no Knowledge store: the artifact's content is kept on the
-  // kit itself (item.buildKit), so only an id and title are needed here.
-  if (POINTZERO) return { id: `kitdoc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, title }
   const folderId = ensureBuildKitFolder()
   return addDocumentDirect({
     title,

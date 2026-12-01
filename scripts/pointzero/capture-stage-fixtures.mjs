@@ -2,11 +2,10 @@
 // Capture full, unparsed model output for all six sprint stages, for use as
 // parser fixtures.
 //
-// Why this exists: the runner stores only the last 600 characters of each
-// stage's raw output (`stageRaw[key] = rawText.slice(-600)`), so the database
-// cannot supply a complete raw response to test the extractors against. This
-// script runs the same six prompts the app runs (`buildStageMessages`), with
-// the same sampling options as `ventureFlowRunner.streamStage` (temperature
+// Why this exists: sprints imported from the previous release kept only the last 600
+// characters of each stage, so stored data cannot supply a complete raw
+// response to test the extractors against. This script runs the same six prompts the app runs (`buildStageMessages`), with
+// the same sampling options as the runner (core/runner.js) (temperature
 // 0.35, num_ctx 4096, num_predict -1), and writes each raw response verbatim.
 //
 // The problem statement is synthetic: no user data goes into a fixture.
@@ -16,16 +15,16 @@
 
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { buildStageMessages } from '../../src/venture-flow/ventureFlowPrompt.js'
-import { extractStage1 } from '../../src/venture-flow/stages/stage1ProblemDecon.js'
-import { extractStage2 } from '../../src/venture-flow/stages/stage2PainPoints.js'
-import { extractStage3 } from '../../src/venture-flow/stages/stage3Solutions.js'
-import { extractStage4 } from '../../src/venture-flow/stages/stage4Feasibility.js'
-import { extractStage5 } from '../../src/venture-flow/stages/stage5Scorecard.js'
-import { extractStage6 } from '../../src/venture-flow/stages/stage6Report.js'
+import { buildStageMessages } from '../../src/pointzero/core/prompts.js'
+import { extractStage1 } from '../../src/pointzero/core/stages/stage1ProblemDecon.js'
+import { extractStage2 } from '../../src/pointzero/core/stages/stage2PainPoints.js'
+import { extractStage3 } from '../../src/pointzero/core/stages/stage3Solutions.js'
+import { extractStage4 } from '../../src/pointzero/core/stages/stage4Feasibility.js'
+import { extractStage5 } from '../../src/pointzero/core/stages/stage5Scorecard.js'
+import { extractStage6 } from '../../src/pointzero/core/stages/stage6Report.js'
 
 const model = process.argv[2] ?? 'qwen2.5:7b'
-const outDir = process.argv[3] ?? 'src/venture-flow/__tests__/fixtures/stage-raw'
+const outDir = process.argv[3] ?? 'src/pointzero/core/__tests__/fixtures/stage-raw'
 
 const item = {
   id: 'vf_fixture',
