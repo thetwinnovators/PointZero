@@ -9,10 +9,9 @@ import {
 import Breadcrumb from '../ui/Breadcrumb.jsx'
 import { loadItems, saveItem } from '../core/storage.js'
 import { runSprint } from '../core/runner.js'
-import { exportSprintPdf } from '../core/api.js'
+import { exportSprintPdf, researchSearch } from '../core/api.js'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../core/sprintChatBridge.js'
 import { streamChat } from '../lib/llm/ollama.js'
-import { searchSearxng } from '../lib/search/searxng.js'
 import { showToast } from '../ui/toastStore.js'
 import ChatMessage from '../ui/Markdown.jsx'
 import TabBar from '../ui/TabBar.jsx'
@@ -773,8 +772,11 @@ export default function SprintView() {
         base ? `${base} competitors alternatives` : null,
         probFrag.length > 8 ? `${probFrag} software tools` : null,
       ].filter(Boolean)
-      const settled = await Promise.allSettled(queries.map((q) => searchSearxng(q, 8)))
-      const merged = settled.flatMap((s) => (s.status === 'fulfilled' ? s.value : []))
+      // Through the server's research service; the browser never calls SearXNG.
+      const settled = await Promise.allSettled(queries.map((q) => researchSearch(q)))
+      const merged = settled.flatMap((s) => (s.status === 'fulfilled'
+        ? (s.value.results ?? []).slice(0, 8).map((r) => ({ title: r.title, url: r.url, summary: r.snippet }))
+        : []))
       const seen = new Set()
       results = merged.filter((r) => {
         if (!r?.url || seen.has(r.url)) return false

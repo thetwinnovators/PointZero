@@ -45,6 +45,13 @@ export const upsertItem   = (item)    => call(`/sprints/${item.id}`, { method: '
 export const deleteItem   = (id)      => call(`/sprints/${id}`,      { method: 'DELETE' })
 /** Items this browser saved while the server was down. */
 export const migrateItems = (items)   => call('/sprints/import',     { method: 'POST', body: { items } })
+/**
+ * One web search through the server's research service (the browser never
+ * calls SearXNG itself). Returns { results: [{ title, url, domain, snippet,
+ * publishedDate, engine }], failedEngines, timeRangeIgnored, cachedAt }.
+ */
+export const researchSearch = (query, { timeRange = 'any', categories } = {}) =>
+  call('/research/search', { method: 'POST', body: { query, timeRange, ...(categories ? { categories } : {}) } })
 /** Idea Scout: drafts cited ideas from the sprints already saved. */
 export const scoutIdeas   = ()        => call('/sprints/scout',      { method: 'POST', body: {} })
 

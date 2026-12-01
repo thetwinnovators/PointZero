@@ -29,9 +29,6 @@ export const KEY_MAP = {
   'flowagent.ollama.tokenUsage': 'pz_ollama_token_usage',
   'flowagent.ollama.tokenHistory': 'pz_ollama_token_history',
   fm_model_upgrade_prompt_seen: 'pz_model_upgrade_prompt_seen',
-  'flowagent.search.benched': 'pz_search_benched',
-  'flowagent.searxng.enabled': 'pz_searxng_enabled',
-  'flowagent.jina.apiKey': 'pz_jina_api_key',
   'flowagent.signals': 'pz_signals',
 }
 
