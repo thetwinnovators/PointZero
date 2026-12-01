@@ -43,6 +43,23 @@ describe('the fetch fence', () => {
     for (const ip of ['93.184.216.34', '1.1.1.1', '2606:4700:4700::1111']) expect(isPrivateAddress(ip), ip).toBe(false)
   })
 
+  it('sees IPv4 addresses embedded in IPv6, in every spelling (security review finding)', () => {
+    for (const ip of [
+      '::ffff:7f00:1', '::FFFF:7F00:0001', '0:0:0:0:0:ffff:7f00:1', '::ffff:a00:5', '::ffff:a9fe:a9fe', // mapped, hex form
+      '::7f00:1', '::a00:5',                                                                            // IPv4-compatible
+      '2002:7f00:1::', '2002:a9fe:a9fe::1',                                                             // 6to4
+      '64:ff9b::7f00:1',                                                                                // NAT64
+      '2001:0:4136:e378:8000:63bf:3fff:fdd2',                                                           // Teredo: hidden, refused
+    ]) expect(isPrivateAddress(ip), ip).toBe(true)
+    for (const ip of ['::ffff:5db8:d822', '2002:5db8:d822::1', '2606:4700:4700::1111']) expect(isPrivateAddress(ip), ip).toBe(false)
+  })
+
+  it('refuses IP literals in URLs outright; names go through the DNS check', () => {
+    for (const bad of ['http://[::ffff:127.0.0.1]/', 'http://[::ffff:7f00:1]/', 'http://[2002:7f00:1::]/', 'http://93.184.216.34/', 'http://[2606:4700:4700::1111]/']) {
+      expect(checkUrl(bad), bad).toBeNull()
+    }
+  })
+
   it('refuses a name that resolves to a private address, at connect time', async () => {
     const err = await new Promise<any>((r) => publicOnlyLookup('localhost', {}, (e) => r(e)))
     expect(err?.code).toBe('EPZPRIVATE')

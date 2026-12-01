@@ -27,26 +27,68 @@ import { isIP } from 'node:net'
 export const PAGE_FETCH_LIMITS = { timeoutMs: 5000, maxBytes: 512 * 1024, maxRedirects: 3 }
 const DEFAULT_PORTS: readonly string[] = ['80', '443']
 
-/** True for loopback, private, link-local, CGNAT, multicast and other non-public addresses. */
+function privateV4(bytes: number[]): boolean {
+  const [a, b] = bytes as [number, number]
+  return a === 0 || a === 10 || a === 127 || a >= 224
+    || (a === 100 && b >= 64 && b <= 127)
+    || (a === 169 && b === 254)
+    || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168)
+    || (a === 192 && b === 0)
+    || (a === 198 && (b === 18 || b === 19))
+}
+
+/** The 16 bytes of an IPv6 address in any spelling (::, hex or dotted tail), or null. */
+export function ipv6Bytes(ip: string): number[] | null {
+  let s = ip.toLowerCase().replace(/%.*$/, '')
+  // A dotted IPv4 tail becomes two hex groups.
+  const tail = s.match(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
+  if (tail) {
+    const q = tail.slice(1).map(Number)
+    if (q.some((n) => n > 255)) return null
+    s = s.slice(0, tail.index) + `${((q[0]! << 8) | q[1]!).toString(16)}:${((q[2]! << 8) | q[3]!).toString(16)}`
+  }
+  const halves = s.split('::')
+  if (halves.length > 2) return null
+  const parse = (h: string) => (h ? h.split(':') : [])
+  const head = parse(halves[0]!), rest = halves.length === 2 ? parse(halves[1]!) : []
+  const fill = 8 - head.length - rest.length
+  if (halves.length === 1 ? head.length !== 8 : fill < 0) return null
+  const groups = [...head, ...Array(halves.length === 2 ? fill : 0).fill('0'), ...rest]
+  const bytes: number[] = []
+  for (const g of groups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null
+    const n = parseInt(g, 16)
+    bytes.push(n >> 8, n & 0xff)
+  }
+  return bytes
+}
+
+/**
+ * True for loopback, private, link-local, CGNAT, multicast and other
+ * non-public addresses. IPv6 is parsed to bytes first, so an IPv4 address
+ * hidden inside it is classified as IPv4 whatever its spelling: mapped
+ * (::ffff:a.b.c.d, which URL parsing turns into ::ffff:7f00:1), compatible
+ * (::a.b.c.d), 6to4 (2002:AABB:CCDD::) and NAT64 (64:ff9b::/96). Teredo
+ * (2001:0::/32) hides its address, so it is refused. Anything unparseable is
+ * treated as private.
+ */
 export function isPrivateAddress(ip: string): boolean {
   const v = isIP(ip)
-  if (v === 4) {
-    const [a, b] = ip.split('.').map(Number) as [number, number]
-    return a === 0 || a === 10 || a === 127 || a >= 224
-      || (a === 100 && b >= 64 && b <= 127)
-      || (a === 169 && b === 254)
-      || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168)
-      || (a === 192 && b === 0)
-      || (a === 198 && (b === 18 || b === 19))
-  }
-  if (v === 6) {
-    const s = ip.toLowerCase()
-    const mapped = s.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
-    if (mapped) return isPrivateAddress(mapped[1]!)
-    return s === '::' || s === '::1' || /^f[cd]/.test(s) || /^fe[89ab]/.test(s) || /^ff/.test(s) || s.startsWith('64:ff9b:')
-  }
-  return true
+  if (v === 4) return privateV4(ip.split('.').map(Number))
+  if (v !== 6) return true
+  const b = ipv6Bytes(ip)
+  if (!b) return true
+  const zero = (from: number, to: number) => b.slice(from, to).every((x) => x === 0)
+  if (zero(0, 10) && b[10] === 0xff && b[11] === 0xff) return privateV4(b.slice(12))              // mapped
+  if (zero(0, 12)) return true                                                                      // ::, ::1 and IPv4-compatible
+  if (b[0] === 0x20 && b[1] === 0x02) return privateV4(b.slice(2, 6))                               // 6to4
+  if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && zero(4, 12)) return privateV4(b.slice(12)) // NAT64
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true                // Teredo
+  return (b[0]! & 0xfe) === 0xfc                                                                    // fc00::/7 unique local
+    || (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80)                                                   // fe80::/10 link-local
+    || b[0] === 0xff                                                                                // multicast
+    || (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8)                          // 2001:db8::/32 documentation
 }
 
 /** A DNS lookup that refuses non-public answers. Used as the socket's lookup. */
@@ -74,9 +116,11 @@ export function checkUrl(url: string, ports: readonly string[] = DEFAULT_PORTS):
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null
   if (u.port && !ports.includes(u.port)) return null
   if (u.username || u.password) return null
-  // A literal address is checked here; names are checked at connect time.
-  const host = u.hostname.replace(/^\[|\]$/g, '')
-  if (isIP(host) && isPrivateAddress(host)) return null
+  // No IP literals at all: a published page has a host name, and a literal
+  // would skip the DNS-time check below (security review, 2026-12-01: a
+  // mapped IPv6 literal slipped past a string check). Names are checked in
+  // publicOnlyLookup, at connect time.
+  if (isIP(u.hostname.replace(/^\[|\]$/g, ''))) return null
   return u
 }
 
