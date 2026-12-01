@@ -102,6 +102,27 @@ describe('PointZero server', () => {
   })
 })
 
+describe('proxy target is pinned', () => {
+  it('rejects paths that would resolve to another host', async () => {
+    for (const url of ['/api/ollama//evil.example/x', '/api/ollama/\\\\evil.example/x', '/api/searxng//evil.example/search', '/api/ollama/http://evil.example/x']) {
+      const r = await app.inject({ method: 'GET', url, headers: H })
+      expect(r.statusCode, url).toBe(400)
+    }
+  })
+
+  it('rejects cross-origin callers', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/ollama/api/chat', headers: { ...H, origin: 'https://evil.example' }, payload: {} })
+    expect(r.statusCode).toBe(403)
+  })
+
+  it('still forwards same-origin and origin-less requests (502 here: nothing listens upstream)', async () => {
+    for (const headers of [H, { ...H, origin: 'http://localhost:5180' }]) {
+      const r = await app.inject({ method: 'GET', url: '/api/ollama/api/tags', headers })
+      expect(r.statusCode).toBe(502)
+    }
+  })
+})
+
 describe('isAppRoute', () => {
   it('matches only the PointZero routes', () => {
     expect(isAppRoute('/venture-flow/abc/print/sprint')).toBe(true)

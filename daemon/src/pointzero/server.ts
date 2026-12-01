@@ -79,13 +79,32 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
  * does not consume it). Idle timeout matches the Vite proxy: 60 s of silence
  * ends a stalled call without touching an active token stream.
  */
-function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: string): void {
+function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: string, allowedOrigins: Set<string>): void {
+  const base = new URL(targetBase)
+  const basePath = base.pathname.replace(/\/+$/, '')
   app.register(async (scope) => {
     scope.removeAllContentTypeParsers()
     scope.addContentTypeParser('*', (_req, _payload, done) => done(null))
     scope.all(`${prefix}/*`, (req, reply) => {
+      // Only PointZero's own pages may use the proxies. Browsers send Origin
+      // on cross-origin requests (even "no-cors" ones), so a page on another
+      // site cannot drive the local model or search through this server.
+      const origin = req.headers.origin
+      if (origin && !allowedOrigins.has(origin)) {
+        return reply.code(403).send({ error: 'cross-origin requests to this proxy are not allowed' })
+      }
+      // The target is pinned. Resolving the path against the base would let
+      // `${prefix}//other.host/x` (protocol-relative) or a full URL reach any
+      // host, so the path is appended to the base instead, and the result
+      // must still be the configured host and protocol.
       const rest = req.url.slice(prefix.length) || '/'
-      const target = new URL(rest, targetBase)
+      if (!rest.startsWith('/') || /^\/[/\\]/.test(rest) || rest.includes('\\') || /^\/[a-z][a-z0-9+.-]*:/i.test(rest)) {
+        return reply.code(400).send({ error: 'bad proxy path' })
+      }
+      const target = new URL(`${base.origin}${basePath}${rest}`)
+      if (target.host !== base.host || target.protocol !== base.protocol) {
+        return reply.code(400).send({ error: 'bad proxy target' })
+      }
       const headers = { ...req.headers, host: target.host }
       delete headers['authorization']
       delete headers['cookie']
@@ -164,8 +183,13 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerVentureFlowRoutes(api, svc, requireAuth, { scout: () => ideaScout })
   }, { prefix: '/api/daemon-proxy' })
 
-  registerPassthrough(app, '/api/ollama', ollamaUrl)
-  registerPassthrough(app, '/api/searxng', searxngUrl)
+  // PointZero's own origins: this server, and the Vite dev server (:5181)
+  // whose proxy forwards the browser's Origin unchanged.
+  const allowedOrigins = new Set(
+    [port, 5181].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`, `http://[::1]:${p}`]),
+  )
+  registerPassthrough(app, '/api/ollama', ollamaUrl, allowedOrigins)
+  registerPassthrough(app, '/api/searxng', searxngUrl, allowedOrigins)
 
   // ── The app ───────────────────────────────────────────────────────────────
   const indexFile = join(dist, 'pointzero.html')
