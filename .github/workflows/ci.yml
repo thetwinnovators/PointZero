@@ -154,3 +154,38 @@ jobs:
       # countable; promote to a gate when the count reaches zero.
       - name: Typecheck (reported)
         run: npm run build || true
+
+  # ── PointZero ─────────────────────────────────────────────────────────────
+  #
+  # The standalone app (src/pointzero, daemon/src/pointzero). Every step here
+  # gates: PointZero's tests are green, and the checks are what keeps it a
+  # separate product rather than a re-skin.
+  #   - check:pointzero-bundle   every bundled source module is under src/pointzero
+  #   - check:pointzero-names    no retired product name in source, bundle,
+  #                              generated PDF (Playwright) or PPTX
+  #   - lint:pointzero           full lint; three React-structure rules are
+  #                              warnings until the Phase 4 view split
+  pointzero:
+    name: PointZero — build, isolation, names, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            daemon/package-lock.json
+
+      - run: npm ci
+      - run: npm ci
+        working-directory: daemon
+
+      - name: Install the browser the PDF export renders through
+        run: npx playwright install --with-deps chromium
+        working-directory: daemon
+
+      - run: npm run ci:pointzero

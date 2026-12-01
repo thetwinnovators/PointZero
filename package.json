@@ -19,7 +19,10 @@
     "dev:pointzero": "concurrently -n server,vite -c cyan,magenta \"cd daemon && npm run pointzero\" \"node --use-system-ca node_modules/vite/bin/vite.js --config vite.pointzero.config.js\"",
     "check:pointzero-bundle": "node scripts/pointzero/check-bundle.mjs",
     "pointzero": "npm run build:pointzero && cd daemon && npm run pointzero",
-    "test:pointzero": "vitest run src/venture-flow src/lib/llm src/lib/search/cache src/lib/search/politeness src/lib/search/searxngHealth src/lib/storage src/lib/telemetry src/notifications/__tests__/toastStore src/notifications/__tests__/ToastContainer && cd daemon && npx vitest run src/pointzero src/venture-flow"
+    "test:pointzero": "vitest run src/pointzero && cd daemon && npx vitest run src/pointzero",
+    "check:pointzero-names": "node scripts/pointzero/check-names.mjs && vitest run src/pointzero/core/__tests__/exportNames.test.js && cd daemon && npx vitest run src/pointzero/report/__tests__/exportNames.test.ts",
+    "lint:pointzero": "eslint -c eslint.pointzero.config.js src/pointzero vite.pointzero.config.js eslint.pointzero.config.js scripts/pointzero",
+    "ci:pointzero": "npm run build:pointzero && npm run check:pointzero-bundle && npm run check:pointzero-names && npm run lint:pointzero && npm run test:pointzero"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.2.4",
