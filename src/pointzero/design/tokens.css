@@ -1,0 +1,97 @@
+/* src/pointzero/design/tokens.css — PointZero's design tokens.
+ *
+ * The only file in the app that may contain colour values (scripts/pointzero/
+ * check-design.mjs enforces it). Components use the Tailwind utilities these
+ * generate (bg-primary, text-ink, border-line, rounded-md, text-h2 …) or
+ * var(--color-…) — never a literal colour.
+ *
+ * Sources: PRD §7 (palette, colour usage, type scale) and the Copilot update
+ * §7. Two user rules override the PRD:
+ *   - corner radius is only ever 0, 2, 3 or 4 px (PRD said 6/8 px and pills);
+ *   - font weight is only ever 300, 400, 500 or 600 (PRD said 700 for H1 and
+ *     the score). The larger Tailwind names are pinned to the cap, so a stray
+ *     rounded-xl or font-bold still renders inside the rules.
+ * Light mode only: there is no dark variant of anything here.
+ */
+
+@import "@fontsource-variable/inter/wght.css";
+
+@theme {
+  /* ── Type ─────────────────────────────────────────────────────────────── */
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --font-weight-thin: 300;
+  --font-weight-extralight: 300;
+  --font-weight-light: 300;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+
+  /* PRD §7.2 scale; Display and H1 at 600 instead of 700 (weight rule). */
+  --text-display: 40px;
+  --text-display--line-height: 48px;
+  --text-display--font-weight: 600;
+  --text-h1: 28px;
+  --text-h1--line-height: 36px;
+  --text-h1--font-weight: 600;
+  --text-h2: 22px;
+  --text-h2--line-height: 30px;
+  --text-h2--font-weight: 600;
+  --text-h3: 18px;
+  --text-h3--line-height: 26px;
+  --text-h3--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+
+  /* ── Colour: brand and neutrals (PRD §7.3–7.4) ────────────────────────── */
+  --color-page: #FFFFFF;
+  --color-ink: #231F20;          /* all text and icons */
+  --color-ink-muted: #939192;    /* placeholder and disabled only, never essential text */
+  --color-line: #EBEBEB;         /* borders and dividers */
+  --color-subtle: #F3F2F4;       /* subtle panels, table stripes */
+
+  --color-primary: #006E74;
+  --color-primary-hover: #005974;
+  --color-primary-pressed: #002F35;
+  --color-primary-tint: #E8F6F7; /* selected rows, active step */
+  --color-primary-soft: #BFDBDC;
+  --color-focus: #0097AC;        /* links and the focus ring */
+
+  /* ── Colour: Copilot (Copilot update §7) ─────────────────────────────── */
+  --color-copilot: #881E87;
+  --color-copilot-tint: #F4EBF4;
+  --color-copilot-dark: #490447;
+
+  /* ── Colour: verdicts. Always paired with an icon and a label. ───────── */
+  --color-build: #007C3C;
+  --color-build-tint: #E8F8F3;
+  --color-build-accent: #01B27C;
+  --color-validate: #005974;
+  --color-validate-tint: #E8F6F7;
+  --color-validate-accent: #0097AC;
+  --color-park-tint: #EDE9DF;
+  --color-park-accent: #BCAF8C;
+  --color-drop-tint: #FFF2F0;
+  --color-drop-accent: #F92C1F;  /* also errors and the destructive action */
+
+  /* ── Colour: review states (unattended update §2.7) ──────────────────── */
+  --color-provisional-tint: #EDE9DF;
+
+  /* ── Shape and elevation ─────────────────────────────────────────────── */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 4px;
+  --radius-4xl: 4px;
+
+  --shadow-pop: 0 2px 8px rgba(35, 31, 32, 0.08);   /* popovers, menus, the Copilot panel */
+}

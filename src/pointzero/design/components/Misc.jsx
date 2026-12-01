@@ -1,0 +1,115 @@
+// src/pointzero/design/components/Misc.jsx — small building blocks:
+// Card, Segmented control, Meter, EmptyState, Skeleton, Term (inline help).
+
+import { useId, useState } from 'react'
+import { HelpCircle } from 'lucide-react'
+import { lookup } from '../../manifest/index.js'
+
+export function Card({ as: Tag = 'div', className = '', children, ...rest }) {
+  return <Tag className={`rounded-md border border-line bg-page ${className}`} {...rest}>{children}</Tag>
+}
+
+/** A row of mutually exclusive options (e.g. Cards / Table). */
+export function Segmented({ pzId, label, value, options, onChange }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-ink-muted p-0.5">
+      {options.map((o) => {
+        const Icon = o.icon
+        const on = o.value === value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            data-pz-id={pzId}
+            data-pz-entity-id={o.value}
+            onClick={() => onChange(o.value)}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-caption transition-colors ${on ? 'bg-primary text-page hover:bg-primary-hover' : 'text-ink hover:bg-primary-tint'}`}
+          >
+            {Icon && <Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A 0–1 bar with its value spelled out (never a bar alone). */
+export function Meter({ value, label, valueText }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value ?? 0)) * 100)
+  return (
+    <div className="flex items-center gap-2">
+      <div
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={valueText}
+        className="h-1.5 w-16 overflow-hidden rounded-xs bg-line"
+      >
+        <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
+      </div>
+      <span className="text-caption font-normal tabular-nums text-ink">{valueText}</span>
+    </div>
+  )
+}
+
+export function EmptyState({ icon: Icon, title, children, action }) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-ink-muted px-6 py-12 text-center">
+      {Icon && <Icon size={24} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
+      <h2 className="text-h3 text-ink">{title}</h2>
+      {children && <p className="max-w-md text-body text-ink">{children}</p>}
+      {action}
+    </div>
+  )
+}
+
+export function Skeleton({ className = '' }) {
+  return <div className={`animate-pulse rounded-sm bg-subtle ${className}`} aria-hidden="true" />
+}
+
+/**
+ * A scoring term with its definition on hover or focus (PRD §6.3). The text
+ * comes from the manifest's concept entry, the same text Copilot explains
+ * from; the component never carries its own copy.
+ */
+export function Term({ concept, children }) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const entry = lookup(concept)
+  if (!entry) return <>{children}</>
+  return (
+    <span className="relative inline-flex items-center gap-1">
+      {children}
+      <button
+        type="button"
+        data-pz-id="help.term"
+        data-pz-entity-id={concept}
+        aria-label={`What is ${entry.term}?`}
+        aria-describedby={open ? id : undefined}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false) }}
+        className="inline-flex h-4 w-4 items-center justify-center rounded-xs text-primary"
+      >
+        <HelpCircle size={13} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      {open && (
+        <span
+          id={id}
+          role="tooltip"
+          className="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-page p-3 text-caption font-normal text-ink shadow-pop"
+        >
+          <span className="block font-medium">{entry.term}</span>
+          {entry.definition}
+        </span>
+      )}
+    </span>
+  )
+}

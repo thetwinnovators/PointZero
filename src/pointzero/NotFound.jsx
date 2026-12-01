@@ -4,12 +4,12 @@ import { Link, useLocation } from 'react-router-dom'
 export default function NotFound() {
   const { pathname } = useLocation()
   return (
-    <div className="max-w-lg mx-auto mt-24 text-center" role="alert">
-      <h1 className="text-[22px] font-semibold text-white/90 mb-2">Page not found</h1>
-      <p className="text-[13px] text-white/50 mb-6">
-        There is no page at <code className="text-white/70">{pathname}</code> in PointZero.
+    <div className="mx-auto mt-24 max-w-lg px-6 text-center" role="alert">
+      <h1 className="mb-2 text-h2 text-ink">Page not found</h1>
+      <p className="mb-6 text-body text-ink">
+        There is no page at <code className="rounded-xs bg-subtle px-1">{pathname}</code> in PointZero.
       </p>
-      <Link to="/ideas" className="text-[13px] underline text-white/70 hover:text-white">Go to your ideas</Link>
+      <Link to="/ideas" data-pz-id="notfound.ideas" className="text-body text-primary underline underline-offset-2">Go to your ideas</Link>
     </div>
   )
 }

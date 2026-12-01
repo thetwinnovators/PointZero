@@ -38,6 +38,7 @@ export default function Breadcrumb({ items = [] }) {
             ) : (
               <Link
                 to={item.to}
+                data-pz-id="sprint.breadcrumb.link"
                 className="text-xs truncate max-w-[160px] text-[color:var(--color-text-tertiary)] hover:text-[color:var(--color-text-primary)] transition-colors"
               >
                 {item.label}

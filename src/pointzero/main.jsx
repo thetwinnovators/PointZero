@@ -3,8 +3,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-// The current styles; Phase 4 replaces them with the light-mode design tokens.
-import './styles.css'
+// Design tokens, the light-only base, and the temporary legacy container.
+import './app.css'
 import PointZeroApp from './PointZeroApp.jsx'
 
 // Before anything reads browser storage: carry values over from the key names

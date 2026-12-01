@@ -1,0 +1,192 @@
+// scripts/pointzero/check-design.mjs — the design rules, as a CI gate (FR-31).
+//
+//   npm run check:pointzero-design
+//
+// Over PointZero's UI files (views, design, ui, the shell, the HTML page):
+//
+//   colour     no literal colours (hex, rgb(), hsl()) and no Tailwind default
+//              palette classes (text-white, bg-slate-100 …) outside tokens.css;
+//   radius     only 0, 2, 3 or 4 px (user rule), in classes, inline styles,
+//              CSS, and every --radius-* token;
+//   weight     only 300, 400, 500 or 600 (user rule), likewise;
+//   dark mode  none at all: no prefers-color-scheme, no dark: variant, no
+//              data-theme, no color-scheme other than light (PRD §7.1);
+//   contrast   every text/background pair the components use, computed from
+//              the tokens: 4.5:1 for text, 3:1 for large text and UI parts.
+//
+// Files in legacyFiles.mjs are skipped for colour, radius and weight (they are
+// redesigned in Phase 4b), but a listed file that no longer breaks a rule
+// fails the check, so the list can only shrink.
+
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { join, relative, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { LEGACY_FILES, isLegacy } from './legacyFiles.mjs'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const rel = (p) => relative(ROOT, p).split('\\').join('/')
+
+const TOKENS = 'src/pointzero/design/tokens.css'
+const LEGACY_CSS = 'src/pointzero/design/legacy.css'
+const SCAN_DIRS = ['src/pointzero/views', 'src/pointzero/design', 'src/pointzero/ui']
+const SCAN_FILES = ['src/pointzero/PointZeroApp.jsx', 'src/pointzero/NotFound.jsx', 'src/pointzero/main.jsx', 'src/pointzero/app.css', 'pointzero.html']
+
+const PALETTE = 'white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
+const UTIL = 'text|bg|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow'
+const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4])
+const ALLOWED_WEIGHTS = new Set([300, 400, 500, 600])
+
+/** Rule findings for one file's text. Pure; exported for tests. */
+export function checkSource(file, text, { legacy = false, tokens = false } = {}) {
+  const out = []
+  const lines = text.split('\n')
+  const hit = (rule, i, msg) => out.push({ file, line: i + 1, rule, msg })
+
+  lines.forEach((line, i) => {
+    // Dark mode: never, legacy or not.
+    if (/prefers-color-scheme/.test(line)) hit('dark-mode', i, 'prefers-color-scheme')
+    if (/(^|[\s"'`])dark:[a-z]/.test(line)) hit('dark-mode', i, 'dark: variant')
+    if (/data-theme/.test(line)) hit('dark-mode', i, 'data-theme')
+    if (/(?<!prefers-)color-scheme\s*:(?!\s*light\b)/i.test(line) || /name="color-scheme"\s+content="(?!light")/.test(line)) hit('dark-mode', i, 'color-scheme other than light')
+
+    if (legacy) return
+
+    // Colour
+    if (!tokens) {
+      for (const m of line.matchAll(/(?<![\w&/#-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g)) hit('colour', i, `literal colour ${m[0]}`)
+      if (/\b(?:rgba?|hsla?)\(/.test(line)) hit('colour', i, 'literal rgb()/hsl() colour')
+      for (const m of line.matchAll(new RegExp(`\\b(?:${UTIL})-(?:${PALETTE})(?:-\\d{2,3})?(?:\\/[\\d.\\[\\]]+)?\\b`, 'g'))) {
+        hit('colour', i, `Tailwind palette class ${m[0]}; use a token class`)
+      }
+    }
+
+    // Radius
+    for (const m of line.matchAll(/\brounded(?:-[trblse]{1,2})?-(full|\[[^\]]+\])/g)) {
+      const v = m[1]
+      const px = v === 'full' ? Infinity : parsePx(v.slice(1, -1))
+      if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+    }
+    for (const m of line.matchAll(/border-?[a-z-]*radius\s*:\s*([^;}{]+)/gi)) {
+      for (const part of m[1].trim().split(/\s+/)) {
+        if (part.startsWith('var(') || part === '0') continue
+        const px = parsePx(part.replace(/[,'"]/g, ''))
+        if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0].trim()}: radius is 0, 2, 3 or 4 px`)
+      }
+    }
+    if (tokens) {
+      for (const m of line.matchAll(/--radius-[\w-]+\s*:\s*([^;]+);/g)) {
+        if (!ALLOWED_RADIUS_PX.has(parsePx(m[1].trim()))) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+      }
+    }
+
+    // Weight
+    for (const m of line.matchAll(/\bfont-\[(\d+)\]/g)) if (!ALLOWED_WEIGHTS.has(Number(m[1]))) hit('weight', i, `${m[0]}: weight is 300–600`)
+    if (!tokens) for (const m of line.matchAll(/\bfont-(bold|extrabold|black|thin|extralight)\b/g)) hit('weight', i, `${m[0]}: weight is light, normal, medium or semibold`)
+    for (const m of line.matchAll(/font-?weight[\w-]*\s*:\s*['"]?([\w-]+)/gi)) {
+      const w = m[1].toLowerCase()
+      const n = w === 'bold' || w === 'bolder' ? 700 : w === 'normal' ? 400 : w === 'lighter' ? 100 : Number(w)
+      if (/^var/.test(w) || w === 'inherit') continue
+      if (!ALLOWED_WEIGHTS.has(n)) hit('weight', i, `${m[0]}: weight is 300–600`)
+    }
+  })
+  return out
+}
+
+function parsePx(v) {
+  const s = String(v).trim()
+  if (s === '0') return 0
+  const px = s.match(/^(\d+(?:\.\d+)?)px$/)
+  if (px) return Number(px[1])
+  const num = s.match(/^(\d+(?:\.\d+)?)$/)          // inline style numbers are px
+  if (num) return Number(num[1])
+  return NaN                                        // %, rem, em … are refused
+}
+
+// ── Contrast ────────────────────────────────────────────────────────────────
+
+export function tokenColours(css) {
+  const out = {}
+  for (const m of css.matchAll(/--color-([\w-]+)\s*:\s*(#[0-9a-fA-F]{6})\b/g)) out[m[1]] = m[2]
+  return out
+}
+
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+export function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p)
+  return (x + 0.05) / (y + 0.05)
+}
+
+/** The pairs the components actually use: [foreground, background, minimum, where]. */
+export const PAIRS = [
+  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
+    .map((bg) => ['ink', bg, 4.5, 'body text']),
+  ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
+  ['primary', 'page', 4.5, 'link text'],
+  ['primary', 'primary-tint', 4.5, 'selected-row text'],
+  ['build', 'build-tint', 4.5, 'BUILD label'],
+  ['validate', 'validate-tint', 4.5, 'VALIDATE label'],
+  ['copilot', 'copilot-tint', 4.5, 'Copilot label'],
+  ['copilot-dark', 'copilot-tint', 4.5, 'Copilot text on tint'],
+  ['focus', 'page', 3, 'focus ring'],
+  ['ink-muted', 'page', 3, 'control borders'],
+  ['drop-accent', 'page', 3, 'error icon and border'],
+  ['primary', 'page', 3, 'primary control'],
+]
+
+export function checkContrast(colours) {
+  const out = []
+  for (const [fg, bg, min, where] of PAIRS) {
+    if (!colours[fg] || !colours[bg]) { out.push({ file: TOKENS, line: 0, rule: 'contrast', msg: `missing token --color-${!colours[fg] ? fg : bg}` }); continue }
+    const r = contrast(colours[fg], colours[bg])
+    if (r < min) out.push({ file: TOKENS, line: 0, rule: 'contrast', msg: `${fg} on ${bg} (${where}) is ${r.toFixed(2)}:1, needs ${min}:1` })
+  }
+  return out
+}
+
+// ── Run ─────────────────────────────────────────────────────────────────────
+
+function walk(dir, acc = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) { if (name !== '__tests__') walk(p, acc) }
+    else if (/\.(jsx?|css|html)$/.test(name)) acc.push(p)
+  }
+  return acc
+}
+
+function main() {
+  const files = [...SCAN_DIRS.flatMap((d) => walk(join(ROOT, d))), ...SCAN_FILES.map((f) => join(ROOT, f))]
+  const findings = []
+  const legacyClean = []
+  for (const p of files) {
+    const r = rel(p)
+    const text = readFileSync(p, 'utf8')
+    const legacy = isLegacy(r) || r === LEGACY_CSS
+    findings.push(...checkSource(r, text, { legacy, tokens: r === TOKENS }))
+    if (isLegacy(r) && checkSource(r, text).length === 0) legacyClean.push(r)
+  }
+  for (const r of LEGACY_FILES) if (!existsSync(join(ROOT, r))) findings.push({ file: 'scripts/pointzero/legacyFiles.mjs', line: 0, rule: 'legacy-list', msg: `${r} no longer exists; take it off the list` })
+  for (const r of legacyClean) findings.push({ file: r, line: 0, rule: 'legacy-list', msg: 'follows every rule now; take it off the legacy list' })
+  if (LEGACY_FILES.length === 0 && existsSync(join(ROOT, LEGACY_CSS))) findings.push({ file: LEGACY_CSS, line: 0, rule: 'legacy-list', msg: 'no legacy files remain; delete this file' })
+
+  const colours = tokenColours(readFileSync(join(ROOT, TOKENS), 'utf8'))
+  findings.push(...checkContrast(colours))
+
+  const html = readFileSync(join(ROOT, 'pointzero.html'), 'utf8')
+  if (!/<meta name="color-scheme" content="light"/.test(html)) findings.push({ file: 'pointzero.html', line: 0, rule: 'dark-mode', msg: 'missing <meta name="color-scheme" content="light">' })
+
+  console.log(`PointZero design check: ${files.length} files (${LEGACY_FILES.length} legacy, skipped for colour, radius and weight), ${PAIRS.length} contrast pairs.`)
+  if (findings.length) {
+    for (const f of findings) console.error(`  ${f.file}${f.line ? `:${f.line}` : ''}  [${f.rule}] ${f.msg}`)
+    console.error(`\nFAIL — ${findings.length} finding(s).`)
+    process.exit(1)
+  }
+  console.log('PASS — tokens only, radius 0–4 px, weight 300–600, light only, contrast met.')
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

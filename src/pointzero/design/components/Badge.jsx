@@ -1,0 +1,46 @@
+// src/pointzero/design/components/Badge.jsx — status chips and verdict badges.
+//
+// Colour is never the only signal (PRD §7.4): every badge has an icon and a
+// text label, and the text is always ink on a tint.
+
+import { VERDICTS, STATUSES } from './badgeTables.js'
+
+const CHIP = 'inline-flex items-center gap-1 rounded-sm border px-1.5 h-6 text-caption whitespace-nowrap'
+
+export function VerdictBadge({ verdict, title }) {
+  const v = VERDICTS[verdict]
+  if (!v) return null
+  const Icon = v.icon
+  return (
+    <span className={`${CHIP} ${v.cls}`} title={title || undefined}>
+      <Icon size={13} strokeWidth={1.5} aria-hidden="true" />
+      <span>{v.label}</span>
+    </span>
+  )
+}
+
+export function StatusChip({ status }) {
+  const s = STATUSES[status] ?? STATUSES.draft
+  const Icon = s.icon
+  const tone = status === 'failed' ? 'border-drop-accent bg-drop-tint' : 'border-line bg-subtle'
+  return (
+    <span className={`${CHIP} ${tone} text-ink`}>
+      <Icon size={13} strokeWidth={1.5} className={s.spin ? 'animate-spin' : undefined} aria-hidden="true" />
+      <span>{s.label}</span>
+    </span>
+  )
+}
+
+export function Chip({ icon: Icon, children, tone = 'neutral' }) {
+  const tones = {
+    neutral: 'border-line bg-subtle',
+    primary: 'border-primary-soft bg-primary-tint',
+    copilot: 'border-copilot bg-copilot-tint',
+  }
+  return (
+    <span className={`${CHIP} ${tones[tone] ?? tones.neutral} text-ink`}>
+      {Icon && <Icon size={13} strokeWidth={1.5} aria-hidden="true" />}
+      {children}
+    </span>
+  )
+}

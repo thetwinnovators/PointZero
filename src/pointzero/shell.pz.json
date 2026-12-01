@@ -1,0 +1,86 @@
+{
+  "pages": [
+    {
+      "id": "page.not-found",
+      "title": "Page not found",
+      "route": "*",
+      "purpose": "Shown for any address that is not a PointZero page.",
+      "phase": "Home"
+    }
+  ],
+  "components": [
+    {
+      "id": "shell.home",
+      "label": "PointZero",
+      "description": "The PointZero name at the top left of every page.",
+      "does": "Takes you to the home page, where you start a new sprint.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint", "page.not-found"],
+      "help": "Select PointZero at the top left to return to the home page from anywhere.",
+      "explain": "This is the PointZero home link. It opens the page where you describe a problem to start a sprint."
+    },
+    {
+      "id": "shell.nav.new",
+      "label": "New sprint",
+      "description": "Navigation link to the home page's sprint composer.",
+      "does": "Opens the composer, where you describe a problem and start a sprint.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint", "page.not-found"],
+      "help": "Select New sprint in the header to describe a new problem.",
+      "explain": "New sprint opens the composer. A sprint starts from a problem statement and a title."
+    },
+    {
+      "id": "shell.nav.ideas",
+      "label": "Ideas",
+      "description": "Navigation link to the list of all your sprints.",
+      "does": "Opens the Ideas list.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint", "page.not-found"],
+      "help": "Select Ideas in the header to see every sprint, filter them and compare scores.",
+      "explain": "Ideas lists every sprint with its status, score, coverage and verdict."
+    },
+    {
+      "id": "shell.skip",
+      "label": "Skip to content",
+      "description": "A keyboard link that appears when you press Tab on a new page.",
+      "does": "Moves keyboard focus past the header to the page content.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint", "page.not-found"],
+      "help": "Press Tab once after a page loads, then Enter, to jump to the page content.",
+      "explain": "Skip to content lets keyboard and screen reader users bypass the header."
+    },
+    {
+      "id": "notfound.ideas",
+      "label": "Go to your ideas",
+      "description": "Link on the Page not found screen.",
+      "does": "Opens the Ideas list.",
+      "appearsOn": ["page.not-found"],
+      "help": "Use Go to your ideas to get back to your sprints from an address that does not exist.",
+      "explain": "The address you opened is not a PointZero page; this link takes you to your sprints."
+    },
+    {
+      "id": "toast.action",
+      "label": "Notification action",
+      "description": "A button inside a notification, such as Undo after a delete.",
+      "does": "Runs the action the notification offers.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint"],
+      "help": "Notifications appear at the bottom of the page. Use their button, such as Undo, before they close.",
+      "explain": "This button acts on what the notification reports. Undo after a delete is available for 10 seconds."
+    },
+    {
+      "id": "toast.dismiss",
+      "label": "Dismiss notification",
+      "description": "The close button on a notification.",
+      "does": "Closes the notification now.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint"],
+      "help": "Select the X on a notification to close it.",
+      "explain": "Closes the notification. Closing a delete notification does not undo the delete."
+    },
+    {
+      "id": "help.term",
+      "label": "Term help",
+      "description": "The question-mark button beside a scoring term such as pillar coverage.",
+      "does": "Shows the term's definition while it is hovered or focused.",
+      "appearsOn": ["page.ideas"],
+      "terms": ["pillar coverage", "evidence coverage"],
+      "help": "Hover or tab to the question mark beside a term to read what it means.",
+      "explain": "Shows the plain-language definition of the term next to it, taken from PointZero's glossary."
+    }
+  ]
+}

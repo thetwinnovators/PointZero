@@ -1,0 +1,62 @@
+// src/pointzero/core/ideaRows.js — what the Ideas list shows for each sprint,
+// and its filters (PRD §6.2). Pure; the views only render these rows.
+
+import { computeCompositeScore, computeVerdict } from './shared.js'
+import { coverageSummary, PILLAR_NAMES } from './coverage.js'
+
+/** Statuses that count as "in progress" on the home page pill. */
+export const IN_PROGRESS = ['draft', 'running', 'partial', 'failed']
+
+export function ideaRow(item, now = new Date()) {
+  const pillars = item?.stage5?.pillars
+  // The score is recomputed from the pillars in code; a stored number is the
+  // fallback for sprints that kept no pillars.
+  const stored = Number(item?.compositeScore)
+  const score = computeCompositeScore(pillars) ?? (item?.compositeScore != null && Number.isFinite(stored) ? stored : null)
+  const verdict = item?.verdict
+    ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' }
+    : computeVerdict({ ...item, compositeScore: score }, { now })
+  const pillarScores = Object.fromEntries(PILLAR_NAMES.map((p) => {
+    const s = Number(pillars?.[p]?.score)
+    return [p, Number.isFinite(s) ? s : null]
+  }))
+  return {
+    id: item.id,
+    item,
+    title: item.conceptTitle || item.title || 'Untitled sprint',
+    summary: item.shortSummary ?? '',
+    status: item.status ?? 'draft',
+    source: item.source === 'idea_scout' ? 'scout' : 'user',
+    score,
+    verdict,
+    coverage: coverageSummary(item, { now }),
+    pillarScores,
+    updatedAt: item.updatedAt ?? item.createdAt ?? null,
+  }
+}
+
+/** Filter and search. `status` 'in-progress' means any of IN_PROGRESS. */
+export function filterRows(rows, { query = '', status = 'all', verdict = 'all', source = 'all' } = {}) {
+  const q = query.trim().toLowerCase()
+  return rows.filter((r) =>
+    (!q || r.title.toLowerCase().includes(q))
+    && (status === 'all' || (status === 'in-progress' ? IN_PROGRESS.includes(r.status) : r.status === status))
+    && (verdict === 'all' || (verdict === 'none' ? !r.verdict : r.verdict?.verdict === verdict))
+    && (source === 'all' || r.source === source))
+}
+
+const SORTS = {
+  updated: (r) => new Date(r.updatedAt ?? 0).getTime(),
+  score: (r) => r.score ?? -1,
+  title: (r) => r.title.toLowerCase(),
+  ...Object.fromEntries(PILLAR_NAMES.map((p) => [p, (r) => r.pillarScores[p] ?? -1])),
+}
+
+export function sortRows(rows, key = 'updated', dir = 'desc') {
+  const get = SORTS[key] ?? SORTS.updated
+  return [...rows].sort((a, b) => {
+    const x = get(a), y = get(b)
+    const c = typeof x === 'string' ? x.localeCompare(y) : x - y
+    return dir === 'asc' ? c : -c
+  })
+}

@@ -1,0 +1,7 @@
+/* src/pointzero/app.css — the one stylesheet entry (imported by main.jsx).
+ * Tailwind scans src/pointzero only, so no other product's class names reach
+ * the bundle. */
+@import "tailwindcss" source(".");
+@import "./design/tokens.css";
+@import "./design/base.css";
+@import "./design/legacy.css";

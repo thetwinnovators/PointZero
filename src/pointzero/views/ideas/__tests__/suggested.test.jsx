@@ -4,7 +4,11 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import ScoutProposals, { splitProposal } from '../ScoutProposals.jsx'
+import { MemoryRouter } from 'react-router-dom'
+import Suggested from '../Suggested.jsx'
+import { splitProposal, joinProposal } from '../../../core/proposals.js'
+
+const ScoutProposals = (props) => <MemoryRouter><Suggested {...props} /></MemoryRouter>
 
 const PROPOSAL = {
   id: 'vf_scout_1',
@@ -43,7 +47,7 @@ describe('ScoutProposals', () => {
 
   it('renders nothing when there is nothing to approve', () => {
     const { container } = render(
-      <ScoutProposals proposals={[]} busy={false} onApprove={noop} onReject={noop} onDefer={noop} />,
+      <Suggested proposals={[]} busy={false} onApprove={noop} onReject={noop} onDefer={noop} />,
     )
     expect(container).toBeEmptyDOMElement()
   })
@@ -59,7 +63,7 @@ describe('ScoutProposals', () => {
     // Citing its sources is what makes the proposal checkable.
     expect(screen.getByText(/agent governance/)).toBeTruthy()
     // It must be explicit that this is not in the list yet.
-    expect(screen.getByText(/These are not in your list yet/i)).toBeTruthy()
+    expect(screen.getByText(/None is in your list or scored until you approve it/i)).toBeTruthy()
   })
 
   it('passes no edits through when the user approves untouched', () => {
@@ -67,7 +71,7 @@ describe('ScoutProposals', () => {
     render(
       <ScoutProposals proposals={[PROPOSAL]} busy={false} onApprove={onApprove} onReject={noop} onDefer={noop} />,
     )
-    fireEvent.click(screen.getByText(/Add to PointZero/))
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(onApprove).toHaveBeenCalledTimes(1)
     expect(onApprove.mock.calls[0][0].id).toBe('vf_scout_1')
     expect(onApprove.mock.calls[0][1]).toBeUndefined()
@@ -79,8 +83,8 @@ describe('ScoutProposals', () => {
     render(
       <ScoutProposals proposals={[PROPOSAL]} busy={false} onApprove={noop} onReject={onReject} onDefer={onDefer} />,
     )
-    fireEvent.click(screen.getByText('Not now'))
-    fireEvent.click(screen.getByText('Discard'))
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(onDefer).toHaveBeenCalledTimes(1)
     expect(onReject).toHaveBeenCalledTimes(1)
   })
@@ -89,8 +93,27 @@ describe('ScoutProposals', () => {
     render(
       <ScoutProposals proposals={[PROPOSAL]} busy onApprove={noop} onReject={noop} onDefer={noop} />,
     )
-    for (const label of [/Add to PointZero/, /Edit/, /Not now/, /Discard/]) {
-      expect(screen.getByText(label).closest('button').disabled).toBe(true)
+    for (const name of ['Approve', 'Edit', 'Later', 'Dismiss']) {
+      expect(screen.getByRole('button', { name }).disabled).toBe(true)
     }
+  })
+
+  it('passes the edited fields, rejoined, when the user approves after editing', () => {
+    const onApprove = vi.fn()
+    render(
+      <ScoutProposals proposals={[PROPOSAL]} busy={false} onApprove={onApprove} onReject={noop} onDefer={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Agent Audit Log' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Approve with edits' }))
+    const edits = onApprove.mock.calls[0][1]
+    expect(edits.title).toBe('Agent Audit Log')
+    expect(splitProposal(edits.problemStatement).wedge).toBe('a drop-in audit log that records every tool call')
+  })
+})
+
+describe('joinProposal', () => {
+  it('is the inverse of splitProposal', () => {
+    expect(joinProposal(splitProposal(PROPOSAL.problemStatement))).toBe(PROPOSAL.problemStatement)
   })
 })

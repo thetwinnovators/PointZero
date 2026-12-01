@@ -9,6 +9,8 @@
 import globals from 'globals'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import base from './eslint.config.js'
+import pointzero from './scripts/pointzero/eslint-plugin-pointzero.mjs'
+import { LEGACY_FILES } from './scripts/pointzero/legacyFiles.mjs'
 
 export default defineConfig([
   globalIgnores(['dist', 'dist-pointzero']),
@@ -24,5 +26,12 @@ export default defineConfig([
       'react-hooks/static-components': 'warn',
       'react-refresh/only-export-components': 'warn',
     },
+  },
+  {
+    // Copilot anchors (AW-1) on every interactive element of the new design.
+    files: ['src/pointzero/**/*.jsx'],
+    ignores: ['src/pointzero/**/__tests__/**', ...LEGACY_FILES],
+    plugins: { pointzero },
+    rules: { 'pointzero/require-anchor': 'error' },
   },
 ])

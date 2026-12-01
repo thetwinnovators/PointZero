@@ -1,0 +1,107 @@
+// src/pointzero/manifest/manifest.js — the app manifest (Copilot update §2).
+//
+// Every page, component, concept and rule is described once, in a *.pz.json
+// file next to the code it describes (AW-2). This module merges those files
+// and checks them. It is pure, so the app (manifest/index.js, at build time
+// through import.meta.glob) and the CI gate (scripts/pointzero/
+// check-manifest.mjs, in Node) run the same code.
+//
+// Component ids are the anchors in the UI: an element with
+// data-pz-id="home.composer.start" is described by the component entry with
+// that id. Ids never change meaning; a rename keeps the old id as an alias
+// (AW-1).
+//
+// File shape (every key optional):
+//   { "pages":      [{ id, title, route, purpose, phase, prerequisites? }],
+//     "components": [{ id, label, description, does, affects?, appearsOn, terms?, help, explain, aliases? }],
+//     "concepts":   [{ id, term, definition, examples? }],
+//     "rules":      [{ id, title, explanation }],
+//     "actions":    [{ id, name, risk, gates, tests, ... }] }      (Phase 5)
+
+export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions']
+export const PHASES = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings']
+const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/
+
+const REQUIRED = {
+  pages: ['title', 'route', 'purpose', 'phase'],
+  components: ['label', 'description', 'does', 'help', 'explain'],
+  concepts: ['term', 'definition'],
+  rules: ['title', 'explanation'],
+  actions: ['name'],
+}
+
+const text = (v) => typeof v === 'string' && v.trim().length > 0
+
+/**
+ * Merge manifest files into one manifest.
+ * @param {Record<string, object>} files  path → parsed *.pz.json
+ * @returns {{ manifest: object, errors: string[] }}
+ */
+export function mergeManifest(files) {
+  const manifest = Object.fromEntries(KINDS.map((k) => [k, []]))
+  const errors = []
+  const seen = new Map()
+
+  for (const [path, data] of Object.entries(files).sort(([a], [b]) => a.localeCompare(b))) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) { errors.push(`${path}: not a manifest object`); continue }
+    for (const key of Object.keys(data)) if (!KINDS.includes(key)) errors.push(`${path}: unknown section "${key}"`)
+    for (const kind of KINDS) {
+      for (const entry of data[kind] ?? []) {
+        const where = `${path}: ${kind} ${entry?.id ?? '(no id)'}`
+        if (!text(entry?.id) || !ID.test(entry.id)) { errors.push(`${where}: id must look like "area.element"`); continue }
+        if (seen.has(entry.id)) { errors.push(`${where}: id already used in ${seen.get(entry.id)}`); continue }
+        seen.set(entry.id, path)
+        for (const field of REQUIRED[kind]) if (!text(entry[field])) errors.push(`${where}: missing ${field}`)
+        manifest[kind].push({ ...entry, source: path })
+      }
+    }
+  }
+
+  const pageIds = new Set(manifest.pages.map((p) => p.id))
+  for (const p of manifest.pages) if (!PHASES.includes(p.phase)) errors.push(`${p.source}: pages ${p.id}: phase must be one of ${PHASES.join(', ')}`)
+  for (const c of manifest.components) {
+    if (!Array.isArray(c.appearsOn) || c.appearsOn.length === 0) errors.push(`${c.source}: components ${c.id}: appearsOn needs at least one page`)
+    for (const p of c.appearsOn ?? []) if (!pageIds.has(p)) errors.push(`${c.source}: components ${c.id}: appearsOn names unknown page ${p}`)
+  }
+  for (const a of manifest.actions) {
+    if (!['low', 'medium', 'high'].includes(a.risk)) errors.push(`${a.source}: actions ${a.id}: risk must be low, medium or high`)
+    if (!Array.isArray(a.gates)) errors.push(`${a.source}: actions ${a.id}: gates must be declared (an empty list is allowed)`)
+    if (!Array.isArray(a.tests) || a.tests.length === 0) errors.push(`${a.source}: actions ${a.id}: needs at least one test`)
+  }
+  return { manifest, errors }
+}
+
+/**
+ * Compare the manifest with the anchors found in the code (AW-3 b and c).
+ * @param {object} manifest
+ * @param {Map<string, string[]>} anchors  anchor id → files it appears in
+ * @returns {string[]}
+ */
+export function checkAnchors(manifest, anchors) {
+  const errors = []
+  const described = new Map()
+  for (const c of manifest.components) {
+    described.set(c.id, c)
+    for (const alias of c.aliases ?? []) described.set(alias, c)
+  }
+  for (const [id, files] of anchors) {
+    if (!described.has(id)) errors.push(`anchor "${id}" (${files.join(', ')}) has no manifest entry`)
+  }
+  for (const c of manifest.components) {
+    if (![c.id, ...(c.aliases ?? [])].some((id) => anchors.has(id))) errors.push(`${c.source}: components ${c.id}: no element in the code carries this anchor`)
+  }
+  return errors
+}
+
+/** Anchor ids written as string literals in a source file. */
+export function anchorsIn(source) {
+  return [...source.matchAll(/(?:data-pz-id|pzId)\s*=\s*["']([^"']+)["']/g)].map((m) => m[1])
+}
+
+/** Lookups for the running app. */
+export function indexManifest(manifest) {
+  const byId = new Map()
+  for (const kind of KINDS) for (const e of manifest[kind]) byId.set(e.id, e)
+  for (const c of manifest.components) for (const a of c.aliases ?? []) byId.set(a, c)
+  return (id) => byId.get(id) ?? null
+}

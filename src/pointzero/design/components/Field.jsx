@@ -1,0 +1,90 @@
+// src/pointzero/design/components/Field.jsx — text inputs with inline validation.
+//
+// Label above, hint or error below, linked by aria-describedby. An error
+// states the cause and the fix (PRD §7.8); it is shown with an icon, not by
+// colour alone. Borders use ink-muted so the control meets 3:1 (WCAG 1.4.11).
+
+import { useId } from 'react'
+import { AlertCircle } from 'lucide-react'
+
+const CONTROL = 'w-full rounded-md border bg-page px-3 text-body text-ink transition-colors focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
+
+function Frame({ id, label, hint, error, counter, required, children }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {label && (
+        <label htmlFor={id} className="text-caption text-ink">
+          {label}{required && <span aria-hidden="true"> *</span>}
+        </label>
+      )}
+      {children}
+      {(error || hint || counter) && (
+        <div className="flex items-start justify-between gap-3">
+          {error ? (
+            <p id={`${id}-msg`} className="flex items-start gap-1.5 text-caption text-ink" role="status">
+              <AlertCircle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />
+              {error}
+            </p>
+          ) : hint ? (
+            <p id={`${id}-msg`} className="text-caption font-normal text-ink">{hint}</p>
+          ) : <span />}
+          {counter && <span className="text-caption font-normal text-ink tabular-nums">{counter}</span>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function TextField({ pzId, label, hint, error, counter, required, className = '', ...rest }) {
+  const id = useId()
+  return (
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
+      <input
+        id={id}
+        data-pz-id={pzId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-msg` : undefined}
+        aria-required={required || undefined}
+        className={`${CONTROL} h-9 ${error ? 'border-drop-accent' : 'border-ink-muted'} ${className}`}
+        {...rest}
+      />
+    </Frame>
+  )
+}
+
+export function TextArea({ pzId, label, hint, error, counter, required, className = '', ...rest }) {
+  const id = useId()
+  return (
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
+      <textarea
+        id={id}
+        data-pz-id={pzId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-msg` : undefined}
+        aria-required={required || undefined}
+        className={`${CONTROL} py-2 ${error ? 'border-drop-accent' : 'border-ink-muted'} ${className}`}
+        {...rest}
+      />
+    </Frame>
+  )
+}
+
+export function Checkbox({ pzId, label, description, className = '', ...rest }) {
+  const id = useId()
+  return (
+    <div className={`flex items-start gap-2 ${className}`}>
+      <input
+        id={id}
+        type="checkbox"
+        data-pz-id={pzId}
+        aria-describedby={description ? `${id}-desc` : undefined}
+        className="mt-[3px] h-4 w-4 flex-shrink-0 cursor-pointer rounded-xs accent-primary"
+        {...rest}
+      />
+      <label htmlFor={id} className="cursor-pointer select-none text-body text-ink">
+        {label}
+        {description && <span id={`${id}-desc`} className="block text-caption font-normal text-ink">{description}</span>}
+      </label>
+    </div>
+  )
+}

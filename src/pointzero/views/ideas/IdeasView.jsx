@@ -1,0 +1,275 @@
+// src/pointzero/views/ideas/IdeasView.jsx — every sprint (PRD §6.2).
+//
+// Cards or a table; search by title; filters for status, verdict and source,
+// kept in the URL (the home page's "in progress" pill links here with one
+// set); Scout's suggestions above the list; New sprint always visible.
+// Deleting hides the sprint at once and deletes it after 10 seconds unless
+// Undo is pressed (PRD §6.3).
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { TextField } from '../../design/components/Field.jsx'
+import { Segmented, EmptyState, Skeleton } from '../../design/components/Misc.jsx'
+import IdeaCard from './IdeaCard.jsx'
+import IdeaTable from './IdeaTable.jsx'
+import Suggested from './Suggested.jsx'
+import { loadItems, saveItem, deleteItem } from '../../core/storage.js'
+import { ideaRow, filterRows, sortRows } from '../../core/ideaRows.js'
+import { scoutIdeas } from '../../core/api.js'
+import { runSprint } from '../../core/runner.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
+import { usePaged } from '../../ui/usePaged.js'
+
+const PAGE = { cards: 12, table: 25 }
+const UNDO_MS = 10_000
+const STALE_RUN_MS = 5 * 60 * 1000
+
+const FILTERS = [
+  { key: 'status', label: 'Status', options: [['all', 'Any status'], ['in-progress', 'In progress'], ['draft', 'Draft'], ['running', 'Running'], ['complete', 'Complete'], ['partial', 'Partial'], ['failed', 'Failed'], ['legacy', 'Imported'], ['validated', 'Validated'], ['parked', 'Parked'], ['dropped', 'Dropped']] },
+  { key: 'verdict', label: 'Verdict', options: [['all', 'Any verdict'], ['BUILD', 'Build'], ['VALIDATE', 'Validate'], ['PARK', 'Park'], ['DROP', 'Drop'], ['none', 'No verdict yet']] },
+  { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Scout']] },
+]
+
+function Select({ filterKey, label, value, options, onChange }) {
+  return (
+    <label className="flex flex-col gap-1.5 text-caption text-ink">
+      {label}
+      <select
+        data-pz-id="ideas.filter"
+        data-pz-entity-id={filterKey}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink"
+      >
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function readView() {
+  try { return localStorage.getItem('pz_ideas_view') === 'table' ? 'table' : 'cards' } catch { return 'cards' }
+}
+
+export default function IdeasView() {
+  const [params, setParams] = useSearchParams()
+  const filters = {
+    query: params.get('q') ?? '',
+    status: params.get('status') ?? 'all',
+    verdict: params.get('verdict') ?? 'all',
+    source: params.get('source') ?? 'all',
+  }
+  const setFilter = (key, value) => {
+    const next = new URLSearchParams(params)
+    const param = key === 'query' ? 'q' : key
+    if (!value || value === 'all') next.delete(param); else next.set(param, value)
+    setParams(next, { replace: true })
+  }
+  const filtered = filters.query || filters.status !== 'all' || filters.verdict !== 'all' || filters.source !== 'all'
+
+  const [items, setItems] = useState(null)
+  const [hidden, setHidden] = useState(() => new Set())
+  const [deferred, setDeferred] = useState(() => new Set())
+  const [view, setView] = useState(readView)
+  const [sort, setSort] = useState({ key: 'updated', dir: 'desc' })
+  const [proposalBusy, setProposalBusy] = useState(false)
+  const [scouting, setScouting] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const [loadError, setLoadError] = useState(null)
+  const abortRef = useRef(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      setItems(await loadItems())
+      setLoadError(null)
+    } catch (e) {
+      setLoadError(e?.message ?? String(e))
+    }
+  }, [])
+
+  // First load, and recovery of runs left "running" by a closed tab.
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      let all
+      try { all = await loadItems() } catch (e) { if (live) setLoadError(e?.message ?? String(e)); return }
+      if (!live) return
+      setItems(all)
+      const stuck = all.filter((it) => it.status === 'running' && Date.now() - new Date(it.updatedAt).getTime() > STALE_RUN_MS)
+      if (!stuck.length) return
+      await Promise.all(stuck.map((it) => saveItem({
+        ...it, status: 'failed', error: 'The run was interrupted (the tab was closed). Press Retry to start it again.', updatedAt: new Date().toISOString(),
+      })))
+      if (live) setItems(await loadItems())
+    })()
+    return () => { live = false; abortRef.current?.abort() }
+  }, [])
+
+  const changeView = (v) => {
+    setView(v)
+    try { localStorage.setItem('pz_ideas_view', v) } catch { /* kept for this visit only */ }
+  }
+  const changeSort = (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))
+
+  const proposals = (items ?? []).filter((i) => i.status === 'proposed' && !deferred.has(i.id))
+  const rows = useMemo(() => {
+    const own = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).map((i) => ideaRow(i))
+    return sortRows(filterRows(own, filters), sort.key, sort.dir)
+  }, [items, hidden, filters.query, filters.status, filters.verdict, filters.source, sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const total = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).length
+  const paged = usePaged(rows, PAGE[view])
+
+  function handleDelete(row) {
+    setHidden((h) => new Set(h).add(row.id))
+    const unhide = () => setHidden((h) => { const n = new Set(h); n.delete(row.id); return n })
+    let undone = false
+    const timer = setTimeout(async () => {
+      if (undone) return
+      try {
+        await deleteItem(row.id)
+        await refresh()
+      } catch {
+        unhide()
+        showToast({ severity: 'error', title: 'Could not delete the sprint', body: 'The PointZero server did not answer. It is back in the list; try again once the server is running.' })
+      }
+    }, UNDO_MS)
+    showToast({
+      severity: 'info', title: 'Sprint deleted', body: row.title, durationMs: UNDO_MS,
+      actions: [{ label: 'Undo', onClick: (id) => { undone = true; clearTimeout(timer); unhide(); dismissToast(id) } }],
+    })
+  }
+
+  async function handleRetry(item) {
+    if (retrying) return
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    setRetrying(true)
+    const reset = { ...item, status: 'running', error: null, runLogs: ['Retrying the analysis…'], updatedAt: new Date().toISOString() }
+    try {
+      await saveItem(reset)
+      await refresh()
+      await runSprint(reset, () => { refresh() }, ctrl.signal)
+    } catch { /* the runner saves its errors on the sprint */ } finally {
+      setRetrying(false)
+      abortRef.current = null
+      refresh()
+    }
+  }
+
+  async function approve(item, edits) {
+    setProposalBusy(true)
+    try {
+      await saveItem({ ...item, ...edits, status: 'draft', updatedAt: new Date().toISOString() })
+      showToast({ severity: 'success', title: 'Added to your sprints', body: edits?.title ?? item.title, durationMs: 4000 })
+      await refresh()
+    } catch (e) {
+      showToast({ severity: 'error', title: 'Could not add it', body: e?.message ?? String(e) })
+    } finally { setProposalBusy(false) }
+  }
+
+  async function dismiss(item) {
+    setProposalBusy(true)
+    try {
+      await deleteItem(item.id)
+      showToast({ severity: 'info', title: 'Suggestion dismissed', body: item.title, durationMs: 3000 })
+      await refresh()
+    } catch (e) {
+      showToast({ severity: 'error', title: 'Could not dismiss it', body: e?.message ?? String(e) })
+    } finally { setProposalBusy(false) }
+  }
+
+  async function scout() {
+    setScouting(true)
+    try {
+      const res = await scoutIdeas()
+      if (res.state === 'saved') {
+        showToast({ severity: 'success', title: `Scout suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'Review them under “Suggested by Scout”.', durationMs: 6000 })
+        await refresh()
+      } else if (res.state === 'insufficient-evidence') {
+        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few sprints first; Scout works from them.' })
+      } else if (res.state === 'llm-failed') {
+        showToast({ severity: 'warning', title: 'Scout could not run', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.` })
+      } else {
+        showToast({ severity: 'info', title: 'No new ideas', body: res.skippedDuplicates > 0 ? `${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} repeated sprints you already have.` : 'Nothing well grounded this time. Try again after more sprints.' })
+      }
+    } catch (e) {
+      showToast({ severity: 'error', title: 'Scout failed', body: `${e?.message ?? e}. Check that the PointZero server is running.` })
+    } finally { setScouting(false) }
+  }
+
+  return (
+    <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-h1 text-ink">Ideas</h1>
+          <p className="text-body text-ink">Every sprint, its score, the evidence behind it and its verdict.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
+            {scouting ? 'Scouting…' : 'Suggest ideas'}
+          </Button>
+          <Button pzId="ideas.new-sprint" variant="primary" icon={Plus} to="/">New sprint</Button>
+        </div>
+      </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-4 py-3 text-body text-ink">
+          Could not load your sprints: {loadError}. Check that the PointZero server is running, then
+          <Button pzId="ideas.reload" variant="tertiary" size="sm" onClick={refresh} className="ml-1">try again</Button>
+        </div>
+      )}
+
+      <Suggested proposals={proposals} busy={proposalBusy} onApprove={approve} onReject={dismiss} onDefer={(it) => setDeferred((d) => new Set(d).add(it.id))} />
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-72">
+          <TextField pzId="ideas.search" label="Search by title" type="search" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Title contains…" />
+        </div>
+        {FILTERS.map((f) => (
+          <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
+        ))}
+        <div className="ml-auto">
+          <Segmented
+            pzId="ideas.view-toggle"
+            label="Show as"
+            value={view}
+            onChange={changeView}
+            options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
+          />
+        </div>
+      </div>
+
+      {items === null && !loadError ? (
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading sprints">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}
+        </div>
+      ) : total === 0 && !loadError ? (
+        <EmptyState icon={Lightbulb} title="No sprints yet" action={<Button pzId="ideas.empty.start" variant="primary" icon={Plus} to="/">Start a sprint</Button>}>
+          Describe a problem and PointZero analyses it, scores it and tells you whether to build, validate, park or drop it.
+        </EmptyState>
+      ) : rows.length === 0 && filtered ? (
+        <EmptyState icon={SearchX} title="No sprints match" action={<Button pzId="ideas.clear-filters" onClick={() => setParams({}, { replace: true })}>Clear search and filters</Button>}>
+          {total} sprint{total === 1 ? ' is' : 's are'} hidden by the search or filters.
+        </EmptyState>
+      ) : view === 'cards' ? (
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+          {paged.slice.map((r) => <IdeaCard key={r.id} row={r} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} />)}
+        </div>
+      ) : (
+        <IdeaTable rows={paged.slice} sort={sort} onSort={changeSort} onDelete={handleDelete} />
+      )}
+
+      {paged.pageCount > 1 && (
+        <nav aria-label="Pages" className="flex items-center justify-between gap-3">
+          <span className="text-caption font-normal text-ink tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} sprint{rows.length === 1 ? '' : 's'}</span>
+          <div className="flex items-center gap-1">
+            <Button pzId="ideas.page.prev" variant="tertiary" size="icon" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} aria-label="Previous page" />
+            <Button pzId="ideas.page.next" variant="tertiary" size="icon" icon={ChevronRight} onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} aria-label="Next page" />
+          </div>
+        </nav>
+      )}
+    </div>
+  )
+}

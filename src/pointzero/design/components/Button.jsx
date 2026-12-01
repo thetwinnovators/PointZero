@@ -1,0 +1,60 @@
+// src/pointzero/design/components/Button.jsx — the one button (PRD §7.6).
+//
+// Variants: primary (teal fill, one per screen), secondary (outline),
+// tertiary (text), destructive (outline in the error colour). States:
+// hover, pressed, focus ring, disabled, loading. Minimum height 32 px
+// (PRD §7.7). `to` renders a router link styled as a button. `pzId` is the
+// Copilot anchor (required by lint at every call site).
+
+import { Link } from 'react-router-dom'
+import { Loader2 } from 'lucide-react'
+
+const BASE = 'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none transition-colors disabled:cursor-not-allowed aria-disabled:cursor-not-allowed'
+
+const VARIANTS = {
+  primary: 'bg-primary text-page hover:bg-primary-hover active:bg-primary-pressed disabled:bg-line disabled:text-ink-muted aria-disabled:bg-line aria-disabled:text-ink-muted',
+  secondary: 'border border-primary text-primary bg-page hover:bg-primary-tint active:bg-primary-soft disabled:border-line disabled:text-ink-muted disabled:bg-page',
+  tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
+  destructive: 'border border-drop-accent text-ink bg-page hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
+}
+
+const SIZES = {
+  md: 'h-9 px-4 text-body',
+  sm: 'h-8 px-3 text-caption',
+  icon: 'h-8 w-8 text-body',
+}
+
+function buttonClass({ variant = 'secondary', size = 'md', className = '' } = {}) {
+  return `${BASE} ${VARIANTS[variant] ?? VARIANTS.secondary} ${SIZES[size] ?? SIZES.md} ${className}`
+}
+
+export default function Button({
+  pzId, variant = 'secondary', size = 'md', icon: Icon, iconRight: IconRight, loading = false,
+  to, type = 'button', disabled, className = '', children, ...rest
+}) {
+  const cls = buttonClass({ variant, size, className })
+  const content = (
+    <>
+      {loading
+        ? <Loader2 size={16} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
+        : Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" />}
+      {children}
+      {IconRight && !loading && <IconRight size={16} strokeWidth={1.5} aria-hidden="true" />}
+    </>
+  )
+  if (to && !disabled) {
+    return <Link to={to} data-pz-id={pzId} className={cls} {...rest}>{content}</Link>
+  }
+  return (
+    <button
+      type={type}
+      data-pz-id={pzId}
+      className={cls}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {content}
+    </button>
+  )
+}

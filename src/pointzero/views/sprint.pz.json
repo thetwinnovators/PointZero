@@ -1,0 +1,23 @@
+{
+  "pages": [
+    {
+      "id": "page.sprint",
+      "title": "Sprint",
+      "route": "/sprints/:id",
+      "purpose": "One sprint: its discovery questions, the six-stage analysis, the scorecard and verdict, and what to build. Redesigned into Define, Analyse, Decide and Build in Phase 4b.",
+      "phase": "Analyse",
+      "prerequisites": ["A sprint created from the home page"]
+    }
+  ],
+  "components": [
+    {
+      "id": "sprint.breadcrumb.link",
+      "label": "Breadcrumb",
+      "description": "The trail of links at the top of a sprint, starting with Ideas.",
+      "does": "Takes you back to the page named in the link.",
+      "appearsOn": ["page.sprint"],
+      "help": "Use the breadcrumb at the top of a sprint to go back to the Ideas list.",
+      "explain": "Shows where this sprint sits in PointZero; each link goes back one level."
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "concepts": [
+    {
+      "id": "concept.pillar",
+      "term": "Pillar",
+      "definition": "One of five areas every idea is scored on from 1 to 10: Desirability, Feasibility, Viability, Defensibility and Responsibility.",
+      "examples": ["Desirability 8/10: people clearly want this."]
+    },
+    {
+      "id": "concept.composite-score",
+      "term": "Score",
+      "definition": "A 0 to 100 number PointZero's code computes from the five pillar scores, weighted 25, 25, 20, 15 and 15. The model never sets it."
+    },
+    {
+      "id": "concept.pillar-coverage",
+      "term": "Pillar coverage",
+      "definition": "How many of the five pillars have a score. With fewer than five, the score is not comparable with other sprints."
+    },
+    {
+      "id": "concept.evidence-coverage",
+      "term": "Evidence coverage",
+      "definition": "How many scored pillars are backed by evidence that is not the model's own: your discovery work, or a web source you confirmed that is recent enough."
+    },
+    {
+      "id": "concept.verdict",
+      "term": "Verdict",
+      "definition": "What to do next, decided by code from the score and the evidence: Build, Validate, Park or Drop. Every verdict comes with its reason."
+    },
+    {
+      "id": "concept.freshness",
+      "term": "Freshness",
+      "definition": "How old a web source is: fresh under 24 months, aging under 60, stale after that. Stale or undated sources do not count unless you record why they still hold."
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule.build-needs-evidence",
+      "title": "Build needs real evidence",
+      "explanation": "A Build verdict needs a score of at least 70, no pillar below 4, and evidence that is not the model's own on at least 60% of the pillars. Otherwise the verdict is capped at Validate."
+    },
+    {
+      "id": "rule.code-decides",
+      "title": "Code decides the score and the verdict",
+      "explanation": "The score, the verdict and its reason are computed by PointZero's code from the pillar scores and evidence. Neither the model nor Copilot can set them."
+    }
+  ]
+}

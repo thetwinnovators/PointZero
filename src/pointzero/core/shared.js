@@ -2,7 +2,8 @@
 // Constants and small helpers shared between IdeasView.jsx and SprintView.jsx.
 // Single source of truth — update here, both views pick it up.
 
-import { DEFAULT_FRESHNESS, evidenceQualifies, blockedReason } from './freshness.js'
+import { DEFAULT_FRESHNESS, blockedReason } from './freshness.js'
+import { scoredPillars, evidenceCoverage } from './coverage.js'
 
 // ── Wedge taxonomy ────────────────────────────────────────────────────────────
 
@@ -161,13 +162,7 @@ export function computeVerdict(item, ctx = {}) {
   const pillars = item?.stage5?.pillars
   if (!pillars || typeof pillars !== 'object') return null
 
-  const entries = Object.entries(pillars)
-    .map(([name, v]) => ({
-      name,
-      score: Number(v?.score),
-      evidence: Array.isArray(v?.evidence) ? v.evidence : null,
-    }))
-    .filter((p) => Number.isFinite(p.score))
+  const entries = scoredPillars(pillars)
   if (!entries.length) return null
 
   const stored = Number(item?.compositeScore)
@@ -180,10 +175,7 @@ export function computeVerdict(item, ctx = {}) {
   // No evidence arrays at all → LLM-only data (coverage 0).
   const now = ctx.now ?? new Date()
   const thresholds = item?.researchSettings ?? DEFAULT_FRESHNESS
-  const evidenceMissing = entries.every((p) => !p.evidence || p.evidence.length === 0)
-  const coverage = evidenceMissing
-    ? 0
-    : entries.filter((p) => (p.evidence ?? []).some((e) => evidenceQualifies(e, now, thresholds))).length / entries.length
+  const { fraction: coverage, none: evidenceMissing } = evidenceCoverage(entries, now, thresholds)
   // Confirmed web sources that do not count only because of their age.
   const blocked = { stale: 0, undated: 0 }
   for (const p of entries) for (const e of p.evidence ?? []) {
