@@ -16,7 +16,7 @@ import { streamChat } from '../lib/llm/ollama.js'
 import { showToast } from '../notifications/toastStore.js'
 import {
   ideaName, slugify, isBuildKitUnlocked,
-  loadKitState, saveKitState,
+  loadKitState, saveKitState, hydrateKitState,
   deriveLaunchChecklist, createChecklistTasks, checklistToText,
   buildOnePagerMarkdown, buildLandingPagePayload, buildExperimentPlanPayload,
   buildPrototypePayload, finalizePrototypeHtml,
@@ -123,17 +123,19 @@ function PreviewBlock({ text, maxH = 240 }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function BuildKitTab({ item, verdictInfo, onError }) {
+export default function BuildKitTab({ item, verdictInfo, onError, onKitChange }) {
   const unlocked = isBuildKitUnlocked(verdictInfo?.verdict)
   const idea = ideaName(item)
 
   // Kit state, re-derived when the rendered item changes (adjust-during-render
   // pattern — https://react.dev/learn/you-might-not-need-an-effect).
-  const [kit, setKit] = useState(() => loadKitState(item?.id))
+  // hydrateKitState seeds the local cache from the saved `item.buildKit` when
+  // this browser has no copy, so the helpers below merge into the saved kit.
+  const [kit, setKit] = useState(() => hydrateKitState(item))
   const [kitItemId, setKitItemId] = useState(item?.id)
   if (item?.id !== kitItemId) {
     setKitItemId(item?.id)
-    setKit(loadKitState(item?.id))
+    setKit(hydrateKitState(item))
   }
 
   // Per-artifact phase: 'landing' | 'tasks' | 'experiments' | 'onepager' | null
@@ -161,6 +163,7 @@ export default function BuildKitTab({ item, verdictInfo, onError }) {
       ...extraTop,
     })
     setKit(next)
+    onKitChange?.(next)   // persist on the item → daemon build_kit_json
     return next
   }
 

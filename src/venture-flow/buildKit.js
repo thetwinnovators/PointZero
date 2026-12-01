@@ -10,11 +10,8 @@
 //   workflowArtifacts.js) → flowagent.v1 localStorage + synthetic storage
 //   event; useStore's external-write differ pushes them to the daemon
 //   knowledge store when it's online. We never import useStore here.
-// - Kit state lives in localStorage (fm_vf_build_kits keyed by item id), NOT
-//   on the venture item: the daemon PUT route only persists KNOWN_FIELDS
-//   (daemon/src/venture-flow/routes.ts) and `buildKit` isn't allowlisted —
-//   a round-trip through the daemon would silently drop it. Follow-up: add
-//   'buildKit' to the daemon allowlist + a column, then migrate this state.
+// - Kit state is persisted on the item (`item.buildKit` → daemon
+//   `build_kit_json`) and cached in localStorage; see buildKitStore.js.
 
 import * as flowtaskApi from '../flowtask/flowtaskApi.js'
 import { addDocumentDirect } from '../store/directDocumentStorage.js'
@@ -63,52 +60,11 @@ export function isBuildKitUnlocked(verdict) {
   return verdict === 'BUILD' || verdict === 'VALIDATE'
 }
 
-// ── Kit state persistence (localStorage fallback — see header note) ──────────
+// ── Kit state persistence ─────────────────────────────────────────────────────
+// Lives in buildKitStore.js, which has no imports so ventureFlowStorage can use
+// it. Re-exported here so existing callers keep working.
 
-export const KIT_STORAGE_KEY = 'fm_vf_build_kits'
-
-function readAllKits(storage = globalThis.localStorage) {
-  try {
-    const raw = storage?.getItem(KIT_STORAGE_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
-  } catch {
-    return {}
-  }
-}
-
-/** Kit state for one venture item, or null when none exists yet. */
-export function loadKitState(itemId, storage = globalThis.localStorage) {
-  if (!itemId) return null
-  const kit = readAllKits(storage)[itemId]
-  return kit && typeof kit === 'object' ? kit : null
-}
-
-/**
- * Merge `patch` into the stored kit for `itemId` and stamp generatedAt.
- * Shape: { generatedAt, documents: [docIds], tasksCreated: n, artifacts: {…} }.
- * `artifacts` entries merge per-key; `documents` is replaced when provided
- * (callers pass the already-deduped list).
- */
-export function saveKitState(itemId, patch, storage = globalThis.localStorage) {
-  if (!itemId) return null
-  const all = readAllKits(storage)
-  const prev = all[itemId] && typeof all[itemId] === 'object'
-    ? all[itemId]
-    : { documents: [], tasksCreated: 0, artifacts: {} }
-  const next = {
-    ...prev,
-    ...patch,
-    generatedAt: new Date().toISOString(),
-    documents: Array.isArray(patch?.documents) ? patch.documents : (prev.documents ?? []),
-    tasksCreated: typeof patch?.tasksCreated === 'number' ? patch.tasksCreated : (prev.tasksCreated ?? 0),
-    artifacts: { ...(prev.artifacts ?? {}), ...(patch?.artifacts ?? {}) },
-  }
-  all[itemId] = next
-  try { storage?.setItem(KIT_STORAGE_KEY, JSON.stringify(all)) } catch { /* quota — kit state is best-effort */ }
-  return next
-}
+export { KIT_STORAGE_KEY, loadKitState, saveKitState, hydrateKitState, rescueLocalKits } from './buildKitStore.js'
 
 // ── Knowledge-store document save (mirrors workflowArtifacts pattern) ─────────
 

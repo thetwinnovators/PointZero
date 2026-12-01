@@ -1,5 +1,6 @@
 // src/venture-flow/ventureFlowStorage.js
 import * as api from './ventureFlowApi.js'
+import { rescueLocalKits } from './buildKitStore.js'
 
 const STORAGE_KEY    = 'fm_vf_items'
 const MIGRATED_KEY   = 'fm_vf_migrated'
@@ -112,13 +113,20 @@ function migrateOnce() {
 
 export async function loadItems() {
   await migrateOnce()   // S2: triggers only on first call; no-ops if already done
+  let items
   try {
     const data = await api.listItems({ limit: MAX_ITEMS })
     if (!data?.items) return lsRead().map(migrateV1ToV2)
-    return data.items.map(migrateV1ToV2)
+    items = data.items.map(migrateV1ToV2)
   } catch {
     return lsRead().map(migrateV1ToV2)
   }
+  // Launch Kits that exist only in this browser's localStorage are copied onto
+  // their items on the daemon (build_kit_json). Only when the daemon answered:
+  // the fallback store is this browser's own copy and needs no rescue.
+  const rescued = await rescueLocalKits(items, api.upsertItem)
+  if (rescued.length) console.info(`[VentureFlow] Saved ${rescued.length} Launch Kit(s) from this browser to the daemon.`)
+  return items
 }
 
 export async function saveItem(item) {

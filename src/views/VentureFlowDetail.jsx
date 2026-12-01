@@ -718,6 +718,21 @@ export default function VentureFlowDetail() {
     await saveItem(updated)
   }
 
+  // Build Kit — persist every kit change on the item so it reaches the daemon
+  // (build_kit_json) instead of living only in this browser's localStorage.
+  // A full kit run fires several changes from one async chain; the ref keeps
+  // each save based on the latest item rather than the render that started it.
+  const latestItemRef = useRef(item)
+  latestItemRef.current = item
+  async function handleKitChange(kit) {
+    const base = latestItemRef.current
+    if (!base) return
+    const updated = { ...base, buildKit: kit, updatedAt: new Date().toISOString() }
+    latestItemRef.current = updated
+    setItem(updated)
+    await saveItem(updated)
+  }
+
   // ── AI Concept notes (editable, auto-saved) ───────────────────────────────
   const [aiConcept, setAiConcept] = useState('')
   useEffect(() => { if (item) setAiConcept(item.aiConcept ?? '') }, [item?.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2104,6 +2119,7 @@ export default function VentureFlowDetail() {
           item={item}
           verdictInfo={verdictInfo}
           onError={(field, message) => setGenerateError({ field, message })}
+          onKitChange={handleKitChange}
         />
       )}
 
