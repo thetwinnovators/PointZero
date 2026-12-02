@@ -65,6 +65,7 @@ export default function CopilotPanel() {
   const [streaming, setStreaming] = useState('')
   const abortRef = useRef(null)
   const listRef = useRef(null)
+  const asideRef = useRef(null)
   const inputRef = useRef(null)
 
   useEffect(() => subscribeCopilotHost(setHost), [])
@@ -212,11 +213,35 @@ export default function CopilotPanel() {
     await updateDraft(msgId, i, { status: r.ok ? 'undone' : d.status, message: r.message })
   }
 
+  // Beside the page, the window fills exactly the space below where it
+  // starts (under the header, and under the What's new banner until you scroll
+  // past it), so the message box stays on screen as the window's footer.
+  useEffect(() => {
+    if (!open && !shown) return undefined
+    const el = asideRef.current
+    if (!el) return undefined
+    let raf = 0
+    const fit = () => {
+      raf = 0
+      if (window.innerWidth < 1024) { el.style.height = ''; return }
+      const top = Math.max(0, el.getBoundingClientRect().top)
+      el.style.height = `${Math.round(window.innerHeight - top)}px`
+    }
+    const later = () => { if (!raf) raf = requestAnimationFrame(fit) }
+    fit()
+    window.addEventListener('scroll', later, { passive: true })
+    window.addEventListener('resize', later)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(later)
+    ro?.observe(document.body)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', later); window.removeEventListener('resize', later); ro?.disconnect() }
+  }, [open, shown])
+
   if (!open && !shown) return null
   const quick = QUICK[host?.kind === 'composer' ? 'composer' : host?.phase ?? 'none'] ?? QUICK.none
 
   return (
     <aside
+      ref={asideRef}
       aria-label="Copilot"
       data-pz-id="copilot.panel"
       data-state={open ? 'open' : 'closed'}
@@ -254,7 +279,7 @@ export default function CopilotPanel() {
         </div>
       )}
 
-      <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
         <DoItPanel />
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
