@@ -171,9 +171,12 @@
 
   /* Frosted glass (user, 2026-12-02): a translucent white panel that blurs
      what is behind it, with a light edge and a soft lift, to set a form apart
-     from a busy background. Falls back to a plain white card. */
+     from a busy background. Falls back to a plain white card. A slight teal
+     wash (25%) runs at 45 degrees from the top-left corner and fades out
+     (user, 2026-12-02). */
   .pz-glass {
     background-color: color-mix(in srgb, var(--color-page) 62%, transparent);
+    background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 25%, transparent), transparent 60%);
     border: 1px solid color-mix(in srgb, var(--color-page) 80%, transparent);
     box-shadow: var(--shadow-raised), inset 0 1px 0 color-mix(in srgb, var(--color-page) 90%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(140%);
