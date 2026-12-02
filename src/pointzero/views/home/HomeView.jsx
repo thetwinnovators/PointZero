@@ -201,7 +201,7 @@ export default function HomeView() {
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
         </div>
-        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px] lg:whitespace-nowrap">What problem do you want to solve?</h1>
+        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px] lg:whitespace-nowrap">{mode === 'idea' ? 'What problem do you want to solve?' : 'What is your client trying to solve?'}</h1>
         <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
           {mode === 'idea'
             ? 'Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.'
