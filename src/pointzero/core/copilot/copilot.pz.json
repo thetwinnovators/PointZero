@@ -108,6 +108,24 @@
       "tests": [
         "every registered action declares a risk and its approval points"
       ]
+    },
+    {
+      "id": "action.generate-image",
+      "name": "Generate images",
+      "description": "Copilot's generate_image tool: makes 1 to 4 images from a prompt you approve, with the provider chosen in Settings. The images appear in the chat and change nothing in the project.",
+      "risk": "medium",
+      "gates": [
+        "apply",
+        "send-prompt-off-machine"
+      ],
+      "reversible": false,
+      "tests": [
+        "generate_image: typed arguments, defaults and limits",
+        "/image improves the prompt from the request alone and proposes a Generate card",
+        "generate_image goes through the host and changes nothing in the project",
+        "makes two images by default, stores them marked AI-generated and unsaved, and counts them",
+        "keeps to the daily cap with a message that suggests later or another provider"
+      ]
     }
   ]
 }

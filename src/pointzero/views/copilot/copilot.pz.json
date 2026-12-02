@@ -274,6 +274,78 @@
       ],
       "help": "Apply the draft only if it says what you mean.",
       "explain": "The statement drives the whole analysis; Copilot adds no facts."
+    },
+    {
+      "id": "copilot.image.edit-prompt",
+      "label": "Edit the image prompt",
+      "description": "Text box on an image card, after Edit.",
+      "does": "Lets you change the prompt before anything is generated.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Change the words, then select Generate.",
+      "explain": "The prompt you see is exactly what is sent to the image provider; the server checks it again first."
+    },
+    {
+      "id": "copilot.image.remaining",
+      "label": "Images left today",
+      "description": "Line on an image card before you generate.",
+      "does": "Shows how many images today's limit still allows.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Ask for fewer images, or try after 00:00 UTC, when it reaches zero.",
+      "explain": "The limit is set in Settings, Image generation, so a free allowance is not used up by accident."
+    },
+    {
+      "id": "copilot.image.cancel",
+      "label": "Cancel",
+      "description": "Button on an image card while images are being made.",
+      "does": "Stops making the images.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Use it if the provider is slow or you want to change the prompt.",
+      "explain": "Images not made are not counted against today's limit, and the card stays open so you can edit and try again."
+    },
+    {
+      "id": "copilot.image.thumb",
+      "label": "AI-generated image",
+      "description": "Thumbnail under an image card in Copilot.",
+      "does": "Opens the image viewer with the whole set.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Open one to see it large, download it, or save it to Media.",
+      "explain": "Generated images are marked AI-generated and stay out of your project; nothing is saved until you choose Save to Media."
     }
   ]
 }

@@ -21,6 +21,10 @@ import { PILLAR_NAMES } from '../pillars.js'
 import { STAGE_KEYS, STAGE_LABELS } from '../stageMeta.js'
 import { PHASES, discoveryDone } from '../sprintFlow.js'
 import { validateNewSprint } from '../newSprint.js'
+import { IMAGE_TOOL, checkImageArgs, normalizeImageArgs } from './imageTool.js'
+
+/** Tool names the model may use for a registered action. */
+const ALIASES = { [IMAGE_TOOL]: 'generateImage' }
 
 /** Fields Copilot may draft into (the person applies; every apply can be undone). */
 export const COPILOT_FIELDS = {
@@ -193,6 +197,31 @@ export const ACTIONS = {
     },
     preview: (_a, item) => ({ kind: 'text', field: 'problemDiscovery', label: COPILOT_FIELDS.problemDiscovery, before: str(item?.problemDiscovery), after: '', overwrites: str(item?.problemDiscovery).trim().length > 0, text: 'Answers the questions in the target user’s voice. The answers are assumptions until you review them.' }),
   },
+  // Copilot's generate_image tool (imageTool.js). It changes nothing in the
+  // project: the images go to the chat and the viewer, and into Media only
+  // when the person saves them. Generate is its own approval, because free
+  // tiers have daily limits and the prompt may leave this computer.
+  generateImage: {
+    label: 'Generate images',
+    risk: 'medium',
+    gates: ['apply', 'send-prompt-off-machine'],
+    reversible: false,
+    check: (args, _item, env) => {
+      const why = checkImageArgs(args)
+      if (why) return why
+      if (env?.images === null) return 'PointZero could not reach its server to make images. Is it running?'
+      if (env?.images && !env.images.configured) return 'Image generation is not set up yet. Choose a provider in Settings, Image generation.'
+      return null
+    },
+    preview: (args, _item, env) => {
+      const a = normalizeImageArgs(args)
+      return {
+        kind: 'image', prompt: a.prompt, original: a.original, style: a.style, aspect_ratio: a.aspect_ratio, count: a.count,
+        provider: env?.images?.label ?? 'the image provider', local: !!env?.images?.local,
+        text: `Makes ${a.count} ${a.aspect_ratio} image${a.count === 1 ? '' : 's'}. They are AI-generated, appear here, and go into Media only if you save them.`,
+      }
+    },
+  },
   exportPdf: {
     label: 'Export the PDF',
     risk: 'medium',
@@ -209,7 +238,7 @@ export const ACTIONS = {
  * never take, with the reason.
  */
 export function planAction(item, proposal, env = {}) {
-  const name = str(proposal?.action)
+  const name = ALIASES[str(proposal?.action)] ?? str(proposal?.action)
   const args = proposal?.args && typeof proposal.args === 'object' ? proposal.args : {}
   if (NEVER[name]) return { ok: false, error: NEVER[name] }
   if (/^(set|update|change|write)(Score|Verdict|Rationale|CompositeScore)/i.test(name)) return { ok: false, error: NEVER.verdict }
@@ -221,7 +250,7 @@ export function planAction(item, proposal, env = {}) {
   if (error) return { ok: false, error }
   return {
     ok: true,
-    plan: { action: name, args, label: def.label, risk: def.risk, gates: def.gates, reversible: def.reversible, preview: def.preview(args, item) },
+    plan: { action: name, args, label: def.label, risk: def.risk, gates: def.gates, reversible: def.reversible, preview: def.preview(args, item, env) },
   }
 }
 
@@ -263,6 +292,16 @@ export async function applyAction(host, plan) {
     case 'startResearch': await host.startResearch({ pillars: args.pillars, ...(args.queries ? { queries: args.queries } : {}) }); return { ok: true, message: 'Web research started. Drafts will appear on the pillars.' }
     case 'navigate': host.navigate(args.to, args); return { ok: true, message: `Opened ${args.to}.` }
     case 'exportPdf': await host.exportPdf(); return { ok: true, message: 'The PDF is being made.' }
+    case 'generateImage': {
+      if (typeof host.generateImages !== 'function') return { ok: false, message: 'Images can be made from the Copilot panel only.' }
+      const a = normalizeImageArgs(args)
+      const r = await host.generateImages({ prompt: a.prompt, aspect_ratio: a.aspect_ratio, count: a.count, sprintId: item?.id ?? null })
+      const n = r.images?.length ?? 0
+      return {
+        ok: n > 0, images: r.images ?? [], quota: r.quota ?? null,
+        message: r.message ?? `${n} image${n === 1 ? '' : 's'} made. They are AI-generated and not saved yet; open one to save it to Media.`,
+      }
+    }
     case 'createSprint': {
       const sprintId = await host.createSprint({ title: str(args.title).trim(), problemStatement: str(args.problemStatement).trim() })
       return { ok: true, message: 'The project is created.', sprintId }

@@ -14,7 +14,7 @@ export async function getToken() {
 }
 
 async function call(path, opts = {}) {
-  const { method = 'GET', body, query } = opts
+  const { method = 'GET', body, query, signal } = opts
   const url = query
     ? `${BASE}${path}?${new URLSearchParams(
         Object.fromEntries(Object.entries(query).filter(([, v]) => v != null))
@@ -27,7 +27,7 @@ async function call(path, opts = {}) {
     const token = await getToken()
     const headers = { ...contentHeader }
     if (token) headers['authorization'] = `Bearer ${token}`
-    return fetch(url, { method, headers, body: rawBody })
+    return fetch(url, { method, headers, body: rawBody, ...(signal ? { signal } : {}) })
   }
 
   let res = await attempt()
@@ -59,6 +59,17 @@ export const getImageSettings  = ()      => call('/images/settings')
 export const saveImageSettings = (patch) => call('/images/settings', { method: 'PUT', body: patch })
 export const testImageProvider = ()      => call('/images/test', { method: 'POST' })
 export const getImageQuota     = ()      => call('/images/quota')
+/** Make images; abort `signal` to cancel (the server stops the provider call and gives back the quota). */
+export const generateImages    = (body, signal) => call('/images/generate', { method: 'POST', body, signal })
+export const getImageMeta      = (id)    => call(`/images/${id}/meta`)
+
+/** A generated image's bytes, as a Blob (the token cannot go on an <img src>). */
+export async function imageBlob(id) {
+  const token = await getToken()
+  const res = await fetch(`${BASE}/images/${encodeURIComponent(id)}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  if (!res.ok) throw new Error(`The image could not be loaded (HTTP ${res.status}).`)
+  return res.blob()
+}
 export const getItem      = (id)      => call(`/sprints/${id}`)
 export const upsertItem   = (item)    => call(`/sprints/${item.id}`, { method: 'PUT', body: item })
 export const deleteItem   = (id)      => call(`/sprints/${id}`,      { method: 'DELETE' })

@@ -22,6 +22,7 @@ import { PILLAR_NAMES, canonicalPillar } from '../pillars.js'
 import { buildGeneratePRDPayload } from '../sprintChatBridge.js'
 import { DOIT_RE } from './doit.js'
 import { isClientProject } from '../clientDiscovery.js'
+import { parseImageCommand, improvePromptMessages, finalPrompt, IMAGE_TOOL } from './imageTool.js'
 
 export const SOURCES = {
   code: 'From PointZero\'s own calculation',
@@ -44,6 +45,7 @@ export const COMMANDS = [
   { cmd: '/kit', hint: 'the launch kit; or /kit landing, /kit prototype, /kit experiments' },
   { cmd: '/revise', hint: 'revise a Build document, e.g. /revise prd add a pricing section (also spec, concept, testing)' },
   { cmd: '/export', hint: 'export the PDF' },
+  { cmd: '/image', hint: 'make images from a prompt you approve, e.g. /image 2 landscape a quiet cafe at dawn, style: watercolour' },
   { cmd: '/go', hint: 'go to define, analyse, decide, build, projects, settings or help' },
   { cmd: '/help', hint: 'how to do something, e.g. /help confirm a source' },
   { cmd: '/compare', hint: 'compare this project with others' },
@@ -61,7 +63,8 @@ const reply = (text, source = 'none', extra = {}) => ({ role: 'copilot', text, s
 function propose(out, item, proposal, env) {
   // A client project (Client Discovery D1) has no analysis or idea fields yet:
   // Copilot may only move between its phases.
-  if (isClientProject(item) && proposal.action !== 'navigate') {
+  // Making images changes nothing in the project, so it is allowed there too.
+  if (isClientProject(item) && proposal.action !== 'navigate' && proposal.action !== 'generateImage' && proposal.action !== IMAGE_TOOL) {
     out.refusals.push({ action: proposal.action, reason: 'Copilot cannot change a client project yet. You fill in Frame yourself.' })
     return out
   }
@@ -153,6 +156,19 @@ export async function respond(o) {
         const out = reply(`Retry ${keys.length === 1 ? 'this stage' : 'these stages'}, one at a time:`, 'code')
         for (const k of keys) propose(out, item, { action: 'retryStage', args: { stage: k } }, env)
         return out
+      }
+      case 'image': {
+        // generate_image (imageTool.js): the local model writes a fuller prompt
+        // from the request alone (no project facts); the card shows both and
+        // nothing is generated until Generate.
+        const a = parseImageCommand(cmd.arg)
+        if (a.prompt.length < 3) return reply('Say what the image should show, for example /image a quiet cafe at dawn. Add 1 to 4 for how many, landscape or portrait for the shape, and "style: …" at the end.', 'none')
+        if (env.images && !env.images.configured) return reply('Image generation is not set up yet. Choose a provider in Settings, Image generation.', 'manifest', { refs: ['settings.images.provider'] })
+        let improved = ''
+        try { improved = await collect(chat, improvePromptMessages(a), { num_predict: 160, temperature: 0.6, signal, onToken }) } catch (e) { if (signal?.aborted) throw e }
+        const prompt = finalPrompt(improved, a.prompt)
+        const note = prompt === a.prompt ? 'The model did not improve the prompt, so it is yours as written.' : 'The local model wrote a fuller prompt from your request.'
+        return propose(reply(`${note} Review or edit it, then select Generate. Free providers have daily limits.`, prompt === a.prompt ? 'none' : 'model'), item, { action: 'generateImage', args: { ...a, prompt, original: a.prompt } }, env)
       }
       case 'export': return propose(reply('Export the project report:', 'none'), item, { action: 'exportPdf', args: {} }, env)
       case 'kit': {

@@ -10,7 +10,8 @@ let cached = null
 /** { configured, provider, label, model, local } or null when the server cannot be reached. */
 export function loadImageSettings() {
   if (!cached) {
-    cached = api.getImageSettings().then((s) => ({
+    // Copilot works without image generation: any failure here is just "not available".
+    cached = Promise.resolve().then(() => api.getImageSettings()).then((s) => ({
       configured: !!s.configured,
       provider: s.provider,
       label: s.providers?.find((p) => p.id === s.provider)?.label ?? s.provider,

@@ -219,7 +219,9 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   })
 
   // Copilot's image generation (images/): settings, quota, storage and the provider chosen in Settings.
-  const images = new ImageService({ home, db: svc.db })
+  const images = new ImageService({ home, db: svc.db, getItem: (id) => svc.getItem(id) })
+  // Generated images nobody saved to Media go after a week (images/store.ts).
+  images.media.pruneUnsaved()
 
   // Idea Scout works from PointZero's own sprints: they stand in for the
   // documents and saved research it would otherwise read as evidence.
