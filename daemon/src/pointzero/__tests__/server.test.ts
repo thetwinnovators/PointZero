@@ -68,7 +68,7 @@ describe('PointZero server', () => {
   })
 
   it('serves the app with 200 on PointZero routes', async () => {
-    for (const url of ['/', '/ideas', '/settings', '/help', '/review', '/sprints/vf_x', '/sprints/vf_x/print/prd']) {
+    for (const url of ['/', '/ideas', '/settings', '/help', '/review', '/compare', '/sprints/vf_x', '/sprints/vf_x/print/prd']) {
       const r = await app.inject({ method: 'GET', url, headers: H })
       expect(r.statusCode, url).toBe(200)
       expect(r.body).toContain('<title>PointZero</title>')

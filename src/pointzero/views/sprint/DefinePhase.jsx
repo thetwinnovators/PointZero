@@ -2,6 +2,9 @@
 // and pressure-tested (PRD §6.1): problem statement, follow-up questions, the
 // discovery interview, and intent-driven discovery.
 
+import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
+import { originOf } from '../../core/provenance.js'
+import { markEdited } from '../../core/provenance.js'
 import ReviewBadge from '../review/ReviewBadge.jsx'
 import AttachmentsPanel from './AttachmentsPanel.jsx'
 import { useState } from 'react'
@@ -29,7 +32,8 @@ function ProblemCard({ s }) {
 
   async function saveEdit(andRun) {
     if (!check.ok) return
-    const next = { ...item, title: title.trim(), problemStatement: statement.trim(), updatedAt: new Date().toISOString() }
+    const changed = [title.trim() !== (item.title ?? '') && 'title', statement.trim() !== (item.problemStatement ?? '') && 'problemStatement'].filter(Boolean)
+    const next = { ...markEdited(item, changed), title: title.trim(), problemStatement: statement.trim(), updatedAt: new Date().toISOString() }
     await s.save(next)
     setEditing(false)
     if (andRun) s.run()
@@ -62,7 +66,10 @@ function ProblemCard({ s }) {
       ) : (
         <>
           <ReviewBadge item={item} target="problemStatement" />
-          <p className="whitespace-pre-wrap text-body text-ink" data-pz-review-target="problemStatement">{item.problemStatement || 'No problem statement yet. Select Edit to add one.'}</p>
+          <OriginChip origin={originOf(item, 'problemStatement')} />
+          <AIContent origin={originOf(item, 'problemStatement')}>
+            <p className="whitespace-pre-wrap text-body text-ink" data-pz-review-target="problemStatement">{item.problemStatement || 'No problem statement yet. Select Edit to add one.'}</p>
+          </AIContent>
         </>
       )}
     </Section>
@@ -77,6 +84,7 @@ function IntentDiscovery({ s }) {
     <>
       <GeneratedField
         pzId="define.intent.generate"
+        origin={originOf(item, 'intentDiscovery')}
         title="Intent-driven discovery"
         icon={Compass}
         description="Treats the idea as a proposed solution, not a confirmed problem: finds the intent beneath it, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months. The analysis reads its reframed request and guardrails."
@@ -151,6 +159,7 @@ export default function DefinePhase({ s }) {
 
       <GeneratedField
         pzId="define.questions.generate"
+        origin={originOf(item, 'followUpQuestions')}
         title="Follow-up questions"
         icon={HelpCircle}
         description="The questions to answer before designing anything: who exactly has the problem, what they have tried, what it costs."
@@ -169,6 +178,7 @@ export default function DefinePhase({ s }) {
 
       <GeneratedField
         pzId="define.interview.generate"
+        origin={originOf(item, 'problemDiscovery')}
         title="Discovery interview"
         icon={MessageSquare}
         description="The answers, as the target user would give them. Write them from real interviews if you have them; otherwise PointZero answers in the user's voice, and the answers are its inference, not evidence. The analysis unlocks once there are answers."

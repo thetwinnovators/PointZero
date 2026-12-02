@@ -3,6 +3,9 @@
 // specific messages for empty responses (FR-17), raw output (FR-19), and the
 // stage results. A failed stage never hides the others.
 
+import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
+import { combinedOrigin, originOf } from '../../core/provenance.js'
+import { markEdited } from '../../core/provenance.js'
 import { useEffect, useState } from 'react'
 import {
   Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle,
@@ -161,7 +164,15 @@ function ProblemBreakdown({ stage1 }) {
 function StageSlot({ s, keys, children }) {
   const { item } = s
   const has = keys.some((k) => item[k] != null)
-  if (has) return children
+  if (has) {
+    const origin = combinedOrigin(item, keys)
+    return (
+      <div className="flex flex-col gap-2">
+        <OriginChip origin={origin} />
+        <AIContent origin={origin}>{children}</AIContent>
+      </div>
+    )
+  }
   const isRunning = s.running || item.status === 'running'
   const st = stageStates(item, { running: isRunning }).find((x) => x.key === keys.at(-1))
   return (
@@ -190,7 +201,7 @@ export default function AnalysePhase({ s }) {
 
   async function addTo(key, entry) {
     const base = s.latest.current
-    await s.save({ ...base, [key]: [...(Array.isArray(base[key]) ? base[key] : []), entry], updatedAt: new Date().toISOString() })
+    await s.save({ ...markEdited(base, key), [key]: [...(Array.isArray(base[key]) ? base[key] : []), entry], updatedAt: new Date().toISOString() })
   }
 
   return (
@@ -255,6 +266,7 @@ export default function AnalysePhase({ s }) {
           {tab === 'competitors' && (
             <GeneratedField
               pzId="analyse.competitors.generate"
+              origin={originOf(item, 'competitiveResearch')}
               title="Competitive research"
               icon={Swords}
               description="Searches the web through your search service, then maps who else solves this, with [n] citations. Anything from the model's memory is labelled unverified. These are notes, not confirmed evidence; confirm sources in Decide."

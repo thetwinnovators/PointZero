@@ -20,6 +20,7 @@ export const OUTCOMES = new Set([
   'completed', 'stopped', 'waiting', 'missing-anchor', 'queued', 'provisional',
   'uploaded', 'permission', 'deleted', 'read', 'allowed-once', 'declined',
   'edited', 'replaced', 'rejected', 'flagged', 'stale', 'signed-off', 'reopened',
+  'helpful', 'not-helpful', 'mismatch',
 ])
 
 export class CopilotAudit {

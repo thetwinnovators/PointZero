@@ -9,8 +9,10 @@
 //   /settings                  the model and web research
 //   /help                      the Help center, from the manifest
 //   /review                    everything waiting for your review, by sprint
+//   /compare?ids=a,b           sprints side by side
 //   anything else              NotFound (the server also answers it with 404)
 
+import { WhatsNewBanner } from './views/help/WhatsNew.jsx'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
 import { loadItems } from './core/storage.js'
@@ -36,6 +38,7 @@ const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 const SettingsView = lazy(() => import('./views/settings/SettingsView.jsx'))
 const HelpView = lazy(() => import('./views/help/HelpView.jsx'))
 const ReviewIndex = lazy(() => import('./views/review/ReviewIndex.jsx'))
+const CompareView = lazy(() => import('./views/compare/CompareView.jsx'))
 
 /** How many items wait for review across sprints (the header badge, UA-9). Re-read on every page change and when a run ends. */
 function useReviewCount() {
@@ -109,6 +112,7 @@ export default function PointZeroApp() {
       </a>
       <Header />
       <HealthBanner />
+      <WhatsNewBanner />
       {/* Copilot is a panel beside the page (PRD §9.2): opening it narrows
           the page instead of covering it. Below 1024 px it becomes a drawer
           over the page (PRD §7.8). */}
@@ -125,6 +129,7 @@ export default function PointZeroApp() {
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/help" element={<HelpView />} />
             <Route path="/review" element={<ReviewIndex />} />
+            <Route path="/compare" element={<CompareView />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

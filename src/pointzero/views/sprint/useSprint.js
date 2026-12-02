@@ -25,6 +25,7 @@ import { showToast } from '../../ui/toastStore.js'
 import { DISCOVERY_STAGES } from '../../core/intentDiscovery.js'
 import { buildCompetitiveResearchPayload } from '../../core/sprintDocs.js'
 import { syncDerived } from '../../core/evidenceOps.js'
+import { markAI, markEdited } from '../../core/provenance.js'
 
 export const TEXT_FIELDS = [
   'followUpQuestions', 'problemDiscovery', 'competitiveResearch', 'intentDiscovery',
@@ -87,11 +88,16 @@ export function useSprint(id) {
 
   const debouncedSave = useMemo(() => debounce((next) => { saveItem(next).catch(() => {}) }, 600), [])
 
-  /** Edit a text field: shows at once, saves 600 ms after typing stops. */
-  const editField = useCallback((field, value) => {
+  /**
+   * Edit a text field: shows at once, saves 600 ms after typing stops. Your
+   * edit makes AI content "AI, edited by you" (provenance.js); Copilot's own
+   * typing animation passes { by: 'ai' } and leaves the origin to its Apply.
+   */
+  const editField = useCallback((field, value, { by = 'you' } = {}) => {
     const base = latest.current
     if (!base) return
-    const next = { ...base, [field]: value, updatedAt: now() }
+    const edited = by === 'you' ? markEdited(base, field) : base
+    const next = { ...edited, [field]: value, updatedAt: now() }
     setItem(next)
     debouncedSave(next)
   }, [debouncedSave, setItem])
@@ -165,8 +171,9 @@ export function useSprint(id) {
           ? 'The model spent its whole answer thinking and wrote nothing. Thinking models (for example qwen3) do this; pick a non-thinking model in Settings.'
           : 'The model sent back nothing. Ollama may be offline, or the model failed to load.' })
       }
-      // Keep what was there if nothing came back; otherwise save the new text.
-      await save({ ...latest.current, [field]: text || base[field] || '', updatedAt: now() })
+      // Keep what was there if nothing came back; otherwise save the new text, written by the AI.
+      const written = text ? markAI(latest.current, field, { model: OLLAMA_CONFIG.model, via: 'generate' }) : latest.current
+      await save({ ...written, [field]: text || base[field] || '', updatedAt: now() })
     }
     return { text, stopped: ctrl.signal.aborted, thinking: !!meta.thinking }
   }, [save, setItem])
@@ -226,7 +233,8 @@ export function useSprint(id) {
       genAbort.current = null
       // A stopped run keeps the exercises it finished.
       const done = doc.trim() !== head.trim()
-      await save({ ...latest.current, intentDiscovery: done ? doc.trim() : (base.intentDiscovery ?? ''), updatedAt: now() })
+      const written = done ? markAI(latest.current, 'intentDiscovery', { model: OLLAMA_CONFIG.model, via: 'generate' }) : latest.current
+      await save({ ...written, intentDiscovery: done ? doc.trim() : (base.intentDiscovery ?? ''), updatedAt: now() })
     }
   }, [save, setItem])
 

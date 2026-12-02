@@ -1,0 +1,123 @@
+{
+  "components": [
+    {
+      "id": "whatsnew.open",
+      "label": "See what's new",
+      "description": "See what's new, on the banner after an update.",
+      "does": "Opens What's new in Help.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review",
+        "page.compare"
+      ],
+      "help": "The banner shows once per update.",
+      "explain": "The list is generated from the app guide."
+    },
+    {
+      "id": "whatsnew.dismiss",
+      "label": "Dismiss",
+      "description": "Dismiss, on the What's new banner.",
+      "does": "Hides the banner until the next update.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review",
+        "page.compare"
+      ],
+      "help": "What's new stays in Help.",
+      "explain": "Remembered in this browser only."
+    },
+    {
+      "id": "whatsnew.page",
+      "label": "Open",
+      "description": "Open, for a new page in What's new.",
+      "does": "Opens the new page.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Try it out.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "whatsnew.group",
+      "label": "New on a page",
+      "description": "The new controls on one page, in What's new.",
+      "does": "Shows or hides the list.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Open a group to see each control.",
+      "explain": "Each has Show me."
+    },
+    {
+      "id": "whatsnew.show-me",
+      "label": "Show me",
+      "description": "Show me, for a new control in What's new.",
+      "does": "Highlights the new control, going to its page first.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Some controls need a sprint open.",
+      "explain": "Esc ends the highlight."
+    },
+    {
+      "id": "copilot.feedback",
+      "label": "Was this right?",
+      "description": "Helpful, Not helpful, or Doesn't match what I see, under a Copilot answer.",
+      "does": "Records your feedback on the answer.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review",
+        "page.compare"
+      ],
+      "help": "“Doesn't match what I see” tells PointZero its guide is out of date there.",
+      "explain": "Feedback stays on this computer and is added up in Help, Guide health."
+    },
+    {
+      "id": "help.practice.start",
+      "label": "Start a practice sprint",
+      "description": "Start a practice sprint, in Help.",
+      "does": "Creates a finished sprint with sample data and opens its Decide phase.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Try every phase and Copilot on it; delete it from Ideas when you are done.",
+      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of Idea Scout."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept.guide-health",
+      "term": "Guide health",
+      "definition": "How well the help matches the app: controls the guide describes that were not on the page, things on the page the guide does not describe, and your feedback on answers. Shown in Help, worst first."
+    },
+    {
+      "id": "concept.practice-sprint",
+      "term": "Practice sprint",
+      "definition": "A finished sprint with sample data, started from Help, for trying PointZero and Copilot without touching your own work. It is labelled Practice wherever it appears and left out of Idea Scout."
+    }
+  ]
+}

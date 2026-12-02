@@ -5,6 +5,8 @@
 // in the address (?phase=), so links, Back and Copilot's Show me can reach it.
 // Replaces the old eight-tab page (views/SprintView.jsx, deleted in Phase 4b).
 
+import { GraduationCap } from 'lucide-react'
+import { isPractice } from '../../core/practice.js'
 import { useEffect, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
@@ -26,6 +28,8 @@ import BuildPhase from './BuildPhase.jsx'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates } from '../../core/sprintFlow.js'
 import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
+import { applyOrigin } from '../../core/provenance.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { buildGeneratePRDPayload } from '../../core/sprintChatBridge.js'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
@@ -78,7 +82,8 @@ export default function SprintWorkspace() {
       env: { running: s.running, generating: s.generating },
       save: s.save,
       refresh: s.refresh,
-      updateField: (field, value) => s.save({ ...s.latest.current, [field]: value, updatedAt: new Date().toISOString() }),
+      // meta says who wrote it (provenance.js); Undo passes { restore } to put the old origin back.
+      updateField: (field, value, meta = {}) => s.save(applyOrigin({ ...s.latest.current, [field]: value, updatedAt: new Date().toISOString() }, field, meta, OLLAMA_CONFIG.model)),
       saveHistory: (history) => s.save({ ...s.latest.current, copilotHistory: history }),
       run: s.run,
       cancelRun: s.cancelRun,
@@ -89,7 +94,7 @@ export default function SprintWorkspace() {
       },
       startResearch: async (body) => { await apiStartResearch(s.latest.current.id, body); goTo('decide'); setTimeout(() => s.refresh(), 1500) },
       // Do it for me (Copilot update §4): the same Generate the Define buttons use.
-      typeField: (field, value) => s.editField(field, value),
+      typeField: (field, value) => s.editField(field, value, { by: 'ai' }),
       saveCopilot: (patch) => s.save({ ...s.latest.current, ...patch }),
       generateQuestions: () => generated('followUpQuestions', s.generate('followUpQuestions', buildFollowUpQuestionsPayload(s.latest.current))),
       generateDiscovery: async (context) => {
@@ -172,6 +177,14 @@ export default function SprintWorkspace() {
         </div>
       </div>
 
+      {isPractice(item) && (
+        <div role="note" className="border-b border-line bg-subtle">
+          <p className="mx-auto flex max-w-[1280px] items-center gap-2 px-6 py-2 text-body text-ink">
+            <GraduationCap size={16} strokeWidth={1.5} aria-hidden="true" />
+            Practice sprint with sample data. Try anything here, with or without Copilot; it is not real work, and you can delete it from Ideas.
+          </p>
+        </div>
+      )}
       <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
         {s.generateError && (
           <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">

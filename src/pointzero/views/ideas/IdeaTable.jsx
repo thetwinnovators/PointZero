@@ -2,6 +2,7 @@
 // Replaces the old Compare tab: the same pillar columns, plus status, verdict
 // and both coverages, for every sprint rather than scored ones only.
 
+import { isPractice } from '../../core/practice.js'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -62,6 +63,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete }) {
                   <Link to={`/sprints/${r.id}`} data-pz-id="ideas.table.open" data-pz-entity-id={r.id} className="line-clamp-1 font-medium text-ink hover:text-primary hover:underline underline-offset-2">
                     {r.title}
                   </Link>
+                  {isPractice(r.item) && <span className="text-caption font-normal text-ink">Practice sprint</span>}
                 </td>
                 <td className="px-3 py-2"><StatusChip status={r.status} /></td>
                 <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} provisional={provisional(r.item)?.reason} /> : <span className="text-caption font-normal">—</span>}</td>

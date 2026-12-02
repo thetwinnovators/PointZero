@@ -76,7 +76,7 @@ describe('sprint fields', () => {
     old.close()
     svc = new SprintService(path)
     const it = svc.getItem('old')!
-    expect(it).toMatchObject({ title: 'Old sprint', status: 'complete', schemaVersion: SCHEMA_VERSION, researchRuns: [], researchRaw: {}, researchSettings: null, disposition: null, pillarCoverage: null, verdictHistory: [], contextWarnings: {}, copilotHistory: [], copilotSessions: [], copilotAssumptions: [], projectContext: null, reviewItems: [], reviewSignoff: null })
+    expect(it).toMatchObject({ title: 'Old sprint', status: 'complete', schemaVersion: SCHEMA_VERSION, researchRuns: [], researchRaw: {}, researchSettings: null, disposition: null, pillarCoverage: null, verdictHistory: [], contextWarnings: {}, copilotHistory: [], copilotSessions: [], copilotAssumptions: [], projectContext: null, reviewItems: [], reviewSignoff: null, provenance: {} })
   })
 
   it('an older database gains columns added to FIELDS since', () => {

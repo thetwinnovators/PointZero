@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest'
 import {
-  renderSprintHtml, solutionDiagram, parseDiscovery, type SprintItem,
+  renderSprintHtml, solutionDiagram, parseDiscovery, aiTag, type SprintItem,
 } from '../sprintPdf.js'
 
 const full: SprintItem = {
@@ -316,5 +316,16 @@ describe('a provisional verdict', () => {
   it('is final once they are reviewed, or when there are none', () => {
     expect(renderSprintHtml({ ...full, copilotAssumptions: [{ ...open, reviewedAt: '2026-12-01' }] }, '2026-09-23')).not.toContain('Provisional')
     expect(renderSprintHtml(full, '2026-09-23')).not.toContain('Provisional')
+  })
+})
+
+// Phase 5e: who wrote what, in the PDF.
+describe('AI and you in the report', () => {
+  it('marks sections the AI wrote and explains the marks; stages of older sprints count as AI', () => {
+    const html = renderSprintHtml({ ...full, provenance: { problemDiscovery: { by: 'ai-edited' } } }, '2026-09-23')
+    expect(html).toContain('Sections marked (AI) were written by the AI')
+    expect(aiTag({ ...full, provenance: {} }, ['stage2'])).toBe(' (AI)')
+    expect(aiTag({ ...full, provenance: { stage2: { by: 'you' } } }, ['stage2'])).toBe('')
+    expect(aiTag({ ...full, problemDiscovery: 'x', provenance: { problemDiscovery: { by: 'ai-edited' } } }, ['problemDiscovery'])).toBe(' (AI, edited by you)')
   })
 })

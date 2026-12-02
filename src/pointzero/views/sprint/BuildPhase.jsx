@@ -3,6 +3,7 @@
 // Launch Kit, and exports. If the server cannot render the PDF, the message
 // says why and offers the Markdown instead (FR-24).
 
+import { originOf } from '../../core/provenance.js'
 import { useState } from 'react'
 import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, Rocket, FileDown } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -96,6 +97,7 @@ export default function BuildPhase({ s }) {
   const busyOther = (f) => !!s.generating && s.generating !== f
   const field = (key, props) => (
     <GeneratedField
+      origin={originOf(item, key)}
       value={item[key] ?? ''}
       onChange={(v) => s.editField(key, v)}
       onStop={s.stopGenerating}

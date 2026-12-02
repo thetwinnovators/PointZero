@@ -5,6 +5,8 @@
 // link; the card itself is not clickable, so its buttons are never nested
 // inside another control.
 
+import { GraduationCap } from 'lucide-react'
+import { isPractice } from '../../core/practice.js'
 import { Link } from 'react-router-dom'
 import { Trash2, RotateCcw, Loader2, AlertTriangle } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -52,6 +54,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusChip status={row.status} />
         {row.verdict && <VerdictBadge verdict={row.verdict.verdict} title={row.verdict.rationale} provisional={provisional(item)?.reason} />}
+        {isPractice(item) && <Chip icon={GraduationCap}>Practice</Chip>}
         {row.disposition && <Chip>Decision: {row.disposition.charAt(0).toUpperCase() + row.disposition.slice(1)}</Chip>}
         <span className="ml-auto text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
       </div>

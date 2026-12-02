@@ -4,10 +4,17 @@
 // help and Copilot cannot disagree and a new feature appears here by
 // shipping its manifest entry. Searchable; a glossary; the rules behind the
 // score; what Copilot can and cannot do; the commands; tours; shortcuts;
-// Show me on every control (SM-9). What's new arrives in Phase 5e.
+// Show me on every control (SM-9), and What's new (AW-7).
 
+import { GraduationCap } from 'lucide-react'
+import { saveItem } from '../../core/storage.js'
+import { practiceSprint } from '../../core/practice.js'
+import { Activity } from 'lucide-react'
+import GuideHealth from './GuideHealth.jsx'
+import { Sparkle } from 'lucide-react'
+import { WhatsNewList } from './WhatsNew.jsx'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Search, BookOpen, Scale, Sparkles, LayoutGrid, Terminal, Keyboard, Route, Crosshair } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { showMe, startTour } from '../copilot/guideStore.js'
@@ -41,6 +48,24 @@ function Entry({ title, children, id, showable = false }) {
         </button>
       )}
     </li>
+  )
+}
+
+/** Creates a practice sprint and opens it (Copilot update §6.7). */
+function PracticeStart() {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  async function start() {
+    setBusy(true); setError(null)
+    try { const p = practiceSprint(); await saveItem(p); navigate(`/sprints/${p.id}?phase=decide`) }
+    catch (e) { setError(`${e?.message ?? e}. Check that the PointZero server is running.`); setBusy(false) }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button pzId="help.practice.start" variant="secondary" size="sm" icon={GraduationCap} loading={busy} onClick={start}>Start a practice sprint</Button>
+      {error && <p className="text-caption font-normal text-ink" role="alert">{error}</p>}
+    </div>
   )
 }
 
@@ -86,6 +111,18 @@ export default function HelpView() {
             </details>
           )
         })}
+      </Section>
+
+      <Section id="help-whats-new" title="What's new" icon={Sparkle} description="New in this release, from the app guide. Show me points at each new control.">
+        <WhatsNewList />
+      </Section>
+
+      <Section id="help-guide-health" title="Guide health" icon={Activity} description="Where the help and the app disagree, from what Copilot noticed and what you reported. Worst first.">
+        <GuideHealth />
+      </Section>
+
+      <Section id="help-practice" title="Practice sprint" icon={GraduationCap} description="A finished sprint with sample data (community garden waiting lists), to try every phase and Copilot without touching your own work.">
+        <PracticeStart />
       </Section>
 
       <Section id="help-tours" title="Tours" icon={Route} description="Step-by-step walk-throughs that point at the real controls.">

@@ -8,6 +8,8 @@
 // Start is disabled until the rules in core/newSprint.js pass, with the first
 // failing rule shown beside it (FR-3).
 
+import { markAI, markEdited, markYou } from '../../core/provenance.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, User, Cpu, Globe } from 'lucide-react'
@@ -29,12 +31,28 @@ const STEPS = [
   { n: 5, phase: 'Build', who: 'PointZero', icon: Cpu, text: 'A PRD, a launch kit and exports.' },
 ]
 
+/** Who wrote the statement and the title. A proposed title comes from your own statement, by rule, not by the AI: it is yours. */
+function withOrigins(it, origin) {
+  let out = it
+  for (const f of ['title', 'problemStatement']) {
+    const by = origin[f] ?? 'you'
+    out = by === 'ai' ? markAI(out, f, { model: OLLAMA_CONFIG.model, via: 'copilot' })
+      : by === 'ai-edited' ? markEdited(markAI(out, f, { model: OLLAMA_CONFIG.model, via: 'copilot' }), f)
+        : markYou(out, f)
+  }
+  return out
+}
+
 export default function HomeView() {
   const navigate = useNavigate()
   const [statement, setStatement] = useState('')
   const [title, setTitle] = useState('')
   const [titleEdited, setTitleEdited] = useState(false)
   const [research, setResearch] = useState(false)
+  // Who wrote the statement and the title (provenance.js): Copilot's drafts
+  // are AI; your typing after that makes them "AI, edited by you".
+  const [origin, setOrigin] = useState({})
+  const youEdit = (field) => setOrigin((o) => ({ ...o, [field]: o[field] === 'ai' || o[field] === 'ai-edited' ? 'ai-edited' : 'you' }))
   const [touched, setTouched] = useState({ statement: false, title: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -58,9 +76,10 @@ export default function HomeView() {
     latest: () => null,
     env: {},
     composer: () => ({ title: effectiveTitle, problemStatement: statement, research }),
-    updateField: (field, value) => {
+    updateField: (field, value, meta = {}) => {
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
+      setOrigin((o) => ({ ...o, [field]: 'restore' in meta ? meta.restore?.by : meta.by ?? 'you' }))
     },
     navigate: () => {},
     typeField: (field, value) => {
@@ -69,11 +88,11 @@ export default function HomeView() {
     },
     // Do it for me's "Create the sprint": the composer's own save, then open it.
     createSprint: async ({ title: t, problemStatement }) => {
-      const created = { ...createItem(t, problemStatement), deepResearchEnabled: false, researchSettings: null }
+      const created = withOrigins({ ...createItem(t, problemStatement), deepResearchEnabled: false, researchSettings: null }, origin)
       await saveItem(created)
       return created.id
     },
-  }), [effectiveTitle, statement, research])
+  }), [effectiveTitle, statement, research, origin])
   const check = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
   const show = (field) => (tried || touched[field]) && check.errors[field]
 
@@ -85,7 +104,7 @@ export default function HomeView() {
     try {
       // researchSettings.enabled is what the server checks before any web search;
       // deepResearchEnabled is kept for older readers.
-      const item = { ...createItem(effectiveTitle.trim(), statement.trim()), deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null }
+      const item = withOrigins({ ...createItem(effectiveTitle.trim(), statement.trim()), deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null }, origin)
       await saveItem(item)
       if (run) navigate(`/sprints/${item.id}?run=questions`)
       else {
@@ -128,7 +147,7 @@ export default function HomeView() {
           required
           rows={7}
           value={statement}
-          onChange={(e) => setStatement(e.target.value)}
+          onChange={(e) => { setStatement(e.target.value); youEdit('problemStatement') }}
           onBlur={() => setTouched((t) => ({ ...t, statement: true }))}
           placeholder="Example: Independent gym owners lose members in the first 90 days because they cannot see who has stopped coming until the membership lapses."
           error={show('statement')}
@@ -141,7 +160,7 @@ export default function HomeView() {
           label="Title"
           required
           value={effectiveTitle}
-          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true) }}
+          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
           onBlur={() => setTouched((t) => ({ ...t, title: true }))}
           hint={titleEdited ? undefined : 'Proposed from your statement. Edit it if you like.'}
           error={show('title')}

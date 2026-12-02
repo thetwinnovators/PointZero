@@ -23,6 +23,8 @@ export function initPointZeroDb(db: Database.Database): void {
 
   // Rows from an earlier schema: the new columns above arrived with their
   // empty defaults, which is all a 3 → 4 upgrade needs.
+  // 9 → 10: one new column with an empty default; older sprints have no
+  // record, and the app infers only their analysis stages as AI.
   // 8 → 9: two new columns with empty defaults; no data changes.
   // 7 → 8: three new columns with empty defaults; no data changes.
   // 6 → 7: one new column (copilot_history_json); no data changes.

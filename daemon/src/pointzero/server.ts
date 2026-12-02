@@ -56,6 +56,7 @@ export const APP_ROUTES = [
   /^\/settings\/?$/,
   /^\/help\/?$/,
   /^\/review\/?$/,
+  /^\/compare\/?$/,
   /^\/sprints\/[^/]+\/?$/,
   /^\/sprints\/[^/]+\/print\/(sprint|user-test|prd)\/?$/,
 ]
@@ -196,7 +197,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   const ideaScout = new IdeaScout({
     loadState: async () => null,
     listDocuments: () => svc.listItems({ limit: 200 })
-      .filter((i: any) => i.status !== 'proposed')
+      .filter((i: any) => i.status !== 'proposed' && i.source !== 'practice')   // practice sprints are sample data
       .map((i: any) => ({ title: i.title, excerpt: i.shortSummary || i.problemStatement || null, tags: ['sprint'] })),
     listVentureItems: () => svc.listItems({ limit: 200 }) as any[],
     generate: async (prompt) => (await ollama.generate(prompt, { temperature: 0.7, timeoutMs: 180_000 })).text,

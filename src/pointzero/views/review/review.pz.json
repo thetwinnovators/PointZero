@@ -312,6 +312,11 @@
       "id": "concept.stale",
       "term": "Stale",
       "definition": "Content made from an earlier version of something you have since changed. Re-run it, or approve it as it is."
+    },
+    {
+      "id": "concept.origin",
+      "term": "AI or you",
+      "definition": "Content the AI wrote carries an “AI” label and a faint purple highlight; if you changed it afterwards it says “AI, edited by you”. Your own writing is unmarked. Hover a label to see which model wrote it and how. The score and the verdict are neither: PointZero's code computes them. Reports carry the same labels."
     }
   ],
   "rules": [
@@ -324,6 +329,11 @@
       "id": "rule.unreviewed-label",
       "title": "Reports say when they contain unreviewed content",
       "explanation": "While anything waits for review, every report carries “Contains unreviewed content” on the cover and the verdict is labelled provisional. The label goes only when nothing is pending."
+    },
+    {
+      "id": "rule.origin-recorded",
+      "title": "PointZero records who wrote each part",
+      "explanation": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Copilot, or by your typing. Sprints from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing."
     }
   ]
 }

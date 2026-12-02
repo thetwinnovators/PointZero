@@ -56,7 +56,7 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
       {message && <p className="text-caption font-normal text-ink" role="status">{message}</p>}
       {!done && (
         <div className="flex flex-wrap gap-2">
-          <Button pzId="copilot.draft.apply" data-pz-entity-id={plan.action} variant="primary" size="sm" icon={Check} onClick={() => onApply(p.kind === 'text' ? { ...plan, args: { ...plan.args, value } } : plan)}>
+          <Button pzId="copilot.draft.apply" data-pz-entity-id={plan.action} variant="primary" size="sm" icon={Check} onClick={() => onApply(p.kind === 'text' ? { ...plan, args: { ...plan.args, value }, edited: value !== (plan.preview?.after ?? '') } : plan)}>
             {plan.gates?.includes('start-run') ? 'Start' : plan.gates?.includes('send-queries-off-machine') ? 'Send queries' : 'Apply'}
           </Button>
           {p.kind === 'text' && <Button pzId="copilot.draft.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => setEditing((v) => !v)}>{editing ? 'Done' : 'Edit'}</Button>}

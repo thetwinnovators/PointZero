@@ -4,6 +4,9 @@
 // evidence, web research, the scorecard detail, and the disposition.
 // Nothing here computes a score or a verdict: it shows what code computed.
 
+import WhatIfPanel from './WhatIfPanel.jsx'
+import { OriginChip } from '../../design/components/Origin.jsx'
+import { originOf, isAI } from '../../core/provenance.js'
 import { useState } from 'react'
 import { Gauge, Scale, ChevronDown, ChevronRight, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -162,6 +165,12 @@ export default function DecidePhase({ s }) {
           <div className="flex flex-col gap-3" data-pz-id="decide.score">
             <Term concept="concept.composite-score"><span className="text-caption text-ink">Score, computed by PointZero from the five pillars</span></Term>
             {score != null ? <ScoreGauge score={score} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
+            {isAI(originOf(item, 'stage5')) && (
+              <p className="flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink">
+                <OriginChip origin={originOf(item, 'stage5')} prefix="Pillar scores: " />
+                PointZero computes the score from them; the AI does not set it.
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-3" data-pz-id="decide.coverage">
             <Term concept="concept.pillar-coverage">
@@ -227,6 +236,8 @@ export default function DecidePhase({ s }) {
       <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Open a pillar to review its sources, confirm or reject them, or add your own discovery evidence. Only evidence that is not the model's own counts.">
         <ul className="rounded-md border border-line">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
       </Section>
+
+      <WhatIfPanel item={item} />
 
       <Assumptions s={s} />
 

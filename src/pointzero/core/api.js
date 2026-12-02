@@ -76,7 +76,7 @@ export const cancelResearch = (id, runId) => call(`/sprints/${id}/research/runs/
 
 /** Record a Copilot event in the local audit log (PRD §9.7). Best effort: a failed write never blocks the action. */
 export const auditCopilot = (entry) => call('/copilot/audit', { method: 'POST', body: entry }).catch(() => null)
-export const listCopilotAudit = (sprintId) => call('/copilot/audit', { query: { sprintId } })
+export const listCopilotAudit = (sprintId, limit = 500) => call('/copilot/audit', { query: { sprintId, limit } })
 
 /** Idea Scout: drafts cited ideas from the sprints already saved. */
 export const scoutIdeas   = ()        => call('/sprints/scout',      { method: 'POST', body: {} })

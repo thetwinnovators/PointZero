@@ -8,6 +8,7 @@
 // discard, undo and refusal goes to the audit log. In a sprint, the
 // conversation is kept on the sprint (copilotHistory, last 50 messages).
 
+import AnswerFeedback from './AnswerFeedback.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Sparkles, X, Send, Square, Info, OctagonX } from 'lucide-react'
@@ -36,7 +37,7 @@ const QUICK = {
   build: ['/prd', '/export', '/kit'],
 }
 
-const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help' }
+const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review', compare: '/compare' }
 
 /** Controls an answer mentions, as Show me buttons (SM-1): explicit targets, then referenced controls. */
 function showMeTargets(m) {
@@ -84,7 +85,8 @@ export default function CopilotPanel() {
     navigate: (to) => ROUTES[to] && routerNavigate(ROUTES[to]),
   }, [host, routerNavigate])
 
-  const navigateAnywhere = useCallback((to) => {
+  const navigateAnywhere = useCallback((to, args = {}) => {
+    if (to === 'compare' && Array.isArray(args.ids) && args.ids.length) { routerNavigate(`/compare?ids=${args.ids.map(encodeURIComponent).join(',')}`); return }
     if (ROUTES[to]) { routerNavigate(ROUTES[to]); return }
     adapter.navigate?.(to)
   }, [adapter, routerNavigate])
@@ -118,6 +120,7 @@ export default function CopilotPanel() {
         drafts: out.proposals.map((plan) => ({ plan, status: 'proposed' })), refusals: out.refusals,
         ...(out.askFiles ? { askFiles: out.askFiles, question: out.question } : {}),
         ...(out.citations?.length ? { citations: out.citations } : {}),
+        ...(out.showme?.length ? { showme: out.showme } : {}),
       }
       if (out.doit) startDoIt({ request: out.doit.request, research: host?.kind === 'composer' ? host.composer().research : undefined })
       for (const p of out.proposals) audit(p.action, 'proposed', p.args)
@@ -216,6 +219,7 @@ export default function CopilotPanel() {
           <div key={m.id} className="flex flex-col gap-2">
             {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
             {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
+            {m.text && !m.askFiles && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
             {showMeTargets(m).length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {showMeTargets(m).map((t) => (

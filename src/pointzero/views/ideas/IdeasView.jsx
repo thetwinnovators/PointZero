@@ -6,6 +6,7 @@
 // Deleting hides the sprint at once and deletes it after 10 seconds unless
 // Undo is pressed (PRD §6.3).
 
+import { Columns3 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
@@ -209,6 +210,7 @@ export default function IdeasView() {
           <p className="text-body text-ink">Every sprint, its score, the evidence behind it and its verdict.</p>
         </div>
         <div className="flex items-center gap-2">
+          <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare sprints</Button>
           <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
             {scouting ? 'Scouting…' : 'Suggest ideas'}
           </Button>

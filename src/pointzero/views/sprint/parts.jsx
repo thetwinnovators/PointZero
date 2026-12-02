@@ -1,5 +1,6 @@
 // src/pointzero/views/sprint/parts.jsx — pieces the four phases share.
 
+import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { useId, useState } from 'react'
 import {
   Sparkles, Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
@@ -36,7 +37,7 @@ export function Section({ title, icon: Icon, actions, children, description, id 
  */
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(true)
@@ -48,6 +49,7 @@ export function GeneratedField({
       description={description}
       actions={(
         <>
+          {!generating && <OriginChip origin={origin} />}
           {extraActions}
           {generating ? (
             <>
@@ -63,6 +65,7 @@ export function GeneratedField({
       )}
     >
       <label htmlFor={id} className="sr-only">{title}</label>
+      <AIContent origin={generating ? null : origin} className="flex flex-col gap-2">
       <textarea
         id={id}
         data-pz-id="sprint.generated.text"
@@ -91,6 +94,7 @@ export function GeneratedField({
           {preview && <div className="rounded-md border border-line bg-subtle p-4" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
         </div>
       )}
+      </AIContent>
     </Section>
   )
 }

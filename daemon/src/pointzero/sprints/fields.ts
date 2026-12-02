@@ -35,8 +35,9 @@ export interface FieldSpec {
 // status (FR-20, FR-21). 6: pillarCoverage (FR-12), verdictHistory (FR-10),
 // contextWarnings (FR-18). 7: copilotHistory (PRD §9.5). 8: copilotSessions,
 // copilotAssumptions, projectContext (Do it for me). 9: reviewItems,
-// reviewSignoff (the review queue). Upgrades are in db.ts.
-export const SCHEMA_VERSION = 9
+// reviewSignoff (the review queue). 10: provenance (who wrote each field).
+// Upgrades are in db.ts.
+export const SCHEMA_VERSION = 10
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -120,6 +121,10 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'reviewItems',         column: 'review_items_json',     kind: 'json', empty: [], sqlDefault: "'[]'" },
   // { by, at } once nothing is pending (RV-7).
   { key: 'reviewSignoff',       column: 'review_signoff_json',   kind: 'json', empty: null },
+  // ── Schema 10 ──
+  // Who wrote each content field: { [field]: { by: 'ai' | 'you' | 'ai-edited',
+  // model, via, at, editedAt } } (src/pointzero/core/provenance.js).
+  { key: 'provenance',          column: 'provenance_json',       kind: 'json', empty: {}, sqlDefault: "'{}'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

@@ -151,6 +151,25 @@ export function provisionalReason(it: SprintItem): string {
   return `Provisional: ${parts.join(', and ')}, so this verdict is not final.`
 }
 
+// ── Who wrote what (same rules as src/pointzero/core/provenance.js) ──
+const STAGES = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']
+const filled = (v: unknown): boolean => (typeof v === 'string' ? v.trim().length > 0 : v != null && !(Array.isArray(v) && v.length === 0))
+function originOf(it: SprintItem, key: string): string | null {
+  if (!filled(it[key])) return null
+  const rec = ((it['provenance'] ?? {}) as Record<string, { by?: string }>)[key]
+  if (rec?.by) return rec.by
+  return STAGES.includes(key) ? 'ai' : null
+}
+/** " (AI)" or " (AI, edited by you)" after a section title, or ''. */
+export function aiTag(it: SprintItem, keys: string[]): string {
+  const all = keys.map((k) => originOf(it, k))
+  if (all.includes('ai')) return ' (AI)'
+  if (all.includes('ai-edited')) return ' (AI, edited by you)'
+  return ''
+}
+const ORIGIN_KEYS = ['problemStatement', 'problemDiscovery', 'intentDiscovery', 'competitiveResearch', 'aiConcept', 'userTestingNotes', 'prdNotes', 'techSpecNotes', ...STAGES]
+const anyAI = (it: SprintItem): boolean => ORIGIN_KEYS.some((k) => ['ai', 'ai-edited'].includes(originOf(it, k) ?? ''))
+
 /** Review-queue items still open (same rule as src/pointzero/core/review.js). */
 const openReview = (it: SprintItem): unknown[] => (Array.isArray(it['reviewItems']) ? (it['reviewItems'] as Array<Record<string, unknown>>) : [])
   .filter((r) => r && ['pending', 'skipped', 'stale'].includes(String(r['state'])))
@@ -173,10 +192,15 @@ const PAIN_COLOUR: Record<string, string> = {
 // ── Sections ─────────────────────────────────────────────────────────────────
 
 /** A heading with its lede, which travel together across a page break. */
-const pageHead = (n: string, title: string, lede: string): string =>
-  `<div class="sec-head"><div class="sec-n">${esc(n)}</div>`
-  + `<h1 class="page-title">${esc(title)}</h1></div>`
-  + (lede ? `<p class="page-lede">${rich(lede)}</p>` : '')
+const pageHead = (n: string, title: string, lede: string): string => {
+  // A title can end with an origin mark from aiTag(): it is shown as a label
+  // beside the title, so the title itself stays clean.
+  const m = title.match(/^(.*?) \((AI(?:, edited by you)?)\)$/)
+  const tag = m ? `<span class="ai-tag">${esc(m[2])}</span>` : ''
+  return `<div class="sec-head"><div class="sec-n">${esc(n)}</div>`
+    + `<h1 class="page-title">${esc(m ? m[1] : title)}</h1>${tag}</div>`
+    + (lede ? `<p class="page-lede">${rich(lede)}</p>` : '')
+}
 
 /** Printed where a stage produced nothing, instead of the section vanishing. */
 const absent = (what: string): string =>
@@ -210,6 +234,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
     <div class="hr-dark"></div>
     <div class="kicker">Innovation sprint report</div>
     ${unreviewedLabel(it) ? `<div class="kicker" style="color:${ACCENT_ON_LIGHT}">${esc(unreviewedLabel(it))}</div>` : ''}
+    ${anyAI(it) ? '<p class="standfirst">Sections marked (AI) were written by the AI; (AI, edited by you) were changed by you after. The score and the verdict are computed by PointZero.</p>' : ''}
     <h1>${esc(title)}</h1>
     ${summary ? `<p class="standfirst">${esc(summary)}</p>` : ''}
     ${verdict ? `<div class="score-box">
@@ -362,12 +387,12 @@ export function parseDiscovery(raw: unknown): DiscoveryQA[] {
  */
 function discovery(it: SprintItem): string {
   const raw = str(it.problemDiscovery)
-  const head = pageHead('03', 'The discovery interview',
+  const head = pageHead('03', 'The discovery interview' + aiTag(it, ['problemDiscovery']),
     'Answered in the target user\'s voice — by PointZero unless somebody typed over it. These are '
     + 'stated experience, not observed behaviour, and every stage below is derived from them.')
 
   if (!raw) {
-    return pageHead('03', 'The discovery interview', '')
+    return pageHead('03', 'The discovery interview' + aiTag(it, ['problemDiscovery']), '')
       + absent('The discovery stage writes this interview.')
   }
 
@@ -415,9 +440,9 @@ function framing(it: SprintItem): string {
   }).join('')
 
   if (!problem && rows.length === 0 && !evidence) {
-    return pageHead('02', 'The problem', '') + absent('Framing comes from the discovery stage.')
+    return pageHead('02', 'The problem' + aiTag(it, ['stage1']), '') + absent('Framing comes from the discovery stage.')
   }
-  return `${pageHead('02', 'The problem', problem)}
+  return `${pageHead('02', 'The problem' + aiTag(it, ['stage1']), problem)}
   ${rows.length ? `<table class="kv">${rows.map(([k, v]) =>
     `<tr><th>${esc(k)}</th><td>${rich(v)}</td></tr>`).join('')}</table>` : ''}
   ${evidence ? `<div class="note"><span class="note-k">Evidence the sprint had</span>
@@ -442,12 +467,12 @@ function framing(it: SprintItem): string {
  */
 function curated(it: SprintItem): string {
   const docs: Array<[string, string]> = ([
-    ['Intent-driven discovery', str(it.intentDiscovery)],
-    ['Competitive research', str(it.competitiveResearch)],
-    ['AI-enhanced concept', str(it.aiConcept)],
-    ['Virtual user testing', str(it.userTestingNotes)],
-    ['Product requirements', str(it.prdNotes)],
-    ['Technical specification', str(it.techSpecNotes)],
+    ['Intent-driven discovery' + aiTag(it, ['intentDiscovery']), str(it.intentDiscovery)],
+    ['Competitive research' + aiTag(it, ['competitiveResearch']), str(it.competitiveResearch)],
+    ['AI-enhanced concept' + aiTag(it, ['aiConcept']), str(it.aiConcept)],
+    ['Virtual user testing' + aiTag(it, ['userTestingNotes']), str(it.userTestingNotes)],
+    ['Product requirements' + aiTag(it, ['prdNotes']), str(it.prdNotes)],
+    ['Technical specification' + aiTag(it, ['techSpecNotes']), str(it.techSpecNotes)],
   ] as Array<[string, string]>).filter((d) => d[1].length > 0)
 
   if (docs.length === 0) {
@@ -468,7 +493,7 @@ function curated(it: SprintItem): string {
 function painPoints(it: SprintItem): string {
   const pains = arr<Record<string, unknown>>(it.stage2)
   if (pains.length === 0) {
-    return pageHead('04', 'What people hit', '') + absent('Pain points come from the discovery stage.')
+    return pageHead('04', 'What people hit' + aiTag(it, ['stage2']), '') + absent('Pain points come from the discovery stage.')
   }
   const rows = pains.map((p) => {
     const sev = str(p['severity']).toLowerCase()
@@ -487,7 +512,7 @@ function painPoints(it: SprintItem): string {
     return m
   }, {})
 
-  return `${pageHead('04', 'What people hit', `${pains.length} pain points, as the sprint recorded them.`)}
+  return `${pageHead('04', 'What people hit' + aiTag(it, ['stage2']), `${pains.length} pain points, as the sprint recorded them.`)}
   <div class="chips">${Object.entries(bySev).map(([k, n]) =>
     `<div class="chip"><span class="dot" style="background:${PAIN_COLOUR[k] ?? INK_TERTIARY}"></span>
       <span class="n">${n}</span><span class="l">${esc(k)}</span></div>`).join('')}</div>
@@ -512,7 +537,7 @@ function preparation(it: SprintItem): string {
     : arr<unknown>(it.assumptions)
 
   if (assumptions.length === 0) {
-    return pageHead('05', 'Before you build', '')
+    return pageHead('05', 'Before you build' + aiTag(it, ['stage6']), '')
       + absent('Assumptions come from the synthesis stage.')
   }
 
@@ -525,7 +550,7 @@ function preparation(it: SprintItem): string {
       dependency. An assumption carried into a build is a decision nobody made.</div></div></li>`
   }).join('')
 
-  return `${pageHead('05', 'Before you build',
+  return `${pageHead('05', 'Before you build' + aiTag(it, ['stage6']),
     'Each of these is something the sprint assumed rather than established. They are the '
     + 'preparation: the work that decides whether the rest is worth doing.')}
   <ol class="steps">${steps}</ol>`
@@ -536,7 +561,7 @@ function execution(it: SprintItem): string {
   const s6 = (it.stage6 ?? {}) as Record<string, unknown>
   const plan = arr<unknown>(s6['next30Days'])
   if (plan.length === 0) {
-    return pageHead('06', 'Execution', '') + absent('The 30-day plan comes from the synthesis stage.')
+    return pageHead('06', 'Execution' + aiTag(it, ['stage6']), '') + absent('The 30-day plan comes from the synthesis stage.')
   }
 
   const steps = plan.map((p, i) => {
@@ -554,7 +579,7 @@ function execution(it: SprintItem): string {
         <span><strong>Done when</strong> ${rich(test)}</span></div>` : ''}</div></li>`
   }).join('')
 
-  return `${pageHead('06', 'Execution',
+  return `${pageHead('06', 'Execution' + aiTag(it, ['stage6']),
     `The first thirty days, as the sprint set them out. ${plan.length} steps, in order.`)}
   <ol class="steps">${steps}</ol>`
 }
@@ -567,7 +592,7 @@ function scoring(it: SprintItem): string {
   const names = Object.keys(pillars)
 
   if (criteria.length === 0 && names.length === 0) {
-    return pageHead('07', 'How it scored', '') + absent('Scoring comes from the evaluation stage.')
+    return pageHead('07', 'How it scored' + aiTag(it, ['stage5']), '') + absent('Scoring comes from the evaluation stage.')
   }
 
   // A bar per pillar, drawn rather than described: the shape of a lopsided
@@ -603,7 +628,7 @@ function scoring(it: SprintItem): string {
     <td class="sub">${esc(c['rationale'])}</td>
   </tr>`).join('')
 
-  return `${pageHead('07', 'How it scored',
+  return `${pageHead('07', 'How it scored' + aiTag(it, ['stage5']),
     'The numbers behind the verdict. A pillar is a weighted view of the concept; the criteria '
     + 'below it are what the model actually rated.')}
   ${bars ? `<div class="bars">${bars}</div>` : ''}
@@ -651,7 +676,7 @@ function launchKit(it: SprintItem): string {
 function solution(it: SprintItem): string {
   const concepts = arr<Record<string, unknown>>(it.stage3)
   if (concepts.length === 0) {
-    return pageHead('09', 'The solution', '') + absent('Concepts come from the ideation stage.')
+    return pageHead('09', 'The solution' + aiTag(it, ['stage3']), '') + absent('Concepts come from the ideation stage.')
   }
   const pains = arr<Record<string, unknown>>(it.stage2)
   const painTitle = (id: string): string =>
@@ -674,7 +699,7 @@ function solution(it: SprintItem): string {
     `<span class="pill">${esc(painTitle(id))}</span>`).join('')}</div>` : ''}
   </div>`).join('')
 
-  return `${pageHead('09', 'The solution',
+  return `${pageHead('09', 'The solution' + aiTag(it, ['stage3']),
     'Read last, on purpose: a proposal met before the evidence is a pitch, and met after it is '
     + 'a conclusion.')}
   ${solutionDiagram(str(lead['title']), addressed.map(painTitle), str(it.wedge))}
@@ -789,6 +814,8 @@ section { break-before: page; }
   color: ${INK_TERTIARY}; letter-spacing: .04em; }
 h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
   letter-spacing: -.025em; margin: 0 0 2mm; break-after: avoid; }
+.ai-tag { font-size: 8.5pt; font-weight: 500; color: ${INK_SECONDARY}; border: .3mm solid ${INK_TERTIARY};
+  border-radius: 1mm; padding: .4mm 1.6mm; white-space: nowrap; }
 h2 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt; margin: 8mm 0 3mm;
   break-after: avoid; }
 .page-lede { font-size: 10.5pt; color: ${INK_SECONDARY}; max-width: 175mm; margin: 0 0 7mm;

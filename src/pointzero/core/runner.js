@@ -13,6 +13,7 @@ import { saveItem }            from './storage.js'
 import { buildStageMessages }  from './prompts.js'
 import { contextPressure }     from '../lib/llm/context.js'
 import { recompute }           from './evidenceOps.js'
+import { markAI }              from './provenance.js'
 
 // Stage problems are recorded on the item (stageErrors) for the UI; this is
 // the developer-facing trace of the same event.
@@ -145,6 +146,9 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   const stageData   = {}  // { stage1: <parsed>, stage2: <parsed>, … }
   const stageErrors = {}
   const stageRaw    = {}
+  // Stages the model wrote on this run: they are AI content (provenance.js).
+  const aiDone      = []
+  const aiOrigin    = () => markAI(item, aiDone, { model: OLLAMA_CONFIG.model, via: 'analysis' }).provenance
   if (selected) {
     // Stages not being retried keep what they have, and feed the ones that are.
     for (const { key } of STAGES) {
@@ -199,6 +203,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       // the parsers re-tested, from what the model actually wrote. A stage is
       // 1–3 KB at the 4096-token context ceiling.
       stageRaw[key]    = rawText
+      if (stageData[key] != null) aiDone.push(key)
 
       if (status !== 'success') {
         captureError({
@@ -230,6 +235,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
         stageErrors: normalizedStageErrors,
         stageRaw:    { ...stageRaw },
         contextWarnings: { ...contextWarnings },
+        provenance:  aiOrigin(),
       })
     }
 
@@ -298,6 +304,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       stage6:       stageData.stage6,
       stageErrors:  finalStageErrors,
       stageRaw,
+      provenance:   aiOrigin(),
       compositeScore:   s5data ? derived.compositeScore : compositeScore,
       verdict:          derived.verdict,
       verdictRationale: derived.verdictRationale,

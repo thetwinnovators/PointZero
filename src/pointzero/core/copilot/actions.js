@@ -150,7 +150,7 @@ export const ACTIONS = {
     risk: 'low',
     gates: [],
     reversible: true,
-    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help'].includes(to)) ? null : 'Copilot can go to Define, Analyse, Decide, Build, Ideas, Home, Settings or Help.'),
+    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'compare', 'review'].includes(to)) ? null : 'Copilot can go to Define, Analyse, Decide, Build, Ideas, Home, Settings, Help, Compare or Review.'),
     preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
   },
   // Do it for me (Copilot update §4). Each runs through the page's own
@@ -242,8 +242,10 @@ export async function applyAction(host, plan) {
   switch (plan.action) {
     case 'updateField': {
       const before = str(item?.[args.field])
-      await host.updateField(args.field, args.value)
-      return { ok: true, message: `${COPILOT_FIELDS[args.field]} updated.`, undo: before.trim() ? { action: 'updateField', args: { field: args.field, value: before } } : { action: 'restoreEmpty', args: { field: args.field } } }
+      const origin = item?.provenance?.[args.field] ?? null
+      // Who wrote it (provenance.js): the AI, or the AI then you, if you changed the draft before applying.
+      await host.updateField(args.field, args.value, { by: plan.edited ? 'ai-edited' : 'ai', via: plan.via ?? 'copilot' })
+      return { ok: true, message: `${COPILOT_FIELDS[args.field]} updated.`, undo: before.trim() ? { action: 'updateField', args: { field: args.field, value: before, origin } } : { action: 'restoreEmpty', args: { field: args.field } } }
     }
     case 'runAnalysis': host.run(); return { ok: true, message: 'The analysis has started.' }
     case 'retryStage': host.run({ only: [args.stage] }); return { ok: true, message: `Stage ${STAGE_KEYS.indexOf(args.stage) + 1} is running again.` }
@@ -259,7 +261,7 @@ export async function applyAction(host, plan) {
       return { ok: true, message: `Draft added to ${args.pillar}. It does not count until you replace or confirm it.`, undo: { action: 'rejectDraft', args: { pillar: args.pillar, id: entry.id } } }
     }
     case 'startResearch': await host.startResearch({ pillars: args.pillars, ...(args.queries ? { queries: args.queries } : {}) }); return { ok: true, message: 'Web research started. Drafts will appear on the pillars.' }
-    case 'navigate': host.navigate(args.to); return { ok: true, message: `Opened ${args.to}.` }
+    case 'navigate': host.navigate(args.to, args); return { ok: true, message: `Opened ${args.to}.` }
     case 'exportPdf': await host.exportPdf(); return { ok: true, message: 'The PDF is being made.' }
     case 'createSprint': {
       const sprintId = await host.createSprint({ title: str(args.title).trim(), problemStatement: str(args.problemStatement).trim() })
@@ -271,7 +273,8 @@ export async function applyAction(host, plan) {
       const before = str(item?.[field])
       const r = plan.action === 'writeQuestions' ? await host.generateQuestions() : await host.generateDiscovery(str(args.context))
       if (!r?.ok) return { ok: false, message: r?.message ?? 'The model returned nothing.' }
-      return { ok: true, message: `${COPILOT_FIELDS[field]} written.`, undo: before.trim() ? { action: 'updateField', args: { field, value: before } } : { action: 'restoreEmpty', args: { field } } }
+      const origin = item?.provenance?.[field] ?? null
+      return { ok: true, message: `${COPILOT_FIELDS[field]} written.`, undo: before.trim() ? { action: 'updateField', args: { field, value: before, origin } } : { action: 'restoreEmpty', args: { field } } }
     }
     default: return { ok: false, message: 'Unknown action.' }
   }
@@ -283,8 +286,8 @@ export async function applyAction(host, plan) {
  */
 export async function undoAction(host, undo) {
   const item = host.latest?.() ?? host.item
-  if (undo.action === 'updateField') { await host.updateField(undo.args.field, undo.args.value); return { ok: true, message: 'Restored the previous text.' } }
-  if (undo.action === 'restoreEmpty') { await host.updateField(undo.args.field, ''); return { ok: true, message: 'Restored the empty field.' } }
+  if (undo.action === 'updateField') { await host.updateField(undo.args.field, undo.args.value, { restore: undo.args.origin ?? null }); return { ok: true, message: 'Restored the previous text.' } }
+  if (undo.action === 'restoreEmpty') { await host.updateField(undo.args.field, '', { restore: null }); return { ok: true, message: 'Restored the empty field.' } }
   if (undo.action === 'rejectDraft') {
     const p = item?.stage5?.pillars?.[undo.args.pillar]
     if (!p) return { ok: false, message: 'That pillar is gone.' }

@@ -3,6 +3,7 @@
 // research. Moved unchanged from the old sprint page in Phase 4b, except that
 // the summary now names the disposition.
 
+import { originSuffix, originOf, isAI, ORIGIN_FIELDS } from './provenance.js'
 import { wedgeLabel, normalizeScoreEntry, computeVerdict } from './shared.js'
 import { verdictText } from './assumptions.js'
 import { unreviewedLabel } from './review.js'
@@ -44,6 +45,8 @@ export function buildMarkdownSummary(item) {
   const title = item.conceptTitle || item.title
   lines.push(`# ${title}`)
   // RV-8: a report with unreviewed content says so at the top.
+  // Who wrote what: a legend when anything here is the AI's (provenance.js).
+  if (ORIGIN_FIELDS.some((k) => isAI(originOf(item, k)))) lines.push('\n_Sections marked (AI) were written by the AI; (AI, edited by you) were changed by you after. Everything else is yours or computed by PointZero._')
   if (unreviewedLabel(item)) lines.push(`\n> **${unreviewedLabel(item)}.** Review it in PointZero before relying on this report.`)
   if (item.compositeScore != null) lines.push(`\n**Composite Score:** ${item.compositeScore} / 100 — ${scoreLabel(item.compositeScore)}`)
   const verdictInfo = item.verdict
@@ -52,18 +55,18 @@ export function buildMarkdownSummary(item) {
   if (verdictInfo) lines.push(`**Verdict:** ${verdictText(verdictInfo.verdict, item)}${verdictInfo.rationale ? ` — ${verdictInfo.rationale}` : ''}`)
   if (item.disposition?.value) lines.push(`**Decision:** ${item.disposition.value}${item.disposition.reason ? ` — ${item.disposition.reason}` : ''}`)
   if (item.wedge) lines.push(`**Wedge:** ${wedgeLabel(item.wedge)}`)
-  lines.push(`\n## Problem\n${item.problemStatement || ''}`)
+  lines.push(`\n## Problem${originSuffix(item, 'problemStatement')}\n${item.problemStatement || ''}`)
 
-  if (item.shortSummary) lines.push(`\n## Summary\n${item.shortSummary}`)
+  if (item.shortSummary) lines.push(`\n## Summary${originSuffix(item, 'stage6')}\n${item.shortSummary}`)
 
   // Stage 1 — problem deconstruction highlights
   const s1 = item.stage1
   if (s1) {
-    if (s1.who?.primary) lines.push(`\n## Target User\n${s1.who.primary}`)
+    if (s1.who?.primary) lines.push(`\n## Target User${originSuffix(item, 'stage1')}\n${s1.who.primary}`)
     const rootCause = s1.whyHow?.rootCause ?? s1.rootCause
-    if (rootCause) lines.push(`\n## Root Cause\n${rootCause}`)
+    if (rootCause) lines.push(`\n## Root Cause${originSuffix(item, 'stage1')}\n${rootCause}`)
     if (Array.isArray(s1.evidence) && s1.evidence.length) {
-      lines.push('\n## Evidence')
+      lines.push(`\n## Evidence${originSuffix(item, 'stage1')}`)
       for (const e of s1.evidence) {
         if (!e) continue
         if (typeof e === 'string') { lines.push(`- ${e}`); continue }
@@ -74,7 +77,7 @@ export function buildMarkdownSummary(item) {
 
   // Stage 2 — pain points
   if (Array.isArray(item.stage2) && item.stage2.length) {
-    lines.push('\n## Pain Points')
+    lines.push(`\n## Pain Points${originSuffix(item, 'stage2')}`)
     for (const p of item.stage2) {
       const sev = p.severity ? ` _(${p.severity})_` : ''
       lines.push(`- **${p.title}**${sev}${p.description ? ` — ${p.description}` : ''}`)
@@ -83,7 +86,7 @@ export function buildMarkdownSummary(item) {
 
   // Stage 3 — solutions
   if (Array.isArray(item.stage3) && item.stage3.length) {
-    lines.push('\n## Solution Concepts')
+    lines.push(`\n## Solution Concepts${originSuffix(item, 'stage3')}`)
     for (const s of item.stage3) {
       lines.push(`- **${s.title}**${s.pitch ? ` — ${s.pitch}` : ''}`)
       if (s.v1Scope) lines.push(`  - v1 scope: ${s.v1Scope}`)
@@ -93,7 +96,7 @@ export function buildMarkdownSummary(item) {
 
   // Stage 4 — feasibility
   if (Array.isArray(item.stage4) && item.stage4.length) {
-    lines.push('\n## Feasibility')
+    lines.push(`\n## Feasibility${originSuffix(item, 'stage4')}`)
     for (const f of item.stage4) {
       const eff = f.userScore ?? f.modelScore
       lines.push(`- ${f.name}: ${eff}/10 (weight ${f.weightPct}%)`)
@@ -103,7 +106,7 @@ export function buildMarkdownSummary(item) {
   // Stage 5 — scorecard pillars (scores are on the 1–10 scale)
   const s5 = item.stage5
   if (s5?.pillars) {
-    lines.push('\n## Scorecard Pillars')
+    lines.push(`\n## Scorecard Pillars${originSuffix(item, 'stage5')}`)
     for (const [name, val] of Object.entries(s5.pillars)) {
       lines.push(`- ${name}: ${val?.score ?? '—'}/10`)
     }
@@ -126,12 +129,12 @@ export function buildMarkdownSummary(item) {
   // Stage 6 — next 30 days + assumptions
   const s6 = item.stage6
   if (Array.isArray(s6?.next30Days) && s6.next30Days.length) {
-    lines.push('\n## Recommended Next 30 Days')
+    lines.push(`\n## Recommended Next 30 Days${originSuffix(item, 'stage6')}`)
     s6.next30Days.forEach((step, i) => lines.push(`${i + 1}. ${step}`))
   }
   const assumptions = Array.isArray(s6?.assumptions) ? s6.assumptions : (item.assumptions || [])
   if (assumptions.length) {
-    lines.push('\n## Assumptions')
+    lines.push(`\n## Assumptions${originSuffix(item, 'stage6')}`)
     for (const a of assumptions) lines.push(`- ${a}`)
   }
 
@@ -139,21 +142,21 @@ export function buildMarkdownSummary(item) {
   // heading tree, so demote them to sit under this report's ## sections rather
   // than competing with them.
   if (item.intentDiscovery?.trim()) {
-    lines.push('\n## Intent-Driven Discovery')
+    lines.push(`\n## Intent-Driven Discovery${originSuffix(item, 'intentDiscovery')}`)
     lines.push('_The request pressure-tested before scoping: the intent beneath it, the boundaries that must hold, and what the solution sets in motion. Where this conflicts with the problem statement above, this supersedes it._')
     lines.push(demoteHeadings(item.intentDiscovery))
   }
   if (item.competitiveResearch?.trim()) {
-    lines.push('\n## Competitive Research')
+    lines.push(`\n## Competitive Research${originSuffix(item, 'competitiveResearch')}`)
     lines.push('_Synthesised from live web results; [n] markers refer to the source list at the end of this section. Anything drawn from model memory is labelled unverified._')
     lines.push(demoteHeadings(item.competitiveResearch))
   }
 
   // Report tab generated content
-  if (item.aiConcept?.trim())           lines.push(`\n## AI Enhanced Concept\n${item.aiConcept}`)
-  if (item.userTestingNotes?.trim())    lines.push(`\n## Virtual User Testing\n${item.userTestingNotes}`)
-  if (item.prdNotes?.trim())            lines.push(`\n## Product Requirements Document\n${item.prdNotes}`)
-  if (item.techSpecNotes?.trim())       lines.push(`\n## Technical Specification\n${item.techSpecNotes}`)
+  if (item.aiConcept?.trim())           lines.push(`\n## AI Enhanced Concept${originSuffix(item, 'aiConcept')}\n${item.aiConcept}`)
+  if (item.userTestingNotes?.trim())    lines.push(`\n## Virtual User Testing${originSuffix(item, 'userTestingNotes')}\n${item.userTestingNotes}`)
+  if (item.prdNotes?.trim())            lines.push(`\n## Product Requirements Document${originSuffix(item, 'prdNotes')}\n${item.prdNotes}`)
+  if (item.techSpecNotes?.trim())       lines.push(`\n## Technical Specification${originSuffix(item, 'techSpecNotes')}\n${item.techSpecNotes}`)
 
   return lines.join('\n')
 }
