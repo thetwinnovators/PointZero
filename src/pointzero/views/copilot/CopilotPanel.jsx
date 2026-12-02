@@ -50,6 +50,10 @@ function showMeTargets(m) {
 let seq = 0
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`
 
+/** How long the panel takes to slide out (base.css, pz-drawer-out / pz-dock-out). */
+const EXIT_MS = 360
+const animates = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 export default function CopilotPanel() {
   const routerNavigate = useNavigate()
   const [host, setHost] = useState(null)
@@ -63,7 +67,20 @@ export default function CopilotPanel() {
   const inputRef = useRef(null)
 
   useEffect(() => subscribeCopilotHost(setHost), [])
-  useEffect(() => subscribePanel((p) => setOpen(p.open)), [])
+  // The panel stays in the page while it slides out, then leaves. Without
+  // motion (reduced motion, or no layout engine) it leaves at once.
+  const [shown, setShown] = useState(false)
+  const exitTimer = useRef(null)
+  useEffect(() => {
+    const off = subscribePanel((p) => {
+      clearTimeout(exitTimer.current)
+      setOpen(p.open)
+      if (p.open) setShown(true)
+      else if (!animates()) setShown(false)
+      else exitTimer.current = setTimeout(() => setShown(false), EXIT_MS)
+    })
+    return () => { clearTimeout(exitTimer.current); off?.() }
+  }, [])
   const [inControl, setInControl] = useState(false)
   useEffect(() => subscribeDoIt((d) => setInControl(!!d.session && IN_CONTROL.has(d.session.state))), [])
 
@@ -115,7 +132,7 @@ export default function CopilotPanel() {
     abortRef.current = ctrl
     try {
       const out = await respond({
-        text: t, item: ad.latest?.() ?? null, phase: live?.phase, manifest,
+        text: t, item: ad.latest?.() ?? null, phase: live?.phase, manifest, page: window.location.pathname,
         env: {
           ...(ad.env ?? {}), composer: live?.kind === 'composer' ? live.composer() : undefined,
           files: liveId ? { retrieve: (q, o) => retrieveAttachments(liveId, q, o) } : undefined,
@@ -192,16 +209,20 @@ export default function CopilotPanel() {
     await updateDraft(msgId, i, { status: r.ok ? 'undone' : d.status, message: r.message })
   }
 
-  if (!open) return null
+  if (!open && !shown) return null
   const quick = QUICK[host?.kind === 'composer' ? 'composer' : host?.phase ?? 'none'] ?? QUICK.none
 
   return (
     <aside
       aria-label="Copilot"
       data-pz-id="copilot.panel"
-      className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col border-l border-copilot bg-page shadow-pop lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:shadow-none"
+      data-state={open ? 'open' : 'closed'}
+      inert={!open || undefined}
+      className="pz-panel fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-copilot bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
       onKeyDown={(e) => { if (e.key === 'Escape' && !busy && !inControl) setPanelOpen(false) }}
     >
+      {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}
+      <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
       <header className="flex items-center gap-2 border-b border-line border-t-2 border-t-copilot px-4 py-3">
         <Sparkles size={18} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
         <h2 className="text-h3 text-ink">Copilot</h2>
@@ -293,6 +314,7 @@ export default function CopilotPanel() {
             ? <Button pzId="copilot.stop" variant="destructive" size="icon" icon={Square} aria-label="Stop" onClick={() => abortRef.current?.abort()} />
             : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} />}
         </form>
+      </div>
       </div>
     </aside>
   )

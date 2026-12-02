@@ -43,7 +43,7 @@ function Select({ filterKey, label, value, options, onChange }) {
         data-pz-entity-id={filterKey}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink"
+        className="h-9 rounded-md border border-ink-muted bg-page pl-2 pr-4 text-body font-normal text-ink"
       >
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -209,7 +209,7 @@ export default function IdeasView() {
           <h1 className="text-h1 text-ink">Ideas</h1>
           <p className="text-body text-ink">Every sprint, its score, the evidence behind it and its verdict.</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare sprints</Button>
           <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
             {scouting ? 'Scouting…' : 'Suggest ideas'}

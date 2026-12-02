@@ -8,6 +8,7 @@
 // Start is disabled until the rules in core/newSprint.js pass, with the first
 // failing rule shown beside it (FR-3).
 
+import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { useEffect, useMemo, useState } from 'react'
@@ -119,21 +120,25 @@ export default function HomeView() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[760px] flex-col gap-10 px-6 pb-16 pt-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {inProgress > 0 ? (
-          <Link to="/ideas?status=in-progress" data-pz-id="home.in-progress" className="inline-flex h-7 items-center gap-2 rounded-sm border border-primary-soft bg-primary-tint px-2.5 text-caption text-ink hover:border-primary">
-            <span className="tabular-nums">{inProgress}</span> {inProgress === 1 ? 'sprint' : 'sprints'} in progress
-          </Link>
-        ) : <span />}
-        <Link to="/ideas" data-pz-id="home.view-all" className="inline-flex items-center gap-1 text-body text-primary underline-offset-2 hover:underline">
-          View all ideas <ArrowRight size={14} strokeWidth={1.5} aria-hidden="true" />
+    <TechFrame>
+    <div className="mx-auto flex max-w-[760px] flex-col gap-8 px-6 pb-16 pt-8 md:pt-10">
+      <div className="flex flex-col gap-3">
+        {/* The step label, and one way to your ideas with how many are under way. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">01 · Define</p>
+        <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
+          Your ideas
+          {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
+          <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <h1 className="text-display font-light text-ink">What problem do you want to solve?</h1>
-        <p className="text-body text-ink">Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.</p>
+        </div>
+        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem do you want to solve?</h1>
+        <p className="max-w-[600px] text-h3 font-normal text-ink">Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.</p>
+        <div className="flex flex-wrap gap-1.5" aria-label="How PointZero runs here">
+          <DataChip label="model" title="The local model the analysis uses (Settings)">{OLLAMA_CONFIG.model}</DataChip>
+          <DataChip label="context" title="The model's context window, in tokens">{OLLAMA_CONFIG.numCtx}</DataChip>
+          <DataChip label="data" title="Sprints are stored by PointZero on this computer">local</DataChip>
+        </div>
       </div>
 
       <form
@@ -145,7 +150,7 @@ export default function HomeView() {
           pzId="home.composer.statement"
           label="Problem statement"
           required
-          rows={7}
+          rows={4}
           value={statement}
           onChange={(e) => { setStatement(e.target.value); youEdit('problemStatement') }}
           onBlur={() => setTouched((t) => ({ ...t, statement: true }))}
@@ -194,8 +199,11 @@ export default function HomeView() {
         </div>
       </form>
 
-      <section aria-labelledby="how-heading" className="flex flex-col gap-3">
-        <h2 id="how-heading" className="text-caption text-ink">How a sprint runs</h2>
+      <section aria-labelledby="how-heading" className="flex flex-col gap-4 pt-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="how-heading" className="text-h2 tracking-[-0.01em] text-ink">How a sprint runs</h2>
+          <span className="font-mono text-caption font-normal text-ink">5 steps</span>
+        </div>
         <ol className="grid gap-2 sm:grid-cols-5">
           {STEPS.map((s) => {
             const off = s.research && !research
@@ -203,15 +211,15 @@ export default function HomeView() {
             return (
               <li
                 key={s.n}
-                className={`flex flex-col gap-1.5 rounded-md border p-3 ${off ? 'border-dashed border-ink-muted bg-page' : 'border-line bg-subtle'}`}
+                className={`flex flex-col gap-1.5 rounded-md border p-3 ${off ? 'border-dashed border-ink-muted' : 'border-line bg-page shadow-card'}`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-caption tabular-nums text-ink">{s.n}</span>
+                  <span className="font-mono text-body font-normal text-primary">{String(s.n).padStart(2, '0')}</span>
                   <span className="inline-flex items-center gap-1 text-caption font-normal text-ink">
                     <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
                   </span>
                 </div>
-                <span className="text-body font-medium text-ink">{s.phase}{off && <span className="font-normal"> (off)</span>}</span>
+                <span className="text-body font-semibold text-ink">{s.phase}{off && <span className="font-normal"> (off)</span>}</span>
                 <span className="text-caption font-normal text-ink">{off ? 'Turned on by “Research thoroughly”.' : s.text}</span>
               </li>
             )
@@ -219,5 +227,6 @@ export default function HomeView() {
         </ol>
       </section>
     </div>
+    </TechFrame>
   )
 }

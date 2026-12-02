@@ -14,7 +14,7 @@ import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 /** A titled section of a phase. */
 export function Section({ title, icon: Icon, actions, children, description, id }) {
   return (
-    <section id={id} className="rounded-md border border-line bg-page" aria-labelledby={id ? `${id}-h` : undefined}>
+    <section id={id} className="rounded-md border border-line bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-ink">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
@@ -102,17 +102,21 @@ export function GeneratedField({
 const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTriangle, open: Circle, locked: Lock }
 const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Locked' }
 
-/** The four-phase stepper (PRD §6.1, FR-1). Each step is a tab. */
+/**
+ * The four-phase stepper (PRD §6.1, FR-1). Each step is a tab: a connected
+ * strip on the header's bottom edge, where the selected tab opens into the
+ * page below it (same grey, no line between them), with a teal bar on top.
+ */
 export function Stepper({ phases, states, current, onSelect }) {
   return (
     <nav aria-label="Sprint phases">
-      <ol role="tablist" className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <ol role="tablist" className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {phases.map((p, i) => {
           const s = states[p.id]
           const Icon = STEP_ICON[s.state]
           const on = current === p.id
           return (
-            <li key={p.id} className="flex">
+            <li key={p.id} className="flex min-w-[11rem] flex-1">
               <button
                 type="button"
                 role="tab"
@@ -121,10 +125,10 @@ export function Stepper({ phases, states, current, onSelect }) {
                 data-pz-id="sprint.stepper.phase"
                 data-pz-entity-id={p.id}
                 onClick={() => onSelect(p.id)}
-                className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary-soft'}`}
+                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-subtle bg-subtle before:bg-primary' : 'border-transparent border-b-line before:bg-transparent hover:bg-subtle/60 hover:before:bg-primary-soft'}`}
               >
-                <span className="flex items-center gap-2 text-body font-medium text-ink">
-                  <span className="tabular-nums">{i + 1}</span>
+                <span className={`flex items-center gap-2 text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
+                  <span className={`font-mono text-caption font-normal ${on ? 'text-primary' : 'text-ink'}`}>{String(i + 1).padStart(2, '0')}</span>
                   {p.label}
                   <Icon size={14} strokeWidth={1.5} className={`ml-auto ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
                   <span className="sr-only">({STEP_WORD[s.state]})</span>
@@ -195,6 +199,7 @@ const BANDS = [
 /** The 0–100 score on the verdict bands, with the number written out. */
 export function ScoreGauge({ score }) {
   const s = Math.max(0, Math.min(100, Number(score) || 0))
+  const band = BANDS.find((b) => Math.round(s) < b.to) ?? BANDS.at(-1)
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline gap-1" data-numeric>
@@ -206,10 +211,14 @@ export function ScoreGauge({ score }) {
           {BANDS.map((b) => <div key={b.label} className={b.cls} style={{ width: `${b.to - b.from}%` }} />)}
         </div>
         <div className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
-        <div className="mt-1 flex text-caption font-normal text-ink" aria-hidden="true">
-          {BANDS.map((b) => <span key={b.label} style={{ width: `${b.to - b.from}%` }}>{b.label}</span>)}
+        {/* The band edges as numbers (they fit at any width; band names did not). */}
+        <div className="relative mt-1 h-4 font-mono text-caption font-normal text-ink" aria-hidden="true">
+          {BANDS.slice(1).map((b) => <span key={b.label} className="absolute -translate-x-1/2" style={{ left: `${b.from}%` }}>{b.from}</span>)}
         </div>
       </div>
+      <p className="text-caption font-normal text-ink">
+        In the <span className="font-medium">{band.label}</span> band ({band.from}–{band.to === 100 ? 100 : band.to - 1}).
+      </p>
     </div>
   )
 }

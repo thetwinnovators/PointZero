@@ -382,6 +382,38 @@
       }
     },
     {
+      "id": "analyse.feasibility.view",
+      "label": "Board or Table",
+      "description": "Switch above the feasibility matrix.",
+      "does": "Shows the feasibility factors as a 2×2 board of notes (importance across, feasibility up) or as the table where scores are edited.",
+      "affects": "Only how the matrix is shown.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Choose Board to see where each factor sits, or Table to edit scores and read the reasons.",
+      "explain": "The board's middle lines are a score of 5.5 and a fair share of the weight. Top right: Strengths. Bottom right: Fix first. Top left: Easy, minor. Bottom left: Watch.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
+    },
+    {
+      "id": "analyse.feasibility.note",
+      "label": "Factor note",
+      "description": "A note on the feasibility board, one per factor.",
+      "does": "Opens that factor's row in the table, with its score ready to edit.",
+      "affects": "Nothing until you change the score in the table.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select a note to edit its score.",
+      "explain": "A note's place shows its weight (across) and score (up); the quadrant name and colour say the same thing. Hover to read the reason for the score.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
+    },
+    {
       "id": "analyse.feasibility.reevaluate",
       "label": "Reevaluate with PointZero",
       "description": "Button above the feasibility matrix.",

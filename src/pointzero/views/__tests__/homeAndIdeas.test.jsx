@@ -55,12 +55,13 @@ describe('HomeView', () => {
     expect(store.saved[0]).toMatchObject({ title: 'Gym churn', deepResearchEnabled: true, researchSettings: { enabled: true } })
   })
 
-  it('counts sprints in progress and links to them', async () => {
+  it('one link to your ideas, with how many are in progress', async () => {
     store.items = [{ id: '1', status: 'draft' }, { id: '2', status: 'failed' }, { id: '3', status: 'complete' }]
     at('/', <HomeView />)
-    const pill = await screen.findByText(/sprints in progress/)
-    expect(pill.closest('a').getAttribute('href')).toBe('/ideas?status=in-progress')
-    expect(pill.closest('a').textContent).toMatch(/^2/)
+    const link = (await screen.findByText(/Your ideas/)).closest('a')
+    expect(link.textContent).toBe('Your ideas (2 in progress)')
+    expect(link.getAttribute('href')).toBe('/ideas')
+    expect([...document.querySelectorAll('a[href^="/ideas"]')]).toHaveLength(1)        // no second link to the same place
   })
 })
 

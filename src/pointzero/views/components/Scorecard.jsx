@@ -45,7 +45,7 @@ function ScoreBar({ label, score, labelWidth = 'w-32' }) {
 
 function Panel({ title, children, ...rest }) {
   return (
-    <section {...rest} className="rounded-md border border-line bg-page p-4">
+    <section {...rest} className="rounded-md border border-line bg-page p-4 shadow-card">
       <h3 className="mb-3 text-body font-semibold text-ink">{title}</h3>
       {children}
     </section>

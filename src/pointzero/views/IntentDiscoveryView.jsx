@@ -126,7 +126,7 @@ function Rungs({ rungs, direction = 'up' }) {
  *  measure, so splitting the columns is what makes it readable. */
 function MeasureCard({ m, n }) {
   return (
-    <article className="overflow-hidden rounded-md border border-line bg-page">
+    <article className="overflow-hidden rounded-md border border-line bg-page shadow-card">
       <div className="flex items-baseline gap-2 border-b border-line px-4 py-2.5">
         <span className="text-caption font-normal tabular-nums text-ink">{String(n).padStart(2, '0')}</span>
         <h5 className="text-body font-semibold text-ink">{plain(m.title)}</h5>
@@ -290,7 +290,7 @@ function AntiGoalCards({ body }) {
     return (
       <div className="space-y-3">
         {rows.map((r, i) => (
-          <article key={i} className="overflow-hidden rounded-md border border-line bg-page">
+          <article key={i} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
             <div className="grid md:grid-cols-2">
               <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" tint="bg-drop-tint">
                 <p className="text-caption font-normal text-ink">{plain(r.antiGoal)}</p>
@@ -325,7 +325,7 @@ function AntiGoalCards({ body }) {
           two separate facts. Stacks below md. */}
       <div className="space-y-3">
         {ex.cards.map((c) => (
-          <article key={c.agId} className="overflow-hidden rounded-md border border-line bg-page">
+          <article key={c.agId} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
             <div className="grid md:grid-cols-2">
               {/* Left — what must not happen */}
               <PairHalf id={c.agId} label="Must not happen" tint="bg-drop-tint">
@@ -421,7 +421,7 @@ function FuturesCards({ body }) {
         <Field label={d.legacy ? 'Consequence branches' : `First-order effects (${d.effects.length})`}>
           <div className="grid gap-3 lg:grid-cols-2">
             {d.effects.map((e, i) => (
-              <article key={i} className="overflow-hidden rounded-md border border-line bg-page">
+              <article key={i} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
                 {e.title && (
                   <div className="border-b border-line bg-validate-tint px-4 py-2.5">
                     <div className="flex items-baseline gap-2">

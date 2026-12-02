@@ -293,7 +293,7 @@ ${sprintFacts(item).slice(0, 1500)}
       return reply(`${names} ${ask.length === 1 ? 'is' : 'are'} stored only, so I have not read ${ask.length === 1 ? 'it' : 'them'}. ${ask.length === 1 ? 'It' : 'They'} may help with this. Allow me to read ${ask.length === 1 ? 'it' : 'them'}?`, 'none', { askFiles: ask, question: text, refs: ['concept.attachment-permission'] })
     }
   }
-  const { messages, refs, cited } = buildCopilotMessages({ question: text, item, phase: o.phase, manifest, numCtx, history, files: files.passages ?? [] })
+  const { messages, refs, cited } = buildCopilotMessages({ question: text, item, phase: o.phase, manifest, numCtx, history, files: files.passages ?? [], page: o.page, composer: env.composer })
   const raw = await collect(chat, messages, { signal, onToken })
   if (!raw.trim()) return reply('The model returned nothing. Check the model in Settings (a thinking model can do this), then try again.', 'none')
   const used = (cited ?? []).map((f, i) => ({ ...f, tag: `F${i + 1}` })).filter((f) => raw.includes(`[${f.tag}]`))

@@ -1,0 +1,51 @@
+// src/pointzero/design/components/Frame.jsx — the technical surface for the
+// home page and the reference pages (Help, Review, Compare): the user's Sketch
+// and Supernova references, 2026-12-01, kept in light mode and in the palette.
+//
+// TechFrame: a hairline frame with "+" marks on its corners, over a faint
+// graph-paper grid, on the app's neutral background. DataChip: a real value
+// (a model name, an id, a count) in the monospace face. Decoration only: no
+// clicks, nothing read aloud.
+
+const CORNER = {
+  'top-left': '-left-1.5 -top-1.5',
+  'top-right': '-right-1.5 -top-1.5',
+  'bottom-left': '-bottom-1.5 -left-1.5',
+  'bottom-right': '-bottom-1.5 -right-1.5',
+}
+
+function CornerMark({ corner }) {
+  return (
+    <span aria-hidden="true" className={`pointer-events-none absolute hidden h-3 w-3 md:block ${CORNER[corner]}`}>
+      <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-ink-muted" />
+      <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-ink-muted" />
+    </span>
+  )
+}
+
+export function TechFrame({ children, className = '' }) {
+  return (
+    <div className="relative isolate overflow-hidden">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[640px]">
+        <div className="pz-grid absolute inset-0" />
+      </div>
+      <div className={`relative mx-auto max-w-[1120px] md:my-4 md:border md:border-line ${className}`}>
+        <CornerMark corner="top-left" />
+        <CornerMark corner="top-right" />
+        <CornerMark corner="bottom-left" />
+        <CornerMark corner="bottom-right" />
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** A value in the monospace face, with an optional plain label before it. */
+export function DataChip({ label, children, title }) {
+  return (
+    <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-sm border border-line bg-page px-1.5 text-caption font-normal text-ink" title={title}>
+      {label && <span>{label}</span>}
+      <span className="font-mono">{children}</span>
+    </span>
+  )
+}

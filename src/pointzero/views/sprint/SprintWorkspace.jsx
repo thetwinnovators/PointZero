@@ -111,6 +111,19 @@ export default function SprintWorkspace() {
     })
   }, [item, phase, s.running, s.generating]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Where content can stick below the sprint header (the Analyse stages
+  // column): the header's bottom edge, kept current as it changes height.
+  const headRef = useRef(null)
+  useEffect(() => {
+    const el = headRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const set = () => document.documentElement.style.setProperty('--pz-sprint-top', `${Math.round(el.getBoundingClientRect().height) + 56 + 16}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+
   if (s.missing) {
     return (
       <div className="mx-auto mt-24 max-w-lg px-6 text-center" role="alert">
@@ -150,8 +163,9 @@ export default function SprintWorkspace() {
 
   return (
     <div className="flex flex-col">
-      <div className="sticky top-14 z-20 border-b border-line bg-page">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 py-3">
+      <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
+        {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
             <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Ideas</Link>
             <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />

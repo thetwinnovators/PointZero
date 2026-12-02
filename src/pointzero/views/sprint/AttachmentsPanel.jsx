@@ -10,6 +10,7 @@
 // review (AT-13). Open shows the text, passage by passage (Show me for
 // citations, AT-6); Delete asks first (AT-11).
 
+import { Skeleton } from '../../design/components/Misc.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Paperclip, FileText, Eye, Lock, Download, Trash2, X, AlertTriangle, Upload } from 'lucide-react'
@@ -100,7 +101,11 @@ function Viewer({ s, a, passage, onClose }) {
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-3">
           {error && <p className="text-body text-ink" role="alert">{error}</p>}
-          {!parts && !error && <p className="text-body text-ink" role="status">Loading…</p>}
+          {!parts && !error && (
+            <div className="flex flex-col gap-2 py-2" role="status" aria-label="Loading the file's text">
+              <Skeleton className="h-3 w-24" /><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-11/12" /><Skeleton className="h-3 w-4/5" />
+            </div>
+          )}
           {parts && parts.length === 0 && <p className="text-body text-ink">{a.message ?? 'There is no text to show. Download the file to open it.'}</p>}
           {parts?.map((t, i) => (
             <section key={i} id={`file-passage-${i}`} aria-label={`Passage ${i + 1}`} className={`border-b border-line py-2 last:border-0 ${i === passage ? 'bg-copilot-tint' : ''}`}>

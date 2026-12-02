@@ -7,7 +7,7 @@
 import { useId } from 'react'
 import { AlertCircle } from 'lucide-react'
 
-const CONTROL = 'w-full rounded-md border bg-page px-3 text-body text-ink transition-colors focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
+const CONTROL = 'w-full rounded-md border bg-page px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
 
 function Frame({ id, label, hint, error, counter, required, children }) {
   return (

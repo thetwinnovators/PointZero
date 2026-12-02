@@ -273,9 +273,20 @@
       "explain": "PointZero keeps every stage's full raw answer for checking."
     },
     {
+      "id": "analyse.run.view",
+      "label": "Stage name",
+      "description": "Each stage's name in the Analysis stages column, on the right of Analyse.",
+      "does": "Opens the result that stage produced (Problem, Ideation, Feasibility or Report).",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select a stage's name to read what it produced.",
+      "explain": "The stages behind the result you are reading are marked with a teal bar. The scorecard (stage 5) is read in Decide."
+    },
+    {
       "id": "analyse.results.tab",
       "label": "Results tab",
-      "description": "The tabs under the Analysis list: Problem, Ideation, Feasibility, Report, Competitors.",
+      "description": "The tabs under Analysis results: Problem, Ideation, Feasibility, Report, Competitors.",
       "does": "Shows that part of the analysis.",
       "appearsOn": [
         "page.sprint.analyse"

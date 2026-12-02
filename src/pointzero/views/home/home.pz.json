@@ -15,8 +15,12 @@
       "description": "The large box where you describe the problem.",
       "does": "Holds the problem the whole sprint analyses. The title is proposed from its first sentence.",
       "affects": "Every stage of the analysis reads it.",
-      "appearsOn": ["page.home"],
-      "terms": ["problem statement"],
+      "appearsOn": [
+        "page.home"
+      ],
+      "terms": [
+        "problem statement"
+      ],
       "help": "Say what is broken, who it hurts, when it happens and why it matters. At least 40 characters.",
       "explain": "The problem statement is the basis of the sprint. Specific statements (who, when, what it costs) give sharper analysis."
     },
@@ -25,7 +29,9 @@
       "label": "Title",
       "description": "The sprint's name, proposed from the problem statement.",
       "does": "Names the sprint in the Ideas list and in exports. Once you edit it, PointZero stops proposing.",
-      "appearsOn": ["page.home"],
+      "appearsOn": [
+        "page.home"
+      ],
       "help": "Keep the proposed title or type your own. A title is required to start.",
       "explain": "PointZero proposes a short title from the first sentence of your statement; you can change it."
     },
@@ -35,7 +41,9 @@
       "description": "Checkbox that turns on web research for this sprint.",
       "does": "Lets the sprint search the web for recent sources, which you confirm before they count as evidence.",
       "affects": "Whether queries leave this computer; which sources can back the pillars.",
-      "appearsOn": ["page.home"],
+      "appearsOn": [
+        "page.home"
+      ],
       "help": "Tick Research thoroughly to add recent web sources. Your queries go to your search service.",
       "explain": "Web research is off unless you turn it on, because your search queries leave this computer. Sources it finds count only after you confirm them."
     },
@@ -45,7 +53,9 @@
       "description": "The primary button under the composer.",
       "does": "Creates the sprint and opens it with its first discovery questions.",
       "affects": "Creates a new sprint.",
-      "appearsOn": ["page.home"],
+      "appearsOn": [
+        "page.home"
+      ],
       "help": "Start is available once the statement has at least 40 characters and there is a title. The reason is shown beside it until then.",
       "explain": "Start saves the sprint and begins with discovery questions; the six-stage analysis follows once you have answered them."
     },
@@ -55,27 +65,25 @@
       "description": "Secondary action under the composer.",
       "does": "Saves the sprint without starting it and opens the Ideas list.",
       "affects": "Creates a new sprint with Draft status.",
-      "appearsOn": ["page.home"],
+      "appearsOn": [
+        "page.home"
+      ],
       "help": "Use Save as draft to keep an idea for later. It needs a title.",
       "explain": "Saves the problem as a draft sprint; you can open and start it later from the Ideas list."
     },
     {
       "id": "home.view-all",
-      "label": "View all ideas",
-      "description": "Link at the top right of the home page.",
-      "does": "Opens the Ideas list.",
-      "appearsOn": ["page.home"],
-      "help": "Select View all ideas to see every sprint.",
-      "explain": "Opens the list of all your sprints."
-    },
-    {
-      "id": "home.in-progress",
-      "label": "Sprints in progress",
-      "description": "Pill at the top left of the home page counting unfinished sprints.",
-      "does": "Opens the Ideas list filtered to sprints that are drafts, running, partial or failed.",
-      "appearsOn": ["page.home"],
-      "help": "Select the in-progress count to see sprints that still need work.",
-      "explain": "Counts sprints that are not finished: drafts, running, partial or failed runs."
+      "label": "Your ideas",
+      "description": "Your ideas, top right on the home page, with how many sprints are in progress.",
+      "does": "Opens the Ideas list, where every sprint is, with filters.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Filter the list by status to see the ones still in progress.",
+      "explain": "Opens the list of all your sprints.",
+      "aliases": [
+        "home.in-progress"
+      ]
     }
   ]
 }

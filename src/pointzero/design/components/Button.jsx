@@ -9,13 +9,14 @@
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 
-const BASE = 'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none transition-colors disabled:cursor-not-allowed aria-disabled:cursor-not-allowed'
+// Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
+const BASE = 'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-soft active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none disabled:active:translate-y-0 aria-disabled:cursor-not-allowed'
 
 const VARIANTS = {
-  primary: 'bg-primary text-page hover:bg-primary-hover active:bg-primary-pressed disabled:bg-line disabled:text-ink-muted aria-disabled:bg-line aria-disabled:text-ink-muted',
-  secondary: 'border border-primary text-primary bg-page hover:bg-primary-tint active:bg-primary-soft disabled:border-line disabled:text-ink-muted disabled:bg-page',
+  primary: 'bg-primary text-page shadow-button hover:bg-primary-hover hover:shadow-raised active:bg-primary-pressed active:shadow-button disabled:bg-line disabled:text-ink-muted aria-disabled:bg-line aria-disabled:text-ink-muted',
+  secondary: 'border border-primary text-primary bg-page shadow-card hover:bg-primary-tint hover:shadow-raised active:bg-primary-soft active:shadow-card disabled:border-line disabled:text-ink-muted disabled:bg-page',
   tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
-  destructive: 'border border-drop-accent text-ink bg-page hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
+  destructive: 'border border-drop-accent text-ink bg-page shadow-card hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
 }
 
 const SIZES = {

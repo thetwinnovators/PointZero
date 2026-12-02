@@ -50,7 +50,7 @@ export function ScoreBlock({ row, compact = false }) {
 export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   const { item } = row
   return (
-    <Card as="article" className="flex flex-col gap-3 p-4 hover:border-primary-soft" data-pz-entity="sprint" data-pz-entity-id={row.id}>
+    <Card as="article" interactive className="flex flex-col gap-3 p-4" data-pz-entity="sprint" data-pz-entity-id={row.id}>
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusChip status={row.status} />
         {row.verdict && <VerdictBadge verdict={row.verdict.verdict} title={row.verdict.rationale} provisional={provisional(item)?.reason} />}

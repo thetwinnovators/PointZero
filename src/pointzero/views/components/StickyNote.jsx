@@ -15,10 +15,12 @@ const CATEGORY_ICONS = {
 }
 
 // ── Severity → tint, icon and label (never colour alone) ───────────────────────
+// Significant: white with a sand stripe; the sand tint read too dark on the
+// neutral page (user, 2026-12-02).
 
 const SEVERITY_BG = {
   critical:    'bg-drop-tint',
-  significant: 'bg-park-tint',
+  significant: 'bg-page border-l-4',
   minor:       'bg-build-tint',
 }
 

@@ -1,8 +1,10 @@
 // src/pointzero/views/components/FeasibilityTable.jsx
 import { useState, useEffect, useRef } from 'react'
-import { Sparkles, RefreshCw, AlertCircle, RotateCcw, Square } from 'lucide-react'
+import { Sparkles, RefreshCw, AlertCircle, RotateCcw, Square, LayoutGrid, Table2 } from 'lucide-react'
 import { streamChat } from '../../lib/llm/ollama.js'
 import Button from '../../design/components/Button.jsx'
+import { Segmented } from '../../design/components/Misc.jsx'
+import FeasibilityBoard from './FeasibilityBoard.jsx'
 
 function extractJsonArray(text) {
   // Strip markdown fences if present
@@ -49,7 +51,18 @@ export default function FeasibilityTable({ factors, item, onChange }) {
   const [streamStatus,    setStreamStatus]    = useState('')   // live token preview
   const [freshIndices,    setFreshIndices]    = useState(null) // Set of row indices updated by AI
   const [evalError,       setEvalError]       = useState(null)
+  const [view,            setView]            = useState('board')  // the 2×2 board, or the editable table
+  const [focusRow,        setFocusRow]        = useState(null)     // a note opened from the board
   const abortRef = useRef(null)
+  const tableRef = useRef(null)
+
+  // A note selected on the board opens its row in the table, with the score ready to edit.
+  useEffect(() => {
+    if (view !== 'table' || focusRow == null) return
+    const input = tableRef.current?.querySelectorAll('[data-pz-id="analyse.feasibility.score"]')[focusRow]
+    input?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    input?.focus({ preventScroll: true })
+  }, [view, focusRow])
 
   // New factors from the parent replace the local copy (adjusting state while
   // rendering, as React recommends, rather than in an effect).
@@ -179,6 +192,13 @@ export default function FeasibilityTable({ factors, item, onChange }) {
         <span className="text-caption font-semibold text-ink">
           Feasibility matrix
         </span>
+        <Segmented
+          pzId="analyse.feasibility.view"
+          label="Show the matrix as"
+          value={view}
+          onChange={(v) => { setView(v); setFocusRow(null) }}
+          options={[{ value: 'board', label: 'Board', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
+        />
         <div className="flex-1" />
 
         {evalError && (
@@ -207,8 +227,13 @@ export default function FeasibilityTable({ factors, item, onChange }) {
         )}
       </div>
 
+      {view === 'board' && (
+        <FeasibilityBoard factors={localFactors} onOpen={(i) => { setFocusRow(i); setView('table') }} />
+      )}
+
       {/* ── Table ──────────────────────────────────────────────────────────────── */}
-      <div className="overflow-x-auto">
+      {view === 'table' && (
+      <div ref={tableRef} className="overflow-x-auto">
         <table className="w-full text-caption">
           <thead>
             <tr className="border-b border-line">
@@ -229,7 +254,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
               return (
                 <tr
                   key={index}
-                  className={`border-b border-line transition-colors ${isFresh ? 'bg-primary-tint' : 'hover:bg-subtle'}`}
+                  className={`border-b border-line transition-colors ${isFresh || index === focusRow ? 'bg-primary-tint' : 'hover:bg-subtle'}`}
                 >
                   <td className="min-w-[200px] px-4 py-2 text-left text-caption font-medium text-ink">
                     <div className="flex items-center gap-1.5">
@@ -305,6 +330,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
           </tfoot>
         </table>
       </div>
+      )}
 
       {freshIndices && freshIndices.size > 0 && !evaluating && (
         <div className="mt-3 flex items-center gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink">

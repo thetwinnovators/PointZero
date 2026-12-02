@@ -6,6 +6,7 @@
 // score; what Copilot can and cannot do; the commands; tours; shortcuts;
 // Show me on every control (SM-9), and What's new (AW-7).
 
+import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
 import { GraduationCap } from 'lucide-react'
 import { saveItem } from '../../core/storage.js'
 import { practiceSprint } from '../../core/practice.js'
@@ -15,7 +16,7 @@ import { Sparkle } from 'lucide-react'
 import { WhatsNewList } from './WhatsNew.jsx'
 import { useMemo, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import { Search, BookOpen, Scale, Sparkles, LayoutGrid, Terminal, Keyboard, Route, Crosshair } from 'lucide-react'
+import { BookOpen, Scale, Sparkles, LayoutGrid, Terminal, Keyboard, Route, Crosshair } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { showMe, startTour } from '../copilot/guideStore.js'
 import { keyLabel } from '../../core/copilot/shortcuts.js'
@@ -76,10 +77,17 @@ export default function HelpView() {
   const pages = [...manifest.pages].sort((a, b) => PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase))
 
   return (
-    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
+    <TechFrame>
+    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1 text-ink">Help</h1>
         <p className="text-body text-ink">Everything PointZero can do, from the same guide Copilot answers from.</p>
+        <div className="flex flex-wrap gap-1.5 pt-1" aria-label="The app guide">
+          <DataChip label="guide" title="The app guide's version: a hash of every entry">{version}</DataChip>
+          <DataChip label="controls">{manifest.components.length}</DataChip>
+          <DataChip label="terms">{manifest.concepts.length}</DataChip>
+          <DataChip label="Copilot actions">{manifest.actions.length}</DataChip>
+        </div>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -157,7 +165,7 @@ export default function HelpView() {
         <ul>{COMMANDS.map((c) => <Entry key={c.cmd} id={c.cmd} title={c.cmd}>{c.hint}</Entry>)}</ul>
       </Section>
 
-      <p className="flex items-center gap-1.5 text-caption font-normal text-ink"><Search size={12} strokeWidth={1.5} aria-hidden="true" />Guide version {version}: {manifest.components.length} controls, {manifest.concepts.length} terms, {manifest.actions.length} Copilot actions.</p>
     </div>
+    </TechFrame>
   )
 }

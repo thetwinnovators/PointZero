@@ -5,14 +5,16 @@ import { useId, useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { lookup } from '../../manifest/index.js'
 
-export function Card({ as: Tag = 'div', className = '', children, ...rest }) {
-  return <Tag className={`rounded-md border border-line bg-page ${className}`} {...rest}>{children}</Tag>
+/** A white surface with a soft shadow. `interactive` cards (ones you open) lift on hover. */
+export function Card({ as: Tag = 'div', interactive = false, className = '', children, ...rest }) {
+  const lift = interactive ? 'transition-[box-shadow,transform,border-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary-soft hover:shadow-raised' : ''
+  return <Tag className={`rounded-md border border-line bg-page shadow-card ${lift} ${className}`} {...rest}>{children}</Tag>
 }
 
 /** A row of mutually exclusive options (e.g. Cards / Table). */
 export function Segmented({ pzId, label, value, options, onChange }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-ink-muted p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md bg-line p-0.5">
       {options.map((o) => {
         const Icon = o.icon
         const on = o.value === value
@@ -25,7 +27,7 @@ export function Segmented({ pzId, label, value, options, onChange }) {
             data-pz-id={pzId}
             data-pz-entity-id={o.value}
             onClick={() => onChange(o.value)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-caption transition-colors ${on ? 'bg-primary text-page hover:bg-primary-hover' : 'text-ink hover:bg-primary-tint'}`}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-ink shadow-tab [&>svg]:text-primary' : 'text-ink hover:bg-page/60'}`}
           >
             {Icon && <Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
             {o.label}
@@ -69,7 +71,7 @@ export function EmptyState({ icon: Icon, title, children, action }) {
 }
 
 export function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded-sm bg-subtle ${className}`} aria-hidden="true" />
+  return <div className={`pz-skeleton rounded-sm ${className}`} aria-hidden="true" />
 }
 
 /**

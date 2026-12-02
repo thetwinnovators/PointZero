@@ -22,29 +22,30 @@ const WORDMARK = [
 ]
 const LOCKUP_WIDTH = 268
 
-function Mark() {
+/** `tone="light"` is for the dark navigation bar: a white zero and wordmark, the dot in the brighter teal. */
+function Mark({ tone = 'dark' }) {
   return (
     <>
-      <rect x="4" y="46" width="10" height="10" rx="1" className="fill-primary" />
-      <path d={ZERO} fillRule="evenodd" className="fill-ink" />
+      <rect x="4" y="46" width="10" height="10" rx="1" className={tone === 'light' ? 'fill-focus' : 'fill-primary'} />
+      <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-ink'} />
     </>
   )
 }
 
-export function LogoMark({ size = 24, className = '' }) {
+export function LogoMark({ size = 24, className = '', tone = 'dark' }) {
   return (
     <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false" className={className}>
-      <Mark />
+      <Mark tone={tone} />
     </svg>
   )
 }
 
 /** The mark and the wordmark. Decorative: give the link or heading around it its name. */
-export function LogoLockup({ height = 24, className = '' }) {
+export function LogoLockup({ height = 24, className = '', tone = 'dark' }) {
   return (
     <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} height={height} width={Math.round((height * LOCKUP_WIDTH) / 64)} aria-hidden="true" focusable="false" className={className}>
-      <Mark />
-      <g className="fill-ink">
+      <Mark tone={tone} />
+      <g className={tone === 'light' ? 'fill-page' : 'fill-ink'}>
         {WORDMARK.map((d) => <path key={d} d={d} />)}
       </g>
     </svg>

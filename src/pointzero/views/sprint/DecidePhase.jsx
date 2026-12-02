@@ -159,9 +159,12 @@ export default function DecidePhase({ s }) {
   const gather = () => document.getElementById('decide-research')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
-    <div className="flex flex-col gap-5">
+    // The score and verdict fixed on the right, the rest of Decide on the left
+    // (user, 2026-12-02); below 1024 px the verdict comes first.
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+      <aside aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge}>
-        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3" data-pz-id="decide.score">
             <Term concept="concept.composite-score"><span className="text-caption text-ink">Score, computed by PointZero from the five pillars</span></Term>
             {score != null ? <ScoreGauge score={score} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
@@ -172,7 +175,7 @@ export default function DecidePhase({ s }) {
               </p>
             )}
           </div>
-          <div className="flex flex-col gap-3" data-pz-id="decide.coverage">
+          <div className="flex flex-col gap-3 border-t border-line pt-3" data-pz-id="decide.coverage">
             <Term concept="concept.pillar-coverage">
               <span className="inline-flex items-center gap-1 text-body text-ink tabular-nums">
                 {cov.pillars.scored < 5 && <AlertTriangle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
@@ -232,7 +235,9 @@ export default function DecidePhase({ s }) {
           </div>
         )}
       </Section>
+      </aside>
 
+      <div className="flex min-w-0 flex-col gap-5 lg:order-1">
       <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Open a pillar to review its sources, confirm or reject them, or add your own discovery evidence. Only evidence that is not the model's own counts.">
         <ul className="rounded-md border border-line">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
       </Section>
@@ -255,6 +260,7 @@ export default function DecidePhase({ s }) {
       </Section>
 
       <Disposition s={s} />
+      </div>
     </div>
   )
 }

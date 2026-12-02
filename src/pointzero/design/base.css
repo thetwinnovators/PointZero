@@ -3,11 +3,13 @@
 @layer base {
   :root {
     color-scheme: light;
+    /* Below the sticky sprint header; SprintWorkspace keeps it measured. */
+    --pz-sprint-top: 13rem;
   }
 
   html {
     font-size: 16px;
-    background: var(--color-page);
+    background: var(--color-subtle);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -17,7 +19,7 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--color-page);
+    background: var(--color-subtle);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
   }
@@ -59,9 +61,67 @@
   }
   .pz-ripple { animation: pz-ripple 300ms ease-out forwards; }
 
+  /* ── Micro-motion (2026-12-02) ─────────────────────────────────────── */
+
+  /* The Copilot panel slides in from the right edge. Below 1024 px it is a
+     drawer that moves over the page; beside the page (1024 px and up) it
+     grows from no width, so the page narrows in step with it. */
+  @keyframes pz-drawer-in { from { transform: translateX(100%); } to { transform: none; } }
+  @keyframes pz-drawer-out { from { transform: none; } to { transform: translateX(100%); } }
+  @keyframes pz-dock-in { from { width: 0; } to { width: 400px; } }
+  @keyframes pz-dock-out { from { width: 400px; } to { width: 0; } }
+  .pz-panel[data-state="open"] { animation: pz-drawer-in 520ms var(--ease-in-out-strong) both; }
+  .pz-panel[data-state="closed"] { animation: pz-drawer-out 360ms var(--ease-in-out-strong) both; }
+  @media (min-width: 1024px) {
+    .pz-panel[data-state="open"] { animation-name: pz-dock-in; }
+    .pz-panel[data-state="closed"] { animation-name: pz-dock-out; }
+  }
+  /* The panel's content arrives just after the panel itself. */
+  @keyframes pz-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .pz-panel[data-state="open"] .pz-panel-body { animation: pz-rise 360ms 220ms var(--ease-out-soft) both; }
+
+  /* The Copilot button: the gradient is twice the button's width, so hover
+     can slide it toward the darker magenta. */
+  .pz-copilot-button {
+    background-image: var(--gradient-copilot);
+    background-size: 200% 100%;
+    background-position: 0% 0;
+    transition: background-position 400ms var(--ease-out-soft), box-shadow 150ms var(--ease-out-soft), transform 150ms var(--ease-out-soft);
+  }
+  .pz-copilot-button:hover { background-position: 60% 0; }
+
+  /* Feasibility board: notes pop onto the board one after another (the
+     delay is set per note). */
+  @keyframes pz-note-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+  .pz-note { animation: pz-note-in 360ms var(--ease-out-soft) both; }
+
+  /* A page settles in when you arrive on it. */
+  .pz-page { animation: pz-rise 320ms var(--ease-out-soft) both; }
+
+  /* Loading placeholders: a slow sweep of the page colour across a line-grey block. */
+  @keyframes pz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .pz-skeleton {
+    background-color: var(--color-line);
+    background-image: linear-gradient(90deg, var(--color-line) 0%, var(--color-subtle) 50%, var(--color-line) 100%);
+    background-size: 200% 100%;
+    animation: pz-shimmer 1.6s linear infinite;
+  }
+
+  /* Technical surfaces (the user's Supernova reference): a faint graph-paper
+     grid in the line colour, fading out downwards. */
+  .pz-grid {
+    background-image:
+      linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    -webkit-mask-image: linear-gradient(to bottom, black, transparent 70%);
+    mask-image: linear-gradient(to bottom, black, transparent 70%);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .pz-spotlight-pulse { animation: none; }
     .pz-ripple { display: none; }
+    .pz-skeleton { background-image: none; }
     *,
     *::before,
     *::after {

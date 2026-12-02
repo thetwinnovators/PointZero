@@ -7,6 +7,8 @@
 // sprints are chosen in the address (?ids=a,b,c), so a comparison can be
 // bookmarked.
 
+import { Skeleton } from '../../design/components/Misc.jsx'
+import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Columns3, X } from 'lucide-react'
@@ -72,12 +74,19 @@ export default function CompareView() {
   )
 
   return (
-    <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-6 py-8">
+    <TechFrame>
+    <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-6 py-10">
       <div className="flex flex-col gap-1">
         <h1 className="flex items-center gap-2 text-h1 text-ink"><Columns3 size={24} strokeWidth={1.5} aria-hidden="true" />Compare sprints</h1>
         <p className="text-body text-ink">Up to three sprints side by side. Scores and verdicts are computed by PointZero, the same way as everywhere else.</p>
       </div>
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
+      {!items && !error && (
+        <div className="flex flex-col gap-2" role="status" aria-label="Loading sprints">
+          <Skeleton className="h-9 w-80" />
+          <Skeleton className="h-64 w-full rounded-md" />
+        </div>
+      )}
       {items && chosen.length < MAX && (
         <label className="flex flex-wrap items-center gap-2 text-body text-ink">
           Add a sprint
@@ -90,7 +99,7 @@ export default function CompareView() {
       )}
       {items && chosen.length < 2 && <p className="text-body text-ink">Choose at least two sprints to compare.</p>}
       {cols.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-line">
+        <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
           <table className="w-full min-w-[560px] border-collapse">
             <thead>
               <tr className="border-b border-line bg-subtle">
@@ -106,7 +115,7 @@ export default function CompareView() {
               </tr>
             </thead>
             <tbody>
-              {row('Score', (f) => <span className="tabular-nums">{f.score ?? '—'}{f.score != null && f.score === topScore && <span className="ml-1 text-caption font-normal">(highest)</span>}</span>)}
+              {row('Score', (f) => (f.score == null ? '—' : <span className="inline-flex items-center gap-1"><DataChip>{f.score}</DataChip>{f.score === topScore && <span className="text-caption font-normal">(highest)</span>}</span>))}
               {row('Verdict', (f) => (f.verdict ? <span className="flex flex-wrap items-center gap-1"><VerdictBadge verdict={f.verdict.verdict} title={f.verdict.rationale} provisional={f.provisional?.reason} /></span> : '—'))}
               {PILLAR_NAMES.map((n) => row(n, (f) => <span className="tabular-nums">{f.pillars[n] == null ? '—' : `${f.pillars[n]}/10`}</span>, n))}
               {row('Backed by evidence', (f) => f.backed)}
@@ -118,5 +127,6 @@ export default function CompareView() {
         </div>
       )}
     </div>
+    </TechFrame>
   )
 }

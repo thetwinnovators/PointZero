@@ -28,16 +28,27 @@ import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel } from './core/copilot/host.js'
 import { Sparkles } from 'lucide-react'
 import NotFound from './NotFound.jsx'
-import { LogoLockup } from './design/components/Logo.jsx'
+import { LogoLockup, LogoMark } from './design/components/Logo.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
-const HomeView    = lazy(() => import('./views/home/HomeView.jsx'))
-const IdeasView   = lazy(() => import('./views/ideas/IdeasView.jsx'))
+// Each page is its own chunk, loaded when first visited; hovering or focusing
+// a navigation link starts the download early, so the page is usually ready
+// by the time you click.
+const PAGES = {
+  home: () => import('./views/home/HomeView.jsx'),
+  ideas: () => import('./views/ideas/IdeasView.jsx'),
+  settings: () => import('./views/settings/SettingsView.jsx'),
+  help: () => import('./views/help/HelpView.jsx'),
+  review: () => import('./views/review/ReviewIndex.jsx'),
+}
+const preload = (page) => () => { PAGES[page]().catch(() => {}) }
+const HomeView    = lazy(PAGES.home)
+const IdeasView   = lazy(PAGES.ideas)
 const SprintWorkspace = lazy(() => import('./views/sprint/SprintWorkspace.jsx'))
 const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
-const SettingsView = lazy(() => import('./views/settings/SettingsView.jsx'))
-const HelpView = lazy(() => import('./views/help/HelpView.jsx'))
-const ReviewIndex = lazy(() => import('./views/review/ReviewIndex.jsx'))
+const SettingsView = lazy(PAGES.settings)
+const HelpView = lazy(PAGES.help)
+const ReviewIndex = lazy(PAGES.review)
 const CompareView = lazy(() => import('./views/compare/CompareView.jsx'))
 
 /** How many items wait for review across sprints (the header badge, UA-9). Re-read on every page change and when a run ends. */
@@ -55,22 +66,24 @@ function useReviewCount() {
 }
 
 const navClass = ({ isActive }) =>
-  `inline-flex h-14 items-center border-b-2 px-1 text-body transition-colors ${isActive ? 'border-primary font-medium text-ink' : 'border-transparent text-ink hover:border-line'}`
+  `inline-flex h-14 items-center border-b-2 px-1 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-medium' : 'border-transparent hover:border-ink-muted'}`
 
 function Header() {
   const review = useReviewCount()
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-page">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-8 px-6">
-        <Link to="/" data-pz-id="shell.home" className="flex items-center" aria-label="PointZero home">
-          <LogoLockup height={32} />
+    <header className="sticky top-0 z-30 bg-ink">
+      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-4 md:gap-8 md:px-6">
+        <Link to="/" data-pz-id="shell.home" className="flex flex-shrink-0 items-center" aria-label="PointZero home">
+          <LogoLockup height={32} tone="light" className="hidden sm:block" />
+          <LogoMark size={28} tone="light" className="sm:hidden" />
         </Link>
-        <nav aria-label="Primary" className="flex items-center gap-6">
-          <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass}>New sprint</NavLink>
-          <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass}>Ideas</NavLink>
-          <NavLink to="/settings" data-pz-id="shell.nav.settings" className={navClass}>Settings</NavLink>
-          <NavLink to="/help" data-pz-id="shell.nav.help" className={navClass}>Help</NavLink>
-          <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
+        {/* On a narrow screen the links scroll sideways instead of wrapping. */}
+        <nav aria-label="Primary" className="flex min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
+          <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New sprint</NavLink>
+          <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Ideas</NavLink>
+          <NavLink to="/settings" data-pz-id="shell.nav.settings" className={navClass} onMouseEnter={preload('settings')} onFocus={preload('settings')}>Settings</NavLink>
+          <NavLink to="/help" data-pz-id="shell.nav.help" className={navClass} onMouseEnter={preload('help')} onFocus={preload('help')}>Help</NavLink>
+          <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} onMouseEnter={preload('review')} onFocus={preload('review')} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
             Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-copilot bg-copilot-tint px-1 text-caption tabular-nums text-ink">{review}</span>}
           </NavLink>
         </nav>
@@ -80,22 +93,30 @@ function Header() {
           onClick={togglePanel}
           aria-keyshortcuts="Control+K Meta+K"
           title="Copilot (Ctrl+K or Cmd+K)"
-          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-md border border-copilot bg-copilot-tint px-3 text-body text-ink hover:bg-page"
+          className="pz-copilot-button group ml-auto inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
-          <Sparkles size={16} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Copilot
-          <kbd className="text-caption font-normal">Ctrl K</kbd>
+          <Sparkles size={16} strokeWidth={1.5} className="text-page transition-transform duration-300 ease-out-soft group-hover:rotate-12 group-hover:scale-110" aria-hidden="true" />Copilot
+          <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>
         </button>
       </div>
     </header>
   )
 }
 
+/** Each page settles in when you arrive on it (base.css .pz-page); a phase change inside a sprint does not replay it. */
+function PageMotion({ children }) {
+  const { pathname } = useLocation()
+  return <div key={pathname} className="pz-page">{children}</div>
+}
+
 function Loading() {
   return (
-    <div className="mx-auto max-w-[1280px] space-y-3 px-6 py-10" role="status" aria-label="Loading">
+    <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 py-10" role="status" aria-label="Loading">
       <Skeleton className="h-8 w-64" />
-      <Skeleton className="h-4 w-96" />
-      <Skeleton className="h-40 w-full" />
+      <Skeleton className="h-4 w-96 max-w-full" />
+      <div className="grid gap-4 pt-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-48 rounded-md" />)}
+      </div>
     </div>
   )
 }
@@ -106,7 +127,7 @@ export default function PointZeroApp() {
   useEffect(() => { initModelSelection().finally(() => refreshHealth()) }, [])
 
   return (
-    <div className="flex min-h-screen flex-col bg-page text-ink">
+    <div className="flex min-h-screen flex-col bg-subtle text-ink">
       <a href="#main" data-pz-id="shell.skip" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-page focus:px-3 focus:py-2 focus:text-primary">
         Skip to content
       </a>
@@ -118,6 +139,7 @@ export default function PointZeroApp() {
           over the page (PRD §7.8). */}
       <div className="flex min-w-0 flex-1 items-start">
       <main id="main" className="min-w-0 flex-1">
+        <PageMotion>
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/" element={<HomeView />} />
@@ -133,6 +155,7 @@ export default function PointZeroApp() {
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
+        </PageMotion>
       </main>
       <CopilotPanel />
       </div>
