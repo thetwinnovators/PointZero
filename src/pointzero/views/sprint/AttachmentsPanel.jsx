@@ -95,7 +95,7 @@ function Viewer({ s, a, passage, onClose }) {
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
           <h2 className="flex-1 truncate text-h3 text-ink">{a.name}</h2>
-          <span className="text-caption font-normal text-ink">{a.permission === 'read' ? 'Readable by Copilot' : 'Stored only: Copilot has not read it'}</span>
+          <span className="text-caption font-normal text-ink">{a.permission === 'read' ? 'Readable by Copilot' : 'Stored only: Copilot reads it only when you allow it'}</span>
           <Button pzId="define.files.viewer-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -166,6 +166,8 @@ export default function AttachmentsPanel({ s }) {
         alternatives: 'Edit it, or reject it.', sources: [{ name: a.name, passages: a.passages }], anchor: 'define.files.open', entity: a.id, risk: 'low',
       })]))
     }
+    // Writing a summary reads the file: show it as read.
+    if (done.some((x) => x.attachment?.permission === 'read')) await refresh()
   }
 
   async function setPermission(a, permission) {
@@ -239,7 +241,7 @@ export default function AttachmentsPanel({ s }) {
                   <PermissionToggle a={a} onChange={(p) => setPermission(a, p)} />
                 </div>
                 <p className="text-caption font-normal text-ink">
-                  {a.ext.toUpperCase() || 'File'} · {mb(a.size)}{a.pages ? ` · ${a.pages} pages` : ''} · uploaded {String(a.uploadedAt).slice(0, 10)}
+                  {a.ext.toUpperCase() || 'File'} · {mb(a.size)}{a.pages ? ` · ${a.pages} ${a.pages === 1 ? 'page' : 'pages'}` : ''} · uploaded {String(a.uploadedAt).slice(0, 10)}
                   {a.lastReadAt ? ` · last read by Copilot ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by Copilot'}
                 </p>
                 {a.message && <p className="text-caption font-normal text-ink">{a.message}</p>}

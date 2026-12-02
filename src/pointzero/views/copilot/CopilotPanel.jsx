@@ -17,7 +17,7 @@ import { subscribeDoIt, startDoIt, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
-import { subscribeCopilotHost, subscribePanel, setPanelOpen, takePending } from '../../core/copilot/host.js'
+import { subscribeCopilotHost, subscribePanel, setPanelOpen, takePending, getCopilotHost } from '../../core/copilot/host.js'
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
 import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
@@ -74,11 +74,15 @@ export default function CopilotPanel() {
   const sprintId = host?.kind === 'sprint' ? host.latest()?.id : null
   const messages = useMemo(() => (host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages), [host, localMessages, host?.item]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Saving and sending read the host from host.js, not from this render: a
+  // message can arrive (Improve with Copilot) before the panel has re-rendered
+  // with the page that just registered, and must still act on that page.
   const store = useCallback(async (next) => {
     const trimmed = next.slice(-50)
-    if (host?.kind === 'sprint') await host.saveHistory(trimmed)
+    const live = getCopilotHost()
+    if (live?.kind === 'sprint') await live.saveHistory(trimmed)
     else setLocalMessages(trimmed)
-  }, [host])
+  }, [])
 
   const adapter = useMemo(() => host ?? {
     item: null, latest: () => null, env: {},
@@ -99,17 +103,22 @@ export default function CopilotPanel() {
     const t = String(text ?? '').trim()
     if (!t || busy) return
     if (!opts.quiet) setInput('')
-    let list = opts.quiet ? [...messages] : [...messages, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
+    const live = getCopilotHost()
+    const ad = live ?? adapter
+    const liveId = live?.kind === 'sprint' ? live.latest()?.id ?? null : null
+    const base = live?.kind === 'sprint' ? (live.latest()?.copilotHistory ?? []) : messages
+    const log = (action, outcome, args, detail) => auditCopilot({ sprintId: liveId, action, outcome, args, detail })
+    let list = opts.quiet ? [...base] : [...base, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
     await store(list)
     setBusy(true); setStreaming('')
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
       const out = await respond({
-        text: t, item: adapter.latest?.() ?? null, phase: host?.phase, manifest,
+        text: t, item: ad.latest?.() ?? null, phase: live?.phase, manifest,
         env: {
-          ...(adapter.env ?? {}), composer: host?.kind === 'composer' ? host.composer() : undefined,
-          files: sprintId ? { retrieve: (q, o) => retrieveAttachments(sprintId, q, o) } : undefined,
+          ...(ad.env ?? {}), composer: live?.kind === 'composer' ? live.composer() : undefined,
+          files: liveId ? { retrieve: (q, o) => retrieveAttachments(liveId, q, o) } : undefined,
         },
         chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
         history: list.slice(-6), onToken: (s) => setStreaming(s), signal: ctrl.signal,
@@ -122,9 +131,9 @@ export default function CopilotPanel() {
         ...(out.citations?.length ? { citations: out.citations } : {}),
         ...(out.showme?.length ? { showme: out.showme } : {}),
       }
-      if (out.doit) startDoIt({ request: out.doit.request, research: host?.kind === 'composer' ? host.composer().research : undefined })
-      for (const p of out.proposals) audit(p.action, 'proposed', p.args)
-      for (const r of out.refusals) audit(r.action || 'unknown', 'refused', null, r.reason)
+      if (out.doit) startDoIt({ request: out.doit.request, research: live?.kind === 'composer' ? live.composer().research : undefined })
+      for (const p of out.proposals) log(p.action, 'proposed', p.args)
+      for (const r of out.refusals) log(r.action || 'unknown', 'refused', null, r.reason)
       list = [...list, msg]
     } catch (e) {
       list = [...list, { id: newId(), role: 'copilot', text: ctrl.signal.aborted ? 'Stopped.' : `Something went wrong: ${e?.message ?? e}`, source: 'none', at: new Date().toISOString() }]
@@ -132,7 +141,7 @@ export default function CopilotPanel() {
       setBusy(false); setStreaming(''); abortRef.current = null
       await store(list)
     }
-  }, [busy, messages, store, adapter, host, audit, sprintId])
+  }, [busy, messages, store, adapter])
 
   /** "Allow me to read …?" (AT-4): once, always for this file, or no. */
   const answerFiles = useCallback(async (m, choice) => {

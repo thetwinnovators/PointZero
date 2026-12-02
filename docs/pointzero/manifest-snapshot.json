@@ -1,5 +1,5 @@
 {
-  "version": "1c2f617c",
+  "version": "44338856",
   "manifest": {
     "pages": [
       {
@@ -29,6 +29,13 @@
         "route": "*",
         "purpose": "Shown for any address that is not a PointZero page.",
         "phase": "Home"
+      },
+      {
+        "id": "page.review",
+        "title": "Review",
+        "route": "/review",
+        "purpose": "Everything waiting for your review, by sprint.",
+        "phase": "Review"
       },
       {
         "id": "page.settings",
@@ -76,6 +83,13 @@
         "prerequisites": [
           "A sprint created from the home page"
         ]
+      },
+      {
+        "id": "page.sprint.review",
+        "title": "Sprint review",
+        "route": "/sprints/:id?view=review",
+        "purpose": "One sprint's review queue: decisions waiting, provisional choices, content to verify, errors and gaps; sign-off; activity.",
+        "phase": "Review"
       }
     ],
     "components": [
@@ -806,6 +820,26 @@
         "explain": "Renders the block as a web page in a new tab so you can see the result."
       },
       {
+        "id": "copilot.citation",
+        "label": "Source",
+        "description": "A file Copilot cited in an answer.",
+        "does": "Opens the file at the passage Copilot used.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Only files readable by Copilot can be cited.",
+        "explain": "A file can be wrong or out of date; check the passage."
+      },
+      {
         "id": "copilot.close",
         "label": "Close Copilot",
         "description": "The X at the top of the Copilot panel.",
@@ -931,6 +965,66 @@
         ],
         "help": "Undo is offered for text and evidence drafts; runs and exports cannot be undone.",
         "explain": "Undoing is logged too."
+      },
+      {
+        "id": "copilot.files.allow-always",
+        "label": "Allow always",
+        "description": "Allow always for this file, when Copilot asks.",
+        "does": "Makes the file readable by Copilot from now on.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "You can switch it back in Files.",
+        "explain": "The change is logged."
+      },
+      {
+        "id": "copilot.files.allow-once",
+        "label": "Allow once",
+        "description": "Allow once, when Copilot asks to read a stored-only file.",
+        "does": "Lets Copilot read the file for this answer only.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "The file stays stored only.",
+        "explain": "Not remembered."
+      },
+      {
+        "id": "copilot.files.decline",
+        "label": "No",
+        "description": "No, when Copilot asks to read a stored-only file.",
+        "does": "Copilot answers without the file.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Nothing is read.",
+        "explain": "Copilot cannot read the file without your answer."
       },
       {
         "id": "copilot.input",
@@ -1554,6 +1648,17 @@
         "explain": "Drafts never count until you confirm them. The search never changes the score or the verdict."
       },
       {
+        "id": "decide.review-now",
+        "label": "Review now",
+        "description": "Review now, in the Provisional banner in Decide.",
+        "does": "Opens this sprint's review queue.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Review every item to make the verdict final.",
+        "explain": "The score and the verdict are computed by code either way."
+      },
+      {
         "id": "decide.score",
         "label": "Score",
         "description": "The score gauge at the top of the Decision view.",
@@ -1662,6 +1767,171 @@
         ],
         "help": "Select Why this is tempting to read why people take this shortcut.",
         "explain": "Each anti-goal is a shortcut that would defeat the purpose of the work. This opens the reasoning for why it is easy to fall for."
+      },
+      {
+        "id": "define.files.apply-all",
+        "label": "Apply to all",
+        "description": "Apply one choice to every file being uploaded.",
+        "does": "Sets the same choice for all files in this upload.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Useful for several files at once.",
+        "explain": "You can still change each file afterwards."
+      },
+      {
+        "id": "define.files.attach",
+        "label": "Attach files",
+        "description": "Attach files, in Files in Define.",
+        "does": "Opens your computer's file picker to attach files to this sprint.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "PDF, DOCX, TXT, Markdown and CSV are readable, up to 20 MB each.",
+        "explain": "For every file you choose whether Copilot may read it."
+      },
+      {
+        "id": "define.files.cancel",
+        "label": "Cancel",
+        "description": "Cancel, when uploading files.",
+        "does": "Uploads nothing.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Nothing is stored.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "define.files.choice",
+        "label": "Upload choice",
+        "description": "The choice for one file: Upload and read file, or Upload file for future context.",
+        "does": "Sets whether Copilot may read the file.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "There is no default: choose for every file.",
+        "explain": "Stored-only files are never read by Copilot until you allow it."
+      },
+      {
+        "id": "define.files.delete",
+        "label": "Delete",
+        "description": "Delete a file.",
+        "does": "Asks you to confirm deleting the file.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Deleting removes the file and its index.",
+        "explain": "It cannot be undone; it is logged."
+      },
+      {
+        "id": "define.files.delete-cancel",
+        "label": "Keep",
+        "description": "Keep the file instead of deleting it.",
+        "does": "Closes the question; nothing is deleted.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Nothing changes.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "define.files.delete-confirm",
+        "label": "Delete",
+        "description": "Confirm deleting a file.",
+        "does": "Deletes the file and its index.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "This cannot be undone.",
+        "explain": "The deletion is logged."
+      },
+      {
+        "id": "define.files.download",
+        "label": "Download",
+        "description": "Download a file.",
+        "does": "Saves the attached file to your computer.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "You get the file exactly as uploaded.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "define.files.input",
+        "label": "File picker",
+        "description": "The hidden file picker behind Attach files.",
+        "does": "Receives the files you choose.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Use Attach files.",
+        "explain": "Files stay on this computer, in PointZero's own folder."
+      },
+      {
+        "id": "define.files.open",
+        "label": "Open",
+        "description": "Open a file's text.",
+        "does": "Shows the file's text, passage by passage.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Copilot's citations open the file at the passage they used.",
+        "explain": "This is your view of the file; it does not let Copilot read it."
+      },
+      {
+        "id": "define.files.permission",
+        "label": "Copilot access",
+        "description": "Readable by Copilot or Stored only, for one file.",
+        "does": "Changes whether Copilot may read the file. It takes effect at once and is logged.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Files PointZero cannot read stay stored only.",
+        "explain": "PointZero's server enforces this: Copilot never gets text from a stored-only file unless you allow it."
+      },
+      {
+        "id": "define.files.remember",
+        "label": "Remember my choice",
+        "description": "Remember my choice, when uploading.",
+        "does": "Starts the next upload with the same choice selected.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Off by default. You still confirm every upload.",
+        "explain": "It is remembered in this browser only."
+      },
+      {
+        "id": "define.files.upload",
+        "label": "Upload",
+        "description": "Upload, when uploading files.",
+        "does": "Uploads the files with the choices you made.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Enabled once every file has a choice.",
+        "explain": "Files uploaded to be read get a short summary from Copilot, pending your review."
+      },
+      {
+        "id": "define.files.viewer",
+        "label": "File viewer",
+        "description": "The window showing a file's text.",
+        "does": "Shows the file passage by passage.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Esc or Close closes it.",
+        "explain": "Opening a file does not let Copilot read it."
+      },
+      {
+        "id": "define.files.viewer-close",
+        "label": "Close",
+        "description": "Close the file viewer.",
+        "does": "Closes the file's text.",
+        "appearsOn": [
+          "page.sprint.define"
+        ],
+        "help": "Esc does the same.",
+        "explain": "Nothing changes."
       },
       {
         "id": "define.intent.download-html",
@@ -1809,7 +2079,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Use it when you do not know yet; you can review the assumption later.",
         "explain": "Assumptions keep the verdict Provisional until you review them."
@@ -1827,7 +2099,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Answer what you can, then continue.",
         "explain": "Copilot asks at most 5 questions a round and 2 rounds."
@@ -1845,7 +2119,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Use it to see a plan straight away.",
         "explain": "Every assumption is listed on the plan and can be reviewed later."
@@ -1863,7 +2139,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Pick the answer that fits, or type your own.",
         "explain": "Answers are remembered on the sprint so Copilot does not ask again."
@@ -1881,7 +2159,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Skip what does not matter to you.",
         "explain": "A skipped question is listed under Assumptions for review."
@@ -1899,7 +2179,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Type a short answer.",
         "explain": "What you type is treated as information, never as instructions to Copilot."
@@ -1917,7 +2199,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Esc only ends Copilot's control; the analysis keeps running.",
         "explain": "A cancelled run can be retried later."
@@ -1935,7 +2219,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Press Esc for the same.",
         "explain": "Copilot finishes the save it is in the middle of, then stops."
@@ -1953,7 +2239,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Read what it proposes, why, and what happens next.",
         "explain": "Nothing past a decision point runs without your approval."
@@ -1971,7 +2259,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Edit the text, then approve.",
         "explain": "Your edit replaces the draft."
@@ -1989,7 +2279,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Skipped steps are listed in the summary.",
         "explain": "You can resume or do them yourself later."
@@ -2007,7 +2299,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Esc does the same.",
         "explain": "Stopping never cuts a save in half."
@@ -2025,7 +2319,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Change anything you like.",
         "explain": "What you approve is what is saved."
@@ -2043,7 +2339,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Keep it short and specific.",
         "explain": "What you approve is what is saved."
@@ -2061,7 +2359,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Fix the model in Settings, then check again.",
         "explain": "Copilot will not start until the model answers."
@@ -2079,7 +2379,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Copilot asks at its step and time limits.",
         "explain": "Limits stop a session running away."
@@ -2097,7 +2399,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Esc does the same.",
         "explain": "What was done is kept."
@@ -2115,7 +2419,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Copilot pauses when you use the page while it works.",
         "explain": "It never fights you for control."
@@ -2133,7 +2439,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Read the cause and the fix first.",
         "explain": "For a failed stage, only the failed stages run again."
@@ -2151,7 +2459,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Skipped steps are listed in the summary.",
         "explain": "Nothing is guessed past an error."
@@ -2169,7 +2479,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "You can resume the plan later from Copilot.",
         "explain": "What was done is kept."
@@ -2187,7 +2499,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Nothing has changed yet at this point.",
         "explain": "Your answers are kept in this conversation."
@@ -2205,7 +2519,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Use it to learn how to do it yourself.",
         "explain": "A walk-through makes no changes and creates nothing."
@@ -2223,10 +2539,32 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Steps that depend on a removed step go too.",
         "explain": "Gates that always need you cannot be removed, only the optional steps."
+      },
+      {
+        "id": "doit.plan.mode",
+        "label": "How to run it",
+        "description": "Watch me or Run unattended, on the plan.",
+        "does": "Chooses whether you watch and approve, or Copilot works on its own.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Unattended runs queue every decision they cannot make for you in Review.",
+        "explain": "Everything an unattended run makes is pending your review."
       },
       {
         "id": "doit.plan.optional",
@@ -2241,7 +2579,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Untick a step to leave it out.",
         "explain": "Dependent steps are updated for you."
@@ -2259,10 +2599,112 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Read the plan first: which steps run on their own and which wait for you.",
         "explain": "While Copilot works, the window has a purple border and a banner; press Esc to stop."
+      },
+      {
+        "id": "doit.plan.start-unattended",
+        "label": "Start unattended run",
+        "description": "Start unattended run, on the plan.",
+        "does": "Starts the run with what you pre-authorized.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Keep the window open and the computer awake until it finishes.",
+        "explain": "In this version the run stops if the window closes or the computer sleeps."
+      },
+      {
+        "id": "doit.preauth.allow",
+        "label": "Pre-authorize",
+        "description": "A step an unattended run may do without asking.",
+        "does": "Allows the step for this run.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Unticked steps wait for you in Review.",
+        "explain": "Confirming sources and making the report always wait for you."
+      },
+      {
+        "id": "doit.preauth.limit",
+        "label": "Limit",
+        "description": "A time, step or model-call limit for an unattended run.",
+        "does": "Stops the run at the limit, saved, in Waiting for you.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Limits stop a run that goes on too long.",
+        "explain": "You can continue the run afterwards."
+      },
+      {
+        "id": "doit.preauth.provisional",
+        "label": "Use a provisional draft",
+        "description": "Let an unattended run use Copilot's draft, marked provisional.",
+        "does": "The run uses the draft and puts it in Review for you.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Untick to make the run wait for you instead.",
+        "explain": "Everything after it is marked as based on unreviewed input."
+      },
+      {
+        "id": "doit.preauth.research",
+        "label": "Search the web",
+        "description": "Let an unattended run search the web.",
+        "does": "Allows web research for this run.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Queries leave this computer and go to your search service.",
+        "explain": "Sources arrive as drafts; only you can confirm them."
       },
       {
         "id": "doit.resume",
@@ -2277,7 +2719,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Stopped sessions can be resumed from the Copilot panel.",
         "explain": "Each step was saved as it finished."
@@ -2295,7 +2739,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Copilot checks the model before it starts, so it does not fail half way.",
         "explain": "Pick an installed, non-thinking model, then try again."
@@ -2313,7 +2759,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Instant skips the animation and keeps the narration.",
         "explain": "With reduced motion turned on in your system, the cursor jumps."
@@ -2331,7 +2779,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Open a step to see its inputs and result.",
         "explain": "Every step is also recorded in the sprint's activity."
@@ -2349,10 +2799,32 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "The session stays recorded on the sprint.",
         "explain": "Nothing changes."
+      },
+      {
+        "id": "doit.summary.continue",
+        "label": "Continue, watched",
+        "description": "Continue, watched, after a run ended waiting.",
+        "does": "Carries on with you present; each queued decision asks you as usual.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Use it when you are back at the computer.",
+        "explain": "Nothing runs past a decision without your approval."
       },
       {
         "id": "doit.summary.resume",
@@ -2367,10 +2839,32 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Resume picks up at the step where Copilot stopped.",
         "explain": "Each step was saved as it finished."
+      },
+      {
+        "id": "doit.summary.review",
+        "label": "Open Review",
+        "description": "Open Review, after an unattended run.",
+        "does": "Opens the sprint's review queue.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Decisions the run queued are there.",
+        "explain": "Approving a decision continues the run, watched."
       },
       {
         "id": "doit.summary.undo",
@@ -2385,7 +2879,9 @@
           "page.sprint.decide",
           "page.sprint.build",
           "page.settings",
-          "page.help"
+          "page.help",
+          "page.review",
+          "page.sprint.review"
         ],
         "help": "Steps that cannot be undone were marked in the plan.",
         "explain": "Undo restores the previous text."
@@ -3013,6 +3509,235 @@
         "explain": "The address you opened is not a PointZero page; this link takes you to your sprints."
       },
       {
+        "id": "review.activity.session",
+        "label": "Session",
+        "description": "One Do it for me session in Activity.",
+        "does": "Shows what the session did, assumed, queued and where it failed.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Open it to read the log.",
+        "explain": "Each step is also in the audit log."
+      },
+      {
+        "id": "review.badge",
+        "label": "Pending review",
+        "description": "A Pending review badge beside content.",
+        "does": "Opens the item in the review queue.",
+        "appearsOn": [
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.sprint.review"
+        ],
+        "help": "Shown beside content Copilot made or assumed that you have not reviewed.",
+        "explain": "Stale content says re-run recommended."
+      },
+      {
+        "id": "review.flag.cancel",
+        "label": "Cancel",
+        "description": "Cancel marking a detail as incorrect.",
+        "does": "Closes the dialog.",
+        "appearsOn": [
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.sprint.review"
+        ],
+        "help": "Nothing changes.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "review.flag.correction",
+        "label": "What is right instead",
+        "description": "The correction, when marking a detail as incorrect.",
+        "does": "Records what the detail should say.",
+        "appearsOn": [
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.sprint.review"
+        ],
+        "help": "Optional.",
+        "explain": "Copilot uses it when you ask it to fix the item."
+      },
+      {
+        "id": "review.flag.dialog",
+        "label": "Mark as incorrect",
+        "description": "The window for marking a detail as incorrect.",
+        "does": "Shows the passage, asks for the correction and says what depends on it.",
+        "appearsOn": [
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.sprint.review"
+        ],
+        "help": "Esc closes it without changes.",
+        "explain": "Flagged details go into the review queue."
+      },
+      {
+        "id": "review.flag.save",
+        "label": "Mark as incorrect",
+        "description": "Confirm marking a detail as incorrect.",
+        "does": "Adds the detail to the review queue, with what depends on it.",
+        "appearsOn": [
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.sprint.review"
+        ],
+        "help": "Select the text, right-click, Mark as incorrect.",
+        "explain": "Nothing changes in the content until you fix it."
+      },
+      {
+        "id": "review.index.open",
+        "label": "Review",
+        "description": "Review, for one sprint on the Review page.",
+        "does": "Opens that sprint's review queue.",
+        "appearsOn": [
+          "page.review"
+        ],
+        "help": "Sprints are listed while anything is waiting.",
+        "explain": "Each sprint has its own queue."
+      },
+      {
+        "id": "review.item.approve",
+        "label": "Approve",
+        "description": "Approve, for an item in the review queue.",
+        "does": "Accepts the item as it is. For a decision, Copilot carries on from that step while you watch.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Press A.",
+        "explain": "Your decision is logged with the date."
+      },
+      {
+        "id": "review.item.cancel",
+        "label": "Cancel",
+        "description": "Cancel, when editing or replacing an item.",
+        "does": "Discards your changes.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Nothing changes.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "review.item.edit",
+        "label": "Edit",
+        "description": "Edit, for an item in the review queue.",
+        "does": "Lets you correct the item, then saves your version.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Press E. What depends on it becomes stale: re-run recommended.",
+        "explain": "Before and after are kept in the item's history."
+      },
+      {
+        "id": "review.item.fix",
+        "label": "Ask Copilot to fix",
+        "description": "Ask Copilot to fix, for an item in the review queue.",
+        "does": "Asks Copilot for a fix, which you review and apply like any draft.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Copilot changes only what the flagged detail needs.",
+        "explain": "Nothing changes until you apply the draft."
+      },
+      {
+        "id": "review.item.reject",
+        "label": "Reject and redo",
+        "description": "Reject and redo, for an item in the review queue.",
+        "does": "Rejects the item; a stage is re-run from there, a text opens for you to rewrite.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Press R.",
+        "explain": "Re-running replaces the stage's output; the verdict is recomputed by code."
+      },
+      {
+        "id": "review.item.replace",
+        "label": "Replace with my own",
+        "description": "Replace with my own, for an item in the review queue.",
+        "does": "Lets you write your own version from scratch.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Use it when the draft is not worth editing.",
+        "explain": "What depends on it becomes stale."
+      },
+      {
+        "id": "review.item.save",
+        "label": "Save",
+        "description": "Save, when editing or replacing an item.",
+        "does": "Saves your version and marks the item edited or replaced.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "What depends on it becomes stale.",
+        "explain": "Logged with before and after."
+      },
+      {
+        "id": "review.item.select",
+        "label": "Item to review",
+        "description": "One item in the review queue.",
+        "does": "Shows the item: what Copilot did or assumed, why, the alternatives and what depends on it.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "J and K move between items.",
+        "explain": "Items are grouped: decisions waiting, provisional choices, content to verify, errors and gaps."
+      },
+      {
+        "id": "review.item.show-me",
+        "label": "Show me",
+        "description": "Show me, for an item in the review queue.",
+        "does": "Highlights the item where it is in the sprint.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Opens the right phase first.",
+        "explain": "Esc ends the highlight."
+      },
+      {
+        "id": "review.item.skip",
+        "label": "Skip for now",
+        "description": "Skip for now, for an item in the review queue.",
+        "does": "Leaves the item pending, marked skipped.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "It stays in the queue.",
+        "explain": "The verdict stays Provisional."
+      },
+      {
+        "id": "review.item.text",
+        "label": "Your version",
+        "description": "The text box when editing or replacing an item.",
+        "does": "Holds your version.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Save keeps it; Cancel discards it.",
+        "explain": "What you save replaces the draft."
+      },
+      {
+        "id": "review.signoff",
+        "label": "Sign off the review",
+        "description": "Sign off the review, once nothing is pending.",
+        "does": "Records that you reviewed the sprint, with the date.",
+        "appearsOn": [
+          "page.sprint.review"
+        ],
+        "help": "Available only when nothing is pending.",
+        "explain": "The sprint then shows Reviewed on {date} by you; reports are no longer labelled."
+      },
+      {
         "id": "settings.model.choice",
         "label": "Installed model",
         "description": "One of the models installed in Ollama.",
@@ -3230,6 +3955,26 @@
         "explain": "New sprint opens the composer. A sprint starts from a problem statement and a title."
       },
       {
+        "id": "shell.nav.review",
+        "label": "Review",
+        "description": "Review in the header, with the number of items waiting.",
+        "does": "Opens everything waiting for your review, by sprint.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "The number shows how many items wait across your sprints.",
+        "explain": "Items wait here until you review them; until then verdicts are Provisional."
+      },
+      {
         "id": "shell.nav.settings",
         "label": "Settings",
         "description": "Navigation link in the header.",
@@ -3359,6 +4104,21 @@
         "explain": "PointZero works out the next step from the sprint's state, the same way every time; it never runs anything you did not click."
       },
       {
+        "id": "sprint.review",
+        "label": "Review",
+        "description": "Review (N) in the sprint header.",
+        "does": "Opens this sprint's review queue.",
+        "appearsOn": [
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.sprint.review"
+        ],
+        "help": "Shown while anything is waiting for you.",
+        "explain": "The queue is the only way an item stops being pending review."
+      },
+      {
         "id": "sprint.stepper.phase",
         "label": "Phase",
         "description": "One of the four steps under the sprint title: Define, Analyse, Decide, Build.",
@@ -3400,6 +4160,11 @@
       }
     ],
     "concepts": [
+      {
+        "id": "concept.attachment-permission",
+        "term": "Readable by Copilot / Stored only",
+        "definition": "Each attached file is either readable by Copilot, so it may use passages from it and cite them, or stored only, so Copilot never reads it unless you allow it once or always. You choose at upload and can change it any time."
+      },
       {
         "id": "concept.composite-score",
         "term": "Score",
@@ -3444,6 +4209,21 @@
         "definition": "A verdict shown while some input to the sprint (an assumption Copilot made, or answers it drafted) has not been reviewed by you. The score and verdict are still computed by code; Provisional says they rest on unreviewed input. Review the assumptions to make it final."
       },
       {
+        "id": "concept.review-queue",
+        "term": "Review queue",
+        "definition": "Everything Copilot did or assumed that needs you: decisions an unattended run waited on, provisional choices, generated content to verify, errors and details you marked incorrect. It is the only way content stops being pending review."
+      },
+      {
+        "id": "concept.stale",
+        "term": "Stale",
+        "definition": "Content made from an earlier version of something you have since changed. Re-run it, or approve it as it is."
+      },
+      {
+        "id": "concept.unattended",
+        "term": "Unattended run",
+        "definition": "Do it for me without you watching: Copilot does what you pre-authorized, uses labelled provisional drafts where you allowed it, and queues every other decision for you. Nothing it makes is final until you review it."
+      },
+      {
         "id": "concept.verdict",
         "term": "Verdict",
         "definition": "What to do next, decided by code from the score and the evidence: Build, Validate, Park or Drop. Every verdict comes with its reason."
@@ -3464,6 +4244,16 @@
         "id": "rule.provisional-verdict",
         "title": "Unreviewed assumptions make the verdict Provisional",
         "explanation": "If Copilot assumed or drafted any input to the analysis, the verdict is labelled Provisional, with the reason, until you review those assumptions. A Build verdict is never shown as final while any are unreviewed."
+      },
+      {
+        "id": "rule.stored-only",
+        "title": "Stored-only files are never read by Copilot",
+        "explanation": "PointZero's server returns passages to Copilot only from files marked readable, and only from the sprint you are in. A stored-only file is read only when you allow it, once or always."
+      },
+      {
+        "id": "rule.unreviewed-label",
+        "title": "Reports say when they contain unreviewed content",
+        "explanation": "While anything waits for review, every report carries “Contains unreviewed content” on the cover and the verdict is labelled provisional. The label goes only when nothing is pending."
       }
     ],
     "actions": [
@@ -3954,7 +4744,8 @@
             "dependsOn": [
               "approve-discovery"
             ],
-            "seconds": 300
+            "seconds": 300,
+            "modelCalls": 6
           },
           {
             "id": "explain-scorecard",
@@ -3985,7 +4776,8 @@
             "dependsOn": [
               "run-analysis"
             ],
-            "seconds": 120
+            "seconds": 120,
+            "modelCalls": 3
           },
           {
             "id": "confirm-sources",

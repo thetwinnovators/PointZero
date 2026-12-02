@@ -132,7 +132,8 @@ function Activity({ item }) {
       {sessions.map((x) => (
         <details key={x.id} className="border-b border-line py-1.5 last:border-0">
           <summary data-pz-id="review.activity.session" data-pz-entity-id={x.id} className="cursor-pointer text-body text-ink">
-            {x.mode === 'unattended' ? 'Unattended run' : x.mode === 'dry' ? 'Walk-through' : 'Watched run'} · {String(x.startedAt ?? x.createdAt).slice(0, 16).replace('T', ' ')} · {x.state}
+            {/* A run that started unattended keeps its pre-authorization when you continue it, watched. */}
+            {x.preAuthorization ? (x.mode === 'unattended' ? 'Unattended run' : 'Unattended run, continued watched') : x.mode === 'dry' ? 'Walk-through' : 'Watched run'} ·{String(x.startedAt ?? x.createdAt).slice(0, 16).replace('T', ' ')} · {x.state}
             {x.preAuthorization ? ` · model ${x.preAuthorization.model}` : ''}
           </summary>
           <ol className="mt-1 flex flex-col gap-0.5 pl-4 text-caption font-normal text-ink">

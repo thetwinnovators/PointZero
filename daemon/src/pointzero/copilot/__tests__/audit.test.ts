@@ -1,8 +1,9 @@
 // The Copilot audit log: append-only, per sprint, validated.
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import { SprintService } from '../../sprints/service.js'
 import { CopilotAudit, registerCopilotRoutes } from '../audit.js'
@@ -31,6 +32,29 @@ describe('copilot audit', () => {
     expect(ok.statusCode).toBe(201)
     const got = (await app.inject({ method: 'GET', url: '/copilot/audit?sprintId=s2' })).json()
     expect(got.entries.map((e: any) => e.action)).toEqual(['navigate', 'setVerdict'])
+    await app.close(); svc.close()
+  })
+
+  // 5c's Do it for me entries were refused here (only six outcomes were
+  // allowed) and lost silently, because the app logs best-effort. Every
+  // outcome the app sends has to be accepted.
+  it('accepts every outcome the app sends', async () => {
+    tmp = mkdtempSync(join(tmpdir(), 'pz-audit-'))
+    const svc = new SprintService(join(tmp, 'pz.db'))
+    const app = Fastify()
+    registerCopilotRoutes(app, new CopilotAudit(svc.db), () => true)
+    const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..', 'src', 'pointzero')
+    const files = (readdirSync(appRoot, { recursive: true }) as string[]).filter((f) => /\.(js|jsx)$/.test(f) && !f.includes('__tests__'))
+    const literal = new Set<string>()
+    for (const f of files) for (const m of readFileSync(join(appRoot, f), 'utf8').matchAll(/outcome: '([a-z-]+)'/g)) literal.add(m[1]!)
+    // Outcomes passed positionally (Do it for me, review, attachments) and session end states.
+    const positional = ['requested', 'answered', 'cancelled', 'approved', 'skipped', 'done', 'paused', 'stop', 'resumed', 'queued', 'provisional',
+      'completed', 'waiting', 'stopped', 'failed', 'undone', 'edited', 'replaced', 'rejected', 'flagged', 'signed-off', 'missing-anchor']
+    expect(literal.size).toBeGreaterThan(5)
+    for (const outcome of [...literal, ...positional]) {
+      const r = await app.inject({ method: 'POST', url: '/copilot/audit', payload: { action: 'doit.step', outcome } })
+      expect(r.statusCode, outcome).toBe(201)
+    }
     await app.close(); svc.close()
   })
 })
