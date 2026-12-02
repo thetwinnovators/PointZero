@@ -9,6 +9,9 @@ import { User, Cpu } from 'lucide-react'
 /**
  * steps: [{ n, phase, who: 'You' | 'PointZero', text, off?, offText? }]
  */
+/** Who does a step, in colour: the number and the pill under it match (user, 2026-12-02). */
+const tone = (who) => (who === 'You' ? 'border-primary-soft bg-primary-tint text-primary' : 'border-copilot bg-copilot-tint text-copilot')
+
 export default function StepTimeline({ steps, label }) {
   return (
     <ol
@@ -23,12 +26,12 @@ export default function StepTimeline({ steps, label }) {
           <li key={s.n} className="relative flex flex-col items-center gap-2 text-center">
             <span
               aria-hidden="true"
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-pill font-mono text-body font-normal ${s.off ? 'bg-primary-soft text-ink' : 'bg-primary text-page'}`}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-pill border font-mono text-body font-semibold ${tone(s.who)} ${s.off ? 'border-dashed' : ''}`}
             >
               {s.n}
             </span>
             {/* Who does it (user, 2026-12-02): You in teal, PointZero in magenta. */}
-            <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal ${s.who === 'You' ? 'border-primary-soft bg-primary-tint text-primary' : 'border-copilot bg-copilot-tint text-copilot'}`}>
+            <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal ${tone(s.who)}`}>
               <Who size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
             </span>
             <span className="text-h3 font-semibold text-ink">
