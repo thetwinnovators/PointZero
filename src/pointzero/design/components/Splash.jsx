@@ -42,7 +42,7 @@ export default function Splash() {
   if (phase === 'gone') return null
 
   return (
-    <div className={`pz-splash fixed inset-0 z-[100] flex items-center justify-center bg-subtle ${phase === 'leave' ? 'pz-splash-leave pointer-events-none' : ''}`}
+    <div className={`pz-splash fixed inset-0 z-[100] flex items-center justify-center bg-canvas ${phase === 'leave' ? 'pz-splash-leave pointer-events-none' : ''}`}
       role="status" aria-label="Loading PointZero">
       <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} width="320" height={Math.round((320 * 64) / LOCKUP_WIDTH)} aria-hidden="true" focusable="false" className="max-w-[80vw] overflow-visible">
         <rect x="4" y="46" width="10" height="10" rx="1" className="pz-splash-point fill-primary" />

@@ -148,7 +148,7 @@ export default function DefinePhase({ s }) {
   const { item } = s
   const questions = item.followUpQuestions ?? ''
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       {item.legacy && (
         <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
           {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4"><ChatMessage content={item.legacy.markdownOutput} /></div>}

@@ -67,11 +67,10 @@ export default function UsersPhase({ s, next }) {
   const select = (id) => { setSelected(id); setMarking(false) }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex flex-col gap-2">
           <h2 className="text-h2 text-ink">Understand users and intents</h2>
-          <p className="text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
+          <p className="max-w-[80ch] text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -92,6 +91,37 @@ export default function UsersPhase({ s, next }) {
             action={<Button pzId="users.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
         )}
 
+
+        <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 className="text-h3 text-ink">Gaps and conflicts</h3>
+            <p className="text-caption font-normal text-ink">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
+          </div>
+          <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+            <dl className="grid grid-cols-3 gap-3 text-center">
+              {[['Intents', map.counts.intents], ['Gaps', map.counts.gaps], ['Conflicts', map.counts.conflicts]].map(([k, v]) => (
+                <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+              ))}
+            </dl>
+            <div className="flex flex-col gap-3">
+              {map.counts.gaps ? (
+                <ul className="grid gap-x-6 gap-y-2 md:grid-cols-2">
+                  {map.gaps.filter((g) => g.severity === 'gap').map((g) => (
+                    <li key={g.id}>
+                      <button type="button" data-pz-id="users.gap" data-pz-entity-id={g.intentId} onClick={() => { setView('map'); select(g.intentId) }}
+                        className="flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-body text-ink hover:bg-subtle">
+                        <AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />
+                        <span className="flex flex-col gap-0.5"><span>{g.text}</span><span className="text-caption font-normal">{g.about.slice(0, 90)}</span></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-body text-ink">{map.counts.intents ? 'No gaps: every intent is linked.' : 'Add intents to see the gaps.'}</p>}
+              {map.counts.untested > 0 && <p className="text-body text-ink">{map.counts.untested} {map.counts.untested === 1 ? 'intent has' : 'intents have'} no hypothesis to test {map.counts.untested === 1 ? 'it' : 'them'}. Use Make a hypothesis on an intent.</p>}
+            </div>
+          </div>
+        </aside>
+
         {adding && (
           <div className="rounded-md border border-line bg-page p-4 shadow-card">
             <EntryForm item={item} section="intents" onCancel={() => setAdding(false)} saveLabel="Add intent"
@@ -105,7 +135,7 @@ export default function UsersPhase({ s, next }) {
               <h3 id="idrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
               <p className="text-caption font-normal text-ink">The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">{drafts.map(card)}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{drafts.map(card)}</div>
           </section>
         )}
 
@@ -129,38 +159,13 @@ export default function UsersPhase({ s, next }) {
             {marked.length > 0 && (
               <section aria-labelledby="conf-h" className="flex flex-col gap-2">
                 <h3 id="conf-h" className="text-h3 text-ink">Conflicts you marked ({marked.length})</h3>
-                <div className="grid gap-3 sm:grid-cols-2">{marked.map(card)}</div>
+                <div className="grid gap-4 sm:grid-cols-2">{marked.map(card)}</div>
               </section>
             )}
           </>
         ) : !adding && !drafts.length && (
           <EmptyState icon={Network} title="No intents yet">Draft them from Frame, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>
         )) : <ScreenInventory item={item} />}
-      </div>
-
-      <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-4 rounded-md border border-line bg-page p-4 shadow-card lg:sticky lg:top-[var(--pz-sprint-top)]">
-        <h3 className="text-h3 text-ink">Gaps and conflicts</h3>
-        <dl className="grid grid-cols-3 gap-2 text-center">
-          {[['Intents', map.counts.intents], ['Gaps', map.counts.gaps], ['Conflicts', map.counts.conflicts]].map(([k, v]) => (
-            <div key={k} className="flex flex-col rounded-sm border border-line px-2 py-1.5"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
-          ))}
-        </dl>
-        {map.counts.gaps ? (
-          <ul className="flex flex-col gap-1.5">
-            {map.gaps.filter((g) => g.severity === 'gap').map((g) => (
-              <li key={g.id}>
-                <button type="button" data-pz-id="users.gap" data-pz-entity-id={g.intentId} onClick={() => { setView('map'); select(g.intentId) }}
-                  className="flex w-full items-start gap-1.5 rounded-sm px-1 py-1 text-left text-body text-ink hover:bg-subtle">
-                  <AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />
-                  <span><span className="block">{g.text}</span><span className="block text-caption font-normal">{g.about.slice(0, 90)}</span></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="text-body text-ink">{map.counts.intents ? 'No gaps: every intent is linked.' : 'Add intents to see the gaps.'}</p>}
-        {map.counts.untested > 0 && <p className="text-body text-ink">{map.counts.untested} {map.counts.untested === 1 ? 'intent has' : 'intents have'} no hypothesis to test {map.counts.untested === 1 ? 'it' : 'them'}. Use Make a hypothesis on an intent.</p>}
-        <p className="text-caption font-normal text-ink">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
-      </aside>
     </div>
   )
 }

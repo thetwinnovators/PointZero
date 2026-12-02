@@ -69,8 +69,8 @@ export default function FramePhase({ s }) {
   }
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-5 lg:order-1">
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-8 lg:order-1">
         <div className="flex flex-col gap-1">
           <h2 className="text-h2 text-ink">Frame</h2>
           <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>

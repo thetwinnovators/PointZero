@@ -82,7 +82,7 @@ export default function IntentMap({ item, map, selected, onSelect }) {
           aria-pressed={selected === e.id}
           aria-label={isH ? `Hypothesis: ${e.statement}. ${STATUS[e.status]?.label}.` : describe(e)}
           onClick={() => onSelect(selected === e.id ? null : e.id)}
-          className={`relative flex w-full flex-col gap-1.5 rounded-md border bg-page p-2.5 text-left shadow-card transition-[opacity,box-shadow,border-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
+          className={`relative flex w-full flex-col gap-2 rounded-md border bg-page p-3.5 text-left shadow-card transition-[opacity,box-shadow,border-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
         >
           {!isH && e.kind === 'ui' && <span className="text-caption text-ink">{e.screen}</span>}
           <span className="line-clamp-3 text-caption text-ink">{isH ? e.statement : e.text}</span>
@@ -98,7 +98,7 @@ export default function IntentMap({ item, map, selected, onSelect }) {
   }
 
   return (
-    <figure className="flex flex-col gap-3" data-pz-id="users.map" aria-label="Intent map">
+    <figure className="flex flex-col gap-5" data-pz-id="users.map" aria-label="Intent map">
       <div ref={box} className="relative">
         <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
           {lines.map((l) => {
@@ -111,19 +111,19 @@ export default function IntentMap({ item, map, selected, onSelect }) {
             )
           })}
         </svg>
-        <div className="relative grid gap-4 md:grid-cols-4 md:gap-8">
+        <div className="relative grid gap-6 md:grid-cols-4 md:gap-12">
           {COLUMNS.map((c) => {
             const list = c.key === 'hypotheses' ? map.hypotheses.filter((h) => !isPending(h)) : map[c.key]
             return (
-              <section key={c.key} aria-labelledby={`col-${c.key}`} className="flex flex-col gap-2">
+              <section key={c.key} aria-labelledby={`col-${c.key}`} className="flex flex-col gap-3">
                 <h3 id={`col-${c.key}`} className="text-caption text-ink">{c.title} <span className="font-mono font-normal">({list.length})</span></h3>
-                {list.length ? <ul className="flex flex-col gap-2">{list.map((e) => node(e, c.key))}</ul> : <p className="rounded-md border border-dashed border-ink-muted px-2 py-3 text-caption font-normal text-ink">None yet.</p>}
+                {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : <p className="rounded-md border border-dashed border-ink-muted px-2 py-3 text-caption font-normal text-ink">None yet.</p>}
               </section>
             )
           })}
         </div>
       </div>
-      <figcaption className="flex flex-col gap-1.5 text-caption font-normal text-ink">
+      <figcaption className="flex max-w-[80ch] flex-col gap-2 text-caption font-normal text-ink">
         <span>How to read this: each column serves the one to its left; a line joins two linked intents, and a dashed line joins an intent to a hypothesis that tests it. Select an intent to see everything linked to it.</span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
           <span className="inline-flex items-center gap-1.5"><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" className="stroke-ink-muted" strokeWidth="1.25" /></svg>Serves</span>

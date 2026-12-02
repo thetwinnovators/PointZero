@@ -16,15 +16,15 @@ import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 export function Section({ title, icon: Icon, actions, children, description, id }) {
   return (
     <section id={id} className="rounded-md border border-line bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
-      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
         <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-ink">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
           {title}
         </h2>
         {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
-      <div className="flex flex-col gap-3 p-4">
-        {description && <p className="text-body text-ink">{description}</p>}
+      <div className="flex flex-col gap-5 px-6 py-5">
+        {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
         {children}
       </div>
     </section>
@@ -61,7 +61,7 @@ export function GeneratedField({
       )}
     >
       <label htmlFor={id} className="sr-only">{title}</label>
-      <AIContent origin={generating ? null : origin} className="flex flex-col gap-2">
+      <AIContent origin={generating ? null : origin} className="flex flex-col gap-4">
       <textarea
         id={id}
         data-pz-id="sprint.generated.text"
@@ -71,7 +71,7 @@ export function GeneratedField({
         disabled={generating || disabled}
         rows={has ? Math.max(rows, Math.min(30, value.split('\n').length + 1)) : 4}
         placeholder={placeholder}
-        className="w-full resize-y rounded-md border border-ink-muted bg-page px-3 py-2 text-body text-ink disabled:bg-subtle"
+        className="w-full resize-y rounded-md border border-ink-muted bg-page px-4 py-3 text-body text-ink disabled:bg-subtle"
       />
       {badge}
       {/* While the model writes: progress where the text arrives, kept in view (user, 2026-12-02). */}
@@ -80,7 +80,7 @@ export function GeneratedField({
           action={<Button pzId="sprint.generated.stop" data-pz-entity-id={pzId} variant="destructive" size="sm" icon={Square} onClick={onStop}>Stop</Button>} />
       )}
       {has && !generating && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <button
             type="button"
             data-pz-id="sprint.generated.preview"
@@ -92,7 +92,7 @@ export function GeneratedField({
             {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
             Formatted view
           </button>
-          {preview && <div className="rounded-md border border-line bg-page p-4" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
+          {preview && <div className="rounded-md border border-line bg-page px-6 py-5" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
         </div>
       )}
       </AIContent>

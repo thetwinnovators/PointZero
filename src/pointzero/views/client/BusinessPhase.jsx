@@ -32,9 +32,9 @@ const READ = {
 }
 // Desktop layout of the Canvas blocks (a 10-column grid, the usual Canvas arrangement).
 const AREA = {
-  partners: 'lg:col-span-2 lg:row-span-2', activities: 'lg:col-span-2', resources: 'lg:col-span-2 lg:col-start-3 lg:row-start-2',
-  value: 'lg:col-span-2 lg:row-span-2 lg:col-start-5 lg:row-start-1', channels: 'lg:col-span-2 lg:row-span-2 lg:col-start-7 lg:row-start-1',
-  segments: 'lg:col-span-2 lg:row-span-2 lg:col-start-9 lg:row-start-1', costs: 'lg:col-span-5 lg:row-start-3', revenue: 'lg:col-span-5 lg:row-start-3',
+  partners: 'xl:col-span-2 xl:row-span-2', activities: 'xl:col-span-2', resources: 'xl:col-span-2 xl:col-start-3 xl:row-start-2',
+  value: 'xl:col-span-2 xl:row-span-2 xl:col-start-5 xl:row-start-1', channels: 'xl:col-span-2 xl:row-span-2 xl:col-start-7 xl:row-start-1',
+  segments: 'xl:col-span-2 xl:row-span-2 xl:col-start-9 xl:row-start-1', costs: 'xl:col-span-5 xl:row-start-3', revenue: 'xl:col-span-5 xl:row-start-3',
 }
 
 export default function BusinessPhase({ s, next }) {
@@ -65,11 +65,10 @@ export default function BusinessPhase({ s, next }) {
   )
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-8">
+        <div className="flex flex-col gap-2">
           <h2 className="text-h2 text-ink">Understand the business</h2>
-          <p className="text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
+          <p className="max-w-[80ch] text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -88,6 +87,32 @@ export default function BusinessPhase({ s, next }) {
         </div>
         {!hasProblem && <p className="text-caption font-normal text-ink">Describe the problem in Frame to draft from it.</p>}
 
+        <section aria-label="What you have so far" data-pz-id="business.summary" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 className="text-h3 text-ink">What you have so far</h3>
+            <p className="text-caption font-normal text-ink">Counted by PointZero from the entries you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
+          </div>
+          <div className="grid gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-[auto_repeat(3,minmax(0,1fr))]">
+            <dl className="grid grid-cols-3 gap-3 text-center">
+              {[['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]].map(([k, v]) => (
+                <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+              ))}
+            </dl>
+            <div className="flex flex-col gap-1.5">
+              <h4 className="text-caption text-ink">Canvas blocks with nothing yet ({sum.emptyBlocks.length})</h4>
+              <p className="text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <h4 className="text-caption text-ink">Who you have not heard from ({sum.notHeard.length})</h4>
+              {sum.notHeard.length ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.notHeard.map((p) => <li key={p.id}>{p.text}</li>)}</ul> : <p className="text-body text-ink">{sum.stakeholders ? 'You have heard from everyone listed.' : 'No stakeholders yet.'}</p>}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <h4 className="text-caption text-ink">Likely bottlenecks ({sum.bottlenecks.length})</h4>
+              {sum.bottlenecks.length ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.bottlenecks.map((p) => <li key={p.id}>{p.text}: {p.bottleneck}</li>)}</ul> : <p className="text-body text-ink">None marked.</p>}
+            </div>
+          </div>
+        </section>
+
         {draft.drafting && (
           <Generating label={`Drafting ${SECTIONS[draft.drafting].title.toLowerCase()} from Frame…`}
             action={<Button pzId="business.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
@@ -99,19 +124,19 @@ export default function BusinessPhase({ s, next }) {
               <h3 id="bdrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
               <p className="text-caption font-normal text-ink">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
         <p className="text-caption font-normal text-ink">{READ[section]}</p>
 
         {section === 'canvas' && (
-          <div className="grid gap-3 lg:grid-cols-10" role="list" aria-label="Business Model Canvas">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
             {CANVAS.blocks.map((b) => {
               const cards = list.filter((e) => e.block === b.key)
               return (
                 <section key={b.key} role="listitem" aria-labelledby={`blk-${b.key}`} data-pz-id="business.canvas.block" data-pz-entity-id={b.key}
-                  className={`flex min-h-[9rem] flex-col gap-2 rounded-md border border-line bg-page p-3 shadow-card ${AREA[b.key]}`}>
+                  className={`flex min-h-[10rem] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card ${AREA[b.key]}`}>
                   <div className="flex items-start gap-2">
                     <div className="flex min-w-0 flex-1 flex-col">
                       <h3 id={`blk-${b.key}`} className="text-body font-semibold text-ink">{b.label}</h3>
@@ -166,30 +191,6 @@ export default function BusinessPhase({ s, next }) {
             )}
           </>
         )}
-      </div>
-
-      <aside aria-label="What you have so far" data-pz-id="business.summary" className="flex flex-col gap-4 rounded-md border border-line bg-page p-4 shadow-card lg:sticky lg:top-[var(--pz-sprint-top)]">
-        <h3 className="text-h3 text-ink">What you have so far</h3>
-        <dl className="grid grid-cols-3 gap-2 text-center">
-          {[['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]].map(([k, v]) => (
-            <div key={k} className="flex flex-col rounded-sm border border-line px-2 py-1.5"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
-          ))}
-        </dl>
-        {sum.pending > 0 && <p className="text-body text-ink">{sum.pending} {sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review; they are not counted.</p>}
-        <div className="flex flex-col gap-1">
-          <h4 className="text-caption text-ink">Canvas blocks with nothing yet ({sum.emptyBlocks.length})</h4>
-          <p className="text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
-        </div>
-        <div className="flex flex-col gap-1">
-          <h4 className="text-caption text-ink">Who you have not heard from ({sum.notHeard.length})</h4>
-          {sum.notHeard.length ? <ul className="list-disc pl-5 text-body text-ink">{sum.notHeard.map((p) => <li key={p.id}>{p.text}</li>)}</ul> : <p className="text-body text-ink">{sum.stakeholders ? 'You have heard from everyone listed.' : 'No stakeholders yet.'}</p>}
-        </div>
-        <div className="flex flex-col gap-1">
-          <h4 className="text-caption text-ink">Likely bottlenecks ({sum.bottlenecks.length})</h4>
-          {sum.bottlenecks.length ? <ul className="list-disc pl-5 text-body text-ink">{sum.bottlenecks.map((p) => <li key={p.id}>{p.text}: {p.bottleneck}</li>)}</ul> : <p className="text-body text-ink">None marked.</p>}
-        </div>
-        <p className="text-caption font-normal text-ink">Counted by PointZero from the entries you accepted.</p>
-      </aside>
     </div>
   )
 }

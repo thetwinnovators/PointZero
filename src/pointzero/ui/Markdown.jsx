@@ -316,12 +316,12 @@ const ChatMessage = memo(function ChatMessage({ content }) {
           case 'list':
             return block.ordered
               ? (
-                <ol key={idx} className="mb-3 list-decimal space-y-1.5 pl-5 text-body text-ink">
+                <ol key={idx} className="mb-4 max-w-[80ch] list-decimal space-y-3 pl-5 text-body text-ink">
                   {block.items.map((item, i) => <li key={i}>{renderInlineText(item)}</li>)}
                 </ol>
               )
               : (
-                <ul key={idx} className="mb-3 list-disc space-y-1.5 pl-5 text-body text-ink">
+                <ul key={idx} className="mb-4 max-w-[80ch] list-disc space-y-3 pl-5 text-body text-ink">
                   {block.items.map((item, i) => <li key={i}>{renderInlineText(item)}</li>)}
                 </ul>
               )
@@ -351,7 +351,7 @@ const ChatMessage = memo(function ChatMessage({ content }) {
             )
 
           default: // paragraph
-            return <p key={idx} className="mb-3 text-body text-ink last:mb-0">{renderInlineText(block.text)}</p>
+            return <p key={idx} className="mb-4 max-w-[80ch] text-body text-ink last:mb-0">{renderInlineText(block.text)}</p>
         }
       })}
     </div>

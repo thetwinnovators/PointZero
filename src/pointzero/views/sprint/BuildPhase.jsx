@@ -110,7 +110,7 @@ export default function BuildPhase({ s }) {
   )
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       <Readiness item={item} />
 
       {field('prdNotes', {

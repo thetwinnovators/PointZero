@@ -36,7 +36,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
       data-pz-id="discovery.entry"
       data-pz-entity-id={e.id}
       aria-label={`${pending ? 'Draft' : 'Entry'}: ${entryTitle(item, e)}`}
-      className={`flex flex-col gap-2 rounded-md border p-3 shadow-card ${pending ? 'border-copilot bg-copilot-tint' : 'border-line bg-page'}`}
+      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span title={label.via ? 'The label of the hypothesis it was turned into, in the register.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
@@ -53,7 +53,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
           {title && <p className="text-caption text-ink">{title}</p>}
           <p className={`text-body text-ink ${compact ? '' : 'font-medium'}`}>{conflict ? e.note : e.kind === 'user' && !/^i want/i.test(e.text) ? `I want to ${e.text}` : e.text}</p>
           {facts.length > 0 && (
-            <dl className="grid gap-2 sm:grid-cols-2">
+            <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
               {facts.map((x) => (
                 <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
                   <dt className="text-caption font-normal text-ink">{x.label}</dt>
@@ -75,13 +75,13 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
       )}
 
       {mode !== 'edit' && mode !== 'register' && (pending ? (
-        <div className="flex flex-wrap items-center gap-1 border-t border-copilot pt-2">
+        <div className="flex flex-wrap items-center gap-1 border-t border-copilot pt-3">
           <Button pzId="discovery.entry.accept" data-pz-entity-id={e.id} variant="secondary" size="sm" icon={Check} onClick={onAccept}>Accept</Button>
           {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit, then accept</Button>}
           <Button pzId="discovery.entry.reject" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-2">
+        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3">
           {onMove && (
             <>
               <Button pzId="discovery.entry.move-up" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowUp} aria-label="Move this step earlier" title="Earlier" disabled={first} onClick={() => onMove(-1)} />
@@ -94,7 +94,9 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
               Make a hypothesis
             </Button>
           )}
-          {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit</Button>}
+          {!conflict && (compact
+            ? <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={Pencil} aria-label="Edit this entry" title="Edit" onClick={() => setMode('edit')} />
+            : <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit</Button>)}
           <span className="ml-auto flex items-center gap-1">
             {mode === 'delete' ? (
               <span className="flex items-center gap-1" role="group" aria-label="Delete this entry?">

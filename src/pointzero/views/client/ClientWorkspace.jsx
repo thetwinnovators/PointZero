@@ -117,7 +117,7 @@ export default function ClientWorkspace({ s, headRef }) {
         </div>
       </div>
 
-      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
+      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}

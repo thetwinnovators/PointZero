@@ -227,7 +227,7 @@ export default function SprintWorkspace() {
           </p>
         </div>
       )}
-      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
+      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
         {s.generateError && (
           <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
             <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />

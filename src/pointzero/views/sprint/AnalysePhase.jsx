@@ -143,7 +143,7 @@ function ProblemBreakdown({ stage1 }) {
   const root = whyHow.rootCause ?? stage1.rootCause ?? null
   const evidence = Array.isArray(stage1.evidence) ? stage1.evidence.filter(Boolean) : []
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       {stage1.what && <Field label="What is broken">{stage1.what}</Field>}
       <div className="grid gap-4 md:grid-cols-3">
         {who.primary && (

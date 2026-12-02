@@ -31,7 +31,7 @@ export function AIContent({ origin, children, className = '' }) {
   const ai = isAI(origin)
   const edited = origin?.by === 'ai-edited'
   return (
-    <div className={`${ai ? `rounded-md border px-3 py-2 ${edited ? 'border-dashed border-copilot' : 'border-copilot-tint pz-ai-wash'}` : ''} ${className}`} data-origin={origin?.by ?? undefined}>
+    <div className={`${ai ? `rounded-md border p-4 ${edited ? 'border-dashed border-copilot' : 'border-copilot-tint pz-ai-wash'}` : ''} ${className}`} data-origin={origin?.by ?? undefined}>
       {children}
     </div>
   )
