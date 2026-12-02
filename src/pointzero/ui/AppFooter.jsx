@@ -22,7 +22,7 @@ export default function AppFooter() {
         <span className="inline-flex items-center gap-4">
           <LogoLockup height={24} brightDot /><span className="sr-only">PointZero</span>
           <span aria-hidden="true" className="h-4 w-px bg-ink-muted" />
-          <span className="text-body font-semibold text-ink">{SLOGAN}</span>
+          <span className="font-brand text-body font-medium tracking-[0.02em] text-ink">{SLOGAN}</span>
         </span>
         <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>Your projects and settings stay on this computer.</span>
