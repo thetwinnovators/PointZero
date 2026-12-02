@@ -9,6 +9,8 @@
 //   radius     only 0, 2, 3 or 4 px (user rule), in classes, inline styles,
 //              CSS, and every --radius-* token;
 //   weight     only 300, 400, 500 or 600 (user rule), likewise;
+//   left rule  no thick or coloured left border on a box (user rule,
+//              2026-12-02): border-l-2/4/8 and border-l-<colour>;
 //   dark mode  none at all: no prefers-color-scheme, no dark: variant, no
 //              data-theme, no color-scheme other than light (PRD §7.1);
 //   contrast   every text/background pair the components use, computed from
@@ -120,6 +122,11 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
       for (const m of line.matchAll(new RegExp(`\\b(?:${UTIL})-(?:${PALETTE})(?:-\\d{2,3})?(?:\\/[\\d.\\[\\]]+)?\\b`, 'g'))) {
         hit('colour', i, `Tailwind palette class ${m[0]}; use a token class`)
       }
+    }
+
+    // No thick or coloured left border (user rule, 2026-12-02: "AI slop").
+    for (const m of line.matchAll(/(?<![\w-])(?:[a-z]+:)*border-l-(?:[2-9]\d*|\[[^\]]+\]|(?!transparent\b|line\b|0\b)[a-z][a-z-]*)\b/g)) {
+      hit('left rule', i, `${m[0]}: no thick or coloured left border; use a full border, a tint or an icon`)
     }
 
     // Radius

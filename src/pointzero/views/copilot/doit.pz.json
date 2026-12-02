@@ -865,6 +865,26 @@
       "explain": "Nothing runs past a decision without your approval."
     },
     {
+      "id": "doit.summary.replay",
+      "label": "Replay as a guided tour",
+      "description": "Button in the Do it for me summary.",
+      "does": "Steps through what Copilot did, one control at a time, with how to do each step yourself. Nothing runs.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Select Replay as a guided tour to learn the steps Copilot took.",
+      "explain": "Teach-back: each step opens the page it happened on and highlights the control Copilot used. Use Next and Back; Esc ends the tour."
+    },
+    {
       "id": "copilot.files.allow-once",
       "label": "Allow once",
       "description": "Allow once, when Copilot asks to read a stored-only file.",

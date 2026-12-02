@@ -26,12 +26,12 @@ export function OriginChip({ origin, prefix = '' }) {
   )
 }
 
-/** A slight highlight around AI content; plain for yours. */
+/** A slight highlight around AI content (a tinted box; dashed when you edited it); plain for yours. Never a coloured left border. */
 export function AIContent({ origin, children, className = '' }) {
   const ai = isAI(origin)
   const edited = origin?.by === 'ai-edited'
   return (
-    <div className={`${ai ? `border-l-2 ${edited ? 'border-dashed' : ''} border-l-copilot ${edited ? '' : 'bg-copilot-tint/40'} pl-3` : ''} ${className}`} data-origin={origin?.by ?? undefined}>
+    <div className={`${ai ? `rounded-md border px-3 py-2 ${edited ? 'border-dashed border-copilot' : 'border-copilot-tint bg-copilot-tint/40'}` : ''} ${className}`} data-origin={origin?.by ?? undefined}>
       {children}
     </div>
   )

@@ -6,11 +6,11 @@ import { X, Info, CheckCircle2, AlertTriangle, AlertOctagon } from 'lucide-react
 import { subscribeToasts, dismissToast } from './toastStore.js'
 
 const SEVERITY = {
-  info: { icon: Info, rule: 'border-l-focus', label: 'Information' },
-  success: { icon: CheckCircle2, rule: 'border-l-build-accent', label: 'Done' },
-  warning: { icon: AlertTriangle, rule: 'border-l-park-accent', label: 'Warning' },
-  error: { icon: AlertOctagon, rule: 'border-l-drop-accent', label: 'Error' },
-  critical: { icon: AlertOctagon, rule: 'border-l-drop-accent', label: 'Error' },
+  info: { icon: Info, tone: 'text-focus', label: 'Information' },
+  success: { icon: CheckCircle2, tone: 'text-build', label: 'Done' },
+  warning: { icon: AlertTriangle, tone: 'text-ink', label: 'Warning' },
+  error: { icon: AlertOctagon, tone: 'text-drop-accent', label: 'Error' },
+  critical: { icon: AlertOctagon, tone: 'text-drop-accent', label: 'Error' },
 }
 
 export default function ToastContainer() {
@@ -32,9 +32,9 @@ export default function ToastContainer() {
         return (
           <div
             key={t.id}
-            className={`pointer-events-auto flex w-full items-start gap-2.5 rounded-md border border-line border-l-4 ${s.rule} bg-page px-4 py-3 shadow-pop`}
+            className={`pointer-events-auto flex w-full items-start gap-2.5 rounded-md border border-line bg-page px-4 py-3 shadow-pop`}
           >
-            <Icon size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-ink" aria-label={s.label} />
+            <Icon size={16} strokeWidth={1.5} className={`mt-0.5 flex-shrink-0 ${s.tone}`} aria-label={s.label} />
             <div className="min-w-0 flex-1">
               <p className="text-body font-medium text-ink">{t.title}</p>
               {t.body && <p className="mt-0.5 line-clamp-2 text-caption font-normal text-ink">{t.body}</p>}

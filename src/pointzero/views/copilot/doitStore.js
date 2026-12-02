@@ -20,7 +20,7 @@ import { manifest } from '../../manifest/index.js'
 import {
   taskFor, fillFromRequest, nextQuestions, answer, assumeTheRest, sufficient, buildPlan, newSession, reduce,
   overLimit, storedSessions, completedSessionCount, trustLevel, statementMessages, parseStatement, discoveryContext,
-  assumptionsFrom, projectContextFrom, JUST_START_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth,
+  assumptionsFrom, projectContextFrom, JUST_START_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth, replayTour,
 } from '../../core/copilot/doit.js'
 import { newReviewItem, addReviewItems } from '../../core/review.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -37,7 +37,8 @@ import { auditCopilot } from '../../core/api.js'
 import { refreshHealth } from '../../lib/llm/health.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { locate, waitFor, reducedMotion } from './guideStore.js'
+import { locate, waitFor, reducedMotion, startTour } from './guideStore.js'
+import { getTrustSetting } from '../../core/copilot/trustSetting.js'
 
 export const SPEEDS = { slow: { glide: 1100, type: 5000 }, normal: { glide: 650, type: 3000 }, fast: { glide: 300, type: 1200 }, instant: { glide: 0, type: 0 } }
 const SPEED_KEY = 'pz_copilot_speed'
@@ -126,8 +127,9 @@ export async function answerQuestions(answers = {}, { justStart = false } = {}) 
 async function makePlan() {
   const s = session()
   const items = await loadItems().catch(() => [])
-  const trust = trustLevel(completedSessionCount(items))
-  const plan = buildPlan(task(), s.known, { trust, model: OLLAMA_CONFIG.model, exclude: state.exclude })
+  const trustSetting = getTrustSetting()
+  const trust = trustLevel(completedSessionCount(items), trustSetting)
+  const plan = buildPlan(task(), s.known, { trust, trustSetting, model: OLLAMA_CONFIG.model, exclude: state.exclude })
   dispatch({ type: 'plan', plan, known: s.known })
   set({ preauth: defaultPreauth(plan, s.known) })
   set({ questions: [] })
@@ -148,7 +150,7 @@ export function setExcluded(ids) {
   const s = session()
   if (!s || s.state !== 'awaiting-approval') return
   set({ exclude: ids })
-  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, model: s.plan.model, exclude: ids }) })
+  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: ids }) })
 }
 
 export function cancelPlan() {
@@ -223,6 +225,18 @@ export function resumeStored(record) {
 }
 
 export function closeSummary() { set({ showSummary: false, session: null }) }
+
+/**
+ * Teach-back (Copilot update §6.1, UA-12): replay the finished run as a
+ * guided tour you step through. Nothing runs; the tour only shows.
+ */
+export function replayRun(s = session()) {
+  const tour = replayTour(s, manifest.components)
+  if (!tour) return false
+  audit('replay', 'started', { steps: tour.steps.length }, 'you')
+  startTour(tour)
+  return true
+}
 
 export function setSpeed(speed) {
   if (!SPEEDS[speed]) return
@@ -321,7 +335,7 @@ async function clickAt(anchor, entity, caption) {
 }
 
 /** Type a value into a field at a human pace (DF-3), then set it through the registry. */
-async function typeInto(anchor, entity, field, value, caption) {
+async function typeInto(anchor, entity, field, value, caption, opts = {}) {
   const host = getCopilotHost()
   await pointAt(anchor, entity, caption)
   const total = speed().type
@@ -332,7 +346,7 @@ async function typeInto(anchor, entity, field, value, caption) {
       await sleep(total / steps)
     }
   }
-  await act('updateField', { field, value })
+  await act('updateField', { field, value }, opts)
   // The composer keeps its fields in React state: wait until the page shows
   // the new value, or the next step (no pause between steps when unattended)
   // reads the old one.
@@ -348,12 +362,14 @@ class StepError extends Error {
 }
 
 /** Plan and apply one registered action on the current page (validated, logged). */
-async function act(action, args = {}) {
+async function act(action, args = {}, opts = {}) {
   const host = getCopilotHost()
   if (!host) throw new StepError('No page is open for Copilot to work on.')
   const r = planAction(host.latest?.() ?? null, { action, args }, host.env ?? {})
   if (!r.ok) { auditCopilot({ sprintId: session()?.sprintId ?? null, action, outcome: 'refused', args, detail: r.error }); throw new StepError(r.error) }
-  const out = await applyAction(host, r.plan).catch((e) => ({ ok: false, message: String(e?.message ?? e) }))
+  // Your edit at a decision card, typed in for you: Copilot's draft, edited by
+  // you, never "AI" alone (provenance, Phase 5e fix).
+  const out = await applyAction(host, opts.edited ? { ...r.plan, edited: true } : r.plan).catch((e) => ({ ok: false, message: String(e?.message ?? e) }))
   auditCopilot({ sprintId: session()?.sprintId ?? out.sprintId ?? null, action, outcome: out.ok ? 'applied' : 'failed', args: action === 'updateField' ? { field: args.field } : args, detail: `Do it for me${out.ok ? '' : `: ${out.message}`}` })
   if (!out.ok) throw new StepError(out.message)
   return out
@@ -416,10 +432,10 @@ export const EXECUTORS = {
     const host = getCopilotHost()
     const now = host?.composer?.() ?? {}
     const e = step.edits
-    if (e?.statement && e.statement !== now.problemStatement) await typeInto('home.composer.statement', null, 'problemStatement', e.statement, 'Entering your edit')
-    if (e?.title && e.title !== now.title) await typeInto('home.composer.title', null, 'title', e.title, 'Entering your title')
+    if (e?.statement && e.statement !== now.problemStatement) await typeInto('home.composer.statement', null, 'problemStatement', e.statement, 'Entering your edit', { edited: true })
+    if (e?.title && e.title !== now.title) await typeInto('home.composer.title', null, 'title', e.title, 'Entering your title', { edited: true })
     const final = getCopilotHost()?.composer?.() ?? {}
-    return { result: 'You approved the problem statement.', entered: { title: final.title, statement: final.problemStatement } }
+    return { result: step.provisional ? 'Copilot\'s draft is used provisionally; it waits for you in Review.' : 'You approved the problem statement.', entered: { title: final.title, statement: final.problemStatement } }
   },
   'create-sprint': async (s) => {
     const c = getCopilotHost()?.composer?.()
@@ -447,13 +463,13 @@ export const EXECUTORS = {
   },
   'approve-discovery': async (s, step) => {
     const h = await goPhase('define')
-    if (step.edits?.text && step.edits.text !== h.latest()?.problemDiscovery) await typeInto('sprint.generated.text', 'define.interview.generate', 'problemDiscovery', step.edits.text, 'Entering your edit')
+    if (step.edits?.text && step.edits.text !== h.latest()?.problemDiscovery) await typeInto('sprint.generated.text', 'define.interview.generate', 'problemDiscovery', step.edits.text, 'Entering your edit', { edited: true })
     const latest = sprintHost()?.latest() ?? h.latest()
     await (sprintHost() ?? h).saveCopilot(addAssumptions(latest, [{
       id: 'as_discovery', inputId: 'problemDiscovery', origin: 'copilot-draft', affects: 'analysis', createdAt: new Date().toISOString(), reviewedAt: null,
       text: 'Discovery answers: drafted by Copilot from your answers, not from interviews (Copilot drafted this)',
     }]))
-    return { result: 'You approved the drafted answers. They are listed as an assumption until you review them in Decide.' }
+    return { result: step.provisional ? 'The drafted answers are used provisionally. They are listed as an assumption until you review them in Decide.' : 'You approved the drafted answers. They are listed as an assumption until you review them in Decide.' }
   },
   'run-analysis': async (s, step) => {
     let h = await goPhase('analyse')
@@ -572,6 +588,15 @@ async function runLoop() {
         audit(step.id, policy === 'provisional' ? 'provisional' : 'approved', null, policy === 'provisional' ? 'provisional choice, pending your review' : 'pre-authorized by you')
         continue
       }
+      // "Ask only for risky steps": a soft approval goes ahead as a provisional
+      // draft, queued for your review. Hard and human gates still ask below.
+      if (step.approval && !step.approved && s.mode === 'watch' && step.provisionalByTrust) {
+        const n = dispatch({ type: 'provisional' })
+        // Refused (never expected): ask as usual rather than loop.
+        if (!n?.steps?.[n.cursor]?.approved) { dispatch({ type: 'gate' }); await presentGate(step); persist(); break }
+        audit(step.id, 'provisional', null, 'your trust level: a provisional draft, pending your review')
+        continue
+      }
       if (step.approval && !step.approved && s.mode !== 'dry') {
         dispatch({ type: 'gate' })
         await presentGate(step)
@@ -597,14 +622,13 @@ async function runLoop() {
         await persist()
         break
       }
-      if (s.mode === 'unattended') {
-        const done = session().steps[session().cursor]
-        if (done?.provisional && done.id === 'approve-statement') {
-          queueReview(newReviewItem({ id: `rv_${s.id}_statement`, group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Copilot\'s draft, used provisionally', text: out?.entered?.statement ?? null,
-            what: 'The unattended run used Copilot\'s draft of the problem statement without your approval.', why: 'Every stage reads it.', alternatives: 'Approve it, edit it, or replace it with your own; the stages after it then need a re-run.', anchor: 'define.problem.edit', risk: 'medium' }))
-        }
-        if (out?.reviewItems) queueReview(...out.reviewItems)
+      const done = session().steps[session().cursor]
+      if (done?.provisional && done.id === 'approve-statement') {
+        queueReview(newReviewItem({ id: `rv_${s.id}_statement`, group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Copilot\'s draft, used provisionally', text: out?.entered?.statement ?? null,
+          what: s.mode === 'unattended' ? 'The unattended run used Copilot\'s draft of the problem statement without your approval.' : 'Your trust level (Ask only for risky steps) let Copilot use its draft of the problem statement without asking.',
+          why: 'Every stage reads it.', alternatives: 'Approve it, edit it, or replace it with your own; the stages after it then need a re-run.', anchor: 'define.problem.edit', risk: 'medium' }))
       }
+      if (s.mode === 'unattended' && out?.reviewItems) queueReview(...out.reviewItems)
       dispatch({ type: 'step-done', ...out })
       audit(step.id, 'done', out?.entered ?? null, step.approvedBy ? 'approved by you' : 'automatic')
       await persist()

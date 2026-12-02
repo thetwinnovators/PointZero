@@ -94,7 +94,7 @@ function EvidenceItem({ s, pillar, e, now, th }) {
       {e.snippet && (
         <details>
           <summary data-pz-id="decide.evidence.snippet" data-pz-entity-id={e.id} className="cursor-pointer text-caption text-primary">What the source says (the text the model read)</summary>
-          <blockquote className="mt-1 border-l-2 border-line pl-3 text-caption font-normal text-ink">{e.snippet}</blockquote>
+          <blockquote className="mt-1 rounded-sm bg-subtle px-3 py-2 text-caption font-normal text-ink">{e.snippet}</blockquote>
         </details>
       )}
       {confirmed && !counts && !rejected && (fresh === 'stale' || fresh === 'undated') && <AgeReason s={s} pillar={pillar} e={e} />}

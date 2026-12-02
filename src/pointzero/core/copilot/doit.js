@@ -173,16 +173,39 @@ export function projectContextFrom(known, at = iso()) {
 
 const yes = (v) => /^y(es)?\b/i.test(str(v))
 
-/** Trust level (Copilot update §6.2): strict for the first sessions, then decision points. */
-export function trustLevel(completedSessions) {
+/**
+ * Trust levels (Copilot update §6.2, Phase 5e). The person picks one in
+ * Settings; Automatic is strict for the first three sessions, then decision
+ * points. Whatever the level, a hard or human gate always asks ("always"
+ * gates cannot be turned off): only the two soft approvals can go ahead.
+ */
+export const TRUST_LEVELS = [
+  { id: 'auto', label: 'Automatic', hint: 'Ask before every step in your first three runs, then only at decision points.' },
+  { id: 'strict', label: 'Ask every step', hint: 'Copilot asks before each step, even the small ones.' },
+  { id: 'gates', label: 'Ask at decision points', hint: 'Copilot asks at each decision: approving the problem statement and the drafted answers, running the model, web research, your sources and the report.' },
+  { id: 'risky', label: 'Ask only for risky steps', hint: 'The problem statement and the drafted answers go ahead as provisional drafts and wait for you in Review. Running the model, web research, confirming sources and the report still always ask.' },
+]
+const TRUST_IDS = new Set(TRUST_LEVELS.map((t) => t.id))
+export const validTrust = (v) => (TRUST_IDS.has(v) ? v : 'auto')
+
+/** The level a new plan uses: the person's setting, or Automatic's choice. */
+export function trustLevel(completedSessions, setting = 'auto') {
+  const v = validTrust(setting)
+  if (v !== 'auto') return v
   return completedSessions < STRICT_SESSIONS ? 'strict' : 'gates'
 }
+
+/** A gate no trust level can skip: every hard and human decision point. */
+export const alwaysAsks = (gate) => !!gate && gate.class !== 'soft'
 
 /** Does this step wait for the person before it runs? */
 export function needsApproval(step, trust) {
   if (step.gate) return true
   return trust === 'strict'
 }
+
+/** Under "Ask only for risky steps", a soft approval goes ahead as a provisional draft, queued for review. */
+export const provisionalByTrust = (step, trust) => trust === 'risky' && !!step.gate && !alwaysAsks(step.gate)
 
 /**
  * The plan for a task with these answers.
@@ -199,7 +222,7 @@ export function buildPlan(task, known, opts = {}) {
       id: s.id, label: s.label, does: s.does, why: s.why, anchor: s.anchor ?? null, entity: s.entity ?? null,
       gate: s.gate ?? null, action: s.action ?? null, model: !!s.model, optional: !!s.optional, reversible: !!s.reversible,
       dependsOn: s.dependsOn ?? [], seconds: Number(s.seconds) || 5, modelCalls: Number(s.modelCalls ?? (s.model ? 1 : 0)) || 0,
-      approval: needsApproval(s, opts.trust), status: 'pending', startedAt: null, endedAt: null, entered: null, result: null, approvedBy: null,
+      approval: needsApproval(s, opts.trust), provisionalByTrust: provisionalByTrust(s, opts.trust), status: 'pending', startedAt: null, endedAt: null, entered: null, result: null, approvedBy: null,
     })
   }
   const optional = (task?.steps ?? []).filter((s) => s.optional && !(s.when === 'webResearch' && !yes(known.webResearch?.value))).map((s) => ({ id: s.id, label: s.label, included: !dropped.has(s.id) }))
@@ -208,6 +231,7 @@ export function buildPlan(task, known, opts = {}) {
     steps,
     optional,
     trust: opts.trust ?? 'strict',
+    trustSetting: validTrust(opts.trustSetting),
     model: opts.model ?? null,
     estimateSeconds: steps.reduce((n, s) => n + s.seconds, 0),
     creates: steps.filter((s) => s.id === 'create-sprint').length ? ['A new sprint'] : [],
@@ -360,6 +384,11 @@ export function reduce(s, e) {
           return log(advance({ ...s, steps }), { event: 'queued', step: step.id })
         }
       }
+      // Watched, at "Ask only for risky steps": only a soft approval the plan
+      // marked may go ahead as a provisional draft. Never a hard or human gate.
+      if (step && step.status === 'pending' && s.mode === 'watch' && e.type === 'provisional' && step.provisionalByTrust && !alwaysAsks(step.gate)) {
+        return log(withStep(s, s.cursor, { approved: true, approvedBy: 'provisional', provisional: true }), { event: 'provisional choice (your trust level)', step: step.id })
+      }
       break
     }
     case 'awaiting-gate': {
@@ -446,6 +475,34 @@ export function storedSessions(existing, s) {
   }
   const list = (Array.isArray(existing) ? existing : []).filter((x) => x?.id !== s.id)
   return [...list, rec].slice(-10)
+}
+
+// ── Teach-back (Copilot update §6.1): replay a run as a guided tour ──────────
+
+const PHASE_OF_PAGE = { 'page.sprint.define': 'define', 'page.sprint.analyse': 'analyse', 'page.sprint.decide': 'decide', 'page.sprint.build': 'build' }
+
+/**
+ * A finished run as a tour you step through yourself: each step Copilot did,
+ * on the control it used, with how to do it yourself. Nothing runs; it only
+ * shows. Steps on a sprint page open that sprint first (route).
+ * components: the manifest's components (for each anchor's page and label).
+ */
+export function replayTour(s, components = []) {
+  const done = (s?.steps ?? []).filter((x) => ['done', 'skipped', 'queued'].includes(x.status) && x.anchor)
+  const steps = done.map((x) => {
+    const c = components.find((k) => k.id === x.anchor)
+    const page = c?.appearsOn?.[0] ?? ''
+    const phase = PHASE_OF_PAGE[page]
+    if (phase && !s.sprintId) return null
+    const route = page === 'page.home' ? '/' : phase ? `/sprints/${s.sprintId}?phase=${phase}` : null
+    const what = x.status === 'skipped' ? 'Skipped in this run.' : x.status === 'queued' ? 'Waiting for your decision in Review.'
+      : x.provisional ? 'Copilot used its draft provisionally; it waits for you in Review.' : x.result ?? 'Done.'
+    return {
+      anchor: x.anchor, entity: x.entity ?? null, route,
+      text: `${x.label}. ${what} To do it yourself: ${x.does}`,
+    }
+  }).filter(Boolean)
+  return steps.length ? { id: `replay.${s.id}`, title: 'Replay: how Copilot did it', intro: 'Each step Copilot took, on the control it used. Nothing runs; step through at your own pace.', steps } : null
 }
 
 /** Sessions finished across sprints (for the trust level). */

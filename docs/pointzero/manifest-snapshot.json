@@ -1,7 +1,14 @@
 {
-  "version": "44338856",
+  "version": "c1c1da91",
   "manifest": {
     "pages": [
+      {
+        "id": "page.compare",
+        "title": "Compare sprints",
+        "route": "/compare",
+        "purpose": "Up to three sprints side by side: score, verdict, pillars, evidence, freshness, your decision and how much the AI wrote.",
+        "phase": "Decide"
+      },
       {
         "id": "page.help",
         "title": "Help",
@@ -124,6 +131,22 @@
         }
       },
       {
+        "id": "analyse.feasibility.note",
+        "label": "Factor note",
+        "description": "A note on the feasibility board, one per factor.",
+        "does": "Opens that factor's row in the table, with its score ready to edit.",
+        "affects": "Nothing until you change the score in the table.",
+        "appearsOn": [
+          "page.sprint.analyse"
+        ],
+        "help": "Select a note to edit its score.",
+        "explain": "A note's place shows its weight (across) and score (up); the quadrant name and colour say the same thing. Hover to read the reason for the score.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
+      },
+      {
         "id": "analyse.feasibility.reevaluate",
         "label": "Reevaluate with PointZero",
         "description": "Button above the feasibility matrix.",
@@ -184,6 +207,22 @@
         ],
         "help": "Select Stop to cancel the reevaluation.",
         "explain": "Cancels the request. Scores stay as they were.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
+      },
+      {
+        "id": "analyse.feasibility.view",
+        "label": "Board or Table",
+        "description": "Switch above the feasibility matrix.",
+        "does": "Shows the feasibility factors as a 2×2 board of notes (importance across, feasibility up) or as the table where scores are edited.",
+        "affects": "Only how the matrix is shown.",
+        "appearsOn": [
+          "page.sprint.analyse"
+        ],
+        "help": "Choose Board to see where each factor sits, or Table to edit scores and read the reasons.",
+        "explain": "The board's middle lines are a score of 5.5 and a fair share of the weight. Top right: Strengths. Bottom right: Fix first. Top left: Easy, minor. Bottom left: Watch.",
         "reveal": {
           "click": "analyse.results.tab",
           "entity": "feasibility"
@@ -573,7 +612,7 @@
       {
         "id": "analyse.results.tab",
         "label": "Results tab",
-        "description": "The tabs under the Analysis list: Problem, Ideation, Feasibility, Report, Competitors.",
+        "description": "The tabs under Analysis results: Problem, Ideation, Feasibility, Report, Competitors.",
         "does": "Shows that part of the analysis.",
         "appearsOn": [
           "page.sprint.analyse"
@@ -629,6 +668,17 @@
         ],
         "help": "Run once discovery is answered. To redo one stage only, use Retry this stage.",
         "explain": "Six model calls, one per stage; each is saved as soon as it finishes. A failed stage does not stop the others."
+      },
+      {
+        "id": "analyse.run.view",
+        "label": "Stage name",
+        "description": "Each stage's name in the Analysis stages column, on the right of Analyse.",
+        "does": "Opens the result that stage produced (Problem, Ideation, Feasibility or Report).",
+        "appearsOn": [
+          "page.sprint.analyse"
+        ],
+        "help": "Select a stage's name to read what it produced.",
+        "explain": "The stages behind the result you are reading are marked with a teal bar. The scorecard (stage 5) is read in Decide."
       },
       {
         "id": "build.export.copy",
@@ -775,6 +825,39 @@
         ],
         "help": "Select Show steps to read the checklist, Hide steps to collapse it.",
         "explain": "Reveals the launch steps taken from the sprint's 30-day plan plus standard launch moves."
+      },
+      {
+        "id": "compare.add",
+        "label": "Add a sprint",
+        "description": "The sprint picker on Compare.",
+        "does": "Adds a sprint to the comparison (up to three).",
+        "appearsOn": [
+          "page.compare"
+        ],
+        "help": "Choose two or three sprints.",
+        "explain": "The choice is kept in the address, so you can bookmark it."
+      },
+      {
+        "id": "compare.open",
+        "label": "Sprint",
+        "description": "A sprint's name at the top of a Compare column.",
+        "does": "Opens that sprint's Decide phase.",
+        "appearsOn": [
+          "page.compare"
+        ],
+        "help": "Open it to see why it scored as it did.",
+        "explain": "Scores and verdicts are computed by PointZero the same way everywhere."
+      },
+      {
+        "id": "compare.remove",
+        "label": "Remove",
+        "description": "Remove a sprint from the comparison.",
+        "does": "Takes the sprint out of the comparison.",
+        "appearsOn": [
+          "page.compare"
+        ],
+        "help": "Nothing changes on the sprint.",
+        "explain": "Only the comparison changes."
       },
       {
         "id": "content.markdown.copy-code",
@@ -965,6 +1048,27 @@
         ],
         "help": "Undo is offered for text and evidence drafts; runs and exports cannot be undone.",
         "explain": "Undoing is logged too."
+      },
+      {
+        "id": "copilot.feedback",
+        "label": "Was this right?",
+        "description": "Helpful, Not helpful, or Doesn't match what I see, under a Copilot answer.",
+        "does": "Records your feedback on the answer.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review",
+          "page.compare"
+        ],
+        "help": "“Doesn't match what I see” tells PointZero its guide is out of date there.",
+        "explain": "Feedback stays on this computer and is added up in Help, Guide health."
       },
       {
         "id": "copilot.files.allow-always",
@@ -1756,6 +1860,28 @@
         ],
         "help": "Open it to see when the verdict moved and what moved it: evidence, a new scorecard, or a recalculation.",
         "explain": "PointZero records each verdict change. The verdict is always computed by code; this is its record."
+      },
+      {
+        "id": "decide.whatif.pillar",
+        "label": "What if: pillar score",
+        "description": "A pillar slider in What if, in Decide.",
+        "does": "Tries another score for that pillar and shows the score and verdict PointZero's code would give.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Move it, read the result, Reset to go back. Nothing is saved.",
+        "explain": "Evidence is not simulated: Build still needs backed evidence on 60% of the pillars."
+      },
+      {
+        "id": "decide.whatif.reset",
+        "label": "Reset",
+        "description": "Reset, in What if.",
+        "does": "Puts every slider back to the sprint's real scores.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Nothing was saved anyway.",
+        "explain": "The sprint's own score and verdict never changed."
       },
       {
         "id": "define.discovery.tempting",
@@ -2827,6 +2953,26 @@
         "explain": "Nothing runs past a decision without your approval."
       },
       {
+        "id": "doit.summary.replay",
+        "label": "Replay as a guided tour",
+        "description": "Button in the Do it for me summary.",
+        "does": "Steps through what Copilot did, one control at a time, with how to do each step yourself. Nothing runs.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review"
+        ],
+        "help": "Select Replay as a guided tour to learn the steps Copilot took.",
+        "explain": "Teach-back: each step opens the page it happened on and highlights the control Copilot used. Use Next and Back; Esc ends the tour."
+      },
+      {
         "id": "doit.summary.resume",
         "label": "Resume",
         "description": "Resume in the summary.",
@@ -3071,6 +3217,17 @@
         "explain": "Generated from the app guide."
       },
       {
+        "id": "help.practice.start",
+        "label": "Start a practice sprint",
+        "description": "Start a practice sprint, in Help.",
+        "does": "Creates a finished sprint with sample data and opens its Decide phase.",
+        "appearsOn": [
+          "page.help"
+        ],
+        "help": "Try every phase and Copilot on it; delete it from Ideas when you are done.",
+        "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of Idea Scout."
+      },
+      {
         "id": "help.search",
         "label": "Search help",
         "description": "The search box in Help.",
@@ -3203,26 +3360,18 @@
         "explain": "PointZero proposes a short title from the first sentence of your statement; you can change it."
       },
       {
-        "id": "home.in-progress",
-        "label": "Sprints in progress",
-        "description": "Pill at the top left of the home page counting unfinished sprints.",
-        "does": "Opens the Ideas list filtered to sprints that are drafts, running, partial or failed.",
-        "appearsOn": [
-          "page.home"
-        ],
-        "help": "Select the in-progress count to see sprints that still need work.",
-        "explain": "Counts sprints that are not finished: drafts, running, partial or failed runs."
-      },
-      {
         "id": "home.view-all",
-        "label": "View all ideas",
-        "description": "Link at the top right of the home page.",
-        "does": "Opens the Ideas list.",
+        "label": "Your ideas",
+        "description": "Your ideas, top right on the home page, with how many sprints are in progress.",
+        "does": "Opens the Ideas list, where every sprint is, with filters.",
         "appearsOn": [
           "page.home"
         ],
-        "help": "Select View all ideas to see every sprint.",
-        "explain": "Opens the list of all your sprints."
+        "help": "Filter the list by status to see the ones still in progress.",
+        "explain": "Opens the list of all your sprints.",
+        "aliases": [
+          "home.in-progress"
+        ]
       },
       {
         "id": "ideas.card.delete",
@@ -3269,6 +3418,17 @@
         ],
         "help": "Select Clear search and filters to see all sprints again.",
         "explain": "Resets the list to show every sprint."
+      },
+      {
+        "id": "ideas.compare",
+        "label": "Compare sprints",
+        "description": "Compare sprints, at the top of Ideas.",
+        "does": "Opens Compare.",
+        "appearsOn": [
+          "page.ideas"
+        ],
+        "help": "Pick up to three sprints to put side by side.",
+        "explain": "Useful for choosing which idea to take further."
       },
       {
         "id": "ideas.empty.start",
@@ -3738,6 +3898,18 @@
         "explain": "The sprint then shows Reviewed on {date} by you; reports are no longer labelled."
       },
       {
+        "id": "settings.copilot.trust",
+        "label": "Ask before acting",
+        "description": "The Copilot section of Settings: four choices for how often Do it for me asks.",
+        "does": "Sets the trust level for Do it for me: Automatic, Ask every step, Ask at decision points, or Ask only for risky steps.",
+        "affects": "The next plan Copilot makes. Running the model, web research, confirming sources and the report always ask, whatever you choose.",
+        "appearsOn": [
+          "page.settings"
+        ],
+        "help": "Choose how often Copilot stops to ask you during Do it for me.",
+        "explain": "Automatic asks before every step in your first three runs, then only at decision points. Ask only for risky steps lets the problem statement and the drafted answers go ahead as provisional drafts that wait for you in Review."
+      },
+      {
         "id": "settings.model.choice",
         "label": "Installed model",
         "description": "One of the models installed in Ollama.",
@@ -4157,6 +4329,81 @@
         ],
         "help": "Select the X on a notification to close it.",
         "explain": "Closes the notification. Closing a delete notification does not undo the delete."
+      },
+      {
+        "id": "whatsnew.dismiss",
+        "label": "Dismiss",
+        "description": "Dismiss, on the What's new banner.",
+        "does": "Hides the banner until the next update.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review",
+          "page.compare"
+        ],
+        "help": "What's new stays in Help.",
+        "explain": "Remembered in this browser only."
+      },
+      {
+        "id": "whatsnew.group",
+        "label": "New on a page",
+        "description": "The new controls on one page, in What's new.",
+        "does": "Shows or hides the list.",
+        "appearsOn": [
+          "page.help"
+        ],
+        "help": "Open a group to see each control.",
+        "explain": "Each has Show me."
+      },
+      {
+        "id": "whatsnew.open",
+        "label": "See what's new",
+        "description": "See what's new, on the banner after an update.",
+        "does": "Opens What's new in Help.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help",
+          "page.review",
+          "page.sprint.review",
+          "page.compare"
+        ],
+        "help": "The banner shows once per update.",
+        "explain": "The list is generated from the app guide."
+      },
+      {
+        "id": "whatsnew.page",
+        "label": "Open",
+        "description": "Open, for a new page in What's new.",
+        "does": "Opens the new page.",
+        "appearsOn": [
+          "page.help"
+        ],
+        "help": "Try it out.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "whatsnew.show-me",
+        "label": "Show me",
+        "description": "Show me, for a new control in What's new.",
+        "does": "Highlights the new control, going to its page first.",
+        "appearsOn": [
+          "page.help"
+        ],
+        "help": "Some controls need a sprint open.",
+        "explain": "Esc ends the highlight."
       }
     ],
     "concepts": [
@@ -4191,6 +4438,16 @@
         "definition": "How old a web source is: fresh under 24 months, aging under 60, stale after that. Stale or undated sources do not count unless you record why they still hold."
       },
       {
+        "id": "concept.guide-health",
+        "term": "Guide health",
+        "definition": "How well the help matches the app: controls the guide describes that were not on the page, things on the page the guide does not describe, and your feedback on answers. Shown in Help, worst first."
+      },
+      {
+        "id": "concept.origin",
+        "term": "AI or you",
+        "definition": "Content the AI wrote carries an “AI” label and a faint purple highlight; if you changed it afterwards it says “AI, edited by you”. Your own writing is unmarked. Hover a label to see which model wrote it and how. The score and the verdict are neither: PointZero's code computes them. Reports carry the same labels."
+      },
+      {
         "id": "concept.pillar",
         "term": "Pillar",
         "definition": "One of five areas every idea is scored on from 1 to 10: Desirability, Feasibility, Viability, Defensibility and Responsibility.",
@@ -4202,6 +4459,11 @@
         "id": "concept.pillar-coverage",
         "term": "Pillar coverage",
         "definition": "How many of the five pillars have a score. With fewer than five, the score is not comparable with other sprints."
+      },
+      {
+        "id": "concept.practice-sprint",
+        "term": "Practice sprint",
+        "definition": "A finished sprint with sample data, started from Help, for trying PointZero and Copilot without touching your own work. It is labelled Practice wherever it appears and left out of Idea Scout."
       },
       {
         "id": "concept.provisional",
@@ -4227,6 +4489,11 @@
         "id": "concept.verdict",
         "term": "Verdict",
         "definition": "What to do next, decided by code from the score and the evidence: Build, Validate, Park or Drop. Every verdict comes with its reason."
+      },
+      {
+        "id": "concept.what-if",
+        "term": "What if",
+        "definition": "A simulation in Decide: try other pillar scores and see the score and verdict PointZero's own calculation would give. Nothing is saved, and evidence is not simulated."
       }
     ],
     "rules": [
@@ -4239,6 +4506,11 @@
         "id": "rule.code-decides",
         "title": "Code decides the score and the verdict",
         "explanation": "The score, the verdict and its reason are computed by PointZero's code from the pillar scores and evidence. Neither the model nor Copilot can set them."
+      },
+      {
+        "id": "rule.origin-recorded",
+        "title": "PointZero records who wrote each part",
+        "explanation": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Copilot, or by your typing. Sprints from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing."
       },
       {
         "id": "rule.provisional-verdict",

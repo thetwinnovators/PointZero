@@ -1,6 +1,6 @@
 {
-  "version": "f5783993",
-  "previous": "1c2f617c",
+  "version": "c1c1da91",
+  "previous": "44338856",
   "date": "2026-12-02",
   "added": [
     {
@@ -10,22 +10,6 @@
       "text": "Up to three sprints side by side: score, verdict, pillars, evidence, freshness, your decision and how much the AI wrote.",
       "page": "page.compare",
       "route": "/compare"
-    },
-    {
-      "id": "page.review",
-      "kind": "pages",
-      "label": "Review",
-      "text": "Everything waiting for your review, by sprint.",
-      "page": "page.review",
-      "route": "/review"
-    },
-    {
-      "id": "page.sprint.review",
-      "kind": "pages",
-      "label": "Sprint review",
-      "text": "One sprint's review queue: decisions waiting, provisional choices, content to verify, errors and gaps; sign-off; activity.",
-      "page": "page.sprint.review",
-      "route": "/sprints/:id?view=review"
     },
     {
       "id": "compare.add",
@@ -76,98 +60,26 @@
       "route": null
     },
     {
-      "id": "doit.plan.mode",
+      "id": "analyse.feasibility.view",
       "kind": "components",
-      "label": "How to run it",
-      "text": "Unattended runs queue every decision they cannot make for you in Review.",
-      "page": "page.home",
+      "label": "Board or Table",
+      "text": "Choose Board to see where each factor sits, or Table to edit scores and read the reasons.",
+      "page": "page.sprint.analyse",
       "route": null
     },
     {
-      "id": "doit.plan.start-unattended",
+      "id": "analyse.feasibility.note",
       "kind": "components",
-      "label": "Start unattended run",
-      "text": "Keep the window open and the computer awake until it finishes.",
-      "page": "page.home",
+      "label": "Factor note",
+      "text": "Select a note to edit its score.",
+      "page": "page.sprint.analyse",
       "route": null
     },
     {
-      "id": "doit.preauth.allow",
+      "id": "doit.summary.replay",
       "kind": "components",
-      "label": "Pre-authorize",
-      "text": "Unticked steps wait for you in Review.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "doit.preauth.provisional",
-      "kind": "components",
-      "label": "Use a provisional draft",
-      "text": "Untick to make the run wait for you instead.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "doit.preauth.research",
-      "kind": "components",
-      "label": "Search the web",
-      "text": "Queries leave this computer and go to your search service.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "doit.preauth.limit",
-      "kind": "components",
-      "label": "Limit",
-      "text": "Limits stop a run that goes on too long.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "doit.summary.review",
-      "kind": "components",
-      "label": "Open Review",
-      "text": "Decisions the run queued are there.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "doit.summary.continue",
-      "kind": "components",
-      "label": "Continue, watched",
-      "text": "Use it when you are back at the computer.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "copilot.files.allow-once",
-      "kind": "components",
-      "label": "Allow once",
-      "text": "The file stays stored only.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "copilot.files.allow-always",
-      "kind": "components",
-      "label": "Allow always",
-      "text": "You can switch it back in Files.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "copilot.files.decline",
-      "kind": "components",
-      "label": "No",
-      "text": "Nothing is read.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "copilot.citation",
-      "kind": "components",
-      "label": "Source",
-      "text": "Only files readable by Copilot can be cited.",
+      "label": "Replay as a guided tour",
+      "text": "Select Replay as a guided tour to learn the steps Copilot took.",
       "page": "page.home",
       "route": null
     },
@@ -228,299 +140,19 @@
       "route": null
     },
     {
-      "id": "shell.nav.review",
+      "id": "settings.copilot.trust",
       "kind": "components",
-      "label": "Review",
-      "text": "The number shows how many items wait across your sprints.",
-      "page": "page.home",
+      "label": "Ask before acting",
+      "text": "Choose how often Copilot stops to ask you during Do it for me.",
+      "page": "page.settings",
       "route": null
     },
     {
-      "id": "review.index.open",
+      "id": "analyse.run.view",
       "kind": "components",
-      "label": "Review",
-      "text": "Sprints are listed while anything is waiting.",
-      "page": "page.review",
-      "route": null
-    },
-    {
-      "id": "sprint.review",
-      "kind": "components",
-      "label": "Review",
-      "text": "Shown while anything is waiting for you.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "decide.review-now",
-      "kind": "components",
-      "label": "Review now",
-      "text": "Review every item to make the verdict final.",
-      "page": "page.sprint.decide",
-      "route": null
-    },
-    {
-      "id": "review.badge",
-      "kind": "components",
-      "label": "Pending review",
-      "text": "Shown beside content Copilot made or assumed that you have not reviewed.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "review.item.select",
-      "kind": "components",
-      "label": "Item to review",
-      "text": "J and K move between items.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.approve",
-      "kind": "components",
-      "label": "Approve",
-      "text": "Press A.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.edit",
-      "kind": "components",
-      "label": "Edit",
-      "text": "Press E. What depends on it becomes stale: re-run recommended.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.replace",
-      "kind": "components",
-      "label": "Replace with my own",
-      "text": "Use it when the draft is not worth editing.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.reject",
-      "kind": "components",
-      "label": "Reject and redo",
-      "text": "Press R.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.fix",
-      "kind": "components",
-      "label": "Ask Copilot to fix",
-      "text": "Copilot changes only what the flagged detail needs.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.skip",
-      "kind": "components",
-      "label": "Skip for now",
-      "text": "It stays in the queue.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.show-me",
-      "kind": "components",
-      "label": "Show me",
-      "text": "Opens the right phase first.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.text",
-      "kind": "components",
-      "label": "Your version",
-      "text": "Save keeps it; Cancel discards it.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.save",
-      "kind": "components",
-      "label": "Save",
-      "text": "What depends on it becomes stale.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.item.cancel",
-      "kind": "components",
-      "label": "Cancel",
-      "text": "Nothing changes.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.signoff",
-      "kind": "components",
-      "label": "Sign off the review",
-      "text": "Available only when nothing is pending.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.activity.session",
-      "kind": "components",
-      "label": "Session",
-      "text": "Open it to read the log.",
-      "page": "page.sprint.review",
-      "route": null
-    },
-    {
-      "id": "review.flag.correction",
-      "kind": "components",
-      "label": "What is right instead",
-      "text": "Optional.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "review.flag.save",
-      "kind": "components",
-      "label": "Mark as incorrect",
-      "text": "Select the text, right-click, Mark as incorrect.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "review.flag.cancel",
-      "kind": "components",
-      "label": "Cancel",
-      "text": "Nothing changes.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "review.flag.dialog",
-      "kind": "components",
-      "label": "Mark as incorrect",
-      "text": "Esc closes it without changes.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.attach",
-      "kind": "components",
-      "label": "Attach files",
-      "text": "PDF, DOCX, TXT, Markdown and CSV are readable, up to 20 MB each.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.input",
-      "kind": "components",
-      "label": "File picker",
-      "text": "Use Attach files.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.choice",
-      "kind": "components",
-      "label": "Upload choice",
-      "text": "There is no default: choose for every file.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.apply-all",
-      "kind": "components",
-      "label": "Apply to all",
-      "text": "Useful for several files at once.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.remember",
-      "kind": "components",
-      "label": "Remember my choice",
-      "text": "Off by default. You still confirm every upload.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.upload",
-      "kind": "components",
-      "label": "Upload",
-      "text": "Enabled once every file has a choice.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.cancel",
-      "kind": "components",
-      "label": "Cancel",
-      "text": "Nothing is stored.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.permission",
-      "kind": "components",
-      "label": "Copilot access",
-      "text": "Files PointZero cannot read stay stored only.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.open",
-      "kind": "components",
-      "label": "Open",
-      "text": "Copilot's citations open the file at the passage they used.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.viewer-close",
-      "kind": "components",
-      "label": "Close",
-      "text": "Esc does the same.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.download",
-      "kind": "components",
-      "label": "Download",
-      "text": "You get the file exactly as uploaded.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.delete",
-      "kind": "components",
-      "label": "Delete",
-      "text": "Deleting removes the file and its index.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.delete-confirm",
-      "kind": "components",
-      "label": "Delete",
-      "text": "This cannot be undone.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.delete-cancel",
-      "kind": "components",
-      "label": "Keep",
-      "text": "Nothing changes.",
-      "page": "page.sprint.define",
-      "route": null
-    },
-    {
-      "id": "define.files.viewer",
-      "kind": "components",
-      "label": "File viewer",
-      "text": "Esc or Close closes it.",
-      "page": "page.sprint.define",
+      "label": "Stage name",
+      "text": "Select a stage's name to read what it produced.",
+      "page": "page.sprint.analyse",
       "route": null
     },
     {
@@ -548,58 +180,10 @@
       "route": null
     },
     {
-      "id": "concept.attachment-permission",
-      "kind": "concepts",
-      "label": "Readable by Copilot / Stored only",
-      "text": "Each attached file is either readable by Copilot, so it may use passages from it and cite them, or stored only, so Copilot never reads it unless you allow it once or always. You choose at upload and can change it any time.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "concept.review-queue",
-      "kind": "concepts",
-      "label": "Review queue",
-      "text": "Everything Copilot did or assumed that needs you: decisions an unattended run waited on, provisional choices, generated content to verify, errors and details you marked incorrect. It is the only way content stops being pending review.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "concept.unattended",
-      "kind": "concepts",
-      "label": "Unattended run",
-      "text": "Do it for me without you watching: Copilot does what you pre-authorized, uses labelled provisional drafts where you allowed it, and queues every other decision for you. Nothing it makes is final until you review it.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "concept.stale",
-      "kind": "concepts",
-      "label": "Stale",
-      "text": "Content made from an earlier version of something you have since changed. Re-run it, or approve it as it is.",
-      "page": null,
-      "route": null
-    },
-    {
       "id": "concept.origin",
       "kind": "concepts",
       "label": "AI or you",
       "text": "Content the AI wrote carries an “AI” label and a faint purple highlight; if you changed it afterwards it says “AI, edited by you”. Your own writing is unmarked. Hover a label to see which model wrote it and how. The score and the verdict are neither: PointZero's code computes them. Reports carry the same labels.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "rule.stored-only",
-      "kind": "rules",
-      "label": "Stored-only files are never read by Copilot",
-      "text": "PointZero's server returns passages to Copilot only from files marked readable, and only from the sprint you are in. A stored-only file is read only when you allow it, once or always.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "rule.unreviewed-label",
-      "kind": "rules",
-      "label": "Reports say when they contain unreviewed content",
-      "text": "While anything waits for review, every report carries “Contains unreviewed content” on the cover and the verdict is labelled provisional. The label goes only when nothing is pending.",
       "page": null,
       "route": null
     },
@@ -612,6 +196,17 @@
       "route": null
     }
   ],
-  "changed": [],
+  "changed": [
+    {
+      "id": "home.view-all",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help",
+        "aliases"
+      ]
+    }
+  ],
   "removed": []
 }

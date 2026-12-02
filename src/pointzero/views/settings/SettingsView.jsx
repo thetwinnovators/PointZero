@@ -7,7 +7,9 @@
 // (research update §3.7).
 
 import { useEffect, useState } from 'react'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save } from 'lucide-react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Sparkles, Lock } from 'lucide-react'
+import { TRUST_LEVELS } from '../../core/copilot/doit.js'
+import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
@@ -163,15 +165,46 @@ function ResearchSettings() {
   )
 }
 
+/** How often Do it for me asks before acting (Copilot update §6.2). */
+function CopilotSettings() {
+  const [trust, setTrust] = useState(getTrustSetting)
+  const choose = (v) => {
+    setTrust(setTrustSetting(v))
+    showToast({ severity: 'success', title: 'Copilot will use this from its next plan', body: TRUST_LEVELS.find((t) => t.id === v)?.label, durationMs: 3000 })
+  }
+  return (
+    <Section id="settings-copilot" title="Copilot" icon={Sparkles} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Copilot makes.">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-caption text-ink">Ask before acting</legend>
+        {TRUST_LEVELS.map((t) => (
+          <label key={t.id} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-colors duration-150 ${trust === t.id ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary-soft'}`}>
+            <input type="radio" name="copilot-trust" value={t.id} checked={trust === t.id} onChange={() => choose(t.id)}
+              data-pz-id="settings.copilot.trust" data-pz-entity-id={t.id} className="mt-1 accent-primary" />
+            <span className="flex flex-col">
+              <span className="text-body font-medium text-ink">{t.label}{t.id === 'auto' && <span className="font-normal"> (default)</span>}</span>
+              <span className="text-caption font-normal text-ink">{t.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <p className="flex items-start gap-2 text-caption font-normal text-ink">
+        <Lock size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
+        Whatever you choose, Copilot always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.
+      </p>
+    </Section>
+  )
+}
+
 export default function SettingsView() {
   return (
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1 text-ink">Settings</h1>
-        <p className="text-body text-ink">The local model PointZero uses, and the search service for web research.</p>
+        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, and how often Copilot asks.</p>
       </div>
       <ModelSettings />
       <ResearchSettings />
+      <CopilotSettings />
     </div>
   )
 }

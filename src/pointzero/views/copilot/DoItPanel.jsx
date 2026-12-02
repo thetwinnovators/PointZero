@@ -8,15 +8,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, Play, Square, RotateCcw, Inbox, Ban, Moon,
+  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, Play, PlayCircle, Square, RotateCcw, Inbox, Ban, Moon,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
-  takeOver, extendLimit, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched,
+  takeOver, extendLimit, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun,
 } from './doitStore.js'
-import { formatDuration, summarize, IN_CONTROL } from '../../core/copilot/doit.js'
+import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
+import { manifest } from '../../manifest/index.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
 
 const STATUS = {
@@ -46,7 +47,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 function Card({ children, title, tone = 'copilot' }) {
   return (
-    <section aria-label={title} className={`flex flex-col gap-2 rounded-md border border-line border-l-2 ${tone === 'copilot' ? 'border-l-copilot' : 'border-l-drop-accent'} bg-page px-3 py-3`}>
+    <section aria-label={title} className={`flex flex-col gap-2 rounded-md border ${tone === 'copilot' ? 'border-line' : 'border-drop-accent'} bg-page px-3 py-3 shadow-card`}>
       {title && <h3 className="text-body font-medium text-ink">{title}</h3>}
       {children}
     </section>
@@ -99,7 +100,8 @@ function Questions({ s, questions }) {
 
 function StepKind({ step }) {
   const Icon = step.gate ? (step.gate.class === 'human' ? User : Hand) : Cpu
-  const word = step.gate ? GATE_WORD[step.gate.class] : step.approval ? 'Automatic, after you say Continue' : 'Automatic'
+  const word = step.provisionalByTrust ? 'Goes ahead as a provisional draft; waits for you in Review'
+    : step.gate ? GATE_WORD[step.gate.class] : step.approval ? 'Automatic, after you say Continue' : 'Automatic'
   return <span className="inline-flex items-center gap-1 text-caption font-normal text-ink"><Icon size={12} strokeWidth={1.5} aria-hidden="true" className={step.gate ? 'text-copilot' : ''} />{word}</span>
 }
 
@@ -168,7 +170,7 @@ function Plan({ s, health, exclude, pre }) {
         <dt className="font-medium">Model</dt>
         <dd>{p.model}{health?.state === 'checking' || !health ? ': checking…' : ok ? ': ready' : `: ${health.message}`}</dd>
         <dt className="font-medium">Approvals</dt>
-        <dd>{p.trust === 'strict' ? 'I ask before every step in your first three sessions; after that, only at decision points.' : 'I ask at decision points.'}</dd>
+        <dd>{APPROVALS_TEXT(p)} You can change this in Settings.</dd>
       </dl>
       {p.assumptions.length > 0 && (
         <div className="flex flex-col gap-0.5">
@@ -304,6 +306,13 @@ function Pause({ s }) {
   )
 }
 
+/** What the plan says about approvals, for the trust level in use (Copilot update §6.2). */
+function APPROVALS_TEXT(p) {
+  if (p.trust === 'risky') return 'I ask only for risky steps: the problem statement and the drafted answers go ahead as provisional drafts for you to review. Running the model, web research, your sources and the report always ask.'
+  if (p.trust === 'strict') return p.trustSetting === 'strict' ? 'I ask before every step (your setting).' : 'I ask before every step in your first three runs; after that, only at decision points.'
+  return 'I ask at decision points.'
+}
+
 const STOP_WHY = { esc: 'You pressed Esc.', button: 'You selected End.', 'take-over': 'You took over.', stopped: 'You stopped it.', cancelled: 'You cancelled it.' }
 
 function Summary({ s, notice }) {
@@ -330,6 +339,9 @@ function Summary({ s, notice }) {
         {sum.resumable && s.mode !== 'dry' && <Button pzId="doit.summary.resume" variant="primary" size="sm" onClick={() => resumeStored(s)}>Resume</Button>}
         {s.state === 'waiting' && s.sprintId && <Button pzId="doit.summary.review" variant="primary" size="sm" to={`/sprints/${s.sprintId}?view=review`}>Open Review</Button>}
         {s.state === 'waiting' && <Button pzId="doit.summary.continue" variant="secondary" size="sm" onClick={continueWatched}>Continue, watched</Button>}
+        {s.mode !== 'dry' && replayTour(s, manifest.components) && (
+          <Button pzId="doit.summary.replay" variant="secondary" size="sm" icon={PlayCircle} onClick={() => replayRun(s)} title="Step through what Copilot did, so you can do it yourself next time">Replay as a guided tour</Button>
+        )}
         <Button pzId="doit.summary.close" variant="tertiary" size="sm" onClick={closeSummary}>Close</Button>
       </div>
     </Card>

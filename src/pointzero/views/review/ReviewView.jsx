@@ -86,7 +86,7 @@ function Detail({ s, r, onDone }) {
         {r.why && <div><dt className="text-caption">Why</dt><dd>{r.why}</dd></div>}
         {r.alternatives && <div><dt className="text-caption">Alternatives</dt><dd>{r.alternatives}</dd></div>}
         {(r.sources ?? []).length > 0 && <div><dt className="text-caption">Sources</dt><dd>{r.sources.map((x) => `${x.name}${x.date ? ` (${x.date})` : ''}`).join('; ')}</dd></div>}
-        {r.quote && <div><dt className="text-caption">Marked as incorrect</dt><dd><blockquote className="border-l-2 border-line pl-3">{r.quote}</blockquote>{r.correction && <p>Correction: {r.correction}</p>}</dd></div>}
+        {r.quote && <div><dt className="text-caption">Marked as incorrect</dt><dd><blockquote className="rounded-sm bg-subtle px-3 py-2">{r.quote}</blockquote>{r.correction && <p>Correction: {r.correction}</p>}</dd></div>}
         {r.target && <div><dt className="text-caption">What depends on it</dt><dd>{impactText(r.target)}</dd></div>}
       </dl>
       {(r.text || isField) && !mode && (

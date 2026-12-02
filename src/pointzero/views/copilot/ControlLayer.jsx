@@ -18,6 +18,7 @@ import { Sparkles } from 'lucide-react'
 import { subscribeDoIt, configureDoIt, stopDoIt, pauseDoIt, SPEEDS } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import { reducedMotion } from './guideStore.js'
+import HumanCursor from './HumanCursor.jsx'
 
 // Copilot's own controls, and the app saving a file (a step that makes the
 // PDF clicks a temporary download link): neither is you using the page.
@@ -83,20 +84,8 @@ export default function ControlLayer() {
             : 'Copilot is in control. Press Esc to stop.'}</span>
         {waiting && <span className="font-normal">{waiting}</span>}
       </div>
-      {c.visible && (
-        <div
-          className="absolute left-0 top-0"
-          style={{ transform: `translate(${c.x}px, ${c.y}px)`, transition: `transform ${glide}ms cubic-bezier(0.4, 0, 0.2, 1)` }}
-          data-testid="copilot-cursor"
-        >
-          <svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true" className="fill-copilot stroke-page" strokeWidth="2" strokeLinejoin="round">
-            <path d="M2 2 L2 21 L7.5 16 L11 24 L14.5 22.5 L11 14.5 L18.5 14.5 Z" />
-          </svg>
-          {c.ripple > 0 && <span key={c.ripple} aria-hidden="true" className="pz-ripple absolute left-0.5 top-0.5 h-8 w-8 rounded-md border-2 border-copilot" />}
-          <span className="absolute left-5 top-5 whitespace-nowrap rounded-xs bg-copilot px-1.5 py-0.5 text-caption text-page">Copilot</span>
-          {c.caption && <span className="absolute left-5 top-11 w-max max-w-[280px] rounded-xs border border-line bg-page px-2 py-1 text-caption font-normal text-ink shadow-pop">{c.caption}</span>}
-        </div>
-      )}
+      {/* Fades out of the Copilot logo, then glides to each control on a steady arc. */}
+      {c.visible && <HumanCursor target={{ x: c.x, y: c.y }} maxMs={glide} ripple={c.ripple} caption={c.caption} />}
       <p className="sr-only" aria-live="polite">{c.caption}</p>
     </div>
   )

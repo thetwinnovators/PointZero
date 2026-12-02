@@ -20,7 +20,7 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
   const p = plan.preview ?? {}
   const done = status && status !== 'proposed'
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-copilot border-l-4 bg-page p-3" data-pz-entity="copilot-draft" data-pz-entity-id={plan.action}>
+    <div className="flex flex-col gap-2 rounded-md border border-copilot bg-page p-3" data-pz-entity="copilot-draft" data-pz-entity-id={plan.action}>
       <p className="flex items-center gap-1.5 text-caption text-copilot-dark">
         <Sparkles size={14} strokeWidth={1.5} aria-hidden="true" />
         Copilot draft: {plan.label}<span className="font-normal"> · {RISK[plan.risk]}{plan.reversible ? ' · can be undone' : ' · cannot be undone'}</span>

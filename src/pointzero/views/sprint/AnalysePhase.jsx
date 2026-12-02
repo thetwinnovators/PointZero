@@ -94,7 +94,7 @@ function RunPanel({ s, tab, onView }) {
           const shown = !!target && target === tab
           const num = <span className="font-mono text-caption font-normal">{String(st.n).padStart(2, '0')}</span>
           return (
-            <li key={st.key} className={`flex flex-col gap-1.5 border-l-2 px-4 py-2.5 transition-colors duration-200 ${shown ? 'border-l-primary bg-primary-tint' : 'border-l-transparent'}`} data-pz-entity="stage" data-pz-entity-id={st.key} aria-current={shown ? 'true' : undefined}>
+            <li key={st.key} className={`flex flex-col gap-1.5 px-4 py-2.5 transition-colors duration-200 ${shown ? 'bg-primary-tint' : ''}`} data-pz-entity="stage" data-pz-entity-id={st.key} aria-current={shown ? 'true' : undefined}>
               <div className="flex items-start gap-2">
                 <Icon size={16} strokeWidth={1.5} className={`mt-0.5 flex-shrink-0 ${m.cls}`} aria-hidden="true" />
                 <div className="flex min-w-0 flex-1 flex-col">

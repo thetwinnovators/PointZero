@@ -43,7 +43,8 @@ describe('AI or you, on screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     await waitFor(() => expect(store.items[0].provenance.followUpQuestions).toMatchObject({ by: 'ai', via: 'generate' }))
     expect(await screen.findByText('AI')).toBeTruthy()
-    expect(document.querySelector('div[data-origin="ai"]').className).toMatch(/border-l-copilot/)   // the slight highlight
+    expect(document.querySelector('div[data-origin="ai"]').className).toMatch(/bg-copilot-tint/)          // the slight highlight: a tinted box, never a left border
+    expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/border-l/)
     const box = document.querySelector('[data-pz-entity-id="define.questions.generate"][data-pz-id="sprint.generated.text"]')
     fireEvent.change(box, { target: { value: 'Generated questions, sharpened by me.' } })
     expect(await screen.findByText('AI, edited by you')).toBeTruthy()

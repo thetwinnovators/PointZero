@@ -36,7 +36,7 @@ export default function FlagDialog({ s, onFlagged }) {
       <div ref={box} tabIndex={-1} className="flex w-full max-w-[520px] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
         <h2 className="flex items-center gap-2 text-h3 text-ink"><Flag size={16} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />Mark as incorrect</h2>
         <p className="text-caption font-normal text-ink">In {targetLabel(f.target)}:</p>
-        <blockquote className="max-h-32 overflow-y-auto border-l-2 border-line pl-3 text-body text-ink">{f.quote}</blockquote>
+        <blockquote className="max-h-32 overflow-y-auto rounded-sm bg-subtle px-3 py-2 text-body text-ink">{f.quote}</blockquote>
         <TextArea pzId="review.flag.correction" label="What is right instead (optional)" rows={3} value={correction} onChange={(e) => setCorrection(e.target.value)} />
         <p className="text-caption font-normal text-ink">What depends on it: {impactText(f.target)}</p>
         <div className="flex flex-wrap gap-2">

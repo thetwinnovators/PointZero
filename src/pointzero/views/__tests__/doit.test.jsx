@@ -244,12 +244,49 @@ describe('walk-through and trust', () => {
     expect(runSprint).not.toHaveBeenCalled()
   }, 40_000)
 
+  it('your edit at the decision card is saved as "AI, edited by you", not as the AI\'s (Phase 5e fix)', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))
+    fireEvent.change(inPanel().getByLabelText('Problem statement'), { target: { value: 'Gym members who lift cannot see, in one place, whether their training is improving their blood pressure and resting heart rate.' } })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Approve the drafted answers?', {}, T)
+    const made = store.items.find((x) => x.id !== 'old')
+    expect(made.problemStatement).toMatch(/^Gym members who lift cannot see, in one place/)
+    expect(made.provenance.problemStatement.by).toBe('ai-edited')
+    expect(made.provenance.title.by).toBe('ai')                                   // the title was not edited
+    act(() => { getDoIt(); })
+  }, 20_000)
+
+  it('"Ask only for risky steps" lets the problem statement go ahead for review, still asks before the analysis, and offers a replay', async () => {
+    localStorage.setItem('pz_copilot_trust', 'risky')
+    try {
+      app()
+      await askDoIt()
+      await answerHealthQuestions()
+      expect(inPanel().getByText(/I ask only for risky steps/)).toBeTruthy()
+      expect(inPanel().getAllByText(/Goes ahead as a provisional draft/)).toHaveLength(2)
+      fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+      // Both soft approvals go ahead, so the first stop is the analysis, a hard gate.
+      await inPanel().findByText('Start the six-stage analysis?', {}, { timeout: 15000 })
+      expect(inPanel().queryByText('Approve this problem statement?')).toBeNull()
+      const made = store.items.find((x) => x.id !== 'old')
+      expect((made.reviewItems ?? []).some((r) => r.kind === 'provisional' && r.target === 'problemStatement')).toBe(true)
+      // Skipping the analysis also skips what depends on it, so the run ends here.
+      fireEvent.click(inPanel().getByRole('button', { name: 'Skip' }))
+      await inPanel().findByRole('button', { name: 'Replay as a guided tour' }, { timeout: 15000 })
+    } finally { localStorage.removeItem('pz_copilot_trust') }
+  }, 30_000)
+
   it('in the first three sessions Copilot asks before every step', async () => {
     store.items = []
     app()
     await askDoIt()
     await answerHealthQuestions()
-    expect(inPanel().getByText(/I ask before every step in your first three sessions/)).toBeTruthy()
+    expect(inPanel().getByText(/I ask before every step in your first three runs/)).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
     await inPanel().findByText('Next: Open New sprint', {}, T)
     fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))

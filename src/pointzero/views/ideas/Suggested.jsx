@@ -18,7 +18,7 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
   const edited = f.title !== item.title || f.problem !== parts.problem || f.target !== parts.target || f.wedge !== parts.wedge
 
   return (
-    <Card as="article" interactive className="flex flex-col gap-3 border-l-4 border-l-primary p-4" data-pz-entity="proposal" data-pz-entity-id={item.id}>
+    <Card as="article" interactive className="flex flex-col gap-3 p-4" data-pz-entity="proposal" data-pz-entity-id={item.id}>
       {editing ? (
         <div className="flex flex-col gap-3">
           <TextField pzId="ideas.suggested.edit-title" label="Title" value={f.title} onChange={set('title')} />

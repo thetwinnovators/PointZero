@@ -14,8 +14,14 @@ export function getGuide() { return state }
 /** Highlight a control: { anchor, entity?, label? }. The layer finds it, navigating or revealing first if needed. */
 export function showMe(anchor, opts = {}) { set({ spot: { anchor, entity: opts.entity ?? null, label: opts.label ?? null, at: Date.now() }, menu: null }) }
 
-/** Start a tour by id, optionally from a step. */
-export function startTour(tourId, step = 0) { set({ tour: { id: tourId, step }, menu: null }) }
+/**
+ * Start a tour, optionally from a step: a manifest tour by id, or a tour made
+ * on the spot ({ id, title, steps: [{ anchor, entity?, route?, text }] }), as
+ * the replay of a Do it for me run is.
+ */
+export function startTour(tour, step = 0) {
+  set(typeof tour === 'string' ? { tour: { id: tour, step }, menu: null } : { tour: { id: tour.id, def: tour, step }, menu: null })
+}
 export function tourStep(step) { if (state.tour) set({ tour: { ...state.tour, step } }) }
 
 /** End Show me and any tour. */

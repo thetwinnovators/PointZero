@@ -90,9 +90,9 @@ export default function GuideLayer() {
   }, [navigate])
 
   // ── The current spot: Show me, or a tour step ──
-  const tour = g.tour ? manifest.tours.find((t) => t.id === g.tour.id) : null
+  const tour = g.tour ? (g.tour.def ?? manifest.tours.find((t) => t.id === g.tour.id)) : null
   const step = tour ? tour.steps[g.tour.step] : null
-  const spot = step ? { anchor: step.anchor, entity: step.entity ?? null, label: `${g.tour.step + 1} of ${tour.steps.length}: ${manifest.components.find((c) => c.id === step.anchor)?.label ?? ''}` } : g.spot
+  const spot = step ? { anchor: step.anchor, entity: step.entity ?? null, route: step.route ?? null, label: `${g.tour.step + 1} of ${tour.steps.length}: ${manifest.components.find((c) => c.id === step.anchor)?.label ?? ''}` } : g.spot
 
   const spotKey = spot ? `${spot.anchor}|${spot.entity}|${g.spot?.at}|${g.tour?.id}|${g.tour?.step}` : null
   const target = found && found.key === spotKey ? found.el : null
@@ -102,6 +102,18 @@ export default function GuideLayer() {
     if (!spot) return undefined
     ;(async () => {
       const c = manifest.components.find((x) => x.id === spot.anchor || (x.aliases ?? []).includes(spot.anchor))
+      // A replay step names its page (a sprint's phase, or home): open it first.
+      if (spot.route) {
+        const [path, query = ''] = spot.route.split('?')
+        const phase = new URLSearchParams(query).get('phase')
+        const here = getCopilotHost()
+        const onIt = pathRef.current === path && (!phase || (here?.kind === 'sprint' && here.phase === phase))
+        if (!onIt) {
+          if (pathRef.current === path && phase && here?.kind === 'sprint') here.navigate(phase)
+          else navigate(spot.route)
+          await waitFor(() => locate(spot.anchor, spot.entity), 4000)
+        }
+      }
       let el = locate(spot.anchor, spot.entity)
       if (!el) {
         const where = whereIs(manifest, spot.anchor, ctx())
@@ -136,7 +148,7 @@ export default function GuideLayer() {
       if (typeof el.focus === 'function') el.focus({ preventScroll: true })
     })()
     return () => { cancelled = true }
-  }, [spot?.anchor, spot?.entity, g.spot?.at, g.tour?.step, g.tour?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [spot?.anchor, spot?.entity, spot?.route, g.spot?.at, g.tour?.step, g.tour?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Follow the target as the page scrolls or resizes.
   useEffect(() => {

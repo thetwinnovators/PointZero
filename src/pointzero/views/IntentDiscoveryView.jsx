@@ -19,13 +19,6 @@ import {
   ladderIssues, descentIssues, breachedAntiGoals,
 } from '../core/intentDiscovery.js'
 
-const ACCENT = {
-  ladder:    'border-l-primary',
-  antigoals: 'border-l-drop-accent',
-  futures:   'border-l-validate-accent',
-  verdict:   'border-l-build-accent',
-}
-
 /** Plain text from a markdown fragment. These cards render into styled
  *  elements rather than through a markdown renderer, so emphasis markers would
  *  otherwise print as literal asterisks. */
@@ -35,10 +28,10 @@ const plain = (s) => String(s ?? '')
   .replace(/`(.+?)`/g, '$1')
   .trim()
 
-/** Section shell — number, title, caption, accent spine. */
-function Exercise({ n, title, caption, accent, children }) {
+/** Section shell — number, title, caption. */
+function Exercise({ n, title, caption, children }) {
   return (
-    <section className={`overflow-hidden rounded-md border border-l-2 border-line bg-page ${accent}`}>
+    <section className="overflow-hidden rounded-md border border-line bg-page shadow-card">
       <header className="border-b border-line px-5 pb-3 pt-4">
         <div className="flex items-baseline gap-2">
           <span className="flex-shrink-0 rounded-sm bg-primary-tint px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">
@@ -379,7 +372,7 @@ function Branch({ s }) {
   const breaches = breachedAntiGoals(`${s.second} ${s.thirds.join(' ')}`)
   const breach = breaches.length > 0
   return (
-    <div className={`mt-2 border-l pl-3 ${breach ? 'border-drop-accent' : 'border-line'}`}>
+    <div className={`mt-2 ${breach ? 'rounded-sm border border-drop-accent bg-drop-tint px-3 py-2' : 'border-l border-line pl-3'}`}>
       <div className="flex items-start gap-2">
         <span className="flex-shrink-0 rounded-sm bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">2nd</span>
         <p className="text-caption font-normal text-ink">{plain(s.second)}</p>
@@ -557,7 +550,7 @@ const RENDERERS = {
 export function DiscoveryExercise({ section }) {
   const Body = RENDERERS[section.id] ?? Fallback
   return (
-    <Exercise n={section.n} title={section.title} caption={section.caption} accent={ACCENT[section.id] ?? 'border-l-primary'}>
+    <Exercise n={section.n} title={section.title} caption={section.caption} >
       <Body body={section.body} />
     </Exercise>
   )

@@ -90,6 +90,11 @@
   }
   .pz-copilot-button:hover { background-position: 60% 0; }
 
+  /* The Copilot cursor's first appearance: it grows out of the Copilot logo
+     as it starts to move (HumanCursor.jsx). */
+  @keyframes pz-cursor-born { from { opacity: 0; transform: scale(0.35); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
+  .pz-cursor-born { transform-origin: 2px 2px; animation: pz-cursor-born 520ms var(--ease-out-soft) both; }
+
   /* Feasibility board: notes pop onto the board one after another (the
      delay is set per note). */
   @keyframes pz-note-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
@@ -122,6 +127,7 @@
     .pz-spotlight-pulse { animation: none; }
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
+    .pz-cursor-born { animation: none; }
     *,
     *::before,
     *::after {
