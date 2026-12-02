@@ -22,11 +22,15 @@
 /* Data values only (model names, IDs, versions, counts in chips): the user's
    Supernova reference, 2026-12-01. */
 @import "@fontsource-variable/jetbrains-mono/wght.css";
+/* The brand face, Oxanium (the wordmark's), for brand lines such as the
+   slogan (user, 2026-12-02). Self-hosted; SIL Open Font License 1.1. */
+@import "@fontsource-variable/oxanium/wght.css";
 
 @theme {
   /* ── Type ─────────────────────────────────────────────────────────────── */
   --font-sans: "Hanken Grotesk Variable", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-heading: "Public Sans Variable", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-brand: "Oxanium Variable", "Hanken Grotesk Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   --font-weight-thin: 300;

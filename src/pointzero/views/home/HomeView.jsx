@@ -198,7 +198,7 @@ export default function HomeView() {
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 self-stretch">
-        <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">{SLOGAN}</p>
+        <p className="font-brand text-caption font-medium uppercase tracking-[0.12em] text-primary">{SLOGAN}</p>
         <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
           Your projects
           {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
