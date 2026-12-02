@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t">
   <title id="t">PointZero</title>
   <!-- The point: a decimal point on the baseline -->
-  <rect x="4" y="46" width="10" height="10" rx="1" fill="#006E74"/>
+  <rect x="2" y="42" width="14" height="14" rx="1.5" fill="#006E74"/>
   <!-- The zero: 8-unit stroke, 4-unit outer corners, lower-left corner cut toward the point -->
   <path fill="#231F20" fill-rule="evenodd" d="M24 8H56A4 4 0 0 1 60 12V52A4 4 0 0 1 56 56H26L20 50V12A4 4 0 0 1 24 8ZM30 16A2 2 0 0 0 28 18V46A2 2 0 0 0 30 48H50A2 2 0 0 0 52 46V18A2 2 0 0 0 50 16Z"/>
 </svg>

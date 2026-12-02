@@ -43,7 +43,7 @@ export default function Splash() {
     <div className={`pz-splash fixed inset-0 z-[100] flex items-center justify-center bg-canvas ${phase === 'leave' ? 'pz-splash-leave pointer-events-none' : ''}`}
       role="status" aria-label="Loading PointZero">
       <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} width="320" height={Math.round((320 * 64) / LOCKUP_WIDTH)} aria-hidden="true" focusable="false" className="max-w-[80vw] overflow-visible">
-        <rect x="4" y="46" width="10" height="10" rx="1" className="pz-splash-point fill-primary" />
+        <rect x="2" y="42" width="14" height="14" rx="1.5" className="pz-splash-point fill-primary" />
         <path d={ZERO} fillRule="evenodd" pathLength="1" className="pz-splash-zero fill-ink stroke-ink" />
         <g className="fill-ink">
           {WORDMARK.map((d, i) => <path key={d} d={d} className="pz-splash-letter" style={{ animationDelay: `${950 + i * 45}ms` }} />)}

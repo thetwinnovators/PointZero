@@ -13,7 +13,7 @@ import { ZERO, WORDMARK, LOCKUP_WIDTH } from './logoPaths.js'
 function Mark({ tone = 'dark' }) {
   return (
     <>
-      <rect x="4" y="46" width="10" height="10" rx="1" className={tone === 'light' ? 'fill-focus' : 'fill-primary'} />
+      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' ? 'fill-focus' : 'fill-primary'} />
       <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-ink'} />
     </>
   )
