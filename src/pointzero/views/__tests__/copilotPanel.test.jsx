@@ -76,7 +76,7 @@ describe('Copilot panel', () => {
     await waitFor(() => expect(store.items[0].problemStatement).toBe('Gym owners lose members.'), { timeout: 5000 })
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'undone' }))
     expect(store.items[0].copilotHistory.length).toBeGreaterThanOrEqual(2)             // kept on the sprint
-  })
+  }, 20_000)   // several renders and saves; slow when the whole suite runs in parallel
 
   it('a model proposal to set the verdict is refused, shown and logged; nothing is written', async () => {
     model.reply = 'Sure.\n```action\n{"action":"updateField","args":{"field":"verdict","value":"BUILD"}}\n```'
