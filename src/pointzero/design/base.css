@@ -155,18 +155,17 @@
     to   { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-primary) 35%, transparent)); }
   }
   .pz-splash-logo { animation: pz-splash-glow 900ms 2900ms var(--ease-out-soft) both; }
-  /* The gleam: a short light stroke runs once along every edge of the logo. */
+  /* The gleam (user, 2026-12-02): a thin slanted line of light wipes once
+     across the logo, left to right, clipped to the logo's shapes. */
   @keyframes pz-splash-gleam {
-    from { stroke-dashoffset: 0.14; opacity: 0; }
-    15%  { opacity: 1; }
-    85%  { opacity: 1; }
-    to   { stroke-dashoffset: -0.86; opacity: 0; }
+    from { transform: translateX(-12px); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    to   { transform: translateX(var(--pz-wipe-to)); opacity: 0; }
   }
-  .pz-splash-gleam > * {
-    fill: none; stroke: var(--color-page); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-    stroke-dasharray: 0.14 0.86; opacity: 0;
-    animation: pz-splash-gleam 750ms var(--ease-in-out-strong) both;
-  }
+  .pz-splash-gleam { opacity: 0; animation: pz-splash-gleam 900ms 2700ms var(--ease-in-out-strong) both; }
+  .pz-splash-shine-edge { stop-color: var(--color-page); stop-opacity: 0; }
+  .pz-splash-shine-core { stop-color: var(--color-page); stop-opacity: 0.95; }
 
   /* The landing page's waves (GradientWaves.jsx), fading out downwards so
      the form below sits on the plain page. */
