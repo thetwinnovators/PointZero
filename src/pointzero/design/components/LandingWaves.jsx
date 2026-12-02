@@ -21,11 +21,12 @@ function tokenRgb(name) {
 }
 
 export default function LandingWaves({ className = '' }) {
-  const [colours] = useState(() => ({
-    horizon: tokenRgb('--color-primary'),
-    wave: tokenRgb('--color-copilot'),
-    crest: tokenRgb('--color-page'),
-  }))
+  const [colours] = useState(() => {
+    // The waves lean teal (user, 2026-12-02): the wave body is the primary
+    // teal, with Copilot magenta kept in the horizon haze. (Blending the two
+    // into one colour turned a muddy slate, so they stay separate tokens.)
+    return { horizon: tokenRgb('--color-copilot'), wave: tokenRgb('--color-primary'), crest: tokenRgb('--color-page') }
+  })
   if (!colours.horizon || !colours.wave || !colours.crest) return null
   return (
     <GradientWaves
