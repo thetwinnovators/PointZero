@@ -8,10 +8,12 @@
 // 2026-12-02): up and down sets your score, left and right sets its weight
 // (the other weights shift so they still add up to 100%). The arrow keys do the
 // same on a focused note; a click or Enter opens its row in the table.
+// Notes sit exactly where their values put them and may overlap; the one you
+// point at or focus comes to the front (user, 2026-12-02).
 // Position, colour and the quadrant name all say the same thing, so colour is
 // never the only cue.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { QUADRANTS, placeFactors, valuesAt } from './feasibilityLayout.js'
 
@@ -21,25 +23,13 @@ const PAD_X = 12     // the gap kept at the left and right edges
 const PAD_TOP = 28   // room for the quadrant names
 const PAD_BOTTOM = 12
 const DRAG_FROM = 4  // px a pointer moves before a press becomes a drag
+const STACK_STEP = 10 // px between notes that share a spot
+/** The fan-out for the n-th note on a spot: towards the board's middle, so it stays inside. */
+const fan = (pos, n) => (pos > 0.5 ? -1 : 1) * n * STACK_STEP
 
 export default function FeasibilityBoard({ factors, onOpen, onMove }) {
   const boardRef = useRef(null)
-  // The board's size, so notes are spaced for the room there really is.
-  const [size, setSize] = useState(null)
-  useEffect(() => {
-    const el = boardRef.current
-    if (!el) return
-    const measure = () => { const r = el.getBoundingClientRect(); if (r.width) setSize({ w: r.width, h: r.height }) }
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const notes = useMemo(() => {
-    const tw = size && size.w - NOTE_W - 2 * PAD_X, th = size && size.h - NOTE_H - PAD_TOP - PAD_BOTTOM
-    return placeFactors(factors, tw > 0 && th > 0 ? { gapX: (NOTE_W + 6) / tw, gapY: (NOTE_H + 6) / th } : {})
-  }, [factors, size])
+  const notes = useMemo(() => placeFactors(factors), [factors])
   const [drag, setDrag] = useState(null)   // { index, x0, y0, dx, dy, moved }
   const dropped = useRef(false)            // the click that ends a drag is not a click
 
@@ -92,7 +82,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
           ))}
 
           {notes.map((note, i) => {
-            const { f, index, score, x, ny, quadrant } = note
+            const { f, index, score, x, ny, quadrant, stack } = note
             const dragging = drag?.index === index && drag.moved
             return (
               <button
@@ -121,13 +111,14 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
                 // A press that did not move is a click (also Enter and Space).
                 onClick={() => { if (dropped.current) { dropped.current = false; return } onOpen?.(index) }}
                 onKeyDown={(e) => onKey(e, note)}
-                className={`pz-note absolute flex flex-col gap-1 rounded-xs border p-2 text-left ${onMove ? 'cursor-grab active:cursor-grabbing' : ''} ${dragging ? 'z-20 shadow-raised' : 'shadow-card transition-[box-shadow,transform,left,top] duration-200 ease-out-soft hover:z-10 hover:-translate-y-0.5 hover:shadow-raised'} ${QUADRANTS[quadrant].cls}`}
+                className={`pz-note absolute flex flex-col gap-1 rounded-xs border p-2 text-left ${onMove ? 'cursor-grab active:cursor-grabbing' : ''} ${dragging ? 'z-20 shadow-raised' : 'shadow-card transition-[box-shadow,transform,left,top] duration-200 ease-out-soft hover:z-10 focus-visible:z-10 hover:-translate-y-0.5 hover:shadow-raised'} ${QUADRANTS[quadrant].cls}`}
                 style={{
                   width: NOTE_W,
                   minHeight: NOTE_H,
                   // Kept inside the board: the note's own size is taken off the travel.
-                  left: `calc(${x} * (100% - ${NOTE_W + 2 * PAD_X}px) + ${PAD_X}px)`,
-                  top: `calc(${1 - ny} * (100% - ${NOTE_H + PAD_TOP + PAD_BOTTOM}px) + ${PAD_TOP}px)`,
+                  // Notes on the same spot fan out by STACK_STEP px each, so a pile shows every note.
+                  left: `calc(${x} * (100% - ${NOTE_W + 2 * PAD_X}px) + ${PAD_X}px + ${fan(x, stack)}px)`,
+                  top: `calc(${1 - ny} * (100% - ${NOTE_H + PAD_TOP + PAD_BOTTOM}px) + ${PAD_TOP}px + ${fan(1 - ny, stack)}px)`,
                   // translate and rotate, not transform: the entry animation holds transform.
                   translate: dragging ? `${drag.dx}px ${drag.dy}px` : undefined,
                   rotate: dragging ? '-1deg' : undefined,

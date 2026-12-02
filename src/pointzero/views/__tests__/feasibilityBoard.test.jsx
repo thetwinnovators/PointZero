@@ -1,5 +1,5 @@
 // The feasibility matrix as a 2×2 board (user's reference, 2026-12-02):
-// placement by weight and score, quadrant names, no stacked notes, and a note
+// placement by weight and score, quadrant names, notes that may overlap, and a note
 // opening its row in the editable table.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -24,12 +24,12 @@ describe('placeFactors', () => {
     expect(p.quadrant).toBe('strength')
   })
 
-  it('nudges notes that would cover each other apart, and keeps them on the board', () => {
-    const out = placeFactors([f('A', 25, 6), f('B', 25, 6), f('C', 25, 6), f('D', 25, 6), f('E', 25, 6), f('F', 25, 6)])
-    for (const p of out) for (const q of out) {
-      if (p !== q) expect(Math.abs(p.x - q.x) >= 0.26 || Math.abs(p.ny - q.ny) >= 0.22, `${p.f.name} covers ${q.f.name}`).toBe(true)
-    }
-    for (const p of out) { expect(p.ny).toBeGreaterThanOrEqual(0); expect(p.ny).toBeLessThanOrEqual(1); expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(1) }
+  it('puts each note exactly at its weight and score, even when notes overlap (user, 2026-12-02)', () => {
+    const out = placeFactors([f('A', 50, 6), f('B', 50, 6)])
+    expect(out[0].x).toBeCloseTo(out[1].x)
+    expect(out[0].ny).toBeCloseTo((6 - 1) / 9)
+    expect(out[1].ny).toBeCloseTo(out[0].ny)
+    expect(out.map((p) => p.stack)).toEqual([0, 1])     // the second fans out so both show
   })
 })
 
@@ -48,12 +48,6 @@ describe('moving a note (user, 2026-12-02)', () => {
     expect(out.reduce((s, x) => s + x.weightPct, 0)).toBe(100)
     expect(out[0].weightPct).toBeGreaterThan(out[2].weightPct)              // the others keep their order
     expect(out.map((x) => x.modelWeightPct)).toEqual([40, 30, 20, 10])
-  })
-
-  it('a note you placed keeps its spot; the others step aside', () => {
-    const placed = placeFactors([f('A', 25, 6), { ...f('B', 25, 6), placedByYou: true }])
-    expect(placed[1].ny).toBeCloseTo((6 - 1) / 9)
-    expect(placed[0].ny).not.toBeCloseTo(placed[1].ny)
   })
 
   it('arrow keys move a focused note and save the change', () => {

@@ -11,48 +11,29 @@ export const QUADRANTS = {
 }
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v))
-// How far apart two notes must be, as a share of the board's travel, not to
-// cover each other. The board passes its measured size; these defaults are a
-// 148 × 76 px note on a board about 750 × 480 px.
-const GAP_X = 0.26
-const GAP_Y = 0.22
-const STEPS = 40     // candidate spots per axis when a note has to move
 
 /** A factor's score: yours if you set one, else the model's. */
 export const scoreOf = (f) => f.userScore ?? f.modelScore ?? 0
 
-/** Where each factor goes, 0–1 on both axes, with notes that would cover each other nudged apart. */
-export function placeFactors(factors, { gapX = GAP_X, gapY = GAP_Y } = {}) {
+/**
+ * Where each factor goes, 0–1 on both axes: exactly where its weight and
+ * score put it. Notes may overlap (user, 2026-12-02); the one you point at
+ * or focus comes to the front. Notes on the very same spot get `stack` 0, 1,
+ * 2… so the board can fan them out a few pixels and each stays visible.
+ */
+export function placeFactors(factors) {
   const fair = 100 / Math.max(1, factors.length)
-  const placed = factors.map((f, index) => {
+  const seen = new Map()
+  return factors.map((f, index) => {
     const score = scoreOf(f)
     const x = clamp01((f.weightPct ?? 0) / (2 * fair))
-    const y = clamp01((score - 1) / 9)
-    const quadrant = x >= 0.5 ? (y >= 0.5 ? 'strength' : 'risk') : (y >= 0.5 ? 'easy' : 'watch')
-    return { f, index, score, x, y, quadrant }
+    const ny = clamp01((score - 1) / 9)
+    const quadrant = x >= 0.5 ? (ny >= 0.5 ? 'strength' : 'risk') : (ny >= 0.5 ? 'easy' : 'watch')
+    const spot = `${x.toFixed(4)},${ny.toFixed(4)}`
+    const stack = seen.get(spot) ?? 0
+    seen.set(spot, stack + 1)
+    return { f, index, score, x, ny, quadrant, stack }
   })
-  // Notes you placed keep their spot; each other note takes the nearest free
-  // spot to where its values put it: moving up or down is preferred to
-  // sideways (across is the weight), and leaving its quadrant costs most.
-  const order = [...placed].sort((a, b) => Number(!!b.f.placedByYou) - Number(!!a.f.placedByYou))
-  const out = []
-  const free = (x, y) => !out.some((q) => Math.abs(q.x - x) < gapX && Math.abs(q.ny - y) < gapY)
-  const side = (v) => v >= 0.5
-  for (const p of order) {
-    let best = { x: p.x, y: p.y, cost: free(p.x, p.y) ? 0 : Infinity }
-    if (best.cost) {
-      for (let i = 0; i <= STEPS; i++) {
-        for (let j = 0; j <= STEPS; j++) {
-          const x = i / STEPS, y = j / STEPS
-          if (!free(x, y)) continue
-          const cost = 2 * Math.abs(x - p.x) + Math.abs(y - p.y) + (side(x) !== side(p.x) || side(y) !== side(p.y) ? 10 : 0)
-          if (cost < best.cost) best = { x, y, cost }
-        }
-      }
-    }
-    out.push({ ...p, x: best.x, ny: best.y })
-  }
-  return out.sort((a, b) => a.index - b.index)
 }
 
 /** What a note dropped at (x, y) on the board means: a score of 1–10 and a weight in whole percent. */
