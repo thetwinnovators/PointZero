@@ -128,6 +128,20 @@
   @keyframes pz-progress { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
   .pz-progress-bar { width: 30%; animation: pz-progress 1.6s var(--ease-in-out-strong) infinite; }
 
+  /* The splash (Splash.jsx): the logo builds itself, then the splash lifts away. */
+  @keyframes pz-splash-point { from { opacity: 0; transform: translateY(-28px); } 70% { opacity: 1; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+  @keyframes pz-splash-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes pz-splash-fill { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+  @keyframes pz-splash-letter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes pz-splash-leave { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-12px); } }
+  .pz-splash-point { transform-box: fill-box; animation: pz-splash-point 420ms var(--ease-out-soft) both; }
+  .pz-splash-zero {
+    stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; fill-opacity: 0;
+    animation: pz-splash-draw 650ms 250ms var(--ease-in-out-strong) forwards, pz-splash-fill 300ms 800ms var(--ease-out-soft) forwards;
+  }
+  .pz-splash-letter { transform-box: fill-box; animation: pz-splash-letter 380ms var(--ease-out-soft) both; }
+  .pz-splash-leave { animation: pz-splash-leave 360ms var(--ease-in-out-strong) forwards; }
+
   /* The landing page's waves (GradientWaves.jsx), fading out downwards so
      the form below sits on the plain page. */
   .gradient-waves-container { position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
@@ -153,6 +167,7 @@
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
+    .pz-splash-zero { stroke-dashoffset: 0; fill-opacity: 1; }
     .pz-progress-bar { animation: none; transform: none; width: 100%; opacity: 0.5; }
     *,
     *::before,

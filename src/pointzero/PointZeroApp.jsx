@@ -33,6 +33,7 @@ import { initStudy, copilotHidden, helpHidden } from './core/study.js'
 // Study mode for usability sessions (?study=copilot-off | unassisted | off), read once at start.
 initStudy()
 import { LogoLockup, LogoMark } from './design/components/Logo.jsx'
+import Splash from './design/components/Splash.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
 // Each page is its own chunk, loaded when first visited; hovering or focusing
@@ -179,6 +180,8 @@ export default function PointZeroApp() {
       {!helpHidden() && <GuideLayer />}
       <ControlLayer />
       <ToastContainer />
+      {/* The load sequence, over the first screen while it loads (user, 2026-12-02). */}
+      <Splash />
     </div>
   )
 }
