@@ -14,14 +14,19 @@
  * Light mode only: there is no dark variant of anything here.
  */
 
+/* Headings in Public Sans, body text in Hanken Grotesk (user, 2026-12-02),
+   both self-hosted. Inter stays as the fallback and for exports. */
+@import "@fontsource-variable/public-sans/wght.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
 @import "@fontsource-variable/inter/wght.css";
 /* Data values only (model names, IDs, versions, counts in chips): the user's
-   Supernova reference, 2026-12-01. Body and headings stay Inter. */
+   Supernova reference, 2026-12-01. */
 @import "@fontsource-variable/jetbrains-mono/wght.css";
 
 @theme {
   /* ── Type ─────────────────────────────────────────────────────────────── */
-  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Hanken Grotesk Variable", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: "Public Sans Variable", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   --font-weight-thin: 300;

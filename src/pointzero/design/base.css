@@ -24,6 +24,12 @@
     line-height: var(--text-body--line-height);
   }
 
+  /* Headings in Public Sans (user, 2026-12-02): the heading tags and the
+     heading sizes of the type scale, wherever they are used. */
+  h1, h2, h3, h4, h5, h6, .text-display, .text-h1, .text-h2, .text-h3 {
+    font-family: var(--font-heading);
+  }
+
   /* Visible focus everywhere: 2 px ring, 2 px offset (PRD §7.4). */
   :focus-visible {
     outline: 2px solid var(--color-focus);
