@@ -335,7 +335,7 @@
       "id": "doit.gate.edit",
       "label": "Edit",
       "description": "Edit on a decision card.",
-      "does": "Lets you change Copilot's draft before approving it.",
+      "does": "Lets you change Copilot's draft, and anything else it has written in this session, before it continues.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -348,8 +348,28 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Edit the text, then approve.",
+      "help": "Edit at any decision point: your version is saved first, and Copilot continues from it.",
       "explain": "Your edit replaces the draft."
+    },
+    {
+      "id": "doit.gate.content",
+      "label": "What Copilot has written so far",
+      "description": "Text fields on a decision card, one for each thing Copilot has written in this session (the title, the problem statement, the discovery questions, the drafted answers).",
+      "does": "Lets you change what Copilot wrote before it carries on.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Select Edit on the card, change the text, then Approve, Continue or Skip. You can also change it on the page while Copilot waits.",
+      "explain": "Do it for me is a collaboration: at each decision point Copilot stops, you change what you want, and it continues from your version. Your edits are saved as Copilot's draft edited by you."
     },
     {
       "id": "doit.gate.text",

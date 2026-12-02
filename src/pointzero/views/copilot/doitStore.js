@@ -24,7 +24,7 @@ import {
 } from '../../core/copilot/doit.js'
 import { newReviewItem, addReviewItems } from '../../core/review.js'
 import { showToast } from '../../ui/toastStore.js'
-import { planAction, applyAction, undoAction } from '../../core/copilot/actions.js'
+import { planAction, applyAction, undoAction, COPILOT_FIELDS } from '../../core/copilot/actions.js'
 import { getCopilotHost, setPanelOpen, postToCopilot } from '../../core/copilot/host.js'
 import { explainVerdict } from '../../core/copilot/engine.js'
 import { stageStates } from '../../core/sprintFlow.js'
@@ -177,15 +177,67 @@ export async function approvePlan({ mode = 'watch' } = {}) {
 
 // ── Gates, pauses, stop ──────────────────────────────────────────────────────
 
-/** A decision card's answer: approve (with edits) or skip (DF-5). */
-export function gateDecision(decision, edits = null) {
+/**
+ * A decision card's answer: approve (with edits) or skip (DF-5). `changes`
+ * ({ field: text }) are your edits to what Copilot wrote earlier in the
+ * session (user, 2026-12-02: a gate is where you and Copilot work on it
+ * together). They are saved first, as Copilot's draft edited by you, through
+ * the same path as any Copilot write, whichever way you decide; Copilot
+ * continues from your version. Returns { ok, message } so the card can say
+ * when an edit could not be saved (and Copilot then waits).
+ */
+export async function gateDecision(decision, edits = null, changes = null) {
   const s = session()
-  if (!s || s.state !== 'awaiting-gate') return
+  if (!s || s.state !== 'awaiting-gate') return { ok: false, message: 'Copilot is not waiting for you.' }
   const step = s.steps[s.cursor]
+  const host = getCopilotHost()
+  const live = generatedContent(s)
+  for (const [field, value] of Object.entries(changes ?? {})) {
+    const was = live.find((c) => c.field === field)
+    if (!was || String(value) === was.value) continue
+    try {
+      await act('updateField', { field, value: String(value) }, { edited: true })
+      audit(step.id, 'edited', { field }, 'you')
+    } catch (e) {
+      return { ok: false, message: `${COPILOT_FIELDS[field] ?? field} could not be saved: ${e?.message ?? e}` }
+    }
+    if (host?.kind === 'composer' && !await waitFor(() => getCopilotHost()?.composer?.()?.[field] === String(value), 3000)) {
+      return { ok: false, message: `${COPILOT_FIELDS[field] ?? field} did not reach the page. Try again.` }
+    }
+  }
+  if (session()?.state !== 'awaiting-gate') return { ok: false, message: 'The session ended while your edits were saved.' }
   if (decision === 'approve') { dispatch({ type: 'approve', edits }); audit(step.id, 'approved', edits ? { edited: true } : null, 'you') }
   else if (decision === 'skip') { dispatch({ type: 'skip' }); audit(step.id, 'skipped', null, 'you') }
   persist()
   runLoop()
+  return { ok: true, message: null }
+}
+
+/** The fields each step writes, so a decision card can offer them for editing. */
+const WRITES = {
+  'draft-statement': ['title', 'problemStatement'],
+  'write-questions': ['followUpQuestions'],
+  'draft-discovery': ['problemDiscovery'],
+}
+
+/**
+ * What Copilot has written so far in this session and you can still change:
+ * [{ field, label, value }], read from the page as it is now, so a change you
+ * made on the page shows here too.
+ */
+export function generatedContent(s) {
+  const host = getCopilotHost()
+  const item = host?.kind === 'sprint' && host.latest()?.id === s?.sprintId ? host.latest() : null
+  const draft = host?.kind === 'composer' ? host.composer?.() ?? null : null
+  const out = []
+  for (const st of s?.steps ?? []) {
+    if (st.status !== 'done') continue
+    for (const field of WRITES[st.id] ?? []) {
+      const value = item ? item[field] : draft ? draft[field] : null
+      if (typeof value === 'string' && value.trim() && !out.some((c) => c.field === field)) out.push({ field, label: COPILOT_FIELDS[field], value })
+    }
+  }
+  return out
 }
 
 /** The person used the page while Copilot was working (DF-7). */
@@ -652,8 +704,22 @@ async function presentGate(step) {
   } catch { narrate(`Waiting for your approval: ${step.label}`) }
 }
 
-/** What a decision card shows (DF-5): proposal, why, alternatives, consequences, editable fields. */
+/** Fields a card already edits as its own proposal, so they are not listed twice. */
+const OWN_EDIT = { 'approve-statement': ['title', 'problemStatement'], 'approve-discovery': ['problemDiscovery'] }
+
+/**
+ * What a decision card shows (DF-5): proposal, why, alternatives,
+ * consequences, editable fields, and `content`: everything else Copilot has
+ * written in this session, for you to change before it continues.
+ */
 export function gateInfo(s) {
+  const card = gateCard(s)
+  if (!card) return null
+  const own = OWN_EDIT[card.step.id] ?? []
+  return { ...card, content: generatedContent(s).filter((c) => !own.includes(c.field)) }
+}
+
+function gateCard(s) {
   const step = s?.steps[s.cursor]
   if (!step) return null
   const prev = (id) => s.steps.find((x) => x.id === id)

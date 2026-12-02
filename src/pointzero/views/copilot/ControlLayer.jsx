@@ -9,8 +9,10 @@
 //
 // While Copilot is running a step, your keys and clicks do not reach the page
 // (DF-8): they pause Copilot instead (DF-7), so it never fights you for
-// control. Esc stops it from any state; the controls in the Copilot panel
-// (marked data-pz-control-ui) keep working.
+// control. Moving the mouse does neither. At a decision point the page is
+// yours: change anything Copilot wrote, then continue from the card. Esc
+// stops it from any state; the controls in the Copilot panel (marked
+// data-pz-control-ui) keep working.
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -56,15 +58,10 @@ export default function ControlLayer() {
     }
     const onKey = block('You pressed a key, so Copilot paused. Nothing you typed reached the page.')
     const onPointer = block('You clicked the page, so Copilot paused. The click did not reach the page.')
-    let moved = 0
-    let since = 0
-    const onMove = (e) => {
-      const now = Date.now()
-      if (now - since > 600) { moved = 0; since = now }
-      moved += Math.abs(e.movementX ?? 0) + Math.abs(e.movementY ?? 0)
-      if (moved > 240) { moved = 0; pauseDoIt('You moved the mouse, so Copilot paused.') }
-    }
-    const events = [['keydown', onKey], ['keypress', onKey], ['beforeinput', onKey], ['mousedown', onPointer], ['pointerdown', onPointer], ['click', onPointer], ['mousemove', onMove]]
+    // Moving the mouse is not using the page (user, 2026-12-02): you can
+    // follow along, point at things or rest your hand without pausing Copilot.
+    // Only a click or a key interrupts it.
+    const events = [['keydown', onKey], ['keypress', onKey], ['beforeinput', onKey], ['mousedown', onPointer], ['pointerdown', onPointer], ['click', onPointer]]
     for (const [t, f] of events) window.addEventListener(t, f, true)
     return () => { for (const [t, f] of events) window.removeEventListener(t, f, true) }
   }, [running])
@@ -72,7 +69,7 @@ export default function ControlLayer() {
   if (!inControl) return null
   const c = st.cursor
   const glide = reducedMotion() ? 0 : (SPEEDS[st.speed] ?? SPEEDS.normal).glide
-  const waiting = s.state === 'awaiting-gate' ? 'Waiting for your approval in Copilot.' : s.state === 'paused' ? 'Paused. Choose what to do in Copilot.' : s.state === 'stopping' ? 'Stopping after this step…' : null
+  const waiting = s.state === 'awaiting-gate' ? 'Your turn: change anything Copilot wrote, here or in Copilot, then continue.' : s.state === 'paused' ? 'Paused. Choose what to do in Copilot.' : s.state === 'stopping' ? 'Stopping after this step…' : null
 
   return (
     <div data-pz-guide="" className="pointer-events-none fixed inset-0 z-[60]">

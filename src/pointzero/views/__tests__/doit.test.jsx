@@ -314,3 +314,33 @@ describe('walk-through and trust', () => {
     expect(plan.textContent).toMatch(/Web research: No \(Copilot assumed this\)/)
   }, 20_000)
 })
+
+describe('working together (user, 2026-12-02)', () => {
+  it('moving the mouse never pauses Copilot; at a later gate you edit what it wrote, and it continues from your version', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    for (let i = 0; i < 20; i++) fireEvent.mouseMove(document.body, { movementX: 80, movementY: 80 })
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+    expect(getDoIt().session.pause ?? null).toBeNull()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Approve the drafted answers?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Start the six-stage analysis?', {}, T)
+    // The analysis gate lists what Copilot wrote earlier, editable.
+    expect(inPanel().getByText('What Copilot has written so far')).toBeTruthy()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))
+    const mine = '1. How often do you check your blood pressure?\n2. What would make you trust a reading?'
+    fireEvent.change(inPanel().getByLabelText('Follow-up questions'), { target: { value: mine } })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(getDoIt().session.steps.find((x) => x.id === 'run-analysis').status).toBe('skipped'), T)
+    const made = store.items.find((x) => x.id !== 'old')
+    expect(made.followUpQuestions).toBe(mine)                                     // saved before Copilot moved on
+    expect(made.provenance.followUpQuestions.by).toBe('ai-edited')
+    expect(runSprint).not.toHaveBeenCalled()
+    expect(audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)).toContain('doit.run-analysis edited')
+    // Let the run end, so it does not carry on into the next test.
+    await inPanel().findByRole('button', { name: 'Replay as a guided tour' }, { timeout: 15000 })
+  }, 30_000)
+})

@@ -269,13 +269,41 @@ function Progress({ s }) {
   )
 }
 
+/**
+ * A decision point (DF-5), where you and Copilot work together (user,
+ * 2026-12-02): besides the decision, it lists everything Copilot has written
+ * so far in this session. Change any of it here, or on the page (which is
+ * yours while Copilot waits); whatever you decide, your version is saved
+ * first and Copilot continues from it.
+ */
 function Gate({ s }) {
   const info = gateInfo(s)
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(info?.edit?.title ?? '')
   const [text, setText] = useState(info?.edit?.text ?? '')
+  const [drafts, setDrafts] = useState({})
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState(null)
   if (!info) return null
-  const approve = () => gateDecision('approve', info.edit && editing ? (info.edit.title != null && 'title' in info.edit ? { title, statement: text } : { text }) : null)
+  const content = info.content ?? []
+  const editable = !!info.edit || content.length > 0
+  // Opening Edit reads the page as it is now, so a change you made there is what you edit.
+  const toggleEdit = () => {
+    if (!editing) {
+      const fresh = gateInfo(s)
+      if (fresh?.edit) { setTitle(fresh.edit.title ?? ''); setText(fresh.edit.text ?? '') }
+      setDrafts(Object.fromEntries((fresh?.content ?? content).map((c) => [c.field, c.value])))
+    }
+    setEditing((v) => !v)
+  }
+  const decide = async (decision) => {
+    setSaving(true); setProblem(null)
+    const own = decision === 'approve' && info.edit && editing ? ('title' in info.edit ? { title, statement: text } : { text }) : null
+    const r = await gateDecision(decision, own, editing ? drafts : null)
+    setSaving(false)
+    if (r && !r.ok) setProblem(r.message)
+  }
+  const approve = () => decide('approve')
   return (
     <Card title={info.title}>
       <dl className="flex flex-col gap-1 text-caption font-normal text-ink">
@@ -296,10 +324,27 @@ function Gate({ s }) {
           <TextArea pzId="doit.gate.text" label={'title' in info.edit ? 'Problem statement' : 'Answers'} rows={8} value={text} onChange={(e) => setText(e.target.value)} />
         </div>
       )}
+      {content.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-line pt-2">
+          <h4 className="text-caption font-medium text-ink">What Copilot has written so far</h4>
+          {!editing && content.map((c) => (
+            <div key={c.field} className="flex flex-col gap-0.5">
+              <p className="text-caption font-medium text-ink">{c.label}</p>
+              <p className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-md bg-subtle px-2 py-1.5 text-caption font-normal text-ink">{c.value}</p>
+            </div>
+          ))}
+          {editing && content.map((c) => (
+            <TextArea key={c.field} pzId="doit.gate.content" data-pz-entity-id={c.field} label={c.label} rows={6}
+              value={drafts[c.field] ?? c.value} onChange={(e) => setDrafts((d) => ({ ...d, [c.field]: e.target.value }))} />
+          ))}
+          <p className="text-caption font-normal text-ink">Change anything here, or on the page while Copilot waits. Copilot continues from your version, marked as its draft edited by you.</p>
+        </div>
+      )}
+      {problem && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{problem}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button pzId="doit.gate.approve" variant="primary" size="sm" onClick={approve}>{info.kind === 'human' ? 'Done' : info.kind === 'step' ? 'Continue' : 'Approve'}</Button>
-        {info.edit && <Button pzId="doit.gate.edit" variant="secondary" size="sm" aria-pressed={editing} onClick={() => setEditing((v) => !v)}>Edit</Button>}
-        <Button pzId="doit.gate.skip" variant="tertiary" size="sm" onClick={() => gateDecision('skip')}>Skip</Button>
+        <Button pzId="doit.gate.approve" variant="primary" size="sm" loading={saving} disabled={saving} onClick={approve}>{info.kind === 'human' ? 'Done' : info.kind === 'step' ? 'Continue' : 'Approve'}</Button>
+        {editable && <Button pzId="doit.gate.edit" variant="secondary" size="sm" aria-pressed={editing} disabled={saving} onClick={toggleEdit}>Edit</Button>}
+        <Button pzId="doit.gate.skip" variant="tertiary" size="sm" disabled={saving} onClick={() => decide('skip')}>Skip</Button>
         <Button pzId="doit.gate.stop" variant="tertiary" size="sm" icon={Square} onClick={() => stopDoIt('button')}>Stop</Button>
       </div>
     </Card>
