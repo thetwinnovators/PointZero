@@ -30,6 +30,7 @@ export const SOURCES = {
   project: 'From your project',
   model: 'Written by the model from your project and the app guide: a draft, not verified',
   files: 'Written by the model from your project and the files it cites: a draft, not verified',
+  request: 'Written by the model from your request alone, nothing from your project: a draft, not verified',
   none: '',
 }
 
@@ -168,7 +169,7 @@ export async function respond(o) {
         try { improved = await collect(chat, improvePromptMessages(a), { num_predict: 160, temperature: 0.6, signal, onToken }) } catch (e) { if (signal?.aborted) throw e }
         const prompt = finalPrompt(improved, a.prompt)
         const note = prompt === a.prompt ? 'The model did not improve the prompt, so it is yours as written.' : 'The local model wrote a fuller prompt from your request.'
-        return propose(reply(`${note} Review or edit it, then select Generate. Free providers have daily limits.`, prompt === a.prompt ? 'none' : 'model'), item, { action: 'generateImage', args: { ...a, prompt, original: a.prompt } }, env)
+        return propose(reply(`${note} Review or edit it, then select Generate. Free providers have daily limits.`, prompt === a.prompt ? 'none' : 'request'), item, { action: 'generateImage', args: { ...a, prompt, original: a.prompt } }, env)
       }
       case 'export': return propose(reply('Export the project report:', 'none'), item, { action: 'exportPdf', args: {} }, env)
       case 'kit': {
