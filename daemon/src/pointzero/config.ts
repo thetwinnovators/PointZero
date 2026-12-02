@@ -13,7 +13,7 @@ export const DEFAULT_HOME = join(homedir(), '.pointzero')
 
 export interface ServerConfig { token: string }
 
-function lockdown(path: string): void {
+export function lockdown(path: string): void {
   try {
     if (platform() === 'win32') {
       const user = process.env['USERNAME'] ?? ''

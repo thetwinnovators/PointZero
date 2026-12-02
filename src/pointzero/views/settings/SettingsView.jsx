@@ -7,7 +7,7 @@
 // (research update §3.7).
 
 import { useEffect, useState } from 'react'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Sparkles, Lock } from 'lucide-react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Sparkles, Lock, Image as ImageIcon } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
@@ -15,7 +15,8 @@ import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, isVisionModel, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
-import { getResearchSettings, saveResearchSettings, testResearch } from '../../core/api.js'
+import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettings, saveCoverSettings } from '../../core/api.js'
+import { resetCovers } from '../../core/coverStore.js'
 import { showToast } from '../../ui/toastStore.js'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
@@ -178,6 +179,48 @@ function ResearchSettings() {
   )
 }
 
+/** Card photos from Unsplash (user, 2026-12-02): the Access Key, kept by the server. */
+function CoverSettings() {
+  const [configured, setConfigured] = useState(null)
+  const [key, setKey] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState(null)
+  useEffect(() => {
+    getCoverSettings().then((r) => setConfigured(!!r.configured)).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  }, [])
+  async function save(value) {
+    setSaving(true); setError(null)
+    try {
+      const r = await saveCoverSettings(value)
+      setConfigured(!!r.configured); setKey(''); resetCovers()
+      showToast({ severity: 'success', title: r.configured ? 'Unsplash key saved' : 'Unsplash key removed', body: r.configured ? 'Project cards will find photos for their topics.' : 'Cards use the photos that come with PointZero.', durationMs: 3500 })
+    } catch (e) { setError(`${e?.message ?? e}`) } finally { setSaving(false) }
+  }
+  return (
+    <Section id="settings-covers" title="Card photos" icon={ImageIcon} description="Project cards can show a photo from Unsplash that fits the project's topic. Without a key they use the photos that come with PointZero.">
+      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
+        <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
+        <span><span className="font-medium">Privacy: </span>The local model turns each project's topic into a search of two to four generic words, such as &ldquo;pharmacy counter&rdquo;, and only that search is sent to Unsplash. A search that contains a word of the client&apos;s name is not sent, and anonymized clients send only a generic topic word. Photos load from Unsplash&apos;s servers.</span>
+      </p>
+      {configured != null && (
+        <p className="flex items-center gap-1.5 text-body text-ink">
+          {configured ? <CheckCircle2 size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" /> : <AlertTriangle size={16} strokeWidth={1.5} className="text-ink" aria-hidden="true" />}
+          {configured ? 'An Unsplash Access Key is saved on this computer.' : 'No Unsplash Access Key yet.'}
+        </p>
+      )}
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(key.trim()) }} noValidate>
+        <TextField pzId="settings.covers.key" label="Unsplash Access Key" type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)}
+          hint="Create a free app at unsplash.com/developers and copy its Access Key. It is kept by the PointZero server and never shown again." />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button pzId="settings.covers.save" type="submit" variant="secondary" size="sm" icon={Save} loading={saving} disabled={!key.trim() || saving}>Save key</Button>
+          {configured && <Button pzId="settings.covers.remove" variant="tertiary" size="sm" onClick={() => save('')} disabled={saving}>Remove key</Button>}
+        </div>
+      </form>
+      {error && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+    </Section>
+  )
+}
+
 /** How often Do it for me asks before acting (Copilot update §6.2). */
 function CopilotSettings() {
   const [trust, setTrust] = useState(getTrustSetting)
@@ -213,10 +256,11 @@ export default function SettingsView() {
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1 text-ink">Settings</h1>
-        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, and how often Copilot asks.</p>
+        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, and how often Copilot asks.</p>
       </div>
       <ModelSettings />
       <ResearchSettings />
+      <CoverSettings />
       <CopilotSettings />
     </div>
   )

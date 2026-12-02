@@ -17,6 +17,8 @@ import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.js
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
 import { coverFor } from '../../core/covers.js'
+import { useCover, changeCover } from '../../core/coverStore.js'
+import { ImageUp } from 'lucide-react'
 
 export function ScoreBlock({ row, compact = false }) {
   if (row.score == null) {
@@ -66,11 +68,30 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   const ev = row.coverage?.evidence
   const incomplete = pc && pc.scored < pc.total
   const cover = coverFor(item)
+  const photo = useCover(item)
   return (
     <Card as="article" interactive className="group/card relative flex flex-col gap-3 p-4 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-offset-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-focus" data-pz-entity="sprint" data-pz-entity-id={row.id}>
-      {/* A cover photo matched to the topic on this machine (core/covers.js); decorative. */}
-      <img src={cover.src} alt="" aria-hidden="true" loading="lazy" decoding="async" data-pz-cover={cover.key}
-        className="-mx-4 -mt-4 mb-1 h-32 w-[calc(100%+2rem)] max-w-none rounded-t-md object-cover" />
+      {/* The cover: an Unsplash photo found for the topic (core/coverStore.js),
+          credited as Unsplash asks; or, without one, a bundled photo matched on
+          this machine (core/covers.js). Decorative either way. */}
+      <div className="relative -mx-4 -mt-4 mb-1 h-32 w-[calc(100%+2rem)] max-w-none overflow-hidden rounded-t-md bg-subtle">
+        <img src={photo.cover?.url ?? cover.src} alt="" aria-hidden="true" loading="lazy" decoding="async"
+          data-pz-cover={photo.cover ? `unsplash:${photo.cover.id}` : cover.key}
+          className={`h-full w-full object-cover transition-opacity duration-200 ${photo.busy ? 'opacity-60' : ''}`} />
+        {photo.cover && (
+          <p className="absolute bottom-1.5 left-1.5 z-10 max-w-[75%] truncate rounded-sm bg-page/85 px-1.5 py-0.5 text-caption font-normal text-ink">
+            Photo: <a href={photo.cover.authorUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-credit" className="underline underline-offset-2 hover:text-primary">{photo.cover.author}</a>
+            {' on '}<a href={photo.cover.photoUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-primary">Unsplash</a>
+          </p>
+        )}
+        {photo.configured && (
+          <span className="absolute right-1.5 top-1.5 z-10">
+            <Button pzId="ideas.card.change-photo" variant="secondary" size="icon" icon={ImageUp} loading={photo.busy} disabled={photo.busy}
+              onClick={() => changeCover(item)} aria-label={`Change the photo for ${row.title}`}
+              title={photo.cover ? `Searched Unsplash for "${photo.cover.query}". Pick another photo.` : 'Find a photo on Unsplash'} />
+          </span>
+        )}
+      </div>
       <div className="flex items-start gap-3">
         <h3 className="min-w-0 flex-1 text-h3">
           {/* The whole card is this link: its ::after covers the card. */}

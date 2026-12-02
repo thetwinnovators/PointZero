@@ -1,5 +1,5 @@
 {
-  "version": "a6fbc96b",
+  "version": "5bf8379c",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -1044,10 +1044,50 @@
       "route": null
     },
     {
+      "id": "ideas.card.photo-credit",
+      "kind": "components",
+      "label": "Photo credit",
+      "text": "Unsplash photos are credited to the person who took them.",
+      "page": "page.ideas",
+      "route": null
+    },
+    {
+      "id": "ideas.card.change-photo",
+      "kind": "components",
+      "label": "Change photo",
+      "text": "Hover to see what was searched; select it for another photo on the same topic.",
+      "page": "page.ideas",
+      "route": null
+    },
+    {
       "id": "settings.model.vision",
       "kind": "components",
       "label": "Model for screenshots",
       "text": "Pick an installed vision model, such as qwen2.5vl:3b, to add screenshots to a heuristic review.",
+      "page": "page.settings",
+      "route": null
+    },
+    {
+      "id": "settings.covers.key",
+      "kind": "components",
+      "label": "Unsplash Access Key",
+      "text": "Create a free app at unsplash.com/developers and paste its Access Key here.",
+      "page": "page.settings",
+      "route": null
+    },
+    {
+      "id": "settings.covers.save",
+      "kind": "components",
+      "label": "Save key",
+      "text": "Save the key, then open Projects to see the photos.",
+      "page": "page.settings",
+      "route": null
+    },
+    {
+      "id": "settings.covers.remove",
+      "kind": "components",
+      "label": "Remove key",
+      "text": "Remove the key to stop searching Unsplash.",
       "page": "page.settings",
       "route": null
     },

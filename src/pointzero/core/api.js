@@ -46,6 +46,13 @@ async function call(path, opts = {}) {
 }
 
 export const listItems    = (q = {})  => call('/sprints',            { query: q })
+// Card cover photos from Unsplash (daemon covers/unsplash.ts). The server
+// writes the search phrase with the local model; the browser sends only the
+// fallback topic word.
+export const getCoverSettings  = ()          => call('/covers/settings')
+export const saveCoverSettings = (accessKey) => call('/covers/settings', { method: 'PUT', body: { accessKey } })
+export const listCovers        = ()          => call('/covers')
+export const chooseCover       = (id, topic, again = false) => call(`/covers/${id}`, { method: 'POST', body: { topic, again } })
 export const getItem      = (id)      => call(`/sprints/${id}`)
 export const upsertItem   = (item)    => call(`/sprints/${item.id}`, { method: 'PUT', body: item })
 export const deleteItem   = (id)      => call(`/sprints/${id}`,      { method: 'DELETE' })

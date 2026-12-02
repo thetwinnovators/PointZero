@@ -1,0 +1,61 @@
+// Card photos from Unsplash (user, 2026-12-02): with a key, a card without a
+// photo asks the server for one (sending only the fallback topic word from the
+// browser), shows it with the photographer's credit, and Change photo asks for
+// another. Without a key, the bundled cover stays and there is no button.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+
+const store = vi.hoisted(() => ({ items: [] }))
+vi.mock('../../core/storage.js', () => ({
+  loadItems: vi.fn(async () => store.items.map((i) => ({ ...i }))),
+  saveItem: vi.fn(async () => {}),
+  deleteItem: vi.fn(async () => {}),
+}))
+const api = vi.hoisted(() => ({
+  getCoverSettings: vi.fn(),
+  listCovers: vi.fn(async () => ({ covers: {} })),
+  chooseCover: vi.fn(),
+  scoutIdeas: vi.fn(),
+}))
+vi.mock('../../core/api.js', () => api)
+vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn() }))
+
+import IdeasView from '../ideas/IdeasView.jsx'
+import { resetCovers } from '../../core/coverStore.js'
+
+const photo = (id) => ({ id, url: `https://images.unsplash.com/photo-${id}?w=800`, alt: '', author: `Author ${id}`, authorUrl: 'https://unsplash.com/@a?utm_source=pointzero', photoUrl: `https://unsplash.com/photos/${id}?utm_source=pointzero`, query: 'pharmacy counter', queryFrom: 'model' })
+const view = () => render(<MemoryRouter initialEntries={['/ideas']}><IdeasView /></MemoryRouter>)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  resetCovers()
+  store.items = [{ id: 'a', title: 'Pharmacy phone calls', problemStatement: 'Patients ring the pharmacy about prescriptions.', status: 'draft', updatedAt: '2026-12-01T00:00:00Z' }]
+})
+
+describe('card photos', () => {
+  it('finds a photo for the topic, credits it, and Change photo picks another', async () => {
+    api.getCoverSettings.mockResolvedValue({ configured: true })
+    api.chooseCover.mockResolvedValueOnce({ cover: photo('p1') }).mockResolvedValueOnce({ cover: photo('p2') })
+    view()
+    const card = (await screen.findByRole('link', { name: 'Pharmacy phone calls' })).closest('article')
+    await waitFor(() => expect(card.querySelector('img').getAttribute('src')).toContain('photo-p1'))
+    expect(api.chooseCover).toHaveBeenCalledWith('a', 'healthcare', false)
+    expect(within(card).getByRole('link', { name: 'Author p1' }).getAttribute('href')).toContain('utm_source=pointzero')
+    expect(within(card).getByRole('link', { name: 'Unsplash' })).toBeTruthy()
+
+    fireEvent.click(within(card).getByRole('button', { name: /Change the photo/ }))
+    await waitFor(() => expect(card.querySelector('img').getAttribute('src')).toContain('photo-p2'))
+    expect(api.chooseCover).toHaveBeenLastCalledWith('a', 'healthcare', true)
+  })
+
+  it('without a key keeps the bundled cover and offers no button', async () => {
+    api.getCoverSettings.mockResolvedValue({ configured: false })
+    view()
+    const card = (await screen.findByRole('link', { name: 'Pharmacy phone calls' })).closest('article')
+    await waitFor(() => expect(api.getCoverSettings).toHaveBeenCalled())
+    expect(card.querySelector('img').getAttribute('data-pz-cover')).toBe('health')
+    expect(within(card).queryByRole('button', { name: /Change the photo/ })).toBeNull()
+    expect(api.chooseCover).not.toHaveBeenCalled()
+  })
+})

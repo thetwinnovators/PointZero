@@ -9,6 +9,7 @@
 //   ANY  /api/ollama/*    streamed through to Ollama (target pinned, same-origin only)
 //   ...  /api/research/*  web research through SearXNG, server-side only (research/routes.ts)
 //   GET  /api/models/*    dictation's speech model, downloaded once (speech/models.ts)
+//   ...  /api/covers/*    card cover photos from Unsplash (covers/unsplash.ts)
 //
 // Plus the app from dist-pointzero/, with a 404 status for any path that is
 // not a PointZero route (the app renders its not-found page).
@@ -48,6 +49,7 @@ import { ResearchRunner } from './research/runner.js'
 import { registerResearchRoutes } from './research/routes.js'
 import { fetchPageDate } from './research/pageDate.js'
 import { registerSpeechModelRoutes } from './speech/models.js'
+import { CoverService, registerCoverRoutes } from './covers/unsplash.js'
 
 // Trust this computer's certificate store as well as Node's own, as
 // --use-system-ca does: launchers such as tsx start a child process without
@@ -206,6 +208,11 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     pageDate: (url, signal) => fetchPageDate(url, { signal }),
   })
 
+  const covers = new CoverService({
+    home, db: svc.db, getItem: (id) => svc.getItem(id),
+    generate: async (prompt) => (await ollama.generate(prompt, { temperature: 0.2, maxTokens: 20, timeoutMs: 60_000 })).text,
+  })
+
   // Idea Scout works from PointZero's own sprints: they stand in for the
   // documents and saved research it would otherwise read as evidence.
   const ideaScout = new IdeaScout({
@@ -226,6 +233,8 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerCopilotRoutes(api, copilotAudit, requireAuth)
     // Dictation's speech model: fetched once from huggingface.co, then served from <home>/models/.
     registerSpeechModelRoutes(api, { home, requireAuth })
+    // Card cover photos from Unsplash, searched with a short local-model phrase (covers/unsplash.ts).
+    registerCoverRoutes(api, covers, requireAuth)
     registerAttachmentRoutes(api, attachments, {
       requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
       // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.

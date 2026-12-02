@@ -187,6 +187,41 @@
       ],
       "help": "Test after setting up SearXNG or changing engines.",
       "explain": "The same check runs before every research run; a failing service stops the run with the reason."
+    },
+    {
+      "id": "settings.covers.key",
+      "label": "Unsplash Access Key",
+      "description": "Password field in the Card photos section.",
+      "does": "Takes the Access Key of your Unsplash developer app.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Create a free app at unsplash.com/developers and paste its Access Key here.",
+      "explain": "The key is kept by the PointZero server in its own folder and is never shown again or sent to the browser."
+    },
+    {
+      "id": "settings.covers.save",
+      "label": "Save key",
+      "description": "Button under the Unsplash Access Key.",
+      "does": "Saves the key; project cards then find photos for their topics.",
+      "affects": "Turns on Unsplash photos for project cards.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Save the key, then open Projects to see the photos.",
+      "explain": "Each project searches once; the chosen photo is kept."
+    },
+    {
+      "id": "settings.covers.remove",
+      "label": "Remove key",
+      "description": "Button beside Save key, shown when a key is saved.",
+      "does": "Deletes the saved key; cards go back to the bundled photos.",
+      "affects": "Turns off Unsplash photos for project cards.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Remove the key to stop searching Unsplash.",
+      "explain": "Cards then use the photos that come with PointZero, chosen on this computer."
     }
   ]
 }

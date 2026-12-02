@@ -1,8 +1,9 @@
-// src/pointzero/core/covers.js — the cover photo on a project card (user,
-// 2026-12-02, option 2): a small fixed set of Unsplash photos that ship with
-// the app, picked on this machine by keywords in the project's own text.
-// Nothing about a project is sent anywhere to choose its cover. The photos
-// and their sources are listed in assets/covers/CREDITS.md.
+// src/pointzero/core/covers.js — the cover photo on a project card: a small
+// fixed set of Unsplash photos that ship with the app, picked on this machine
+// by keywords in the project's own text. They are used until an Unsplash
+// Access Key is set in Settings, and whenever a search cannot be made; with a
+// key, coverStore.js asks the server for a photo that fits the topic (user,
+// 2026-12-02). The bundled photos and their sources are in assets/covers/CREDITS.md.
 
 import health from '../assets/covers/health.jpg'
 import money from '../assets/covers/money.jpg'
@@ -32,6 +33,16 @@ export const COVERS = [
   { key: 'work', src: work, words: ['work', 'freelanc', 'job', 'office', 'staff', 'employee', 'hiring', 'remote', 'productiv', 'time', 'schedul', 'calendar'] },
 ]
 export const FALLBACK = { key: 'fallback', src: fallback }
+
+/** The generic word each cover's topic stands for: what an Unsplash search
+ *  sends when the local model's phrase cannot be used (an anonymized client,
+ *  or a phrase naming the client). Never the project's own words. */
+export const TOPIC_WORDS = {
+  health: 'healthcare', money: 'finance', garden: 'garden', food: 'fresh food', retail: 'retail store',
+  learning: 'education', transport: 'transport', home: 'house', software: 'software', client: 'business meeting',
+  work: 'office work', fallback: 'abstract',
+}
+export const topicFor = (item) => TOPIC_WORDS[coverFor(item).key] ?? TOPIC_WORDS.fallback
 
 const textOf = (item) => [item?.title, item?.conceptTitle, item?.problemStatement, item?.shortSummary, item?.clientProfile?.industry, item?.clientProfile?.problemYours]
   .filter(Boolean).join(' ').toLowerCase()

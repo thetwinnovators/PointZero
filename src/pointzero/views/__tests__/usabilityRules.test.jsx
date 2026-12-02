@@ -18,6 +18,7 @@ vi.mock('../../core/api.js', () => ({
   getResearchSettings: vi.fn(async () => ({ settings: { searxngUrl: 'http://127.0.0.1:8888', engines: [], freshMonths: 12, agingMonths: 36 } })), saveResearchSettings: vi.fn(), testResearch: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
   uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+  getCoverSettings: vi.fn(async () => ({ configured: false })), saveCoverSettings: vi.fn(), listCovers: vi.fn(async () => ({ covers: {} })), chooseCover: vi.fn(),
 }))
 vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ state: 'ok' })), subscribeHealth: (fn) => { fn({ state: 'ok', model: 'qwen2.5:7b' }); return () => {} }, getHealth: () => ({ state: 'ok' }), listModels: vi.fn(async () => []), isThinkingModel: () => false }))
 
