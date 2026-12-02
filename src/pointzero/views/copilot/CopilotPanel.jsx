@@ -1,7 +1,8 @@
 // src/pointzero/views/copilot/CopilotPanel.jsx — PointZero Copilot (PRD §9).
 //
-// A right-hand panel, opened from the header or with Ctrl/Cmd+K, on every
-// page. It acts only through the host the open page registered (host.js),
+// A right-hand panel beside the page (the page narrows to make room), opened
+// from the header or with Ctrl/Cmd+K, on every page. Below 1024 px it
+// becomes a drawer over the page (PRD §7.8). It acts only through the host the open page registered (host.js),
 // through the action registry (actions.js), so its changes take the path a
 // person's click takes and the guardrails hold. Every proposal, apply,
 // discard, undo and refusal goes to the audit log. In a sprint, the
@@ -147,7 +148,7 @@ export default function CopilotPanel() {
     <aside
       aria-label="Copilot"
       data-pz-id="copilot.panel"
-      className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col border-l border-copilot bg-page shadow-pop"
+      className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col border-l border-copilot bg-page shadow-pop lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:shadow-none"
       onKeyDown={(e) => { if (e.key === 'Escape' && !busy) setPanelOpen(false) }}
     >
       <header className="flex items-center gap-2 border-b border-line border-t-2 border-t-copilot px-4 py-3">

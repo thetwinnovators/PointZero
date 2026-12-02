@@ -84,6 +84,10 @@ export default function PointZeroApp() {
       </a>
       <Header />
       <HealthBanner />
+      {/* Copilot is a panel beside the page (PRD §9.2): opening it narrows
+          the page instead of covering it. Below 1024 px it becomes a drawer
+          over the page (PRD §7.8). */}
+      <div className="flex min-w-0 flex-1 items-start">
       <main id="main" className="min-w-0 flex-1">
         <Suspense fallback={<Loading />}>
           <Routes>
@@ -100,6 +104,7 @@ export default function PointZeroApp() {
         </Suspense>
       </main>
       <CopilotPanel />
+      </div>
       <ToastContainer />
     </div>
   )
