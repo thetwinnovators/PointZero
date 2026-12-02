@@ -182,3 +182,15 @@
     }
   }
 }
+
+/* Dropdowns (user rule, 2026-12-02): the chevron sits 8 px from the right
+   edge, with room for it before the text. Outside the base layer on purpose,
+   so a select's own padding classes cannot pull the text under it. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 16px 16px;
+  padding-right: 32px;
+}

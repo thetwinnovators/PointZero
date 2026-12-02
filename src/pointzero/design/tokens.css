@@ -101,6 +101,10 @@
      badges are fully round pills. Use rounded-pill for them only. */
   --radius-pill: 9999px;
 
+  /* The dropdown chevron (user rule, 2026-12-02): drawn by PointZero so it can
+     sit 8 px in from the right edge; ink, 1.5 px stroke like the icons. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23231F20' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+
   --shadow-pop: 0 2px 8px rgba(35, 31, 32, 0.08);   /* popovers, menus, the Copilot panel */
   /* Elevation (2026-12-02: cards, buttons and tabs must read as distinct
      objects on the neutral page). Every shadow is ink at low opacity. */
