@@ -132,6 +132,7 @@ export default function FramePhase({ s }) {
                       required={!!f.required}
                       rows={f.multiline ? 3 : undefined}
                       value={value}
+                      aiFilled={isGuess(item, f.key)}
                       placeholder={`Example: ${f.example}`}
                       hint={f.required ? `Needed: ${f.required}` : f.hint}
                       error={f.required && empty ? 'Describe the problem: PointZero needs it for every hypothesis.' : undefined}
