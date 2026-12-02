@@ -1,5 +1,5 @@
 {
-  "version": "5bf8379c",
+  "version": "f5030dd4",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -992,6 +992,14 @@
       "kind": "components",
       "label": "Call them",
       "text": "Type an alias such as Retailer A, or leave it empty.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.composer.dictate",
+      "kind": "components",
+      "label": "Dictate",
+      "text": "Select Dictate, speak, then select Stop. The first time, PointZero downloads its speech model (about 80 MB) once.",
       "page": "page.home",
       "route": null
     },

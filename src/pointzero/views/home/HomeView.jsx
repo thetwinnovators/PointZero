@@ -237,6 +237,8 @@ export default function HomeView() {
           error={show('statement')}
           counter={statement.trim().length < STATEMENT_MIN ? `${statement.trim().length} / ${STATEMENT_MIN}` : null}
           className="resize-y text-body"
+          // Speak the problem instead of typing it, as on the client form (user, 2026-12-02).
+          action={<DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />}
         />
 
         <TextField
