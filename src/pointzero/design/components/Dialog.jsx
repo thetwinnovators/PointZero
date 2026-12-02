@@ -1,0 +1,54 @@
+// src/pointzero/design/components/Dialog.jsx — a modal dialog: a titled white
+// panel over a dimmed page. Escape, the Close button or a click on the dimmed
+// page closes it; focus moves into it when it opens, stays inside it while
+// it is open (Tab wraps), and returns to what opened it. It is rendered on
+// document.body, so a transformed ancestor (the page's entrance animation)
+// cannot trap it inside the page.
+
+import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/**
+ * `pzId` names the dialog. `close` is its Close button, made by the caller so
+ * the button carries the caller's own anchor (an X icon button calling onClose).
+ */
+export function Dialog({ open, title, description, onClose, pzId, close, width = 'max-w-[560px]', children }) {
+  const box = useRef(null)
+  const id = useId()
+  useEffect(() => {
+    if (!open) return undefined
+    const back = document.activeElement
+    box.current?.focus()
+    return () => { if (back && typeof back.focus === 'function') back.focus() }
+  }, [open])
+  if (!open) return null
+
+  function keys(e) {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose(); return }
+    if (e.key !== 'Tab') return
+    const items = [...box.current.querySelectorAll(FOCUSABLE)]
+    if (!items.length) return
+    const first = items[0], last = items[items.length - 1]
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === box.current)) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/30 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} aria-describedby={description ? `${id}-d` : undefined} data-pz-id={pzId} tabIndex={-1} onKeyDown={keys}
+        className={`flex max-h-full w-full ${width} flex-col overflow-hidden rounded-md border border-line bg-page shadow-raised outline-none`}>
+        <header className="flex items-start gap-3 border-b border-line px-6 py-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 id={`${id}-h`} className="text-h3 text-ink">{title}</h2>
+            {description && <p id={`${id}-d`} className="text-caption font-normal text-ink">{description}</p>}
+          </div>
+          {close}
+        </header>
+        <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">{children}</div>
+      </div>
+    </div>,
+    document.body,
+  )
+}

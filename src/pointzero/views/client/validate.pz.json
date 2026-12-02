@@ -321,13 +321,46 @@
     {
       "id": "validate.readiness",
       "label": "Readiness to validate",
-      "description": "The panel on the right of the register.",
+      "description": "The details in the Readiness dialog.",
       "does": "Shows how many hypotheses you have, how many are high priority, which areas have none, and how many have each status.",
       "appearsOn": [
         "page.client.validate"
       ],
       "help": "Use it before meeting the client: fill the areas with none, and plan to check the high-priority ones.",
       "explain": "Computed by PointZero from the accepted hypotheses; drafts pending review are not counted. It is not a go or no-go verdict."
+    },
+    {
+      "id": "validate.readiness.open",
+      "label": "Readiness",
+      "description": "The small button at the right of the register's toolbar, with the number of hypotheses and how many are high priority.",
+      "does": "Opens the Readiness to validate dialog.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it before meeting the client, to see which areas have no hypothesis yet.",
+      "explain": "The numbers on the button and in the dialog are computed by PointZero from the accepted hypotheses."
+    },
+    {
+      "id": "validate.readiness.dialog",
+      "label": "Readiness to validate dialog",
+      "description": "A dialog over the register.",
+      "does": "Shows how ready the register is to check with the client: hypotheses, high priority, areas with none, and the count of each status.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Press Escape or select Close to go back to the register.",
+      "explain": "It changes nothing; it only shows figures PointZero computed."
+    },
+    {
+      "id": "validate.readiness.close",
+      "label": "Close",
+      "description": "The X at the top right of the Readiness dialog.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing changes."
     }
   ]
 }

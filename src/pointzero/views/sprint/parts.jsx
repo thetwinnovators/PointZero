@@ -126,7 +126,7 @@ export function Stepper({ phases, states, current, onSelect }) {
                 data-pz-id="sprint.stepper.phase"
                 data-pz-entity-id={p.id}
                 onClick={() => onSelect(p.id)}
-                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-subtle bg-subtle before:bg-primary' : 'border-transparent border-b-line before:bg-transparent hover:bg-subtle/60 hover:before:bg-primary-soft'}`}
+                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
               >
                 <span className={`flex items-center gap-2 text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
                   <span className={`font-mono text-caption font-normal ${on ? 'text-primary' : 'text-ink'}`}>{String(i + 1).padStart(2, '0')}</span>

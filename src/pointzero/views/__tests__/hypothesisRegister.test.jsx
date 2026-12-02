@@ -82,7 +82,18 @@ describe('the register (CD-4)', () => {
     const draft = document.querySelector('[data-pz-id="validate.draft"]')
     expect(draft.className).toMatch(/\bbg-primary\b/)
     expect([...document.querySelectorAll('button')].filter((b) => /\bbg-primary\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
-    expect(within(document.querySelector('[data-pz-id="validate.readiness"]')).getByText(/6 areas with no information/)).toBeTruthy()
+    // Readiness is a small button with the headline numbers; the details open in a dialog.
+    const readyBtn = document.querySelector('[data-pz-id="validate.readiness.open"]')
+    expect(readyBtn.textContent).toMatch(/Readiness: 0 hypotheses, 0 high priority/)
+    expect(document.querySelector('[data-pz-id="validate.readiness"]')).toBeNull()
+    readyBtn.focus()
+    fireEvent.click(readyBtn)
+    const dialog = screen.getByRole('dialog', { name: 'Readiness to validate' })
+    expect(within(dialog).getByText(/6 areas with no information/)).toBeTruthy()
+    expect(document.activeElement).toBe(dialog)
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(readyBtn)
   })
 
   it('adds a hypothesis you write; its status follows where it came from, and confidence is computed', async () => {
@@ -127,6 +138,7 @@ describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
     expect(within(first).getByText('Hypothesis')).toBeTruthy()
     expect(within(first).getByText(/Pending review: a model draft adds no confidence/)).toBeTruthy()
     expect(within(first).getByText(/file: The client brief\.txt/)).toBeTruthy()
+    fireEvent.click(document.querySelector('[data-pz-id="validate.readiness.open"]'))
     const panel = document.querySelector('[data-pz-id="validate.readiness"]')
     expect(within(panel).getByText(/2 drafts wait for review and are not counted/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Review (2)' })).toBeTruthy()

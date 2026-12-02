@@ -1,8 +1,13 @@
 // src/pointzero/views/client/ReadinessPanel.jsx — readiness to validate
-// (§3.5), in the right-hand column: how many hypotheses, how many are high
-// priority, which areas have none, and how many of each status. Computed by
-// code (readiness); not a go/no-go verdict.
+// (§3.5): how many hypotheses, how many are high priority, which areas have
+// none, and how many of each status. Computed by code (readiness); not a
+// go/no-go verdict. A small button above the register shows the headline
+// numbers and opens the details in a dialog (user, 2026-12-02).
 
+import { useState } from 'react'
+import { Gauge, X } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
 import { STATUS_ORDER, STATUS, readiness } from '../../core/hypotheses.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
 
@@ -15,29 +20,26 @@ function Figure({ label, value }) {
   )
 }
 
-export default function ReadinessPanel({ item }) {
+/** The details: figures, areas with none, drafts not counted, and counts by status. */
+export function ReadinessDetails({ item }) {
   const r = readiness(item)
   return (
-    <section aria-labelledby="readiness-h" data-pz-id="validate.readiness" className="flex flex-col gap-4 rounded-md border border-line bg-page p-4 shadow-card">
-      <div className="flex flex-col gap-1">
-        <h2 id="readiness-h" className="text-h3 text-ink">Readiness to validate</h2>
-        <p className="text-caption font-normal text-ink">How to read this: accepted hypotheses only; high priority means a high risk if wrong and little to back it.</p>
-      </div>
+    <section aria-label="Readiness to validate" data-pz-id="validate.readiness" className="flex flex-col gap-5">
       <p className="sr-only">{r.text}.</p>
-      <div className="grid grid-cols-3 gap-3" aria-hidden="true">
+      <div className="grid grid-cols-3 gap-4" aria-hidden="true">
         <Figure label="hypotheses" value={r.total} />
         <Figure label="high priority" value={r.high} />
         <Figure label="areas with none" value={r.gaps.length} />
       </div>
       {r.gaps.length > 0 && (
-        <p className="text-caption font-normal text-ink">No hypothesis yet about: {r.gaps.map((g) => g.label).join(', ')}.</p>
+        <p className="text-body text-ink">No hypothesis yet about: {r.gaps.map((g) => g.label).join(', ')}.</p>
       )}
       {r.pending > 0 && (
-        <p className="rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink">
+        <p className="rounded-md border border-copilot bg-copilot-tint px-4 py-3 text-body text-ink">
           {r.pending} {r.pending === 1 ? 'draft waits' : 'drafts wait'} for review and {r.pending === 1 ? 'is' : 'are'} not counted.
         </p>
       )}
-      <ul aria-label="Hypotheses by evidence status" className="flex flex-col gap-1.5 border-t border-line pt-3">
+      <ul aria-label="Hypotheses by evidence status" className="flex flex-col gap-2 border-t border-line pt-4">
         {STATUS_ORDER.map((s) => (
           <li key={s} className="flex items-center justify-between gap-2">
             <HypothesisBadge status={s} />
@@ -47,5 +49,24 @@ export default function ReadinessPanel({ item }) {
       </ul>
       <p className="text-caption font-normal text-ink">Confidence, priority and readiness are computed by PointZero from what backs each hypothesis and the risk you set. The model never sets them.</p>
     </section>
+  )
+}
+
+/** The button with the headline numbers, and the dialog it opens. */
+export default function ReadinessButton({ item }) {
+  const [open, setOpen] = useState(false)
+  const r = readiness(item)
+  return (
+    <>
+      <Button pzId="validate.readiness.open" variant="secondary" size="sm" icon={Gauge} onClick={() => setOpen(true)} aria-haspopup="dialog"
+        title="Readiness to validate: the details">
+        Readiness: {r.total} {r.total === 1 ? 'hypothesis' : 'hypotheses'}, {r.high} high priority
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} pzId="validate.readiness.dialog" width="max-w-[480px]"
+        close={<Button pzId="validate.readiness.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}
+        title="Readiness to validate" description="How to read this: accepted hypotheses only; high priority means a high risk if wrong and little to back it.">
+        <ReadinessDetails item={item} />
+      </Dialog>
+    </>
   )
 }

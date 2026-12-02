@@ -19,7 +19,7 @@ import {
 } from '../../core/hypotheses.js'
 import HypothesisCard from './HypothesisCard.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
-import ReadinessPanel from './ReadinessPanel.jsx'
+import ReadinessButton from './ReadinessPanel.jsx'
 import { draftFromFrame } from './draftHypotheses.js'
 
 export default function ValidatePhase({ s, next }) {
@@ -73,11 +73,10 @@ export default function ValidatePhase({ s, next }) {
   )
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-8">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <h2 className="text-h2 text-ink">Hypotheses and validation plan</h2>
-          <p className="text-body text-ink">Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
+          <p className="max-w-[80ch] text-body text-ink">Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -89,6 +88,7 @@ export default function ValidatePhase({ s, next }) {
           )}
           <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
           {!hasProblem && <span className="text-caption font-normal text-ink">Describe the problem in Frame to draft hypotheses.</span>}
+          <span className="ml-auto"><ReadinessButton item={item} /></span>
         </div>
 
         {drafting && (
@@ -126,10 +126,5 @@ export default function ValidatePhase({ s, next }) {
           </EmptyState>
         )}
       </div>
-
-      <aside aria-label="Readiness to validate" className="flex flex-col gap-4 lg:sticky lg:top-[var(--pz-sprint-top)]">
-        <ReadinessPanel item={item} />
-      </aside>
-    </div>
   )
 }
