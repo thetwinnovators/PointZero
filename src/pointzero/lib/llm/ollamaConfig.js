@@ -25,6 +25,8 @@ const NUMCTX_OVERRIDE_KEY  = 'pz_ollama_num_ctx'
 // Set when a person picks a model from a picker, so the auto-selector can tell a
 // deliberate choice from one it (or an older default) left behind.
 const MODEL_PINNED_KEY     = 'pz_ollama_model_pinned'
+// The model that reads screenshots (D4 heuristic review). Empty = screenshots off.
+const VISION_MODEL_KEY     = 'pz_ollama_vision_model'
 
 function readBoolOverride(key) {
   try {
@@ -98,6 +100,24 @@ export const OLLAMA_CONFIG = {
   // PointZero, chat). Raise this only if you have the VRAM headroom, via
   // localStorage key `pz_ollama_num_ctx`.
   numCtx: clampNumCtx(_numCtxOverride),
+
+  // A vision model for screenshots in the heuristic review (D4, 2026-12-02).
+  // Off ('') until a person chooses one in Settings; text drafting never uses it.
+  visionModel: readStringOverride(VISION_MODEL_KEY) || '',
+}
+
+/** Names of vision models Ollama ships: qwen2.5vl, llava, llama3.2-vision, minicpm-v, gemma3 and the like. */
+export const isVisionModel = (name) => /(vl|vision|llava|minicpm-v|bakllava|moondream|gemma3)/i.test(String(name ?? ''))
+
+/** Choose the screenshot model, or '' to turn screenshots off. */
+export function setOllamaVisionModel(model) {
+  OLLAMA_CONFIG.visionModel = String(model || '')
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (OLLAMA_CONFIG.visionModel) localStorage.setItem(VISION_MODEL_KEY, OLLAMA_CONFIG.visionModel)
+      else localStorage.removeItem(VISION_MODEL_KEY)
+    }
+  } catch { /* runtime choice still applies for this session */ }
 }
 
 export function setOllamaEnabled(enabled) {

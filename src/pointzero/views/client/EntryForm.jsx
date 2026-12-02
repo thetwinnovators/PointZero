@@ -9,7 +9,7 @@ import { Check } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField, SelectField, Checkbox } from '../../design/components/Field.jsx'
 import { BASIS_KINDS, isPending, register } from '../../core/hypotheses.js'
-import { appliesTo, fieldsOf, INTENT_KINDS, INTENT_KIND_KEYS, intentsOf, entryTitle } from '../../core/discovery.js'
+import { appliesTo, fieldsOf, INTENT_KINDS, INTENT_KIND_KEYS, intentsOf, entryTitle, SECTIONS } from '../../core/discovery.js'
 
 const KIND_OPTIONS = INTENT_KIND_KEYS.map((k) => ({ value: k, label: INTENT_KINDS[k].label }))
 const BASIS_HINT = { client: 'Labelled Client-reported.', public: 'Labelled Sourced; name the source.', you: 'Labelled Hypothesis: nothing backs it yet.', attachment: 'Labelled Hypothesis until you check it.' }
@@ -17,12 +17,16 @@ const BASIS_HINT = { client: 'Labelled Client-reported.', public: 'Labelled Sour
 /**
  * `section` is canvas, operations, stakeholders or intents; `initial` an entry
  * when editing, or defaults ({ block } or { kind }) when adding.
- * `onSave(fields)` gets the form's values.
+ * `onSave(fields)` gets the form's values, plus `fixed` (a journey cell's
+ * kind and stage, a stage's persona), which the form does not show.
  */
-export default function EntryForm({ item, section, initial = null, editing = false, onSave, onCancel, saveLabel }) {
+export default function EntryForm({ item, section, initial = null, editing = false, onSave, onCancel, saveLabel, fixed = null }) {
   const [kind, setKind] = useState(initial?.kind && INTENT_KINDS[initial.kind] ? initial.kind : 'business')
-  const fields = fieldsOf(section, section === 'intents' ? kind : section)
-  const [f, setF] = useState(() => Object.fromEntries(fieldsOf(section, initial?.kind && INTENT_KINDS[initial.kind] ? initial.kind : section === 'intents' ? 'business' : section).map((x) => [x.key, initial?.[x.key] ?? ''])))
+  const kinds = SECTIONS[section]?.kinds
+  const fieldKind = section === 'intents' ? kind : kinds ? (initial?.kind ?? fixed?.kind ?? Object.keys(kinds)[0]) : section
+  const fields = fieldsOf(section, fieldKind)
+  const [f, setF] = useState(() => Object.fromEntries(fieldsOf(section, section === 'intents' ? (initial?.kind && INTENT_KINDS[initial.kind] ? initial.kind : 'business') : fieldKind).map((x) => [x.key, initial?.[x.key] ?? ''])))
+  const [intentIds, setIntentIds] = useState(() => new Set(initial?.intentIds ?? []))
   const [basis, setBasis] = useState(() => ({
     kind: ['you', 'client', 'public'].includes(initial?.basis?.kind) ? initial.basis.kind : 'you',
     note: initial?.basis?.note ?? '', sourceName: initial?.basis?.source?.name ?? '', sourceDate: initial?.basis?.source?.date ?? '',
@@ -45,6 +49,8 @@ export default function EntryForm({ item, section, initial = null, editing = fal
     onSave({
       ...Object.fromEntries(fields.map((x) => [x.key, x.kind === 'select' ? f[x.key] : String(f[x.key] ?? '').trim()])),
       ...(section === 'intents' ? { kind, serves: [...serves] } : {}),
+      ...(section === 'personas' ? { intentIds: [...intentIds] } : {}),
+      ...(fixed ?? {}),
       hypothesisIds: [...tests],
       basis: fromModel ? { ...initial.basis, note: basis.note.trim() } : { kind: basis.kind, note: basis.note.trim(), source: basis.kind === 'public' ? { name: basis.sourceName.trim(), date: basis.sourceDate || null } : null },
     })
@@ -82,9 +88,19 @@ export default function EntryForm({ item, section, initial = null, editing = fal
         </fieldset>
       )}
 
+      {section === 'personas' && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-caption text-ink">User intents this persona has</legend>
+          {intentsOf(item, 'user').length ? intentsOf(item, 'user').map((t) => (
+            <Checkbox key={t.id} pzId="discovery.form.intents" data-pz-entity-id={t.id} checked={intentIds.has(t.id)} onChange={() => toggle(intentIds, setIntentIds, t.id)}
+              label={entryTitle(item, t)} description={t.segment || undefined} />
+          )) : <p className="text-caption font-normal text-ink">No user intents yet. Add them in the intent map, then link them here.</p>}
+        </fieldset>
+      )}
+
       {hypotheses.length > 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-caption text-ink">Hypotheses in the register that test it</legend>
+          <legend className="text-caption text-ink">{section === 'questions' ? 'Hypotheses it helps check' : 'Hypotheses in the register that test it'}</legend>
           <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
             {hypotheses.map((h) => (
               <Checkbox key={h.id} pzId="discovery.form.tests" data-pz-entity-id={h.id} checked={tests.has(h.id)} onChange={() => toggle(tests, setTests, h.id)} label={h.statement} />

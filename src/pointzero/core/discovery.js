@@ -16,7 +16,8 @@
 
 import { addReviewItems, decide, newReviewItem } from './review.js'
 import { INTAKE_FIELDS, intakeField, maskClient, maskItem, projectTitle } from './clientDiscovery.js'
-import { STATUS, register, isPending, statusForBasis, addHypothesis } from './hypotheses.js'
+import { STATUS, register, isPending, statusForBasis, addHypothesis, sortedRegister, OPEN_STATUSES, typeLabel } from './hypotheses.js'
+import { METHOD_OPTIONS } from './researchMethods.js'
 
 const iso = () => new Date().toISOString()
 let seq = 0
@@ -111,6 +112,68 @@ export const HEARD = [
 ]
 const optLabel = (opts, v) => opts.find((o) => o.value === v)?.label ?? ''
 
+// ── Personas and CX and UX research (D4, §3.3, §3.4, CD-8 to CD-10) ──────────
+
+/** The lanes of a journey map (D4 answer, 2026-12-02), and the hypothesis type a cell becomes. */
+export const LANES = [
+  { key: 'actions', label: 'Actions', ask: 'What they do at this stage.', type: 'user' },
+  { key: 'thoughts', label: 'Thoughts', ask: 'What they are thinking or asking themselves.', type: 'user' },
+  { key: 'emotions', label: 'Emotions', ask: 'How they feel, in a few words, and how good or bad it is.', type: 'user' },
+  { key: 'touchpoints', label: 'Touchpoints', ask: 'Where they meet the client: channels, people, screens.', type: 'ux' },
+  { key: 'pain', label: 'Pain points', ask: 'What goes wrong or slows them down.', type: 'user' },
+  { key: 'opportunities', label: 'Opportunities', ask: 'Where the client could do better.', type: 'business' },
+]
+export const laneLabel = (k) => LANES.find((l) => l.key === k)?.label ?? k
+/** How a stage feels, from 1 (very negative) to 5 (very positive); drawn as a line with these words. */
+export const EMOTIONS = [
+  { value: '1', label: 'Very negative' },
+  { value: '2', label: 'Negative' },
+  { value: '3', label: 'Neutral' },
+  { value: '4', label: 'Positive' },
+  { value: '5', label: 'Very positive' },
+]
+/** A pain point's severity: set by you, never by the model. */
+export const SEVERITIES = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'critical', label: 'Critical' },
+]
+/** Jakob Nielsen's 10 usability heuristics (1994, revised 2020), the ones a finding names. */
+export const HEURISTICS = [
+  { value: 'visibility', label: 'Visibility of system status' },
+  { value: 'match', label: 'Match between the system and the real world' },
+  { value: 'control', label: 'User control and freedom' },
+  { value: 'consistency', label: 'Consistency and standards' },
+  { value: 'prevention', label: 'Error prevention' },
+  { value: 'recognition', label: 'Recognition rather than recall' },
+  { value: 'flexibility', label: 'Flexibility and efficiency of use' },
+  { value: 'minimalist', label: 'Aesthetic and minimalist design' },
+  { value: 'recovery', label: 'Help users recognise, diagnose and recover from errors' },
+  { value: 'help', label: 'Help and documentation' },
+]
+export const HEURISTICS_CREDIT = "Jakob Nielsen's 10 usability heuristics for user interface design (Nielsen Norman Group)."
+/** How bad a usability finding would be if it is real: set by you. */
+export const FINDING_SEVERITY = [
+  { value: 'cosmetic', label: 'Cosmetic' },
+  { value: 'minor', label: 'Minor' },
+  { value: 'major', label: 'Major' },
+  { value: 'critical', label: 'Critical' },
+]
+
+/** A journey map holds stages (columns, per persona) and cells (one lane of one stage). */
+export const JOURNEY_KINDS = {
+  stage: { label: 'Stage', fields: [
+    { key: 'text', label: 'Stage', kind: 'text', required: true, min: 2, placeholder: 'Example: Asks for a refill' },
+  ] },
+  cell: { label: 'Cell', fields: [
+    { key: 'lane', label: 'Lane', kind: 'select', required: true, options: LANES.map((l) => ({ value: l.key, label: l.label })) },
+    { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 3, placeholder: 'Example: Phones the pharmacy to ask if it is ready' },
+    { key: 'emotion', label: 'How it feels', kind: 'select', optional: true, options: EMOTIONS, onlyFor: { lane: ['emotions'] } },
+    { key: 'severity', label: 'Severity', kind: 'select', optional: true, options: SEVERITIES, onlyFor: { lane: ['pain'] } },
+  ] },
+}
+
 /** The three kinds of intent (§3.3), what each records, and which kinds it can serve. */
 export const INTENT_KINDS = {
   business: {
@@ -187,15 +250,47 @@ export const SECTIONS = {
       { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 3, placeholder: 'Example: Patients want to stop chasing the pharmacy.' },
     ],
   },
+  personas: {
+    key: 'personas', store: 'personas', phase: 'users', title: 'Personas', noun: 'persona', hypothesisType: 'user', anchor: 'users.entry',
+    fields: [
+      { key: 'text', label: 'Who they are', kind: 'text', required: true, min: 3, placeholder: 'Example: Shift worker on repeat medication' },
+      { key: 'goals', label: 'What they are trying to do', kind: 'text', placeholder: 'Example: Collect a refill without taking time off' },
+      { key: 'frustrations', label: 'What gets in their way', kind: 'text', placeholder: 'Example: Not knowing when it will be ready' },
+      { key: 'behaviours', label: 'What they do today', kind: 'text', placeholder: 'Example: Phones the pharmacy before going' },
+      { key: 'context', label: 'Where and when', kind: 'text', placeholder: 'Example: On a break at work, on their phone' },
+    ],
+  },
+  journeys: { key: 'journeys', store: 'journeys', phase: 'research', title: 'Journey maps', noun: 'cell', anchor: 'research.entry', kinds: JOURNEY_KINDS },
+  heuristics: {
+    key: 'heuristics', store: 'uxFindings', phase: 'research', title: 'Heuristic review', noun: 'finding', hypothesisType: 'ux', anchor: 'research.entry',
+    fields: [
+      { key: 'heuristic', label: 'Heuristic', kind: 'select', required: true, options: HEURISTICS },
+      { key: 'text', label: 'What may go wrong for users', kind: 'textarea', required: true, min: 8, placeholder: 'Example: Nothing tells patients their refill request was received.' },
+      { key: 'where', label: 'Screen or step', kind: 'text', placeholder: 'Example: Refill request form' },
+      { key: 'severity', label: 'Severity if it is real', kind: 'select', optional: true, options: FINDING_SEVERITY },
+    ],
+  },
+  questions: {
+    key: 'questions', store: 'researchPlan', phase: 'research', title: 'Research plan', noun: 'question', hypothesisType: 'business', anchor: 'research.entry',
+    fields: [
+      { key: 'text', label: 'What we need to learn', kind: 'textarea', required: true, min: 8, placeholder: 'Example: How patients find out a refill is ready today' },
+      { key: 'method', label: 'Method', kind: 'select', optional: true, options: METHOD_OPTIONS },
+      { key: 'sample', label: 'Sample', kind: 'text', placeholder: 'Leave empty for the guidance for the method' },
+    ],
+  },
 }
 export const SECTION_KEYS = Object.keys(SECTIONS)
 export const BUSINESS_SECTIONS = ['canvas', 'operations', 'stakeholders']
+export const RESEARCH_SECTIONS = ['journeys', 'heuristics', 'questions']
+/** Entries that cannot become a hypothesis themselves: a journey stage, a research question, a conflict. */
+export const noHypothesis = (section, e) => section === 'questions' || e?.kind === 'stage' || e?.kind === 'conflict'
 
 /** Whether a field applies to an entry: some only to some blocks (`onlyFor: { block: [...] }`). */
 export const appliesTo = (f, values) => !f.onlyFor || Object.entries(f.onlyFor).every(([k, allowed]) => allowed.includes(values?.[k]))
 
 /** The fields an entry of this section (and intent kind) records. */
-export const fieldsOf = (section, kind) => (section === 'intents' ? INTENT_KINDS[kind]?.fields ?? [] : SECTIONS[section]?.fields ?? [])
+export const fieldsOf = (section, kind) => (section === 'intents' ? INTENT_KINDS[kind]?.fields ?? []
+  : SECTIONS[section]?.kinds ? SECTIONS[section].kinds[kind]?.fields ?? [] : SECTIONS[section]?.fields ?? [])
 const DEFAULTS = { group: 'other', influence: 'medium', heard: 'no', block: 'value' }
 
 export const entries = (item, section) => (Array.isArray(item?.[SECTIONS[section]?.store]) ? item[SECTIONS[section].store] : [])
@@ -256,15 +351,26 @@ const servable = (item, kind, ids) => (Array.isArray(ids) ? ids : []).filter((id
   return t && INTENT_KINDS[kind]?.serves.includes(t.kind)
 })
 
-/** An entry you wrote. `fields.kind` picks the intent kind. Returns { item, entry }. */
+/** The links an entry of a D4 section keeps: a persona's user intents, a stage's persona, a cell's stage. */
+function refsFor(item, section, kind, f) {
+  if (section === 'personas') return { intentIds: (Array.isArray(f.intentIds) ? f.intentIds : []).filter((id) => findEntry(item, 'intents', id)?.kind === 'user') }
+  if (section === 'journeys' && kind === 'stage') return { personaId: entries(item, 'personas').some((p) => p.id === f.personaId) ? f.personaId : null }
+  if (section === 'journeys' && kind === 'cell') return { stageId: entries(item, 'journeys').some((x) => x.kind === 'stage' && x.id === f.stageId) ? f.stageId : null }
+  return {}
+}
+
+/** An entry you wrote. `fields.kind` picks the intent kind, or stage or cell in a journey map. Returns { item, entry }. */
 export function addEntry(item, section, fields, { at = iso() } = {}) {
-  const kind = section === 'intents' ? (INTENT_KIND_KEYS.includes(fields.kind) ? fields.kind : 'business') : section
+  const kinds = SECTIONS[section]?.kinds
+  const kind = section === 'intents' ? (INTENT_KIND_KEYS.includes(fields.kind) ? fields.kind : 'business')
+    : kinds ? (kinds[fields.kind] ? fields.kind : Object.keys(kinds)[0]) : section
   const e = {
     id: newId(section === 'intents' ? 'in' : 'dx'),
     kind,
     ...cleanFields(section, kind, fields),
     basis: cleanBasis(fields.basis),
     ...(section === 'intents' ? { serves: servable(item, kind, fields.serves) } : {}),
+    ...refsFor(item, section, kind, fields),
     hypothesisIds: (fields.hypothesisIds ?? []).filter((id) => register(item).some((h) => h.id === id)),
     origin: 'you', model: null, review: null,
     createdAt: at, updatedAt: at, history: [{ at, by: 'you', change: 'added' }],
@@ -283,6 +389,8 @@ export function updateEntry(item, section, id, patch, { at = iso() } = {}) {
     if ('basis' in patch) { next.basis = cleanBasis({ ...e.basis, ...patch.basis }); changed.push('basis') }
     if ('serves' in patch && section === 'intents') { next.serves = servable(item, e.kind, patch.serves); changed.push('serves') }
     if ('note' in patch && e.kind === 'conflict') { next.note = str(patch.note, 400); changed.push('note') }
+    if ('intentIds' in patch && section === 'personas') { next.intentIds = refsFor(item, section, e.kind, patch).intentIds; changed.push('intents') }
+    if ('stageId' in patch && e.kind === 'cell') { const r = refsFor(item, section, 'cell', patch); if (r.stageId && r.stageId !== e.stageId) { next.stageId = r.stageId; changed.push('stage') } }
     if ('hypothesisIds' in patch) { next.hypothesisIds = patch.hypothesisIds.filter((h) => register(item).some((x) => x.id === h)); changed.push('hypotheses') }
     if (!changed.length) return e
     if (e.origin === 'model' && changed.some((k) => fieldsOf(section, e.kind).some((f) => f.key === k))) next.editedByYou = true
@@ -290,10 +398,17 @@ export function updateEntry(item, section, id, patch, { at = iso() } = {}) {
   }))
 }
 
-/** Move an operations step earlier (-1) or later (+1). */
+/** Move an operations step, or a journey stage among its persona's stages, earlier (-1) or later (+1). */
 export function moveEntry(item, section, id, by) {
   const list = [...entries(item, section)]
   const i = list.findIndex((e) => e.id === id)
+  if (i >= 0 && list[i].kind === 'stage') {
+    const same = list.map((e, k) => [e, k]).filter(([e]) => e.kind === 'stage' && e.personaId === list[i].personaId).map(([, k]) => k)
+    const k = same[same.indexOf(i) + by]
+    if (k == null) return item
+    ;[list[i], list[k]] = [list[k], list[i]]
+    return withList(item, section, list)
+  }
   const j = i + by
   if (i < 0 || j < 0 || j >= list.length) return item
   ;[list[i], list[j]] = [list[j], list[i]]
@@ -312,6 +427,16 @@ export function removeEntry(item, section, id, { at = iso() } = {}) {
     list = list.filter((e) => !gone.has(e.id)).map((e) => (e.serves?.includes(id) ? { ...e, serves: e.serves.filter((x) => x !== id) } : e))
     let next = withList(item, section, list)
     for (const g of gone) { const rv = reviewItemFor(next, g); if (rv) next = decide(next, rv.id, 'reject', { at }).item }
+    return next
+  }
+  // A persona takes its journey with it; a stage takes its cells.
+  const removed = findEntry(item, section, id)
+  if (section === 'personas' || removed.kind === 'stage') {
+    const stages = section === 'personas' ? entries(item, 'journeys').filter((e) => e.kind === 'stage' && e.personaId === id).map((e) => e.id) : [id]
+    const goneJ = new Set([...stages, ...entries(item, 'journeys').filter((e) => e.kind === 'cell' && stages.includes(e.stageId)).map((e) => e.id)])
+    let next = section === 'personas' ? withList(item, section, list) : item
+    next = withList(next, 'journeys', entries(next, 'journeys').filter((e) => !goneJ.has(e.id)))
+    for (const g of [id, ...goneJ]) { const rv = reviewItemFor(next, g); if (rv) next = decide(next, rv.id, 'reject', { at }).item }
     return next
   }
   let next = withList(item, section, list)
@@ -360,6 +485,9 @@ export function hypothesisWording(section, e) {
     case 'user': return `We believe that ${e.segment ? lower(bare(e.segment)) : 'users'} want to ${lower(bare(e.text)).replace(/^(i want to|to) /i, '')}${e.soThat ? ` so that ${lower(bare(e.soThat))}` : ''}.`
     case 'ui': return `We believe that ${lower(bare(e.screen))} must let the user ${lower(bare(e.text))}.`
     case 'valueProp': return `We believe that ${lower(bare(e.text))} (value proposition: ${blockLabel(e.block).toLowerCase()}).`
+    case 'personas': return `We believe that there are ${lower(bare(e.text))}${e.goals ? ` who are trying to ${lower(bare(e.goals)).replace(/^to /, '')}` : ''}${e.frustrations ? `, and that ${lower(bare(e.frustrations))} gets in their way` : ''}.`
+    case 'cell': return e.lane === 'pain' ? `We believe that ${lower(bare(e.text))} is a pain point in the journey.` : `We believe that ${lower(bare(e.text))} (journey: ${laneLabel(e.lane).toLowerCase()}).`
+    case 'heuristics': return `We believe that users struggle because ${lower(bare(e.text))}${e.where ? ` (${bare(e.where)})` : ''}: ${optLabel(HEURISTICS, e.heuristic).toLowerCase()}.`
     default: return ''
   }
 }
@@ -367,7 +495,8 @@ export function hypothesisWording(section, e) {
 /** The hypothesis type an entry becomes. */
 export const hypothesisTypeOf = (section, e) => (section === 'intents' ? INTENT_KINDS[e.kind]?.hypothesisType
   : section === 'valueProp' ? VALUE_CANVAS.blocks.find((b) => b.key === e.block)?.type
-    : SECTIONS[section]?.hypothesisType) ?? 'business'
+    : section === 'journeys' ? LANES.find((l) => l.key === e.lane)?.type
+      : SECTIONS[section]?.hypothesisType) ?? 'business'
 
 /** Add a hypothesis made from an entry, linked to it. Returns { item, hypothesis }. */
 export function sendToRegister(item, section, id, fields, opts) {
@@ -530,12 +659,13 @@ export function valueSummary(item) {
   }
 }
 
-export const USERS_SECTIONS = ['intents', 'valueProp']
+export const USERS_SECTIONS = ['intents', 'valueProp', 'personas']
 
-/** Drafts waiting, per phase: { business, users }. */
+/** Drafts waiting, per phase: { business, users, research }. */
 export const pendingByPhase = (item) => ({
   business: BUSINESS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
   users: USERS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
+  research: RESEARCH_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
 })
 
 /** Phases 2 and 3 as Copilot reads them (CD-18): labelled, masked, short. */
@@ -550,9 +680,15 @@ export function discoveryFacts(item, { limit = 6 } = {}) {
   if (people.length) lines.push('Stakeholders:', ...people.map((e) => `- [${label(e)}; influence ${optLabel(INFLUENCE, e.influence)}; ${e.heard === 'yes' ? 'heard from' : 'not heard from yet'}] ${maskClient(e.text, item).slice(0, 100)}`))
   const vp = entries(item, 'valueProp').slice(0, limit + 4)
   if (vp.length) lines.push('Value Proposition Canvas:', ...vp.map((e) => `- [${label(e)}; ${blockLabel(e.block)}] ${maskClient(e.text, item).slice(0, 140)}`))
+  const personas = entries(item, 'personas').slice(0, 4)
+  if (personas.length) lines.push('Personas (hypotheses, not based on research):', ...personas.map((e) => `- [${label(e)}] ${maskClient(e.text, item).slice(0, 100)}${e.goals ? `; trying to ${maskClient(e.goals, item).slice(0, 80)}` : ''}`))
+  const stages = accepted(item, 'journeys').filter((e) => e.kind === 'stage').length
+  const pains = accepted(item, 'journeys').filter((e) => e.kind === 'cell' && e.lane === 'pain').length
+  const findings = accepted(item, 'heuristics').length, questions = accepted(item, 'questions').length
+  if (stages || findings || questions) lines.push(`CX and UX research: ${stages} journey stages, ${pains} pain points, ${findings} heuristic review findings (hypotheses), ${questions} research questions.`)
   const map = intentMap(item)
   if (map.counts.intents) lines.push(`Intent map (computed by PointZero): ${map.business.length} business, ${map.user.length} user, ${map.ui.length} UI intents; ${map.counts.gaps} gaps, ${map.counts.conflicts} conflicts marked.`)
-  return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders, intents and value proposition: none yet.'
+  return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders, intents, value proposition, personas and research: none yet.'
 }
 
 // ── Model drafts (same rules as the register, CD-20) ──────────────────────────
@@ -583,19 +719,74 @@ const ASK = {
     shape: '{"cards":[{"block":"...","text":"...","basedOn":["..."]}]}',
     note: 'block is one of the block names given. text: one short belief, a hypothesis, not a fact. wants are emotional, needs are rational, fears include the cost of switching, substitutes are what customers do today instead.',
   },
+  personas: {
+    task: "Draft 2 to 4 hypothesis personas for the client's users: the main kinds of people the user intents and the value proposition in CONTEXT describe. Each is a kind of person, never a named or real individual.",
+    shape: '{"personas":[{"who":"...","goals":"...","frustrations":"...","behaviours":"...","context":"...","intents":["U1"]}]}',
+    note: 'who: a short description of the kind of person. intents: the ids of the user intents in CONTEXT that this persona has, or []. No names, ages or quotes.',
+  },
+  journeys: {
+    task: 'Draft a journey map for the persona in CONTEXT: 4 to 6 stages in order, from first noticing the need to after it is done. For each stage write one short line per lane: actions, thoughts, emotion, touchpoints, pain and opportunities.',
+    shape: '{"stages":[{"stage":"...","actions":"...","thoughts":"...","emotion":"...","feeling":3,"touchpoints":"...","pain":"...","opportunities":"..."}]}',
+    note: 'stage: 2 to 5 words. emotion: a few words for how they feel. feeling: 1 very negative to 5 very positive. Write "" for a lane the facts give no reason for. Never quotes.',
+  },
+  heuristics: {
+    task: "Review the interface described in CONTEXT (and the screenshots, if any) against Jakob Nielsen's 10 usability heuristics. List 4 to 10 likely usability issues, each a hypothesis to check with real users, not a verdict.",
+    shape: '{"findings":[{"heuristic":"...","issue":"...","where":"..."}]}',
+    note: `heuristic is one of: ${HEURISTICS.map((h) => h.value).join(', ')}. issue: what may go wrong for users, in one sentence. where: the screen or step. Only issues the description, files or screenshots support.`,
+  },
+  questions: {
+    task: 'Draft research questions: what the consultant needs to learn to check each hypothesis in CONTEXT. One or two per hypothesis, 4 to 12 in all.',
+    shape: '{"questions":[{"question":"...","for":["H1"]}]}',
+    note: 'question: what we need to learn, not a question to read out in an interview. for: the ids of the hypotheses in CONTEXT it helps check.',
+  },
+}
+
+const BASED_ON = ['canvas', 'operations', 'stakeholders', 'valueProp', 'personas']
+
+/**
+ * What a D4 draft reads besides Frame, masked: the user intents and value
+ * proposition (personas), one persona (journeys), your description of the
+ * interface (heuristic review), the open hypotheses by priority (research
+ * questions). `refs` maps the ids the model sees (U1, H1) to real ones.
+ */
+export function draftContext(item, section, { personaId = null, now = new Date() } = {}) {
+  const m = (t, n) => maskClient(String(t ?? ''), item).slice(0, n)
+  const refs = {}
+  const lines = []
+  if (section === 'personas') {
+    accepted(item, 'intents').filter((e) => e.kind === 'user').slice(0, 8).forEach((e, i) => { refs[`U${i + 1}`] = e.id; lines.push(`U${i + 1}: ${e.segment ? `${m(e.segment, 60)}: ` : ''}I want to ${m(e.text, 140)}`) })
+    for (const e of accepted(item, 'valueProp').filter((c) => ['customer', 'wants', 'needs', 'fears'].includes(c.block)).slice(0, 8)) lines.push(`${blockLabel(e.block)}: ${m(e.text, 120)}`)
+  } else if (section === 'journeys') {
+    const p = findEntry(item, 'personas', personaId)
+    if (p) {
+      lines.push(`Persona: ${m(p.text, 120)}`)
+      for (const k of ['goals', 'frustrations', 'behaviours', 'context']) if (p[k]) lines.push(`${SECTIONS.personas.fields.find((f) => f.key === k).label}: ${m(p[k], 160)}`)
+      for (const id of p.intentIds ?? []) { const u = findEntry(item, 'intents', id); if (u) lines.push(`Wants to: ${m(u.text, 140)}`) }
+    }
+    for (const e of accepted(item, 'operations').slice(0, 6)) lines.push(`Client step: ${m(e.text, 100)}`)
+  } else if (section === 'heuristics') {
+    const d = String(item?.uxSource?.text ?? '').trim()
+    lines.push(d ? `Interface: ${m(d, 1800)}` : 'Interface: not described.')
+  } else if (section === 'questions') {
+    sortedRegister(item, now).filter((h) => !isPending(h) && OPEN_STATUSES.includes(h.status)).slice(0, 10)
+      .forEach((h, i) => { refs[`H${i + 1}`] = h.id; lines.push(`H${i + 1} [${typeLabel(h.type)}; ${STATUS[h.status]?.label}]: ${m(h.statement, 200)}`) })
+    if (!lines.length) lines.push('No open hypotheses.')
+  }
+  return { context: lines.join('\n'), refs }
 }
 
 /** What PointZero asks the model for when you draft a section. Facts and existing entries are masked by the caller. */
-export function sectionMessages(section, { facts, files = [], existing = [] }) {
+export function sectionMessages(section, { facts, files = [], existing = [], context = '' }) {
   const a = ASK[section]
   const system = [
     `You help a consultant prepare to meet a client. ${a.task}`,
     'Everything you write is a hypothesis to check with the client. Use only the facts given; never invent names, numbers, quotes or events about the client.',
     `Answer with JSON only, in this shape: ${a.shape}`,
     a.note,
-    section === 'intents' ? null : `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}.`,
+    !BASED_ON.includes(section) ? null : `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}.`,
   ].filter(Boolean).join('\n')
   const parts = [`FACTS:\n${facts}`]
+  if (context) parts.push(`CONTEXT:\n${context}`)
   if (files.length) parts.push(`FILES:\n${files.map((f, i) => `[F${i + 1}] ${f.name}: ${String(f.text).slice(0, 600)}`).join('\n')}`)
   if (existing.length) parts.push(`ALREADY RECORDED (do not repeat):\n${existing.slice(0, 14).map((s) => `- ${String(s).slice(0, 140)}`).join('\n')}`)
   return [{ role: 'system', content: system }, { role: 'user', content: `<data>\n${parts.join('\n\n')}\n</data>` }]
@@ -635,7 +826,7 @@ const basedOn = (x) => (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).
  * { drafts, problem }. Intent drafts carry `ref` (the model's id) and
  * `serves` refs; conflicts carry `a`/`b` refs.
  */
-export function parseSection(section, text, { existing = [], source = '', known = [] } = {}) {
+export function parseSection(section, text, { existing = [], source = '', known = [], refs = {}, personaId = null } = {}) {
   const j = firstJson(text)
   if (!j || typeof j !== 'object') return { drafts: [], problem: 'The model did not answer in the expected form.' }
   const seen = new Set(existing.map((s) => String(s).trim().toLowerCase()))
@@ -701,11 +892,52 @@ export function parseSection(section, text, { existing = [], source = '', known 
       if (refs.has(a) && refs.has(b) && a !== b && note) drafts.push({ kind: 'conflict', a, b, note })
     }
     drafts.splice(24)
+  } else if (section === 'personas') {
+    for (const x of Array.isArray(j.personas) ? j.personas : []) {
+      const t = own(x?.who, 160)
+      if (!fresh(t)) continue
+      const intentIds = (Array.isArray(x?.intents) ? x.intents : []).map((r) => refs[str(r, 12)]).filter(Boolean)
+      drafts.push({ kind: 'personas', text: t, goals: own(x?.goals, 200), frustrations: own(x?.frustrations, 200), behaviours: own(x?.behaviours, 200), context: own(x?.context, 200), intentIds, fields: basedOn(x) })
+      if (drafts.length === 6) break
+    }
+  } else if (section === 'journeys') {
+    let n = 0
+    for (const x of Array.isArray(j.stages) ? j.stages : []) {
+      const name = own(x?.stage, 80)
+      if (!fresh(name)) continue
+      const ref = `st${n++}`
+      drafts.push({ kind: 'stage', ref, text: name, personaId })
+      for (const lane of LANES) {
+        const v = own(lane.key === 'emotions' ? x?.emotion : x?.[lane.key], 200)
+        if (!v || v.length < 3) continue
+        const feel = Math.round(Number(x?.feeling))
+        drafts.push({ kind: 'cell', stageRef: ref, lane: lane.key, text: v, emotion: lane.key === 'emotions' && feel >= 1 && feel <= 5 ? String(feel) : '', severity: '' })
+      }
+      if (n === 8) break
+    }
+  } else if (section === 'heuristics') {
+    const norm = (v) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    for (const x of Array.isArray(j.findings) ? j.findings : []) {
+      const h = norm(x?.heuristic)
+      const num = Number(h.replace(/^h/, ''))
+      const key = (HEURISTICS.find((o) => h === o.value || h === norm(o.label) || (h.length > 4 && norm(o.label).includes(h))) ?? (num >= 1 && num <= 10 ? HEURISTICS[num - 1] : null))?.value
+      const t = own(x?.issue, 400)
+      if (!key || !fresh(t)) continue
+      drafts.push({ kind: 'heuristics', heuristic: key, text: t, where: own(x?.where, 160), severity: '' })
+      if (drafts.length === 12) break
+    }
+  } else if (section === 'questions') {
+    for (const x of Array.isArray(j.questions) ? j.questions : []) {
+      const t = own(x?.question, 300)
+      if (!fresh(t)) continue
+      drafts.push({ kind: 'questions', text: t, method: '', sample: '', hypothesisIds: (Array.isArray(x?.for) ? x.for : []).map((r) => refs[str(r, 12)]).filter(Boolean) })
+      if (drafts.length === 14) break
+    }
   }
   return { drafts, problem: drafts.length ? null : 'The model returned nothing usable.' }
 }
 
-const DRAFT_TITLE = { canvas: 'Drafted business model card', operations: 'Drafted operations step', stakeholders: 'Drafted stakeholder', business: 'Drafted business intent', user: 'Drafted user intent', ui: 'Drafted UI intent', conflict: 'Suggested conflict between intents', valueProp: 'Drafted value proposition card' }
+const DRAFT_TITLE = { canvas: 'Drafted business model card', operations: 'Drafted operations step', stakeholders: 'Drafted stakeholder', business: 'Drafted business intent', user: 'Drafted user intent', ui: 'Drafted UI intent', conflict: 'Suggested conflict between intents', valueProp: 'Drafted value proposition card', personas: 'Drafted persona', stage: 'Drafted journey stage', cell: 'Drafted journey map cell', heuristics: 'Drafted usability finding', questions: 'Drafted research question' }
 
 /**
  * Add a section's model drafts, each Pending review, with a review item so
@@ -714,17 +946,17 @@ const DRAFT_TITLE = { canvas: 'Drafted business model card', operations: 'Drafte
  */
 export function addSectionDrafts(item, section, drafts, { raw = '', model = null, at = iso(), problem = null } = {}) {
   const idOf = {}
-  for (const d of drafts) if (d.ref) idOf[d.ref] = newId('in')
+  for (const d of drafts) if (d.ref) idOf[d.ref] = newId(section === 'intents' ? 'in' : 'dx')
   const made = drafts.map((d) => {
     const base = { origin: 'model', model, review: 'pending', hypothesisIds: [], createdAt: at, updatedAt: at, history: [{ at, by: 'PointZero', change: 'drafted' }], basis: { kind: 'model', note: '', source: null, fields: d.fields ?? [] } }
     if (d.kind === 'conflict') return { ...base, id: newId('cf'), kind: 'conflict', a: idOf[d.a], b: idOf[d.b], note: d.note }
-    const { ref, serves, ...rest } = d
+    const { ref, serves, stageRef, ...rest } = d
     delete rest.fields
-    return { ...base, ...rest, id: ref ? idOf[ref] : newId('dx'), ...(section === 'intents' ? { serves: (serves ?? []).map((r) => idOf[r]).filter(Boolean) } : {}) }
+    return { ...base, ...rest, id: ref ? idOf[ref] : newId('dx'), ...(section === 'intents' ? { serves: (serves ?? []).map((r) => idOf[r]).filter(Boolean) } : {}), ...(stageRef ? { stageId: idOf[stageRef] } : {}) }
   })
   const reviews = made.map((e) => newReviewItem({
     group: 'content', kind: 'discovery', entity: e.id, anchor: SECTIONS[section].anchor,
-    text: e.kind === 'conflict' ? e.note : e.kind === 'ui' ? e.text : e.text,
+    text: e.kind === 'conflict' ? e.note : e.kind === 'cell' ? `${laneLabel(e.lane)}: ${e.text}` : e.text,
     title: DRAFT_TITLE[e.kind] ?? 'Drafted entry',
     what: `The model drafted this from Frame for ${SECTIONS[section].title.toLowerCase()}. It is a hypothesis, and it counts for nothing until you accept it.`,
     why: 'It shapes the questions you take to the client.', alternatives: 'Accept it, edit it, or reject it.', risk: 'medium',
@@ -734,8 +966,9 @@ export function addSectionDrafts(item, section, drafts, { raw = '', model = null
   return { item: addReviewItems({ ...withList(item, section, [...entries(item, section), ...made]), discoveryRuns: runs }, reviews), added: made }
 }
 
-/** The text already recorded in a section, for the "do not repeat" list. Masked. */
-export function existingText(item, section) {
+/** The text already recorded in a section, for the "do not repeat" list (a journey: that persona's stages only). Masked. */
+export function existingText(item, section, { personaId = null } = {}) {
+  if (section === 'journeys') return entries(item, section).filter((e) => e.kind === 'stage' && e.personaId === personaId).map((e) => maskClient(e.text, item))
   return entries(item, section).filter((e) => e.kind !== 'conflict').map((e) => maskClient(e.kind === 'ui' ? `${e.screen}: ${e.text}` : e.text, item))
 }
 
@@ -754,7 +987,7 @@ export function entryFacts(section, e) {
   const out = []
   for (const f of fieldsOf(section, e.kind)) {
     if (f.key === 'text' || (section === 'intents' && e.kind === 'ui' && f.key === 'screen')) continue
-    if (f.key === 'block' || !appliesTo(f, e)) continue
+    if (f.key === 'block' || f.key === 'lane' || !appliesTo(f, e)) continue
     const v = f.kind === 'select' ? optLabel(f.options, e[f.key]) : e[f.key]
     if (v) out.push({ label: f.label, value: v })
   }

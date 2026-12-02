@@ -12,13 +12,13 @@ export function useSectionDraft(s) {
   const abort = useRef(null)
   useEffect(() => () => abort.current?.abort(), [])
 
-  async function start(section) {
+  async function start(section, opts = {}) {
     const ctrl = new AbortController()
     abort.current = ctrl
     setDrafting(section)
     const what = SECTIONS[section].title.toLowerCase()
     try {
-      const r = await draftSection(s, section, { signal: ctrl.signal })
+      const r = await draftSection(s, section, { signal: ctrl.signal, ...opts })
       if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
       else if (r.problem) showToast({ severity: 'error', title: `Nothing drafted for ${what}`, body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000 })
       else showToast({ severity: 'success', title: `${r.added.length} drafted for ${what}`, body: 'Review each one: accept, edit or reject it. Drafts count for nothing until you accept them.', durationMs: 7000 })

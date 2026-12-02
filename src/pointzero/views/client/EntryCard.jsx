@@ -10,7 +10,9 @@ import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
 import { isPending } from '../../core/hypotheses.js'
-import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypothesisWording, hypothesisTypeOf, findEntry, entryTitle } from '../../core/discovery.js'
+import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypothesisWording, hypothesisTypeOf, findEntry, entryTitle, laneLabel, HEURISTICS, noHypothesis } from '../../core/discovery.js'
+import { methodFor } from '../../core/researchPlan.js'
+import { METHODS } from '../../core/researchMethods.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
@@ -25,7 +27,12 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
   const label = labelOf(item, e)
   const origin = e.origin === 'model' ? { by: e.editedByYou ? 'ai-edited' : 'ai', model: e.model } : null
   const linked = linkedHypotheses(item, e).filter((h) => !isPending(h))
-  const kindLabel = section === 'intents' ? INTENT_KINDS[e.kind]?.label : section === 'canvas' || section === 'valueProp' ? blockLabel(e.block) : null
+  const kindLabel = section === 'intents' ? INTENT_KINDS[e.kind]?.label : section === 'canvas' || section === 'valueProp' ? blockLabel(e.block)
+    : section === 'heuristics' ? HEURISTICS.find((h) => h.value === e.heuristic)?.label
+      : section === 'journeys' ? (e.kind === 'stage' ? 'Journey stage' : laneLabel(e.lane))
+        : section === 'questions' ? METHODS[methodFor(item, e).method]?.label : null
+  const persona = section === 'personas'
+  const intents = persona ? (e.intentIds ?? []).map((id) => findEntry(item, 'intents', id)).filter(Boolean) : []
   const conflict = e.kind === 'conflict'
   const title = e.kind === 'ui' ? e.screen : conflict ? `Conflict: ${entryTitle(item, e)}` : null
   const facts = compact ? [] : entryFacts(section, e)
@@ -64,7 +71,9 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
             </dl>
           )}
           {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
-          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink">Tested by: {linked.map((h) => h.statement).join('; ')}</p>}
+          {!compact && intents.length > 0 && <p className="text-caption font-normal text-ink">User intents: {intents.map((t) => entryTitle(item, t)).join('; ')}</p>}
+          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
+          {persona && label.status !== 'validated' && <p className="text-caption font-normal text-ink">Hypothesis: not based on research.</p>}
         </>
       )}
 
@@ -89,7 +98,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
               <Button pzId="discovery.entry.move-down" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowDown} aria-label="Move this step later" title="Later" disabled={lastOne} onClick={() => onMove(1)} />
             </>
           )}
-          {!conflict && (
+          {!noHypothesis(section, e) && (
             <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={ListPlus} onClick={() => setMode('register')}
               title="Write it as a hypothesis to check with the client; it stays linked.">
               Make a hypothesis

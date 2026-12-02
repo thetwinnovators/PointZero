@@ -13,7 +13,7 @@ import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSettin
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
-import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
+import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, isVisionModel, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
 import { getResearchSettings, saveResearchSettings, testResearch } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -38,6 +38,7 @@ function ModelSettings() {
   const [models, setModels] = useState(null)
   const [model, setModel] = useState(OLLAMA_CONFIG.model)
   const [ctx, setCtx] = useState(OLLAMA_CONFIG.numCtx)
+  const [vision, setVision] = useState(OLLAMA_CONFIG.visionModel)
   const [h, setH] = useState({ health: null, checking: false })
 
   useEffect(() => subscribeHealth((health, checking) => setH({ health, checking })), [])
@@ -88,6 +89,18 @@ function ModelSettings() {
           {CONTEXT_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         <span className="font-normal">At most {MAX_NUM_CTX}. Larger windows do not fit this computer's GPU and make requests hang instead of fail. A smaller window is faster but leaves less room; PointZero warns when a prompt is close to the limit.</span>
+      </label>
+
+      {/* Screenshots in the heuristic review (D4): off until a vision model is chosen here. */}
+      <label className="flex flex-col gap-1.5 text-caption text-ink">
+        Model for screenshots
+        <select data-pz-id="settings.model.vision" value={vision}
+          onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
+          className="h-9 w-72 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink">
+          <option value="">None: screenshots off</option>
+          {(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
+        </select>
+        <span className="font-normal">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {models && !models.some((m) => isVisionModel(m.name)) ? 'No vision model is installed; for example: ollama pull qwen2.5vl:3b' : ''}</span>
       </label>
     </Section>
   )

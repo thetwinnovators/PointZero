@@ -94,6 +94,17 @@
       "explain": "4096 is the most this computer's GPU holds; larger windows make requests hang instead of fail. PointZero warns when a prompt nearly fills it."
     },
     {
+      "id": "settings.model.vision",
+      "label": "Model for screenshots",
+      "description": "Drop-down in Settings, Model.",
+      "does": "Chooses the vision model that reads screenshots in a heuristic review, or turns screenshots off.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Pick an installed vision model, such as qwen2.5vl:3b, to add screenshots to a heuristic review.",
+      "explain": "Off by default. Screenshots go only to this model on this computer and are not stored; the findings are hypotheses, pending your review."
+    },
+    {
       "id": "settings.research.url",
       "label": "Search service address",
       "description": "Field in Settings, Web research.",
