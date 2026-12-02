@@ -205,7 +205,7 @@ function QuestionsAndAnswers({ s }) {
             title="Answers"
             icon={MessageSquare}
             extraActions={switcher}
-            description="The answers as the target user would give them. PointZero answers in the user's voice, so they are its inference, not evidence; write them from real interviews if you have them. The analysis unlocks once there are answers."
+            description="The answers as the target user would give them. PointZero answers in the user's voice, so they are its inference, not evidence; write them from real interviews if you have them. The analysis unlocks once there are answers, live or simulated, and reads both; live answers outweigh these."
             value={item.problemDiscovery ?? ''}
             onChange={(v) => s.editField('problemDiscovery', v)}
             onGenerate={() => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))}

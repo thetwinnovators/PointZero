@@ -19,7 +19,7 @@
 
 import { PILLAR_NAMES } from '../pillars.js'
 import { STAGE_KEYS, STAGE_LABELS } from '../stageMeta.js'
-import { PHASES } from '../sprintFlow.js'
+import { PHASES, discoveryDone } from '../sprintFlow.js'
 import { validateNewSprint } from '../newSprint.js'
 
 /** Fields Copilot may draft into (the person applies; every apply can be undone). */
@@ -85,7 +85,7 @@ export const ACTIONS = {
     check: (_a, item, env) => {
       if (!item) return 'Open a project first.'
       if (env?.running) return 'The analysis is already running.'
-      if (!str(item.problemDiscovery).trim() && !STAGE_KEYS.some((k) => item[k] != null)) return 'Answer the discovery questions first; the analysis reads them.'
+      if (!discoveryDone(item) && !STAGE_KEYS.some((k) => item[k] != null)) return 'Answer the discovery questions first; the analysis reads them.'
       return null
     },
     preview: (_a, item) => ({ kind: 'run', text: STAGE_KEYS.some((k) => item?.[k] != null) ? 'Runs all six stages again. Each stage\'s output is replaced as it finishes; your evidence stays.' : 'Runs the six stages. Takes a few minutes with a local model.' }),

@@ -37,6 +37,23 @@ export function interviewView(item) {
   return { rows, answered: rows.filter((r) => clean(r.answer)).length, orphans }
 }
 
+/**
+ * True when someone answered at least one question in a live interview
+ * (an answer kept after its question changed counts too). Live answers count
+ * for unlocking the analysis like the simulated ones (user, 2026-12-02).
+ */
+export function hasLiveAnswers(item) {
+  const v = interviewView(item)
+  return v.answered > 0 || v.orphans.length > 0
+}
+
+/** The live answers as text for the model: "Q: … / A: …", in question order, then the kept ones. */
+export function liveAnswersText(item) {
+  const v = interviewView(item)
+  return [...v.rows.filter((r) => clean(r.answer)).map((r) => ({ q: r.text, a: r.answer })), ...v.orphans.map((o) => ({ q: o.question, a: o.answer }))]
+    .map(({ q, a }) => `Q: ${clean(q)}\nA: ${String(a).trim()}`).join('\n\n')
+}
+
 /** The answer list with `question`'s answer set (or removed when empty). */
 export function setAnswer(list, question, answer, { at = new Date().toISOString() } = {}) {
   const k = key(question)

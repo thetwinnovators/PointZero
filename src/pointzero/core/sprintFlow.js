@@ -7,6 +7,7 @@
 import { STAGE_KEYS, STAGE_LABELS } from './stageMeta.js'
 import { coverageSummary } from './coverage.js'
 import { computeVerdict, computeCompositeScore } from './shared.js'
+import { hasLiveAnswers } from './interviewAnswers.js'
 
 export const PHASES = ['define', 'analyse', 'decide', 'build']
 export const PHASE_LABELS = { define: 'Define', analyse: 'Analyse', decide: 'Decide', build: 'Build' }
@@ -14,7 +15,8 @@ export const PHASE_LABELS = { define: 'Define', analyse: 'Analyse', decide: 'Dec
 const text = (v) => typeof v === 'string' && v.trim().length > 0
 
 export const hasOutput = (item) => STAGE_KEYS.some((k) => item?.[k] != null)
-export const discoveryDone = (item) => text(item?.problemDiscovery)
+/** Answers to the discovery questions: simulated, or written down in a live interview (user, 2026-12-02). */
+export const discoveryDone = (item) => text(item?.problemDiscovery) || hasLiveAnswers(item)
 
 /**
  * The verdict, computed by code from the pillars and evidence as they are now.

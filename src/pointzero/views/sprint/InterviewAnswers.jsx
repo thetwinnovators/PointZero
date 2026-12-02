@@ -19,7 +19,7 @@ export default function InterviewAnswers({ s, actions = null }) {
     <SubBlock
       title="Answers"
       icon={NotebookPen}
-      description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can."
+      description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can. One answer is enough to unlock the analysis, which reads them all."
       actions={<>{actions}<span className="font-mono text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
     >
       <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">

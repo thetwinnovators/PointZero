@@ -9,6 +9,8 @@
 // survive contact with time.
 
 /** Section headings the model must emit, in order. Also the parser's contract. */
+import { hasLiveAnswers, liveAnswersText } from './interviewAnswers.js'
+
 export const DISCOVERY_SECTIONS = [
   'Request as Stated',
   'Assumptions',
@@ -50,6 +52,7 @@ function overviewContext(item) {
 function researchContext(item) {
   const parts = []
   if (item.competitiveResearch) parts.push(`COMPETITIVE RESEARCH (cited; [n] refer to its own source list):\n${clip(item.competitiveResearch, 4000)}`)
+  if (liveAnswersText(item))    parts.push(`USER INTERVIEWS (what real people said — field data):\n${clip(liveAnswersText(item), 3000)}`)
   if (item.problemDiscovery)    parts.push(`TARGET-USER INTERVIEW (simulated persona — treat as hypothesis, not field data):\n${clip(item.problemDiscovery, 3000)}`)
   if (item.followUpQuestions)   parts.push(`OPEN RESEARCH QUESTIONS ALREADY RAISED:\n${clip(item.followUpQuestions, 1200)}`)
   return parts.length ? parts.join('\n\n') : '(no research has been generated for this idea yet)'
@@ -57,7 +60,7 @@ function researchContext(item) {
 
 /** True when the Research tab has produced something worth pressure-testing. */
 export function hasResearchContext(item) {
-  return !!(item?.competitiveResearch || item?.problemDiscovery)
+  return !!(item?.competitiveResearch || item?.problemDiscovery || hasLiveAnswers(item))
 }
 
 // ── Staged generation ───────────────────────────────────────────────────────
@@ -100,6 +103,7 @@ function briefContext(item) {
 /** Research context, hard-clipped — the earlier version passed up to 8k chars. */
 function briefResearch(item) {
   const parts = []
+  if (liveAnswersText(item))    parts.push(`USER INTERVIEWS (real people — field data):\n${clip(liveAnswersText(item), 1100)}`)
   if (item.problemDiscovery)    parts.push(`USER INTERVIEW (simulated persona — hypothesis, not field data):\n${clip(item.problemDiscovery, 1100)}`)
   if (item.competitiveResearch) parts.push(`COMPETITIVE RESEARCH:\n${clip(item.competitiveResearch, 900)}`)
   return parts.length ? parts.join('\n\n') : '(no research on file)'

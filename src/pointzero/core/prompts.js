@@ -13,6 +13,7 @@
 
 import { SCORE_ANCHOR_PROMPT } from './shared.js'
 import { discoveryContextBlock } from './intentDiscovery.js'
+import { liveAnswersText } from './interviewAnswers.js'
 
 // ── Shared ────────────────────────────────────────────────────────────────────
 
@@ -84,10 +85,14 @@ function problemContext(item) {
 function discoveryContext(item, answerCap = 0) {
   const questions = (item?.followUpQuestions ?? '').trim()
   let answers     = (item?.problemDiscovery  ?? '').trim()
-  if (!questions && !answers) return ''
+  let live        = liveAnswersText(item)
+  if (!questions && !answers && !live) return ''
   if (answerCap && answers.length > answerCap) answers = `${answers.slice(0, answerCap)}…`
+  if (answerCap && live.length > answerCap) live = `${live.slice(0, answerCap)}…`
   let out = '\n\n--- Problem Discovery (PRIMARY EVIDENCE — ground every judgement in these specifics) ---'
   if (questions) out += `\nResearch questions:\n${questions}`
+  // Live interview answers are what real people said: they outweigh the simulated ones (user, 2026-12-02).
+  if (live)      out += `\nInterview answers (what real people said — field evidence; where they disagree with the target-user answers, follow these):\n${live}`
   if (answers)   out += `\nTarget-user answers (lived experience):\n${answers}`
   return `${out}\n--- end discovery ---`
 }
