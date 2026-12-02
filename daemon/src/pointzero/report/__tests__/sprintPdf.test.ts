@@ -303,3 +303,18 @@ describe('Phase 4c: PRD weights, coverage, launch kit, brand', () => {
     expect(html).not.toMatch(/<circle|border-radius:\s*50%/)
   })
 })
+
+// Copilot update UA-4: a verdict that rests on unreviewed assumptions is never
+// printed as final.
+describe('a provisional verdict', () => {
+  const open = { id: 'as_discovery', text: 't', origin: 'copilot-draft', affects: 'analysis', reviewedAt: null }
+  it('is labelled provisional on the cover and in the recommendation while assumptions are unreviewed', () => {
+    const html = renderSprintHtml({ ...full, copilotAssumptions: [open] }, '2026-09-23')
+    expect(html).toContain('Provisional: 1 assumption Copilot made has not been reviewed, so this verdict is not final.')
+    expect(html).toContain('<div class="s">Provisional</div>')
+  })
+  it('is final once they are reviewed, or when there are none', () => {
+    expect(renderSprintHtml({ ...full, copilotAssumptions: [{ ...open, reviewedAt: '2026-12-01' }] }, '2026-09-23')).not.toContain('Provisional')
+    expect(renderSprintHtml(full, '2026-09-23')).not.toContain('Provisional')
+  })
+})

@@ -134,6 +134,18 @@ const VERDICT_COLOUR: Record<string, string> = {
 
 const verdictColour = (v: string): string => VERDICT_COLOUR[v.toUpperCase()] ?? INK_TERTIARY
 
+/**
+ * Why the verdict is provisional, or '' (Copilot update UA-4). While any
+ * assumption Copilot made (copilotAssumptions) is unreviewed, the report must
+ * not present the verdict as final. Same rule as src/pointzero/core/assumptions.js.
+ */
+export function provisionalReason(it: SprintItem): string {
+  const list = Array.isArray(it['copilotAssumptions']) ? (it['copilotAssumptions'] as Array<Record<string, unknown>>) : []
+  const open = list.filter((a) => a && !a['reviewedAt'] && a['affects'] !== 'none')
+  if (!open.length) return ''
+  return `Provisional: ${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Copilot made ${open.length === 1 ? 'has' : 'have'} not been reviewed, so this verdict is not final.`
+}
+
 /** Severity of a pain point, on the same two hues. */
 const PAIN_COLOUR: Record<string, string> = {
   critical: ACCENT_ON_LIGHT,
@@ -186,6 +198,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
     ${verdict ? `<div class="score-box">
       <div class="k">Verdict</div>
       <div class="v words" style="color:${verdictColour(verdict)}">${esc(verdict)}</div>
+      ${provisionalReason(it) ? `<div class="k" style="margin-top:2mm">${esc(provisionalReason(it))}</div>` : ''}
       ${score !== null ? `<div class="k" style="margin-top:4mm">Composite</div>
         <div class="v">${score}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / 100</span></div>
         <div class="k" style="margin-top:2mm">${esc(pillarCoverageLine(it))}</div>` : ''}
@@ -227,8 +240,10 @@ function recommendation(it: SprintItem): string {
       <div class="k">The sprint says</div>
       <div class="v" style="color:${verdictColour(verdict)}">${esc(verdict || 'No verdict')}</div>
       ${score !== null ? `<div class="s">${score} / 100 composite</div>` : ''}
+      ${provisionalReason(it) ? '<div class="s">Provisional</div>' : ''}
     </div>
     <div class="rec-body">
+      ${provisionalReason(it) ? `<p>${esc(provisionalReason(it))} Review the assumptions in Decide to make it final.</p>` : ''}
       ${rationale
     ? `<p>${rich(rationale)}</p>`
     : '<p class="absent">The sprint recorded a verdict without a rationale.</p>'}
