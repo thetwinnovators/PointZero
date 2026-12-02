@@ -193,7 +193,7 @@ export default function HomeView() {
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 self-stretch">
         <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">New project</p>
         <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
           Your projects
@@ -211,7 +211,7 @@ export default function HomeView() {
 
       {/* The kind of project and its form sit on one frosted glass panel, so they
           read as a unit above the waves (user, 2026-12-02). */}
-      <div data-pz-id="home.composer" className="pz-glass flex flex-col gap-5 rounded-md px-5 py-4 md:px-7 md:py-5">
+      <div data-pz-id="home.composer" className="pz-glass flex flex-col gap-5 rounded-none px-5 py-4 md:px-7 md:py-5">
       <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false) }} />
 
       {mode === 'idea' ? (
