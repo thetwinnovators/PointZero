@@ -59,6 +59,28 @@
       ],
       "help": "Open a page to see each control's help.",
       "explain": "Generated from the app guide."
+    },
+    {
+      "id": "help.show-me",
+      "label": "Show me",
+      "description": "The Show me button beside a control in Help.",
+      "does": "Takes you to that control and highlights it.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Use it to find where a control is.",
+      "explain": "Show me opens the right page (or the sprint phase) first, then points at the control."
+    },
+    {
+      "id": "help.tour.start",
+      "label": "Start tour",
+      "description": "Start beside a tour in Help.",
+      "does": "Starts the tour at its first step.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Tours walk you through a task one control at a time; Esc leaves.",
+      "explain": "Tours are defined in the app guide and point at the real controls."
     }
   ]
 }

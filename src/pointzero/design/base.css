@@ -44,7 +44,15 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Show me: the outline pulses between Copilot purple and its tint; with
+     reduced motion it stays still (SM-2). */
+  @keyframes pz-spotlight-pulse {
+    50% { outline-color: var(--color-copilot-tint); }
+  }
+  .pz-spotlight-pulse { animation: pz-spotlight-pulse 1.4s ease-in-out infinite; }
+
   @media (prefers-reduced-motion: reduce) {
+    .pz-spotlight-pulse { animation: none; }
     *,
     *::before,
     *::after {

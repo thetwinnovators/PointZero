@@ -18,7 +18,7 @@
 //     "rules":      [{ id, title, explanation }],
 //     "actions":    [{ id, name, risk, gates, tests, ... }] }      (Phase 5)
 
-export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions']
+export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions', 'shortcuts', 'tours']
 export const PHASES = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings']
 const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/
 
@@ -28,6 +28,8 @@ const REQUIRED = {
   concepts: ['term', 'definition'],
   rules: ['title', 'explanation'],
   actions: ['name'],
+  shortcuts: ['keys', 'label', 'does'],
+  tours: ['title', 'page', 'intro'],
 }
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
@@ -62,6 +64,18 @@ export function mergeManifest(files) {
   for (const c of manifest.components) {
     if (!Array.isArray(c.appearsOn) || c.appearsOn.length === 0) errors.push(`${c.source}: components ${c.id}: appearsOn needs at least one page`)
     for (const p of c.appearsOn ?? []) if (!pageIds.has(p)) errors.push(`${c.source}: components ${c.id}: appearsOn names unknown page ${p}`)
+  }
+  const componentIds = new Set(manifest.components.flatMap((c) => [c.id, ...(c.aliases ?? [])]))
+  for (const c of manifest.components) {
+    if (c.reveal && (typeof c.reveal !== 'object' || !componentIds.has(c.reveal.click))) errors.push(`${c.source}: components ${c.id}: reveal.click must name a described control`)
+  }
+  for (const t of manifest.tours) {
+    if (!pageIds.has(t.page)) errors.push(`${t.source}: tours ${t.id}: unknown page ${t.page}`)
+    if (!Array.isArray(t.steps) || t.steps.length < 2) errors.push(`${t.source}: tours ${t.id}: a tour needs at least two steps`)
+    for (const [i, st] of (t.steps ?? []).entries()) {
+      if (!componentIds.has(st?.anchor)) errors.push(`${t.source}: tours ${t.id}: step ${i + 1} points at ${st?.anchor}, which no control describes`)
+      if (!text(st?.text)) errors.push(`${t.source}: tours ${t.id}: step ${i + 1} has no text`)
+    }
   }
   for (const a of manifest.actions) {
     if (!['low', 'medium', 'high'].includes(a.risk)) errors.push(`${a.source}: actions ${a.id}: risk must be low, medium or high`)

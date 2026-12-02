@@ -1,0 +1,316 @@
+{
+  "components": [
+    {
+      "id": "copilot.show-me",
+      "label": "Show me",
+      "description": "A Show me button under a Copilot answer.",
+      "does": "Highlights the control the answer is about, going to its page first if needed.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select Show me to see where something is.",
+      "explain": "Show me dims the page and outlines the control; Esc ends it."
+    },
+    {
+      "id": "guide.close",
+      "label": "Close",
+      "description": "Close on a Show me message.",
+      "does": "Closes the message.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Close it once read.",
+      "explain": "Nothing else changes."
+    },
+    {
+      "id": "guide.tour.back",
+      "label": "Back",
+      "description": "Back in a tour.",
+      "does": "Goes to the previous step.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Use Back and Next to move through a tour.",
+      "explain": "Tours point at real controls on the page, one step at a time."
+    },
+    {
+      "id": "guide.tour.next",
+      "label": "Next",
+      "description": "Next in a tour.",
+      "does": "Goes to the next step, opening its page if needed.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Next moves on; Esc leaves the tour.",
+      "explain": "Each step highlights a control and says what it is for."
+    },
+    {
+      "id": "guide.tour.exit",
+      "label": "Exit",
+      "description": "Exit or Finish in a tour or Show me.",
+      "does": "Ends the tour or the highlight.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Esc does the same.",
+      "explain": "Ending a tour changes nothing on the page."
+    },
+    {
+      "id": "guide.menu",
+      "label": "PointZero menu",
+      "description": "The menu shown on right-click over a control or selected text.",
+      "does": "Lists Copilot actions, quick actions for that control, and places to go.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Right-click a control, or press Shift+F10 on it. Shift+right-click gives the browser's own menu.",
+      "explain": "The menu is built from the app guide: each control lists its own quick actions."
+    },
+    {
+      "id": "guide.menu.item",
+      "label": "Menu item",
+      "description": "One item in the PointZero menu.",
+      "does": "Runs that item. Items that cannot run now say why on hover.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Use the arrow keys and Enter, or click.",
+      "explain": "Quick actions that change the sprint open as Copilot drafts, so you still approve them."
+    },
+    {
+      "id": "guide.menu.backdrop",
+      "label": "Outside the menu",
+      "description": "The page around an open menu.",
+      "does": "Clicking it closes the menu.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Click outside, or press Esc, to close the menu.",
+      "explain": "Closing changes nothing."
+    },
+    {
+      "id": "guide.sheet.backdrop",
+      "label": "Outside the shortcut list",
+      "description": "The page around the shortcut list.",
+      "does": "Clicking it closes the list.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Click outside, or press Esc.",
+      "explain": "Closing changes nothing."
+    },
+    {
+      "id": "guide.sheet.close",
+      "label": "Close",
+      "description": "Close on the keyboard shortcut list.",
+      "does": "Closes the list.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Press ? any time to open it again.",
+      "explain": "The list is generated from the app guide."
+    }
+  ],
+  "shortcuts": [
+    {
+      "id": "shortcut.copilot",
+      "keys": "Mod+K",
+      "label": "Open or close Copilot",
+      "does": "Shows or hides the Copilot panel."
+    },
+    {
+      "id": "shortcut.explain",
+      "keys": "Mod+Shift+E",
+      "label": "Explain this",
+      "does": "Explains the control you are on or pointing at; with text selected, explains the passage."
+    },
+    {
+      "id": "shortcut.show-me",
+      "keys": "Mod+Shift+S",
+      "label": "Show me",
+      "does": "Highlights the control you are on or pointing at."
+    },
+    {
+      "id": "shortcut.menu",
+      "keys": "Shift+F10",
+      "label": "Open the menu",
+      "does": "Opens the PointZero menu for the focused control (the Menu key does the same)."
+    },
+    {
+      "id": "shortcut.cheat-sheet",
+      "keys": "?",
+      "label": "Keyboard shortcuts",
+      "does": "Shows this list."
+    },
+    {
+      "id": "shortcut.go-define",
+      "keys": "G D",
+      "label": "Go to Define",
+      "does": "Opens the sprint's Define phase."
+    },
+    {
+      "id": "shortcut.go-analyse",
+      "keys": "G A",
+      "label": "Go to Analyse",
+      "does": "Opens the sprint's Analyse phase."
+    },
+    {
+      "id": "shortcut.go-decide",
+      "keys": "G C",
+      "label": "Go to Decide",
+      "does": "Opens the sprint's Decide phase."
+    },
+    {
+      "id": "shortcut.go-build",
+      "keys": "G B",
+      "label": "Go to Build",
+      "does": "Opens the sprint's Build phase."
+    },
+    {
+      "id": "shortcut.go-ideas",
+      "keys": "G I",
+      "label": "Go to Ideas",
+      "does": "Opens the Ideas list."
+    },
+    {
+      "id": "shortcut.go-report",
+      "keys": "G R",
+      "label": "Go to the report",
+      "does": "Opens the exports in Build."
+    },
+    {
+      "id": "shortcut.go-settings",
+      "keys": "G S",
+      "label": "Go to Settings",
+      "does": "Opens Settings."
+    }
+  ],
+  "tours": [
+    {
+      "id": "tour.start-sprint",
+      "title": "Start a sprint",
+      "page": "page.home",
+      "intro": "From a problem to a running sprint, in four steps.",
+      "steps": [
+        {
+          "anchor": "home.composer.statement",
+          "text": "Describe the problem: who has it, when it happens, what it costs them. At least 40 characters."
+        },
+        {
+          "anchor": "home.composer.title",
+          "text": "PointZero proposes a title from your statement. Change it if you like."
+        },
+        {
+          "anchor": "home.composer.research",
+          "text": "Tick this to let the sprint search the web for recent sources. Queries leave this computer, so it is off by default."
+        },
+        {
+          "anchor": "home.composer.start",
+          "text": "Start creates the sprint and writes the first discovery questions. It stays disabled, with the reason beside it, until the statement and title are ready."
+        }
+      ]
+    },
+    {
+      "id": "tour.read-scorecard",
+      "title": "Read the scorecard",
+      "page": "page.sprint.decide",
+      "intro": "What the score, coverage and verdict mean, and what moves them.",
+      "steps": [
+        {
+          "anchor": "decide.score",
+          "text": "The score, 0 to 100, computed by PointZero from the five pillar scores with fixed weights. The bands show where Drop, Park, Validate and Build start."
+        },
+        {
+          "anchor": "decide.coverage",
+          "text": "Coverage: how many of the five pillars are scored, and how many are backed by evidence that is not the model's own. BUILD needs 60%."
+        },
+        {
+          "anchor": "decide.verdict",
+          "text": "The verdict and its reason, both computed by code. Below it, the history of every change."
+        },
+        {
+          "anchor": "decide.pillar.toggle",
+          "text": "Each pillar: its score and its evidence. Open one to confirm or reject sources, or add what you found yourself."
+        },
+        {
+          "anchor": "decide.research.enable",
+          "text": "Web research finds recent sources for the pillars. They arrive as drafts; only you can confirm them."
+        },
+        {
+          "anchor": "decide.disposition.choice",
+          "text": "Your decision. The verdict is PointZero's; this is yours, and it does not change the score."
+        }
+      ]
+    }
+  ]
+}

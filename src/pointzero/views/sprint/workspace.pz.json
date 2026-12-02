@@ -68,7 +68,10 @@
         "page.sprint.build"
       ],
       "help": "Edit the text freely; it saves automatically.",
-      "explain": "Text written by the model is a draft for you to edit. Your edits are kept."
+      "explain": "Text written by the model is a draft for you to edit. Your edits are kept.",
+      "menu": [
+        "copy-text"
+      ]
     },
     {
       "id": "sprint.generated.stop",
@@ -253,7 +256,10 @@
         "page.sprint.analyse"
       ],
       "help": "Retry a failed or empty stage. A retry that fails leaves the sprint as it was.",
-      "explain": "Per-stage retry uses the other stages' output as context."
+      "explain": "Per-stage retry uses the other stages' output as context.",
+      "menu": [
+        "retry-stage"
+      ]
     },
     {
       "id": "analyse.run.raw",
@@ -286,7 +292,11 @@
         "page.sprint.analyse"
       ],
       "help": "The map is notes. To make a source count as evidence, confirm it in Decide.",
-      "explain": "Claims cite numbered web results; anything from the model's memory is labelled unverified."
+      "explain": "Claims cite numbered web results; anything from the model's memory is labelled unverified.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "competitors"
+      }
     },
     {
       "id": "decide.gather-evidence",
@@ -308,7 +318,11 @@
         "page.sprint.decide"
       ],
       "help": "Open a pillar to confirm or reject sources, or add what you found yourself.",
-      "explain": "Each pillar shows its score, weight, whether it is backed, and how many items it has by source."
+      "explain": "Each pillar shows its score, weight, whether it is backed, and how many items it has by source.",
+      "menu": [
+        "draft-evidence",
+        "research-pillar"
+      ]
     },
     {
       "id": "decide.evidence.filter",
@@ -319,7 +333,10 @@
         "page.sprint.decide"
       ],
       "help": "Use Stale or undated to find sources that need a reason to count.",
-      "explain": "Filtering changes only what is shown."
+      "explain": "Filtering changes only what is shown.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.open-source",
@@ -330,7 +347,10 @@
         "page.sprint.decide"
       ],
       "help": "Read the source before confirming it.",
-      "explain": "Links go to the page the search result came from."
+      "explain": "Links go to the page the search result came from.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.snippet",
@@ -341,7 +361,10 @@
         "page.sprint.decide"
       ],
       "help": "Check the claim against this text.",
-      "explain": "The model may only summarise this text; a claim it cannot tie to a source is dropped."
+      "explain": "The model may only summarise this text; a claim it cannot tie to a source is dropped.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.confirm",
@@ -353,7 +376,10 @@
         "page.sprint.decide"
       ],
       "help": "Confirm only what you checked. Nothing is ever confirmed for you.",
-      "explain": "Only your click promotes a draft. The verdict is then recomputed by PointZero."
+      "explain": "Only your click promotes a draft. The verdict is then recomputed by PointZero.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.unconfirm",
@@ -365,7 +391,10 @@
         "page.sprint.decide"
       ],
       "help": "Use it if you confirmed by mistake.",
-      "explain": "The verdict is recomputed."
+      "explain": "The verdict is recomputed.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.reject",
@@ -377,7 +406,10 @@
         "page.sprint.decide"
       ],
       "help": "Reject sources that do not support the claim.",
-      "explain": "Nothing is deleted; Restore brings it back."
+      "explain": "Nothing is deleted; Restore brings it back.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.restore",
@@ -389,7 +421,10 @@
         "page.sprint.decide"
       ],
       "help": "Use the Rejected filter to find it.",
-      "explain": "The verdict is recomputed."
+      "explain": "The verdict is recomputed.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.age-reason",
@@ -401,7 +436,10 @@
         "page.sprint.decide"
       ],
       "help": "Choose timeless (a law or standard) or your judgement, and write the reason.",
-      "explain": "Stale or undated sources count only with a written reason, which is stored with the source."
+      "explain": "Stale or undated sources count only with a written reason, which is stored with the source.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.age-kind",
@@ -412,7 +450,10 @@
         "page.sprint.decide"
       ],
       "help": "Timeless is for things that do not age, like regulations.",
-      "explain": "Both are stored and shown on the source."
+      "explain": "Both are stored and shown on the source.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.age-text",
@@ -423,7 +464,10 @@
         "page.sprint.decide"
       ],
       "help": "Write one sentence a reviewer would accept.",
-      "explain": "The reason is stored and shown with the source."
+      "explain": "The reason is stored and shown with the source.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.age-save",
@@ -435,7 +479,10 @@
         "page.sprint.decide"
       ],
       "help": "The reason cannot be empty.",
-      "explain": "The verdict is recomputed."
+      "explain": "The verdict is recomputed.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.age-clear",
@@ -447,7 +494,10 @@
         "page.sprint.decide"
       ],
       "help": "Use it when the reason no longer applies.",
-      "explain": "The verdict is recomputed."
+      "explain": "The verdict is recomputed.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.age-cancel",
@@ -458,7 +508,10 @@
         "page.sprint.decide"
       ],
       "help": "Nothing changes.",
-      "explain": "Nothing is saved."
+      "explain": "Nothing is saved.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add",
@@ -470,7 +523,10 @@
         "page.sprint.decide"
       ],
       "help": "Your own discovery evidence counts toward BUILD.",
-      "explain": "Recorded as your discovery, separate from web sources."
+      "explain": "Recorded as your discovery, separate from web sources.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add-kind",
@@ -481,7 +537,10 @@
         "page.sprint.decide"
       ],
       "help": "Pick the closest kind.",
-      "explain": "Shown with the evidence."
+      "explain": "Shown with the evidence.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add-claim",
@@ -492,7 +551,10 @@
         "page.sprint.decide"
       ],
       "help": "Be specific: numbers, who, when.",
-      "explain": "This is the claim that backs the pillar."
+      "explain": "This is the claim that backs the pillar.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add-date",
@@ -503,7 +565,10 @@
         "page.sprint.decide"
       ],
       "help": "Optional but useful.",
-      "explain": "Shown with the evidence."
+      "explain": "Shown with the evidence.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add-detail",
@@ -514,7 +579,10 @@
         "page.sprint.decide"
       ],
       "help": "Optional.",
-      "explain": "Shown under the claim."
+      "explain": "Shown under the claim.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add-save",
@@ -526,7 +594,10 @@
         "page.sprint.decide"
       ],
       "help": "It counts at once.",
-      "explain": "The verdict is recomputed."
+      "explain": "The verdict is recomputed.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.evidence.add-cancel",
@@ -537,7 +608,10 @@
         "page.sprint.decide"
       ],
       "help": "Nothing changes.",
-      "explain": "Nothing is saved."
+      "explain": "Nothing is saved.",
+      "reveal": {
+        "click": "decide.pillar.toggle"
+      }
     },
     {
       "id": "decide.research.enable",
@@ -769,6 +843,39 @@
       ],
       "help": "Open it to see when the verdict moved and what moved it: evidence, a new scorecard, or a recalculation.",
       "explain": "PointZero records each verdict change. The verdict is always computed by code; this is its record."
+    },
+    {
+      "id": "decide.score",
+      "label": "Score",
+      "description": "The score gauge at the top of the Decision view.",
+      "does": "Shows the 0-100 score on the Drop, Park, Validate and Build bands.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "The score is computed from the five pillar scores; open a pillar to see why it scored as it did.",
+      "explain": "PointZero computes the score from the pillar scores with fixed weights (25, 25, 20, 15, 15). Nobody types it in, and Copilot cannot change it."
+    },
+    {
+      "id": "decide.coverage",
+      "label": "Coverage",
+      "description": "The pillar coverage, evidence coverage and freshness lines beside the score.",
+      "does": "Shows how many pillars are scored and how many are backed by evidence that is not the model's own.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Below five pillars the score is not comparable; below 60% backed, the verdict cannot be Build.",
+      "explain": "Coverage is why a high score can still be capped at Validate."
+    },
+    {
+      "id": "decide.verdict",
+      "label": "Verdict",
+      "description": "The verdict box under the score.",
+      "does": "Shows the verdict, its reason and the history of changes.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Read the reason, then Why not Build for what would move it.",
+      "explain": "The verdict is computed by code from the score and the evidence; the reason is written by the same code."
     }
   ]
 }

@@ -3,11 +3,15 @@
 // Generated from the app manifest, the same source Copilot answers from, so
 // help and Copilot cannot disagree and a new feature appears here by
 // shipping its manifest entry. Searchable; a glossary; the rules behind the
-// score; what Copilot can and cannot do; the commands. (Shortcuts, tours and
-// What's new arrive with later parts of Phase 5.)
+// score; what Copilot can and cannot do; the commands; tours; shortcuts;
+// Show me on every control (SM-9). What's new arrives in Phase 5e.
 
 import { useMemo, useState } from 'react'
-import { Search, BookOpen, Scale, Sparkles, LayoutGrid, Terminal } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Search, BookOpen, Scale, Sparkles, LayoutGrid, Terminal, Keyboard, Route, Crosshair } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { showMe, startTour } from '../copilot/guideStore.js'
+import { keyLabel } from '../../core/copilot/shortcuts.js'
 import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { manifest, version } from '../../manifest/index.js'
@@ -23,17 +27,26 @@ const NEVER_LABEL = {
   enableResearch: 'Turn web research on', delete: 'Delete anything',
 }
 
-function Entry({ title, children, id }) {
+function Entry({ title, children, id, showable = false }) {
   return (
-    <li className="flex flex-col gap-0.5 border-b border-line py-2 last:border-0" data-pz-entity="help" data-pz-entity-id={id}>
-      <span className="text-body font-medium text-ink">{title}</span>
-      <span className="text-body text-ink">{children}</span>
+    <li className="flex items-start gap-2 border-b border-line py-2 last:border-0" data-pz-entity="help" data-pz-entity-id={id}>
+      <span className="flex flex-1 flex-col gap-0.5">
+        <span className="text-body font-medium text-ink">{title}</span>
+        <span className="text-body text-ink">{children}</span>
+      </span>
+      {showable && (
+        <button type="button" data-pz-id="help.show-me" data-pz-entity-id={id} onClick={() => showMe(id)}
+          className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink hover:bg-copilot-tint">
+          <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me
+        </button>
+      )}
     </li>
   )
 }
 
 export default function HelpView() {
-  const [q, setQ] = useState('')
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(() => params.get('q') ?? '')
   const results = useMemo(() => (q.trim().length > 1 ? searchManifest(manifest, q, 12) : []), [q])
   const pages = [...manifest.pages].sort((a, b) => PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase))
 
@@ -50,7 +63,7 @@ export default function HelpView() {
           results.length ? (
             <ul className="rounded-md border border-line px-3" aria-label="Search results">
               {results.map(({ entry: e }) => (
-                <Entry key={e.id} id={e.id} title={e.label ?? e.title ?? e.term}>{e.help ?? e.definition ?? e.explanation ?? e.purpose}</Entry>
+                <Entry key={e.id} id={e.id} showable={!!e.label} title={e.label ?? e.title ?? e.term}>{e.help ?? e.definition ?? e.explanation ?? e.purpose}</Entry>
               ))}
             </ul>
           ) : (
@@ -69,10 +82,25 @@ export default function HelpView() {
             <details key={p.id} className="rounded-md border border-line px-3 py-2">
               <summary data-pz-id="help.page" data-pz-entity-id={p.id} className="cursor-pointer text-body font-medium text-ink">{p.title} <span className="font-normal">· {p.phase}</span></summary>
               <p className="mt-1 text-body text-ink">{p.purpose}</p>
-              {comps.length > 0 && <ul className="mt-1">{comps.map((c) => <Entry key={c.id} id={c.id} title={c.label}>{c.help}</Entry>)}</ul>}
+              {comps.length > 0 && <ul className="mt-1">{comps.map((c) => <Entry key={c.id} id={c.id} showable title={c.label}>{c.help}</Entry>)}</ul>}
             </details>
           )
         })}
+      </Section>
+
+      <Section id="help-tours" title="Tours" icon={Route} description="Step-by-step walk-throughs that point at the real controls.">
+        <ul>
+          {manifest.tours.map((t) => (
+            <li key={t.id} className="flex items-center gap-2 border-b border-line py-2 last:border-0">
+              <span className="flex flex-1 flex-col"><span className="text-body font-medium text-ink">{t.title}</span><span className="text-body text-ink">{t.intro} ({t.steps.length} steps)</span></span>
+              <Button pzId="help.tour.start" data-pz-entity-id={t.id} variant="secondary" size="sm" onClick={() => startTour(t.id)}>Start</Button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="help-shortcuts" title="Keyboard shortcuts" icon={Keyboard} description="Press ? anywhere for this list. Single-key shortcuts do nothing while you type in a field.">
+        <ul>{manifest.shortcuts.map((k) => <Entry key={k.id} id={k.id} title={`${keyLabel(k.keys)}: ${k.label}`}>{k.does}</Entry>)}</ul>
       </Section>
 
       <Section id="help-glossary" title="Glossary" icon={BookOpen}>

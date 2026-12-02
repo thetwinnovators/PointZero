@@ -29,4 +29,6 @@ export function setPanelOpen(open) { panel = { ...panel, open }; emit() }
 export function togglePanel() { setPanelOpen(!panel.open) }
 /** Open the panel and send it a message (used by inline assist buttons). */
 export function askCopilot(text) { panel = { open: true, pending: { text, at: Date.now() } }; emit() }
+/** Open the panel and add a ready answer to it (Explain this answers without the model). */
+export function postToCopilot(message) { panel = { open: true, pending: { message, at: Date.now() } }; emit() }
 export function takePending() { const p = panel.pending; panel = { ...panel, pending: null }; return p }

@@ -1,0 +1,334 @@
+// src/pointzero/views/copilot/GuideLayer.jsx — Show me, tours, the right-click
+// menu, shortcuts and the shortcut sheet (Copilot update §3, §5).
+//
+// A layer above the page that never takes clicks except on its own controls.
+// Show me finds a control by its anchor; if it is on another page it says so
+// and goes there (SM-4); if it sits behind a tab or a closed pillar it opens
+// that first; if it cannot be shown it says why (SM-7); if the guide and the
+// page disagree it says so, describes the control in words, and logs the
+// drift (AW-5). Focus moves to the target, the label is announced, Esc ends
+// it (SM-8). The right-click menu appears on described controls and on
+// selected text; Shift+right-click and text fields keep the browser's menu.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, waitFor, reducedMotion } from './guideStore.js'
+import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../core/copilot/host.js'
+import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS } from '../../core/copilot/guide.js'
+import { matchShortcut, keyLabel } from '../../core/copilot/shortcuts.js'
+import { STAGE_KEYS } from '../../core/stageMeta.js'
+import { manifest, lookup } from '../../manifest/index.js'
+import { auditCopilot } from '../../core/api.js'
+import { showToast } from '../../ui/toastStore.js'
+
+const typing = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+const pageTitle = (id) => manifest.pages.find((p) => p.id === id)?.title ?? id
+
+function Spotlight({ rect, label, target, children }) {
+  const cardRef = useRef(null)
+  // Focus goes to the highlighted control; if it cannot take focus (a
+  // panel, a score), to this card, so keyboard users land on Next (SM-8).
+  useEffect(() => {
+    if (target && document.activeElement !== target) cardRef.current?.focus({ preventScroll: true })
+  }, [target])
+  if (!rect) return null
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="pz-spotlight-pulse pointer-events-none fixed z-[60] rounded-sm shadow-spotlight outline outline-2 outline-offset-4 outline-copilot"
+        style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+      />
+      <div
+        data-pz-guide
+        ref={cardRef}
+        tabIndex={-1}
+        role="group"
+        aria-label={label}
+        className="fixed z-[61] flex max-w-sm flex-col gap-2 rounded-md border border-copilot bg-page p-3 shadow-pop"
+        style={{ top: Math.min(rect.bottom + 12, window.innerHeight - 180), left: Math.max(8, Math.min(rect.left, window.innerWidth - 392)) }}
+      >
+        <span className="inline-flex self-start rounded-sm bg-copilot-tint px-2 text-caption text-copilot-dark">{label}</span>
+        {children}
+      </div>
+    </>
+  )
+}
+
+export default function GuideLayer() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const pathRef = useRef(location.pathname)
+  useEffect(() => { pathRef.current = location.pathname }, [location.pathname])
+  const [g, setG] = useState(getGuide())
+  const [rect, setRect] = useState(null)
+  const [found, setFound] = useState(null)   // { key, el }: the element found for a spot
+  const hovered = useRef(null)
+  const pendingG = useRef(false)
+  const menuRef = useRef(null)
+  const sheetRef = useRef(null)
+
+  useEffect(() => subscribeGuide(setG), [])
+
+  const ctx = useCallback(() => {
+    const h = getCopilotHost()
+    return { pathname: pathRef.current, phase: h?.kind === 'sprint' ? h.phase : null, item: h?.latest?.() ?? null, running: !!h?.env?.running }
+  }, [])
+
+  const goTo = useCallback((to) => {
+    const h = getCopilotHost()
+    if (PAGE_TARGETS[`page.${to}`]?.route) { navigate(PAGE_TARGETS[`page.${to}`].route); return true }
+    const phase = to === 'report' ? 'build' : to
+    if (!['define', 'analyse', 'decide', 'build'].includes(phase)) return false
+    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a sprint first', body: 'Define, Analyse, Decide and Build belong to a sprint.' }); return false }
+    h.navigate(phase)
+    if (to === 'report') setTimeout(() => document.getElementById('build-exports')?.scrollIntoView({ block: 'start' }), 200)
+    return true
+  }, [navigate])
+
+  // ── The current spot: Show me, or a tour step ──
+  const tour = g.tour ? manifest.tours.find((t) => t.id === g.tour.id) : null
+  const step = tour ? tour.steps[g.tour.step] : null
+  const spot = step ? { anchor: step.anchor, entity: step.entity ?? null, label: `${g.tour.step + 1} of ${tour.steps.length}: ${manifest.components.find((c) => c.id === step.anchor)?.label ?? ''}` } : g.spot
+
+  const spotKey = spot ? `${spot.anchor}|${spot.entity}|${g.spot?.at}|${g.tour?.id}|${g.tour?.step}` : null
+  const target = found && found.key === spotKey ? found.el : null
+
+  useEffect(() => {
+    let cancelled = false
+    if (!spot) return undefined
+    ;(async () => {
+      const c = manifest.components.find((x) => x.id === spot.anchor || (x.aliases ?? []).includes(spot.anchor))
+      let el = locate(spot.anchor, spot.entity)
+      if (!el) {
+        const where = whereIs(manifest, spot.anchor, ctx())
+        if (where.target) {
+          setNotice(`Taking you to ${pageTitle(where.target.page)}.`)
+          if (where.target.to.route) navigate(where.target.to.route)
+          else getCopilotHost()?.navigate?.(where.target.to.phase)
+          el = await waitFor(() => locate(spot.anchor, spot.entity), 3000)
+        }
+      }
+      if (!el && c?.reveal) {
+        locate(c.reveal.click, c.reveal.entity ?? null)?.click()
+        el = await waitFor(() => locate(spot.anchor, spot.entity), 2000)
+      }
+      if (cancelled) return
+      if (!el) {
+        const why = unavailableReason(spot.anchor, ctx())
+        if (why) setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
+        else if (c) {
+          setNotice(`“${c.label}” should be on ${c.appearsOn.map(pageTitle).join(' or ')}, but it is not on screen. ${c.does}`)
+          auditCopilot({ action: 'help.drift', outcome: 'failed', args: { anchor: spot.anchor, entity: spot.entity }, detail: `not found on ${pathRef.current}` })
+          console.warn('[PointZero] help drift:', spot.anchor)
+        } else {
+          setNotice('That is not something the app guide describes.')
+          auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: spot.anchor } })
+        }
+        return
+      }
+      el.scrollIntoView?.({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+      setFound({ key: spotKey, el })
+      setNotice(`Showing ${spot.label ?? c?.label ?? 'it'}.`)
+      if (typeof el.focus === 'function') el.focus({ preventScroll: true })
+    })()
+    return () => { cancelled = true }
+  }, [spot?.anchor, spot?.entity, g.spot?.at, g.tour?.step, g.tour?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Follow the target as the page scrolls or resizes.
+  useEffect(() => {
+    if (!target) return undefined
+    let raf = 0
+    const tick = () => {
+      const r = target.getBoundingClientRect()
+      setRect((prev) => (prev && prev.top === r.top && prev.left === r.left && prev.width === r.width && prev.height === r.height ? prev : { top: r.top, left: r.left, width: r.width, height: r.height, bottom: r.bottom }))
+      raf = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(raf)
+  }, [target])
+
+  // ── Menu actions ──
+  const runMenu = useCallback((id, m) => {
+    closeMenu()
+    const c = m.anchor ? manifest.components.find((x) => x.id === m.anchor) : null
+    const item = getCopilotHost()?.latest?.() ?? null
+    const toursFor = manifest.tours.filter((t) => t.steps.some((s) => s.anchor === m.anchor))
+    if (id === 'explain') {
+      const r = explainElement(manifest, m.anchor, { entityId: m.entity, item, lookup })
+      if (r.gap) auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: m.anchor } })
+      postToCopilot({ role: 'copilot', text: r.text, source: r.source, refs: r.refs, showme: m.anchor && !r.gap ? [{ anchor: m.anchor, entity: m.entity }] : [] })
+    } else if (id === 'show-how') {
+      if (toursFor.length) startTour(toursFor[0].id, toursFor[0].steps.findIndex((s) => s.anchor === m.anchor))
+      else showMe(m.anchor, { entity: m.entity })
+    } else if (id === 'ask') askCopilot(`Tell me about “${c?.label ?? m.anchor}”.`)
+    else if (id === 'retry-stage') askCopilot(`/retry ${STAGE_KEYS.indexOf(m.entity) + 1}`)
+    else if (id === 'draft-evidence') askCopilot(`/evidence ${m.entity}`)
+    else if (id === 'research-pillar') askCopilot(`/research ${m.entity}`)
+    else if (id === 'copy-text') navigator.clipboard?.writeText(m.text ?? '').then(() => showToast({ severity: 'success', title: 'Copied', durationMs: 2000 }), () => showToast({ severity: 'info', title: 'The browser blocked copying' }))
+    else if (id === 'explain-selection') askCopilot(`/passage ${m.selection}`)
+    else if (id === 'copy-selection') {
+      const where = getCopilotHost()?.latest?.()?.title ? `the sprint “${getCopilotHost().latest().title}”` : document.title
+      navigator.clipboard?.writeText(`“${m.selection.trim()}”\n(from ${where}, PointZero)`).then(() => showToast({ severity: 'success', title: 'Copied with source', durationMs: 2000 }), () => {})
+    } else if (id === 'open-help') navigate(c ? `/help?q=${encodeURIComponent(c.label)}` : '/help')
+    else if (id.startsWith('go-')) goTo(id.slice(3))
+    if (m.returnFocus && id !== 'explain' && id !== 'show-how') m.returnFocus.focus?.()
+  }, [goTo, navigate])
+
+  // ── Global listeners: hover, right-click, shortcuts ──
+  useEffect(() => {
+    const onOver = (e) => { const el = e.target?.closest?.('[data-pz-id]'); if (el && !el.closest('[data-pz-guide]')) hovered.current = el }
+    const menuFor = (el, x, y, selection) => {
+      const item = getCopilotHost()?.latest?.() ?? null
+      const anchor = el?.dataset.pzId ?? null
+      const entity = el?.dataset.pzEntityId ?? null
+      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)) })
+      openMenu({ x, y, anchor, entity, selection, groups, text: el?.value ?? el?.innerText ?? '', returnFocus: document.activeElement })
+    }
+    const onContext = (e) => {
+      if (e.shiftKey) return                                  // Shift+right-click: the browser's own menu
+      if (typing(e.target)) return                            // text fields keep the browser's menu
+      if (e.target?.closest?.('[data-pz-guide]')) return
+      const el = e.target?.closest?.('[data-pz-id]')
+      const selection = window.getSelection?.()?.toString() ?? ''
+      if (!el && !selection.trim()) return
+      e.preventDefault()
+      menuFor(el, e.clientX, e.clientY, selection)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        const s = getGuide()
+        if (s.menu) { closeMenu(); s.menu.returnFocus?.focus?.(); return }
+        if (s.sheet) { closeSheet(); return }
+        if (s.spot || s.tour) { endGuide(); return }
+      }
+      const { id, pendingG: next } = matchShortcut(e, { pendingG: pendingG.current })
+      pendingG.current = next
+      if (next) setTimeout(() => { pendingG.current = false }, 1500)
+      if (!id) return
+      e.preventDefault()
+      const focusEl = document.activeElement?.closest?.('[data-pz-id]')
+      const el = focusEl && focusEl !== document.body ? focusEl : hovered.current
+      if (id === 'shortcut.copilot') togglePanel()
+      else if (id === 'shortcut.cheat-sheet') openSheet()
+      else if (id === 'shortcut.explain') {
+        const selection = window.getSelection?.()?.toString() ?? ''
+        if (selection.trim()) askCopilot(`/passage ${selection}`)
+        else if (el) runMenu('explain', { anchor: el.dataset.pzId, entity: el.dataset.pzEntityId ?? null })
+        else showToast({ severity: 'info', title: 'Point at something first', body: 'Hover over or focus a control, then press the shortcut again.' })
+      } else if (id === 'shortcut.show-me') { if (el) showMe(el.dataset.pzId, { entity: el.dataset.pzEntityId ?? null }) }
+      else if (id === 'shortcut.menu') {
+        const r = (el ?? document.activeElement)?.getBoundingClientRect?.()
+        if (el && r) menuFor(el, r.left + 8, r.bottom + 4, window.getSelection?.()?.toString() ?? '')
+      } else if (id.startsWith('shortcut.go-')) goTo(id.slice('shortcut.go-'.length))
+    }
+    document.addEventListener('mouseover', onOver)
+    document.addEventListener('contextmenu', onContext)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mouseover', onOver)
+      document.removeEventListener('contextmenu', onContext)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [goTo, runMenu])
+
+  // Focus the first menu item when the menu opens; the sheet when it opens.
+  useEffect(() => { if (g.menu) setTimeout(() => menuRef.current?.querySelector('[role="menuitem"]:not([aria-disabled="true"])')?.focus(), 0) }, [g.menu])
+  useEffect(() => { if (g.sheet) setTimeout(() => sheetRef.current?.focus(), 0) }, [g.sheet])
+
+  const onMenuKey = (e) => {
+    const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]') ?? [])]
+    const i = items.indexOf(document.activeElement)
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length]?.focus() }
+    if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length]?.focus() }
+    if (e.key === 'Home') { e.preventDefault(); items[0]?.focus() }
+    if (e.key === 'End') { e.preventDefault(); items.at(-1)?.focus() }
+  }
+
+  return (
+    <div data-pz-guide>
+      <p className="sr-only" role="status" aria-live="polite">{g.notice ?? ''}</p>
+
+      {g.notice && !target && spot && (
+        <div className="fixed bottom-4 left-1/2 z-[61] flex max-w-md -translate-x-1/2 items-start gap-2 rounded-md border border-copilot bg-page px-4 py-3 shadow-pop">
+          <p className="text-body text-ink">{g.notice}</p>
+          <Button pzId="guide.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={endGuide} />
+        </div>
+      )}
+
+      {spot && target && rect && (
+        <Spotlight rect={rect} target={target} label={spot.label ?? manifest.components.find((c) => c.id === spot.anchor)?.label ?? 'Here'}>
+          {step && <p className="text-body text-ink">{step.text}</p>}
+          <div className="flex items-center gap-2">
+            {tour && <Button pzId="guide.tour.back" variant="tertiary" size="sm" icon={ChevronLeft} disabled={g.tour.step === 0} onClick={() => tourStep(g.tour.step - 1)}>Back</Button>}
+            {tour && g.tour.step < tour.steps.length - 1 && <Button pzId="guide.tour.next" variant="secondary" size="sm" iconRight={ChevronRight} onClick={() => tourStep(g.tour.step + 1)}>Next</Button>}
+            <Button pzId="guide.tour.exit" variant="tertiary" size="sm" icon={X} onClick={endGuide}>{tour && g.tour.step === tour.steps.length - 1 ? 'Finish' : 'Exit'}</Button>
+            <span className="ml-auto text-caption font-normal text-ink">Esc to exit</span>
+          </div>
+        </Spotlight>
+      )}
+
+      {g.menu && (
+        <>
+          <div className="fixed inset-0 z-[70]" data-pz-id="guide.menu.backdrop" onMouseDown={() => closeMenu()} aria-hidden="true" />
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label="PointZero menu"
+            data-pz-id="guide.menu"
+            onKeyDown={onMenuKey}
+            className="fixed z-[71] w-72 rounded-md border border-line bg-page py-1 shadow-pop"
+            style={{ top: Math.min(g.menu.y, window.innerHeight - 380), left: Math.min(g.menu.x, window.innerWidth - 300) }}
+          >
+            {g.menu.groups.map((grp) => (
+              <div key={grp.group} role="group" aria-label={grp.group} className="border-b border-line py-1 last:border-0">
+                <p className="px-3 py-1 text-caption text-ink">{grp.group}</p>
+                {grp.items.map((it) => (
+                  <button
+                    key={it.id}
+                    type="button"
+                    role="menuitem"
+                    data-pz-id="guide.menu.item"
+                    data-pz-entity-id={it.id}
+                    aria-disabled={it.disabledReason ? 'true' : undefined}
+                    title={it.disabledReason ?? (it.shortcut ? keyLabel(it.shortcut) : undefined)}
+                    onClick={() => { if (!it.disabledReason) runMenu(it.id, g.menu) }}
+                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-ink focus:bg-primary-tint focus:outline-none ${it.disabledReason ? 'cursor-not-allowed text-ink-muted' : 'hover:bg-subtle'}`}
+                  >
+                    <span className="flex-1">{it.label}</span>
+                    {it.disabledReason ? <span className="text-caption font-normal">unavailable</span> : it.shortcut ? <kbd className="text-caption font-normal">{keyLabel(it.shortcut)}</kbd> : null}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      {g.sheet && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
+          <div ref={sheetRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-md border border-line bg-page p-5 shadow-pop">
+            <div className="mb-3 flex items-center gap-2">
+              <Keyboard size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
+              <h2 id="sheet-title" className="text-h3 text-ink">Keyboard shortcuts</h2>
+              <Button pzId="guide.sheet.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={closeSheet} className="ml-auto" />
+            </div>
+            <table className="w-full text-body">
+              <tbody>
+                {manifest.shortcuts.map((s) => (
+                  <tr key={s.id} className="border-b border-line last:border-0">
+                    <td className="py-1.5 pr-4"><kbd className="font-medium">{keyLabel(s.keys)}</kbd></td>
+                    <td className="py-1.5">{s.label}<span className="block text-caption font-normal">{s.does}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-caption font-normal">Single-key shortcuts do nothing while you are typing in a field. Shift+right-click opens the browser's own menu.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

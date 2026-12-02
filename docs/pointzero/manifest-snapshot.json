@@ -1,5 +1,5 @@
 {
-  "version": "d00d598d",
+  "version": "e63a88fd",
   "manifest": {
     "pages": [
       {
@@ -88,7 +88,11 @@
           "page.sprint.analyse"
         ],
         "help": "The map is notes. To make a source count as evidence, confirm it in Decide.",
-        "explain": "Claims cite numbered web results; anything from the model's memory is labelled unverified."
+        "explain": "Claims cite numbered web results; anything from the model's memory is labelled unverified.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "competitors"
+        }
       },
       {
         "id": "analyse.feasibility.dismiss-error",
@@ -99,7 +103,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Dismiss to clear the message.",
-        "explain": "Only hides the message. Try Reevaluate again if you want another attempt."
+        "explain": "Only hides the message. Try Reevaluate again if you want another attempt.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
       },
       {
         "id": "analyse.feasibility.reevaluate",
@@ -111,7 +119,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Reevaluate with PointZero to refresh the factor scores.",
-        "explain": "Uses the local model to re-score every factor. Your own overrides are never changed. Updated rows are marked with a sparkle icon."
+        "explain": "Uses the local model to re-score every factor. Your own overrides are never changed. Updated rows are marked with a sparkle icon.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
       },
       {
         "id": "analyse.feasibility.reset-score",
@@ -123,7 +135,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select the reset button to go back to PointZero's score.",
-        "explain": "Only appears when you have set your own score for the factor."
+        "explain": "Only appears when you have set your own score for the factor.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
       },
       {
         "id": "analyse.feasibility.score",
@@ -138,7 +154,11 @@
           "concept.feasibility-score"
         ],
         "help": "Type a number from 1 to 10 to override PointZero's score.",
-        "explain": "Your score replaces PointZero's score for that factor and is kept when PointZero reevaluates. The total weights each score by the factor's weight."
+        "explain": "Your score replaces PointZero's score for that factor and is kept when PointZero reevaluates. The total weights each score by the factor's weight.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
       },
       {
         "id": "analyse.feasibility.stop",
@@ -149,7 +169,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Stop to cancel the reevaluation.",
-        "explain": "Cancels the request. Scores stay as they were."
+        "explain": "Cancels the request. Scores stay as they were.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "feasibility"
+        }
       },
       {
         "id": "analyse.ideation.add-pain",
@@ -160,7 +184,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Add pain point to record a problem your customers have.",
-        "explain": "Opens a form for a pain point you want to add to the map yourself."
+        "explain": "Opens a form for a pain point you want to add to the map yourself.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.add-solution",
@@ -171,7 +199,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Add a solution to describe an idea that addresses one or more pain points.",
-        "explain": "Opens a form for a solution concept you want to add yourself."
+        "explain": "Opens a form for a solution concept you want to add yourself.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.note",
@@ -182,7 +214,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select a note to read the whole pain point.",
-        "explain": "Each note shows a severity label, a category icon, the title and a short description. Hovering a solution highlights the notes it addresses."
+        "explain": "Each note shows a severity label, a category icon, the title and a short description. Hovering a solution highlights the notes it addresses.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.note-backdrop",
@@ -193,7 +229,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select outside the note, or press Escape, to close it.",
-        "explain": "Returns you to the map."
+        "explain": "Returns you to the map.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.note-close",
@@ -204,7 +244,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Close to return to the map.",
-        "explain": "Returns you to the map. Nothing is changed."
+        "explain": "Returns you to the map. Nothing is changed.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-backdrop",
@@ -215,7 +259,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select outside the form to close it.",
-        "explain": "Closing the form this way throws away anything you had typed."
+        "explain": "Closing the form this way throws away anything you had typed.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-cancel",
@@ -226,7 +274,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Cancel to leave the form.",
-        "explain": "Closes the form and discards what you typed."
+        "explain": "Closes the form and discards what you typed.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-category",
@@ -238,7 +290,11 @@
           "page.sprint.analyse"
         ],
         "help": "Pick the kind of cost this problem causes.",
-        "explain": "The category groups pain points by the type of cost they cause."
+        "explain": "The category groups pain points by the type of cost they cause.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-close",
@@ -249,7 +305,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Close to leave the form without adding anything.",
-        "explain": "Closes the form. Nothing is added to the map."
+        "explain": "Closes the form. Nothing is added to the map.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-color",
@@ -261,7 +321,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select a swatch to colour the note. The chosen swatch shows a tick.",
-        "explain": "Purely visual. By severity is the default."
+        "explain": "Purely visual. By severity is the default.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-description",
@@ -272,7 +336,11 @@
           "page.sprint.analyse"
         ],
         "help": "Add a sentence or two if the title needs more explanation.",
-        "explain": "Optional detail shown on the note and in its expanded view."
+        "explain": "Optional detail shown on the note and in its expanded view.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-persona",
@@ -283,7 +351,11 @@
           "page.sprint.analyse"
         ],
         "help": "Type the kind of person affected, for example freelance designer.",
-        "explain": "Shown at the bottom of the note so you can see who each problem belongs to."
+        "explain": "Shown at the bottom of the note so you can see who each problem belongs to.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-severity",
@@ -295,7 +367,11 @@
           "page.sprint.analyse"
         ],
         "help": "Pick how much this problem hurts the people who have it.",
-        "explain": "Severity is shown on the note as a label and an icon, as well as by its tint."
+        "explain": "Severity is shown on the note as a label and an icon, as well as by its tint.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-submit",
@@ -307,7 +383,11 @@
           "page.sprint.analyse"
         ],
         "help": "Fill in a title, then select Add pain point.",
-        "explain": "Adds your pain point to the map. It stays disabled until there is a title."
+        "explain": "Adds your pain point to the map. It stays disabled until there is a title.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.pain-title",
@@ -318,7 +398,11 @@
           "page.sprint.analyse"
         ],
         "help": "Type a short name for the problem, for example too much manual work.",
-        "explain": "The title is what appears on the sticky note. It is the only required field."
+        "explain": "The title is what appears on the sticky note. It is the only required field.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-backdrop",
@@ -329,7 +413,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select outside the form to close it.",
-        "explain": "Closing the form this way throws away anything you had typed."
+        "explain": "Closing the form this way throws away anything you had typed.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-cancel",
@@ -340,7 +428,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Cancel to leave the form.",
-        "explain": "Closes the form and discards what you typed."
+        "explain": "Closes the form and discards what you typed.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-close",
@@ -351,7 +443,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select Close to leave the form without adding anything.",
-        "explain": "Closes the form. Nothing is added to the map."
+        "explain": "Closes the form. Nothing is added to the map.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-mechanism",
@@ -362,7 +458,11 @@
           "page.sprint.analyse"
         ],
         "help": "Briefly describe the core mechanism.",
-        "explain": "Shown on the solution card so readers can see how the idea would work."
+        "explain": "Shown on the solution card so readers can see how the idea would work.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-pain-refs",
@@ -374,7 +474,11 @@
           "page.sprint.analyse"
         ],
         "help": "Type pain point identifiers, or select them from the list below the box.",
-        "explain": "Links the solution to the pain points it answers. The map draws an arrow for each link."
+        "explain": "Links the solution to the pain points it answers. The map draws an arrow for each link.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-pain-toggle",
@@ -385,7 +489,11 @@
           "page.sprint.analyse"
         ],
         "help": "Select a pain point to link it to the solution. Select it again to unlink it.",
-        "explain": "A selected pain point shows a tick. It is a shortcut for typing its identifier."
+        "explain": "A selected pain point shows a tick. It is a shortcut for typing its identifier.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-pitch",
@@ -396,7 +504,11 @@
           "page.sprint.analyse"
         ],
         "help": "Describe the solution in one sentence.",
-        "explain": "Shown under the name on the solution card."
+        "explain": "Shown under the name on the solution card.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-scope",
@@ -407,7 +519,11 @@
           "page.sprint.analyse"
         ],
         "help": "Type what the first version would cover.",
-        "explain": "Shown on the solution card and in the buildable concept summary."
+        "explain": "Shown on the solution card and in the buildable concept summary.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-submit",
@@ -419,7 +535,11 @@
           "page.sprint.analyse"
         ],
         "help": "Fill in a name, then select Add solution.",
-        "explain": "Adds your solution to the map. It stays disabled until there is a name."
+        "explain": "Adds your solution to the map. It stays disabled until there is a name.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.ideation.solution-title",
@@ -430,7 +550,11 @@
           "page.sprint.analyse"
         ],
         "help": "Type a short name for the solution idea.",
-        "explain": "The name is the heading of the solution card. It is the only required field."
+        "explain": "The name is the heading of the solution card. It is the only required field.",
+        "reveal": {
+          "click": "analyse.results.tab",
+          "entity": "ideation"
+        }
       },
       {
         "id": "analyse.results.tab",
@@ -475,7 +599,10 @@
           "page.sprint.analyse"
         ],
         "help": "Retry a failed or empty stage. A retry that fails leaves the sprint as it was.",
-        "explain": "Per-stage retry uses the other stages' output as context."
+        "explain": "Per-stage retry uses the other stages' output as context.",
+        "menu": [
+          "retry-stage"
+        ]
       },
       {
         "id": "analyse.run.start",
@@ -878,6 +1005,24 @@
         "explain": "Copilot answers in the panel."
       },
       {
+        "id": "copilot.show-me",
+        "label": "Show me",
+        "description": "A Show me button under a Copilot answer.",
+        "does": "Highlights the control the answer is about, going to its page first if needed.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Select Show me to see where something is.",
+        "explain": "Show me dims the page and outlines the control; Esc ends it."
+      },
+      {
         "id": "copilot.stop",
         "label": "Stop",
         "description": "The stop button shown while Copilot is writing.",
@@ -894,6 +1039,17 @@
         ],
         "help": "Stop if the answer is going the wrong way.",
         "explain": "Nothing is applied by stopping."
+      },
+      {
+        "id": "decide.coverage",
+        "label": "Coverage",
+        "description": "The pillar coverage, evidence coverage and freshness lines beside the score.",
+        "does": "Shows how many pillars are scored and how many are backed by evidence that is not the model's own.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Below five pillars the score is not comparable; below 60% backed, the verdict cannot be Build.",
+        "explain": "Coverage is why a high score can still be capped at Validate."
       },
       {
         "id": "decide.disposition.choice",
@@ -949,7 +1105,10 @@
           "page.sprint.decide"
         ],
         "help": "Your own discovery evidence counts toward BUILD.",
-        "explain": "Recorded as your discovery, separate from web sources."
+        "explain": "Recorded as your discovery, separate from web sources.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.add-cancel",
@@ -960,7 +1119,10 @@
           "page.sprint.decide"
         ],
         "help": "Nothing changes.",
-        "explain": "Nothing is saved."
+        "explain": "Nothing is saved.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.add-claim",
@@ -971,7 +1133,10 @@
           "page.sprint.decide"
         ],
         "help": "Be specific: numbers, who, when.",
-        "explain": "This is the claim that backs the pillar."
+        "explain": "This is the claim that backs the pillar.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.add-date",
@@ -982,7 +1147,10 @@
           "page.sprint.decide"
         ],
         "help": "Optional but useful.",
-        "explain": "Shown with the evidence."
+        "explain": "Shown with the evidence.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.add-detail",
@@ -993,7 +1161,10 @@
           "page.sprint.decide"
         ],
         "help": "Optional.",
-        "explain": "Shown under the claim."
+        "explain": "Shown under the claim.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.add-kind",
@@ -1004,7 +1175,10 @@
           "page.sprint.decide"
         ],
         "help": "Pick the closest kind.",
-        "explain": "Shown with the evidence."
+        "explain": "Shown with the evidence.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.add-save",
@@ -1016,7 +1190,10 @@
           "page.sprint.decide"
         ],
         "help": "It counts at once.",
-        "explain": "The verdict is recomputed."
+        "explain": "The verdict is recomputed.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.age-cancel",
@@ -1027,7 +1204,10 @@
           "page.sprint.decide"
         ],
         "help": "Nothing changes.",
-        "explain": "Nothing is saved."
+        "explain": "Nothing is saved.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.age-clear",
@@ -1039,7 +1219,10 @@
           "page.sprint.decide"
         ],
         "help": "Use it when the reason no longer applies.",
-        "explain": "The verdict is recomputed."
+        "explain": "The verdict is recomputed.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.age-kind",
@@ -1050,7 +1233,10 @@
           "page.sprint.decide"
         ],
         "help": "Timeless is for things that do not age, like regulations.",
-        "explain": "Both are stored and shown on the source."
+        "explain": "Both are stored and shown on the source.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.age-reason",
@@ -1062,7 +1248,10 @@
           "page.sprint.decide"
         ],
         "help": "Choose timeless (a law or standard) or your judgement, and write the reason.",
-        "explain": "Stale or undated sources count only with a written reason, which is stored with the source."
+        "explain": "Stale or undated sources count only with a written reason, which is stored with the source.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.age-save",
@@ -1074,7 +1263,10 @@
           "page.sprint.decide"
         ],
         "help": "The reason cannot be empty.",
-        "explain": "The verdict is recomputed."
+        "explain": "The verdict is recomputed.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.age-text",
@@ -1085,7 +1277,10 @@
           "page.sprint.decide"
         ],
         "help": "Write one sentence a reviewer would accept.",
-        "explain": "The reason is stored and shown with the source."
+        "explain": "The reason is stored and shown with the source.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.confirm",
@@ -1097,7 +1292,10 @@
           "page.sprint.decide"
         ],
         "help": "Confirm only what you checked. Nothing is ever confirmed for you.",
-        "explain": "Only your click promotes a draft. The verdict is then recomputed by PointZero."
+        "explain": "Only your click promotes a draft. The verdict is then recomputed by PointZero.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.filter",
@@ -1108,7 +1306,10 @@
           "page.sprint.decide"
         ],
         "help": "Use Stale or undated to find sources that need a reason to count.",
-        "explain": "Filtering changes only what is shown."
+        "explain": "Filtering changes only what is shown.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.open-source",
@@ -1119,7 +1320,10 @@
           "page.sprint.decide"
         ],
         "help": "Read the source before confirming it.",
-        "explain": "Links go to the page the search result came from."
+        "explain": "Links go to the page the search result came from.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.reject",
@@ -1131,7 +1335,10 @@
           "page.sprint.decide"
         ],
         "help": "Reject sources that do not support the claim.",
-        "explain": "Nothing is deleted; Restore brings it back."
+        "explain": "Nothing is deleted; Restore brings it back.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.restore",
@@ -1143,7 +1350,10 @@
           "page.sprint.decide"
         ],
         "help": "Use the Rejected filter to find it.",
-        "explain": "The verdict is recomputed."
+        "explain": "The verdict is recomputed.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.snippet",
@@ -1154,7 +1364,10 @@
           "page.sprint.decide"
         ],
         "help": "Check the claim against this text.",
-        "explain": "The model may only summarise this text; a claim it cannot tie to a source is dropped."
+        "explain": "The model may only summarise this text; a claim it cannot tie to a source is dropped.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.evidence.unconfirm",
@@ -1166,7 +1379,10 @@
           "page.sprint.decide"
         ],
         "help": "Use it if you confirmed by mistake.",
-        "explain": "The verdict is recomputed."
+        "explain": "The verdict is recomputed.",
+        "reveal": {
+          "click": "decide.pillar.toggle"
+        }
       },
       {
         "id": "decide.gather-evidence",
@@ -1188,7 +1404,11 @@
           "page.sprint.decide"
         ],
         "help": "Open a pillar to confirm or reject sources, or add what you found yourself.",
-        "explain": "Each pillar shows its score, weight, whether it is backed, and how many items it has by source."
+        "explain": "Each pillar shows its score, weight, whether it is backed, and how many items it has by source.",
+        "menu": [
+          "draft-evidence",
+          "research-pillar"
+        ]
       },
       {
         "id": "decide.research.add-query",
@@ -1301,6 +1521,17 @@
         "explain": "Drafts never count until you confirm them. The search never changes the score or the verdict."
       },
       {
+        "id": "decide.score",
+        "label": "Score",
+        "description": "The score gauge at the top of the Decision view.",
+        "does": "Shows the 0-100 score on the Drop, Park, Validate and Build bands.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "The score is computed from the five pillar scores; open a pillar to see why it scored as it did.",
+        "explain": "PointZero computes the score from the pillar scores with fixed weights (25, 25, 20, 15, 15). Nobody types it in, and Copilot cannot change it."
+      },
+      {
         "id": "decide.scorecard.audit",
         "label": "Score audit",
         "description": "Highlighted box listing the top score, the lowest score and the most uncertain point.",
@@ -1365,6 +1596,17 @@
         ],
         "help": "Open it to see why each pillar scored as it did.",
         "explain": "Detail from stage 5. The score itself is computed by PointZero, not taken from the model."
+      },
+      {
+        "id": "decide.verdict",
+        "label": "Verdict",
+        "description": "The verdict box under the score.",
+        "does": "Shows the verdict, its reason and the history of changes.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Read the reason, then Why not Build for what would move it.",
+        "explain": "The verdict is computed by code from the score and the evidence; the reason is written by the same code."
       },
       {
         "id": "decide.verdict.history",
@@ -1522,6 +1764,168 @@
         "explain": "The questions draw out what the analysis needs: who, what they tried, what it costs."
       },
       {
+        "id": "guide.close",
+        "label": "Close",
+        "description": "Close on a Show me message.",
+        "does": "Closes the message.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Close it once read.",
+        "explain": "Nothing else changes."
+      },
+      {
+        "id": "guide.menu",
+        "label": "PointZero menu",
+        "description": "The menu shown on right-click over a control or selected text.",
+        "does": "Lists Copilot actions, quick actions for that control, and places to go.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Right-click a control, or press Shift+F10 on it. Shift+right-click gives the browser's own menu.",
+        "explain": "The menu is built from the app guide: each control lists its own quick actions."
+      },
+      {
+        "id": "guide.menu.backdrop",
+        "label": "Outside the menu",
+        "description": "The page around an open menu.",
+        "does": "Clicking it closes the menu.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Click outside, or press Esc, to close the menu.",
+        "explain": "Closing changes nothing."
+      },
+      {
+        "id": "guide.menu.item",
+        "label": "Menu item",
+        "description": "One item in the PointZero menu.",
+        "does": "Runs that item. Items that cannot run now say why on hover.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Use the arrow keys and Enter, or click.",
+        "explain": "Quick actions that change the sprint open as Copilot drafts, so you still approve them."
+      },
+      {
+        "id": "guide.sheet.backdrop",
+        "label": "Outside the shortcut list",
+        "description": "The page around the shortcut list.",
+        "does": "Clicking it closes the list.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Click outside, or press Esc.",
+        "explain": "Closing changes nothing."
+      },
+      {
+        "id": "guide.sheet.close",
+        "label": "Close",
+        "description": "Close on the keyboard shortcut list.",
+        "does": "Closes the list.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Press ? any time to open it again.",
+        "explain": "The list is generated from the app guide."
+      },
+      {
+        "id": "guide.tour.back",
+        "label": "Back",
+        "description": "Back in a tour.",
+        "does": "Goes to the previous step.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Use Back and Next to move through a tour.",
+        "explain": "Tours point at real controls on the page, one step at a time."
+      },
+      {
+        "id": "guide.tour.exit",
+        "label": "Exit",
+        "description": "Exit or Finish in a tour or Show me.",
+        "does": "Ends the tour or the highlight.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Esc does the same.",
+        "explain": "Ending a tour changes nothing on the page."
+      },
+      {
+        "id": "guide.tour.next",
+        "label": "Next",
+        "description": "Next in a tour.",
+        "does": "Goes to the next step, opening its page if needed.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Next moves on; Esc leaves the tour.",
+        "explain": "Each step highlights a control and says what it is for."
+      },
+      {
         "id": "help.ask-copilot",
         "label": "Ask Copilot",
         "description": "Link shown when a search finds nothing.",
@@ -1555,6 +1959,17 @@
         "explain": "Searches the app guide."
       },
       {
+        "id": "help.show-me",
+        "label": "Show me",
+        "description": "The Show me button beside a control in Help.",
+        "does": "Takes you to that control and highlights it.",
+        "appearsOn": [
+          "page.help"
+        ],
+        "help": "Use it to find where a control is.",
+        "explain": "Show me opens the right page (or the sprint phase) first, then points at the control."
+      },
+      {
         "id": "help.term",
         "label": "Term help",
         "description": "The question-mark button beside a scoring term such as pillar coverage.",
@@ -1568,6 +1983,17 @@
         ],
         "help": "Hover or tab to the question mark beside a term to read what it means.",
         "explain": "Shows the plain-language definition of the term next to it, taken from PointZero's glossary."
+      },
+      {
+        "id": "help.tour.start",
+        "label": "Start tour",
+        "description": "Start beside a tour in Help.",
+        "does": "Starts the tour at its first step.",
+        "appearsOn": [
+          "page.help"
+        ],
+        "help": "Tours walk you through a task one control at a time; Esc leaves.",
+        "explain": "Tours are defined in the app guide and point at the real controls."
       },
       {
         "id": "home.composer.improve",
@@ -2261,7 +2687,10 @@
           "page.sprint.build"
         ],
         "help": "Edit the text freely; it saves automatically.",
-        "explain": "Text written by the model is a draft for you to edit. Your edits are kept."
+        "explain": "Text written by the model is a draft for you to edit. Your edits are kept.",
+        "menu": [
+          "copy-text"
+        ]
       },
       {
         "id": "sprint.missing.ideas",
@@ -2487,6 +2916,138 @@
           "a field draft applies through the save path and undoes to the previous text",
           "prompt injection: sprint text and model output that try to set the verdict change nothing",
           "refuses the score, the verdict, its reason, scores, confirming evidence, decisions, deleting, enabling research"
+        ]
+      }
+    ],
+    "shortcuts": [
+      {
+        "id": "shortcut.cheat-sheet",
+        "keys": "?",
+        "label": "Keyboard shortcuts",
+        "does": "Shows this list."
+      },
+      {
+        "id": "shortcut.copilot",
+        "keys": "Mod+K",
+        "label": "Open or close Copilot",
+        "does": "Shows or hides the Copilot panel."
+      },
+      {
+        "id": "shortcut.explain",
+        "keys": "Mod+Shift+E",
+        "label": "Explain this",
+        "does": "Explains the control you are on or pointing at; with text selected, explains the passage."
+      },
+      {
+        "id": "shortcut.go-analyse",
+        "keys": "G A",
+        "label": "Go to Analyse",
+        "does": "Opens the sprint's Analyse phase."
+      },
+      {
+        "id": "shortcut.go-build",
+        "keys": "G B",
+        "label": "Go to Build",
+        "does": "Opens the sprint's Build phase."
+      },
+      {
+        "id": "shortcut.go-decide",
+        "keys": "G C",
+        "label": "Go to Decide",
+        "does": "Opens the sprint's Decide phase."
+      },
+      {
+        "id": "shortcut.go-define",
+        "keys": "G D",
+        "label": "Go to Define",
+        "does": "Opens the sprint's Define phase."
+      },
+      {
+        "id": "shortcut.go-ideas",
+        "keys": "G I",
+        "label": "Go to Ideas",
+        "does": "Opens the Ideas list."
+      },
+      {
+        "id": "shortcut.go-report",
+        "keys": "G R",
+        "label": "Go to the report",
+        "does": "Opens the exports in Build."
+      },
+      {
+        "id": "shortcut.go-settings",
+        "keys": "G S",
+        "label": "Go to Settings",
+        "does": "Opens Settings."
+      },
+      {
+        "id": "shortcut.menu",
+        "keys": "Shift+F10",
+        "label": "Open the menu",
+        "does": "Opens the PointZero menu for the focused control (the Menu key does the same)."
+      },
+      {
+        "id": "shortcut.show-me",
+        "keys": "Mod+Shift+S",
+        "label": "Show me",
+        "does": "Highlights the control you are on or pointing at."
+      }
+    ],
+    "tours": [
+      {
+        "id": "tour.read-scorecard",
+        "title": "Read the scorecard",
+        "page": "page.sprint.decide",
+        "intro": "What the score, coverage and verdict mean, and what moves them.",
+        "steps": [
+          {
+            "anchor": "decide.score",
+            "text": "The score, 0 to 100, computed by PointZero from the five pillar scores with fixed weights. The bands show where Drop, Park, Validate and Build start."
+          },
+          {
+            "anchor": "decide.coverage",
+            "text": "Coverage: how many of the five pillars are scored, and how many are backed by evidence that is not the model's own. BUILD needs 60%."
+          },
+          {
+            "anchor": "decide.verdict",
+            "text": "The verdict and its reason, both computed by code. Below it, the history of every change."
+          },
+          {
+            "anchor": "decide.pillar.toggle",
+            "text": "Each pillar: its score and its evidence. Open one to confirm or reject sources, or add what you found yourself."
+          },
+          {
+            "anchor": "decide.research.enable",
+            "text": "Web research finds recent sources for the pillars. They arrive as drafts; only you can confirm them."
+          },
+          {
+            "anchor": "decide.disposition.choice",
+            "text": "Your decision. The verdict is PointZero's; this is yours, and it does not change the score."
+          }
+        ]
+      },
+      {
+        "id": "tour.start-sprint",
+        "title": "Start a sprint",
+        "page": "page.home",
+        "intro": "From a problem to a running sprint, in four steps.",
+        "steps": [
+          {
+            "anchor": "home.composer.statement",
+            "text": "Describe the problem: who has it, when it happens, what it costs them. At least 40 characters."
+          },
+          {
+            "anchor": "home.composer.title",
+            "text": "PointZero proposes a title from your statement. Change it if you like."
+          },
+          {
+            "anchor": "home.composer.research",
+            "text": "Tick this to let the sprint search the web for recent sources. Queries leave this computer, so it is off by default."
+          },
+          {
+            "anchor": "home.composer.start",
+            "text": "Start creates the sprint and writes the first discovery questions. It stays disabled, with the reason beside it, until the statement and title are ready."
+          }
         ]
       }
     ]

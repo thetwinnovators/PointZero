@@ -123,11 +123,11 @@ export default function DecidePhase({ s }) {
     <div className="flex flex-col gap-5">
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge}>
         <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3" data-pz-id="decide.score">
             <Term concept="concept.composite-score"><span className="text-caption text-ink">Score, computed by PointZero from the five pillars</span></Term>
             {score != null ? <ScoreGauge score={score} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3" data-pz-id="decide.coverage">
             <Term concept="concept.pillar-coverage">
               <span className="inline-flex items-center gap-1 text-body text-ink tabular-nums">
                 {cov.pillars.scored < 5 && <AlertTriangle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
@@ -145,7 +145,7 @@ export default function DecidePhase({ s }) {
         </div>
 
         {verdict && (
-          <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-3" role="status">
+          <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-3" role="status" data-pz-id="decide.verdict">
             <div className="flex flex-wrap items-center gap-2">
               <Term concept="concept.verdict"><span className="text-caption text-ink">Verdict</span></Term>
               <VerdictBadge verdict={verdict.verdict} />

@@ -13,7 +13,9 @@ import { useNavigate } from 'react-router-dom'
 import { Sparkles, X, Send, Square, Info } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
-import { subscribeCopilotHost, subscribePanel, setPanelOpen, togglePanel, takePending } from '../../core/copilot/host.js'
+import { subscribeCopilotHost, subscribePanel, setPanelOpen, takePending } from '../../core/copilot/host.js'
+import { showMe } from './guideStore.js'
+import { Crosshair } from 'lucide-react'
 import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
 import { applyAction, undoAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
@@ -31,6 +33,15 @@ const QUICK = {
 }
 
 const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help' }
+
+/** Controls an answer mentions, as Show me buttons (SM-1): explicit targets, then referenced controls. */
+function showMeTargets(m) {
+  const explicit = (m.showme ?? []).map((t) => ({ ...t, label: manifest.components.find((c) => c.id === t.anchor)?.label ?? t.anchor }))
+  const fromRefs = (m.refs ?? []).filter((id) => !explicit.some((t) => t.anchor === id))
+    .map((id) => manifest.components.find((c) => c.id === id)).filter(Boolean)
+    .map((c) => ({ anchor: c.id, entity: null, label: c.label }))
+  return [...explicit, ...fromRefs].slice(0, 4)
+}
 let seq = 0
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`
 
@@ -49,14 +60,7 @@ export default function CopilotPanel() {
   useEffect(() => subscribeCopilotHost(setHost), [])
   useEffect(() => subscribePanel((p) => setOpen(p.open)), [])
 
-  // Ctrl/Cmd+K opens and closes the panel (PRD §9.2, HK-2).
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); togglePanel() }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  // Ctrl/Cmd+K is handled with the other shortcuts in GuideLayer.jsx.
 
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0) }, [open])
 
@@ -114,7 +118,16 @@ export default function CopilotPanel() {
   }, [busy, messages, store, adapter, host, audit])
 
   // Inline assist buttons (askCopilot) hand the panel a message to send.
-  useEffect(() => subscribePanel(() => { const p = takePending(); if (p) send(p.text) }), [send])
+  // Inline buttons and Explain this hand the panel a question (to send) or a
+  // ready answer (to add as it is).
+  useEffect(() => subscribePanel(() => {
+    const p = takePending()
+    if (!p) return
+    if (p.message) {
+      const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+      store([...current, { id: newId(), at: new Date().toISOString(), ...p.message }])
+    } else send(p.text)
+  }), [send, store, host, localMessages])
 
   useEffect(() => { listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight }) }, [messages.length, streaming])
 
@@ -171,6 +184,17 @@ export default function CopilotPanel() {
           <div key={m.id} className="flex flex-col gap-2">
             {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
             {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
+            {showMeTargets(m).length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {showMeTargets(m).map((t) => (
+                  <button key={`${t.anchor}|${t.entity ?? ''}`} type="button" data-pz-id="copilot.show-me" data-pz-entity-id={t.anchor}
+                    onClick={() => showMe(t.anchor, { entity: t.entity })}
+                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink hover:bg-copilot-tint">
+                    <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me: {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {(m.drafts ?? []).map((d, i) => (
               <DraftCard
                 key={`${m.id}-${i}`} plan={d.plan} status={d.status} message={d.message}

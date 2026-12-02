@@ -22,6 +22,7 @@ vi.mock('../../core/api.js', () => ({
 
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
 import CopilotPanel from '../copilot/CopilotPanel.jsx'
+import GuideLayer from '../copilot/GuideLayer.jsx'   // owns the shortcuts, Ctrl+K included
 import { setPanelOpen } from '../../core/copilot/host.js'
 
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
@@ -35,7 +36,7 @@ const sprint = () => ({
 function open(path) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><CopilotPanel /></>} /></Routes>
+      <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><CopilotPanel /><GuideLayer /></>} /></Routes>
     </MemoryRouter>,
   )
 }

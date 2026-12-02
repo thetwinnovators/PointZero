@@ -5,45 +5,75 @@
       "label": "Add pain point",
       "description": "Dashed card at the end of the pain point notes.",
       "does": "Opens a form to write down a new pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Add pain point to record a problem your customers have.",
-      "explain": "Opens a form for a pain point you want to add to the map yourself."
+      "explain": "Opens a form for a pain point you want to add to the map yourself.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-backdrop",
       "label": "Close new pain point form",
       "description": "The page area around the new pain point form.",
       "does": "Closes the form and discards what you typed.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select outside the form to close it.",
-      "explain": "Closing the form this way throws away anything you had typed."
+      "explain": "Closing the form this way throws away anything you had typed.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-close",
       "label": "Close",
       "description": "Close button at the top right of the new pain point form.",
       "does": "Closes the form and discards what you typed.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Close to leave the form without adding anything.",
-      "explain": "Closes the form. Nothing is added to the map."
+      "explain": "Closes the form. Nothing is added to the map.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-title",
       "label": "Pain point title",
       "description": "Required text box in the new pain point form.",
       "does": "Holds the short name of the pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Type a short name for the problem, for example too much manual work.",
-      "explain": "The title is what appears on the sticky note. It is the only required field."
+      "explain": "The title is what appears on the sticky note. It is the only required field.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-description",
       "label": "Pain point description",
       "description": "Optional text area in the new pain point form.",
       "does": "Holds extra detail about the pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Add a sentence or two if the title needs more explanation.",
-      "explain": "Optional detail shown on the note and in its expanded view."
+      "explain": "Optional detail shown on the note and in its expanded view.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-severity",
@@ -51,9 +81,15 @@
       "description": "Drop-down in the new pain point form.",
       "does": "Sets how serious the pain point is: critical, significant or minor.",
       "affects": "Changes the tint and the severity label on the note.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Pick how much this problem hurts the people who have it.",
-      "explain": "Severity is shown on the note as a label and an icon, as well as by its tint."
+      "explain": "Severity is shown on the note as a label and an icon, as well as by its tint.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-category",
@@ -61,18 +97,30 @@
       "description": "Drop-down in the new pain point form.",
       "does": "Sets the kind of pain: emotional, financial, time, risk, social or productivity.",
       "affects": "Changes the category icon on the note.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Pick the kind of cost this problem causes.",
-      "explain": "The category groups pain points by the type of cost they cause."
+      "explain": "The category groups pain points by the type of cost they cause.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-persona",
       "label": "Affected persona",
       "description": "Optional text box in the new pain point form.",
       "does": "Holds who has this pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Type the kind of person affected, for example freelance designer.",
-      "explain": "Shown at the bottom of the note so you can see who each problem belongs to."
+      "explain": "Shown at the bottom of the note so you can see who each problem belongs to.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-color",
@@ -80,9 +128,15 @@
       "description": "Row of colour swatches in the new pain point form.",
       "does": "Picks the background colour of the note.",
       "affects": "Changes how the note looks. The first swatch tints it by severity.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select a swatch to colour the note. The chosen swatch shows a tick.",
-      "explain": "Purely visual. By severity is the default."
+      "explain": "Purely visual. By severity is the default.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-submit",
@@ -90,108 +144,180 @@
       "description": "Primary button at the bottom of the new pain point form.",
       "does": "Adds the pain point to the map.",
       "affects": "Saves a new pain point on this sprint.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Fill in a title, then select Add pain point.",
-      "explain": "Adds your pain point to the map. It stays disabled until there is a title."
+      "explain": "Adds your pain point to the map. It stays disabled until there is a title.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.pain-cancel",
       "label": "Cancel",
       "description": "Secondary button at the bottom of the new pain point form.",
       "does": "Closes the form without adding anything.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Cancel to leave the form.",
-      "explain": "Closes the form and discards what you typed."
+      "explain": "Closes the form and discards what you typed.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.note",
       "label": "Pain point note",
       "description": "A sticky note on the pain point map, one per pain point.",
       "does": "Opens the full text of the pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select a note to read the whole pain point.",
-      "explain": "Each note shows a severity label, a category icon, the title and a short description. Hovering a solution highlights the notes it addresses."
+      "explain": "Each note shows a severity label, a category icon, the title and a short description. Hovering a solution highlights the notes it addresses.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.note-backdrop",
       "label": "Close pain point",
       "description": "The page area around an opened pain point.",
       "does": "Closes the opened pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select outside the note, or press Escape, to close it.",
-      "explain": "Returns you to the map."
+      "explain": "Returns you to the map.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.note-close",
       "label": "Close",
       "description": "Close button at the top right of an opened pain point.",
       "does": "Closes the opened pain point.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Close to return to the map.",
-      "explain": "Returns you to the map. Nothing is changed."
+      "explain": "Returns you to the map. Nothing is changed.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.add-solution",
       "label": "Add a solution",
       "description": "Dashed card under the list of solutions.",
       "does": "Opens a form to describe a new solution concept.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Add a solution to describe an idea that addresses one or more pain points.",
-      "explain": "Opens a form for a solution concept you want to add yourself."
+      "explain": "Opens a form for a solution concept you want to add yourself.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-backdrop",
       "label": "Close new solution form",
       "description": "The page area around the new solution form.",
       "does": "Closes the form and discards what you typed.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select outside the form to close it.",
-      "explain": "Closing the form this way throws away anything you had typed."
+      "explain": "Closing the form this way throws away anything you had typed.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-close",
       "label": "Close",
       "description": "Close button at the top right of the new solution form.",
       "does": "Closes the form and discards what you typed.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Close to leave the form without adding anything.",
-      "explain": "Closes the form. Nothing is added to the map."
+      "explain": "Closes the form. Nothing is added to the map.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-title",
       "label": "Solution name",
       "description": "Required text box in the new solution form.",
       "does": "Holds the name of the solution.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Type a short name for the solution idea.",
-      "explain": "The name is the heading of the solution card. It is the only required field."
+      "explain": "The name is the heading of the solution card. It is the only required field.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-pitch",
       "label": "One-line pitch",
       "description": "Optional text box in the new solution form.",
       "does": "Holds a one-sentence description of the solution.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Describe the solution in one sentence.",
-      "explain": "Shown under the name on the solution card."
+      "explain": "Shown under the name on the solution card.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-mechanism",
       "label": "How it works",
       "description": "Optional text area in the new solution form.",
       "does": "Holds a short description of how the solution works.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Briefly describe the core mechanism.",
-      "explain": "Shown on the solution card so readers can see how the idea would work."
+      "explain": "Shown on the solution card so readers can see how the idea would work.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-scope",
       "label": "v1 scope",
       "description": "Optional text box in the new solution form.",
       "does": "Holds what the first version of the solution would include.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Type what the first version would cover.",
-      "explain": "Shown on the solution card and in the buildable concept summary."
+      "explain": "Shown on the solution card and in the buildable concept summary.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-pain-refs",
@@ -199,18 +325,30 @@
       "description": "Optional text box in the new solution form, shown when pain points exist.",
       "does": "Holds the identifiers of the pain points this solution addresses, separated by commas or spaces.",
       "affects": "Decides which notes the solution is linked to by arrows.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Type pain point identifiers, or select them from the list below the box.",
-      "explain": "Links the solution to the pain points it answers. The map draws an arrow for each link."
+      "explain": "Links the solution to the pain points it answers. The map draws an arrow for each link.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-pain-toggle",
       "label": "Pain point toggle",
       "description": "One small button per existing pain point under the pain ID box.",
       "does": "Adds or removes that pain point from the solution's list.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select a pain point to link it to the solution. Select it again to unlink it.",
-      "explain": "A selected pain point shows a tick. It is a shortcut for typing its identifier."
+      "explain": "A selected pain point shows a tick. It is a shortcut for typing its identifier.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-submit",
@@ -218,18 +356,30 @@
       "description": "Primary button at the bottom of the new solution form.",
       "does": "Adds the solution to the map.",
       "affects": "Saves a new solution concept on this sprint.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Fill in a name, then select Add solution.",
-      "explain": "Adds your solution to the map. It stays disabled until there is a name."
+      "explain": "Adds your solution to the map. It stays disabled until there is a name.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.ideation.solution-cancel",
       "label": "Cancel",
       "description": "Secondary button at the bottom of the new solution form.",
       "does": "Closes the form without adding anything.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Cancel to leave the form.",
-      "explain": "Closes the form and discards what you typed."
+      "explain": "Closes the form and discards what you typed.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
     },
     {
       "id": "analyse.feasibility.reevaluate",
@@ -237,27 +387,45 @@
       "description": "Button above the feasibility matrix.",
       "does": "Asks PointZero to score each feasibility factor again from 1 to 10 with a one-sentence reason.",
       "affects": "Replaces the PointZero scores and reasons. Scores you set yourself are kept.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Reevaluate with PointZero to refresh the factor scores.",
-      "explain": "Uses the local model to re-score every factor. Your own overrides are never changed. Updated rows are marked with a sparkle icon."
+      "explain": "Uses the local model to re-score every factor. Your own overrides are never changed. Updated rows are marked with a sparkle icon.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
     },
     {
       "id": "analyse.feasibility.stop",
       "label": "Stop",
       "description": "Button shown in place of Reevaluate while PointZero is working.",
       "does": "Stops the reevaluation.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Stop to cancel the reevaluation.",
-      "explain": "Cancels the request. Scores stay as they were."
+      "explain": "Cancels the request. Scores stay as they were.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
     },
     {
       "id": "analyse.feasibility.dismiss-error",
       "label": "Dismiss",
       "description": "Button next to a reevaluation error message.",
       "does": "Hides the error message.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select Dismiss to clear the message.",
-      "explain": "Only hides the message. Try Reevaluate again if you want another attempt."
+      "explain": "Only hides the message. Try Reevaluate again if you want another attempt.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
     },
     {
       "id": "analyse.feasibility.score",
@@ -265,10 +433,18 @@
       "description": "Number box in the Score column of the feasibility matrix, one per factor.",
       "does": "Shows and sets the score for a factor, from 1 to 10.",
       "affects": "Changes the factor's contribution and the total out of 100.",
-      "appearsOn": ["page.sprint.analyse"],
-      "terms": ["concept.feasibility-score"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "terms": [
+        "concept.feasibility-score"
+      ],
       "help": "Type a number from 1 to 10 to override PointZero's score.",
-      "explain": "Your score replaces PointZero's score for that factor and is kept when PointZero reevaluates. The total weights each score by the factor's weight."
+      "explain": "Your score replaces PointZero's score for that factor and is kept when PointZero reevaluates. The total weights each score by the factor's weight.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
     },
     {
       "id": "analyse.feasibility.reset-score",
@@ -276,9 +452,15 @@
       "description": "Small button beside a score you have changed.",
       "does": "Removes your override so the factor uses PointZero's score again.",
       "affects": "Changes the factor's contribution and the total.",
-      "appearsOn": ["page.sprint.analyse"],
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
       "help": "Select the reset button to go back to PointZero's score.",
-      "explain": "Only appears when you have set your own score for the factor."
+      "explain": "Only appears when you have set your own score for the factor.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      }
     }
   ]
 }

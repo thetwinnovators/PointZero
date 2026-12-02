@@ -1,0 +1,171 @@
+// src/pointzero/core/copilot/guide.js — Show me and Explain this, the pure part
+// (Copilot update §3, §5.3). Everything here reads the manifest and the
+// sprint; nothing touches the page, so it can be tested and reused by the
+// panel, the right-click menu, the shortcuts and the Help center.
+
+import { explainVerdict, explainStage, SOURCES } from './engine.js'
+import { nextBestAction, itemVerdict } from '../sprintFlow.js'
+import { coverageSummary } from '../coverage.js'
+import { pillarRows } from '../decision.js'
+import { STAGE_KEYS } from '../stageMeta.js'
+
+/** Where each page is: a route, or a phase of the open sprint. */
+export const PAGE_TARGETS = {
+  'page.home': { route: '/' },
+  'page.ideas': { route: '/ideas' },
+  'page.settings': { route: '/settings' },
+  'page.help': { route: '/help' },
+  'page.not-found': null,
+  'page.sprint.define': { phase: 'define' },
+  'page.sprint.analyse': { phase: 'analyse' },
+  'page.sprint.decide': { phase: 'decide' },
+  'page.sprint.build': { phase: 'build' },
+}
+
+/** The page a location is on, from the path and the sprint phase. */
+export function currentPage({ pathname = '/', phase = null } = {}) {
+  if (/^\/sprints\/[^/]+\/?$/.test(pathname)) return phase ? `page.sprint.${phase}` : null
+  return Object.entries(PAGE_TARGETS).find(([, t]) => t?.route === pathname)?.[0] ?? null
+}
+
+/**
+ * Where a control lives and how to get there (SM-4). `target` is null when it
+ * is on the current page; `needsSprint` when it is inside a sprint and none
+ * is open.
+ */
+export function whereIs(manifest, anchorId, ctx = {}) {
+  const component = manifest.components.find((c) => c.id === anchorId || (c.aliases ?? []).includes(anchorId)) ?? null
+  if (!component) return { component: null, pages: [], target: null, onThisPage: false, needsSprint: false }
+  const here = currentPage(ctx)
+  const pages = component.appearsOn ?? []
+  if (pages.includes(here)) return { component, pages, target: null, onThisPage: true, needsSprint: false }
+  const inSprint = /^\/sprints\//.test(ctx.pathname ?? '')
+  const reachable = pages.map((p) => ({ page: p, to: PAGE_TARGETS[p] })).filter((x) => x.to && (x.to.route || inSprint))
+  const first = reachable[0] ?? null
+  return { component, pages, target: first, onThisPage: false, needsSprint: !first && pages.some((p) => PAGE_TARGETS[p]?.phase) }
+}
+
+/**
+ * Why a control cannot be shown now, in words, with the fix (SM-7) — or null
+ * when nothing known stops it. Checked before and after looking for it.
+ */
+export function unavailableReason(anchorId, ctx = {}) {
+  const { item = null, running = false } = ctx
+  const id = String(anchorId)
+  if (/^(define|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return 'It is inside a sprint, and no sprint is open. Open one from Ideas first.'
+  if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return 'Web research is off for this sprint, so its controls are hidden. Turn it on in Decide, under Web research.'
+  if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return 'The Decision view needs the scorecard, and this sprint has none yet. Run the analysis (stage 5 builds it).'
+  if (id === 'analyse.run.cancel' && !running) return 'Cancel appears only while the analysis is running.'
+  if (id === 'analyse.run.start' && running) return 'The analysis is already running; Cancel is shown instead.'
+  if (id === 'ideas.card.retry') return 'Retry appears only on a sprint whose run failed.'
+  if (id.startsWith('build.kit.')) {
+    const v = item ? itemVerdict(item)?.verdict : null
+    if (v !== 'BUILD' && v !== 'VALIDATE') return 'The launch kit opens once the verdict is Build or Validate.'
+  }
+  if (id.startsWith('copilot.draft.')) return 'Draft buttons appear on a Copilot draft in the Copilot panel; ask Copilot for one first.'
+  if (id.startsWith('shell.health.')) return 'This banner appears only when the model is not ready.'
+  return null
+}
+
+const firstSentence = (s) => String(s ?? '').split(/(?<=\.)\s/)[0]
+
+/**
+ * Explain a control (EX-1, EX-3): a one-sentence answer, the detail, where it
+ * comes from, and what to do next. For the score, the verdict, a pillar, a
+ * stage, a scoring term and the next action, the explanation is computed
+ * from the sprint by code, never re-worded by a model (EX-2). An element the
+ * guide does not describe is reported as a gap (EX-6).
+ * @returns {{ text, source, refs, gap: boolean, model: null }}
+ */
+export function explainElement(manifest, anchorId, { entityId = null, item = null, depth = 'brief', lookup = null } = {}) {
+  const c = manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId))
+  const now = new Date()
+
+  // Computed answers.
+  if (['decide.verdict', 'decide.score', 'decide.coverage'].includes(anchorId) && item) return { ...explainVerdict(item, now), gap: false, model: null }
+  if ((anchorId === 'analyse.run.retry-stage' || anchorId === 'analyse.run.raw') && item && entityId) {
+    const n = STAGE_KEYS.indexOf(entityId) + 1
+    if (n > 0) return { ...explainStage(item, n), gap: false, model: null }
+  }
+  if (anchorId === 'decide.pillar.toggle' && item && entityId) {
+    const row = pillarRows(item, now).find((r) => r.key === entityId || r.name === entityId)
+    if (row) {
+      const cov = coverageSummary(item, { now })
+      const text = row.mapped
+        ? [`${row.name} scores ${row.score ?? '—'}/10 and weighs ${row.weight} in the score.`,
+          row.qualifying ? 'It is backed by evidence that is not the model\'s own.' : 'It is not backed yet: no evidence that is not the model\'s own.',
+          `Evidence: ${row.counts.discovery} of yours, ${row.counts.web} confirmed web, ${row.counts.drafts} to review.`,
+          cov ? `Across the sprint, ${cov.evidence.backed} of ${cov.evidence.total} pillars are backed; BUILD needs 60%.` : null].filter(Boolean).join('\n')
+        : `“${row.name}” is not one of the five pillars, so it is left out of the score and evidence on it does not count.`
+      return { text, source: 'code', refs: ['concept.pillar', 'concept.evidence-coverage'], gap: false, model: null }
+    }
+  }
+  if (anchorId === 'help.term' && entityId && lookup) {
+    const concept = lookup(entityId)
+    if (concept) return { text: `${concept.term}: ${concept.definition}`, source: 'manifest', refs: [concept.id], gap: false, model: null }
+  }
+  if (anchorId === 'sprint.next-best-action' && item) {
+    const a = nextBestAction(item)
+    return { text: `${a.label}: ${a.reason}\n${c?.explain ?? ''}`.trim(), source: 'code', refs: [anchorId], gap: false, model: null }
+  }
+
+  if (!c) {
+    return { text: `This is an element the app guide does not describe${anchorId ? ` (${anchorId})` : ''}. That is a gap in the guide; it has been noted.`, source: 'none', refs: [], gap: true, model: null }
+  }
+  const lines = [c.does, c.explain]
+  if (depth === 'detailed') {
+    lines.push(c.help)
+    if (c.affects) lines.push(`What it affects: ${c.affects}`)
+    const related = (c.terms ?? []).map((t) => manifest.concepts.find((k) => k.term.toLowerCase() === String(t).toLowerCase())).filter(Boolean)
+    for (const k of related) lines.push(`${k.term}: ${k.definition}`)
+  }
+  return { text: `${c.label}: ${firstSentence(c.description)}\n${lines.filter(Boolean).join('\n')}`, source: 'manifest', refs: [c.id], gap: false, model: null }
+}
+
+export { SOURCES }
+
+// ── The right-click menu (Copilot update §5.1) ──────────────────────────────
+
+/** Quick actions a control may declare in its manifest entry (`menu`). */
+export const QUICK_ACTIONS = {
+  'retry-stage': { label: 'Retry this stage', needs: (c) => (c.entityId ? null : 'No stage here.') },
+  'draft-evidence': { label: 'Draft evidence ideas', needs: (c) => (c.item?.stage5 ? null : 'There is no scorecard yet.') },
+  'research-pillar': { label: 'Search the web for this pillar', needs: (c) => (c.item?.researchSettings?.enabled ? null : 'Web research is off for this sprint.') },
+  'copy-text': { label: 'Copy as Markdown', needs: () => null },
+}
+
+const GO = [
+  ['go-define', 'Go to Define', 'G D'], ['go-analyse', 'Go to Analyse', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
+  ['go-build', 'Go to Build', 'G B'], ['go-ideas', 'Go to Ideas', 'G I'], ['go-settings', 'Go to Settings', 'G S'],
+]
+
+/**
+ * The menu for a right-click on a control and/or selected text. Groups:
+ * Copilot, Quick actions (from the control's manifest `menu`), Selected
+ * text, Go to. Items that do not apply are left out; items that apply but
+ * cannot run now carry `disabledReason` (shown on hover).
+ */
+export function menuGroups({ manifest, anchorId = null, entityId = null, selection = '', item = null, inSprint = false, toursFor = [] }) {
+  const c = anchorId ? manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId)) : null
+  const groups = []
+  if (anchorId) {
+    groups.push({ group: 'Copilot', items: [
+      { id: 'explain', label: c ? `Explain this: ${c.label}` : 'Explain this', shortcut: 'Mod+Shift+E' },
+      { id: 'show-how', label: toursFor.length ? `Show me how this works (${toursFor[0].title})` : 'Show me where this is', shortcut: 'Mod+Shift+S' },
+      { id: 'ask', label: 'Ask Copilot about this' },
+    ] })
+    const quick = (c?.menu ?? []).filter((k) => QUICK_ACTIONS[k]).map((k) => ({ id: k, label: QUICK_ACTIONS[k].label, disabledReason: QUICK_ACTIONS[k].needs({ entityId, item }) }))
+    if (quick.length) groups.push({ group: 'Quick actions', items: quick })
+  }
+  if (selection.trim()) {
+    groups.push({ group: 'Selected text', items: [
+      { id: 'explain-selection', label: 'Explain this passage' },
+      { id: 'copy-selection', label: 'Copy with source' },
+    ] })
+  }
+  groups.push({ group: 'Go to', items: [
+    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-analyse', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a sprint first.' : null })),
+    { id: 'open-help', label: c ? `Open Help for ${c.label}` : 'Open Help' },
+  ] })
+  return groups
+}
