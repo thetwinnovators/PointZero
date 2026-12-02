@@ -4,7 +4,7 @@
 const BASE = '/api'
 
 let _tokenCache = null
-async function getToken() {
+export async function getToken() {
   if (_tokenCache) return _tokenCache
   const r = await fetch('/api/info')
   if (!r.ok) return ''

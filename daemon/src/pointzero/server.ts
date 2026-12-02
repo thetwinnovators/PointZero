@@ -8,6 +8,7 @@
 //   ...  /api/sprints/*   sprint storage, PDF export, Idea Scout (sprints/routes.ts)
 //   ANY  /api/ollama/*    streamed through to Ollama (target pinned, same-origin only)
 //   ...  /api/research/*  web research through SearXNG, server-side only (research/routes.ts)
+//   GET  /api/models/*    dictation's speech model, downloaded once (speech/models.ts)
 //
 // Plus the app from dist-pointzero/, with a 404 status for any path that is
 // not a PointZero route (the app renders its not-found page).
@@ -30,6 +31,7 @@ import fastifyStatic from '@fastify/static'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { timingSafeEqual } from 'node:crypto'
+import tls from 'node:tls'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,6 +47,18 @@ import { ResearchService } from './research/service.js'
 import { ResearchRunner } from './research/runner.js'
 import { registerResearchRoutes } from './research/routes.js'
 import { fetchPageDate } from './research/pageDate.js'
+import { registerSpeechModelRoutes } from './speech/models.js'
+
+// Trust this computer's certificate store as well as Node's own, as
+// --use-system-ca does: launchers such as tsx start a child process without
+// that flag, and on a computer whose security software inspects HTTPS every
+// outbound call (the speech model's download, web research) would fail.
+try {
+  const t = tls as any
+  if (typeof t.setDefaultCACertificates === 'function') {
+    t.setDefaultCACertificates([...new Set([...t.getCACertificates('default'), ...t.getCACertificates('system')])])
+  }
+} catch { /* older Node: --use-system-ca still works */ }
 
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(here, '..', '..', '..')
@@ -210,6 +224,8 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout })
     registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
     registerCopilotRoutes(api, copilotAudit, requireAuth)
+    // Dictation's speech model: fetched once from huggingface.co, then served from <home>/models/.
+    registerSpeechModelRoutes(api, { home, requireAuth })
     registerAttachmentRoutes(api, attachments, {
       requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
       // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.

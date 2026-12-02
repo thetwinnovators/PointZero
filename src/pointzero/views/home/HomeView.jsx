@@ -25,6 +25,7 @@ import StepTimeline from './StepTimeline.jsx'
 import { CD_PHASES, DEFAULT_ALIAS, PROBLEM_MIN, validateClientStart, clientProjectTitle } from '../../core/clientDiscovery.js'
 import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
+import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle, STATEMENT_MIN } from '../../core/newSprint.js'
@@ -285,6 +286,8 @@ export default function HomeView() {
           pzId="home.client.problem"
           label="The problem, in your words"
           required
+          // Speak instead of typing (user, 2026-12-02): turned into text on this computer.
+          action={<DictateButton pzId="home.client.dictate" disabled={busy} onText={(t) => setProblem((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t))} />}
           rows={4}
           value={problem}
           onChange={(e) => setProblem(e.target.value)}

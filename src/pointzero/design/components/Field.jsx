@@ -9,14 +9,17 @@ import { AlertCircle } from 'lucide-react'
 
 const CONTROL = 'w-full rounded-md border bg-page px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
 
-function Frame({ id, label, hint, error, counter, required, children }) {
+// `action` (optional) sits at the right end of the label row, such as
+// dictation's microphone button.
+function Frame({ id, label, hint, error, counter, required, action, children }) {
+  const labelEl = label && (
+    <label htmlFor={id} className="text-caption text-ink">
+      {label}{required && <span aria-hidden="true"> *</span>}
+    </label>
+  )
   return (
     <div className="flex flex-col gap-1.5">
-      {label && (
-        <label htmlFor={id} className="text-caption text-ink">
-          {label}{required && <span aria-hidden="true"> *</span>}
-        </label>
-      )}
+      {action ? <div className="flex items-end justify-between gap-3">{labelEl ?? <span />}{action}</div> : labelEl}
       {children}
       {(error || hint || counter) && (
         <div className="flex items-start justify-between gap-3">
@@ -52,10 +55,10 @@ export function TextField({ pzId, label, hint, error, counter, required, classNa
   )
 }
 
-export function TextArea({ pzId, label, hint, error, counter, required, className = '', ...rest }) {
+export function TextArea({ pzId, label, hint, error, counter, required, action, className = '', ...rest }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} action={action}>
       <textarea
         id={id}
         data-pz-id={pzId}

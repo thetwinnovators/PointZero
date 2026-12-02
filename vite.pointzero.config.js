@@ -62,6 +62,9 @@ export default defineConfig({
       '/api': { target: 'http://127.0.0.1:5180', changeOrigin: false },
     },
   },
+  // Dictation's speech worker (lib/speech) imports transformers.js, which
+  // splits into chunks: only ES-module workers can do that.
+  worker: { format: 'es' },
   build: {
     outDir: OUT_DIR,
     emptyOutDir: true,

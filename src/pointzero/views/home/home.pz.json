@@ -161,6 +161,18 @@
       "explain": "The alias replaces the name wherever it appears, in any case, keeping possessives."
     },
     {
+      "id": "home.client.dictate",
+      "label": "Dictate",
+      "description": "Microphone button beside The problem, in your words.",
+      "does": "Records what you say and adds it to the problem as text. Select it again (Stop) to finish.",
+      "affects": "Adds text to the problem field; nothing is saved until you start or save the project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Select Dictate, speak, then select Stop. The first time, PointZero downloads its speech model (about 80 MB) once.",
+      "explain": "Speech is turned into text on this computer by a local whisper-base model. Your audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
+    },
+    {
       "id": "home.client.start",
       "label": "Start",
       "description": "The primary button of the Understand a client form.",
