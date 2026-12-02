@@ -40,6 +40,7 @@ const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4])
 // colour values, but only colours from the PRD palette (§7.3), and the same
 // radius and weight rules apply ("exports included", user rules 2026-12-01).
 export const EXPORT_FILES = [
+  'src/pointzero/brand/app-icon.svg',
   'daemon/src/pointzero/report/sprintPdf.ts',
   'daemon/src/pointzero/report/htmlPdf.ts',
   'daemon/src/pointzero/report/brand.ts',

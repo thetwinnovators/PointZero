@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>PointZero wordmark options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;400;500&family=Chakra+Petch:wght@300;400;500&family=Michroma&family=Orbitron:wght@400;500&display=block" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 32px 40px; color: #231F20; background: #FFFFFF; font-family: system-ui, sans-serif; display: grid; gap: 14px; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border: 1px solid #EBEBEB; border-radius: 4px; }
+  .opt svg { flex: none; }
+  .word { font-size: 46px; line-height: 1; letter-spacing: 0.01em; }
+  .meta { margin-left: auto; font-size: 12px; text-align: right; }
+</style></head>
+<body>
+  <template id="mark"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><rect x="4" y="46" width="10" height="10" rx="1" fill="#006E74"/><path fill="#231F20" fill-rule="evenodd" d="M24 8H56A4 4 0 0 1 60 12V52A4 4 0 0 1 56 56H26L20 50V12A4 4 0 0 1 24 8ZM30 16A2 2 0 0 0 28 18V46A2 2 0 0 0 30 48H50A2 2 0 0 0 52 46V18A2 2 0 0 0 50 16Z"/></svg></template>
+  <div class="opt" data-f="Oxanium" data-w="300"><span class="word">PointZero</span><span class="meta">A · Oxanium 300</span></div>
+  <div class="opt" data-f="Oxanium" data-w="400"><span class="word">PointZero</span><span class="meta">B · Oxanium 400</span></div>
+  <div class="opt" data-f="Chakra Petch" data-w="300"><span class="word">PointZero</span><span class="meta">C · Chakra Petch 300</span></div>
+  <div class="opt" data-f="Chakra Petch" data-w="400"><span class="word">PointZero</span><span class="meta">D · Chakra Petch 400</span></div>
+  <div class="opt" data-f="Orbitron" data-w="400"><span class="word">PointZero</span><span class="meta">E · Orbitron 400</span></div>
+  <div class="opt" data-f="Michroma" data-w="400"><span class="word" style="font-size:36px">PointZero</span><span class="meta">F · Michroma 400</span></div>
+  <script>
+    for (const o of document.querySelectorAll('.opt')) {
+      o.prepend(document.getElementById('mark').content.cloneNode(true))
+      const w = o.querySelector('.word'); w.style.fontFamily = `'${o.dataset.f}'`; w.style.fontWeight = o.dataset.w
+    }
+  </script>
+</body></html>

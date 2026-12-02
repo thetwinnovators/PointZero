@@ -26,6 +26,7 @@ import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel } from './core/copilot/host.js'
 import { Sparkles } from 'lucide-react'
 import NotFound from './NotFound.jsx'
+import { LogoLockup } from './design/components/Logo.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
 const HomeView    = lazy(() => import('./views/home/HomeView.jsx'))
@@ -58,9 +59,8 @@ function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-page">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-8 px-6">
-        <Link to="/" data-pz-id="shell.home" className="flex items-center gap-2 text-h3 text-ink" aria-label="PointZero home">
-          <span aria-hidden="true" className="inline-block h-3 w-3 rounded-xs bg-primary" />
-          PointZero
+        <Link to="/" data-pz-id="shell.home" className="flex items-center" aria-label="PointZero home">
+          <LogoLockup height={32} />
         </Link>
         <nav aria-label="Primary" className="flex items-center gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass}>New sprint</NavLink>
