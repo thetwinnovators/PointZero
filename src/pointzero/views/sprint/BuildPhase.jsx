@@ -1,6 +1,6 @@
 // src/pointzero/views/sprint/BuildPhase.jsx — phase 4 (PRD §6.2 Build view):
-// a readiness checklist, the PRD and the other generated documents, the
-// Launch Kit, and exports. If the server cannot render the PDF, the message
+// a readiness checklist, the PRD and the other generated documents, Build it
+// (implementation prompts or the complete PRD), the Launch Kit, and exports. If the server cannot render the PDF, the message
 // says why and offers the Markdown instead (FR-24).
 
 import { originOf } from '../../core/provenance.js'
@@ -9,6 +9,7 @@ import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard
 import Button from '../../design/components/Button.jsx'
 import { Section, GeneratedField } from './parts.jsx'
 import BuildKitTab from '../BuildKitTab.jsx'
+import Handoff from './Handoff.jsx'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../../core/sprintChatBridge.js'
 import { buildMarkdownSummary } from '../../core/sprintDocs.js'
 import { fileName, saveBlob, downloadSprintPdf } from './downloads.js'
@@ -125,6 +126,9 @@ export default function BuildPhase({ s }) {
         onGenerate: () => s.generate('techSpecNotes', buildGenerateTechSpecPayload(item)), generateLabel: 'Generate specification',
         placeholder: 'Generate a specification, or write your own.',
       })}
+
+      {/* The prompts and the complete PRD read the documents above, so they come after them. */}
+      <Handoff s={s} />
       {field('userTestingNotes', {
         pzId: 'build.usertest.generate', title: 'Virtual user testing', icon: Users,
         description: 'A simulated test session. It is the model imagining users, not evidence; real tests go in Decide as your own evidence.',

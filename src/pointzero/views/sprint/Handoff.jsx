@@ -1,0 +1,107 @@
+// src/pointzero/views/sprint/Handoff.jsx — "Build it" on the Build page (user,
+// 2026-12-02): the implementation prompts for Claude Code or any other coding
+// tool, or the complete PRD. Both are written by code from the record
+// (core/handoff.js, core/prd.js); nothing here calls the model.
+
+import { useState } from 'react'
+import { Hammer, TerminalSquare, BookOpen, Clipboard, Check, FileDown } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Segmented } from '../../design/components/Misc.jsx'
+import { SelectField } from '../../design/components/Field.jsx'
+import { Section } from './parts.jsx'
+import { implementationPrompts, promptsMarkdown, TOOLS } from '../../core/handoff.js'
+import { buildPrdMarkdown, PRD_MIN_SCORE } from '../../core/prd.js'
+import { itemVerdict } from '../../core/sprintFlow.js'
+import { fileName, saveBlob } from './downloads.js'
+import { showToast } from '../../ui/toastStore.js'
+
+const VIEWS = [
+  { value: 'prompts', label: 'Implementation prompts', icon: TerminalSquare },
+  { value: 'prd', label: 'Complete PRD', icon: BookOpen },
+]
+
+/** Copy text; says so for a moment, or explains when the browser blocks it. */
+function useCopy() {
+  const [copied, setCopied] = useState(null)
+  const copy = async (key, text) => {
+    try { await navigator.clipboard.writeText(text); setCopied(key); setTimeout(() => setCopied((k) => (k === key ? null : k)), 1500) } catch {
+      showToast({ severity: 'info', title: 'The browser blocked copying', body: 'Use Download instead.' })
+    }
+  }
+  return [copied, copy]
+}
+
+function Prompts({ item }) {
+  const [tool, setTool] = useState('claude-code')
+  const [copied, copy] = useCopy()
+  const r = implementationPrompts(item, { tool, verdict: itemVerdict(item)?.verdict ?? null })
+  if (!r.ok) return <p className="max-w-[80ch] text-body text-ink" data-pz-id="build.handoff.reason">{r.reason}</p>
+  const download = () => saveBlob(new Blob([promptsMarkdown(r)], { type: 'text/markdown' }), `${fileName(item)}-implementation-prompts.md`)
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="max-w-[80ch] text-body text-ink">
+        Paste these into {r.tool.label} one at a time, in order, and check each result before the next. The first saves a brief as <code className="font-mono">{r.tool.file}</code>, which the tool reads before every task.
+        Each build prompt asks for tests first and waits for your yes.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <SelectField pzId="build.handoff.tool" label="Coding tool" value={tool} onChange={(e) => setTool(e.target.value)}
+          options={TOOLS.map((t) => ({ value: t.value, label: t.label }))} className="w-64" />
+        <Button pzId="build.handoff.download" variant="secondary" size="sm" icon={FileDown} onClick={download} className="mb-0.5">Download all ({r.prompts.length})</Button>
+      </div>
+      <ol className="flex flex-col gap-4" aria-label="Implementation prompts">
+        {r.prompts.map((p, i) => (
+          <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col gap-3 rounded-md border border-line px-4 py-4">
+            <div className="flex items-start gap-3">
+              <span className="pt-0.5 font-mono text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <h3 className="text-body font-semibold text-ink">{p.title}</h3>
+                <p className="text-caption font-normal text-ink">{p.purpose}</p>
+              </div>
+              <Button pzId="build.handoff.copy" data-pz-entity-id={p.id} variant="tertiary" size="sm" icon={copied === p.id ? Check : Clipboard}
+                aria-label={`Copy prompt ${i + 1}: ${p.title}`} onClick={() => copy(p.id, p.text)}>{copied === p.id ? 'Copied' : 'Copy'}</Button>
+            </div>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-canvas px-3 py-2 font-mono text-caption font-normal text-ink">{p.text}</pre>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function CompletePrd({ item }) {
+  const [copied, copy] = useCopy()
+  const r = buildPrdMarkdown(item)
+  if (!r.ok) {
+    return (
+      <div className="flex max-w-[80ch] flex-col gap-2" data-pz-id="build.handoff.reason">
+        <p className="text-body text-ink">{r.reason}</p>
+        <p className="text-caption font-normal text-ink">A complete PRD is a build instruction, so it is produced only for a project that scored over {PRD_MIN_SCORE}. The implementation prompts and the PRD draft above have no such rule.</p>
+      </div>
+    )
+  }
+  const download = () => saveBlob(new Blob([r.markdown], { type: 'text/markdown' }), `${fileName(item)}-prd.md`)
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="max-w-[80ch] text-body text-ink">
+        Built only from what the project recorded: the analysis, the pain points, the scope, the assumptions and the plan, with your specification and PRD draft from this page added at the end and labelled with who wrote them. A section with nothing behind it says so.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button pzId="build.handoff.prd-download" variant="secondary" size="sm" icon={FileDown} onClick={download}>Download PRD</Button>
+        <Button pzId="build.handoff.prd-copy" variant="tertiary" size="sm" icon={copied === 'prd' ? Check : Clipboard} onClick={() => copy('prd', r.markdown)}>{copied === 'prd' ? 'Copied' : 'Copy PRD'}</Button>
+      </div>
+      <pre data-pz-id="build.handoff.prd-preview" className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-canvas px-4 py-3 font-mono text-caption font-normal text-ink">{r.markdown}</pre>
+    </div>
+  )
+}
+
+export default function Handoff({ s }) {
+  const [view, setView] = useState('prompts')
+  return (
+    <Section id="build-handoff" title="Build it" icon={Hammer}
+      description="Take the project into code: prompts for Claude Code or any coding tool, or a complete PRD to hand to a team. Both are written by PointZero from the project, not by the model."
+      actions={<Segmented pzId="build.handoff.view" label="Build it as" value={view} options={VIEWS} onChange={setView} />}>
+      {view === 'prompts' ? <Prompts item={s.item} /> : <CompletePrd item={s.item} />}
+    </Section>
+  )
+}

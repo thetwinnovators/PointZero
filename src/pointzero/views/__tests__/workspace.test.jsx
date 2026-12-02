@@ -76,6 +76,19 @@ describe('workspace', () => {
     await waitFor(() => expect(store.saved.at(-1)?.interviewAnswers).toEqual([expect.objectContaining({ question: 'COST: What does it cost them?', answer: 'About two hours a week.' })]), { timeout: 2000 })
   })
 
+  it('Build gives implementation prompts for the chosen tool, and the complete PRD only above 80', async () => {
+    store.items = [sprint({ compositeScore: 72, stage3: [{ title: 'Churn alert', pitch: 'Warns before a member leaves.', v1Scope: 'Import visits; flag lapsing members' }] })]
+    open('/sprints/s1?phase=build')
+    const list = await screen.findByRole('list', { name: 'Implementation prompts' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
+    expect(within(list).getByText('Save the project brief as CLAUDE.md')).toBeTruthy()
+    expect(within(list).getByText('Build capability 2 of 2: flag lapsing members')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Coding tool'), { target: { value: 'cursor' } })
+    expect(within(list).getByText('Save the project brief as .cursor/rules/project.mdc')).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'Complete PRD' }))
+    expect(screen.getByText(/Scored \d+\/100\. A PRD is only produced above 80/)).toBeTruthy()
+  })
+
   it('retries one failed stage only, from the stage list (FR-4) and from the next best action', async () => {
     store.items = [sprint({ status: 'partial', stage4: null, stageErrors: { stage4: 'empty-response' } })]
     open('/sprints/s1?phase=analyse')

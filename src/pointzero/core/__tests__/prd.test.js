@@ -145,3 +145,24 @@ describe('the PDF', () => {
     expect(text.length).toBeGreaterThan(500)
   })
 })
+
+// The complete PRD on the Build page (user, 2026-12-02).
+describe('the complete PRD', () => {
+  it('reads the user from the analysis object, lists the pain points, and falls back to the success signal', () => {
+    const m = buildPrdMarkdown(item({
+      stage1: { who: { primary: 'Night shift leads' } }, stage2: [{ id: 'pp_1', title: 'Typed three times', severity: 'critical' }],
+      stage3: [{ title: 'Capture', v1Scope: 'One note', successSignal: 'Half of handovers in the tool' }], stage6: {},
+    })).markdown
+    expect(m).toContain('Night shift leads')
+    expect(m).not.toContain('[object Object]')
+    expect(m).toContain('- **Typed three times** (critical)')
+    expect(m.slice(m.indexOf('## 7.'), m.indexOf('## 8.'))).toContain('Half of handovers in the tool')
+  })
+
+  it('adds the Build page documents at the end, labelled with who wrote them', () => {
+    const m = buildPrdMarkdown(item({ techSpecNotes: 'SQLite.', prdNotes: 'Mine.', provenance: { techSpecNotes: { by: 'ai' }, prdNotes: { by: 'you' } } })).markdown
+    expect(m).toMatch(/## 11\. Technical approach\n\n_From the Build page, drafted by the model, not edited\._\n\nSQLite\./)
+    expect(m).toMatch(/## 12\. Product notes\n\n_From the Build page, written by you\._/)
+    expect(buildPrdMarkdown(item()).markdown).not.toContain('## 11.')
+  })
+})

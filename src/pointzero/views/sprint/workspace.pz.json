@@ -965,6 +965,105 @@
       ],
       "help": "Read the reason, then Why not Build for what would move it.",
       "explain": "The verdict is computed by code from the score and the evidence; the reason is written by the same code."
+    },
+    {
+      "id": "build.handoff.view",
+      "label": "Build it as",
+      "description": "Segmented control in Build it.",
+      "does": "Switches between the implementation prompts and the complete PRD.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Prompts are for building it yourself with a coding tool; the PRD is for handing it to a team.",
+      "explain": "Both are written by code from the project, not by the model."
+    },
+    {
+      "id": "build.handoff.tool",
+      "label": "Coding tool",
+      "description": "Select in Build it.",
+      "does": "Chooses the coding tool the prompts are written for, which sets the name of the brief file.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Copilot its instructions file, others AGENTS.md.",
+      "explain": "Only the file name and the tool's name change; the steps are the same."
+    },
+    {
+      "id": "build.handoff.download",
+      "label": "Download all",
+      "description": "Button in Build it.",
+      "does": "Downloads every implementation prompt, in order, as one Markdown file.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Keep it in the new repository to paste from.",
+      "explain": "The same text as the prompts on screen."
+    },
+    {
+      "id": "build.handoff.prompt",
+      "label": "Implementation prompt",
+      "description": "One prompt in Build it.",
+      "does": "Shows one step of the build as a prompt to paste into the coding tool.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Paste them in order and check each result before the next.",
+      "explain": "Written from the lead solution concept, its v1 scope, the pain points, the success signal, the assumptions and your specification. Where something is not recorded, the prompt tells the tool to ask you."
+    },
+    {
+      "id": "build.handoff.copy",
+      "label": "Copy",
+      "description": "Button on an implementation prompt.",
+      "does": "Copies that prompt.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Paste it into the coding tool's chat.",
+      "explain": "If the browser blocks copying, use Download all."
+    },
+    {
+      "id": "build.handoff.reason",
+      "label": "Why there is nothing to show",
+      "description": "Message in Build it.",
+      "does": "Says what the project is missing before prompts or a PRD can be written.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Do what it names, then come back.",
+      "explain": "Prompts need a solution concept; without a recorded v1 scope they add a step where the coding tool proposes one for your yes. A complete PRD needs a score over 80."
+    },
+    {
+      "id": "build.handoff.prd-download",
+      "label": "Download PRD",
+      "description": "Button in Build it.",
+      "does": "Downloads the complete PRD as a Markdown file.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Hand it to whoever will build the product.",
+      "explain": "Built only from what the project recorded."
+    },
+    {
+      "id": "build.handoff.prd-copy",
+      "label": "Copy PRD",
+      "description": "Button in Build it.",
+      "does": "Copies the complete PRD as Markdown.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Paste it into a document or a coding tool.",
+      "explain": "The same text as the preview."
+    },
+    {
+      "id": "build.handoff.prd-preview",
+      "label": "PRD preview",
+      "description": "Text in Build it.",
+      "does": "Shows the complete PRD that Download PRD saves.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Sections with nothing behind them say which stage would fill them.",
+      "explain": "Your specification and PRD draft are added at the end, labelled with who wrote them."
     }
   ]
 }
