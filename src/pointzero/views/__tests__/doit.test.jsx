@@ -75,8 +75,9 @@ async function askDoIt(statement = HEALTH) {
 }
 async function answerHealthQuestions({ web = 'No' } = {}) {
   await inPanel().findByText('Who is the primary user?')
-  for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(inPanel().getByRole('button', { name: o }))
-  fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))
+  // One question at a time: each choice moves on to the next by itself.
+  for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
+  fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
   await inPanel().findByText('Plan: start a research sprint')
   await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
 }
@@ -297,8 +298,16 @@ describe('walk-through and trust', () => {
     app()
     fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
     await inPanel().findByText(/What problem should the sprint look at/)
-    expect(inPanel().getAllByRole('button', { name: 'Let Copilot assume' })).toHaveLength(4)   // not for the problem
+    expect(inPanel().getByText('Question 1 of 5')).toBeTruthy()                                 // one at a time
+    expect(inPanel().queryByRole('button', { name: 'Let Copilot assume' })).toBeNull()          // never for the problem
+    expect(inPanel().getByRole('button', { name: 'Next' }).disabled).toBe(true)                // it must be answered
     fireEvent.change(inPanel().getByLabelText('Your answer'), { target: { value: 'Lifters cannot see whether training improves their health' } })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Next' }))
+    expect(await inPanel().findByText('Question 2 of 5')).toBeTruthy()
+    expect(inPanel().getByRole('button', { name: 'Let Copilot assume' })).toBeTruthy()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Back' }))
+    expect(await inPanel().findByText('Question 1 of 5')).toBeTruthy()
+    expect(inPanel().getByLabelText('Your answer').value).toMatch(/^Lifters cannot see/)       // kept
     fireEvent.click(inPanel().getByRole('button', { name: 'Just start' }))
     const plan = await inPanel().findByRole('region', { name: 'Plan: start a research sprint' })
     expect(plan.textContent).toMatch(/Primary user: Individual consumers \(Copilot assumed this\)/)

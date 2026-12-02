@@ -1,14 +1,16 @@
 // src/pointzero/views/ideas/IdeaCard.jsx — one sprint as a card.
 //
 // Score always sits beside its coverage (FR-8): pillar coverage ("5/5
-// pillars", flagged when incomplete) and evidence coverage. The title is the
-// link; the card itself is not clickable, so its buttons are never nested
-// inside another control.
+// pillars", flagged when incomplete) and evidence coverage. The whole card
+// opens the sprint (user, 2026-12-02): the title's link is stretched over the
+// card, and the buttons sit above it, so no control is nested in another.
+// Order: title and time; status and verdict; what it is; the three numbers;
+// then Open and the actions.
 
 import { GraduationCap } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
 import { Link } from 'react-router-dom'
-import { Trash2, RotateCcw, Loader2, AlertTriangle } from 'lucide-react'
+import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Card, Meter, Term } from '../../design/components/Misc.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
@@ -47,27 +49,42 @@ export function ScoreBlock({ row, compact = false }) {
   )
 }
 
+/** One of the card's three numbers: a label, then the value. */
+function Metric({ label, children }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-caption font-normal text-ink">{label}</span>
+      {children}
+    </div>
+  )
+}
+
 export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   const { item } = row
+  const pc = row.coverage?.pillars
+  const ev = row.coverage?.evidence
+  const incomplete = pc && pc.scored < pc.total
   return (
-    <Card as="article" interactive className="flex flex-col gap-3 p-4" data-pz-entity="sprint" data-pz-entity-id={row.id}>
+    <Card as="article" interactive className="group/card relative flex flex-col gap-3 p-4 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-offset-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-focus" data-pz-entity="sprint" data-pz-entity-id={row.id}>
+      <div className="flex items-start gap-3">
+        <h3 className="min-w-0 flex-1 text-h3">
+          {/* The whole card is this link: its ::after covers the card. */}
+          <Link to={`/sprints/${row.id}`} data-pz-id="ideas.card.open" data-pz-entity-id={row.id}
+            className="line-clamp-2 text-ink outline-none after:absolute after:inset-0 after:content-[''] group-hover/card:text-primary">
+            {row.title}
+          </Link>
+        </h3>
+        <span className="flex-shrink-0 pt-1 font-mono text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
+      </div>
+
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusChip status={row.status} />
         {row.verdict && <VerdictBadge verdict={row.verdict.verdict} title={row.verdict.rationale} provisional={provisional(item)?.reason} />}
         {isPractice(item) && <Chip icon={GraduationCap}>Practice</Chip>}
         {row.disposition && <Chip>Decision: {row.disposition.charAt(0).toUpperCase() + row.disposition.slice(1)}</Chip>}
-        <span className="ml-auto text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
       </div>
 
-      <h3 className="min-h-[52px] text-h3">
-        <Link to={`/sprints/${row.id}`} data-pz-id="ideas.card.open" data-pz-entity-id={row.id} className="line-clamp-2 text-ink hover:text-primary hover:underline underline-offset-2">
-          {row.title}
-        </Link>
-      </h3>
-
-      <ScoreBlock row={row} />
-
-      {row.summary && <p className="line-clamp-3 text-body text-ink">{row.summary}</p>}
+      {row.summary && <p className="line-clamp-2 text-body text-ink">{row.summary}</p>}
 
       {row.status === 'running' && item.runLogs?.length > 0 && (
         <p className="flex items-center gap-1.5 text-caption font-normal text-ink" aria-live="polite">
@@ -82,13 +99,49 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         </p>
       )}
 
-      <div className="mt-auto flex items-center justify-end gap-1 border-t border-line pt-3">
-        {row.status === 'failed' && (
-          <Button pzId="ideas.card.retry" data-pz-entity-id={row.id} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => onRetry(item)} disabled={retryBusy}>
-            Retry
-          </Button>
-        )}
-        <Button pzId="ideas.card.delete" data-pz-entity-id={row.id} variant="tertiary" size="icon" icon={Trash2} onClick={() => onDelete(row)} aria-label={`Delete ${row.title}`} title="Delete" />
+      {/* The three numbers, in a row. The help buttons sit above the card's link. */}
+      <div className="mt-auto grid grid-cols-3 gap-4 border-t border-line pt-3">
+        <Metric label="Score">
+          {row.score == null
+            ? <span className="text-body text-ink">Not scored yet</span>
+            : <span className="flex items-baseline gap-0.5" data-numeric><span className="text-h2 text-ink">{row.score}</span><span className="text-caption font-normal text-ink">/100</span></span>}
+        </Metric>
+        <Metric label={<span className="relative z-10"><Term concept="concept.pillar-coverage">Pillars</Term></span>}>
+          {pc ? (
+            <span className="flex flex-col" aria-label={`${pc.scored} of ${pc.total} pillars scored${incomplete ? ', not comparable with other sprints' : ''}`}>
+              <span className="inline-flex items-center gap-1 font-mono text-body text-ink">
+                {incomplete && <AlertTriangle size={12} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
+                {pc.scored}/{pc.total}
+              </span>
+              {incomplete && <span className="text-caption font-normal text-ink">not comparable</span>}
+            </span>
+          ) : <span className="text-body text-ink">—</span>}
+        </Metric>
+        <Metric label={<span className="relative z-10"><Term concept="concept.evidence-coverage">Evidence</Term></span>}>
+          {ev ? (
+            <span className="flex flex-col gap-1.5">
+              <span className="font-mono text-body text-ink">{ev.backed}/{ev.total}</span>
+              <span role="meter" aria-label="Evidence coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((ev.fraction ?? 0) * 100)} aria-valuetext={`${ev.backed} of ${ev.total} pillars backed`}
+                className="block h-1 w-full overflow-hidden rounded-xs bg-line">
+                <span className="block h-full bg-primary" style={{ width: `${Math.round((ev.fraction ?? 0) * 100)}%` }} />
+              </span>
+            </span>
+          ) : <span className="text-body text-ink">—</span>}
+        </Metric>
+      </div>
+
+      <div className="flex items-center gap-1">
+        <span className="inline-flex items-center gap-1 text-caption text-primary" aria-hidden="true">
+          Open sprint<ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover/card:translate-x-0.5" />
+        </span>
+        <div className="relative z-10 ml-auto flex items-center gap-1">
+          {row.status === 'failed' && (
+            <Button pzId="ideas.card.retry" data-pz-entity-id={row.id} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => onRetry(item)} disabled={retryBusy}>
+              Retry
+            </Button>
+          )}
+          <Button pzId="ideas.card.delete" data-pz-entity-id={row.id} variant="tertiary" size="icon" icon={Trash2} onClick={() => onDelete(row)} aria-label={`Delete ${row.title}`} title="Delete" />
+        </div>
       </div>
     </Card>
   )

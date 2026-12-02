@@ -55,6 +55,24 @@
       "explain": "Closing changes nothing."
     },
     {
+      "id": "copilot.tab",
+      "label": "Copilot or Help",
+      "description": "The two tabs at the top of the Copilot window.",
+      "does": "Switches the window between Copilot (ask, draft, Do it for me) and Help (search, the controls on this page with Show me, and topics).",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select Help to look something up; select Copilot to ask or have it draft.",
+      "explain": "Help beside Copilot means you can look something up without leaving the page or losing your conversation."
+    },
+    {
       "id": "copilot.input",
       "label": "Message Copilot",
       "description": "The text box at the bottom of the panel.",

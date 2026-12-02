@@ -21,14 +21,19 @@ export function subscribeCopilotHost(fn) { listeners.add(fn); fn(current); retur
 
 // The panel's open/closed state and a way for inline buttons to ask it
 // something ("Improve with Copilot" sends /improve).
-let panel = { open: false, pending: null }
+// The window has two tabs (user, 2026-12-02): Copilot, and Help.
+let panel = { open: false, pending: null, tab: 'copilot' }
 const panelListeners = new Set()
 const emit = () => { for (const fn of panelListeners) fn(panel) }
 export function subscribePanel(fn) { panelListeners.add(fn); fn(panel); return () => panelListeners.delete(fn) }
-export function setPanelOpen(open) { panel = { ...panel, open }; emit() }
-export function togglePanel() { setPanelOpen(!panel.open) }
+/** Open (on a tab, Copilot unless said) or close the window. */
+export function setPanelOpen(open, tab = 'copilot') { panel = { ...panel, open, ...(open ? { tab } : {}) }; emit() }
+export function setPanelTab(tab) { panel = { ...panel, tab }; emit() }
+export function togglePanel() { setPanelOpen(!(panel.open && panel.tab === 'copilot')) }
+/** The header's Help button: open the window on Help, or close it if Help is showing. */
+export function toggleHelp() { setPanelOpen(!(panel.open && panel.tab === 'help'), 'help') }
 /** Open the panel and send it a message (used by inline assist buttons). */
-export function askCopilot(text) { panel = { open: true, pending: { text, at: Date.now() } }; emit() }
+export function askCopilot(text) { panel = { open: true, tab: 'copilot', pending: { text, at: Date.now() } }; emit() }
 /** Open the panel and add a ready answer to it (Explain this answers without the model). */
-export function postToCopilot(message) { panel = { open: true, pending: { message, at: Date.now() } }; emit() }
+export function postToCopilot(message) { panel = { open: true, tab: 'copilot', pending: { message, at: Date.now() } }; emit() }
 export function takePending() { const p = panel.pending; panel = { ...panel, pending: null }; return p }

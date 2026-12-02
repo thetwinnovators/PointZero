@@ -1,212 +1,41 @@
 {
-  "version": "c1c1da91",
-  "previous": "44338856",
+  "version": "3ec40b99",
+  "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
     {
-      "id": "page.compare",
-      "kind": "pages",
-      "label": "Compare sprints",
-      "text": "Up to three sprints side by side: score, verdict, pillars, evidence, freshness, your decision and how much the AI wrote.",
-      "page": "page.compare",
-      "route": "/compare"
-    },
-    {
-      "id": "compare.add",
+      "id": "copilot.tab",
       "kind": "components",
-      "label": "Add a sprint",
-      "text": "Choose two or three sprints.",
-      "page": "page.compare",
-      "route": null
-    },
-    {
-      "id": "compare.open",
-      "kind": "components",
-      "label": "Sprint",
-      "text": "Open it to see why it scored as it did.",
-      "page": "page.compare",
-      "route": null
-    },
-    {
-      "id": "compare.remove",
-      "kind": "components",
-      "label": "Remove",
-      "text": "Nothing changes on the sprint.",
-      "page": "page.compare",
-      "route": null
-    },
-    {
-      "id": "ideas.compare",
-      "kind": "components",
-      "label": "Compare sprints",
-      "text": "Pick up to three sprints to put side by side.",
-      "page": "page.ideas",
-      "route": null
-    },
-    {
-      "id": "decide.whatif.pillar",
-      "kind": "components",
-      "label": "What if: pillar score",
-      "text": "Move it, read the result, Reset to go back. Nothing is saved.",
-      "page": "page.sprint.decide",
-      "route": null
-    },
-    {
-      "id": "decide.whatif.reset",
-      "kind": "components",
-      "label": "Reset",
-      "text": "Nothing was saved anyway.",
-      "page": "page.sprint.decide",
-      "route": null
-    },
-    {
-      "id": "analyse.feasibility.view",
-      "kind": "components",
-      "label": "Board or Table",
-      "text": "Choose Board to see where each factor sits, or Table to edit scores and read the reasons.",
-      "page": "page.sprint.analyse",
-      "route": null
-    },
-    {
-      "id": "analyse.feasibility.note",
-      "kind": "components",
-      "label": "Factor note",
-      "text": "Select a note to edit its score.",
-      "page": "page.sprint.analyse",
-      "route": null
-    },
-    {
-      "id": "doit.summary.replay",
-      "kind": "components",
-      "label": "Replay as a guided tour",
-      "text": "Select Replay as a guided tour to learn the steps Copilot took.",
+      "label": "Copilot or Help",
+      "text": "Select Help to look something up; select Copilot to ask or have it draft.",
       "page": "page.home",
       "route": null
     },
     {
-      "id": "whatsnew.open",
+      "id": "doit.answer.next",
       "kind": "components",
-      "label": "See what's new",
-      "text": "The banner shows once per update.",
+      "label": "Next",
+      "text": "Answer, assume or skip, then Next.",
       "page": "page.home",
       "route": null
     },
     {
-      "id": "whatsnew.dismiss",
+      "id": "doit.answer.back",
       "kind": "components",
-      "label": "Dismiss",
-      "text": "What's new stays in Help.",
+      "label": "Back",
+      "text": "Select Back to change an earlier answer.",
       "page": "page.home",
       "route": null
     },
     {
-      "id": "whatsnew.page",
+      "id": "help.back",
       "kind": "components",
-      "label": "Open",
-      "text": "Try it out.",
+      "label": "Back",
+      "text": "Select Back to return to the list.",
       "page": "page.help",
-      "route": null
-    },
-    {
-      "id": "whatsnew.group",
-      "kind": "components",
-      "label": "New on a page",
-      "text": "Open a group to see each control.",
-      "page": "page.help",
-      "route": null
-    },
-    {
-      "id": "whatsnew.show-me",
-      "kind": "components",
-      "label": "Show me",
-      "text": "Some controls need a sprint open.",
-      "page": "page.help",
-      "route": null
-    },
-    {
-      "id": "copilot.feedback",
-      "kind": "components",
-      "label": "Was this right?",
-      "text": "“Doesn't match what I see” tells PointZero its guide is out of date there.",
-      "page": "page.home",
-      "route": null
-    },
-    {
-      "id": "help.practice.start",
-      "kind": "components",
-      "label": "Start a practice sprint",
-      "text": "Try every phase and Copilot on it; delete it from Ideas when you are done.",
-      "page": "page.help",
-      "route": null
-    },
-    {
-      "id": "settings.copilot.trust",
-      "kind": "components",
-      "label": "Ask before acting",
-      "text": "Choose how often Copilot stops to ask you during Do it for me.",
-      "page": "page.settings",
-      "route": null
-    },
-    {
-      "id": "analyse.run.view",
-      "kind": "components",
-      "label": "Stage name",
-      "text": "Select a stage's name to read what it produced.",
-      "page": "page.sprint.analyse",
-      "route": null
-    },
-    {
-      "id": "concept.what-if",
-      "kind": "concepts",
-      "label": "What if",
-      "text": "A simulation in Decide: try other pillar scores and see the score and verdict PointZero's own calculation would give. Nothing is saved, and evidence is not simulated.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "concept.guide-health",
-      "kind": "concepts",
-      "label": "Guide health",
-      "text": "How well the help matches the app: controls the guide describes that were not on the page, things on the page the guide does not describe, and your feedback on answers. Shown in Help, worst first.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "concept.practice-sprint",
-      "kind": "concepts",
-      "label": "Practice sprint",
-      "text": "A finished sprint with sample data, started from Help, for trying PointZero and Copilot without touching your own work. It is labelled Practice wherever it appears and left out of Idea Scout.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "concept.origin",
-      "kind": "concepts",
-      "label": "AI or you",
-      "text": "Content the AI wrote carries an “AI” label and a faint purple highlight; if you changed it afterwards it says “AI, edited by you”. Your own writing is unmarked. Hover a label to see which model wrote it and how. The score and the verdict are neither: PointZero's code computes them. Reports carry the same labels.",
-      "page": null,
-      "route": null
-    },
-    {
-      "id": "rule.origin-recorded",
-      "kind": "rules",
-      "label": "PointZero records who wrote each part",
-      "text": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Copilot, or by your typing. Sprints from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing.",
-      "page": null,
       "route": null
     }
   ],
-  "changed": [
-    {
-      "id": "home.view-all",
-      "fields": [
-        "label",
-        "description",
-        "does",
-        "help",
-        "aliases"
-      ]
-    }
-  ],
+  "changed": [],
   "removed": []
 }

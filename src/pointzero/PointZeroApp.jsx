@@ -25,8 +25,8 @@ import HealthBanner from './views/settings/HealthBanner.jsx'
 import CopilotPanel from './views/copilot/CopilotPanel.jsx'
 import GuideLayer from './views/copilot/GuideLayer.jsx'
 import ControlLayer from './views/copilot/ControlLayer.jsx'
-import { togglePanel } from './core/copilot/host.js'
-import { Sparkles } from 'lucide-react'
+import { togglePanel, toggleHelp } from './core/copilot/host.js'
+import { Sparkles, CircleHelp, Settings as SettingsIcon } from 'lucide-react'
 import NotFound from './NotFound.jsx'
 import { LogoLockup, LogoMark } from './design/components/Logo.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
@@ -65,6 +65,10 @@ function useReviewCount() {
   return n
 }
 
+/** Help and Settings on the dark bar: quiet until hovered; Settings underlined while open. */
+const barButton = ({ isActive }) =>
+  `inline-flex h-9 items-center rounded-md border text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus' : 'border-transparent hover:border-ink-muted'}`
+
 const navClass = ({ isActive }) =>
   `inline-flex h-14 items-center border-b-2 px-1 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-medium' : 'border-transparent hover:border-ink-muted'}`
 
@@ -81,19 +85,28 @@ function Header() {
         <nav aria-label="Primary" className="flex min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New sprint</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Ideas</NavLink>
-          <NavLink to="/settings" data-pz-id="shell.nav.settings" className={navClass} onMouseEnter={preload('settings')} onFocus={preload('settings')}>Settings</NavLink>
-          <NavLink to="/help" data-pz-id="shell.nav.help" className={navClass} onMouseEnter={preload('help')} onFocus={preload('help')}>Help</NavLink>
           <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} onMouseEnter={preload('review')} onFocus={preload('review')} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
             Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-copilot bg-copilot-tint px-1 text-caption tabular-nums text-ink">{review}</span>}
           </NavLink>
         </nav>
+        {/* Help and Settings sit beside Copilot (user, 2026-12-02): Help opens
+            the Copilot window on its Help tab; Settings is an icon. */}
+        <div className="ml-auto flex flex-shrink-0 items-center gap-1">
+          <button type="button" data-pz-id="shell.help" onClick={toggleHelp} title="Help: search, and Show me on any control"
+            className={`${barButton({ isActive: false })} gap-1.5 px-2.5`}>
+            <CircleHelp size={18} strokeWidth={1.5} aria-hidden="true" /><span className="hidden sm:inline">Help</span>
+          </button>
+          <NavLink to="/settings" data-pz-id="shell.settings" aria-label="Settings" title="Settings" className={(a) => `${barButton(a)} w-9 justify-center`} onMouseEnter={preload('settings')} onFocus={preload('settings')}>
+            <SettingsIcon size={18} strokeWidth={1.5} aria-hidden="true" />
+          </NavLink>
+        </div>
         <button
           type="button"
           data-pz-id="shell.copilot"
           onClick={togglePanel}
           aria-keyshortcuts="Control+K Meta+K"
           title="Copilot (Ctrl+K or Cmd+K)"
-          className="pz-copilot-button group ml-auto inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
+          className="pz-copilot-button group inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
           <Sparkles size={16} strokeWidth={1.5} className="text-page transition-transform duration-300 ease-out-soft group-hover:rotate-12 group-hover:scale-110" aria-hidden="true" />Copilot
           <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>

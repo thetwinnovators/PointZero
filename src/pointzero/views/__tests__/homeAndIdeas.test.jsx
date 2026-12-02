@@ -78,8 +78,8 @@ describe('IdeasView', () => {
     at('/ideas', <IdeasView />)
     const card = (await screen.findByRole('link', { name: 'Alpha' })).closest('article')
     expect(within(card).getByText('80')).toBeTruthy()
-    expect(within(card).getByText('5/5 pillars')).toBeTruthy()
-    expect(within(card).getByText('0 of 5 backed')).toBeTruthy()
+    expect(within(card).getByLabelText('5 of 5 pillars scored')).toBeTruthy()
+    expect(within(card).getByRole('meter', { name: 'Evidence coverage' }).getAttribute('aria-valuetext')).toBe('0 of 5 pillars backed')
     expect(within(card).getByText('Validate')).toBeTruthy()     // capped: no evidence
     expect(screen.getByText(/Suggested by Scout \(1\)/)).toBeTruthy()
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)

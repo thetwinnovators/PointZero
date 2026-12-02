@@ -92,6 +92,46 @@
       "explain": "A skipped question is listed under Assumptions for review."
     },
     {
+      "id": "doit.answer.next",
+      "label": "Next",
+      "description": "Button under a Do it for me question.",
+      "does": "Goes to the next question. Choosing an answer moves on by itself.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Answer, assume or skip, then Next.",
+      "explain": "Copilot asks one question at a time, at most five, and only what your request does not already say."
+    },
+    {
+      "id": "doit.answer.back",
+      "label": "Back",
+      "description": "Button under a Do it for me question, from the second on.",
+      "does": "Returns to the previous question; your answer is kept.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Select Back to change an earlier answer.",
+      "explain": "Nothing is planned until you select Continue (or Just start) on the last question."
+    },
+    {
       "id": "doit.answer.continue",
       "label": "Continue",
       "description": "Continue under Copilot's questions.",

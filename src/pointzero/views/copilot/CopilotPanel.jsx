@@ -11,13 +11,14 @@
 import AnswerFeedback from './AnswerFeedback.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sparkles, X, Send, Square, Info, OctagonX } from 'lucide-react'
+import { Sparkles, X, Send, Square, Info, OctagonX, CircleHelp } from 'lucide-react'
+import HelpBrowser from '../help/HelpBrowser.jsx'
 import DoItPanel from './DoItPanel.jsx'
 import { subscribeDoIt, startDoIt, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
-import { subscribeCopilotHost, subscribePanel, setPanelOpen, takePending, getCopilotHost } from '../../core/copilot/host.js'
+import { subscribeCopilotHost, subscribePanel, setPanelOpen, setPanelTab, takePending, getCopilotHost } from '../../core/copilot/host.js'
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
 import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
@@ -71,10 +72,12 @@ export default function CopilotPanel() {
   // motion (reduced motion, or no layout engine) it leaves at once.
   const [shown, setShown] = useState(false)
   const exitTimer = useRef(null)
+  const [tab, setTab] = useState('copilot')
   useEffect(() => {
     const off = subscribePanel((p) => {
       clearTimeout(exitTimer.current)
       setOpen(p.open)
+      setTab(p.tab ?? 'copilot')
       if (p.open) setShown(true)
       else if (!animates()) setShown(false)
       else exitTimer.current = setTimeout(() => setShown(false), EXIT_MS)
@@ -223,12 +226,28 @@ export default function CopilotPanel() {
     >
       {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}
       <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
-      <header className="flex items-center gap-2 border-b border-line border-t-2 border-t-copilot px-4 py-3">
-        <Sparkles size={18} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
-        <h2 className="text-h3 text-ink">Copilot</h2>
-        <span className="text-caption font-normal text-ink">{host?.kind === 'sprint' ? `on “${host.latest()?.title}”` : host?.kind === 'composer' ? 'on the new sprint' : ''}</span>
-        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="ml-auto" disabled={inControl} title={inControl ? 'End Do It For Me first.' : undefined} />
+      {/* Two tabs (user, 2026-12-02): Copilot, and Help. */}
+      <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
+        <div role="tablist" aria-label="Copilot window" className="-mb-px flex">
+          {[['copilot', 'Copilot', Sparkles], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
+            <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
+              data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
+              className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
+              <Icon size={16} strokeWidth={1.5} className={tab === id ? 'text-copilot' : ''} aria-hidden="true" />{label}
+            </button>
+          ))}
+        </div>
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto" disabled={inControl} title={inControl ? 'End Do It For Me first.' : undefined} />
       </header>
+      {tab === 'help' ? (
+        <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
+          <HelpBrowser />
+        </div>
+      ) : (
+      <div role="tabpanel" id="panel-copilot" aria-labelledby="panel-tab-copilot" className="flex min-h-0 flex-1 flex-col">
+      {(host?.kind === 'sprint' || host?.kind === 'composer') && (
+        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink">Working on {host.kind === 'sprint' ? `“${host.latest()?.title}”` : 'the new sprint'}</p>
+      )}
       {inControl && (
         <div data-pz-control-ui="" className="flex justify-center border-b border-line px-4 py-2">
           <Button pzId="doit.end" variant="secondary" size="sm" icon={OctagonX} onClick={() => stopDoIt('button')} className="[&>svg]:text-drop-accent">End Do It For Me</Button>
@@ -315,6 +334,8 @@ export default function CopilotPanel() {
             : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} />}
         </form>
       </div>
+      </div>
+      )}
       </div>
     </aside>
   )

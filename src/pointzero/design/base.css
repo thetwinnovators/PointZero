@@ -112,6 +112,15 @@
     animation: pz-shimmer 1.6s linear infinite;
   }
 
+  /* The landing page's waves (GradientWaves.jsx), fading out downwards so
+     the form below sits on the plain page. */
+  .gradient-waves-container { position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+  .gradient-waves-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .pz-fade-bottom {
+    -webkit-mask-image: linear-gradient(to bottom, black 45%, transparent);
+    mask-image: linear-gradient(to bottom, black 45%, transparent);
+  }
+
   /* Technical surfaces (the user's Supernova reference): a faint graph-paper
      grid in the line colour, fading out downwards. */
   .pz-grid {

@@ -10,10 +10,10 @@
   ],
   "components": [
     {
-      "id": "shell.nav.settings",
+      "id": "shell.settings",
       "label": "Settings",
-      "description": "Navigation link in the header.",
-      "does": "Opens Settings: the model and web research.",
+      "description": "Gear icon beside Copilot in the header.",
+      "does": "Opens Settings: the local model, web research, and how often Copilot asks.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -21,7 +21,10 @@
         "page.settings"
       ],
       "help": "Open Settings to pick a model or set up web research.",
-      "explain": "Settings hold what PointZero runs on: the local model and the search service."
+      "explain": "Settings hold what PointZero runs on: the local model and the search service.",
+      "aliases": [
+        "shell.nav.settings"
+      ]
     },
     {
       "id": "shell.health.pick-model",

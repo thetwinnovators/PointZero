@@ -76,8 +76,9 @@ async function askDoIt(statement = HEALTH) {
 }
 async function answerHealthQuestions({ web = 'No' } = {}) {
   await inPanel().findByText('Who is the primary user?')
-  for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(inPanel().getByRole('button', { name: o }))
-  fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))
+  // One question at a time: each choice moves on to the next by itself.
+  for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
+  fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
   await inPanel().findByText('Plan: start a research sprint')
   await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
 }

@@ -23,11 +23,12 @@ function CornerMark({ corner }) {
   )
 }
 
-export function TechFrame({ children, className = '' }) {
+/** backdrop: what sits behind the top of the page (the landing page's waves); the faint grid otherwise. */
+export function TechFrame({ children, className = '', backdrop = null }) {
   return (
     <div className="relative isolate overflow-hidden">
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-[640px]">
-        <div className="pz-grid absolute inset-0" />
+      <div aria-hidden="true" className={`absolute inset-x-0 top-0 -z-10 ${backdrop ? 'pz-fade-bottom h-[560px]' : 'h-[640px]'}`}>
+        {backdrop ?? <div className="pz-grid absolute inset-0" />}
       </div>
       <div className={`relative mx-auto max-w-[1120px] md:my-4 md:border md:border-line ${className}`}>
         <CornerMark corner="top-left" />

@@ -23,6 +23,20 @@ import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { manifest, lookup } from '../../manifest/index.js'
 import { auditCopilot } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
+import HumanCursor from './HumanCursor.jsx'
+
+// Show me walks you there (user, 2026-12-02): the cursor glides to the link
+// that opens the right page, clicks it, then glides to the control, so you
+// learn the way. Steady: each move takes at most this long.
+const GUIDE_GLIDE = 900
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+/** The header link, or sprint tab, that opens a page the guide names. */
+function wayTo(target) {
+  if (target?.to?.phase) return locate('sprint.stepper.phase', target.to.phase)
+  const NAV = { '/': 'shell.nav.new', '/ideas': 'shell.nav.ideas', '/review': 'shell.nav.review', '/settings': 'shell.settings' }
+  return NAV[target?.to?.route] ? locate(NAV[target.to.route]) : null
+}
+const pointOf = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(28, r.width / 2)), y: Math.round(r.top + Math.min(18, r.height / 2)) } }
 
 const typing = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 const pageTitle = (id) => manifest.pages.find((p) => p.id === id)?.title ?? id
@@ -66,6 +80,7 @@ export default function GuideLayer() {
   const [g, setG] = useState(getGuide())
   const [rect, setRect] = useState(null)
   const [found, setFound] = useState(null)   // { key, el }: the element found for a spot
+  const [guide, setGuide] = useState(null)   // the guiding cursor: { x, y, caption, ripple }
   const hovered = useRef(null)
   const pendingG = useRef(false)
   const menuRef = useRef(null)
@@ -101,6 +116,14 @@ export default function GuideLayer() {
     let cancelled = false
     if (!spot) return undefined
     ;(async () => {
+      const guided = typeof window.matchMedia === 'function' && !reducedMotion()
+      // Glide the cursor to an element, optionally showing a click there.
+      const glide = async (el, caption, click = false) => {
+        if (!guided || !el || cancelled) return
+        setGuide((g) => ({ ...pointOf(el), caption, ripple: g?.ripple ?? 0 }))
+        await sleep(GUIDE_GLIDE + 80)
+        if (click && !cancelled) { setGuide((g) => ({ ...g, ripple: (g?.ripple ?? 0) + 1 })); await sleep(380) }
+      }
       const c = manifest.components.find((x) => x.id === spot.anchor || (x.aliases ?? []).includes(spot.anchor))
       // A replay step names its page (a sprint's phase, or home): open it first.
       if (spot.route) {
@@ -119,6 +142,9 @@ export default function GuideLayer() {
         const where = whereIs(manifest, spot.anchor, ctx())
         if (where.target) {
           setNotice(`Taking you to ${pageTitle(where.target.page)}.`)
+          // Show the way: to the link that opens that page, and a click on it.
+          await glide(wayTo(where.target), `Go to ${pageTitle(where.target.page)}`, true)
+          if (cancelled) return
           if (where.target.to.route) navigate(where.target.to.route)
           else getCopilotHost()?.navigate?.(where.target.to.phase)
           el = await waitFor(() => locate(spot.anchor, spot.entity), 3000)
@@ -142,7 +168,9 @@ export default function GuideLayer() {
         }
         return
       }
-      el.scrollIntoView?.({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+      el.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+      await glide(el, `Here: ${spot.label ?? c?.label ?? 'this'}`)
+      if (cancelled) return
       setFound({ key: spotKey, el })
       setNotice(`Showing ${spot.label ?? c?.label ?? 'it'}.`)
       if (typeof el.focus === 'function') el.focus({ preventScroll: true })
@@ -266,6 +294,13 @@ export default function GuideLayer() {
   return (
     <div data-pz-guide>
       <p className="sr-only" role="status" aria-live="polite">{g.notice ?? ''}</p>
+
+      {/* The guiding cursor: it appears out of the Copilot logo the first time, then glides steadily. */}
+      {spot && guide && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[62]">
+          <HumanCursor target={{ x: guide.x, y: guide.y }} maxMs={GUIDE_GLIDE} ripple={guide.ripple} caption={target ? '' : guide.caption} label="Guide" />
+        </div>
+      )}
 
       {g.notice && !target && spot && (
         <div className="fixed bottom-4 left-1/2 z-[61] flex max-w-md -translate-x-1/2 items-start gap-2 rounded-md border border-copilot bg-page px-4 py-3 shadow-pop">

@@ -5,10 +5,10 @@
 // Resume (DF-6, DF-11, DF-13). Everything here is marked data-pz-control-ui,
 // so it keeps working while Copilot blocks input to the page.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, Play, PlayCircle, Square, RotateCcw, Inbox, Ban, Moon,
+  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, ChevronLeft, Play, PlayCircle, Square, RotateCcw, Inbox, Ban, Moon,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
@@ -54,45 +54,71 @@ function Card({ children, title, tone = 'copilot' }) {
   )
 }
 
+/**
+ * The questions, one at a time (user, 2026-12-02), with where you are
+ * ("Question 2 of 4"). Picking an answer moves on after a short pause; Back
+ * changes one. Just start is there throughout.
+ */
 function Questions({ s, questions }) {
   const [answers, setAnswers] = useState({})
-  const put = (id, a) => setAnswers((cur) => ({ ...cur, [id]: a }))
+  const [i, setI] = useState(0)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const q = questions[Math.min(i, questions.length - 1)]
+  const last = i >= questions.length - 1
+  const a = answers[q?.id]
+  const put = (id, value) => setAnswers((cur) => ({ ...cur, [id]: value }))
+  const finish = (justStart = false) => answerQuestions(answers, { justStart })
+  // A choice moves on by itself, after a moment to see it selected.
+  const choose = (value, { advance = true } = {}) => {
+    put(q.id, value)
+    clearTimeout(timer.current)
+    if (advance && !last) timer.current = setTimeout(() => setI((n) => Math.min(n + 1, questions.length - 1)), 320)
+  }
+  if (!q) return null
   return (
     <Card title={s.round > 1 ? 'A few more details' : 'A few questions before I plan this'}>
-      <p className="text-caption font-normal text-ink">Answer what you can. I only ask about what your request does not already say.</p>
-      {questions.map((q) => {
-        const a = answers[q.id]
-        return (
-          <fieldset key={q.id} className="flex flex-col gap-1.5 border-t border-line pt-2">
-            <legend className="text-body font-medium text-ink">{q.question}</legend>
-            <p className="text-caption font-normal text-ink">{q.why}</p>
-            {q.options.length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {q.options.map((o) => (
-                  <button key={o} type="button" data-pz-id="doit.answer.option" data-pz-entity-id={q.id} aria-pressed={a?.value === o}
-                    onClick={() => put(q.id, { value: o })}
-                    className={`h-7 rounded-sm border px-2 text-caption ${a?.value === o ? 'border-copilot bg-copilot-tint text-ink' : 'border-ink-muted text-ink hover:bg-subtle'}`}>{o}</button>
-                ))}
-              </div>
-            )}
-            {q.freeText && (
-              <TextField pzId="doit.answer.text" data-pz-entity-id={q.id} label={q.options.length ? 'Or in your words' : 'Your answer'}
-                value={a?.value && !q.options.includes(a.value) ? a.value : ''} onChange={(e) => put(q.id, { value: e.target.value })} />
-            )}
-            {!q.mustAnswer && (
-              <div className="flex gap-1">
-                <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => put(q.id, { assume: true })}>Let Copilot assume</Button>
-                <Button pzId="doit.answer.skip" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.skip} onClick={() => put(q.id, { skip: true })}>Skip</Button>
-              </div>
-            )}
-            {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Copilot will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
-          </fieldset>
-        )
-      })}
-      <div className="flex flex-wrap gap-2 pt-1">
-        <Button pzId="doit.answer.continue" variant="primary" size="sm" onClick={() => answerQuestions(answers)}>Continue</Button>
-        <Button pzId="doit.answer.just-start" variant="secondary" size="sm" onClick={() => answerQuestions(answers, { justStart: true })} disabled={questions.some((q) => q.mustAnswer && !answers[q.id]?.value)}>Just start</Button>
-        <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan}>Cancel</Button>
+      <div className="flex flex-col gap-1.5">
+        <p className="text-caption font-normal text-ink">I only ask what your request does not already say.</p>
+        <p className="font-mono text-caption font-normal text-ink">Question {i + 1} of {questions.length}</p>
+        <div className="flex gap-1" aria-hidden="true">
+          {questions.map((x, n) => (
+            <span key={x.id} className={`h-1 flex-1 rounded-xs transition-colors duration-300 ease-out-soft ${n < i || answers[x.id] ? 'bg-copilot' : n === i ? 'bg-copilot-tint' : 'bg-line'}`} />
+          ))}
+        </div>
+      </div>
+      <fieldset key={q.id} className="pz-page flex flex-col gap-2 pt-1">
+        <legend className="text-body font-medium text-ink">{q.question}</legend>
+        <p className="text-caption font-normal text-ink">{q.why}</p>
+        {q.options.length > 0 && (
+          <div className="flex flex-col gap-1">
+            {q.options.map((o) => (
+              <button key={o} type="button" data-pz-id="doit.answer.option" data-pz-entity-id={q.id} aria-pressed={a?.value === o}
+                onClick={() => choose({ value: o })}
+                className={`flex h-9 items-center rounded-sm border px-3 text-left text-body transition-colors duration-150 ${a?.value === o ? 'border-copilot bg-copilot-tint text-ink' : 'border-line bg-page text-ink hover:border-copilot hover:bg-copilot-tint'}`}>{o}</button>
+            ))}
+          </div>
+        )}
+        {q.freeText && (
+          <TextField pzId="doit.answer.text" data-pz-entity-id={q.id} label={q.options.length ? 'Or in your words' : 'Your answer'}
+            value={a?.value && !q.options.includes(a.value) ? a.value : ''} onChange={(e) => choose({ value: e.target.value }, { advance: false })}
+            onKeyDown={(e) => { if (e.key === 'Enter' && a?.value) { e.preventDefault(); if (last) finish(); else setI(i + 1) } }} />
+        )}
+        {!q.mustAnswer && (
+          <div className="flex gap-1">
+            <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => choose({ assume: true })}>Let Copilot assume</Button>
+            <Button pzId="doit.answer.skip" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.skip} onClick={() => choose({ skip: true })}>Skip</Button>
+          </div>
+        )}
+        {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Copilot will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+        {i > 0 && <Button pzId="doit.answer.back" variant="tertiary" size="sm" icon={ChevronLeft} onClick={() => { clearTimeout(timer.current); setI(i - 1) }}>Back</Button>}
+        {last
+          ? <Button pzId="doit.answer.continue" variant="primary" size="sm" onClick={() => finish()} disabled={q.mustAnswer && !a?.value}>Continue</Button>
+          : <Button pzId="doit.answer.next" variant="primary" size="sm" iconRight={ChevronRight} onClick={() => { clearTimeout(timer.current); setI(i + 1) }} disabled={q.mustAnswer && !a?.value}>Next</Button>}
+        <Button pzId="doit.answer.just-start" variant="secondary" size="sm" onClick={() => finish(true)} disabled={questions.some((x) => x.mustAnswer && !answers[x.id]?.value)}>Just start</Button>
+        <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan} className="ml-auto">Cancel</Button>
       </div>
     </Card>
   )

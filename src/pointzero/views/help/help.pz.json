@@ -10,10 +10,10 @@
   ],
   "components": [
     {
-      "id": "shell.nav.help",
+      "id": "shell.help",
       "label": "Help",
-      "description": "Navigation link in the header.",
-      "does": "Opens the Help center.",
+      "description": "Button beside Copilot in the header.",
+      "does": "Opens the Copilot window on its Help tab: search, the controls on this page with Show me, and topics. Select it again to close.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -25,7 +25,10 @@
         "page.help"
       ],
       "help": "Open Help to search for how to do something.",
-      "explain": "Help is generated from the same guide Copilot answers from."
+      "explain": "Help is generated from the same guide Copilot answers from.",
+      "aliases": [
+        "shell.nav.help"
+      ]
     },
     {
       "id": "help.search",
@@ -50,15 +53,43 @@
       "explain": "Copilot says when it does not know."
     },
     {
-      "id": "help.page",
-      "label": "Page",
-      "description": "A page heading in Help.",
-      "does": "Opens what that page does and its controls.",
+      "id": "help.topic",
+      "label": "Help topic",
+      "description": "A row in Help: a topic (Tours, Glossary, every page and control…) or a page in the list of pages.",
+      "does": "Opens that topic as its own list. Nothing expands in place.",
       "appearsOn": [
-        "page.help"
+        "page.help",
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.sprint.analyse",
+        "page.sprint.build",
+        "page.sprint.decide",
+        "page.sprint.define"
       ],
-      "help": "Open a page to see each control's help.",
-      "explain": "Generated from the app guide."
+      "help": "Select a topic to open it; Back returns to where you were.",
+      "explain": "Help reads as lists you step into, so the Copilot window stays short.",
+      "aliases": [
+        "help.page"
+      ]
+    },
+    {
+      "id": "help.back",
+      "label": "Back",
+      "description": "Link at the top of an open Help topic.",
+      "does": "Returns to the topic or list you came from.",
+      "appearsOn": [
+        "page.help",
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.sprint.analyse",
+        "page.sprint.build",
+        "page.sprint.decide",
+        "page.sprint.define"
+      ],
+      "help": "Select Back to return to the list.",
+      "explain": "Help remembers the topics you opened, so Back steps out one level at a time."
     },
     {
       "id": "help.show-me",

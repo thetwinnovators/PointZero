@@ -11,7 +11,7 @@
 import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, User, Cpu, Globe } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -23,6 +23,9 @@ import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
 import { Sparkles, Wand2 } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
+
+// The landing page's waves load after the page, as their own chunk.
+const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
 
 const STEPS = [
   { n: 1, phase: 'Define', who: 'You', icon: User, text: 'State the problem and answer a few discovery questions.' },
@@ -120,7 +123,7 @@ export default function HomeView() {
   }
 
   return (
-    <TechFrame>
+    <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
     <div className="mx-auto flex max-w-[760px] flex-col gap-8 px-6 pb-16 pt-8 md:pt-10">
       <div className="flex flex-col gap-3">
         {/* The step label, and one way to your ideas with how many are under way. */}
