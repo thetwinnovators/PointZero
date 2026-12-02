@@ -261,6 +261,18 @@
       "explain": "An intent with no link shows as a gap in the intent map."
     },
     {
+      "id": "discovery.form.intents",
+      "label": "User intents this persona has",
+      "description": "The checkboxes in the persona form.",
+      "does": "Links the persona to the user intents it has.",
+      "affects": "The persona card and its journey.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Tick each user intent this kind of person has.",
+      "explain": "A persona is a hypothesis built from the user intents until it is checked with real users."
+    },
+    {
       "id": "discovery.form.tests",
       "label": "Hypotheses that test it",
       "description": "The checkboxes for the register in the entry form.",

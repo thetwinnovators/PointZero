@@ -2,25 +2,25 @@
 // follow-up question, for writing down what the person says during a live
 // interview (user, 2026-12-02). Two columns on a wide screen; saved as you
 // type. Answers whose question was changed or removed are kept and listed.
+// It sits inside Define's "Questions and answers" card (user, 2026-12-02).
 
 import { NotebookPen } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
-import { Section } from './parts.jsx'
+import { SubBlock } from './parts.jsx'
 import { interviewView, answerList, setAnswer } from '../../core/interviewAnswers.js'
 
-export default function InterviewAnswers({ s }) {
+export default function InterviewAnswers({ s, actions = null }) {
   const { item } = s
   const v = interviewView(item)
   if (!v.rows.length) return null
   const write = (question, answer) => s.editField('interviewAnswers', setAnswer(answerList(s.latest.current), question, answer))
 
   return (
-    <Section
-      id="define-answers"
-      title="Interview answers"
+    <SubBlock
+      title="Answers"
       icon={NotebookPen}
       description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can."
-      actions={<span className="font-mono text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span>}
+      actions={<>{actions}<span className="font-mono text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
     >
       <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
         {v.rows.map((r) => (
@@ -49,6 +49,6 @@ export default function InterviewAnswers({ s }) {
           </ul>
         </div>
       )}
-    </Section>
+    </SubBlock>
   )
 }

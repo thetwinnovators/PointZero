@@ -171,18 +171,18 @@
     {
       "id": "define.questions.generate",
       "label": "Generate questions",
-      "description": "Button on Follow-up questions.",
+      "description": "Button on Follow-up questions, in Questions and answers.",
       "does": "Asks the model for 6 to 8 research questions about the problem.",
       "appearsOn": [
         "page.sprint.define"
       ],
-      "help": "Generate questions, then answer them in the Discovery interview.",
+      "help": "Generate questions, then write the answers under them, from a live interview or simulated.",
       "explain": "The questions draw out what the analysis needs: who, what they tried, what it costs."
     },
     {
       "id": "define.answers.question",
       "label": "Interview question",
-      "description": "A follow-up question in Interview answers, with a box for the answer under it.",
+      "description": "A follow-up question under Answers (Live interview), with a box for the answer under it.",
       "does": "Shows one question to ask in a live interview.",
       "appearsOn": [
         "page.sprint.define"
@@ -193,7 +193,7 @@
     {
       "id": "define.answers.answer",
       "label": "Their answer",
-      "description": "The box under each question in Interview answers.",
+      "description": "The box under each question in Answers (Live interview).",
       "does": "Keeps what the person said in answer to that question. Saved as you type.",
       "affects": "The project's interview answers.",
       "appearsOn": [
@@ -205,7 +205,7 @@
     {
       "id": "define.answers.count",
       "label": "Answered",
-      "description": "The count at the top of Interview answers.",
+      "description": "The count at the top of Answers (Live interview).",
       "does": "Says how many questions have an answer.",
       "appearsOn": [
         "page.sprint.define"
@@ -216,7 +216,7 @@
     {
       "id": "define.answers.orphans",
       "label": "Answers to questions that changed",
-      "description": "The list at the end of Interview answers.",
+      "description": "The list at the end of Answers (Live interview).",
       "does": "Keeps answers whose question was edited or removed above.",
       "appearsOn": [
         "page.sprint.define"
@@ -225,9 +225,20 @@
       "explain": "Nothing said in an interview is thrown away when a question changes."
     },
     {
+      "id": "define.answers.mode",
+      "label": "Whose answers",
+      "description": "Switch above the answers in Questions and answers: Live interview or Simulated.",
+      "does": "Shows either the answer boxes for a live interview or the answers PointZero writes as the target user.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Choose Live interview to write down what a real person said; Simulated to have PointZero answer as the target user.",
+      "explain": "Both are kept; switching only changes which one you see. Live answers are evidence, simulated answers are inference."
+    },
+    {
       "id": "define.interview.generate",
       "label": "Answer as the target user",
-      "description": "Button on Discovery interview.",
+      "description": "Button on Answers (Simulated), in Questions and answers.",
       "does": "Has the model answer the questions in the voice of the target user.",
       "appearsOn": [
         "page.sprint.define"

@@ -27,7 +27,7 @@ export const COPILOT_FIELDS = {
   title: 'Title',
   problemStatement: 'Problem statement',
   followUpQuestions: 'Follow-up questions',
-  problemDiscovery: 'Discovery interview',
+  problemDiscovery: 'Simulated answers',
   intentDiscovery: 'Intent-driven discovery',
   competitiveResearch: 'Competitive research',
   aiConcept: 'Concept critique',

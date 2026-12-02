@@ -1,5 +1,5 @@
 {
-  "version": "84941507",
+  "version": "9f328bfd",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -256,6 +256,14 @@
       "kind": "components",
       "label": "It serves",
       "text": "Tick each business or user intent this one helps achieve.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "discovery.form.intents",
+      "kind": "components",
+      "label": "User intents this persona has",
+      "text": "Tick each user intent this kind of person has.",
       "page": "page.client.users",
       "route": null
     },
@@ -812,6 +820,14 @@
       "route": null
     },
     {
+      "id": "settings.model.vision",
+      "kind": "components",
+      "label": "Model for screenshots",
+      "text": "Pick an installed vision model, such as qwen2.5vl:3b, to add screenshots to a heuristic review.",
+      "page": "page.settings",
+      "route": null
+    },
+    {
       "id": "define.answers.question",
       "kind": "components",
       "label": "Interview question",
@@ -840,6 +856,14 @@
       "kind": "components",
       "label": "Answers to questions that changed",
       "text": "Copy an answer into the box of the reworded question if it still fits.",
+      "page": "page.sprint.define",
+      "route": null
+    },
+    {
+      "id": "define.answers.mode",
+      "kind": "components",
+      "label": "Whose answers",
+      "text": "Choose Live interview to write down what a real person said; Simulated to have PointZero answer as the target user.",
       "page": "page.sprint.define",
       "route": null
     },
@@ -1398,6 +1422,13 @@
       "id": "define.problem.statement",
       "fields": [
         "does"
+      ]
+    },
+    {
+      "id": "define.questions.generate",
+      "fields": [
+        "description",
+        "help"
       ]
     },
     {

@@ -9,11 +9,13 @@ import ReviewBadge from '../review/ReviewBadge.jsx'
 import AttachmentsPanel from './AttachmentsPanel.jsx'
 import InterviewAnswers from './InterviewAnswers.jsx'
 import { useState } from 'react'
-import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive } from 'lucide-react'
+import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
-import { Section, GeneratedField } from './parts.jsx'
+import { Section, GeneratedField, SubBlock } from './parts.jsx'
+import { Segmented } from '../../design/components/Misc.jsx'
+import { interviewView } from '../../core/interviewAnswers.js'
 import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
 import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble } from '../../core/intentDiscovery.js'
 import { downloadDiscoveryHtml } from '../../core/intentDiscoveryExport.js'
@@ -145,9 +147,87 @@ function IntentDiscovery({ s }) {
   )
 }
 
-export default function DefinePhase({ s }) {
+/**
+ * Follow-up questions, the live interview answers and the simulated answers
+ * in one card (user, 2026-12-02): the questions first, then the answers, with
+ * a switch between what a real person said and what PointZero infers.
+ */
+function QuestionsAndAnswers({ s }) {
   const { item } = s
   const questions = item.followUpQuestions ?? ''
+  const live = interviewView(item)
+  const [mode, setMode] = useState(() => (live.answered > 0 || !String(item.problemDiscovery ?? '').trim() ? 'live' : 'simulated'))
+  const switcher = (
+    <Segmented pzId="define.answers.mode" label="Whose answers" value={mode} onChange={setMode}
+      options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
+  )
+  return (
+    <Section
+      id="define-interview"
+      title="Questions and answers"
+      icon={HelpCircle}
+      description="The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say."
+    >
+      <GeneratedField
+        bare
+        pzId="define.questions.generate"
+        origin={originOf(item, 'followUpQuestions')}
+        title="Follow-up questions"
+        icon={HelpCircle}
+        description="Who exactly has the problem, what they have tried, what it costs."
+        value={questions}
+        onChange={(v) => s.editField('followUpQuestions', v)}
+        onGenerate={() => s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))}
+        onStop={s.stopGenerating}
+        generating={s.generating === 'followUpQuestions'}
+        busyText={questions ? 'Writing…' : 'Loading the model; the first words can take about 30 seconds…'}
+        generateLabel="Generate questions"
+        placeholder="Write your own questions, or generate them."
+        disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
+        rows={6}
+        reviewTarget="followUpQuestions"
+        previewOpen={false}   // collapsed (user, 2026-12-02): the questions are listed again with their answer boxes below
+        previewColumns       // two columns when opened (user, 2026-12-02)
+        badge={<ReviewBadge item={item} target="followUpQuestions" />}
+      />
+
+      <div className="border-t border-line pt-5">
+        {!questions.trim() ? (
+          <SubBlock title="Answers" icon={MessageSquare} description="Write or generate the questions first; the answers go under them." />
+        ) : mode === 'live' ? (
+          live.rows.length ? <InterviewAnswers s={s} actions={switcher} />
+            : <SubBlock title="Answers" icon={MessageSquare} actions={switcher} description="Number the questions (1., 2., …) to get an answer box under each one." />
+        ) : (
+          <GeneratedField
+            bare
+            pzId="define.interview.generate"
+            origin={originOf(item, 'problemDiscovery')}
+            title="Answers"
+            icon={MessageSquare}
+            extraActions={switcher}
+            description="The answers as the target user would give them. PointZero answers in the user's voice, so they are its inference, not evidence; write them from real interviews if you have them. The analysis unlocks once there are answers."
+            value={item.problemDiscovery ?? ''}
+            onChange={(v) => s.editField('problemDiscovery', v)}
+            onGenerate={() => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))}
+            onStop={s.stopGenerating}
+            generating={s.generating === 'problemDiscovery'}
+            busyText="Interviewing…"
+            generateLabel="Answer as the target user"
+            regenerateLabel="Answer again"
+            placeholder="Write the answers here, question by question."
+            disabled={!questions.trim() || (!!s.generating && s.generating !== 'problemDiscovery')}
+            rows={10}
+            reviewTarget="problemDiscovery"
+            badge={<ReviewBadge item={item} target="problemDiscovery" />}
+          />
+        )}
+      </div>
+    </Section>
+  )
+}
+
+export default function DefinePhase({ s }) {
+  const { item } = s
   return (
     <div className="flex flex-col gap-8">
       {item.legacy && (
@@ -158,49 +238,7 @@ export default function DefinePhase({ s }) {
 
       <ProblemCard s={s} />
 
-      <GeneratedField
-        pzId="define.questions.generate"
-        origin={originOf(item, 'followUpQuestions')}
-        title="Follow-up questions"
-        icon={HelpCircle}
-        description="The questions to answer before designing anything: who exactly has the problem, what they have tried, what it costs."
-        value={questions}
-        onChange={(v) => s.editField('followUpQuestions', v)}
-        onGenerate={() => s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))}
-        onStop={s.stopGenerating}
-        generating={s.generating === 'followUpQuestions'}
-        busyText={questions ? 'Writing…' : 'Loading the model; the first words can take about 30 seconds…'}
-        generateLabel="Generate questions"
-        placeholder="Write your own questions, or generate them."
-        disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
-        reviewTarget="followUpQuestions"
-        previewOpen={false}   // collapsed (user, 2026-12-02): the questions are listed again with their answer boxes below
-        previewColumns       // two columns when opened (user, 2026-12-02)
-        badge={<ReviewBadge item={item} target="followUpQuestions" />}
-      />
-
-      <InterviewAnswers s={s} />
-
-      <GeneratedField
-        pzId="define.interview.generate"
-        origin={originOf(item, 'problemDiscovery')}
-        title="Discovery interview"
-        icon={MessageSquare}
-        description="The answers, as the target user would give them. Write them from real interviews if you have them; otherwise PointZero answers in the user's voice, and the answers are its inference, not evidence. The analysis unlocks once there are answers."
-        value={item.problemDiscovery ?? ''}
-        onChange={(v) => s.editField('problemDiscovery', v)}
-        onGenerate={() => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))}
-        onStop={s.stopGenerating}
-        generating={s.generating === 'problemDiscovery'}
-        busyText="Interviewing…"
-        generateLabel="Answer as the target user"
-        regenerateLabel="Answer again"
-        placeholder="Write the answers here, question by question."
-        disabled={!questions.trim() || (!!s.generating && s.generating !== 'problemDiscovery')}
-        rows={10}
-        reviewTarget="problemDiscovery"
-        badge={<ReviewBadge item={item} target="problemDiscovery" />}
-      />
+      <QuestionsAndAnswers s={s} />
 
       <AttachmentsPanel s={s} />
 

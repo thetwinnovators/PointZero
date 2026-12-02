@@ -32,11 +32,36 @@ export function Section({ title, icon: Icon, actions, children, description, id 
 }
 
 /**
+ * A part inside a Section (user, 2026-12-02: Define's questions and answers
+ * share one card): a smaller heading row with its own actions, no card.
+ */
+export function SubBlock({ title, icon: Icon, actions, children, description, pzId }) {
+  return (
+    <div className="flex flex-col gap-4" data-pz-id={pzId}>
+      {(title || actions) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {title && (
+            <h3 className="flex items-center gap-2 text-body font-semibold text-ink">
+              {Icon && <Icon size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
+              {title}
+            </h3>
+          )}
+          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        </div>
+      )}
+      {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
+      {children}
+    </div>
+  )
+}
+
+/**
  * A text field the model can fill (streamed) and the person can edit. Shows
  * Generate/Stop, a plain textarea, and a formatted preview once there is
  * text. `generateLabel` names the outcome ("Generate questions").
  * `previewOpen` sets whether the formatted view starts open (default open);
  * `previewColumns` lays a numbered list in it out in two columns on wide screens.
+ * `bare` renders it as a SubBlock inside another Section instead of its own card.
  */
 // Row by row (1 2 / 3 4), like the interview answers below the questions; the
 // list's own vertical spacing is swapped for the grid's gap so rows line up.
@@ -44,13 +69,14 @@ const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 m
 
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
   const has = typeof value === 'string' && value.trim().length > 0
+  const Wrap = bare ? SubBlock : Section
   return (
-    <Section
+    <Wrap
       title={title}
       icon={icon}
       description={description}
@@ -102,7 +128,7 @@ export function GeneratedField({
         </div>
       )}
       </AIContent>
-    </Section>
+    </Wrap>
   )
 }
 

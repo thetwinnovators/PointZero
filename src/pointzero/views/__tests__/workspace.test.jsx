@@ -68,12 +68,28 @@ describe('workspace', () => {
   it('Define has an answer box under each follow-up question, in two columns, saved as you type', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?\n2. COST: What does it cost them?' })]
     open('/sprints/s1?phase=define')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Live interview' }))
     const list = await screen.findByRole('list', { name: 'Questions and answers' })
     expect(list.className).toMatch(/md:grid-cols-2/)
     expect(screen.getByText('0 of 2 answered')).toBeTruthy()
     fireEvent.change(screen.getByLabelText(/Answer to question 2: COST/), { target: { value: 'About two hours a week.' } })
     expect(await screen.findByText('1 of 2 answered')).toBeTruthy()
     await waitFor(() => expect(store.saved.at(-1)?.interviewAnswers).toEqual([expect.objectContaining({ question: 'COST: What does it cost them?', answer: 'About two hours a week.' })]), { timeout: 2000 })
+  })
+
+  it('Define keeps questions, live answers and simulated answers in one card, with a switch between the answers', async () => {
+    store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?', problemDiscovery: 'Q1: Mostly carers of older patients.' })]
+    open('/sprints/s1?phase=define')
+    const card = (await screen.findByRole('heading', { name: 'Questions and answers' })).closest('section')
+    expect(within(card).getByRole('heading', { name: 'Follow-up questions' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Interview answers' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Discovery interview' })).toBeNull()
+    // No live answers yet but simulated ones exist: it opens on Simulated.
+    expect(within(card).getByRole('radio', { name: 'Simulated' }).getAttribute('aria-checked')).toBe('true')
+    expect(within(card).getByRole('button', { name: 'Answer again' })).toBeTruthy()
+    fireEvent.click(within(card).getByRole('radio', { name: 'Live interview' }))
+    expect(within(card).getByRole('list', { name: 'Questions and answers' })).toBeTruthy()
+    expect(within(card).queryByRole('button', { name: 'Answer again' })).toBeNull()
   })
 
   it('Build gives implementation prompts for the chosen tool, and the complete PRD only above 80', async () => {
