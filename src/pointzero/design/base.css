@@ -194,6 +194,16 @@
     .pz-glass { background-color: var(--color-page); }
   }
 
+  /* The headline's question mark (user, 2026-12-02): only its dot is teal,
+     the bright teal of the logo's dot. A teal copy of the mark sits on top,
+     clipped to the dot; the hook stays ink. */
+  .pz-teal-dot { position: relative; display: inline-block; }
+  .pz-teal-dot > span {
+    position: absolute; inset: 0;
+    color: var(--color-focus);
+    clip-path: inset(66% 0 0 0);
+  }
+
   /* A filled text field or text box (Field.jsx, user 2026-12-02): a teal
      border on a teal lighter than primary-tint. The same for what you typed
      and what the AI filled in; an AI pill inside marks the latter. */

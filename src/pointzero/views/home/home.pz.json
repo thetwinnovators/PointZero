@@ -49,7 +49,7 @@
     },
     {
       "id": "home.composer.start",
-      "label": "Start",
+      "label": "Start new project",
       "description": "The primary button under the composer.",
       "does": "Creates the project and opens it with its first discovery questions.",
       "affects": "Creates a new project.",
@@ -186,7 +186,7 @@
     },
     {
       "id": "home.client.start",
-      "label": "Start",
+      "label": "Start new project",
       "description": "The primary button of the Understand a client form.",
       "does": "Creates the client project and opens its first phase, Frame, for the rest of the intake.",
       "affects": "Creates a new project.",
@@ -227,7 +227,7 @@
       "appearsOn": [
         "page.home"
       ],
-      "help": "Pick the kind of project, describe the problem, then select Start.",
+      "help": "Pick the kind of project, describe the problem, then select Start new project.",
       "explain": "Only the look sets it apart: everything in it works as before."
     }
   ]

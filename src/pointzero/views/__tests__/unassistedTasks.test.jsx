@@ -73,7 +73,7 @@ describe('core tasks with no Copilot and no help', () => {
   it('1. start a project from a problem statement', async () => {
     app('/')
     fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
-    use(screen.getByRole('button', { name: 'Start' }))
+    use(screen.getByRole('button', { name: 'Start new project' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?run=questions$/))
     expect(store.saved[0].title).toBeTruthy()
   })

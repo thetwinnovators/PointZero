@@ -35,7 +35,7 @@ afterEach(() => { vi.useRealTimers() })
 describe('HomeView', () => {
   it('keeps Start disabled with the reason until the statement and title are valid', async () => {
     at('/', <HomeView />)
-    const start = screen.getByRole('button', { name: 'Start' })
+    const start = screen.getByRole('button', { name: 'Start new project' })
     expect(start.disabled).toBe(true)
     expect(screen.getByText('Describe the problem to start.')).toBeTruthy()
 

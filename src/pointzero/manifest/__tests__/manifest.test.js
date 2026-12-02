@@ -56,7 +56,7 @@ describe('the bundled manifest', () => {
     expect(manifest.components.length).toBeGreaterThan(30)
     expect(lookup('concept.pillar-coverage').definition).toMatch(/five pillars/)
     expect(lookup('rule.build-needs-evidence').explanation).toMatch(/60%/)
-    expect(lookup('home.composer.start').label).toBe('Start')
+    expect(lookup('home.composer.start').label).toBe('Start new project')
   })
 })
 

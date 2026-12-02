@@ -15,6 +15,7 @@
 // failing rule shown beside it (FR-3).
 
 import { TechFrame } from '../../design/components/Frame.jsx'
+import { SLOGAN } from '../../ui/AppFooter.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
@@ -194,14 +195,14 @@ export default function HomeView() {
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 self-stretch">
-        <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">New project</p>
+        <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">{SLOGAN}</p>
         <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
           Your projects
           {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
         </div>
-        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px] lg:whitespace-nowrap">{mode === 'idea' ? 'What problem do you want to solve?' : 'What is your client trying to solve?'}</h1>
+        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px] lg:whitespace-nowrap">{mode === 'idea' ? 'What problem do you want to solve' : 'What is your client trying to solve'}<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
         <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
           {mode === 'idea'
             ? 'Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.'
@@ -267,7 +268,7 @@ export default function HomeView() {
             Save as draft
           </Button>
           <Button pzId="home.composer.start" className="ml-auto" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
-            Start
+            Start new project
           </Button>
         </div>
         {!check.ok && (
@@ -341,7 +342,7 @@ export default function HomeView() {
             Save as draft
           </Button>
           <Button pzId="home.client.start" className="ml-auto" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
-            Start
+            Start new project
           </Button>
         </div>
         {!clientCheck.ok && (
