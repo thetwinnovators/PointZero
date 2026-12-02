@@ -171,6 +171,17 @@
       ],
       "help": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
       "explain": "Start saves what you typed, marked as known from you, and opens Frame."
+    },
+    {
+      "id": "home.composer",
+      "label": "New project panel",
+      "description": "The frosted panel holding the two kinds of project and the start form.",
+      "does": "Groups the choice of project kind with its form so they read as one step.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Pick the kind of project, describe the problem, then select Start.",
+      "explain": "Only the look sets it apart: everything in it works as before."
     }
   ]
 }

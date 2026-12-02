@@ -201,6 +201,9 @@ export default function HomeView() {
         </div>
       </div>
 
+      {/* The kind of project and its form sit on one frosted glass panel, so they
+          read as a unit above the waves (user, 2026-12-02). */}
+      <div data-pz-id="home.composer" className="pz-glass flex flex-col gap-6 rounded-md px-5 py-5 md:px-7 md:py-6">
       <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false) }} />
 
       {mode === 'idea' ? (
@@ -328,6 +331,7 @@ export default function HomeView() {
         </div>
       </form>
       )}
+      </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
         <div className="flex items-baseline justify-between gap-3">
