@@ -178,16 +178,17 @@
 
   /* Frosted glass (user, 2026-12-02): a translucent white panel that blurs
      what is behind it, with a light edge and a soft lift, to set a form apart
-     from a busy background. Falls back to a plain white card. A slight teal
+     from a busy background, with a strong blur so the frosting shows over
+     the soft waves (user, 2026-12-02). Falls back to a plain white card. A slight teal
      wash (25%) runs at 45 degrees from the top-left corner and fades out
      (user, 2026-12-02). */
   .pz-glass {
-    background-color: color-mix(in srgb, var(--color-page) 62%, transparent);
+    background-color: color-mix(in srgb, var(--color-page) 72%, transparent);
     background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 25%, transparent), transparent 60%);
     border: 1px solid color-mix(in srgb, var(--color-page) 80%, transparent);
     box-shadow: var(--shadow-raised), inset 0 1px 0 color-mix(in srgb, var(--color-page) 90%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(36px) saturate(160%);
+    backdrop-filter: blur(36px) saturate(160%);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .pz-glass { background-color: var(--color-page); }
