@@ -175,35 +175,35 @@ export function computeVerdict(item, ctx = {}) {
     }
   }
   if (composite < 45) {
-    return { verdict: 'DROP', rationale: `Composite ${composite} is below the 45 floor.` }
+    return { verdict: 'DROP', rationale: `Score ${composite} is below the 45 floor.` }
   }
   if (composite >= 70 && min.score >= 4) {
     if (coverage >= 0.6) {
       return {
         verdict: 'BUILD',
-        rationale: `Composite ${composite}, no pillar below 4, and ${Math.round(coverage * 100)}% of pillars backed by qualifying non-LLM evidence.`,
+        rationale: `Score ${composite}, no pillar below 4, and ${Math.round(coverage * 100)}% of pillars backed by qualifying non-LLM evidence.`,
       }
     }
     return {
       verdict: 'VALIDATE',
       rationale: evidenceMissing
-        ? `Composite ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only) — capped at VALIDATE until real evidence is gathered.`
-        : `Composite ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed) — capped at VALIDATE.${blockedNote}`,
+        ? `Score ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only) — capped at VALIDATE until real evidence is gathered.`
+        : `Score ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed) — capped at VALIDATE.${blockedNote}`,
     }
   }
   if (composite >= 55) {
     return {
       verdict: 'VALIDATE',
-      rationale: `Composite ${composite} is promising; weakest pillar is ${min.name} at ${min.score}/10 — validate its assumptions first.`,
+      rationale: `Score ${composite} is promising; weakest pillar is ${min.name} at ${min.score}/10 — validate its assumptions first.`,
     }
   }
   if (composite >= 45) {
     return {
       verdict: 'PARK',
-      rationale: `Composite ${composite} sits in the 45–54 park band; weakest pillar is ${min.name} at ${min.score}/10.`,
+      rationale: `Score ${composite} sits in the 45–54 park band; weakest pillar is ${min.name} at ${min.score}/10.`,
     }
   }
-  return { verdict: 'DROP', rationale: `Composite ${composite} is below the 45 floor.` }
+  return { verdict: 'DROP', rationale: `Score ${composite} is below the 45 floor.` }
 }
 
 // ── Time formatting ───────────────────────────────────────────────────────────

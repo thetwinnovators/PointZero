@@ -153,7 +153,7 @@ export function buildOnePagerMarkdown(item, verdictInfo) {
   if (unreviewedLabel(item)) lines.push(`> **${unreviewedLabel(item)}.**`, '')
 
   if (v?.verdict) lines.push(`**Verdict:** ${verdictText(v.verdict, item)}${v.rationale ? ` — ${v.rationale}` : ''}`)
-  if (item?.compositeScore != null) lines.push(`**Composite score:** ${item.compositeScore} / 100`)
+  if (item?.compositeScore != null) lines.push(`**Score:** ${item.compositeScore} / 100`)
   if (item?.wedge) lines.push(`**Wedge:** ${wedgeLabel(item.wedge)}`)
 
   const pitch = conceptPitch(item)

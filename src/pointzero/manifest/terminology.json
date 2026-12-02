@@ -1,0 +1,111 @@
+{
+  "about": "PointZero's terminology (Client Discovery update UX-18): one name per concept across the UI, Help, Copilot and reports. `use` is the name; `avoid` are words that must not stand in for it in anything a person reads (checked by scripts/pointzero/check-terms.mjs, which also stops existing uses from growing). `open` marks a naming decision still to be made.",
+  "terms": [
+    {
+      "id": "term.sprint",
+      "use": "sprint",
+      "definition": "One idea worked through Define, Analyse, Decide and Build to a scored verdict.",
+      "avoid": [],
+      "open": "The list of sprints is called Ideas, and the home page link says Your ideas, while every other place says sprint (New sprint, Open sprint, Compare sprints). Settle when D1 adds projects (Evaluate an idea / Understand a client): usability issue PZ-UX-007."
+    },
+    {
+      "id": "term.project",
+      "use": "project",
+      "definition": "Anything you start in PointZero: a sprint (Evaluate an idea) or a client discovery (Understand a client). Introduced in D1.",
+      "avoid": []
+    },
+    {
+      "id": "term.phase",
+      "use": "phase",
+      "definition": "One of the four parts of a sprint: Define, Analyse, Decide, Build. Client discovery has five: Frame, Understand the business, Understand users and intents, CX and UX research, Hypotheses and validation plan.",
+      "avoid": []
+    },
+    {
+      "id": "term.stage",
+      "use": "stage",
+      "definition": "One of the six steps of the analysis, always named (for example Pain point map), never by number alone.",
+      "avoid": [
+        "Retry stage (?:\\d|\\$\\{)",
+        "stage \\$\\{"
+      ]
+    },
+    {
+      "id": "term.step",
+      "use": "step",
+      "definition": "One action in a Do it for me plan.",
+      "avoid": []
+    },
+    {
+      "id": "term.score",
+      "use": "score",
+      "definition": "0 to 100, computed by PointZero's code from the five pillar scores.",
+      "avoid": [
+        "Composite (?:\\d|\\$\\{)",
+        "[Cc]omposite score"
+      ]
+    },
+    {
+      "id": "term.pillar",
+      "use": "pillar",
+      "definition": "One of five things a score is built from: Desirability, Feasibility, Viability, Defensibility, Responsibility.",
+      "avoid": []
+    },
+    {
+      "id": "term.verdict",
+      "use": "verdict",
+      "definition": "PointZero's call from the score and the evidence: Build, Validate, Park or Drop. Computed by code; never set by Copilot.",
+      "avoid": [
+        "recommendation"
+      ]
+    },
+    {
+      "id": "term.decision",
+      "use": "your decision",
+      "definition": "What you choose to do with an idea (Validated, Parked, Dropped). Yours, separate from the verdict.",
+      "avoid": []
+    },
+    {
+      "id": "term.evidence",
+      "use": "evidence",
+      "definition": "Something that is not the model's own claim (your discovery notes, or a source you confirmed) that backs a pillar.",
+      "avoid": []
+    },
+    {
+      "id": "term.hypothesis",
+      "use": "hypothesis",
+      "definition": "A statement to check with the client or real users. Everything client discovery produces is a hypothesis until validated.",
+      "avoid": []
+    },
+    {
+      "id": "term.copilot",
+      "use": "Copilot",
+      "definition": "PointZero's built-in helper. It drafts, explains and can do tasks with your approval; it never sets scores or verdicts.",
+      "avoid": [
+        "AI assistant",
+        "chatbot"
+      ]
+    },
+    {
+      "id": "term.do-it-for-me",
+      "use": "Do it for me",
+      "definition": "Copilot doing a whole task while you watch and approve each decision.",
+      "avoid": [
+        "Do It For Me"
+      ]
+    },
+    {
+      "id": "term.show-me",
+      "use": "Show me",
+      "definition": "Copilot's cursor guiding you to a control, the way you would get there yourself.",
+      "avoid": [
+        "Show Me"
+      ]
+    },
+    {
+      "id": "term.review",
+      "use": "Review",
+      "definition": "Where things Copilot made or assumed wait for you before they are final (Pending review).",
+      "avoid": []
+    }
+  ]
+}

@@ -323,7 +323,7 @@ function coverSlide(id, item, stamp) {
   const chipRow = []
   if (v?.verdict) chipRow.push({ label: 'Verdict', value: provisional(item) ? `${v.verdict} (provisional)` : v.verdict, tone: C.verd })
   if (unreviewedLabel(item)) chipRow.push({ label: 'Review', value: 'Contains unreviewed content', tone: C.verd })
-  if (item.compositeScore != null) chipRow.push({ label: 'Composite score', value: `${item.compositeScore} / 100`, tone: C.teal })
+  if (item.compositeScore != null) chipRow.push({ label: 'Score', value: `${item.compositeScore} / 100`, tone: C.teal })
   if (item.wedge) chipRow.push({ label: 'Wedge', value: wedgeLabel(item.wedge), tone: C.research })
   for (const cch of chipRow) {
     const w = Math.max(190, 26 + cch.value.length * 9)

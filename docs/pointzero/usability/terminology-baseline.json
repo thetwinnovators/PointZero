@@ -1,0 +1,9 @@
+{
+  "about": "Known uses of words the terminology file says to avoid, per file. They may only go down (usability issues PZ-UX-005, PZ-UX-008).",
+  "counts": {
+    "term.stage | stage \\$\\{ | src/pointzero/core/copilot/actions.js": 1,
+    "term.stage | stage \\$\\{ | src/pointzero/core/copilot/engine.js": 1,
+    "term.stage | stage \\$\\{ | src/pointzero/core/prompts.js": 1,
+    "term.stage | stage \\$\\{ | src/pointzero/views/copilot/doitStore.js": 1
+  }
+}

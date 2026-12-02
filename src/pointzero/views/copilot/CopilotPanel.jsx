@@ -262,7 +262,7 @@ export default function CopilotPanel() {
             </button>
           ))}
         </div>
-        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto" disabled={inControl} title={inControl ? 'End Do It For Me first.' : undefined} />
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
       </header>
       {tab === 'help' ? (
         <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
@@ -275,7 +275,7 @@ export default function CopilotPanel() {
       )}
       {inControl && (
         <div data-pz-control-ui="" className="flex justify-center border-b border-line px-4 py-2">
-          <Button pzId="doit.end" variant="secondary" size="sm" icon={OctagonX} onClick={() => stopDoIt('button')} className="[&>svg]:text-drop-accent">End Do It For Me</Button>
+          <Button pzId="doit.end" variant="secondary" size="sm" icon={OctagonX} onClick={() => stopDoIt('button')} className="[&>svg]:text-drop-accent">End Do it for me</Button>
         </div>
       )}
 

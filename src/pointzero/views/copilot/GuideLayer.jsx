@@ -24,6 +24,7 @@ import { manifest, lookup } from '../../manifest/index.js'
 import { auditCopilot } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
 import HumanCursor from './HumanCursor.jsx'
+import { studyBlocks } from '../../core/study.js'
 
 // Show me walks you there (user, 2026-12-02): the cursor glides to the link
 // that opens the right page, clicks it, then glides to the control, so you
@@ -251,7 +252,7 @@ export default function GuideLayer() {
       const { id, pendingG: next } = matchShortcut(e, { pendingG: pendingG.current })
       pendingG.current = next
       if (next) setTimeout(() => { pendingG.current = false }, 1500)
-      if (!id) return
+      if (!id || studyBlocks(id)) return
       e.preventDefault()
       const focusEl = document.activeElement?.closest?.('[data-pz-id]')
       const el = focusEl && focusEl !== document.body ? focusEl : hovered.current

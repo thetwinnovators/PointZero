@@ -553,8 +553,8 @@
     },
     {
       "id": "doit.end",
-      "label": "End Do It For Me",
-      "description": "The End Do It For Me button at the top of the Copilot panel.",
+      "label": "End Do it for me",
+      "description": "The End Do it for me button at the top of the Copilot panel.",
       "does": "Stops Copilot after the step it is on and gives you back control.",
       "appearsOn": [
         "page.home",

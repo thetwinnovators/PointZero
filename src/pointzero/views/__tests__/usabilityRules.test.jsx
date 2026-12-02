@@ -1,0 +1,95 @@
+// Usability rules as checks (Client Discovery update §5.3 and test 12): each
+// screen has one main heading (UX-1), at most one primary button (UX-10), and
+// a name on every button and link (UX-5, UX-16). Known breaks are listed
+// against their usability issue (docs/pointzero/usability/issues.md), so they
+// cannot spread and the list says when one is fixed.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+
+const store = vi.hoisted(() => ({ items: [] }))
+vi.mock('../../core/storage.js', async (orig) => ({ ...(await orig()), loadItems: vi.fn(async () => store.items.map((i) => structuredClone(i))), saveItem: vi.fn(async () => {}) }))
+vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn(async () => {}) }))
+vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'text' }) }))
+vi.mock('../../core/api.js', () => ({
+  auditCopilot: vi.fn(async () => ({})), scoutIdeas: vi.fn(), guideHealth: vi.fn(async () => ({ items: [] })),
+  researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(),
+  startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
+  getResearchSettings: vi.fn(async () => ({ settings: { searxngUrl: 'http://127.0.0.1:8888', engines: [], freshMonths: 12, agingMonths: 36 } })), saveResearchSettings: vi.fn(), testResearch: vi.fn(),
+  listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+}))
+vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ state: 'ok' })), subscribeHealth: (fn) => { fn({ state: 'ok', model: 'qwen2.5:7b' }); return () => {} }, getHealth: () => ({ state: 'ok' }), listModels: vi.fn(async () => []), isThinkingModel: () => false }))
+
+import HomeView from '../home/HomeView.jsx'
+import IdeasView from '../ideas/IdeasView.jsx'
+import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+import ReviewIndex from '../review/ReviewIndex.jsx'
+import HelpView from '../help/HelpView.jsx'
+import SettingsView from '../settings/SettingsView.jsx'
+import NotFound from '../../NotFound.jsx'
+
+const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+const sprint = (extra = {}) => ({
+  id: 's1', title: 'Gym churn', problemStatement: 'Independent gym owners lose members silently.', status: 'complete',
+  followUpQuestions: 'Q1', problemDiscovery: 'A1', updatedAt: '2026-12-01T00:00:00Z',
+  stage1: { what: 'x' }, stage2: [], stage3: [], stage4: [], stage6: { next30Days: ['a'] },
+  stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 7, evidence: [] }])) },
+  stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
+  ...extra,
+})
+const failed = () => sprint({ stage2: null, stageErrors: { stage1: null, stage2: 'truncated', stage3: null, stage4: null, stage5: null, stage6: null } })
+
+/** Known breaks of a rule on a screen, with the usability issue that tracks each. Remove a line when its issue is fixed. */
+const KNOWN = {
+  'Sprint: build': { primary: 2, issue: 'PZ-UX-001' },                 // the header's next best action and Generate full kit
+  'Build, with a failed stage': { primary: 2, issue: 'PZ-UX-001' },
+}
+
+function audit(root = document.body) {
+  const visible = (e) => !e.closest('[hidden],[aria-hidden="true"],.sr-only')
+  const controls = [...root.querySelectorAll('button, a[href]')].filter(visible)
+  const named = (e) => (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim()
+  return {
+    h1: [...root.querySelectorAll('h1')].filter(visible).length,
+    primary: controls.filter((b) => /\bbg-primary\b/.test(b.className) && /\btext-page\b/.test(b.className)).map(named),
+    unnamed: controls.filter((b) => !named(b) && !b.getAttribute('aria-labelledby')).map((b) => b.outerHTML.slice(0, 80)),
+  }
+}
+
+async function check(label, ready) {
+  await ready()
+  const a = audit()
+  const known = KNOWN[label]
+  expect(a.h1, `${label}: one main heading (UX-1)`).toBe(1)
+  expect(a.unnamed, `${label}: every button and link has a name (UX-5)`).toEqual([])
+  if (known?.primary) expect(a.primary.length, `${label}: known break ${known.issue}; when fixed, remove it from KNOWN`).toBe(known.primary)
+  else expect(a.primary.length, `${label}: at most one primary button (UX-10): ${a.primary.join(', ')}`).toBeLessThanOrEqual(1)
+}
+
+const at = (path, element, route = '*') => render(<MemoryRouter initialEntries={[path]}><Routes><Route path={route} element={element} /></Routes></MemoryRouter>)
+
+beforeEach(() => { store.items = [] })
+
+describe('usability rules on every screen', () => {
+  it('New sprint', async () => { at('/', <HomeView />); await check('New sprint', () => screen.findByRole('heading', { level: 1 })) })
+  it('Ideas', async () => { store.items = [sprint()]; at('/ideas', <IdeasView />); await check('Ideas', () => screen.findByRole('link', { name: 'Gym churn' })) })
+  it('Review', async () => { at('/review', <ReviewIndex />); await check('Review', () => screen.findByText('Nothing is waiting for you.')) })
+  it('Help', async () => { at('/help', <HelpView />); await check('Help', () => screen.findByLabelText('Search help')) })
+  it('Settings', async () => { at('/settings', <SettingsView />); await check('Settings', () => screen.findByRole('heading', { name: 'Settings', level: 1 })) })
+  it('Page not found', async () => { at('/nowhere', <NotFound />); await check('Page not found', () => screen.findByRole('heading', { level: 1 })) })
+
+  for (const phase of ['define', 'analyse', 'decide', 'build']) {
+    it(`Sprint: ${phase}`, async () => {
+      store.items = [sprint()]
+      at(`/sprints/s1?phase=${phase}`, <SprintWorkspace />, '/sprints/:id')
+      await check(`Sprint: ${phase}`, () => screen.findByText('Gym churn', { selector: 'h1' }))
+    })
+  }
+
+  it('Build, with a failed stage', async () => {
+    store.items = [failed()]
+    at('/sprints/s1?phase=build', <SprintWorkspace />, '/sprints/:id')
+    await check('Build, with a failed stage', () => screen.findByText('Gym churn', { selector: 'h1' }))
+  })
+})

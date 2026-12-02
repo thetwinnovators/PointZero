@@ -28,6 +28,10 @@ import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel, toggleHelp } from './core/copilot/host.js'
 import { Sparkles, CircleHelp, Settings as SettingsIcon } from 'lucide-react'
 import NotFound from './NotFound.jsx'
+import { initStudy, copilotHidden, helpHidden } from './core/study.js'
+
+// Study mode for usability sessions (?study=copilot-off | unassisted | off), read once at start.
+initStudy()
 import { LogoLockup, LogoMark } from './design/components/Logo.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
@@ -146,7 +150,7 @@ export default function PointZeroApp() {
       </a>
       <Header />
       <HealthBanner />
-      <WhatsNewBanner />
+      {!helpHidden() && <WhatsNewBanner />}
       {/* Copilot is a panel beside the page (PRD §9.2): opening it narrows
           the page instead of covering it. Below 1024 px it becomes a drawer
           over the page (PRD §7.8). */}
@@ -170,9 +174,9 @@ export default function PointZeroApp() {
         </Suspense>
         </PageMotion>
       </main>
-      <CopilotPanel />
+      {!copilotHidden() && <CopilotPanel />}
       </div>
-      <GuideLayer />
+      {!helpHidden() && <GuideLayer />}
       <ControlLayer />
       <ToastContainer />
     </div>

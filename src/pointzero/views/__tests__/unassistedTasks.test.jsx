@@ -1,0 +1,117 @@
+// The core tasks with no Copilot and no help (Client Discovery update §5.2,
+// test 13): "every screen is understandable without Copilot". Each task is
+// done with the screen alone, and every control it uses must be one that
+// study mode (?study=unassisted) leaves on screen.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+
+const store = vi.hoisted(() => ({ items: [], saved: [] }))
+vi.mock('../../core/storage.js', async (orig) => ({
+  ...(await orig()),
+  loadItems: vi.fn(async () => store.items.map((i) => structuredClone(i))),
+  saveItem: vi.fn(async (it) => {
+    store.saved.push(structuredClone(it))
+    store.items = store.items.some((x) => x.id === it.id) ? store.items.map((x) => (x.id === it.id ? structuredClone(it) : x)) : [...store.items, structuredClone(it)]
+  }),
+}))
+const runSprint = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../../core/runner.js', () => ({ runSprint }))
+vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'text' }) }))
+vi.mock('../../core/api.js', () => ({
+  auditCopilot: vi.fn(async () => ({})), scoutIdeas: vi.fn(),
+  researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(),
+  startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
+  listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
+  uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
+}))
+const pdf = vi.hoisted(() => vi.fn(async () => 'report.pdf'))
+vi.mock('../sprint/downloads.js', () => ({ downloadSprintPdf: pdf, fileName: () => 'f', saveBlob: () => {} }))
+
+import HomeView from '../home/HomeView.jsx'
+import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+import { hiddenAnchors } from '../../core/study.js'
+
+const HIDDEN = new Set(hiddenAnchors('unassisted'))
+const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+const source = (n) => ({ id: `ev-${n}`, source: 'web', confirmedAt: null, url: `https://example.org/${n}`, domain: 'example.org', claim: `${n} claim`, publishedDate: '2026-06-01', snippet: 'text' })
+const finished = () => ({
+  id: 's1', title: 'Gym churn', problemStatement: 'Independent gym owners lose members silently in the first 90 days.', status: 'complete',
+  followUpQuestions: 'Q1', problemDiscovery: 'A1', updatedAt: '2026-12-01T00:00:00Z',
+  stage1: { what: 'x' }, stage2: [], stage3: [], stage4: [], stage6: { next30Days: ['a'] },
+  stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 8, evidence: [source(n)] }])) },
+  stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
+})
+
+/** Click a control as a person would, and fail if study mode would have hidden it. */
+function use(el) {
+  const anchor = el.closest('[data-pz-id]')?.dataset.pzId
+  expect(HIDDEN.has(anchor), `the task used "${anchor}", which needs Copilot or help`).toBe(false)
+  fireEvent.click(el)
+}
+
+function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
+const app = (path) => render(
+  <MemoryRouter initialEntries={[path]}>
+    <Routes>
+      <Route path="/" element={<HomeView />} />
+      <Route path="/sprints/:id" element={<SprintWorkspace />} />
+    </Routes>
+    <Where />
+  </MemoryRouter>,
+)
+
+beforeEach(() => { store.items = []; store.saved = []; runSprint.mockClear(); pdf.mockClear() })
+
+describe('core tasks with no Copilot and no help', () => {
+  it('study mode hides Copilot and help, and nothing the tasks below need', () => {
+    for (const id of ['shell.copilot', 'home.composer.do-it', 'home.composer.improve', 'shell.help', 'help.show-me']) expect(HIDDEN.has(id)).toBe(true)
+    for (const id of ['home.composer.start', 'analyse.run.start', 'decide.evidence.confirm', 'decide.disposition.save', 'build.export.pdf']) expect(HIDDEN.has(id)).toBe(false)
+  })
+
+  it('1. start a sprint from a problem statement', async () => {
+    app('/')
+    fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
+    use(screen.getByRole('button', { name: 'Start' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?run=questions$/))
+    expect(store.saved[0].title).toBeTruthy()
+  })
+
+  it('2. run the analysis', async () => {
+    store.items = [{ ...finished(), status: 'draft', stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null }]
+    app('/sprints/s1?phase=analyse')
+    // Two buttons say Run analysis here (the header's next action and the stages panel): PZ-UX-011.
+    use((await screen.findAllByRole('button', { name: 'Run analysis' }))[0])
+    await waitFor(() => expect(runSprint).toHaveBeenCalledTimes(1))
+  })
+
+  it('3. find the verdict and why it is not Build, on the screen', async () => {
+    store.items = [finished()]
+    app('/sprints/s1?phase=decide')
+    expect(await screen.findByText('Why not Build?')).toBeTruthy()
+    expect(document.querySelector('[data-pz-id="decide.verdict"]').textContent).toMatch(/Score \d+/)   // the reason, in plain words
+  })
+
+  it('4. confirm a source, and see the evidence count change', async () => {
+    store.items = [finished()]
+    app('/sprints/s1?phase=decide')
+    use((await screen.findAllByRole('button', { name: /Desirability/ }))[0])
+    use(await screen.findByRole('button', { name: 'Confirm source' }))
+    await waitFor(() => expect(store.saved.at(-1)?.stage5.pillars.Desirability.evidence[0].confirmedAt).toBeTruthy())
+  })
+
+  it('5. record your decision', async () => {
+    store.items = [finished()]
+    app('/sprints/s1?phase=decide')
+    use(await screen.findByRole('radio', { name: 'Validated' }))
+    use(screen.getByRole('button', { name: 'Save decision' }))
+    await waitFor(() => expect(store.saved.at(-1)?.disposition?.value).toBe('validated'))
+  })
+
+  it('6. make the report', async () => {
+    store.items = [finished()]
+    app('/sprints/s1?phase=build')
+    use(await screen.findByRole('button', { name: 'PDF' }))
+    await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1))
+  })
+})

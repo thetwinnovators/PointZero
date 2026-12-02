@@ -241,7 +241,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
       <div class="k">Verdict</div>
       <div class="v words" style="color:${verdictColour(verdict)}">${esc(verdict)}</div>
       ${provisionalReason(it) ? `<div class="k" style="margin-top:2mm">${esc(provisionalReason(it))}</div>` : ''}
-      ${score !== null ? `<div class="k" style="margin-top:4mm">Composite</div>
+      ${score !== null ? `<div class="k" style="margin-top:4mm">Score</div>
         <div class="v">${score}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / 100</span></div>
         <div class="k" style="margin-top:2mm">${esc(pillarCoverageLine(it))}</div>` : ''}
     </div>` : ''}

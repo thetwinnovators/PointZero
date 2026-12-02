@@ -128,7 +128,7 @@ describe('buildOnePagerMarkdown', () => {
     expect(md).toContain('# FuelPulse — One-Pager')
     expect(md).toContain('**Verdict:** VALIDATE')
     expect(md).toContain('Composite 72 meets the BUILD bar')
-    expect(md).toContain('**Composite score:** 72 / 100')
+    expect(md).toContain('**Score:** 72 / 100')
     expect(md).toContain('## Pitch')
     expect(md).toContain('Real-time fuel spend tracking')
     expect(md).toContain('## Problem')

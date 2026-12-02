@@ -202,7 +202,7 @@ export function skipStep() { const s = session(); audit(s?.steps[s.cursor]?.id ?
 export function extendLimit() { dispatch({ type: 'extend' }); runLoop() }
 export function takeOver() { dispatch({ type: 'take-over' }); finish() }
 
-/** Esc or End Do It For Me (DF-6): stop after the step in progress, from any state. */
+/** Esc or End Do it for me (DF-6): stop after the step in progress, from any state. */
 export function stopDoIt(by = 'button') {
   const s = session()
   if (!s || TERMINAL.has(s.state)) return

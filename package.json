@@ -19,6 +19,7 @@
     "dev:pointzero": "concurrently -n server,vite -c cyan,magenta \"cd daemon && npm run pointzero\" \"node --use-system-ca node_modules/vite/bin/vite.js --config vite.pointzero.config.js\"",
     "check:pointzero-bundle": "node scripts/pointzero/check-bundle.mjs",
     "check:pointzero-design": "node scripts/pointzero/check-design.mjs",
+    "check:pointzero-terms": "node scripts/pointzero/check-terms.mjs",
     "check:pointzero-manifest": "node scripts/pointzero/check-manifest.mjs",
     "pointzero": "npm run build:pointzero && cd daemon && npm run pointzero",
     "test:pointzero": "vitest run src/pointzero && cd daemon && npx vitest run src/pointzero",

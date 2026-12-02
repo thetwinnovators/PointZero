@@ -45,7 +45,7 @@ describe('next best action', () => {
     expect(nextBestAction({ followUpQuestions: 'q', problemDiscovery: 'a' }).id).toBe('run')
     expect(nextBestAction({ status: 'running' }).id).toBe('watch')
     const partial = { ...sprint(), stage4: null, stageErrors: { stage4: 'parse-failed' } }
-    expect(nextBestAction(partial, { now: NOW })).toMatchObject({ id: 'retry-failed', label: 'Retry stage 4' })
+    expect(nextBestAction(partial, { now: NOW })).toMatchObject({ id: 'retry-failed', label: 'Retry Feasibility matrix' })
     expect(nextBestAction(sprint(), { now: NOW })).toMatchObject({ id: 'gather-evidence', phase: 'decide' })
     const backed = sprint(8)
     for (const n of NAMES.slice(0, 3)) backed.stage5.pillars[n].evidence = [{ id: n, source: 'user_discovery', claim: 'x' }]

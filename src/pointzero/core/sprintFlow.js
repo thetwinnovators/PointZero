@@ -98,7 +98,7 @@ export function nextBestAction(item, { running = false, now = new Date() } = {})
   }
   const stages = stageStates(item)
   const broken = stages.filter((s) => s.state === 'failed' || s.state === 'empty' || s.state === 'not-started')
-  if (broken.length) return { id: 'retry-failed', label: broken.length === 1 ? `Retry stage ${broken[0].n}` : 'Retry failed stages', phase: 'analyse', reason: `${broken.length} of 6 stages produced nothing usable.` }
+  if (broken.length) return { id: 'retry-failed', label: broken.length === 1 ? `Retry ${broken[0].label}` : 'Retry failed stages', phase: 'analyse', reason: `${broken.length} of 6 stages produced nothing usable.` }
 
   const verdict = itemVerdict(item, now)
   const cov = coverageSummary(item, { now })
