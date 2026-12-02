@@ -248,6 +248,18 @@
       "explain": "Both are kept; switching only changes which one you see. Live answers are evidence, simulated answers are inference."
     },
     {
+      "id": "define.answers.simulate",
+      "label": "Answer as the target user",
+      "description": "Button beside Whose answers, shown in Live interview.",
+      "does": "Switches to Simulated and has the model answer the questions in the voice of the target user.",
+      "affects": "The simulated answers. Your live interview answers are kept as they are.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use it when you have no interview yet. Replace the simulated answers with real ones when you can.",
+      "explain": "Simulated answers are the model’s inference, not evidence; live answers outweigh them in the analysis."
+    },
+    {
       "id": "define.interview.generate",
       "label": "Answer as the target user",
       "description": "Button on Answers (Simulated), in Questions and answers.",

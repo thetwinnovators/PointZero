@@ -157,9 +157,20 @@ function QuestionsAndAnswers({ s }) {
   const questions = item.followUpQuestions ?? ''
   const live = interviewView(item)
   const [mode, setMode] = useState(() => (live.answered > 0 || !String(item.problemDiscovery ?? '').trim() ? 'live' : 'simulated'))
+  const simulate = () => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))
   const switcher = (
-    <Segmented pzId="define.answers.mode" label="Whose answers" value={mode} onChange={setMode}
-      options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
+    <>
+      {/* In Live interview too (user, 2026-12-02): the simulated answers are one click away. */}
+      {mode === 'live' && (
+        <Button pzId="define.answers.simulate" variant="secondary" size="sm" icon={Sparkles}
+          disabled={!questions.trim() || !!s.generating}
+          onClick={() => { setMode('simulated'); simulate() }}>
+          Answer as the target user
+        </Button>
+      )}
+      <Segmented pzId="define.answers.mode" label="Whose answers" value={mode} onChange={setMode}
+        options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
+    </>
   )
   return (
     <Section
@@ -208,7 +219,7 @@ function QuestionsAndAnswers({ s }) {
             description="The answers as the target user would give them. PointZero answers in the user's voice, so they are its inference, not evidence; write them from real interviews if you have them. The analysis unlocks once there are answers, live or simulated, and reads both; live answers outweigh these."
             value={item.problemDiscovery ?? ''}
             onChange={(v) => s.editField('problemDiscovery', v)}
-            onGenerate={() => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))}
+            onGenerate={simulate}
             onStop={s.stopGenerating}
             generating={s.generating === 'problemDiscovery'}
             busyText="Interviewing…"
