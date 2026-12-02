@@ -220,7 +220,11 @@ export const provisionalByTrust = (step, trust) => trust === 'risky' && !!step.g
 
 /**
  * The plan for a task with these answers.
- * opts: { trust: 'strict'|'gates', model: string, exclude?: string[] }
+ * opts: { trust: 'strict'|'gates', model: string, exclude?: string[], keepStatement?: boolean }
+ *
+ * keepStatement: the person already wrote the problem statement (user,
+ * 2026-12-02: Copilot should not write what is already there). Copilot keeps
+ * it as written: nothing is drafted, and there is nothing of its own to approve.
  */
 export function buildPlan(task, known, opts = {}) {
   const exclude = new Set(opts.exclude ?? [])
@@ -229,11 +233,16 @@ export function buildPlan(task, known, opts = {}) {
   for (const s of task?.steps ?? []) {
     const unmet = s.when === 'webResearch' && !yes(known.webResearch?.value)
     if (unmet || exclude.has(s.id) || (s.dependsOn ?? []).some((d) => dropped.has(d))) { dropped.add(s.id); continue }
+    if (opts.keepStatement && s.id === 'approve-statement') continue
+    const keep = opts.keepStatement && s.id === 'draft-statement'
+      ? { label: 'Use your problem statement', does: 'Keeps the problem statement you wrote, as it is.', why: 'You already said what the problem is.', action: null, model: false, seconds: 1, modelCalls: 0 }
+      : null
     steps.push({
       id: s.id, label: s.label, does: s.does, why: s.why, anchor: s.anchor ?? null, entity: s.entity ?? null,
       gate: s.gate ?? null, action: s.action ?? null, model: !!s.model, optional: !!s.optional, reversible: !!s.reversible,
       dependsOn: s.dependsOn ?? [], seconds: Number(s.seconds) || 5, modelCalls: Number(s.modelCalls ?? (s.model ? 1 : 0)) || 0,
       approval: needsApproval(s, opts.trust), provisionalByTrust: provisionalByTrust(s, opts.trust), status: 'pending', startedAt: null, endedAt: null, entered: null, result: null, approvedBy: null,
+      ...(keep ?? {}),
     })
   }
   const optional = (task?.steps ?? []).filter((s) => s.optional && !(s.when === 'webResearch' && !yes(known.webResearch?.value))).map((s) => ({ id: s.id, label: s.label, included: !dropped.has(s.id) }))
@@ -242,6 +251,7 @@ export function buildPlan(task, known, opts = {}) {
     steps,
     optional,
     trust: opts.trust ?? 'strict',
+    keepStatement: !!opts.keepStatement,
     trustSetting: validTrust(opts.trustSetting),
     model: opts.model ?? null,
     estimateSeconds: steps.reduce((n, s) => n + s.seconds, 0),

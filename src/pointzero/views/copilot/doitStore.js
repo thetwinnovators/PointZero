@@ -20,7 +20,7 @@ import { manifest } from '../../manifest/index.js'
 import {
   taskFor, fillFromRequest, nextQuestions, answer, assumeTheRest, sufficient, buildPlan, newSession, reduce,
   overLimit, storedSessions, completedSessionCount, trustLevel, statementMessages, parseStatement, discoveryContext,
-  assumptionsFrom, projectContextFrom, JUST_START_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth, replayTour,
+  assumptionsFrom, projectContextFrom, JUST_START_RE, DOIT_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth, replayTour,
 } from '../../core/copilot/doit.js'
 import { newReviewItem, addReviewItems } from '../../core/review.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -89,9 +89,15 @@ export async function startDoIt({ request, research } = {}) {
   if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
   const host = getCopilotHost()
   const context = host?.kind === 'sprint' ? host.latest()?.projectContext : null
+  // What is already in the composer is the request (user, 2026-12-02): Copilot
+  // neither asks for it again nor rewrites it.
+  const typed = host?.kind === 'composer' ? String(host.composer?.()?.problemStatement ?? '').trim() : ''
+  if (!String(request ?? '').trim() && typed) request = typed
+  // A request ("Start a research about…") is not a statement: that one Copilot still writes.
+  const ownStatement = !!typed && !DOIT_RE.test(typed) && !validateNewSprint({ title: 'x', statement: typed }).errors?.statement
   let known = fillFromRequest(t, request, { research, context })
   if (JUST_START_RE.test(String(request ?? ''))) known = assumeTheRest(t, known, request)
-  set({ session: newSession({ request, task: t, known }), questions: [], health: null, exclude: [], showSummary: false, notice: null })
+  set({ session: { ...newSession({ request, task: t, known }), ownStatement }, questions: [], health: null, exclude: [], showSummary: false, notice: null })
   setPanelOpen(true)
   audit('start', 'requested', { request: String(request ?? '').slice(0, 300) })
   await clarifyOrPlan()
@@ -169,7 +175,7 @@ async function makePlan() {
   const items = await loadItems().catch(() => [])
   const trustSetting = getTrustSetting()
   const trust = trustLevel(completedSessionCount(items), trustSetting)
-  const plan = buildPlan(task(), s.known, { trust, trustSetting, model: OLLAMA_CONFIG.model, exclude: state.exclude })
+  const plan = buildPlan(task(), s.known, { trust, trustSetting, model: OLLAMA_CONFIG.model, exclude: state.exclude, keepStatement: !!s.ownStatement })
   dispatch({ type: 'plan', plan, known: s.known })
   set({ preauth: defaultPreauth(plan, s.known) })
   set({ questions: [] })
@@ -190,7 +196,7 @@ export function setExcluded(ids) {
   const s = session()
   if (!s || s.state !== 'awaiting-approval') return
   set({ exclude: ids })
-  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: ids }) })
+  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: ids, keepStatement: !!s.plan.keepStatement }) })
 }
 
 export function cancelPlan() {
@@ -513,6 +519,13 @@ export const EXECUTORS = {
     return { result: 'The composer is open.' }
   },
   'draft-statement': async (s) => {
+    if (s.plan?.keepStatement) {
+      const c = getCopilotHost()?.composer?.() ?? {}
+      if (String(c.problemStatement ?? '').trim()) {
+        await pointAt('home.composer.statement', null, 'Using your problem statement')
+        return { result: 'Kept your problem statement as written.', entered: { title: c.title, statement: c.problemStatement } }
+      }
+    }
     narrate('Writing a title and a problem statement')
     const { title, statement } = parseStatement(await model(statementMessages(s.request, s.known)))
     const v = validateNewSprint({ title: title || 'Untitled', statement })

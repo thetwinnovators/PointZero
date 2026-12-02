@@ -124,6 +124,22 @@ describe('Do it for me: questions fitted to the request (user, 2026-12-02)', () 
   })
 })
 
+describe('Do it for me with a statement already written (user, 2026-12-02)', () => {
+  it('keeps your statement: it is not asked for, drafted or put up for approval', async () => {
+    const mine = 'Gym members who lift log sets in one app and blood pressure in another, so they cannot see whether training helps their health.'
+    app()
+    await askDoIt(mine)
+    await inPanel().findByText('Who is the primary user?')
+    expect(inPanel().queryByText(/What problem should the project look at/)).toBeNull()
+    for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', 'No']) fireEvent.click(await inPanel().findByRole('button', { name: o }))
+    fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
+    const plan = await inPanel().findByRole('region', { name: 'Plan: start a research project' })
+    expect(plan.textContent).toMatch(/Use your problem statement/)
+    expect(plan.textContent).not.toMatch(/Approve the problem statement/)
+    expect(screen.getByLabelText(/Problem statement/).value).toBe(mine)
+  })
+})
+
 describe('Do it for me: the health and gym example (test 17)', () => {
   it('asks only what it needs, plans, works through the gates you approve, and ends with a summary', async () => {
     app()

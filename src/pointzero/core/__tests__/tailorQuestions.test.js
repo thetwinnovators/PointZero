@@ -66,3 +66,17 @@ describe('fitting the questions to the request', () => {
     expect(parseTailored(JSON.stringify({ clear: true, fit: [], probe: [] }), qs).clear).toBe(true)
   })
 })
+
+describe('a statement you already wrote (user, 2026-12-02)', () => {
+  it('is kept: nothing drafted, nothing of Copilot to approve, and the project still follows', async () => {
+    const { buildPlan } = await import('../copilot/doit.js')
+    const k = assumeTheRest(task, known, REQ)
+    const plan = buildPlan(task, k, { trust: 'gates', keepStatement: true })
+    const ids = plan.steps.map((s) => s.id)
+    expect(ids).not.toContain('approve-statement')
+    const d = plan.steps.find((s) => s.id === 'draft-statement')
+    expect(d).toMatchObject({ label: 'Use your problem statement', model: false, action: null })
+    expect(ids).toContain('create-sprint')
+    expect(plan.changes).not.toContain('Use your problem statement')
+  })
+})
