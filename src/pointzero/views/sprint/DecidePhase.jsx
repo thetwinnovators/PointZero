@@ -58,7 +58,7 @@ function PillarRow({ s, row, now }) {
         </span>
         <span className="col-start-2 flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink md:col-start-auto">
           {row.qualifying
-            ? <span className="inline-flex items-center gap-1 rounded-sm border border-build-accent bg-build-tint px-1.5 text-build">Backed</span>
+            ? <span className="inline-flex items-center gap-1 rounded-pill border border-build-accent bg-build-tint px-2 text-build">Backed</span>
             : <span className="inline-flex items-center gap-1 rounded-sm border border-line bg-subtle px-1.5">Not backed</span>}
           <span>{row.counts.discovery} yours · {row.counts.web} confirmed web · {row.counts.drafts} to review</span>
         </span>

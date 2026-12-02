@@ -154,7 +154,7 @@ export function FreshnessBadge({ freshness }) {
   const f = FRESHNESS[freshness] ?? FRESHNESS.undated
   const Icon = f.icon
   return (
-    <span className={`inline-flex h-6 items-center gap-1 rounded-sm border px-1.5 text-caption ${f.cls}`}>
+    <span className={`inline-flex h-6 items-center gap-1 rounded-pill border px-2 text-caption ${f.cls}`}>
       <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{f.label}
     </span>
   )

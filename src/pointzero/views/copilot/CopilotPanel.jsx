@@ -342,7 +342,7 @@ export default function CopilotPanel() {
         <div className="flex flex-wrap gap-1">
           {quick.map((q) => (
             <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
-              className="h-7 rounded-sm border border-copilot bg-copilot-tint px-2 text-caption text-ink disabled:opacity-60">{q}</button>
+              className="h-7 rounded-pill border border-copilot bg-copilot-tint px-2.5 text-caption text-ink transition-colors duration-150 hover:bg-page disabled:opacity-60">{q}</button>
           ))}
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>

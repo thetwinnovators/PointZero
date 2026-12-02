@@ -10,7 +10,7 @@
 import { Sparkles, HelpCircle } from 'lucide-react'
 import { originText, isAI } from '../../core/provenance.js'
 
-const CHIP = 'inline-flex h-6 w-fit items-center gap-1 whitespace-nowrap rounded-sm border px-1.5 text-caption text-ink'
+const CHIP = 'inline-flex h-6 w-fit items-center gap-1 whitespace-nowrap rounded-pill border px-2 text-caption text-ink'
 
 /** The chip, or nothing for your own writing and for empty fields. */
 export function OriginChip({ origin, prefix = '' }) {

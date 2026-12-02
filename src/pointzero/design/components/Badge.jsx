@@ -6,7 +6,7 @@
 import { ClipboardList } from 'lucide-react'
 import { VERDICTS, STATUSES } from './badgeTables.js'
 
-const CHIP = 'inline-flex items-center gap-1 rounded-sm border px-1.5 h-6 text-caption whitespace-nowrap'
+const CHIP = 'inline-flex items-center gap-1 rounded-pill border px-2 h-6 text-caption whitespace-nowrap'
 
 /**
  * `provisional` (a reason string): the verdict rests on input the person has

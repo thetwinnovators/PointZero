@@ -7,7 +7,8 @@
 //   colour     no literal colours (hex, rgb(), hsl()) and no Tailwind default
 //              palette classes (text-white, bg-slate-100 …) outside tokens.css;
 //   radius     only 0, 2, 3 or 4 px (user rule), in classes, inline styles,
-//              CSS, and every --radius-* token;
+//              CSS, and every --radius-* token; the one exception is the
+//              named token --radius-pill (rounded-pill), for chips and badges;
 //   weight     only 300, 400, 500 or 600 (user rule), likewise;
 //   left rule  no thick or coloured left border on a box (user rule,
 //              2026-12-02): border-l-2/4/8 and border-l-<colour>;
@@ -143,8 +144,10 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
       }
     }
     if (tokens) {
-      for (const m of line.matchAll(/--radius-[\w-]+\s*:\s*([^;]+);/g)) {
-        if (!ALLOWED_RADIUS_PX.has(parsePx(m[1].trim()))) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+      for (const m of line.matchAll(/--radius-([\w-]+)\s*:\s*([^;]+);/g)) {
+        // --radius-pill is the one named exception (user, 2026-12-02): chips and badges are round.
+        if (m[1] === 'pill') continue
+        if (!ALLOWED_RADIUS_PX.has(parsePx(m[2].trim()))) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
       }
     }
 

@@ -34,7 +34,7 @@ function Exercise({ n, title, caption, children }) {
     <section className="overflow-hidden rounded-md border border-line bg-page shadow-card">
       <header className="border-b border-line px-5 pb-3 pt-4">
         <div className="flex items-baseline gap-2">
-          <span className="flex-shrink-0 rounded-sm bg-primary-tint px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">
+          <span className="flex-shrink-0 rounded-pill bg-primary-tint px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">
             {n}
           </span>
           <h3 className="text-body font-semibold text-ink">{title}</h3>
@@ -101,7 +101,7 @@ function Rungs({ rungs, direction = 'up' }) {
             className={`flex items-start gap-3 rounded-md border px-3 py-2.5 ${lead ? 'border-primary bg-primary-tint' : 'border-line bg-page'}`}
             style={{ marginLeft: `${(direction === 'up' ? top - r.level : r.level - bottom) * 12}px` }}
           >
-            <span className={`flex-shrink-0 rounded-sm px-1.5 py-0.5 text-caption tabular-nums text-ink ${lead ? 'bg-page font-semibold' : 'bg-subtle font-medium'}`}>
+            <span className={`flex-shrink-0 rounded-pill px-2 py-0.5 text-caption tabular-nums text-ink ${lead ? 'bg-page font-semibold' : 'bg-subtle font-medium'}`}>
               L{r.level}
             </span>
             <div className="min-w-0">
@@ -265,7 +265,7 @@ function PairHalf({ id, label, tint, children }) {
   return (
     <div className={`px-4 py-3.5 ${tint}`}>
       <div className="mb-1.5 flex items-center gap-2">
-        <span className="flex-shrink-0 rounded-sm border border-line bg-page px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">{id}</span>
+        <span className="flex-shrink-0 rounded-pill border border-line bg-page px-1.5 py-0.5 text-caption font-medium tabular-nums text-ink">{id}</span>
         <span className="text-caption font-medium text-ink">{label}</span>
       </div>
       {children}
@@ -374,13 +374,13 @@ function Branch({ s }) {
   return (
     <div className={`mt-2 ${breach ? 'rounded-sm border border-drop-accent bg-drop-tint px-3 py-2' : 'border-l border-line pl-3'}`}>
       <div className="flex items-start gap-2">
-        <span className="flex-shrink-0 rounded-sm bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">2nd</span>
+        <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">2nd</span>
         <p className="text-caption font-normal text-ink">{plain(s.second)}</p>
       </div>
       {s.thirds.map((t, k) => (
         <div key={k} className="ml-3 mt-1.5 border-l border-line pl-3">
           <div className="flex items-start gap-2">
-            <span className="flex-shrink-0 rounded-sm bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">3rd</span>
+            <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">3rd</span>
             <p className="text-caption font-normal text-ink">{plain(t)}</p>
           </div>
         </div>
@@ -428,7 +428,7 @@ function FuturesCards({ body }) {
                   {e.branches.map((b, j) => (
                     <div key={j} className={j > 0 ? 'mt-3 border-t border-line pt-3' : ''}>
                       <div className="flex items-start gap-2">
-                        <span className="flex-shrink-0 rounded-sm bg-validate-tint px-1.5 py-0.5 text-caption font-medium text-ink">1st</span>
+                        <span className="flex-shrink-0 rounded-pill bg-validate-tint px-1.5 py-0.5 text-caption font-medium text-ink">1st</span>
                         <p className="text-body font-normal text-ink">{plain(b.first)}</p>
                       </div>
                       {b.seconds.map((s, k) => <Branch key={k} s={s} />)}
