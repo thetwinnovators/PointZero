@@ -1,6 +1,6 @@
 // src/pointzero/ui/AppFooter.jsx — the footer on every page (user,
-// 2026-12-02): always in view, stuck to the bottom of the window in the
-// palette's dark teal, with the full logo. It sticks within the page column,
+// 2026-12-02): always in view, stuck to the bottom of the window on the
+// palette's light neutral grey (user: neutral, not too dark), with the full logo. It sticks within the page column,
 // so it never covers the Copilot panel. No links: every place is already one
 // step away in the header, and the app has no duplicate links to one place.
 // It says where the work lives and which app guide is loaded. Not on the
@@ -14,10 +14,10 @@ export default function AppFooter() {
   const { pathname } = useLocation()
   if (pathname.includes('/print/')) return null
   return (
-    <footer className="sticky bottom-0 z-20 bg-primary-pressed text-page print:hidden">
+    <footer className="sticky bottom-0 z-20 border-t border-line bg-subtle text-ink print:hidden">
       <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-2.5 text-caption font-normal">
         <span className="inline-flex items-center gap-4">
-          <LogoLockup height={24} tone="light" /><span className="sr-only">PointZero</span>
+          <LogoLockup height={24} /><span className="sr-only">PointZero</span>
           <span>Your projects and settings stay on this computer.</span>
         </span>
         <span>
