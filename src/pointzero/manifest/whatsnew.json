@@ -1,5 +1,5 @@
 {
-  "version": "f5030dd4",
+  "version": "ae07de34",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -1112,6 +1112,14 @@
       "kind": "components",
       "label": "Their answer",
       "text": "Type during or right after the interview, in their words.",
+      "page": "page.sprint.define",
+      "route": null
+    },
+    {
+      "id": "define.answers.dictate",
+      "kind": "components",
+      "label": "Dictate",
+      "text": "Select Dictate on the question being answered, let the person speak, then select Stop. Check the text afterwards: it is what the model heard.",
       "page": "page.sprint.define",
       "route": null
     },

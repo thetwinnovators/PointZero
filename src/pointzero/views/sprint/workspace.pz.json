@@ -203,6 +203,18 @@
       "explain": "Each answer is stored with its question, so reordering the questions keeps it."
     },
     {
+      "id": "define.answers.dictate",
+      "label": "Dictate",
+      "description": "Microphone button beside each answer box under Answers (Live interview).",
+      "does": "Records what the person says and adds it to that question's answer as text. Select it again (Stop) to finish.",
+      "affects": "That question's interview answer, saved as soon as the text is added.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select Dictate on the question being answered, let the person speak, then select Stop. Check the text afterwards: it is what the model heard.",
+      "explain": "Speech is turned into text on this computer by a local whisper-base model. The audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
+    },
+    {
       "id": "define.answers.count",
       "label": "Answered",
       "description": "The count at the top of Answers (Live interview).",

@@ -37,6 +37,15 @@ describe('DictateButton', () => {
     expect(await screen.findByRole('button', { name: 'Dictate' })).toBeTruthy()
   })
 
+  it('takes its own name when there are several, e.g. one per interview answer', async () => {
+    speech.startRecording.mockResolvedValue({ stop: vi.fn(), cancel: vi.fn() })
+    render(<DictateButton pzId="test.dictate" entityId="2" name="Dictate the answer to question 2" onText={vi.fn()} />)
+    const btn = await screen.findByRole('button', { name: 'Dictate the answer to question 2' })
+    expect(btn.getAttribute('data-pz-entity-id')).toBe('2')
+    fireEvent.click(btn)
+    expect(await screen.findByRole('button', { name: 'Stop: Dictate the answer to question 2' })).toBeTruthy()
+  })
+
   it('says how to allow the microphone when it is refused', async () => {
     speech.startRecording.mockRejectedValue(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))
     render(<DictateButton pzId="test.dictate" onText={vi.fn()} />)

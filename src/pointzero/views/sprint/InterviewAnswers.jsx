@@ -7,6 +7,7 @@
 import { NotebookPen } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
 import { SubBlock } from './parts.jsx'
+import DictateButton from '../../ui/DictateButton.jsx'
 import { interviewView, answerList, setAnswer } from '../../core/interviewAnswers.js'
 
 export default function InterviewAnswers({ s, actions = null }) {
@@ -31,7 +32,13 @@ export default function InterviewAnswers({ s, actions = null }) {
             </p>
             <TextArea pzId="define.answers.answer" data-pz-entity-id={String(r.n)} label="Their answer" aria-label={`Answer to question ${r.n}: ${r.text}`}
               rows={4} className="resize-y" value={r.answer} placeholder="What they said, in their words."
-              onChange={(e) => write(r.text, e.target.value)} />
+              onChange={(e) => write(r.text, e.target.value)}
+              // Speak the answer during the interview (user, 2026-12-02); added after what is already there.
+              action={<DictateButton pzId="define.answers.dictate" entityId={String(r.n)} name={`Dictate the answer to question ${r.n}`}
+                onText={(t) => {
+                  const now = interviewView(s.latest.current).rows.find((x) => x.text === r.text)?.answer ?? ''
+                  write(r.text, now.trim() ? `${now.trimEnd()} ${t}` : t)
+                }} />} />
           </li>
         ))}
       </ol>

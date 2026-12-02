@@ -11,7 +11,8 @@ import { SPEECH_MODEL_MB } from '../lib/speech/model.js'
 const MAX_MS = 5 * 60 * 1000   // a clip stops itself after five minutes
 const speech = () => import('../lib/speech/dictation.js')
 
-export default function DictateButton({ pzId, onText, disabled }) {
+/** `name` (optional) is the accessible name when there are several on a page, e.g. "Dictate the answer to question 2". */
+export default function DictateButton({ pzId, entityId, name, onText, disabled }) {
   const [state, setState] = useState('idle')   // idle → starting → recording → working → idle
   const [note, setNote] = useState('')
   const rec = useRef(null)
@@ -71,6 +72,8 @@ export default function DictateButton({ pzId, onText, disabled }) {
       {note && <span className="min-w-0 text-right text-caption font-normal text-ink" role="status" aria-live="polite">{note}</span>}
       <Button
         pzId={pzId}
+        data-pz-entity-id={entityId}
+        aria-label={name ? (recording ? `Stop: ${name}` : name) : undefined}
         variant="tertiary"
         size="sm"
         icon={recording ? Square : Mic}
