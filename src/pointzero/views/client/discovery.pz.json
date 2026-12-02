@@ -14,10 +14,21 @@
       "id": "page.client.users",
       "title": "Understand users and intents",
       "route": "/sprints/:id?phase=users",
-      "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark, and a screen inventory built from the UI intents.",
+      "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
       "phase": "Frame",
       "prerequisites": [
         "A client project with the problem described in Frame"
+      ]
+    },
+    {
+      "id": "page.client.research",
+      "title": "CX and UX research",
+      "route": "/sprints/:id?phase=research",
+      "purpose": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
+      "phase": "Frame",
+      "prerequisites": [
+        "A client project with the problem described in Frame",
+        "Accepted personas, for journey maps"
       ]
     }
   ],
@@ -110,7 +121,8 @@
       "does": "Shows its label (Hypothesis, Client-reported, Sourced, or the label of the hypothesis it became), what it says and its details.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.users",
+        "page.client.research"
       ],
       "terms": [
         "hypothesis"
@@ -243,7 +255,8 @@
       "does": "Records one part of the entry, such as the step, who does it, or what the user wants.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.users",
+        "page.client.research"
       ],
       "help": "Fill in what you know; fields with a star are needed.",
       "explain": "Empty optional fields are fine; they show what is still unknown."
@@ -280,7 +293,8 @@
       "affects": "The intent map and the entry's label.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.users",
+        "page.client.research"
       ],
       "help": "Tick the hypotheses whose answer would confirm or refute this entry.",
       "explain": "An intent no hypothesis tests is marked Untested."
@@ -292,7 +306,8 @@
       "does": "Records what the entry rests on: your inference, the client, or a public source. It sets the label.",
       "appearsOn": [
         "page.client.business",
-        "page.client.users"
+        "page.client.users",
+        "page.client.research"
       ],
       "terms": [
         "where it came from"
@@ -362,9 +377,9 @@
     },
     {
       "id": "users.view",
-      "label": "Intent map, Value proposition, Screen inventory",
+      "label": "Intent map, Value proposition, Personas, Screen inventory",
       "description": "The switch at the top of Understand users and intents.",
-      "does": "Shows the intent map, the Value Proposition Canvas or the screen inventory.",
+      "does": "Shows the intent map, the Value Proposition Canvas, the personas or the screen inventory.",
       "appearsOn": [
         "page.client.users"
       ],
@@ -375,7 +390,7 @@
       "id": "users.draft",
       "label": "Draft from Frame",
       "description": "The button at the top of Understand users and intents.",
-      "does": "Has the local model draft what you are looking at from Frame: business, user and UI intents, linked to each other, with any conflicts it sees; or the Value Proposition Canvas cards. Each draft is Pending review.",
+      "does": "Has the local model draft what you are looking at from Frame: business, user and UI intents, linked to each other, with any conflicts it sees; the Value Proposition Canvas cards; or personas from the user intents and the value proposition. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
         "page.client.users"
@@ -608,6 +623,263 @@
       ],
       "help": "Select the plus on the block you want to add to.",
       "explain": "The card starts with the block filled in; you can change it."
+    },
+    {
+      "id": "users.persona.add",
+      "label": "Add persona",
+      "description": "The button beside Draft from Frame when Personas is showing.",
+      "does": "Opens a form to add a persona yourself.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Say who they are, what they are trying to do and what gets in their way, then tick their user intents.",
+      "explain": "Every persona is labelled as a hypothesis, not based on research, until you validate it."
+    },
+    {
+      "id": "users.personas",
+      "label": "Personas",
+      "description": "The persona cards in Understand users and intents.",
+      "does": "Lists the accepted personas, each with its user intents and its label.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Read the cards; edit one, or make a hypothesis from it to check with real users.",
+      "explain": "Their journeys are drawn in CX and UX research."
+    },
+    {
+      "id": "research.view",
+      "label": "Journey maps, Pain points, Heuristic review, Research plan",
+      "description": "The switch at the top of CX and UX research.",
+      "does": "Shows a persona's journey map, the pain point map, the heuristic review or the research plan.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select the part of the research you want to work on.",
+      "explain": "Journey maps and pain points are per persona; the heuristic review and the plan are for the whole project."
+    },
+    {
+      "id": "research.persona",
+      "label": "Persona",
+      "description": "The persona list beside the switch, on Journey maps and Pain points.",
+      "does": "Picks whose journey and pain points are shown.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Pick a persona.",
+      "explain": "Each persona has its own journey. Only accepted personas are listed."
+    },
+    {
+      "id": "research.draft",
+      "label": "Draft the journey, Draft findings, Draft questions",
+      "description": "The draft button at the top of CX and UX research.",
+      "does": "Has the local model draft the journey for the persona, usability findings from your description of the interface, or research questions from the open hypotheses. Each draft is Pending review.",
+      "affects": "The journey map, the findings, the questions and the Review queue.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it, then accept, edit or reject each draft.",
+      "explain": "Drafts count for nothing until you accept them. The model never sets a severity, a method, a sample or an effort."
+    },
+    {
+      "id": "research.draft.stop",
+      "label": "Stop",
+      "description": "The button beside the drafting message.",
+      "does": "Stops the draft; nothing is added.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it to stop drafting.",
+      "explain": "Whatever the model had written so far is dropped."
+    },
+    {
+      "id": "research.stage.add",
+      "label": "Add a stage",
+      "description": "The button beside the persona list on Journey maps.",
+      "does": "Opens a form to add a stage at the end of the persona's journey.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Name the stage, for example Asks for a refill.",
+      "explain": "Move stages earlier or later with the arrows on each stage."
+    },
+    {
+      "id": "research.journey",
+      "label": "Journey map",
+      "description": "The table of stages and lanes.",
+      "does": "Shows the persona's stages left to right and, in each lane, what they do, think and feel, where they meet the client, what goes wrong and where the client could do better.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Read across a lane, or down a stage. Add to a cell with its Add button.",
+      "explain": "Every cell carries its own label. Drafts are marked Pending review and count for nothing until you accept them."
+    },
+    {
+      "id": "research.cell",
+      "label": "Journey map cell",
+      "description": "One lane of one stage in the journey map.",
+      "does": "Holds what you believe about that lane at that stage.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Accept, edit or reject a draft here; add more with Add.",
+      "explain": "A draft in a cell counts for nothing until you accept it."
+    },
+    {
+      "id": "research.cell.add",
+      "label": "Add",
+      "description": "The button at the bottom of each journey map cell.",
+      "does": "Opens a form to add to that lane at that stage.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write what you believe; for Emotions, say how it feels; for Pain points, set the severity.",
+      "explain": "The stage must be accepted first."
+    },
+    {
+      "id": "research.emotion",
+      "label": "How it feels, stage by stage",
+      "description": "The line above the journey map.",
+      "does": "Draws how the persona feels at each stage, from very negative to very positive, with the words from the Emotions lane.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Rate an Emotions cell by editing it to move the line.",
+      "explain": "Drawn by PointZero from accepted, rated cells only. A stage not rated says so; nothing is guessed."
+    },
+    {
+      "id": "research.pains.summary",
+      "label": "Pain points so far",
+      "description": "The summary at the top of Pain points.",
+      "does": "Counts the accepted pain points by the severity you set, the ones not rated, and names the worst stage.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Set a severity on each pain point below.",
+      "explain": "Counted by PointZero. The model never sets a severity."
+    },
+    {
+      "id": "research.pains",
+      "label": "Pain point map",
+      "description": "The stage columns on Pain points.",
+      "does": "Lists each stage's accepted pain points, worst first.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Read the worst stage first.",
+      "explain": "Only accepted pain points are shown; drafts are reviewed in the journey map."
+    },
+    {
+      "id": "research.pain.severity",
+      "label": "Severity",
+      "description": "The severity list under each pain point.",
+      "does": "Sets how bad the pain point is: low, medium, high or critical.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Pick a severity, or leave it Not rated.",
+      "explain": "Yours to set; it orders the map and names the worst stage."
+    },
+    {
+      "id": "research.ux",
+      "label": "What to review",
+      "description": "The panel at the top of Heuristic review.",
+      "does": "Holds your description of the client's interface, and screenshots when a model for screenshots is chosen in Settings.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Describe the screens, what each shows and what users do on them.",
+      "explain": "The files you added to the project are read too. Screenshots are not stored."
+    },
+    {
+      "id": "research.ux.text",
+      "label": "The interface, in your words",
+      "description": "The text box in What to review.",
+      "does": "Saves your description of the interface with the project.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write what you know about the screens.",
+      "explain": "It is saved when you leave the box, and sent to the model masked when Anonymize is on."
+    },
+    {
+      "id": "research.ux.shots",
+      "label": "Add screenshots",
+      "description": "The button under the description, shown only when a model for screenshots is chosen in Settings.",
+      "does": "Adds up to three screenshots for the next draft of findings.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Pick images of the screens.",
+      "explain": "They are shrunk and sent only to the model on this computer, and are gone when you leave the page."
+    },
+    {
+      "id": "research.ux.shot.remove",
+      "label": "Remove",
+      "description": "The cross beside a screenshot's name.",
+      "does": "Removes that screenshot.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it to drop a screenshot.",
+      "explain": "Removed screenshots are not sent with the next draft."
+    },
+    {
+      "id": "research.finding.add",
+      "label": "Add a finding",
+      "description": "The button beside Draft findings.",
+      "does": "Opens a form to add a usability finding yourself.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Pick the heuristic it breaks, say what may go wrong for users and where.",
+      "explain": "Findings are likely issues to check, not results of a usability test."
+    },
+    {
+      "id": "research.question.add",
+      "label": "Add a question",
+      "description": "The button beside Draft questions.",
+      "does": "Opens a form to add a research question yourself.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Say what you need to learn and tick the hypotheses it helps check.",
+      "explain": "Leave the method empty and it follows the type of the hypothesis."
+    },
+    {
+      "id": "research.plan",
+      "label": "The plan",
+      "description": "The table under the research questions.",
+      "does": "Groups the accepted questions by method, in the order research runs, with sample, recruitment, effort and weeks.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Read it as a starting point and adjust it with the client.",
+      "explain": "Built by code from a fixed table of methods: guidance, not measurements. The model drafts only the questions."
+    },
+    {
+      "id": "research.plan.md",
+      "label": "Markdown",
+      "description": "The export button beside The plan.",
+      "does": "Saves the research plan as a Markdown file.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it to share the plan.",
+      "explain": "The file starts with the note that it contains hypotheses to validate; the client's name is masked when Anonymize is on."
+    },
+    {
+      "id": "research.plan.uncovered",
+      "label": "Open hypotheses no question checks yet",
+      "description": "The list under the plan.",
+      "does": "Lists the open hypotheses that no accepted question checks.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add or draft a question for each.",
+      "explain": "An open hypothesis with no question has no plan to check it yet."
     }
   ]
 }

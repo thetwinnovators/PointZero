@@ -22,7 +22,7 @@
     {
       "id": "term.stage",
       "use": "stage",
-      "definition": "One of the six steps of the analysis, always named (for example Pain point map), never by number alone.",
+      "definition": "One of the six steps of the analysis, always named (for example Pain point map), never by number alone. In a journey map, a stage is one column: a step of the persona's journey, always named.",
       "avoid": [
         "Retry stage (?:\\d|\\$\\{)",
         "stage \\$\\{"
@@ -185,6 +185,40 @@
       "definition": "One row per UI intent: what the screen or step must let the user do and tell them, the intents it serves and the hypotheses that test it. The job of each screen, not its look. Exported as Markdown or CSV.",
       "avoid": [
         "screen list"
+      ]
+    },
+    {
+      "id": "term.persona",
+      "use": "persona",
+      "definition": "A short card for a kind of person the user intents describe: who they are, what they are trying to do, what gets in their way. A hypothesis, not based on research, until checked with real users.",
+      "avoid": [
+        "user profile"
+      ]
+    },
+    {
+      "id": "term.journey-map",
+      "use": "journey map",
+      "definition": "A persona's journey as stages (columns) and lanes (rows): actions, thoughts, emotions, touchpoints, pain points and opportunities. Every cell carries its own label; the emotion line is drawn from the cells you rated.",
+      "avoid": [
+        "customer journey diagram",
+        "experience map"
+      ]
+    },
+    {
+      "id": "term.heuristic-review",
+      "use": "heuristic review",
+      "definition": "Likely usability issues found by checking the interface you describe against Jakob Nielsen's 10 usability heuristics. Each finding names its heuristic and stays a hypothesis until a usability test or the client confirms it.",
+      "avoid": [
+        "heuristic evaluation",
+        "UX audit"
+      ]
+    },
+    {
+      "id": "term.research-plan",
+      "use": "research plan",
+      "definition": "The research questions you accepted, grouped by method with sample, recruitment, effort and weeks from PointZero's fixed table of methods. Guidance to adjust, not a measurement.",
+      "avoid": [
+        "study plan"
       ]
     }
   ]

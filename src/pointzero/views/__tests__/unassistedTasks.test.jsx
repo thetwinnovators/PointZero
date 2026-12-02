@@ -31,6 +31,7 @@ vi.mock('../sprint/downloads.js', () => ({ downloadSprintPdf: pdf, fileName: () 
 import HomeView from '../home/HomeView.jsx'
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
 import { hiddenAnchors } from '../../core/study.js'
+import { addHypothesis } from '../../core/hypotheses.js'
 
 const HIDDEN = new Set(hiddenAnchors('unassisted'))
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
@@ -178,5 +179,42 @@ describe('core tasks with no Copilot and no help', () => {
     use(gap)
     const selected = await screen.findByRole('region', { name: 'Selected intent' })
     expect(selected.textContent).toMatch(/No screen or step lets users do this\. Edit it to link it, or ask the client\./)
+  })
+
+  it("13. draw where a persona's journey hurts, and say which stage is worst", async () => {
+    const persona = { id: 'dx_p', kind: 'personas', text: 'Shift worker on repeat medication', intentIds: [], basis: { kind: 'you' }, hypothesisIds: [], origin: 'you', review: null, history: [] }
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], personas: [persona], journeys: [] }]
+    app('/sprints/c1?phase=research')
+    use(await screen.findByRole('button', { name: 'Add a stage' }))
+    fireEvent.change(screen.getByLabelText(/^Stage/), { target: { value: 'Asks for a refill' } })
+    use(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    await waitFor(() => expect(store.items[0].journeys[0]).toMatchObject({ kind: 'stage', personaId: 'dx_p', text: 'Asks for a refill' }))
+    use(await screen.findByRole('button', { name: 'Add to Pain points at Asks for a refill' }))
+    fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Nobody says when it will be ready.' } })
+    use(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    await waitFor(() => expect(store.items[0].journeys[1]).toMatchObject({ kind: 'cell', lane: 'pain', severity: '' }))
+    use(screen.getByRole('radio', { name: 'Pain points' }))
+    const sev = await screen.findByLabelText('Severity')
+    expect(HIDDEN.has(sev.dataset.pzId)).toBe(false)
+    fireEvent.change(sev, { target: { value: 'high' } })
+    await waitFor(() => expect(store.items[0].journeys[1].severity).toBe('high'))
+    expect(await screen.findByText('Worst stage: Asks for a refill (High).')).toBeTruthy()
+  })
+
+  it('14. plan the research that would check a hypothesis', async () => {
+    const base = { id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], researchPlan: [] }
+    store.items = [addHypothesis(base, { statement: 'We believe that patients phone because they cannot see the refill status.', type: 'user' }).item]
+    app('/sprints/c1?phase=research')
+    use(await screen.findByRole('radio', { name: 'Research plan' }))
+    expect(await screen.findByText(/Open hypotheses no question checks yet \(1\)/)).toBeTruthy()
+    use(screen.getByRole('button', { name: 'Add a question' }))
+    fireEvent.change(screen.getByLabelText(/What we need to learn/), { target: { value: 'How patients find out today that a refill is ready' } })
+    use(screen.getByLabelText(/patients phone because they cannot see the refill status/))
+    use(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    await waitFor(() => expect(store.items[0].researchPlan[0].hypothesisIds).toEqual([store.items[0].hypotheses[0].id]))
+    const plan = await screen.findByRole('region', { name: 'The plan' })
+    expect(within(plan).getByRole('rowheader', { name: 'User interviews' })).toBeTruthy()
+    expect(plan.textContent).toMatch(/1 question, about \d+ weeks?/)
+    expect(screen.queryByText(/Open hypotheses no question checks yet/)).toBeNull()
   })
 })

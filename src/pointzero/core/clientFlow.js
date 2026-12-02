@@ -4,11 +4,13 @@
 //
 // The order follows the phases: describe the problem, review any drafts,
 // draft the business model, draft the intents, draft hypotheses, close the
-// gaps in the intent map, then fill the most useful missing fact.
+// gaps in the intent map, draft personas, a journey and research questions
+// (D4), then fill the most useful missing fact.
 
 import { trackerSummary } from './clientDiscovery.js'
 import { register, isPending } from './hypotheses.js'
-import { BUSINESS_SECTIONS, intentMap, pendingByPhase, entries } from './discovery.js'
+import { BUSINESS_SECTIONS, intentMap, pendingByPhase, entries, accepted, intentsOf } from './discovery.js'
+import { personasWithJourney } from './journeys.js'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -23,7 +25,8 @@ export function nextClientAction(item) {
   }
   const pend = pendingByPhase(item)
   if (pend.business) return { id: 'review-business', label: `Review ${plural(pend.business, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'business', onScreen: 'business' }
-  if (pend.users) return { id: 'review-intents', label: `Review ${plural(pend.users, 'drafted intent', 'drafted intents')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'users', onScreen: 'users' }
+  if (pend.users) return { id: 'review-intents', label: `Review ${plural(pend.users, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'users', onScreen: 'users' }
+  if (pend.research) return { id: 'review-research', label: `Review ${plural(pend.research, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'research', onScreen: 'research' }
   const hs = register(item)
   const pendingH = hs.filter(isPending).length
   if (pendingH) {
@@ -41,6 +44,15 @@ export function nextClientAction(item) {
   const gaps = intentMap(item).counts.gaps
   if (gaps) {
     return { id: 'gaps', label: `Close ${plural(gaps, 'gap', 'gaps')} in the intent map`, reason: 'An intent with nothing linked to it is a question to ask the client.', phase: 'users', onScreen: 'users' }
+  }
+  if (intentsOf(item, 'user').length && !entries(item, 'personas').length) {
+    return { id: 'draft-personas', label: 'Draft personas', reason: 'Your user intents describe kinds of people: PointZero can draft them as personas to check.', phase: 'users', onScreen: 'users' }
+  }
+  if (accepted(item, 'personas').length && !personasWithJourney(item).length) {
+    return { id: 'draft-journey', label: 'Draft a journey map', reason: 'A persona is set: PointZero can draft how they likely move through the service.', phase: 'research', onScreen: 'research' }
+  }
+  if (hs.some((h) => !isPending(h)) && !entries(item, 'questions').length) {
+    return { id: 'draft-questions', label: 'Draft research questions', reason: 'What you need to learn to check the hypotheses, and the plan to learn it.', phase: 'research', onScreen: 'research' }
   }
   const t = trackerSummary(item)
   const first = t.worthFindingOut[0]

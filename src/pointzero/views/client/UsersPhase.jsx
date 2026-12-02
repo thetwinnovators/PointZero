@@ -2,10 +2,11 @@
 // D3 (Client Discovery update §3.3, CD-7): business, user and UI intents,
 // linked in the intent map, with the gaps PointZero finds in the links and
 // the conflicts you mark; the Value Proposition Canvas (user, 2026-12-02);
-// and the screen inventory built from the UI intents.
+// hypothesis personas linked to user intents (D4); and the screen inventory
+// built from the UI intents.
 
 import { useState } from 'react'
-import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, Target, X, Zap } from 'lucide-react'
+import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, Target, UserRound, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
@@ -54,13 +55,14 @@ export default function UsersPhase({ s, next }) {
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
   const save = (fn) => s.save(fn(s.latest.current))
   const map = intentMap(item)
-  const section = view === 'value' ? 'valueProp' : 'intents'
+  const section = view === 'value' ? 'valueProp' : view === 'personas' ? 'personas' : 'intents'
+  const personas = entries(item, 'personas').filter((e) => !isPending(e))
   const drafts = entries(item, section).filter(isPending)
   const marked = conflicts(item)
   const sel = selected ? findEntry(item, 'intents', selected) : null
 
   const card = (e, extra = {}) => {
-    const sec = e.kind === 'valueProp' ? 'valueProp' : 'intents'
+    const sec = e.kind === 'valueProp' || e.kind === 'personas' ? e.kind : 'intents'
     return (
       <EntryCard key={e.id} item={item} section={sec} e={e} {...extra}
         onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, sec, e.id, fields), sec, e.id) : updateEntry(it, sec, e.id, fields)))}
@@ -87,19 +89,20 @@ export default function UsersPhase({ s, next }) {
 
         <div className="flex flex-wrap items-center gap-2">
           <Segmented pzId="users.view" label="Show" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
-            options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
+            options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'personas', label: 'Personas', icon: UserRound }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
           <span className="flex-1" />
           {!draft.drafting && (
-            <Button pzId="users.draft" variant={next === 'draft-intents' && section === 'intents' && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+            <Button pzId="users.draft" variant={((next === 'draft-intents' && section === 'intents') || (next === 'draft-personas' && section === 'personas')) && !adding ? 'primary' : 'secondary'} icon={Sparkles}
               disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
               Draft from Frame
             </Button>
           )}
           {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>}
+          {section === 'personas' && <Button pzId="users.persona.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add persona</Button>}
         </div>
 
         {draft.drafting && (
-          <Generating label={draft.drafting === 'valueProp' ? 'Drafting the Value Proposition Canvas from Frame…' : 'Drafting business, user and UI intents from Frame…'}
+          <Generating label={draft.drafting === 'valueProp' ? 'Drafting the Value Proposition Canvas from Frame…' : draft.drafting === 'personas' ? 'Drafting personas from the user intents and the value proposition…' : 'Drafting business, user and UI intents from Frame…'}
             action={<Button pzId="users.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
         )}
 
@@ -141,13 +144,21 @@ export default function UsersPhase({ s, next }) {
           </div>
         )}
 
+        {adding && section === 'personas' && (
+          <div className="rounded-md border border-line bg-page p-4 shadow-card">
+            <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona"
+              onSave={async (fields) => { await save((it) => addEntry(it, 'personas', fields).item); setAdding(false) }} />
+          </div>
+        )}
+
         {drafts.length > 0 && (
           <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
               <h3 id="idrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
               <p className="text-caption font-normal text-ink">{section === 'intents'
                 ? 'The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.'
-                : `The model drafted these from Frame for the ${SECTIONS.valueProp.title.toLowerCase()}. They are not on the canvas and count for nothing until you accept them.`}</p>
+                : section === 'personas' ? 'The model drafted these from the user intents and the value proposition. They count for nothing until you accept them.'
+                  : `The model drafted these from Frame for the ${SECTIONS.valueProp.title.toLowerCase()}. They are not on the canvas and count for nothing until you accept them.`}</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
@@ -181,7 +192,18 @@ export default function UsersPhase({ s, next }) {
           <EmptyState icon={Network} title="No intents yet">Draft them from Frame, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>
         )) : view === 'value'
           ? <ValueCanvas item={item} adding={addingBlock} setAdding={setAddingBlock} card={card} form={valueForm} />
-          : <ScreenInventory item={item} />}
+          : view === 'personas' ? (
+            <section aria-labelledby="personas-h" className="flex flex-col gap-4" data-pz-id="users.personas">
+              <div className="flex flex-col gap-1">
+                <h3 id="personas-h" className="text-h3 text-ink">Personas ({personas.length})</h3>
+                <p className="max-w-[80ch] text-body text-ink">Short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX and UX research.</p>
+              </div>
+              {personas.length
+                ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{personas.map((e) => card(e))}</div>
+                : !adding && !drafts.length && <EmptyState icon={UserRound} title="No personas yet">Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>}
+            </section>
+          )
+            : <ScreenInventory item={item} />}
     </div>
   )
 }

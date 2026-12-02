@@ -1,5 +1,5 @@
 {
-  "version": "9f328bfd",
+  "version": "98bf6b17",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -23,9 +23,17 @@
       "id": "page.client.users",
       "kind": "pages",
       "label": "Understand users and intents",
-      "text": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark, and a screen inventory built from the UI intents.",
+      "text": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
       "page": "page.client.users",
       "route": "/sprints/:id?phase=users"
+    },
+    {
+      "id": "page.client.research",
+      "kind": "pages",
+      "label": "CX and UX research",
+      "text": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
+      "page": "page.client.research",
+      "route": "/sprints/:id?phase=research"
     },
     {
       "id": "page.client.validate",
@@ -326,7 +334,7 @@
     {
       "id": "users.view",
       "kind": "components",
-      "label": "Intent map, Value proposition, Screen inventory",
+      "label": "Intent map, Value proposition, Personas, Screen inventory",
       "text": "Use the map to see what links to what, the canvas for what customers want and what the client offers in answer, and the inventory for the list of screens.",
       "page": "page.client.users",
       "route": null
@@ -497,6 +505,190 @@
       "label": "Add to a block",
       "text": "Select the plus on the block you want to add to.",
       "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.persona.add",
+      "kind": "components",
+      "label": "Add persona",
+      "text": "Say who they are, what they are trying to do and what gets in their way, then tick their user intents.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.personas",
+      "kind": "components",
+      "label": "Personas",
+      "text": "Read the cards; edit one, or make a hypothesis from it to check with real users.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "research.view",
+      "kind": "components",
+      "label": "Journey maps, Pain points, Heuristic review, Research plan",
+      "text": "Select the part of the research you want to work on.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.persona",
+      "kind": "components",
+      "label": "Persona",
+      "text": "Pick a persona.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.draft",
+      "kind": "components",
+      "label": "Draft the journey, Draft findings, Draft questions",
+      "text": "Select it, then accept, edit or reject each draft.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.draft.stop",
+      "kind": "components",
+      "label": "Stop",
+      "text": "Select it to stop drafting.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.stage.add",
+      "kind": "components",
+      "label": "Add a stage",
+      "text": "Name the stage, for example Asks for a refill.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.journey",
+      "kind": "components",
+      "label": "Journey map",
+      "text": "Read across a lane, or down a stage. Add to a cell with its Add button.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.cell",
+      "kind": "components",
+      "label": "Journey map cell",
+      "text": "Accept, edit or reject a draft here; add more with Add.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.cell.add",
+      "kind": "components",
+      "label": "Add",
+      "text": "Write what you believe; for Emotions, say how it feels; for Pain points, set the severity.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.emotion",
+      "kind": "components",
+      "label": "How it feels, stage by stage",
+      "text": "Rate an Emotions cell by editing it to move the line.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.pains.summary",
+      "kind": "components",
+      "label": "Pain points so far",
+      "text": "Set a severity on each pain point below.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.pains",
+      "kind": "components",
+      "label": "Pain point map",
+      "text": "Read the worst stage first.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.pain.severity",
+      "kind": "components",
+      "label": "Severity",
+      "text": "Pick a severity, or leave it Not rated.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.ux",
+      "kind": "components",
+      "label": "What to review",
+      "text": "Describe the screens, what each shows and what users do on them.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.ux.text",
+      "kind": "components",
+      "label": "The interface, in your words",
+      "text": "Write what you know about the screens.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.ux.shots",
+      "kind": "components",
+      "label": "Add screenshots",
+      "text": "Pick images of the screens.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.ux.shot.remove",
+      "kind": "components",
+      "label": "Remove",
+      "text": "Select it to drop a screenshot.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.finding.add",
+      "kind": "components",
+      "label": "Add a finding",
+      "text": "Pick the heuristic it breaks, say what may go wrong for users and where.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.question.add",
+      "kind": "components",
+      "label": "Add a question",
+      "text": "Say what you need to learn and tick the hypotheses it helps check.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.plan",
+      "kind": "components",
+      "label": "The plan",
+      "text": "Read it as a starting point and adjust it with the client.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.plan.md",
+      "kind": "components",
+      "label": "Markdown",
+      "text": "Select it to share the plan.",
+      "page": "page.client.research",
+      "route": null
+    },
+    {
+      "id": "research.plan.uncovered",
+      "kind": "components",
+      "label": "Open hypotheses no question checks yet",
+      "text": "Add or draft a question for each.",
+      "page": "page.client.research",
       "route": null
     },
     {

@@ -1,0 +1,403 @@
+// src/pointzero/views/client/ResearchPhase.jsx — phase 4 of Understand a
+// client, D4 (Client Discovery update §3.4, CD-8 to CD-10; D4 answers
+// 2026-12-02): a journey map per persona (stages × lanes, every cell with its
+// own label, the emotion line drawn with words), the pain point map with the
+// severity you set, a heuristic review of the interface you describe (and,
+// with a vision model chosen in Settings, screenshots that are not stored),
+// and the research plan. Drafts are Pending review and count for nothing
+// until you accept them; the plan's methods, samples and effort come from
+// code, never from the model.
+
+import { useState } from 'react'
+import { ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Sparkles, Square, UserRound, X } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { SelectField, TextArea } from '../../design/components/Field.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
+import { isPending, register, OPEN_STATUSES } from '../../core/hypotheses.js'
+import {
+  entries, accepted, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry, sendToRegister,
+  SEVERITIES, HEURISTICS_CREDIT, COVER_NOTE,
+} from '../../core/discovery.js'
+import { journeyFor, emotionCurve, painMap } from '../../core/journeys.js'
+import { researchPlan, planMarkdown } from '../../core/researchPlan.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
+import { fileName, saveBlob } from '../sprint/downloads.js'
+import EntryCard from './EntryCard.jsx'
+import EntryForm from './EntryForm.jsx'
+import { useSectionDraft } from './useSectionDraft.js'
+
+const TABS = [
+  { value: 'journeys', label: 'Journey maps', icon: Route },
+  { value: 'pains', label: 'Pain points', icon: Flame },
+  { value: 'heuristics', label: 'Heuristic review', icon: ScanSearch },
+  { value: 'plan', label: 'Research plan', icon: ClipboardList },
+]
+const SECTION_OF = { journeys: 'journeys', pains: 'journeys', heuristics: 'heuristics', plan: 'questions' }
+const DRAFTING = {
+  journeys: 'Drafting the journey from the persona and the client steps…',
+  heuristics: 'Reviewing the interface against the 10 usability heuristics…',
+  questions: 'Drafting research questions from the open hypotheses…',
+}
+const MAX_SHOTS = 3
+
+/** A screenshot shrunk to at most 768 px on its longest side, as base64 without the data: prefix. Kept in memory only. */
+async function shrink(file) {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url })
+    const k = Math.min(1, 768 / Math.max(img.width, img.height))
+    const c = document.createElement('canvas')
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k))
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    return { name: file.name, data: c.toDataURL('image/jpeg', 0.85).split(',')[1] }
+  } finally { URL.revokeObjectURL(url) }
+}
+
+/** The emotion line: one point per stage, its feeling in words beside it; a stage not rated is a gap, said in words. */
+function EmotionLine({ curve }) {
+  if (!curve.length) return null
+  const left = 112, step = 168, top = 20, row = 28
+  const w = left + step * curve.length
+  const y = (score) => top + (5 - score) * row
+  const x = (i) => left + step * i + step / 2
+  const segs = []
+  curve.forEach((p, i) => { if (p.score && curve[i + 1]?.score) segs.push([i, i + 1]) })
+  const rated = curve.filter((p) => p.score).length
+  return (
+    <figure data-pz-id="research.emotion" className="flex flex-col gap-3 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+      <figcaption className="flex flex-col gap-0.5">
+        <span className="text-h3 text-ink">How it feels, stage by stage</span>
+        <span className="text-caption font-normal text-ink">Drawn by PointZero from the accepted Emotions cells you rated ({rated} of {curve.length} stages). Rate a cell by editing it.</span>
+      </figcaption>
+      <div className="overflow-x-auto">
+        <svg viewBox={`0 0 ${w} ${top + row * 4 + 44}`} width={w} height={top + row * 4 + 44} role="img"
+          aria-label={curve.map((p) => `${p.stage}: ${p.feeling ?? 'not rated'}`).join('; ')}>
+          {[5, 3, 1].map((v) => (
+            <g key={v}>
+              <line x1={left} x2={w} y1={y(v)} y2={y(v)} className="stroke-line" strokeWidth="1" />
+              <text x={left - 8} y={y(v) + 4} textAnchor="end" className="fill-ink text-[11px]">{v === 5 ? 'Very positive' : v === 3 ? 'Neutral' : 'Very negative'}</text>
+            </g>
+          ))}
+          {segs.map(([a, b]) => <line key={a} x1={x(a)} y1={y(curve[a].score)} x2={x(b)} y2={y(curve[b].score)} className="stroke-primary" strokeWidth="2" />)}
+          {curve.map((p, i) => (
+            <g key={p.stageId}>
+              {p.score
+                ? <><circle cx={x(i)} cy={y(p.score)} r="5" className="fill-primary" /><text x={x(i)} y={y(p.score) - 10} textAnchor="middle" className="fill-ink text-[11px]">{p.feeling}</text></>
+                : <text x={x(i)} y={y(3) - 10} textAnchor="middle" className="fill-ink text-[11px]">Not rated</text>}
+              <text x={x(i)} y={top + row * 4 + 30} textAnchor="middle" className="fill-ink text-[12px] font-medium">{p.stage.length > 24 ? `${p.stage.slice(0, 23)}…` : p.stage}</text>
+            </g>
+          ))}
+        </svg>
+      </div>
+      <ol className="grid gap-x-6 gap-y-1 text-caption font-normal text-ink md:grid-cols-2">
+        {curve.map((p) => <li key={p.stageId}><span className="font-medium">{p.stage}:</span> {p.feeling ?? 'not rated'}{p.words ? `, "${p.words}"` : ''}</li>)}
+      </ol>
+    </figure>
+  )
+}
+
+export default function ResearchPhase({ s, next }) {
+  const { item } = s
+  const [tab, setTab] = useState(next === 'draft-questions' ? 'plan' : 'journeys')
+  const [adding, setAdding] = useState(null)        // 'stage' | { stageId, lane } | 'heuristics' | 'questions'
+  const personas = entries(item, 'personas').filter((e) => !isPending(e))
+  const [personaPick, setPersona] = useState(null)
+  const personaId = personas.some((p) => p.id === personaPick) ? personaPick : personas[0]?.id ?? null
+  const [ux, setUx] = useState(item.uxSource?.text ?? '')
+  const [shots, setShots] = useState([])
+  const draft = useSectionDraft(s)
+  const save = (fn) => s.save(fn(s.latest.current))
+  const section = SECTION_OF[tab]
+  const vision = OLLAMA_CONFIG.visionModel
+
+  const card = (sec, e, extra = {}) => (
+    <EntryCard key={e.id} item={item} section={sec} e={e} {...extra}
+      onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, sec, e.id, fields), sec, e.id) : updateEntry(it, sec, e.id, fields)))}
+      onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
+      onReject={() => save((it) => discardEntry(it, sec, e.id))}
+      onDelete={() => save((it) => removeEntry(it, sec, e.id))}
+      onToRegister={(fields) => save((it) => sendToRegister(it, sec, e.id, fields).item)} />
+  )
+  const form = (sec, { initial = null, fixed = null, label } = {}) => (
+    <div className="rounded-md border border-line bg-page p-4 shadow-card">
+      <EntryForm item={item} section={sec} initial={initial} fixed={fixed} saveLabel={label} onCancel={() => setAdding(null)}
+        onSave={async (fields) => { await save((it) => addEntry(it, sec, fields).item); setAdding(null) }} />
+    </div>
+  )
+  const saveUx = () => { if ((item.uxSource?.text ?? '') !== ux) save((it) => ({ ...it, uxSource: { ...(it.uxSource ?? {}), text: ux.slice(0, 4000) } })) }
+  async function addShots(files) {
+    const room = MAX_SHOTS - shots.length
+    const picked = [...files].filter((f) => f.type.startsWith('image/')).slice(0, Math.max(0, room))
+    const out = []
+    for (const f of picked) { try { out.push(await shrink(f)) } catch { /* not an image the browser can read: skip it */ } }
+    setShots((cur) => [...cur, ...out].slice(0, MAX_SHOTS))
+  }
+
+  const journey = personaId ? journeyFor(item, personaId) : { stages: [], cells: [], grid: [] }
+  const pendingJ = [...journey.stages, ...journey.cells].filter(isPending).length
+  const openHyps = researchPlan(item)
+  const drafts = section === 'journeys' ? [] : entries(item, section).filter(isPending)
+  const list = section === 'journeys' ? [] : accepted(item, section)
+  const canDraft = tab === 'journeys' ? !!personaId : tab === 'heuristics' ? !!(ux.trim() || shots.length) : tab === 'plan' ? register(item).some((h) => !isPending(h) && OPEN_STATUSES.includes(h.status)) : false
+  const why = tab === 'journeys' ? 'Accept a persona first, in Understand users and intents.' : tab === 'heuristics' ? 'Describe the interface first.' : 'Add hypotheses to the register first.'
+  const primaryDraft = (tab === 'journeys' && next === 'draft-journey') || (tab === 'plan' && next === 'draft-questions')
+
+  const personaSelect = personas.length > 0 && (
+    <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
+      options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem]" />
+  )
+  const noPersona = <EmptyState icon={UserRound} title="No personas yet">A journey belongs to a persona. Add or draft personas in Understand users and intents, under Personas, and accept them.</EmptyState>
+
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <h2 className="text-h2 text-ink">CX and UX research</h2>
+        <p className="max-w-[80ch] text-body text-ink">How each persona likely moves through the client&apos;s service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users.</p>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2">
+        <Segmented pzId="research.view" label="Show" value={tab} onChange={(v) => { setTab(v); setAdding(null) }} options={TABS} />
+        <span className="flex-1" />
+        {(tab === 'journeys' || tab === 'pains') && personaSelect}
+        {tab !== 'pains' && !draft.drafting && (
+          <Button pzId="research.draft" data-pz-entity-id={tab} variant={primaryDraft && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+            disabled={!canDraft} title={canDraft ? undefined : why}
+            onClick={() => draft.start(section, tab === 'journeys' ? { personaId } : tab === 'heuristics' ? { images: shots.map((x) => x.data) } : {})}>
+            {tab === 'journeys' ? 'Draft the journey' : tab === 'heuristics' ? 'Draft findings' : 'Draft questions'}
+          </Button>
+        )}
+        {tab === 'journeys' && personaId && <Button pzId="research.stage.add" variant="secondary" icon={Plus} disabled={adding === 'stage'} onClick={() => setAdding('stage')}>Add a stage</Button>}
+        {tab === 'heuristics' && <Button pzId="research.finding.add" variant="secondary" icon={Plus} disabled={adding === 'heuristics'} onClick={() => setAdding('heuristics')}>Add a finding</Button>}
+        {tab === 'plan' && <Button pzId="research.question.add" variant="secondary" icon={Plus} disabled={adding === 'questions'} onClick={() => setAdding('questions')}>Add a question</Button>}
+      </div>
+
+      {draft.drafting && (
+        <Generating label={DRAFTING[draft.drafting] ?? 'Drafting…'}
+          action={<Button pzId="research.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
+      )}
+
+      {tab === 'journeys' && (!personaId ? noPersona : (
+        <>
+          {adding === 'stage' && form('journeys', { fixed: { kind: 'stage', personaId }, initial: { kind: 'stage' }, label: 'Add the stage' })}
+          {journey.stages.length ? (
+            <>
+              <EmotionLine curve={emotionCurve(item, personaId)} />
+              <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="flex flex-col gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <h3 id="jmap-h" className="text-h3 text-ink">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
+                  <p className="max-w-[80ch] text-caption font-normal text-ink">
+                    Stages run left to right; each row is a lane. Every cell carries its own label.
+                    {pendingJ > 0 ? ` ${pendingJ} ${pendingJ === 1 ? 'draft waits' : 'drafts wait'} for review: marked Pending review, they count for nothing until you accept them.` : ''}
+                  </p>
+                </div>
+                <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
+                  <table className="w-full border-collapse text-left text-body text-ink" style={{ minWidth: `${160 + journey.stages.length * 260}px` }}>
+                    <thead className="bg-subtle align-top">
+                      <tr>
+                        <th scope="col" className="w-40 border-b border-line px-3 py-3 text-caption font-medium">Lane</th>
+                        {journey.stages.map((st, i) => (
+                          <th key={st.id} scope="col" className="min-w-[16rem] border-b border-l border-line p-2 font-normal">
+                            {card('journeys', st, { compact: true, onMove: (by) => save((it) => moveEntry(it, 'journeys', st.id, by)), first: i === 0, lastOne: i === journey.stages.length - 1 })}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {journey.grid.map((row) => (
+                        <tr key={row.lane.key} className="align-top">
+                          <th scope="row" className="border-b border-line px-3 py-3 font-medium">
+                            <span className="flex flex-col gap-0.5"><span className="text-body">{row.lane.label}</span><span className="text-caption font-normal">{row.lane.ask}</span></span>
+                          </th>
+                          {row.cells.map((cells, i) => {
+                            const st = journey.stages[i]
+                            const here = adding && adding.stageId === st.id && adding.lane === row.lane.key
+                            return (
+                              <td key={st.id} data-pz-id="research.cell" data-pz-entity-id={`${st.id}:${row.lane.key}`} className="border-b border-l border-line p-2">
+                                <div className="flex flex-col gap-2">
+                                  {cells.map((c) => card('journeys', c, { compact: true }))}
+                                  {here ? form('journeys', { fixed: { kind: 'cell', stageId: st.id }, initial: { kind: 'cell', lane: row.lane.key }, label: 'Add to the map' }) : (
+                                    <span><Button pzId="research.cell.add" data-pz-entity-id={`${st.id}:${row.lane.key}`} variant="tertiary" size="sm" icon={Plus}
+                                      aria-label={`Add to ${row.lane.label} at ${st.text}`} disabled={isPending(st)} title={isPending(st) ? 'Accept the stage first.' : undefined}
+                                      onClick={() => setAdding({ stageId: st.id, lane: row.lane.key })}>Add</Button></span>
+                                  )}
+                                </div>
+                              </td>
+                            )
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          ) : adding !== 'stage' && (
+            <EmptyState icon={Route} title="No journey for this persona yet">Draft it from the persona and the client&apos;s steps, or add the first stage: where does their journey start?</EmptyState>
+          )}
+        </>
+      ))}
+
+      {tab === 'pains' && (!personaId ? noPersona : <PainMap item={item} personaId={personaId} save={save} />)}
+
+      {tab === 'heuristics' && (
+        <>
+          <section aria-labelledby="ux-h" data-pz-id="research.ux" className="flex flex-col gap-4 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+            <div className="flex flex-col gap-0.5">
+              <h3 id="ux-h" className="text-h3 text-ink">What to review</h3>
+              <p className="max-w-[80ch] text-caption font-normal text-ink">Describe the client&apos;s current interface: its screens, what each shows and what users do on it. The files you added to the project are read too. Findings are likely issues to check, not a usability test.</p>
+            </div>
+            <TextArea pzId="research.ux.text" label="The interface, in your words" rows={6} value={ux} onChange={(e) => setUx(e.target.value)} onBlur={saveUx}
+              placeholder="Example: The refill page is a form with name, date of birth and medicine. After Submit it returns to the home page with no message." counter={`${ux.length} / 4000`} />
+            {vision ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-line px-3 text-caption text-ink hover:bg-subtle ${shots.length >= MAX_SHOTS ? 'pointer-events-none opacity-50' : ''}`}>
+                    <ImagePlus size={14} strokeWidth={1.5} aria-hidden="true" />
+                    Add screenshots
+                    <input type="file" accept="image/*" multiple className="sr-only" data-pz-id="research.ux.shots" disabled={shots.length >= MAX_SHOTS}
+                      onChange={(e) => { addShots(e.target.files); e.target.value = '' }} />
+                  </label>
+                  {shots.map((x, i) => (
+                    <span key={`${x.name}-${i}`} className="inline-flex items-center gap-1"><Chip>{x.name}</Chip>
+                      <Button pzId="research.ux.shot.remove" data-pz-entity-id={String(i)} variant="tertiary" size="icon" icon={X} aria-label={`Remove ${x.name}`} title="Remove" onClick={() => setShots((cur) => cur.filter((_, k) => k !== i))} />
+                    </span>
+                  ))}
+                </div>
+                <p className="text-caption font-normal text-ink">Up to {MAX_SHOTS}, shrunk and sent only to {vision} on this computer when you draft findings. They are not stored with the project and are gone when you leave this page.</p>
+              </div>
+            ) : <p className="text-caption font-normal text-ink">To include screenshots, choose a model for screenshots in Settings.</p>}
+          </section>
+          {adding === 'heuristics' && form('heuristics', { label: 'Add the finding' })}
+          <Entries title="Findings" drafts={drafts} list={list} render={(e) => card('heuristics', e)}
+            empty={<EmptyState icon={ScanSearch} title="No findings yet">Describe the interface above, then draft findings, or add one yourself. Each names the heuristic it breaks.</EmptyState>}
+            note={HEURISTICS_CREDIT} adding={adding === 'heuristics'} />
+        </>
+      )}
+
+      {tab === 'plan' && (
+        <>
+          {adding === 'questions' && form('questions', { label: 'Add the question' })}
+          <Entries title="Research questions" drafts={drafts} list={list} render={(e) => card('questions', e)}
+            empty={<EmptyState icon={ClipboardList} title="No research questions yet">Draft them from the open hypotheses, or add what you need to learn and the hypotheses it helps check.</EmptyState>}
+            note="What you need to learn, not questions to read out. The method is yours if you set one; otherwise it follows the type of the hypothesis it checks." adding={adding === 'questions'} />
+          <PlanTable item={item} plan={openHyps} />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Drafts to review, then the accepted entries. */
+function Entries({ title, drafts, list, render, empty, note, adding }) {
+  return (
+    <>
+      {drafts.length > 0 && (
+        <section aria-labelledby="rdrafts-h" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h3 id="rdrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
+            <p className="text-caption font-normal text-ink">The model drafted these. They count for nothing until you accept them; they are also in Review.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">{drafts.map(render)}</div>
+        </section>
+      )}
+      {list.length ? (
+        <section aria-labelledby="rlist-h" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h3 id="rlist-h" className="text-h3 text-ink">{title} ({list.length})</h3>
+            <p className="max-w-[80ch] text-caption font-normal text-ink">{note}</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map(render)}</div>
+        </section>
+      ) : !drafts.length && !adding && empty}
+    </>
+  )
+}
+
+/** The pain point map: per stage, its accepted pain points worst first, with the severity you set here. */
+function PainMap({ item, personaId, save }) {
+  const m = painMap(item, personaId)
+  if (!m.columns.length) return <EmptyState icon={Flame} title="No stages yet">Draw the journey first: pain points are the cells of its Pain points lane.</EmptyState>
+  const sevLabel = (v) => SEVERITIES.find((o) => o.value === v)?.label
+  return (
+    <>
+      <section aria-label="Pain points so far" data-pz-id="research.pains.summary" className="flex flex-col gap-4 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className="text-h3 text-ink">Pain points so far</h3>
+          <p className="text-caption font-normal text-ink">Counted by PointZero from the accepted pain points. Severity is yours to set; one not rated is never guessed.</p>
+        </div>
+        <dl className="grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
+          {[['All', m.total], ...SEVERITIES.slice().reverse().map((o) => [o.label, m.counts[o.value]]), ['Not rated', m.unrated]].map(([k, v]) => (
+            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+          ))}
+        </dl>
+        <p className="text-body text-ink">{m.hottest ? `Worst stage: ${m.hottest.stage} (${sevLabel(m.hottest.worst)}).` : m.total ? 'Rate the pain points to see the worst stage.' : 'No accepted pain points yet. Add them in the Pain points lane of the journey map.'}</p>
+      </section>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-pz-id="research.pains">
+        {m.columns.map((c) => (
+          <section key={c.stageId} aria-labelledby={`pain-${c.stageId}`} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id={`pain-${c.stageId}`} className="flex-1 text-body font-semibold text-ink">{c.stage}</h3>
+              <Chip>{c.worst ? `Worst: ${sevLabel(c.worst)}` : c.pains.length ? 'Not rated' : 'None'}</Chip>
+            </div>
+            {c.pains.length ? c.pains.map((p) => (
+              <div key={p.id} className="flex flex-col gap-2 border-t border-line pt-3">
+                <p className="text-body text-ink">{p.text}</p>
+                <SelectField pzId="research.pain.severity" data-pz-entity-id={p.id} label="Severity" value={p.severity ?? ''}
+                  onChange={(e) => save((it) => updateEntry(it, 'journeys', p.id, { severity: e.target.value }))}
+                  options={[{ value: '', label: 'Not rated' }, ...SEVERITIES]} />
+              </div>
+            )) : <p className="text-caption font-normal text-ink">No pain points at this stage.</p>}
+          </section>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** The plan computed by code from the accepted questions, with the hypotheses nothing checks yet. */
+function PlanTable({ item, plan }) {
+  return (
+    <section aria-labelledby="plan-h" data-pz-id="research.plan" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h3 id="plan-h" className="text-h3 text-ink">The plan</h3>
+          <p className="max-w-[80ch] text-caption font-normal text-ink">{COVER_NOTE} Methods, samples, effort and weeks come from PointZero&apos;s table of methods: guidance to adjust, not measurements.</p>
+        </div>
+        <Button pzId="research.plan.md" variant="secondary" size="sm" icon={FileDown} disabled={!plan.rows.length}
+          onClick={() => saveBlob(new Blob([planMarkdown(item)], { type: 'text/markdown' }), `${fileName(item)}-research-plan.md`)}>Markdown</Button>
+      </div>
+      {plan.rows.length ? (
+        <>
+          <p className="text-body text-ink">{plan.questions} {plan.questions === 1 ? 'question' : 'questions'}, about {plan.totalWeeks} {plan.totalWeeks === 1 ? 'week' : 'weeks'} and {plan.totalEffort} days of effort.</p>
+          <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
+            <table className="w-full min-w-[760px] border-collapse text-left text-body text-ink">
+              <thead className="bg-subtle text-caption">
+                <tr>{['Method', 'Weeks', 'Effort', 'Sample', 'Recruitment', 'Questions'].map((h) => <th key={h} scope="col" className="border-b border-line px-3 py-2 font-medium">{h}</th>)}</tr>
+              </thead>
+              <tbody>
+                {plan.rows.map((r) => (
+                  <tr key={r.method} className="align-top [&>td]:border-b [&>td]:border-line [&>td]:px-3 [&>td]:py-2">
+                    <th scope="row" className="border-b border-line px-3 py-2 font-medium">{r.label}</th>
+                    <td className="font-mono">{r.startWeek}–{r.endWeek}</td>
+                    <td className="font-mono">{r.effortDays} d</td>
+                    <td>{r.sample}<span className="block text-caption font-normal">{r.sampleFrom === 'you' ? 'Yours' : 'Guidance'}</span></td>
+                    <td className="text-caption font-normal">{r.recruitment}</td>
+                    <td><ul className="flex list-disc flex-col gap-1 pl-4">{r.questions.map((q) => <li key={q.id}>{q.text}</li>)}</ul></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : <p className="text-body text-ink">Accept research questions to build the plan.</p>}
+      {plan.uncovered.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-pz-id="research.plan.uncovered">
+          <h4 className="text-caption text-ink">Open hypotheses no question checks yet ({plan.uncovered.length})</h4>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{plan.uncovered.map((h) => <li key={h.id}>{h.statement}</li>)}</ul>
+        </div>
+      )}
+    </section>
+  )
+}

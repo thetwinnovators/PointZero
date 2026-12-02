@@ -28,7 +28,7 @@ export const CD_PHASES = [
   { key: 'frame', n: 1, label: 'Frame', who: 'You', purpose: 'Say what you know about the client and the problem, and where each fact came from.', ready: true },
   { key: 'business', n: 2, label: 'Understand the business', who: 'PointZero', purpose: 'Hypotheses about how the client works: the business model as Canvas cards, how work flows, and who has a say.', ready: true },
   { key: 'users', n: 3, label: 'Understand users and intents', who: 'PointZero', purpose: 'What the business, its users and each screen are trying to do, linked in an intent map with its gaps, and a screen inventory.', ready: true },
-  { key: 'research', n: 4, label: 'CX and UX research', who: 'PointZero', purpose: 'Journey maps, pain points and likely usability issues, as hypotheses.' },
+  { key: 'research', n: 4, label: 'CX and UX research', who: 'PointZero', purpose: 'Journey maps per persona, a pain point map, likely usability issues from a heuristic review, and the research plan, as hypotheses.', ready: true },
   { key: 'validate', n: 5, label: 'Hypotheses and validation plan', who: 'You', purpose: 'A register of hypotheses with what backs each one, how to check it and what you learned; later, an interview guide.', ready: true },
 ]
 

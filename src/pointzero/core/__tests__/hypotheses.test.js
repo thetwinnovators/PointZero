@@ -176,6 +176,13 @@ describe('the next step (CD-2, D3)', () => {
     const { item } = addDrafts(ready, parseDrafts(JSON.stringify({ hypotheses: [{ statement: 'We believe that calls are mostly about refills.', type: 'operations' }] })).drafts)
     expect(nextClientAction(item)).toMatchObject({ id: 'review-drafts', label: 'Review 1 drafted hypothesis' })
     const accepted = acceptDraft(item, register(item)[0].id)
-    expect(nextClientAction(accepted)).toMatchObject({ id: 'find', phase: 'frame' })
+    // D4: personas from the user intents, a journey for one, then research questions.
+    expect(nextClientAction(accepted)).toMatchObject({ id: 'draft-personas', onScreen: 'users' })
+    const { item: withP, entry: p } = addEntry(accepted, 'personas', { text: 'Shift worker on repeat medication' })
+    expect(nextClientAction(withP)).toMatchObject({ id: 'draft-journey', phase: 'research', onScreen: 'research' })
+    const withJ = addEntry(withP, 'journeys', { kind: 'stage', personaId: p.id, text: 'Asks for a refill' }).item
+    expect(nextClientAction(withJ)).toMatchObject({ id: 'draft-questions', phase: 'research' })
+    const withQ = addEntry(withJ, 'questions', { text: 'How patients learn a refill is ready today' }).item
+    expect(nextClientAction(withQ)).toMatchObject({ id: 'find', phase: 'frame' })
   })
 })
