@@ -16,8 +16,8 @@ import { Card, Meter, Term } from '../../design/components/Misc.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
-import { useCover, changeCover } from '../../core/coverStore.js'
-import { ImageUp } from 'lucide-react'
+import { useCover, changeCover, fillCover } from '../../core/coverStore.js'
+import { ImagePlus, ImageUp } from 'lucide-react'
 
 export function ScoreBlock({ row, compact = false }) {
   if (row.score == null) {
@@ -82,13 +82,21 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
               data-pz-cover={photo.cover ? `unsplash:${photo.cover.id}` : photo.bundled.key}
               className={`h-full w-full object-cover transition-opacity duration-200 ${photo.busy ? 'opacity-60' : ''}`} />
           : <div aria-hidden="true" data-pz-cover="none" className="h-full w-full bg-subtle" />}
+        {/* No image shown (user, 2026-12-02): a small button to put one in. */}
+        {!src && (
+          <span className="absolute right-1.5 top-1.5 z-10">
+            <Button pzId="ideas.card.add-photo" variant="secondary" size="icon" icon={ImagePlus} loading={photo.busy} disabled={photo.busy || !photo.canAdd}
+              onClick={() => fillCover(item)} aria-label={`Add a photo for ${row.title}`}
+              title={photo.configured ? 'Find a photo on Unsplash' : photo.canAdd ? 'Add a built-in photo no other card on this page shows' : 'Every built-in photo is on another card on this page. Add an Unsplash key in Settings for more photos.'} />
+          </span>
+        )}
         {photo.cover && (
           <p className="absolute bottom-1.5 left-1.5 z-10 max-w-[75%] truncate rounded-sm bg-page/85 px-1.5 py-0.5 text-caption font-normal text-ink">
             Photo: <a href={photo.cover.authorUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-credit" className="underline underline-offset-2 hover:text-primary">{photo.cover.author}</a>
             {' on '}<a href={photo.cover.photoUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-primary">Unsplash</a>
           </p>
         )}
-        {photo.configured && (
+        {photo.configured && src && (
           <span className="absolute right-1.5 top-1.5 z-10">
             <Button pzId="ideas.card.change-photo" variant="secondary" size="icon" icon={ImageUp} loading={photo.busy} disabled={photo.busy}
               onClick={() => changeCover(item)} aria-label={`Change the photo for ${row.title}`}

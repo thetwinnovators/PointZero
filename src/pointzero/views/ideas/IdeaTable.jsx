@@ -27,7 +27,7 @@ function SortHeader({ k, sort, onSort, children, align = 'left', title }) {
         data-pz-entity-id={k}
         onClick={() => onSort(k)}
         title={title}
-        className="inline-flex items-center gap-1 text-caption text-ink hover:text-primary"
+        className="inline-flex items-center gap-1 text-caption text-page hover:text-primary-soft"
       >
         {children}
         {active && <Arrow size={12} strokeWidth={1.5} aria-hidden="true" />}
@@ -41,12 +41,12 @@ function ClientTable({ rows, sort, onSort, onDelete }) {
   return (
     <div className="overflow-x-auto rounded-md border border-line bg-page">
       <table className="w-full border-collapse text-body">
-        <thead className="border-b border-line bg-page">
+        <thead className="border-b border-ink bg-ink">
           <tr>
             <SortHeader k="title" sort={sort} onSort={onSort}>Project</SortHeader>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Status</th>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">What you know</th>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Hypotheses</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">Status</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">What you know</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">Hypotheses</th>
             <SortHeader k="updated" sort={sort} onSort={onSort}>Updated</SortHeader>
             <th scope="col" className="px-3 py-2"><span className="sr-only">Actions</span></th>
           </tr>
@@ -79,14 +79,14 @@ export default function IdeaTable({ rows, sort, onSort, onDelete, client = false
   return (
     <div className="overflow-x-auto rounded-md border border-line bg-page">
       <table className="w-full border-collapse text-body">
-        <thead className="border-b border-line bg-page">
+        <thead className="border-b border-ink bg-ink">
           <tr>
             <SortHeader k="title" sort={sort} onSort={onSort}>Project</SortHeader>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Status</th>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Verdict</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">Status</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">Verdict</th>
             <SortHeader k="score" sort={sort} onSort={onSort} align="right">Score</SortHeader>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Pillars</th>
-            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Evidence</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">Pillars</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-page">Evidence</th>
             {PILLAR_NAMES.map((p) => (
               <SortHeader key={p} k={p} sort={sort} onSort={onSort} align="right" title={p}>{ABBR[p]}</SortHeader>
             ))}

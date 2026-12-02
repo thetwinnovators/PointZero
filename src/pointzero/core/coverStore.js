@@ -9,10 +9,19 @@
 // no key, or when a search fails, the card keeps its bundled cover (covers.js).
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { topicFor, assignBundled } from './covers.js'
+import { topicFor, assignBundled, matchesFor, COVERS, FALLBACK } from './covers.js'
 import * as api from './api.js'
 
-let state = { loaded: false, configured: false, covers: {}, busy: {} }
+// Photos you asked for on a card that had none (user, 2026-12-02: a small
+// button on an empty cover): a bundled photo no other card on the page shows,
+// the best fit first (never a duplicate: user, 2026-12-02). A photo you added
+// is kept for that card, so the cards around it share out the rest. Kept in
+// this browser: { [id]: coverKey }.
+const PINS_KEY = 'pz_card_photo_pins'
+const readPins = () => { try { const v = JSON.parse(localStorage.getItem(PINS_KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
+const writePins = (pins) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(pins)) } catch { /* not remembered */ } }
+
+let state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins() }
 let initPromise = null
 const tried = new Set()
 let chain = Promise.resolve()
@@ -58,12 +67,32 @@ function enqueue(item, again) {
 let onScreen = new Map()
 let assigned = null
 let assignedFor = null
-function bundledFor(id) {
-  if (assignedFor !== state || !assigned) {
-    assigned = assignBundled([...onScreen.values()].filter((it) => !state.covers[it.id]))
-    assignedFor = state
+const ALL = [...COVERS, FALLBACK]
+const byKey = (k) => ALL.find((c) => c.key === k) ?? null
+function compute() {
+  if (assignedFor === state && assigned) return assigned
+  const cards = [...onScreen.values()].filter((it) => !state.covers[it.id])
+  // Pinned photos first, in a fixed order; a second card pinned to the same
+  // photo (from before the rule covered the button) loses it.
+  const taken = new Set()
+  const out = {}
+  for (const it of cards.filter((c) => state.pins[c.id]).sort((x, y) => String(x.id).localeCompare(String(y.id)))) {
+    const k = state.pins[it.id]
+    if (byKey(k) && !taken.has(k)) { taken.add(k); out[it.id] = byKey(k) }
   }
-  return assigned[id] ?? null
+  Object.assign(out, assignBundled(cards.filter((c) => !out[c.id]), taken))
+  assigned = out
+  assignedFor = state
+  return assigned
+}
+function bundledFor(id) {
+  return compute()[id] ?? null
+}
+/** The bundled photos no card on screen shows, best fit for `item` first. */
+function freeFor(item) {
+  const shown = new Set(Object.entries(compute()).filter(([id, c]) => c && id !== item.id).map(([, c]) => c.key))
+  const best = matchesFor(item).map((m) => m.cover)
+  return [...best, ...ALL].filter((c, i, all) => !shown.has(c.key) && all.findIndex((x) => x.key === c.key) === i)
 }
 function show(item) {
   onScreen = new Map(onScreen).set(item.id, item)
@@ -94,7 +123,30 @@ export function useCover(item) {
     tried.add(id)
     enqueue(item, false)
   }, [id, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { cover: id ? s.covers[id] ?? null : null, bundled: id ? bundledFor(id) : null, configured: s.configured, busy: !!(id && s.busy[id]) }
+  const bundled = id ? bundledFor(id) : null
+  const cover = id ? s.covers[id] ?? null : null
+  // Something to add: an Unsplash search, or a built-in photo no other card shows.
+  const canAdd = !cover && !bundled && !!id && (s.configured || freeFor(item).length > 0)
+  return { cover, bundled, configured: s.configured, busy: !!(id && s.busy[id]), canAdd }
+}
+
+/** Put a free bundled photo on this card, the best fit first. False when every one is on another card. */
+export function pinBundled(item) {
+  const [pick] = freeFor(item)
+  if (!pick) return false
+  const pins = { ...state.pins, [item.id]: pick.key }
+  writePins(pins)
+  set({ pins })
+  return true
+}
+
+/**
+ * Fill an empty cover: search Unsplash when a key is set, and fall back to the
+ * best bundled photo when there is no key or the search finds nothing.
+ */
+export async function fillCover(item) {
+  if (state.configured) await enqueue(item, true)
+  if (!state.covers[item.id]) pinBundled(item)
 }
 
 /** Pick a different photo for this project. */
@@ -104,6 +156,6 @@ export const changeCover = (item) => enqueue(item, true)
 export function resetCovers() {
   initPromise = null
   tried.clear()
-  state = { loaded: false, configured: false, covers: {}, busy: {} }
+  state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins() }
   for (const fn of listeners) fn()
 }

@@ -24,7 +24,7 @@ import { runSprint } from '../../core/runner.js'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { usePaged } from '../../ui/usePaged.js'
 
-const PAGE = { cards: 12, table: 25 }
+const PAGE = { cards: 12, table: 12 }
 
 /** The two kinds of project, each listed under its own heading (user, 2026-12-02). Same words as the home page. */
 const GROUPS = [

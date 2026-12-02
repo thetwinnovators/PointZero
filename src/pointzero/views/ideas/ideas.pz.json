@@ -305,6 +305,17 @@
       "explain": "Unsplash asks every app that shows its photos to name the photographer and link to Unsplash."
     },
     {
+      "id": "ideas.card.add-photo",
+      "label": "Add a photo",
+      "description": "The small image button on a project card whose cover has no photo.",
+      "does": "Puts a photo on the cover. With an Unsplash key in Settings it searches Unsplash for the topic; without one, or when the search finds nothing, it uses a built-in photo that no other card on the page shows, the best fit first. The choice is remembered in this browser. It is unavailable when every built-in photo is already on another card.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select the image button at the top right of an empty cover.",
+      "explain": "No two cards ever show the same photo. There are only a few built-in photos, so some cards stay plain; an Unsplash key gives each card its own."
+    },
+    {
       "id": "ideas.card.change-photo",
       "label": "Change photo",
       "description": "Image button at the top right of a project card's photo, shown when an Unsplash key is set.",
