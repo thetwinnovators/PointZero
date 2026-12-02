@@ -18,14 +18,16 @@ import { subscribeDoIt, startDoIt, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
+import ImageViewer from './ImageViewer.jsx'
 import { subscribeCopilotHost, subscribePanel, setPanelOpen, setPanelTab, takePending, getCopilotHost } from '../../core/copilot/host.js'
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
 import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
-import { applyAction, undoAction } from '../../core/copilot/actions.js'
+import { applyAction, undoAction, planAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { auditCopilot, retrieveAttachments, setAttachmentPermission } from '../../core/api.js'
+import { auditCopilot, retrieveAttachments, setAttachmentPermission, generateImages } from '../../core/api.js'
+import { loadImageSettings } from '../../core/imageGen.js'
 import { FileText } from 'lucide-react'
 import { manifest } from '../../manifest/index.js'
 
@@ -92,6 +94,16 @@ export default function CopilotPanel() {
 
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0) }, [open])
 
+  // Image generation (generate_image): whether it is set up and where prompts go.
+  // Read again each time the panel opens, so a change in Settings applies.
+  const [imagesEnv, setImagesEnv] = useState(undefined)
+  useEffect(() => { if (open) loadImageSettings().then(setImagesEnv) }, [open])
+  const genRef = useRef(null)
+  // The card being generated now; a card saved as running without it (a reload mid-run) shows as not yet generated.
+  const [runningKey, setRunningKey] = useState(null)
+  // The image viewer: the set it shows, which one, and the card it came from.
+  const [viewer, setViewer] = useState(null)
+
   const sprintId = host?.kind === 'sprint' ? host.latest()?.id : null
   const messages = useMemo(() => (host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages), [host, localMessages, host?.item]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -138,7 +150,7 @@ export default function CopilotPanel() {
       const out = await respond({
         text: t, item: ad.latest?.() ?? null, phase: live?.phase, manifest, page: window.location.pathname,
         env: {
-          ...(ad.env ?? {}), composer: live?.kind === 'composer' ? live.composer() : undefined,
+          ...(ad.env ?? {}), images: imagesEnv, composer: live?.kind === 'composer' ? live.composer() : undefined,
           files: liveId ? { retrieve: (q, o) => retrieveAttachments(liveId, q, o) } : undefined,
         },
         chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
@@ -162,7 +174,7 @@ export default function CopilotPanel() {
       setBusy(false); setStreaming(''); abortRef.current = null
       await store(list)
     }
-  }, [busy, messages, store, adapter])
+  }, [busy, messages, store, adapter, imagesEnv])
 
   /** "Allow me to read …?" (AT-4): once, always for this file, or no. */
   const answerFiles = useCallback(async (m, choice) => {
@@ -195,7 +207,55 @@ export default function CopilotPanel() {
     await store(current.map((m) => (m.id === msgId ? { ...m, drafts: m.drafts.map((d, j) => (j === i ? { ...d, ...patch } : d)) } : m)))
   }
 
+  /**
+   * Generate is its own approval. While images are made the card shows a
+   * Cancel button; a failure or a cancel leaves the card open to edit the
+   * prompt and try again. The images go to the chat only.
+   */
+  async function generate(msgId, i, plan) {
+    const ctrl = new AbortController()
+    genRef.current = ctrl
+    setRunningKey(`${msgId}-${i}`)
+    await updateDraft(msgId, i, { status: 'running', message: null, plan })
+    const target = { ...adapter, env: { ...(adapter.env ?? {}), images: imagesEnv }, generateImages: (body) => generateImages(body, ctrl.signal) }
+    let r
+    try { r = await applyAction(target, plan) } catch (e) {
+      r = ctrl.signal.aborted
+        ? { ok: false, cancelled: true, message: 'Cancelled. Images that were not made do not count against today’s limit.' }
+        : { ok: false, message: String(e?.message ?? e) }
+    } finally { genRef.current = null; setRunningKey(null) }
+    audit(plan.action, r.ok ? 'applied' : r.cancelled ? 'cancelled' : 'failed', plan.args, r.message)
+    await updateDraft(msgId, i, r.ok
+      ? { status: 'applied', message: r.message, images: r.images, plan }
+      : { status: 'proposed', message: r.message, plan })
+  }
+
+  /** A saved image's new metadata goes back to the card, so it shows as saved. */
+  async function imageSaved(meta) {
+    setViewer((v) => (v ? { ...v, images: v.images.map((x) => (x.id === meta.id ? meta : x)) } : v))
+    const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+    await store(current.map((m) => ({ ...m, drafts: m.drafts?.map((d) => (d.images?.some((x) => x.id === meta.id) ? { ...d, images: d.images.map((x) => (x.id === meta.id ? meta : x)) } : d)) })))
+  }
+
+  /**
+   * Regenerate and Edit prompt: a new Generate card with the same request,
+   * which again needs Generate (Edit prompt opens it ready to edit).
+   */
+  async function imageAgain(plan, image, editing) {
+    setViewer(null)
+    const r = planAction(adapter.latest?.() ?? null, { action: 'generateImage', args: { ...plan.args, prompt: image.prompt } }, { ...(adapter.env ?? {}), images: imagesEnv })
+    if (!r.ok) return
+    audit(r.plan.action, 'proposed', r.plan.args)
+    const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+    await store([...current, {
+      id: newId(), role: 'copilot', at: new Date().toISOString(), source: 'none', refusals: [],
+      text: editing ? 'Edit the prompt, then Generate.' : 'The same prompt again. Generate makes a new set.',
+      drafts: [{ plan: r.plan, status: 'proposed', ...(editing ? { editing: true } : {}) }],
+    }])
+  }
+
   async function apply(msgId, i, plan) {
+    if (plan.action === 'generateImage') return generate(msgId, i, plan)
     const target = plan.action === 'navigate' ? { ...adapter, navigate: navigateAnywhere } : adapter
     const r = await applyAction(target, plan).catch((e) => ({ ok: false, message: String(e?.message ?? e) }))
     audit(plan.action, r.ok ? 'applied' : 'failed', plan.args, r.message)
@@ -307,9 +367,12 @@ export default function CopilotPanel() {
             )}
             {(m.drafts ?? []).map((d, i) => (
               <DraftCard
-                key={`${m.id}-${i}`} plan={d.plan} status={d.status} message={d.message}
+                key={`${m.id}-${i}`} plan={d.plan} status={d.status === 'running' && runningKey !== `${m.id}-${i}` ? 'proposed' : d.status} message={d.message}
                 onApply={(plan) => apply(m.id, i, plan)} onDiscard={() => discard(m.id, i, d.plan)}
                 onUndo={d.undo ? () => undo(m.id, i, d) : null}
+                onCancel={d.status === 'running' ? () => genRef.current?.abort() : null}
+                images={d.images} initialEditing={!!d.editing}
+                onOpenImage={d.images?.length ? (index) => setViewer({ images: d.images, index, plan: d.plan }) : null}
               />
             ))}
             {(m.refusals ?? []).map((r, i) => <p key={i} className="rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">Not done: {r.reason}</p>)}
@@ -368,6 +431,10 @@ export default function CopilotPanel() {
       </div>
       )}
       </div>
+      {viewer && (
+        <ImageViewer images={viewer.images} index={viewer.index} onClose={() => setViewer(null)} onSaved={imageSaved}
+          onRegenerate={(img) => imageAgain(viewer.plan, img, false)} onEditPrompt={(img) => imageAgain(viewer.plan, img, true)} />
+      )}
     </aside>
   )
 }

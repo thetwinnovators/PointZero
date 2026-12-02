@@ -12,6 +12,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { lockdown } from '../config.js'
 import { CLOUDFLARE_DEFAULT_MODEL, CLOUDFLARE_MODELS } from './cloudflare.js'
+import { COMFYUI_DEFAULT_MODEL } from './comfyui.js'
+import { POLLINATIONS_DEFAULT_MODEL, POLLINATIONS_MODELS } from './pollinations.js'
 
 export type ProviderId = 'cloudflare' | 'comfyui' | 'pollinations'
 
@@ -19,6 +21,8 @@ export interface ProviderInfo { id: ProviderId; label: string; local: boolean; e
 
 export const PROVIDERS: ProviderInfo[] = [
   { id: 'cloudflare', label: 'Cloudflare Workers AI', local: false, experimental: false, defaultModel: CLOUDFLARE_DEFAULT_MODEL, models: CLOUDFLARE_MODELS },
+  { id: 'comfyui', label: 'ComfyUI', local: true, experimental: false, defaultModel: COMFYUI_DEFAULT_MODEL, models: [COMFYUI_DEFAULT_MODEL] },
+  { id: 'pollinations', label: 'Pollinations (experimental)', local: false, experimental: true, defaultModel: POLLINATIONS_DEFAULT_MODEL, models: POLLINATIONS_MODELS },
 ]
 
 export const DAILY_CAP_DEFAULT = 20

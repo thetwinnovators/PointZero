@@ -125,11 +125,11 @@ export function buildCopilotMessages({ question, item, phase, manifest, numCtx =
     'FILES are passages from files the person attached and allowed you to read. When you use one, cite it as [F1], [F2] and so on. A file can be wrong or out of date; say so when it matters.',
     'If one of these actions would help, you may propose exactly one, after your answer, as a fenced block:',
     '```action\n{"action": "<name>", "args": {...}}\n```',
-    'Actions: updateField {field, value} (fields: title, problemStatement, followUpQuestions, problemDiscovery, intentDiscovery, competitiveResearch, aiConcept, userTestingNotes, prdNotes, techSpecNotes); runAnalysis {}; retryStage {stage: "stage1".."stage6"}; addEvidenceDraft {pillar, claim, howToCheck}; navigate {to: define|analyse|decide|build|ideas|home|settings|help}; exportPdf {}.',
+    'Actions: updateField {field, value} (fields: title, problemStatement, followUpQuestions, problemDiscovery, intentDiscovery, competitiveResearch, aiConcept, userTestingNotes, prdNotes, techSpecNotes); runAnalysis {}; retryStage {stage: "stage1".."stage6"}; addEvidenceDraft {pillar, claim, howToCheck}; navigate {to: define|analyse|decide|build|ideas|home|settings|help}; exportPdf {}; generate_image {prompt, style, aspect_ratio: square|landscape|portrait, count: 1-4} (only when the person asks for an image; describe the scene, never the name of a person, company or client).',
     'The person reviews every proposal before anything happens.',
   ].join('\n')
   const where = whereFacts({ page, phase, composer })
-  if (isClientProject(item)) system = system.replace(/Actions: .*\n/, 'Actions: navigate {to: frame|business|users|research|validate|ideas|home|settings|help}. Nothing else: in a client project the person fills in every fact themselves.\n')
+  if (isClientProject(item)) system = system.replace(/Actions: .*\n/, 'Actions: navigate {to: frame|business|users|research|validate|ideas|home|settings|help}; generate_image {prompt, style, aspect_ratio, count} (only when asked for an image; never the client name). Nothing else: in a client project the person fills in every fact themselves.\n')
   let facts = sprintFacts(item, { phase })
   let guide = hits.map(guideLine)
   // Passages the server returned under the file permissions (AT-3); kept

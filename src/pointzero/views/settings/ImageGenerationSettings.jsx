@@ -10,7 +10,9 @@ import { Wand2, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save } from
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
-import { getImageSettings, saveImageSettings, testImageProvider, getImageQuota } from '../../core/api.js'
+import { getImageSettings, saveImageSettings, testImageProvider, getImageQuota, listSavedImages } from '../../core/api.js'
+import ImageViewer from '../copilot/ImageViewer.jsx'
+import { useImageUrl } from '../copilot/useImageUrl.js'
 import { resetImageSettings } from '../../core/imageGen.js'
 import { showToast } from '../../ui/toastStore.js'
 
@@ -28,10 +30,13 @@ export default function ImageGenerationSettings() {
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [report, setReport] = useState(null)
+  const [saved, setSaved] = useState([])
+  const [viewing, setViewing] = useState(null)
 
   useEffect(() => {
     getImageSettings().then((r) => { setS(r); setForm(blankForm(r)) }).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
     getImageQuota().then(setQuota).catch(() => null)
+    listSavedImages().then((r) => setSaved(r.images ?? [])).catch(() => null)
   }, [])
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
@@ -140,6 +145,30 @@ export default function ImageGenerationSettings() {
           <span>{report.ok ? 'Working. ' : 'Not working. '}{report.message}</span>
         </p>
       )}
+      {saved.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-body font-semibold text-ink">Saved images</h3>
+          <p className="text-caption font-normal text-ink">AI-generated images you saved to Media, newest first. None of them is in a project.</p>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+            {saved.slice(0, 24).map((img, i) => <SavedThumb key={img.id} image={img} index={i} total={Math.min(saved.length, 24)} onOpen={() => setViewing(i)} />)}
+          </div>
+        </div>
+      )}
+      {viewing != null && (
+        <ImageViewer images={saved.slice(0, 24)} index={viewing} onClose={() => setViewing(null)}
+          onSaved={(meta) => setSaved((list) => list.map((x) => (x.id === meta.id ? meta : x)))} />
+      )}
     </Section>
+  )
+}
+
+function SavedThumb({ image, index, total, onOpen }) {
+  const { url } = useImageUrl(image.id)
+  return (
+    <button type="button" data-pz-id="settings.images.saved" data-pz-entity-id={image.id} onClick={onOpen}
+      aria-label={`Open saved image ${index + 1} of ${total}${image.alt ? `: ${image.alt}` : ''}`}
+      className="aspect-square overflow-hidden rounded-sm border border-line bg-subtle hover:border-primary">
+      {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
+    </button>
   )
 }
