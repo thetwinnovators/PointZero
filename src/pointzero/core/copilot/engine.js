@@ -21,6 +21,7 @@ import { STAGE_KEYS, STAGE_ERROR_TEXT, STAGE_EXPECTED } from '../stageMeta.js'
 import { PILLAR_NAMES, canonicalPillar } from '../pillars.js'
 import { buildGeneratePRDPayload } from '../sprintChatBridge.js'
 import { DOIT_RE } from './doit.js'
+import { isClientProject } from '../clientDiscovery.js'
 
 export const SOURCES = {
   code: 'From PointZero\'s own calculation',
@@ -58,6 +59,12 @@ export function parseCommand(text) {
 const reply = (text, source = 'none', extra = {}) => ({ role: 'copilot', text, source, proposals: [], refusals: [], refs: [], ...extra })
 
 function propose(out, item, proposal, env) {
+  // A client project (Client Discovery D1) has no analysis or idea fields yet:
+  // Copilot may only move between its phases.
+  if (isClientProject(item) && proposal.action !== 'navigate') {
+    out.refusals.push({ action: proposal.action, reason: 'Copilot cannot change a client project yet. You fill in Frame yourself.' })
+    return out
+  }
   const r = planAction(item, proposal, env)
   if (r.ok) out.proposals.push(r.plan)
   else out.refusals.push({ action: proposal.action, reason: r.error })
@@ -128,6 +135,7 @@ export async function respond(o) {
   if (cmd) {
     switch (cmd.command) {
       case 'do': {
+        if (isClientProject(item)) return reply('Do it for me works on idea projects. In a client project you fill in Frame yourself; I can explain any field or suggest what to ask the client.', 'manifest')
         // Do it for me (Copilot update §4). The panel starts it: questions,
         // then a plan you approve. Nothing changes here.
         const request = cmd.arg || String(env.composer?.problemStatement ?? '')

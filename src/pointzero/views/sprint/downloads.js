@@ -2,8 +2,10 @@
 // Build's buttons and Copilot's exportPdf action.
 
 import { exportSprintPdf } from '../../core/api.js'
+import { maskClient } from '../../core/clientDiscovery.js'
 
-export const fileName = (item) => (item.conceptTitle || item.title || 'sprint').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+// Masked when Anonymize is on (CD-14), so the client's name never lands in a file name.
+export const fileName = (item) => (maskClient(item.conceptTitle || item.title || 'sprint', item)).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
 
 export function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob)

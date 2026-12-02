@@ -64,6 +64,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete }) {
                     {r.title}
                   </Link>
                   {isPractice(r.item) && <span className="text-caption font-normal text-ink">Practice project</span>}
+                  {r.client && <span className="text-caption font-normal text-ink">Understand a client · {r.known}% known</span>}
                 </td>
                 <td className="px-3 py-2"><StatusChip status={r.status} /></td>
                 <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} provisional={provisional(r.item)?.reason} /> : <span className="text-caption font-normal">—</span>}</td>

@@ -41,10 +41,7 @@ const sprint = (extra = {}) => ({
 const failed = () => sprint({ stage2: null, stageErrors: { stage1: null, stage2: 'truncated', stage3: null, stage4: null, stage5: null, stage6: null } })
 
 /** Known breaks of a rule on a screen, with the usability issue that tracks each. Remove a line when its issue is fixed. */
-const KNOWN = {
-  'Project: build': { primary: 2, issue: 'PZ-UX-001' },                 // the header's next best action and Generate full kit
-  'Build, with a failed stage': { primary: 2, issue: 'PZ-UX-001' },
-}
+const KNOWN = {}   // PZ-UX-001 fixed in D1: the header defers to the screen's own main action
 
 function audit(root = document.body) {
   const visible = (e) => !e.closest('[hidden],[aria-hidden="true"],.sr-only')
@@ -86,6 +83,12 @@ describe('usability rules on every screen', () => {
       await check(`Project: ${phase}`, () => screen.findByText('Gym churn', { selector: 'h1' }))
     })
   }
+
+  it('Client project: frame', async () => {
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: slow refills', problemStatement: 'Repeat prescriptions are slow and patients keep calling.', clientProfile: { problemYours: 'Repeat prescriptions are slow and patients keep calling.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' } }]
+    at('/sprints/c1?phase=frame', <SprintWorkspace />, '/sprints/:id')
+    await check('Client project: frame', () => screen.findByText('Northwind: slow refills', { selector: 'h1' }))
+  })
 
   it('Build, with a failed stage', async () => {
     store.items = [failed()]

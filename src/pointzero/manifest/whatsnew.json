@@ -1,8 +1,80 @@
 {
-  "version": "3ec40b99",
+  "version": "5309361c",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
+    {
+      "id": "page.client.frame",
+      "kind": "pages",
+      "label": "Frame",
+      "text": "Phase 1 of Understand a client: say what you know about the client and the problem, and where each fact came from. The tracker on the right shows how much is known and what is most worth finding out.",
+      "page": "page.client.frame",
+      "route": "/sprints/:id?phase=frame"
+    },
+    {
+      "id": "client.next-step",
+      "kind": "components",
+      "label": "Next step",
+      "text": "Select the button at the top right; the text beside it says why that field matters.",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.intake.field",
+      "kind": "components",
+      "label": "Intake field",
+      "text": "Write only what you know or believe. Leave a field empty rather than guess: empty fields show up as worth finding out.",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.intake.basis",
+      "kind": "components",
+      "label": "Where it came from",
+      "text": "Choose From the client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief.",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.intake.source",
+      "kind": "components",
+      "label": "Source",
+      "text": "Name the page or document and the date you read it.",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.anonymize",
+      "kind": "components",
+      "label": "Anonymize client",
+      "text": "Turn it on when the client's name must not appear in prompts or files, for example under a confidentiality agreement.",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.alias",
+      "kind": "components",
+      "label": "Call them",
+      "text": "Use a neutral description, for example \"a regional pharmacy chain\".",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.tracker",
+      "kind": "components",
+      "label": "What you know",
+      "text": "Read the Known percentage first, then the list under Most worth finding out.",
+      "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "frame.tracker.find",
+      "kind": "components",
+      "label": "Most worth finding out",
+      "text": "Select a fact to jump to its field. If you do not know it, it is a good question to ask the client.",
+      "page": "page.client.frame",
+      "route": null
+    },
     {
       "id": "copilot.tab",
       "kind": "components",
@@ -34,8 +106,610 @@
       "text": "Select Back to return to the list.",
       "page": "page.help",
       "route": null
+    },
+    {
+      "id": "home.mode.idea",
+      "kind": "components",
+      "label": "Evaluate an idea",
+      "text": "Choose Evaluate an idea when you have an idea and want to know whether to build it.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.mode.client",
+      "kind": "components",
+      "label": "Understand a client",
+      "text": "Choose Understand a client when you have a client with a problem and little knowledge of their business.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.problem",
+      "kind": "components",
+      "label": "The problem, in your words",
+      "text": "Describe the problem in at least 40 characters. You add the rest of what you know on the next screen.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.name",
+      "kind": "components",
+      "label": "Client name",
+      "text": "Type the client's name, or leave it empty.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.anonymize",
+      "kind": "components",
+      "label": "Anonymize client",
+      "text": "Tick Anonymize client to keep the name out of everything PointZero sends to the model or exports.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.alias",
+      "kind": "components",
+      "label": "Call them",
+      "text": "Type an alias such as Retailer A, or leave it empty.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.start",
+      "kind": "components",
+      "label": "Start",
+      "text": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
+      "page": "page.home",
+      "route": null
     }
   ],
-  "changed": [],
+  "changed": [
+    {
+      "id": "page.compare",
+      "fields": [
+        "title",
+        "purpose"
+      ]
+    },
+    {
+      "id": "page.home",
+      "fields": [
+        "title",
+        "purpose"
+      ]
+    },
+    {
+      "id": "page.ideas",
+      "fields": [
+        "title",
+        "purpose"
+      ]
+    },
+    {
+      "id": "page.review",
+      "fields": [
+        "purpose"
+      ]
+    },
+    {
+      "id": "page.sprint.review",
+      "fields": [
+        "title",
+        "purpose"
+      ]
+    },
+    {
+      "id": "shell.home",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "shell.nav.new",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "shell.nav.ideas",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "notfound.ideas",
+      "fields": [
+        "label",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "compare.add",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help"
+      ]
+    },
+    {
+      "id": "compare.open",
+      "fields": [
+        "label",
+        "description",
+        "does"
+      ]
+    },
+    {
+      "id": "compare.remove",
+      "fields": [
+        "description",
+        "does",
+        "help"
+      ]
+    },
+    {
+      "id": "ideas.compare",
+      "fields": [
+        "label",
+        "description",
+        "help"
+      ]
+    },
+    {
+      "id": "decide.whatif.reset",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "copilot.panel",
+      "fields": [
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "home.composer.do-it",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "doit.end",
+      "fields": [
+        "label",
+        "description"
+      ]
+    },
+    {
+      "id": "doit.summary.close",
+      "fields": [
+        "help"
+      ]
+    },
+    {
+      "id": "doit.summary.review",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "build.kit.generate",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "build.kit.assemble-onepager",
+      "fields": [
+        "does",
+        "affects",
+        "explain"
+      ]
+    },
+    {
+      "id": "whatsnew.show-me",
+      "fields": [
+        "help"
+      ]
+    },
+    {
+      "id": "help.practice.start",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help"
+      ]
+    },
+    {
+      "id": "home.composer.statement",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "home.composer.title",
+      "fields": [
+        "description",
+        "does"
+      ]
+    },
+    {
+      "id": "home.composer.research",
+      "fields": [
+        "description",
+        "does"
+      ]
+    },
+    {
+      "id": "home.composer.start",
+      "fields": [
+        "does",
+        "affects",
+        "explain"
+      ]
+    },
+    {
+      "id": "home.composer.save-draft",
+      "fields": [
+        "does",
+        "affects",
+        "explain"
+      ]
+    },
+    {
+      "id": "home.view-all",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.new-sprint",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.scout",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.search",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "ideas.filter",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "ideas.view-toggle",
+      "fields": [
+        "help"
+      ]
+    },
+    {
+      "id": "ideas.card.open",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.card.retry",
+      "fields": [
+        "description",
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.card.delete",
+      "fields": [
+        "description",
+        "does",
+        "affects",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.table.open",
+      "fields": [
+        "label",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.table.sort",
+      "fields": [
+        "help"
+      ]
+    },
+    {
+      "id": "ideas.table.delete",
+      "fields": [
+        "does",
+        "affects",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.suggested.approve",
+      "fields": [
+        "does",
+        "affects",
+        "help"
+      ]
+    },
+    {
+      "id": "ideas.suggested.edit-title",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.suggested.edit-problem",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.suggested.later",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "ideas.reload",
+      "fields": [
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.empty.start",
+      "fields": [
+        "label",
+        "description",
+        "help"
+      ]
+    },
+    {
+      "id": "ideas.clear-filters",
+      "fields": [
+        "description",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "ideas.page.prev",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "ideas.page.next",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "shell.nav.review",
+      "fields": [
+        "does",
+        "help"
+      ]
+    },
+    {
+      "id": "review.index.open",
+      "fields": [
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "sprint.review",
+      "fields": [
+        "description",
+        "does"
+      ]
+    },
+    {
+      "id": "decide.review-now",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "review.item.show-me",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "review.signoff",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "define.files.attach",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "sprint.breadcrumb.link",
+      "fields": [
+        "description",
+        "appearsOn",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "sprint.next-best-action",
+      "fields": [
+        "description",
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "sprint.missing.ideas",
+      "fields": [
+        "label",
+        "description",
+        "does",
+        "help",
+        "explain"
+      ]
+    },
+    {
+      "id": "define.problem.title",
+      "fields": [
+        "does",
+        "explain"
+      ]
+    },
+    {
+      "id": "define.problem.statement",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "analyse.run.retry-stage",
+      "fields": [
+        "help"
+      ]
+    },
+    {
+      "id": "decide.research.enable",
+      "fields": [
+        "label",
+        "does"
+      ]
+    },
+    {
+      "id": "decide.research.query",
+      "fields": [
+        "help"
+      ]
+    },
+    {
+      "id": "build.export.pdf",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "concept.pillar-coverage",
+      "fields": [
+        "definition"
+      ]
+    },
+    {
+      "id": "concept.provisional",
+      "fields": [
+        "definition"
+      ]
+    },
+    {
+      "id": "concept.practice-sprint",
+      "fields": [
+        "term",
+        "definition"
+      ]
+    },
+    {
+      "id": "rule.stored-only",
+      "fields": [
+        "explanation"
+      ]
+    },
+    {
+      "id": "rule.origin-recorded",
+      "fields": [
+        "explanation"
+      ]
+    },
+    {
+      "id": "shortcut.go-define",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "shortcut.go-analyse",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "shortcut.go-decide",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "shortcut.go-build",
+      "fields": [
+        "does"
+      ]
+    },
+    {
+      "id": "shortcut.go-ideas",
+      "fields": [
+        "label",
+        "does"
+      ]
+    }
+  ],
   "removed": []
 }

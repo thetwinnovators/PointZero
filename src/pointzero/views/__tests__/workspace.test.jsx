@@ -52,10 +52,16 @@ describe('workspace', () => {
     store.items = [sprint()]
     open('/sprints/s1')
     await screen.findByText('Gym churn', { selector: 'h1' })
-    expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')
     expect(screen.getByRole('tab', { name: /Decide/, selected: true })).toBeTruthy()
+    // The screen has the next step's button, so it is the primary and the header gives only the reason (PZ-UX-011).
+    expect(document.querySelector('[data-pz-id="sprint.next-best-action"]')).toBeNull()
+    expect(document.getElementById('nba-reason').textContent).toMatch(/BUILD needs 60%/)
+    const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
+    expect(gather).toHaveLength(1)
+    expect(gather[0].className).toMatch(/\bbg-primary\b/)
     fireEvent.click(screen.getByRole('tab', { name: /Analyse/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=analyse')
+    expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')   // elsewhere, the header leads there
     expect(screen.getByRole('button', { name: 'Re-run all stages' })).toBeTruthy()
   })
 

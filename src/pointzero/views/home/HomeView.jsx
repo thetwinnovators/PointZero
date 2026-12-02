@@ -1,5 +1,11 @@
 // src/pointzero/views/home/HomeView.jsx — the composer, PointZero's home page.
 //
+// D1 (Client Discovery update §2.4): two cards choose the kind of project.
+// Evaluate an idea (chosen first) shows the problem box below; Understand a
+// client swaps in a short start (the problem, the client's name, Anonymize)
+// and Start opens the full intake in its Frame phase. The timeline under the
+// form shows the chosen kind's steps.
+//
 // Layout from the user's reference (2026-12-01) in the PRD's light palette:
 // a headline, one large problem box, "Research thoroughly", Start, a strip
 // showing who does each step, and a way to the Projects list ("View all", and an
@@ -13,7 +19,11 @@ import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, User, Cpu, Globe } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
+import ModeCards from './ModeCards.jsx'
+import StepTimeline from './StepTimeline.jsx'
+import { CD_PHASES, DEFAULT_ALIAS, PROBLEM_MIN, validateClientStart, clientProjectTitle } from '../../core/clientDiscovery.js'
+import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
@@ -27,13 +37,14 @@ import { startDoIt } from '../copilot/doitStore.js'
 // The landing page's waves load after the page, as their own chunk.
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
 
-const STEPS = [
-  { n: 1, phase: 'Define', who: 'You', icon: User, text: 'State the problem and answer a few discovery questions.' },
-  { n: 2, phase: 'Analyse', who: 'PointZero', icon: Cpu, text: 'Six stages: the problem, pain points, solutions, feasibility, a scorecard and a report.' },
-  { n: 3, phase: 'Web research', who: 'PointZero', icon: Globe, text: 'Recent sources from the web, for you to confirm.', research: true },
-  { n: 4, phase: 'Decide', who: 'You', icon: User, text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
-  { n: 5, phase: 'Build', who: 'PointZero', icon: Cpu, text: 'A PRD, a launch kit and exports.' },
+const IDEA_STEPS = [
+  { n: 1, phase: 'Define', who: 'You', text: 'State the problem and answer a few discovery questions.' },
+  { n: 2, phase: 'Analyse', who: 'PointZero', text: 'Six stages: the problem, pain points, solutions, feasibility, a scorecard and a report.' },
+  { n: 3, phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Turned on by "Research thoroughly".' },
+  { n: 4, phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
+  { n: 5, phase: 'Build', who: 'PointZero', text: 'A PRD, a launch kit and exports.' },
 ]
+const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
 
 /** Who wrote the statement and the title. A proposed title comes from your own statement, by rule, not by the AI: it is yours. */
 function withOrigins(it, origin) {
@@ -57,10 +68,23 @@ export default function HomeView() {
   // are AI; your typing after that makes them "AI, edited by you".
   const [origin, setOrigin] = useState({})
   const youEdit = (field) => setOrigin((o) => ({ ...o, [field]: o[field] === 'ai' || o[field] === 'ai-edited' ? 'ai-edited' : 'you' }))
-  const [touched, setTouched] = useState({ statement: false, title: false })
+  const [touched, setTouched] = useState({ statement: false, title: false, problem: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [inProgress, setInProgress] = useState(null)
+  // Which kind of project (D1), and the client start's fields.
+  const [mode, setMode] = useState('idea')
+  const [problem, setProblem] = useState('')
+  const [clientName, setClientName] = useState('')
+  const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
+  // Whether the model server is on another computer (CD-14's warning).
+  const [remote, setRemote] = useState(false)
+  useEffect(() => {
+    if (mode !== 'client_discovery') return
+    let live = true
+    attachmentInfo().then((i) => { if (live) setRemote(!!i?.ollamaRemote) }).catch(() => {})
+    return () => { live = false }
+  }, [mode])
 
   useEffect(() => {
     let live = true
@@ -100,6 +124,35 @@ export default function HomeView() {
   const check = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
   const show = (field) => (tried || touched[field]) && check.errors[field]
 
+  const clientCheck = useMemo(() => validateClientStart({ problem }), [problem])
+  const steps = mode === 'idea' ? IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research })) : CLIENT_STEPS
+
+  /** Start a client project: save what was typed, and open its Frame phase for the rest of the intake. */
+  async function createClient() {
+    setTried(true)
+    if (!clientCheck.ok) return
+    setBusy(true)
+    try {
+      const anon = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
+      const p = problem.trim()
+      const name = clientName.trim()
+      const item = markYou(markYou({
+        ...createItem(clientProjectTitle({ clientName: name, problem: p }, anon), p, { mode: 'client_discovery' }),
+        clientProfile: { problemYours: p, ...(name ? { clientName: name } : {}) },
+        // What you typed about the problem and the client's name came from
+        // you; the rest of the intake waits on the next screen.
+        knownUnknown: { problemYours: { state: 'known-client' }, ...(name ? { clientName: { state: 'known-client' } } : {}) },
+        anonymize: anon,
+      }, 'title'), 'problemStatement')
+      await saveItem(item)
+      navigate(`/sprints/${item.id}?phase=frame`)
+    } catch (e) {
+      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function create(run) {
     setTried(true)
     if (run && !check.ok) return
@@ -124,11 +177,11 @@ export default function HomeView() {
 
   return (
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
-    <div className="mx-auto flex max-w-[760px] flex-col gap-8 px-6 pb-16 pt-8 md:pt-10">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-6 pb-16 pt-8 md:pt-10">
       <div className="flex flex-col gap-3">
-        {/* The step label, and one way to your projects with how many are under way. */}
+        {/* The page's name, and one way to your projects with how many are under way. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">01 · Define</p>
+        <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">New project</p>
         <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
           Your projects
           {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
@@ -136,7 +189,11 @@ export default function HomeView() {
         </Link>
         </div>
         <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem do you want to solve?</h1>
-        <p className="max-w-[600px] text-h3 font-normal text-ink">Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.</p>
+        <p className="max-w-[600px] text-h3 font-normal text-ink">
+          {mode === 'idea'
+            ? 'Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.'
+            : 'Say what you know about the client and their problem. PointZero helps you form hypotheses to check with them.'}
+        </p>
         <div className="flex flex-wrap gap-1.5" aria-label="How PointZero runs here">
           <DataChip label="model" title="The local model the analysis uses (Settings)">{OLLAMA_CONFIG.model}</DataChip>
           <DataChip label="context" title="The model's context window, in tokens">{OLLAMA_CONFIG.numCtx}</DataChip>
@@ -144,6 +201,9 @@ export default function HomeView() {
         </div>
       </div>
 
+      <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false) }} />
+
+      {mode === 'idea' ? (
       <form
         className="flex flex-col gap-5"
         onSubmit={(e) => { e.preventDefault(); create(true) }}
@@ -201,33 +261,80 @@ export default function HomeView() {
           )}
         </div>
       </form>
+      ) : (
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(e) => { e.preventDefault(); createClient() }}
+        noValidate
+      >
+        <TextArea
+          pzId="home.client.problem"
+          label="The problem, in your words"
+          required
+          rows={4}
+          value={problem}
+          onChange={(e) => setProblem(e.target.value)}
+          onBlur={() => setTouched((t) => ({ ...t, problem: true }))}
+          hint="PointZero builds every hypothesis from this. You add what else you know on the next screen."
+          placeholder="Example: Patients call the pharmacy several times to ask whether a repeat prescription is ready, and staff lose hours a day answering."
+          error={(tried || touched.problem) && clientCheck.errors.problem}
+          counter={problem.trim().length < PROBLEM_MIN ? `${problem.trim().length} / ${PROBLEM_MIN}` : null}
+          className="resize-y text-body"
+        />
 
-      <section aria-labelledby="how-heading" className="flex flex-col gap-4 pt-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="how-heading" className="text-h2 tracking-[-0.01em] text-ink">How a project runs</h2>
-          <span className="font-mono text-caption font-normal text-ink">5 steps</span>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            pzId="home.client.name"
+            label="Client name"
+            value={clientName}
+            onChange={(e) => setClientName(e.target.value)}
+            hint="Optional."
+            placeholder="Example: Northwind Pharmacies"
+            maxLength={120}
+          />
+          {anonymize.enabled && (
+            <TextField
+              pzId="home.client.alias"
+              label="Call them"
+              value={anonymize.alias}
+              onChange={(e) => setAnonymize((a) => ({ ...a, alias: e.target.value }))}
+              hint={`Used instead of the name. Empty means "${DEFAULT_ALIAS}".`}
+              placeholder={DEFAULT_ALIAS}
+              maxLength={60}
+            />
+          )}
         </div>
-        <ol className="grid gap-2 sm:grid-cols-5">
-          {STEPS.map((s) => {
-            const off = s.research && !research
-            const Icon = s.icon
-            return (
-              <li
-                key={s.n}
-                className={`flex flex-col gap-1.5 rounded-md border p-3 ${off ? 'border-dashed border-ink-muted' : 'border-line bg-page shadow-card'}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-body font-normal text-primary">{String(s.n).padStart(2, '0')}</span>
-                  <span className="inline-flex items-center gap-1 text-caption font-normal text-ink">
-                    <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
-                  </span>
-                </div>
-                <span className="text-body font-semibold text-ink">{s.phase}{off && <span className="font-normal"> (off)</span>}</span>
-                <span className="text-caption font-normal text-ink">{off ? 'Turned on by “Research thoroughly”.' : s.text}</span>
-              </li>
-            )
-          })}
-        </ol>
+
+        <Checkbox
+          pzId="home.client.anonymize"
+          label="Anonymize client"
+          description="Replace the client's name in prompts, reports and file names. It stays on this computer either way."
+          checked={anonymize.enabled}
+          onChange={(e) => setAnonymize((a) => ({ ...a, enabled: e.target.checked }))}
+        />
+        {remote && (
+          <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink">
+            Your model server is on another computer, so what you type here is sent there to be analysed. Turn on Anonymize to keep the client&apos;s name out of it.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button pzId="home.client.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
+            Start
+          </Button>
+          {!clientCheck.ok && (
+            <p className="text-caption font-normal text-ink" aria-live="polite">{clientCheck.reason}</p>
+          )}
+        </div>
+      </form>
+      )}
+
+      <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="how-heading" className="text-h2 tracking-[-0.01em] text-ink">{mode === 'idea' ? 'How evaluating an idea runs' : 'How understanding a client runs'}</h2>
+          <span className="font-mono text-caption font-normal text-ink">{steps.length} steps</span>
+        </div>
+        <StepTimeline steps={steps} label={mode === 'idea' ? 'The steps of evaluating an idea' : 'The phases of understanding a client'} />
       </section>
     </div>
     </TechFrame>

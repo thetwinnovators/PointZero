@@ -47,13 +47,16 @@ assist / no), time, and where they hesitated.
 | 5 | "Record what you've decided to do with this idea." | A decision is saved |
 | 6 | "Make a report you could send to someone." | A PDF or PowerPoint is made |
 
-Client Discovery tasks (create a project, complete a first discovery, find
-and explain a hypothesis) are added when D1 to D5 are built.
+| 7 | "A pharmacy chain has asked you to look at why patients keep phoning about repeat prescriptions. Start a project to understand them, and keep their name out of anything PointZero sends." | A client project exists, Anonymize is on, and Frame is open |
+| 8 | "Tell me how much you know about this client, and the one thing most worth finding out." | They read the Known percentage and the first fact under Most worth finding out |
+
+Tasks 7 and 8 came with D1 (Understand a client). Completing a first
+discovery and explaining a hypothesis are added when D2 to D5 are built.
 
 **Pass:** at least 90% of tasks completed without an assist; median time per
 task within the target you set.
 
-The same six tasks run as automated tests with no Copilot or help
+The same tasks run as automated tests with no Copilot or help
 (`src/pointzero/views/__tests__/unassistedTasks.test.jsx`): they prove the
 screens allow it, not that people find the way.
 

@@ -270,8 +270,8 @@ export default function CopilotPanel() {
         </div>
       ) : (
       <div role="tabpanel" id="panel-copilot" aria-labelledby="panel-tab-copilot" className="flex min-h-0 flex-1 flex-col">
-      {(host?.kind === 'sprint' || host?.kind === 'composer') && (
-        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink">Working on {host.kind === 'sprint' ? `“${host.latest()?.title}”` : 'the new project'}</p>
+      {(host?.kind === 'sprint' || host?.kind === 'client' || host?.kind === 'composer') && (
+        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink">Working on {host.kind !== 'composer' ? `“${host.latest()?.title}”` : 'the new project'}</p>
       )}
       {inControl && (
         <div data-pz-control-ui="" className="flex justify-center border-b border-line px-4 py-2">

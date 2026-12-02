@@ -36,8 +36,9 @@ export interface FieldSpec {
 // contextWarnings (FR-18). 7: copilotHistory (PRD §9.5). 8: copilotSessions,
 // copilotAssumptions, projectContext (Do it for me). 9: reviewItems,
 // reviewSignoff (the review queue). 10: provenance (who wrote each field).
+// 11: projectMode, clientProfile, knownUnknown, anonymize (Client Discovery D1).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -125,6 +126,20 @@ export const FIELDS: readonly FieldSpec[] = [
   // Who wrote each content field: { [field]: { by: 'ai' | 'you' | 'ai-edited',
   // model, via, at, editedAt } } (src/pointzero/core/provenance.js).
   { key: 'provenance',          column: 'provenance_json',       kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  // ── Schema 11 (Client Discovery update §6, phase D1) ──
+  // Which kind of project: 'idea' (Evaluate an idea) or 'client_discovery'
+  // (Understand a client). Every project before schema 11 is an idea.
+  { key: 'projectMode',         column: 'project_mode',          kind: 'text', sqlDefault: "'idea'" },
+  // The intake: { [field]: value } for the client fields in
+  // src/pointzero/core/clientDiscovery.js (client name, industry, the problem…).
+  { key: 'clientProfile',       column: 'client_profile_json',   kind: 'json', empty: null },
+  // Where each intake fact came from: { [field]: { state, source } }, state
+  // 'known-client' | 'known-public' | 'assumed' | 'unknown'. Completeness is
+  // computed from it by code, never stored.
+  { key: 'knownUnknown',        column: 'known_unknown_json',    kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  // { enabled, alias }: whether the client's name is masked in prompts, the
+  // UI, reports and file names, and what replaces it.
+  { key: 'anonymize',           column: 'anonymize_json',        kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

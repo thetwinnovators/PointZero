@@ -42,7 +42,7 @@ const STAGE_TAB = { stage1: 'problem', stage2: 'ideation', stage3: 'ideation', s
  * the results sit on the left (user, 2026-12-02). Each stage name opens its
  * result; the stages shown in the open tab are marked.
  */
-function RunPanel({ s, tab, onView }) {
+function RunPanel({ s, tab, onView, next }) {
   const { item } = s
   const isRunning = s.running || item.status === 'running'
   const stages = stageStates(item, { running: isRunning })
@@ -58,7 +58,7 @@ function RunPanel({ s, tab, onView }) {
       actions={isRunning ? (
         <Button pzId="analyse.run.cancel" variant="destructive" size="sm" icon={Square} onClick={s.cancelRun} disabled={!s.running}>Cancel</Button>
       ) : (
-        <Button pzId="analyse.run.start" variant="secondary" size="sm" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating}>
+        <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} size="sm" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating}>
           {hasOutput(item) ? 'Re-run all stages' : 'Run analysis'}
         </Button>
       )}
@@ -219,7 +219,7 @@ const TABS = [
   { id: 'competitors', label: 'Competitors', icon: Swords },
 ]
 
-export default function AnalysePhase({ s }) {
+export default function AnalysePhase({ s, next }) {
   const { item } = s
   const [tab, setTab] = useState('problem')
   const s6 = item.stage6
@@ -235,7 +235,7 @@ export default function AnalysePhase({ s }) {
     // stages come first, above the results.
     <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
       <aside aria-label="Analysis stages" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
-        <RunPanel s={s} tab={tab} onView={setTab} />
+        <RunPanel s={s} tab={tab} onView={setTab} next={next} />
       </aside>
 
       <div className="flex min-w-0 flex-col gap-3 lg:order-1">

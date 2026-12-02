@@ -135,7 +135,7 @@ function Disposition({ s }) {
   )
 }
 
-export default function DecidePhase({ s }) {
+export default function DecidePhase({ s, next }) {
   const { item } = s
   const [now] = useState(() => new Date())
   const [details, setDetails] = useState(false)
@@ -161,7 +161,7 @@ export default function DecidePhase({ s }) {
   return (
     // The score and verdict fixed on the right, the rest of Decide on the left
     // (user, 2026-12-02); below 1024 px the verdict comes first.
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
       <aside aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge}>
         <div className="flex flex-col gap-4">
@@ -230,7 +230,7 @@ export default function DecidePhase({ s }) {
             <h3 className="flex items-center gap-1.5 text-body font-medium text-ink"><HelpCircle size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Why not Build?</h3>
             <ul className="list-disc pl-5 text-body text-ink">{why.map((w, i) => <li key={i}>{w.text}</li>)}</ul>
             {why.some((w) => w.kind === 'evidence' || w.kind === 'age') && (
-              <Button pzId="decide.gather-evidence" variant="secondary" size="sm" icon={Search} onClick={gather} className="self-start">Gather evidence</Button>
+              <Button pzId="decide.gather-evidence" variant={next === 'gather-evidence' ? 'primary' : 'secondary'} size="sm" icon={Search} onClick={gather} className="self-start">Gather evidence</Button>
             )}
           </div>
         )}

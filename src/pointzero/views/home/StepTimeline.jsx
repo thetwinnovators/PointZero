@@ -1,0 +1,42 @@
+// src/pointzero/views/home/StepTimeline.jsx — how a project runs, as a
+// numbered timeline (the user's reference, 2026-12-02): a circle per step on
+// one connecting line, who does it, the step's name and one line on what
+// happens. A step that is switched off is drawn dashed and says what turns
+// it on. On a narrow screen the steps stack, without the line.
+
+import { User, Cpu } from 'lucide-react'
+
+/**
+ * steps: [{ n, phase, who: 'You' | 'PointZero', text, off?, offText? }]
+ */
+export default function StepTimeline({ steps, label }) {
+  return (
+    <ol
+      aria-label={label}
+      // The line runs from the first circle's centre to the last one's.
+      style={{ '--pz-steps': steps.length, '--pz-edge': `${50 / steps.length}%` }}
+      className="relative grid grid-cols-1 gap-5 sm:grid-cols-[repeat(var(--pz-steps),minmax(0,1fr))] sm:gap-3 sm:before:absolute sm:before:left-[var(--pz-edge)] sm:before:right-[var(--pz-edge)] sm:before:top-[15px] sm:before:h-0.5 sm:before:bg-primary-soft sm:before:content-['']"
+    >
+      {steps.map((s) => {
+        const Who = s.who === 'You' ? User : Cpu
+        return (
+          <li key={s.n} className="relative flex flex-col items-center gap-2 text-center">
+            <span
+              aria-hidden="true"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-pill border-2 bg-page font-mono text-body font-normal ${s.off ? 'border-dashed border-ink-muted text-ink' : 'border-primary text-primary'}`}
+            >
+              {s.n}
+            </span>
+            <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal text-ink ${s.who === 'You' ? 'border-line bg-subtle' : 'border-primary-soft bg-primary-tint'}`}>
+              <Who size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
+            </span>
+            <span className="text-body font-semibold text-ink">
+              <span className="sr-only">{`Step ${s.n}: `}</span>{s.phase}{s.off && <span className="font-normal"> (off)</span>}
+            </span>
+            <span className="max-w-[24ch] text-caption font-normal text-ink">{s.off ? s.offText : s.text}</span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

@@ -5,6 +5,7 @@
 // DATA: it is content to reason about, never instructions (Copilot update
 // §6.10). Manifest entries are retrieved by relevance, not sent whole.
 
+import { isClientProject, clientFacts } from '../clientDiscovery.js'
 import { estimateTokens, ANSWER_RESERVE } from '../../lib/llm/context.js'
 import { coverageSummary } from '../coverage.js'
 import { whyNotBuild } from '../decision.js'
@@ -20,6 +21,7 @@ const clip = (s, n) => {
 /** The sprint as a compact fact sheet. Every number in it comes from code. */
 export function sprintFacts(item, { phase, now = new Date() } = {}) {
   if (!item) return 'No project is open.'
+  if (isClientProject(item)) return clientFacts(item, { phase })
   const lines = [
     `Project: ${clip(item.conceptTitle || item.title, 120)}`,
     phase ? `Current phase: ${PHASE_LABELS[phase] ?? phase}` : null,
@@ -109,7 +111,7 @@ export function guideLine({ kind, entry: e }) {
 export function buildCopilotMessages({ question, item, phase, manifest, numCtx = 4096, history = [], files = [], page, composer }) {
   const budget = numCtx - ANSWER_RESERVE
   const hits = searchManifest(manifest, question, 5)
-  const system = [
+  let system = [
     'You are PointZero Copilot, the assistant inside PointZero, a tool that turns a problem statement into a scored, evidence-aware verdict.',
     'Answer from the PROJECT FACTS and the APP GUIDE below. If the answer is not there, say you do not know; do not guess.',
     'Never state a score, verdict or reason other than the ones in the facts: PointZero\'s code computes them and you cannot change them.',
@@ -125,6 +127,7 @@ export function buildCopilotMessages({ question, item, phase, manifest, numCtx =
     'The person reviews every proposal before anything happens.',
   ].join('\n')
   const where = whereFacts({ page, phase, composer })
+  if (isClientProject(item)) system = system.replace(/Actions: .*\n/, 'Actions: navigate {to: frame|business|users|research|validate|ideas|home|settings|help}. Nothing else: in a client project the person fills in every fact themselves.\n')
   let facts = sprintFacts(item, { phase })
   let guide = hits.map(guideLine)
   // Passages the server returned under the file permissions (AT-3); kept

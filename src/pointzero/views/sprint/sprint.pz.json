@@ -45,13 +45,14 @@
     {
       "id": "sprint.breadcrumb.link",
       "label": "Breadcrumb",
-      "description": "The trail of links at the top of a project, starting with Ideas.",
+      "description": "The trail of links at the top of a project, starting with Projects.",
       "does": "Takes you back to the page named in the link.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
         "page.sprint.decide",
-        "page.sprint.build"
+        "page.sprint.build",
+        "page.client.frame"
       ],
       "help": "Use the breadcrumb at the top of a project to go back to the Projects list.",
       "explain": "Shows where this project sits in PointZero; each link goes back one level."

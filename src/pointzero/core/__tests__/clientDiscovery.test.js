@@ -1,0 +1,117 @@
+// Client Discovery D1: modes, the known/unknown tracker computed by code, and
+// Anonymize (Client Discovery update §2.4, §3.1, CD-3, CD-14, test 6).
+import { describe, it, expect } from 'vitest'
+import {
+  MODES, isClientProject, basisOf, trackerSummary, validateClientStart, maskClient, maskItem,
+  clientProjectTitle, projectTitle, aliasOf, INTAKE_FIELDS, CD_PHASES,
+} from '../clientDiscovery.js'
+import { createItem } from '../storage.js'
+import { respond } from '../copilot/engine.js'
+import { buildCopilotMessages } from '../copilot/context.js'
+import { manifest } from '../../manifest/index.js'
+
+const client = (profile = {}, ku = {}, anonymize = null) => ({
+  ...createItem('Northwind: slow prescriptions', profile.problemYours ?? 'x', { mode: 'client_discovery' }),
+  clientProfile: profile, knownUnknown: ku, anonymize,
+})
+
+describe('modes', () => {
+  it('has the two cards from the spec, and every earlier project is an idea', () => {
+    expect(MODES.idea.title).toBe('Evaluate an idea')
+    expect(MODES.client_discovery.title).toBe('Understand a client')
+    expect(isClientProject(createItem('t', 'p'))).toBe(false)
+    expect(isClientProject({ title: 'old', projectMode: undefined })).toBe(false)
+    expect(isClientProject(createItem('t', 'p', { mode: 'client_discovery' }))).toBe(true)
+    expect(CD_PHASES.map((p) => p.label)).toEqual(['Frame', 'Understand the business', 'Understand users and intents', 'CX and UX research', 'Hypotheses and validation plan'])
+  })
+})
+
+describe('the known/unknown tracker (computed by code)', () => {
+  it('an empty field is Unknown whatever it was marked; a filled one is Assumed until you say where it came from', () => {
+    const it = client({ industry: 'Pharmacy', size: '' }, { size: { state: 'known-client' } })
+    expect(basisOf(it, 'industry')).toBe('assumed')
+    expect(basisOf(it, 'size')).toBe('unknown')
+    expect(basisOf(client({ industry: 'Pharmacy' }, { industry: { state: 'known-public' } }), 'industry')).toBe('known-public')
+  })
+
+  it('counts each state, and completeness is the known share of the weight', () => {
+    expect(trackerSummary(client()).completeness).toBe(0)
+    expect(trackerSummary(client()).counts.unknown).toBe(INTAKE_FIELDS.length)
+    const all = Object.fromEntries(INTAKE_FIELDS.map((f) => [f.key, 'v']))
+    const known = Object.fromEntries(INTAKE_FIELDS.map((f) => [f.key, { state: 'known-client' }]))
+    expect(trackerSummary(client(all, known)).completeness).toBe(100)
+    expect(trackerSummary(client(all)).completeness).toBe(0)       // all assumed: nothing is known yet
+    const half = trackerSummary(client({ problemYours: 'p', industry: 'i' }, { problemYours: { state: 'known-client' } }))
+    expect(half.counts).toMatchObject({ 'known-client': 1, assumed: 1 })
+    expect(half.completeness).toBeGreaterThan(0)
+  })
+
+  it('names the three things most worth finding out, by weight, never the optional client name', () => {
+    const t = trackerSummary(client({ problemYours: 'p' }, { problemYours: { state: 'known-client' } }))
+    expect(t.worthFindingOut).toHaveLength(3)
+    expect(t.worthFindingOut.map((w) => w.key)).not.toContain('clientName')
+    expect(t.worthFindingOut[0].weight).toBeGreaterThanOrEqual(t.worthFindingOut[2].weight)
+  })
+})
+
+describe('starting a client project', () => {
+  it('needs only the problem, with a reason', () => {
+    expect(validateClientStart({ problem: '' }).reason).toBe('Describe the problem to start.')
+    expect(validateClientStart({ problem: 'short' }).reason).toMatch(/at least 40 characters/)
+    expect(validateClientStart({ problem: 'Patients call the pharmacy many times to ask about repeat prescriptions.' }).ok).toBe(true)
+  })
+
+  it('titles it from the client and the problem, with the alias when anonymized', () => {
+    expect(clientProjectTitle({ clientName: 'Northwind', problem: 'Patients call many times about prescriptions. More text.' })).toBe('Northwind: Patients call many times about prescriptions')
+    expect(clientProjectTitle({ clientName: 'Northwind', problem: 'Patients call many times.' }, { enabled: true, alias: 'Retailer A' })).toBe('Retailer A: Patients call many times')
+    expect(clientProjectTitle({ clientName: 'Northwind', problem: 'Patients call.' }, { enabled: true })).toBe('The client: Patients call')
+  })
+})
+
+describe('Anonymize (CD-14, test 6)', () => {
+  it('a title made with Anonymize on never holds the name, even inside the problem', () => {
+    const t = clientProjectTitle({ clientName: 'Northwind', problem: 'Patients keep phoning Northwind about refills.' }, { enabled: true, alias: '' })
+    expect(t).toBe('The client: Patients keep phoning the client about refills')
+  })
+  const on = client({ clientName: 'Northwind', problemYours: 'Northwind patients call a lot. At Northwind\'s stores, staff answer.' }, {}, { enabled: true, alias: '' })
+
+  it('masks the name, whole words and any case, keeping possessives; capitalised at a sentence start', () => {
+    expect(maskClient('northwind patients call. Northwind\'s staff answer; Northwinds is another firm.', on))
+      .toBe('The client patients call. The client\'s staff answer; Northwinds is another firm.')
+    expect(maskClient('Ask Northwind.', on)).toBe('Ask the client.')
+  })
+
+  it('uses your alias, and does nothing when off', () => {
+    expect(maskClient('Ask Northwind.', { ...on, anonymize: { enabled: true, alias: 'Retailer A' } })).toBe('Ask Retailer A.')
+    expect(maskClient('Ask Northwind.', { ...on, anonymize: { enabled: false } })).toBe('Ask Northwind.')
+    expect(aliasOf({ ...on, anonymize: null })).toBeNull()
+  })
+
+  it('a masked copy has no trace of the name in any text field, and the title is masked too', () => {
+    const it = { ...on, title: 'Northwind: patients call', stage1: { what: 'At NORTHWIND, calls pile up.' } }
+    const masked = maskItem(it)
+    expect(JSON.stringify(masked).toLowerCase()).not.toContain('northwind')
+    expect(masked.clientProfile.clientName).toBe('the client')
+    expect(projectTitle(it)).toBe('The client: patients call')
+    expect(it.clientProfile.clientName).toBe('Northwind')                  // the original is untouched
+  })
+})
+
+describe('Copilot in a client project (CD-18)', () => {
+  const item = { id: 'c', projectMode: 'client_discovery', title: 'Northwind: slow refills', clientProfile: { clientName: 'Northwind', problemYours: 'Refills at Northwind are slow.' }, anonymize: { enabled: true, alias: '' } }
+  const chat = () => (async function* () { yield '' })()
+
+  it('refuses idea actions and Do it for me; only moving between phases is offered', async () => {
+    const run = await respond({ text: '/run', item, chat, manifest })
+    expect(run.proposals).toEqual([])
+    expect(run.refusals[0]).toMatchObject({ action: 'runAnalysis' })
+    const doit = await respond({ text: '/do research this', item, chat, manifest })
+    expect(doit.doit).toBeUndefined()
+    const { messages } = buildCopilotMessages({ question: 'what next?', item, phase: 'frame', manifest })
+    const all = messages.map((m) => m.content).join('\n')
+    expect(all).toMatch(/Actions: navigate \{to: frame/)
+    expect(all).not.toMatch(/updateField/)
+    expect(all).not.toMatch(/Northwind/)
+    expect(all).toMatch(/The client: slow refills/)
+  })
+})

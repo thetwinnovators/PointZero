@@ -4,6 +4,7 @@
 // stepper, and the current phase: Define, Analyse, Decide, Build. The phase is
 // in the address (?phase=), so links, Back and Copilot's Show me can reach it.
 // Replaces the old eight-tab page (views/SprintView.jsx, deleted in Phase 4b).
+// An Understand a client project opens ClientWorkspace instead.
 
 import { GraduationCap } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
@@ -25,6 +26,7 @@ import DefinePhase from './DefinePhase.jsx'
 import AnalysePhase from './AnalysePhase.jsx'
 import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
+import { whyNotBuild } from '../../core/decision.js'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates } from '../../core/sprintFlow.js'
 import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
@@ -35,8 +37,27 @@ import { setCopilotHost } from '../../core/copilot/host.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
 import { downloadSprintPdf } from './downloads.js'
 import { showToast } from '../../ui/toastStore.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
+import ClientWorkspace from '../client/ClientWorkspace.jsx'
 
 const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
+
+/**
+ * One primary per screen, and no button twice (PZ-UX-001, 002, 011). Where
+ * the screen already has a button for the next step, that button is the
+ * primary and the header gives only the reason. Build's own job (the launch
+ * kit) keeps the primary, so the header's step is secondary there.
+ */
+const ON_SCREEN = { analyse: ['run'], decide: ['gather-evidence'] }
+function headerAction(nba, phase, item) {
+  if (!nba) return 'none'
+  if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
+    // Decide shows Gather evidence only under "Why not Build?".
+    if (nba.id === 'gather-evidence' && !whyNotBuild(item).some((w) => w.kind === 'evidence' || w.kind === 'age')) return 'primary'
+    return 'none'
+  }
+  return phase === 'build' ? 'secondary' : 'primary'
+}
 const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
 
 /** A generation's outcome as { ok, message }, for Copilot. */
@@ -73,7 +94,8 @@ export default function SprintWorkspace() {
 
   // Copilot acts on this sprint through the same functions as the buttons here.
   useEffect(() => {
-    if (!item) return undefined
+    // A client project sets its own, masked host (ClientWorkspace).
+    if (!item || isClientProject(item)) return undefined
     return setCopilotHost({
       kind: 'sprint',
       item,
@@ -141,6 +163,9 @@ export default function SprintWorkspace() {
     )
   }
 
+  // Understand a client has its own phases and header (Client Discovery D1).
+  if (isClientProject(item)) return <ClientWorkspace s={s} headRef={headRef} />
+
   const verdict = itemVerdict(item)
   const states = phaseStates(item, { running: s.running })
   const View = PHASE_VIEW[phase]
@@ -159,6 +184,7 @@ export default function SprintWorkspace() {
     else if (a.id === 'set-disposition') scrollTo('decide-disposition')
     else if (a.id === 'export') scrollTo('build-exports')
   }
+  const headerKind = reviewing ? 'primary' : headerAction(nba, phase, item)
   const nbaBusy = (nba.id === 'run' || nba.id === 'retry-failed') ? s.running : (nba.id === 'generate-questions' || nba.id === 'generate-prd') && !!s.generating
 
   return (
@@ -182,9 +208,11 @@ export default function SprintWorkspace() {
             {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
             <div className="flex items-center gap-2">
               <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>
-              <Button pzId="sprint.next-best-action" variant="primary" iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
-                {nba.label}
-              </Button>
+              {headerKind !== 'none' && (
+                <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
+                  {nba.label}
+                </Button>
+              )}
             </div>
           </div>
           <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} />
@@ -210,7 +238,7 @@ export default function SprintWorkspace() {
             <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
           </div>
         )}
-        {reviewing ? <ReviewView s={s} /> : <View s={s} />}
+        {reviewing ? <ReviewView s={s} /> : <View s={s} next={headerKind === 'none' ? nba.id : null} />}
         <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
       </div>
     </div>

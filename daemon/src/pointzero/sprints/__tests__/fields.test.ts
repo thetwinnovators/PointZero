@@ -52,6 +52,8 @@ describe('sprint fields', () => {
   it('missing optional fields read back as their empty values', () => {
     const back = svc.upsertItem({ id: 'x', title: 't', problemStatement: 'p' })
     expect(back).toMatchObject({ status: 'draft', assumptions: [], stageErrors: {}, stage1: null, buildKit: null, deepResearchEnabled: false, schemaVersion: SCHEMA_VERSION })
+    // Schema 11: a project saved without a mode is an idea (every project before D1 is).
+    expect(back).toMatchObject({ projectMode: 'idea', clientProfile: null, knownUnknown: {}, anonymize: null })
   })
 
   it('the database has exactly one column per field', () => {

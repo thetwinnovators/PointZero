@@ -6,7 +6,7 @@ const STORAGE_KEY    = 'pz_sprints'
 const MIGRATED_KEY   = 'pz_sprints_imported'
 const MAX_ITEMS      = 100
 // Matches the server (daemon/src/pointzero/sprints/fields.ts).
-export const SCHEMA_VERSION = 10
+export const SCHEMA_VERSION = 11
 
 // ── localStorage helpers (fallback) ───────────────────────────────────────────
 
@@ -158,11 +158,12 @@ export async function deleteItem(id) {
  * Build a new SprintItem object (v2 schema). Does NOT persist to storage.
  * Always follow with saveItem(item) to store it.
  */
-export function createItem(title, problemStatement) {
+export function createItem(title, problemStatement, { mode = 'idea' } = {}) {
   const now = new Date().toISOString()
   return {
     id:                   `vf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
     schemaVersion:        SCHEMA_VERSION,
+    projectMode:          mode,   // 'idea' or 'client_discovery'
     title,
     problemStatement,
     deepResearchEnabled:  false,

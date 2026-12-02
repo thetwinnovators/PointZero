@@ -1,0 +1,110 @@
+{
+  "pages": [
+    {
+      "id": "page.client.frame",
+      "title": "Frame",
+      "route": "/sprints/:id?phase=frame",
+      "purpose": "Phase 1 of Understand a client: say what you know about the client and the problem, and where each fact came from. The tracker on the right shows how much is known and what is most worth finding out.",
+      "phase": "Frame",
+      "prerequisites": [
+        "A client project started from the New project page (Understand a client)"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "client.next-step",
+      "label": "Next step",
+      "description": "The primary button in a client project's header.",
+      "does": "Takes you to the field most worth filling in next, worked out by PointZero from the tracker. First it asks for the problem, then the most important unknown or assumed fact.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select the button at the top right; the text beside it says why that field matters.",
+      "explain": "The next step is computed by PointZero's code from what you have entered. Copilot does not choose it."
+    },
+    {
+      "id": "frame.intake.field",
+      "label": "Intake field",
+      "description": "One fact about the client or the problem, in the Frame form.",
+      "does": "Saves what you type a moment after you stop. An empty field counts as Unknown; a filled one counts as Assumed until you say where it came from.",
+      "affects": "The tracker's Known percentage and the list of what is most worth finding out.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Write only what you know or believe. Leave a field empty rather than guess: empty fields show up as worth finding out.",
+      "explain": "Only the problem, in your words, is needed. Every other fact makes later hypotheses sharper."
+    },
+    {
+      "id": "frame.intake.basis",
+      "label": "Where it came from",
+      "description": "The three choices under a filled field: From the client, Public source, Assumed.",
+      "does": "Records where the fact came from. From the client and Public source count as known; Assumed does not.",
+      "affects": "The tracker's Known percentage and its counts.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Choose From the client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief.",
+      "explain": "Keeping known facts apart from assumptions is what makes later hypotheses honest: an assumption is something to check with the client."
+    },
+    {
+      "id": "frame.intake.source",
+      "label": "Source",
+      "description": "The box under a fact marked Public source.",
+      "does": "Records where you read the fact, and when, so it can be checked later.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Name the page or document and the date you read it.",
+      "explain": "A public fact is only as good as its source; the date shows how fresh it is."
+    },
+    {
+      "id": "frame.anonymize",
+      "label": "Anonymize client",
+      "description": "The checkbox under About the client.",
+      "does": "Replaces the client's name with an alias in the title, in what is sent to the model, in reports and in file names. The real name stays on this computer.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.home"
+      ],
+      "help": "Turn it on when the client's name must not appear in prompts or files, for example under a confidentiality agreement.",
+      "explain": "PointZero masks the name in code before anything reaches the model."
+    },
+    {
+      "id": "frame.alias",
+      "label": "Call them",
+      "description": "The alias box shown when Anonymize client is on.",
+      "does": "Sets the words used instead of the client's name. Empty means \"the client\".",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Use a neutral description, for example \"a regional pharmacy chain\".",
+      "explain": "The alias replaces the name everywhere PointZero shows or sends the project; the real name is kept only in this project on this computer."
+    },
+    {
+      "id": "frame.tracker",
+      "label": "What you know",
+      "description": "The panel on the right of Frame.",
+      "does": "Shows how much of the intake is known, how many facts are in each state (From the client, Public source, Assumed, Unknown), and the three facts most worth finding out.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Read the Known percentage first, then the list under Most worth finding out.",
+      "explain": "Known is weighted by how much each fact matters for forming good hypotheses. PointZero's code computes it; the model never sets it."
+    },
+    {
+      "id": "frame.tracker.find",
+      "label": "Most worth finding out",
+      "description": "A fact in the tracker's list of what to find out next.",
+      "does": "Moves you to that field in the form so you can fill it in.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select a fact to jump to its field. If you do not know it, it is a good question to ask the client.",
+      "explain": "The list is ranked by how much each fact matters for forming good hypotheses, unknown facts before assumed ones. PointZero computes it."
+    }
+  ]
+}

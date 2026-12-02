@@ -7,7 +7,7 @@
 // Order: title and time; status and verdict; what it is; the three numbers;
 // then Open and the actions.
 
-import { GraduationCap } from 'lucide-react'
+import { GraduationCap, Building2 } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
 import { Link } from 'react-router-dom'
 import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight } from 'lucide-react'
@@ -80,6 +80,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusChip status={row.status} />
         {row.verdict && <VerdictBadge verdict={row.verdict.verdict} title={row.verdict.rationale} provisional={provisional(item)?.reason} />}
+        {row.client && <Chip icon={Building2} tone="primary">Understand a client</Chip>}
         {isPractice(item) && <Chip icon={GraduationCap}>Practice</Chip>}
         {row.disposition && <Chip>Decision: {row.disposition.charAt(0).toUpperCase() + row.disposition.slice(1)}</Chip>}
       </div>
@@ -100,6 +101,14 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       )}
 
       {/* The three numbers, in a row. The help buttons sit above the card's link. */}
+      {row.client ? (
+        <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
+          <span className="flex items-baseline justify-between text-caption font-normal text-ink">What you know<span className="font-mono text-body text-ink">{row.known}%</span></span>
+          <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
+            <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />
+          </span>
+        </div>
+      ) : (
       <div className="mt-auto grid grid-cols-3 gap-4 border-t border-line pt-3">
         <Metric label="Score">
           {row.score == null
@@ -129,6 +138,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
           ) : <span className="text-body text-ink">—</span>}
         </Metric>
       </div>
+      )}
 
       <div className="flex items-center gap-1">
         <span className="inline-flex items-center gap-1 text-caption text-primary" aria-hidden="true">

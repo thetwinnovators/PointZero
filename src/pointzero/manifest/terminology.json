@@ -105,6 +105,21 @@
       "use": "Review",
       "definition": "Where things Copilot made or assumed wait for you before they are final (Pending review).",
       "avoid": []
+    },
+    {
+      "id": "term.basis",
+      "use": "where it came from",
+      "definition": "For each fact in a client project: Known (from client), Known (public source), Assumed or Unknown. Only the two Known states count towards how much is known.",
+      "avoid": [
+        "Verified fact",
+        "Confirmed by AI"
+      ]
+    },
+    {
+      "id": "term.anonymize",
+      "use": "Anonymize client",
+      "definition": "Replaces the client's name with an alias you choose (by default \"the client\") in the title, in what is sent to the model, in reports and in file names. The real name stays on this computer.",
+      "avoid": []
     }
   ]
 }

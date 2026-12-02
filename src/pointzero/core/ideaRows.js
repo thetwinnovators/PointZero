@@ -3,11 +3,25 @@
 
 import { computeCompositeScore, computeVerdict } from './shared.js'
 import { coverageSummary, PILLAR_NAMES, toScore } from './coverage.js'
+import { isClientProject, projectTitle, trackerSummary } from './clientDiscovery.js'
 
 /** Statuses that count as "in progress" on the home page pill. */
 export const IN_PROGRESS = ['draft', 'running', 'partial', 'failed']
 
 export function ideaRow(item, now = new Date()) {
+  // A client project has no score or verdict: it shows how much is known (CD-3).
+  if (isClientProject(item)) {
+    return {
+      id: item.id, item, client: true,
+      title: projectTitle(item) || 'Client project',
+      summary: '',
+      status: item.status ?? 'draft',
+      disposition: null, source: 'user', score: null, verdict: null, coverage: null,
+      pillarScores: Object.fromEntries(PILLAR_NAMES.map((p) => [p, null])),
+      known: trackerSummary(item).completeness,
+      updatedAt: item.updatedAt ?? item.createdAt ?? null,
+    }
+  }
   const pillars = item?.stage5?.pillars
   // The score is recomputed from the pillars in code; a stored number is the
   // fallback for sprints that kept no pillars.

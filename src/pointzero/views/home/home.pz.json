@@ -4,7 +4,7 @@
       "id": "page.home",
       "title": "New project",
       "route": "/",
-      "purpose": "Start a project: describe a problem, check the proposed title, choose whether to research the web, and start.",
+      "purpose": "Start a project. Choose its kind (Evaluate an idea, or Understand a client), describe the problem, and start.",
       "phase": "Define"
     }
   ],
@@ -84,6 +84,93 @@
       "aliases": [
         "home.in-progress"
       ]
+    },
+    {
+      "id": "home.mode.idea",
+      "label": "Evaluate an idea",
+      "description": "The first of the two cards at the top of New project.",
+      "does": "Chooses a project that tests whether an idea is worth building: Define, Analyse, Decide, Build, to a scored verdict.",
+      "affects": "Which form and which steps are shown below.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Choose Evaluate an idea when you have an idea and want to know whether to build it.",
+      "explain": "Evaluate an idea is PointZero's original flow: it scores the idea on five pillars and gives a verdict."
+    },
+    {
+      "id": "home.mode.client",
+      "label": "Understand a client",
+      "description": "The second of the two cards at the top of New project.",
+      "does": "Chooses a project that helps you learn about a client's business and users, then form hypotheses to validate with them.",
+      "affects": "Which form and which steps are shown below.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Choose Understand a client when you have a client with a problem and little knowledge of their business.",
+      "explain": "Everything this kind of project produces is a hypothesis until you check it with the client or another real source. It has no verdict."
+    },
+    {
+      "id": "home.client.problem",
+      "label": "The problem, in your words",
+      "description": "The large box in the Understand a client form.",
+      "does": "Holds the client's problem as you understand it; every hypothesis starts from it.",
+      "affects": "The project's title and every later phase.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Describe the problem in at least 40 characters. You add the rest of what you know on the next screen.",
+      "explain": "This is the one thing a client project needs to start. It is marked as known from you."
+    },
+    {
+      "id": "home.client.name",
+      "label": "Client name",
+      "description": "An optional field in the Understand a client form.",
+      "does": "Names the client in the project's title and intake.",
+      "affects": "What Anonymize replaces.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Type the client's name, or leave it empty.",
+      "explain": "The name stays on this computer. With Anonymize on, it is replaced in prompts, reports and file names."
+    },
+    {
+      "id": "home.client.anonymize",
+      "label": "Anonymize client",
+      "description": "A checkbox in the Understand a client form.",
+      "does": "Replaces the client's name with an alias in prompts, the title, reports and file names.",
+      "affects": "Everything PointZero writes or sends about this project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Tick Anonymize client to keep the name out of everything PointZero sends to the model or exports.",
+      "explain": "Client data stays local either way. Anonymize matters most when your model server is on another computer."
+    },
+    {
+      "id": "home.client.alias",
+      "label": "Call them",
+      "description": "The alias field shown when Anonymize client is on.",
+      "does": "Sets what replaces the client's name. Empty means \"the client\".",
+      "affects": "The title and every masked text.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Type an alias such as Retailer A, or leave it empty.",
+      "explain": "The alias replaces the name wherever it appears, in any case, keeping possessives."
+    },
+    {
+      "id": "home.client.start",
+      "label": "Start",
+      "description": "The primary button of the Understand a client form.",
+      "does": "Creates the client project and opens its first phase, Frame, for the rest of the intake.",
+      "affects": "Creates a new project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
+      "explain": "Start saves what you typed, marked as known from you, and opens Frame."
     }
   ]
 }

@@ -80,8 +80,10 @@ describe('core tasks with no Copilot and no help', () => {
   it('2. run the analysis', async () => {
     store.items = [{ ...finished(), status: 'draft', stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null }]
     app('/sprints/s1?phase=analyse')
-    // Two buttons say Run analysis here (the header's next action and the stages panel): PZ-UX-011.
-    use((await screen.findAllByRole('button', { name: 'Run analysis' }))[0])
+    // One Run analysis button, on the screen; the header gives the reason (PZ-UX-011).
+    const buttons = await screen.findAllByRole('button', { name: 'Run analysis' })
+    expect(buttons).toHaveLength(1)
+    use(buttons[0])
     await waitFor(() => expect(runSprint).toHaveBeenCalledTimes(1))
   })
 
@@ -113,5 +115,28 @@ describe('core tasks with no Copilot and no help', () => {
     app('/sprints/s1?phase=build')
     use(await screen.findByRole('button', { name: 'PDF' }))
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1))
+  })
+
+  it('7. start a project to understand a client, keeping their name out', async () => {
+    app('/')
+    use(screen.getByRole('radio', { name: /Understand a client/ }))
+    fireEvent.change(screen.getByLabelText(/The problem, in your words/), { target: { value: 'Patients keep phoning the pharmacy chain to ask whether repeat prescriptions are ready.' } })
+    fireEvent.change(screen.getByLabelText(/Client name/), { target: { value: 'Northwind' } })
+    use(screen.getByLabelText(/Anonymize client/))
+    use(document.querySelector('[data-pz-id="home.client.start"]'))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?phase=frame$/))
+    expect(store.saved[0]).toMatchObject({ projectMode: 'client_discovery', anonymize: { enabled: true } })
+    expect(await screen.findByRole('heading', { level: 2, name: 'Frame' })).toBeTruthy()
+  })
+
+  it('8. say how much is known and the one thing most worth finding out', async () => {
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: { problemYours: { state: 'known-client' } }, anonymize: { enabled: false, alias: '' } }]
+    app('/sprints/c1?phase=frame')
+    const tracker = await screen.findByRole('region', { name: 'What you know' })
+    expect(tracker.querySelector('[role="meter"]').getAttribute('aria-valuetext')).toBe('15% known')
+    const first = tracker.querySelector('[data-pz-id="frame.tracker.find"]')
+    expect(first.textContent).toMatch(/The problem, in the client's words/)
+    use(first)
+    await waitFor(() => expect(document.activeElement?.dataset.pzEntityId).toBe('problemClient'))
   })
 })
