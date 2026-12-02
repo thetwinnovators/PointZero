@@ -85,6 +85,22 @@ describe('IdeasView', () => {
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)
   })
 
+  it('lists ideas and client projects under their own headings, and a client table without scores', async () => {
+    store.items.push({ id: 'c', title: 'Clinic intake', status: 'draft', projectMode: 'client_discovery', updatedAt: '2026-12-01T00:00:00Z' })
+    at('/ideas', <IdeasView />)
+    const ideas = (await screen.findByRole('heading', { name: /Evaluate an idea/ })).closest('section')
+    const clients = screen.getByRole('heading', { name: /Understand a client/ }).closest('section')
+    expect(within(ideas).getByRole('link', { name: 'Alpha' })).toBeTruthy()
+    expect(within(ideas).queryByRole('link', { name: 'Clinic intake' })).toBeNull()
+    expect(within(clients).getByRole('link', { name: 'Clinic intake' })).toBeTruthy()
+    expect(within(clients).getByText("Learn about a client's business and users, then form hypotheses to validate with them.")).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'Table' }))
+    const clientTable = within(screen.getByRole('heading', { name: /Understand a client/ }).closest('section')).getByRole('table')
+    expect(within(clientTable).getByText('What you know')).toBeTruthy()
+    expect(within(clientTable).queryByText('Score')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Cards' }))   // the view is remembered; leave it as found
+  })
+
   it('explains a scoring term from the manifest on keyboard focus, and Escape closes it', async () => {
     at('/ideas', <IdeasView />)
     const help = (await screen.findAllByRole('button', { name: 'What is Pillar coverage?' }))[0]

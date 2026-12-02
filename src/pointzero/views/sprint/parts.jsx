@@ -35,13 +35,14 @@ export function Section({ title, icon: Icon, actions, children, description, id 
  * A text field the model can fill (streamed) and the person can edit. Shows
  * Generate/Stop, a plain textarea, and a formatted preview once there is
  * text. `generateLabel` names the outcome ("Generate questions").
+ * `previewOpen` sets whether the formatted view starts open (default open).
  */
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true,
 }) {
   const id = useId()
-  const [preview, setPreview] = useState(true)
+  const [preview, setPreview] = useState(previewOpen)
   const has = typeof value === 'string' && value.trim().length > 0
   return (
     <Section

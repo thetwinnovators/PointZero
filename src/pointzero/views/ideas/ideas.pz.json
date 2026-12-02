@@ -95,6 +95,15 @@
       "explain": "Opens this project's workspace."
     },
     {
+      "id": "ideas.group",
+      "label": "Project group",
+      "description": "A heading on Projects with the projects of one kind under it.",
+      "does": "Lists the projects of one kind: Evaluate an idea, or Understand a client.",
+      "appearsOn": ["page.ideas"],
+      "help": "Ideas show a score and a verdict; client projects show what you know and the hypotheses.",
+      "explain": "A group with no projects, or none that match the filters, is not shown."
+    },
+    {
       "id": "ideas.table.sort",
       "label": "Sort column",
       "description": "A sortable column heading in the table.",

@@ -174,6 +174,7 @@ export default function DefinePhase({ s }) {
         placeholder="Write your own questions, or generate them."
         disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
         reviewTarget="followUpQuestions"
+        previewOpen={false}   // collapsed (user, 2026-12-02): the questions are listed again with their answer boxes below
         badge={<ReviewBadge item={item} target="followUpQuestions" />}
       />
 

@@ -25,6 +25,45 @@ import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { usePaged } from '../../ui/usePaged.js'
 
 const PAGE = { cards: 12, table: 25 }
+
+/** The two kinds of project, each listed under its own heading (user, 2026-12-02). Same words as the home page. */
+const GROUPS = [
+  { key: 'idea', client: false, title: 'Evaluate an idea', description: 'Test whether an idea is worth building.' },
+  { key: 'client', client: true, title: 'Understand a client', description: "Learn about a client's business and users, then form hypotheses to validate with them." },
+]
+
+/** One kind of project: its heading, then its cards or table, paged on its own. Hidden when it has none. */
+function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retryBusy }) {
+  const paged = usePaged(rows, PAGE[view])
+  if (!rows.length) return null
+  const id = `projects-${group.key}`
+  return (
+    <section aria-labelledby={`${id}-h`} data-pz-id="ideas.group" data-pz-entity-id={group.key} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-ink">
+          {group.title}<span className="font-mono text-body font-normal text-ink">{rows.length}</span>
+        </h2>
+        <p className="max-w-[80ch] text-body text-ink">{group.description}</p>
+      </div>
+      {view === 'cards' ? (
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
+          {paged.slice.map((r) => <IdeaCard key={r.id} row={r} onDelete={onDelete} onRetry={onRetry} retryBusy={retryBusy} />)}
+        </div>
+      ) : (
+        <IdeaTable rows={paged.slice} sort={sort} onSort={onSort} onDelete={onDelete} client={group.client} />
+      )}
+      {paged.pageCount > 1 && (
+        <nav aria-label={`Pages of ${group.title}`} className="flex items-center justify-between gap-3">
+          <span className="text-caption font-normal text-ink tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
+          <div className="flex items-center gap-1">
+            <Button pzId="ideas.page.prev" variant="tertiary" size="icon" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} aria-label="Previous page" />
+            <Button pzId="ideas.page.next" variant="tertiary" size="icon" icon={ChevronRight} onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} aria-label="Next page" />
+          </div>
+        </nav>
+      )}
+    </section>
+  )
+}
 const UNDO_MS = 10_000
 const STALE_RUN_MS = 5 * 60 * 1000
 
@@ -123,7 +162,6 @@ export default function IdeasView() {
     return sortRows(filterRows(own, filters), sort.key, sort.dir)
   }, [items, hidden, filters.query, filters.status, filters.verdict, filters.source, filters.decision, sort]) // eslint-disable-line react-hooks/exhaustive-deps
   const total = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).length
-  const paged = usePaged(rows, PAGE[view])
 
   function handleDelete(row) {
     setHidden((h) => new Set(h).add(row.id))
@@ -260,22 +298,13 @@ export default function IdeasView() {
         <EmptyState icon={SearchX} title="No projects match" action={<Button pzId="ideas.clear-filters" onClick={() => setParams({}, { replace: true })}>Clear search and filters</Button>}>
           {total} project{total === 1 ? ' is' : 's are'} hidden by the search or filters.
         </EmptyState>
-      ) : view === 'cards' ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
-          {paged.slice.map((r) => <IdeaCard key={r.id} row={r} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} />)}
-        </div>
       ) : (
-        <IdeaTable rows={paged.slice} sort={sort} onSort={changeSort} onDelete={handleDelete} />
-      )}
-
-      {paged.pageCount > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-          <span className="text-caption font-normal text-ink tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
-          <div className="flex items-center gap-1">
-            <Button pzId="ideas.page.prev" variant="tertiary" size="icon" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} aria-label="Previous page" />
-            <Button pzId="ideas.page.next" variant="tertiary" size="icon" icon={ChevronRight} onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} aria-label="Next page" />
-          </div>
-        </nav>
+        <div className="flex flex-col gap-8">
+          {GROUPS.map((g) => (
+            <ProjectGroup key={g.key} group={g} rows={rows.filter((r) => !!r.client === g.client)} view={view}
+              sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} />
+          ))}
+        </div>
       )}
     </div>
   )

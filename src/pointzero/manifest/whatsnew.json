@@ -1,5 +1,5 @@
 {
-  "version": "c6bada75",
+  "version": "84941507",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -804,6 +804,14 @@
       "route": null
     },
     {
+      "id": "ideas.group",
+      "kind": "components",
+      "label": "Project group",
+      "text": "Ideas show a score and a verdict; client projects show what you know and the hypotheses.",
+      "page": "page.ideas",
+      "route": null
+    },
+    {
       "id": "define.answers.question",
       "kind": "components",
       "label": "Interview question",
@@ -857,6 +865,78 @@
       "label": "Close",
       "text": "Select it, or press Escape.",
       "page": "page.sprint.analyse",
+      "route": null
+    },
+    {
+      "id": "build.handoff.view",
+      "kind": "components",
+      "label": "Build it as",
+      "text": "Prompts are for building it yourself with a coding tool; the PRD is for handing it to a team.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.tool",
+      "kind": "components",
+      "label": "Coding tool",
+      "text": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Copilot its instructions file, others AGENTS.md.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.download",
+      "kind": "components",
+      "label": "Download all",
+      "text": "Keep it in the new repository to paste from.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.prompt",
+      "kind": "components",
+      "label": "Implementation prompt",
+      "text": "Paste them in order and check each result before the next.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.copy",
+      "kind": "components",
+      "label": "Copy",
+      "text": "Paste it into the coding tool's chat.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.reason",
+      "kind": "components",
+      "label": "Why there is nothing to show",
+      "text": "Do what it names, then come back.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.prd-download",
+      "kind": "components",
+      "label": "Download PRD",
+      "text": "Hand it to whoever will build the product.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.prd-copy",
+      "kind": "components",
+      "label": "Copy PRD",
+      "text": "Paste it into a document or a coding tool.",
+      "page": "page.sprint.build",
+      "route": null
+    },
+    {
+      "id": "build.handoff.prd-preview",
+      "kind": "components",
+      "label": "PRD preview",
+      "text": "Sections with nothing behind them say which stage would fill them.",
+      "page": "page.sprint.build",
       "route": null
     }
   ],

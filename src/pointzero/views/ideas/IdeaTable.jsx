@@ -1,6 +1,8 @@
 // src/pointzero/views/ideas/IdeaTable.jsx — every sprint as a sortable table.
 // Replaces the old Compare tab: the same pillar columns, plus status, verdict
-// and both coverages, for every sprint rather than scored ones only.
+// and both coverages, for every sprint rather than scored ones only. Client
+// projects get their own table (no score): what is known and the hypotheses.
+// White, on the page's teal-grey canvas (user, 2026-12-02).
 
 import { isPractice } from '../../core/practice.js'
 import { Link } from 'react-router-dom'
@@ -34,11 +36,50 @@ function SortHeader({ k, sort, onSort, children, align = 'left', title }) {
   )
 }
 
-export default function IdeaTable({ rows, sort, onSort, onDelete }) {
+/** Client projects have no score or pillars: what is known and the hypotheses instead (CD-3). */
+function ClientTable({ rows, sort, onSort, onDelete }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-line">
+    <div className="overflow-x-auto rounded-md border border-line bg-page">
       <table className="w-full border-collapse text-body">
-        <thead className="border-b border-line bg-subtle">
+        <thead className="border-b border-line bg-page">
+          <tr>
+            <SortHeader k="title" sort={sort} onSort={onSort}>Project</SortHeader>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Status</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">What you know</th>
+            <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Hypotheses</th>
+            <SortHeader k="updated" sort={sort} onSort={onSort}>Updated</SortHeader>
+            <th scope="col" className="px-3 py-2"><span className="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-b border-line last:border-b-0 hover:bg-primary-tint" data-pz-entity="sprint" data-pz-entity-id={r.id}>
+              <td className="max-w-[420px] px-3 py-2">
+                <Link to={`/sprints/${r.id}`} data-pz-id="ideas.table.open" data-pz-entity-id={r.id} className="line-clamp-1 font-medium text-ink hover:text-primary hover:underline underline-offset-2">{r.title}</Link>
+              </td>
+              <td className="px-3 py-2"><StatusChip status={r.status} /></td>
+              <td className="w-56 px-3 py-2"><Meter value={(r.known ?? 0) / 100} label="How much of the intake is known" valueText={`${r.known ?? 0}%`} /></td>
+              <td className="px-3 py-2 text-caption font-normal tabular-nums">
+                {r.readiness ? `${r.readiness.total}, ${r.readiness.high} high priority${r.readiness.pending ? `, ${r.readiness.pending} to review` : ''}` : '—'}
+              </td>
+              <td className="whitespace-nowrap px-3 py-2 text-caption font-normal">{r.updatedAt ? timeAgo(r.updatedAt) : '—'}</td>
+              <td className="px-3 py-2 text-right">
+                <Button pzId="ideas.table.delete" data-pz-entity-id={r.id} variant="tertiary" size="icon" icon={Trash2} onClick={() => onDelete(r)} aria-label={`Delete ${r.title}`} title="Delete" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default function IdeaTable({ rows, sort, onSort, onDelete, client = false }) {
+  if (client) return <ClientTable rows={rows} sort={sort} onSort={onSort} onDelete={onDelete} />
+  return (
+    <div className="overflow-x-auto rounded-md border border-line bg-page">
+      <table className="w-full border-collapse text-body">
+        <thead className="border-b border-line bg-page">
           <tr>
             <SortHeader k="title" sort={sort} onSort={onSort}>Project</SortHeader>
             <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Status</th>
