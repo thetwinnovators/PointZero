@@ -76,6 +76,8 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'prdNotes',            column: 'prd_notes',             kind: 'text' },
   { key: 'techSpecNotes',       column: 'tech_spec_notes',       kind: 'text' },
   { key: 'followUpQuestions',   column: 'followup_questions',    kind: 'text' },
+  // What people said in live interviews, one answer per follow-up question (schema 14).
+  { key: 'interviewAnswers',    column: 'interview_answers_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
   { key: 'problemDiscovery',    column: 'problem_discovery',     kind: 'text' },
   { key: 'verdict',             column: 'verdict',               kind: 'text' },
   { key: 'verdictRationale',    column: 'verdict_rationale',     kind: 'text' },

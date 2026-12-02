@@ -53,7 +53,7 @@ describe('sprint fields', () => {
     const back = svc.upsertItem({ id: 'x', title: 't', problemStatement: 'p' })
     expect(back).toMatchObject({ status: 'draft', assumptions: [], stageErrors: {}, stage1: null, buildKit: null, deepResearchEnabled: false, schemaVersion: SCHEMA_VERSION })
     // Schema 11: a project saved without a mode is an idea (every project before D1 is).
-    expect(back).toMatchObject({ projectMode: 'idea', clientProfile: null, knownUnknown: {}, anonymize: null, hypotheses: [], hypothesisRuns: [], businessModel: [], operationsMap: [], stakeholders: [], intents: [], valueProposition: [], discoveryRuns: [], personas: [], journeys: [], uxFindings: [], researchPlan: [], uxSource: null })
+    expect(back).toMatchObject({ projectMode: 'idea', interviewAnswers: [], clientProfile: null, knownUnknown: {}, anonymize: null, hypotheses: [], hypothesisRuns: [], businessModel: [], operationsMap: [], stakeholders: [], intents: [], valueProposition: [], discoveryRuns: [], personas: [], journeys: [], uxFindings: [], researchPlan: [], uxSource: null })
   })
 
   it('the database has exactly one column per field', () => {

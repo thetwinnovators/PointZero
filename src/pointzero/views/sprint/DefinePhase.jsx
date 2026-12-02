@@ -7,6 +7,7 @@ import { originOf } from '../../core/provenance.js'
 import { markEdited } from '../../core/provenance.js'
 import ReviewBadge from '../review/ReviewBadge.jsx'
 import AttachmentsPanel from './AttachmentsPanel.jsx'
+import InterviewAnswers from './InterviewAnswers.jsx'
 import { useState } from 'react'
 import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -175,6 +176,8 @@ export default function DefinePhase({ s }) {
         reviewTarget="followUpQuestions"
         badge={<ReviewBadge item={item} target="followUpQuestions" />}
       />
+
+      <InterviewAnswers s={s} />
 
       <GeneratedField
         pzId="define.interview.generate"

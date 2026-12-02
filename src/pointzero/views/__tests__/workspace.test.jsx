@@ -65,6 +65,17 @@ describe('workspace', () => {
     expect(screen.getByRole('button', { name: 'Re-run all stages' })).toBeTruthy()
   })
 
+  it('Define has an answer box under each follow-up question, in two columns, saved as you type', async () => {
+    store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?\n2. COST: What does it cost them?' })]
+    open('/sprints/s1?phase=define')
+    const list = await screen.findByRole('list', { name: 'Questions and answers' })
+    expect(list.className).toMatch(/md:grid-cols-2/)
+    expect(screen.getByText('0 of 2 answered')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/Answer to question 2: COST/), { target: { value: 'About two hours a week.' } })
+    expect(await screen.findByText('1 of 2 answered')).toBeTruthy()
+    await waitFor(() => expect(store.saved.at(-1)?.interviewAnswers).toEqual([expect.objectContaining({ question: 'COST: What does it cost them?', answer: 'About two hours a week.' })]), { timeout: 2000 })
+  })
+
   it('retries one failed stage only, from the stage list (FR-4) and from the next best action', async () => {
     store.items = [sprint({ status: 'partial', stage4: null, stageErrors: { stage4: 'empty-response' } })]
     open('/sprints/s1?phase=analyse')

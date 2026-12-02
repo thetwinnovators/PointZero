@@ -1,0 +1,46 @@
+// src/pointzero/core/interviewAnswers.js — what people said in live
+// interviews, one answer per follow-up question (user, 2026-12-02). The
+// questions are read from the Follow-up questions text; each answer is stored
+// with the question it answers, so reordering the questions keeps them, and
+// an answer whose question was changed or removed is kept and listed, never
+// dropped. Pure; no React.
+
+const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+const key = (q) => clean(q).toLowerCase()
+
+/**
+ * The questions in the Follow-up questions text: numbered ("1." "2)") or
+ * bulleted ("-" "*" "•") lines; a line that does not start a new question
+ * continues the one before. Plain lines with no list at all are one question each.
+ */
+export function parseQuestions(text) {
+  const lines = String(text ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const start = /^(?:\d+[.)]|[-*•])\s+/
+  const listed = lines.some((l) => start.test(l))
+  const out = []
+  for (const l of lines) {
+    if (!listed || start.test(l)) out.push(l.replace(start, ''))
+    else if (out.length) out[out.length - 1] += ` ${l}`
+  }
+  return out.map(clean).filter((q) => q.length > 2 && !/^#+\s/.test(q)).map((q, i) => ({ n: i + 1, text: q.replace(/^\*\*(.+?)\*\*/, '$1') }))
+}
+
+export const answerList = (item) => (Array.isArray(item?.interviewAnswers) ? item.interviewAnswers : [])
+
+/** Each question with its answer, how many are answered, and answers whose question is gone. */
+export function interviewView(item) {
+  const qs = parseQuestions(item?.followUpQuestions)
+  const byKey = new Map(answerList(item).map((a) => [key(a.question), a]))
+  const rows = qs.map((q) => ({ ...q, answer: byKey.get(key(q.text))?.answer ?? '' }))
+  const asked = new Set(qs.map((q) => key(q.text)))
+  const orphans = answerList(item).filter((a) => !asked.has(key(a.question)) && clean(a.answer))
+  return { rows, answered: rows.filter((r) => clean(r.answer)).length, orphans }
+}
+
+/** The answer list with `question`'s answer set (or removed when empty). */
+export function setAnswer(list, question, answer, { at = new Date().toISOString() } = {}) {
+  const k = key(question)
+  const rest = (Array.isArray(list) ? list : []).filter((a) => key(a.question) !== k)
+  const text = String(answer ?? '').slice(0, 4000)
+  return text.trim() ? [...rest, { question: clean(question), answer: text, at }] : rest
+}

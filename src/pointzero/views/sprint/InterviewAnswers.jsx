@@ -1,0 +1,54 @@
+// src/pointzero/views/sprint/InterviewAnswers.jsx — a response box under each
+// follow-up question, for writing down what the person says during a live
+// interview (user, 2026-12-02). Two columns on a wide screen; saved as you
+// type. Answers whose question was changed or removed are kept and listed.
+
+import { NotebookPen } from 'lucide-react'
+import { TextArea } from '../../design/components/Field.jsx'
+import { Section } from './parts.jsx'
+import { interviewView, answerList, setAnswer } from '../../core/interviewAnswers.js'
+
+export default function InterviewAnswers({ s }) {
+  const { item } = s
+  const v = interviewView(item)
+  if (!v.rows.length) return null
+  const write = (question, answer) => s.editField('interviewAnswers', setAnswer(answerList(s.latest.current), question, answer))
+
+  return (
+    <Section
+      id="define-answers"
+      title="Interview answers"
+      icon={NotebookPen}
+      description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can."
+      actions={<span className="font-mono text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span>}
+    >
+      <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
+        {v.rows.map((r) => (
+          <li key={r.n} data-pz-id="define.answers.question" data-pz-entity-id={String(r.n)} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4">
+            <p className="flex gap-2 text-body font-medium text-ink">
+              <span className="font-mono font-normal" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
+              <span>{r.text}</span>
+            </p>
+            <TextArea pzId="define.answers.answer" data-pz-entity-id={String(r.n)} label="Their answer" aria-label={`Answer to question ${r.n}: ${r.text}`}
+              rows={4} className="resize-y" value={r.answer} placeholder="What they said, in their words."
+              onChange={(e) => write(r.text, e.target.value)} />
+          </li>
+        ))}
+      </ol>
+      {v.orphans.length > 0 && (
+        <div className="flex flex-col gap-2 border-t border-line pt-4" data-pz-id="define.answers.orphans">
+          <h3 className="text-body font-semibold text-ink">Answers to questions that changed ({v.orphans.length})</h3>
+          <p className="text-caption font-normal text-ink">Their question was edited or removed above. They are kept so nothing said is lost.</p>
+          <ul className="flex flex-col gap-3">
+            {v.orphans.map((a) => (
+              <li key={a.question} className="flex flex-col gap-1 rounded-md border border-line px-4 py-3">
+                <span className="text-caption font-normal text-ink">{a.question}</span>
+                <span className="whitespace-pre-wrap text-body text-ink">{a.answer}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Section>
+  )
+}

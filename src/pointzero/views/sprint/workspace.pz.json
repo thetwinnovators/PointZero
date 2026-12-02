@@ -180,6 +180,51 @@
       "explain": "The questions draw out what the analysis needs: who, what they tried, what it costs."
     },
     {
+      "id": "define.answers.question",
+      "label": "Interview question",
+      "description": "A follow-up question in Interview answers, with a box for the answer under it.",
+      "does": "Shows one question to ask in a live interview.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Ask the question, then write what the person said in the box under it.",
+      "explain": "The questions come from Follow-up questions above; edit them there."
+    },
+    {
+      "id": "define.answers.answer",
+      "label": "Their answer",
+      "description": "The box under each question in Interview answers.",
+      "does": "Keeps what the person said in answer to that question. Saved as you type.",
+      "affects": "The project's interview answers.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Type during or right after the interview, in their words.",
+      "explain": "Each answer is stored with its question, so reordering the questions keeps it."
+    },
+    {
+      "id": "define.answers.count",
+      "label": "Answered",
+      "description": "The count at the top of Interview answers.",
+      "does": "Says how many questions have an answer.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Read it to see what is still to ask.",
+      "explain": "Counted by PointZero from the boxes that have text."
+    },
+    {
+      "id": "define.answers.orphans",
+      "label": "Answers to questions that changed",
+      "description": "The list at the end of Interview answers.",
+      "does": "Keeps answers whose question was edited or removed above.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Copy an answer into the box of the reworded question if it still fits.",
+      "explain": "Nothing said in an interview is thrown away when a question changes."
+    },
+    {
       "id": "define.interview.generate",
       "label": "Answer as the target user",
       "description": "Button on Discovery interview.",

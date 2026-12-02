@@ -1,5 +1,5 @@
 {
-  "version": "87bc2eb1",
+  "version": "c6bada75",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -801,6 +801,38 @@
       "label": "Start",
       "text": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
       "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "define.answers.question",
+      "kind": "components",
+      "label": "Interview question",
+      "text": "Ask the question, then write what the person said in the box under it.",
+      "page": "page.sprint.define",
+      "route": null
+    },
+    {
+      "id": "define.answers.answer",
+      "kind": "components",
+      "label": "Their answer",
+      "text": "Type during or right after the interview, in their words.",
+      "page": "page.sprint.define",
+      "route": null
+    },
+    {
+      "id": "define.answers.count",
+      "kind": "components",
+      "label": "Answered",
+      "text": "Read it to see what is still to ask.",
+      "page": "page.sprint.define",
+      "route": null
+    },
+    {
+      "id": "define.answers.orphans",
+      "kind": "components",
+      "label": "Answers to questions that changed",
+      "text": "Copy an answer into the box of the reworded question if it still fits.",
+      "page": "page.sprint.define",
       "route": null
     },
     {
