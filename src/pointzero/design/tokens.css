@@ -116,8 +116,9 @@
   /* The Copilot button (user, 2026-12-02): teal to magenta, both palette
      colours; the hover slides it toward the darker magenta. */
   --gradient-copilot: linear-gradient(100deg, var(--color-primary) 0%, var(--color-copilot) 55%, var(--color-copilot-dark) 100%);
-  /* A very light wash behind AI-written text: teal to magenta at 45 degrees. */
-  --gradient-ai-wash: linear-gradient(45deg, var(--color-primary-tint) 0%, var(--color-copilot-tint) 100%);
+  /* A very light wash behind AI-written text: teal to magenta to white, at
+     45 degrees from the top left to the bottom right (user, 2026-12-02). */
+  --gradient-ai-wash: linear-gradient(135deg, var(--color-primary-tint) 0%, var(--color-copilot-tint) 50%, var(--color-page) 100%);
 
   /* ── Motion (2026-12-02). Reduced motion turns all of it off (base.css). ── */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);       /* hovers, presses, fades */
