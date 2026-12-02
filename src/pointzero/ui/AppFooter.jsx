@@ -1,21 +1,23 @@
-// src/pointzero/ui/AppFooter.jsx — the footer at the bottom of every page
-// (user, 2026-12-02). No links: every place is already one step away in the
-// header, and the app has no duplicate links to one place. It says where the
-// work lives and which app guide is loaded. Not on the print pages.
+// src/pointzero/ui/AppFooter.jsx — the footer on every page (user,
+// 2026-12-02): always in view, stuck to the bottom of the window in the
+// palette's dark teal, with the full logo. It sticks within the page column,
+// so it never covers the Copilot panel. No links: every place is already one
+// step away in the header, and the app has no duplicate links to one place.
+// It says where the work lives and which app guide is loaded. Not on the
+// print pages.
 
 import { useLocation } from 'react-router-dom'
-import { LogoMark } from '../design/components/Logo.jsx'
+import { LogoLockup } from '../design/components/Logo.jsx'
 import { version } from '../manifest/index.js'
 
 export default function AppFooter() {
   const { pathname } = useLocation()
   if (pathname.includes('/print/')) return null
   return (
-    <footer className="border-t border-line bg-page print:hidden">
-      <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-5 text-caption font-normal text-ink">
-        <span className="inline-flex items-center gap-2">
-          <LogoMark size={16} />
-          <span className="font-medium">PointZero</span>
+    <footer className="sticky bottom-0 z-20 bg-primary-pressed text-page print:hidden">
+      <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-2.5 text-caption font-normal">
+        <span className="inline-flex items-center gap-4">
+          <LogoLockup height={24} tone="light" /><span className="sr-only">PointZero</span>
           <span>Your projects and settings stay on this computer.</span>
         </span>
         <span>

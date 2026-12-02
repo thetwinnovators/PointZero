@@ -189,7 +189,7 @@ export default function HomeView() {
 
   return (
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
-    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 pb-16 pt-6 md:pt-8">
+    <div className="mx-auto flex max-w-[880px] flex-col gap-4 px-6 pb-16 pt-5 md:pt-6">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
@@ -211,7 +211,7 @@ export default function HomeView() {
 
       {/* The kind of project and its form sit on one frosted glass panel, so they
           read as a unit above the waves (user, 2026-12-02). */}
-      <div data-pz-id="home.composer" className="pz-glass flex flex-col gap-6 rounded-md px-5 py-5 md:px-7 md:py-6">
+      <div data-pz-id="home.composer" className="pz-glass flex flex-col gap-5 rounded-md px-5 py-4 md:px-7 md:py-5">
       <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false) }} />
 
       {mode === 'idea' ? (
@@ -224,7 +224,7 @@ export default function HomeView() {
           pzId="home.composer.statement"
           label="Problem statement"
           required
-          rows={4}
+          rows={3}
           value={statement}
           onChange={(e) => { setStatement(e.target.value); youEdit('problemStatement') }}
           onBlur={() => setTouched((t) => ({ ...t, statement: true }))}
@@ -286,7 +286,7 @@ export default function HomeView() {
           required
           // Speak instead of typing (user, 2026-12-02): turned into text on this computer.
           action={<DictateButton pzId="home.client.dictate" disabled={busy} onText={(t) => setProblem((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t))} />}
-          rows={4}
+          rows={3}
           value={problem}
           onChange={(e) => setProblem(e.target.value)}
           onBlur={() => setTouched((t) => ({ ...t, problem: true }))}
