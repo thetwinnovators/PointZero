@@ -5,7 +5,7 @@
 //   0.00 s  the teal point blinks three times on the baseline (user, 2026-12-02)
 //   1.25 s  the zero draws its outline, then fills
 //   1.95 s  the wordmark rises in, letter by letter
-//   2.70 s  a thin line of light wipes across the finished logo, left to
+//   2.70 s  a thin light outline wipes across the finished logo, left to
 //           right, and the logo settles into a soft teal glow (user, 2026-12-02)
 //   3.60 s  the splash fades and lifts away (360 ms)
 //
@@ -52,24 +52,26 @@ export default function Splash() {
         <g className="fill-ink">
           {WORDMARK.map((d, i) => <path key={d} d={d} className="pz-splash-letter" style={{ animationDelay: `${LETTERS_AT + i * 45}ms` }} />)}
         </g>
-        {/* The gleam (user, 2026-12-02): a thin, slanted line of light that wipes
-            once across the logo, left to right, seen only where the logo is. */}
+        {/* The gleam (user, 2026-12-02): a thin bright outline of every shape,
+            revealed by a soft band that wipes once across the logo, left to right. */}
         <defs>
-          <clipPath id="pz-splash-clip">
-            <rect x="2" y="42" width="14" height="14" rx="1.5" />
-            <path d={ZERO} fillRule="evenodd" />
-            {WORDMARK.map((d) => <path key={d} d={d} />)}
-          </clipPath>
-          <linearGradient id="pz-splash-shine" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" className="pz-splash-shine-edge" />
-            <stop offset="0.5" className="pz-splash-shine-core" />
-            <stop offset="1" className="pz-splash-shine-edge" />
-          </linearGradient>
+          <mask id="pz-splash-wipe" maskUnits="userSpaceOnUse" x="-40" y="-20" width={LOCKUP_WIDTH + 80} height="104">
+            {/* Inside the mask: Chrome does not paint a gradient referenced from outside it here. */}
+            <linearGradient id="pz-splash-shine" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" className="pz-splash-shine-edge" />
+              <stop offset="0.35" className="pz-splash-shine-core" />
+              <stop offset="0.65" className="pz-splash-shine-core" />
+              <stop offset="1" className="pz-splash-shine-edge" />
+            </linearGradient>
+            <g className="pz-splash-gleam" style={{ '--pz-wipe-to': `${LOCKUP_WIDTH + 40}px` }}>
+              <rect x="-24" y="-12" width="24" height="88" fill="url(#pz-splash-shine)" transform="skewX(-18)" />
+            </g>
+          </mask>
         </defs>
-        <g clipPath="url(#pz-splash-clip)" aria-hidden="true">
-          <g className="pz-splash-gleam" style={{ '--pz-wipe-to': `${LOCKUP_WIDTH + 24}px` }}>
-            <rect x="-4" y="-8" width="4" height="80" fill="url(#pz-splash-shine)" transform="skewX(-18)" />
-          </g>
+        <g className="pz-splash-outline" mask="url(#pz-splash-wipe)">
+          <rect x="2" y="42" width="14" height="14" rx="1.5" />
+          <path d={ZERO} />
+          {WORDMARK.map((d) => <path key={d} d={d} />)}
         </g>
       </svg>
     </div>
