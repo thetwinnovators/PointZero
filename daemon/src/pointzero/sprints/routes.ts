@@ -28,7 +28,7 @@ function known(body: Record<string, any>): Sprint {
   const out: Record<string, any> = {}
   for (const [k, v] of Object.entries(body)) {
     if (FIELD_KEYS.has(k)) out[k] = v
-    else console.warn(`[PointZero] sprint field "${k}" is not in FIELDS and was not saved`)
+    else console.warn(`[PointZero] project field "${k}" is not in FIELDS and was not saved`)
   }
   return out as Sprint
 }
@@ -68,7 +68,7 @@ export function registerSprintRoutes(
         .header('content-disposition', `attachment; filename="${name}-sprint.pdf"`)
         .send(bytes)
     } catch (err: any) {
-      req.log.error({ err }, 'sprint pdf export failed')
+      req.log.error({ err }, 'project pdf export failed')
       return reply.code(500).send({ error: String(err?.message ?? err) })
     }
   })

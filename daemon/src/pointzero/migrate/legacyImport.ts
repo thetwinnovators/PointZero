@@ -22,7 +22,7 @@
 //
 // Launch Kits: the previous product only began saving them to its database
 // in this release (they lived in browser storage), and it saves them the
-// first time its Ideas list is opened. So on every start, a PointZero sprint
+// first time its Projects list is opened. So on every start, a PointZero sprint
 // with no kit picks one up from the legacy row if one has appeared since.
 
 import Database from 'better-sqlite3'

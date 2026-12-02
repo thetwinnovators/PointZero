@@ -37,7 +37,7 @@ export const STAGES = [
   { n: 3, key: 'stage3', label: 'Solution Concepts',      extract: extractStage3 },
   { n: 4, key: 'stage4', label: 'Feasibility Matrix',     extract: extractStage4 },
   { n: 5, key: 'stage5', label: 'Idea Scorecard',         extract: extractStage5 },
-  { n: 6, key: 'stage6', label: 'Sprint Report',          extract: extractStage6 },
+  { n: 6, key: 'stage6', label: 'Project Report',          extract: extractStage6 },
 ]
 
 // ---------------------------------------------------------------------------

@@ -76,7 +76,7 @@ export function whyNotBuild(item, now = new Date()) {
   if (entries.length < PILLAR_NAMES.length) {
     const { unmapped } = mapPillars(item.stage5.pillars)
     const extra = unmapped.length ? ` The scorecard also used ${unmapped.map((u) => `"${u.name}"`).join(', ')}, which ${unmapped.length === 1 ? 'is' : 'are'} not one of the five and ${unmapped.length === 1 ? 'is' : 'are'} left out.` : ''
-    out.push({ kind: 'coverage', text: `Only ${entries.length} of 5 pillars have a score, so this score is not comparable with other sprints.${extra} Re-run the scorecard (stage 5).` })
+    out.push({ kind: 'coverage', text: `Only ${entries.length} of 5 pillars have a score, so this score is not comparable with other projects.${extra} Re-run the scorecard (stage 5).` })
   }
   return out
 }

@@ -176,7 +176,7 @@ export function registerAttachmentRoutes(app: FastifyInstance, store: Attachment
   const sprint = (req: any, reply: any): string | null => {
     if (!o.requireAuth(req, reply)) return null
     const id = String(req.params?.id ?? '')
-    if (!o.sprintExists(id)) { reply.code(404).send({ error: 'sprint not found' }); return null }
+    if (!o.sprintExists(id)) { reply.code(404).send({ error: 'project not found' }); return null }
     return id
   }
 

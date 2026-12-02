@@ -2,9 +2,9 @@
   "pages": [
     {
       "id": "page.home",
-      "title": "New sprint",
+      "title": "New project",
       "route": "/",
-      "purpose": "Start a sprint: describe a problem, check the proposed title, choose whether to research the web, and start.",
+      "purpose": "Start a project: describe a problem, check the proposed title, choose whether to research the web, and start.",
       "phase": "Define"
     }
   ],
@@ -13,7 +13,7 @@
       "id": "home.composer.statement",
       "label": "Problem statement",
       "description": "The large box where you describe the problem.",
-      "does": "Holds the problem the whole sprint analyses. The title is proposed from its first sentence.",
+      "does": "Holds the problem the whole project analyses. The title is proposed from its first sentence.",
       "affects": "Every stage of the analysis reads it.",
       "appearsOn": [
         "page.home"
@@ -22,13 +22,13 @@
         "problem statement"
       ],
       "help": "Say what is broken, who it hurts, when it happens and why it matters. At least 40 characters.",
-      "explain": "The problem statement is the basis of the sprint. Specific statements (who, when, what it costs) give sharper analysis."
+      "explain": "The problem statement is the basis of the project. Specific statements (who, when, what it costs) give sharper analysis."
     },
     {
       "id": "home.composer.title",
       "label": "Title",
-      "description": "The sprint's name, proposed from the problem statement.",
-      "does": "Names the sprint in the Ideas list and in exports. Once you edit it, PointZero stops proposing.",
+      "description": "The project's name, proposed from the problem statement.",
+      "does": "Names the project in the Projects list and in exports. Once you edit it, PointZero stops proposing.",
       "appearsOn": [
         "page.home"
       ],
@@ -38,8 +38,8 @@
     {
       "id": "home.composer.research",
       "label": "Research thoroughly",
-      "description": "Checkbox that turns on web research for this sprint.",
-      "does": "Lets the sprint search the web for recent sources, which you confirm before they count as evidence.",
+      "description": "Checkbox that turns on web research for this project.",
+      "does": "Lets the project search the web for recent sources, which you confirm before they count as evidence.",
       "affects": "Whether queries leave this computer; which sources can back the pillars.",
       "appearsOn": [
         "page.home"
@@ -51,36 +51,36 @@
       "id": "home.composer.start",
       "label": "Start",
       "description": "The primary button under the composer.",
-      "does": "Creates the sprint and opens it with its first discovery questions.",
-      "affects": "Creates a new sprint.",
+      "does": "Creates the project and opens it with its first discovery questions.",
+      "affects": "Creates a new project.",
       "appearsOn": [
         "page.home"
       ],
       "help": "Start is available once the statement has at least 40 characters and there is a title. The reason is shown beside it until then.",
-      "explain": "Start saves the sprint and begins with discovery questions; the six-stage analysis follows once you have answered them."
+      "explain": "Start saves the project and begins with discovery questions; the six-stage analysis follows once you have answered them."
     },
     {
       "id": "home.composer.save-draft",
       "label": "Save as draft",
       "description": "Secondary action under the composer.",
-      "does": "Saves the sprint without starting it and opens the Ideas list.",
-      "affects": "Creates a new sprint with Draft status.",
+      "does": "Saves the project without starting it and opens the Projects list.",
+      "affects": "Creates a new project with Draft status.",
       "appearsOn": [
         "page.home"
       ],
       "help": "Use Save as draft to keep an idea for later. It needs a title.",
-      "explain": "Saves the problem as a draft sprint; you can open and start it later from the Ideas list."
+      "explain": "Saves the problem as a draft project; you can open and start it later from the Projects list."
     },
     {
       "id": "home.view-all",
-      "label": "Your ideas",
-      "description": "Your ideas, top right on the home page, with how many sprints are in progress.",
-      "does": "Opens the Ideas list, where every sprint is, with filters.",
+      "label": "Your projects",
+      "description": "Your projects, top right on the home page, with how many projects are in progress.",
+      "does": "Opens the Projects list, where every project is, with filters.",
       "appearsOn": [
         "page.home"
       ],
       "help": "Filter the list by status to see the ones still in progress.",
-      "explain": "Opens the list of all your sprints.",
+      "explain": "Opens the list of all your projects.",
       "aliases": [
         "home.in-progress"
       ]

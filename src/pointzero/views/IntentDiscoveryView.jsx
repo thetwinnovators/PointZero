@@ -502,7 +502,7 @@ function VerdictCard({ body }) {
 
       {d.reframed && (
         <div className="rounded-md border border-build-accent bg-build-tint px-4 py-3.5">
-          <Field label="Reframed request — what the sprint scopes">
+          <Field label="Reframed request — what the project scopes">
             <p className="text-body font-medium text-ink">{plain(d.reframed)}</p>
           </Field>
         </div>

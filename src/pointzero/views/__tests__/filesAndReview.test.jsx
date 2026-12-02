@@ -148,7 +148,7 @@ describe('the review queue (RV-1 to RV-3, RV-5, RV-7)', () => {
     expect(store.items[0].reviewItems.find((r) => r.id === 'rv_s4').state).toBe('rejected')
   })
 
-  it('sign-off appears only once nothing is pending, and the sprint then says who reviewed it', async () => {
+  it('sign-off appears only once nothing is pending, and the project then says who reviewed it', async () => {
     store.items = [sprint({ reviewItems: [{ ...item({ id: 'rv_done', group: 'content', title: 'Done item' }), state: 'approved', decidedAt: '2026-12-01T10:00:00.000Z' }] })]
     open('/sprints/s1?view=review')
     fireEvent.click(await screen.findByRole('button', { name: 'Sign off the review' }))
@@ -156,7 +156,7 @@ describe('the review queue (RV-1 to RV-3, RV-5, RV-7)', () => {
     expect(store.items[0].reviewSignoff).toMatchObject({ by: 'you' })
   })
 
-  it('the sprint header offers Review while anything is pending, and Decide says the verdict is Provisional', async () => {
+  it('the project header offers Review while anything is pending, and Decide says the verdict is Provisional', async () => {
     store.items = [sprint({ reviewItems: [item({ id: 'rv_s5', group: 'content', kind: 'stage', target: 'stage5', title: 'Stage 5' })] })]
     open('/sprints/s1?phase=decide')
     expect(await screen.findByRole('button', { name: 'Review (1)' })).toBeTruthy()

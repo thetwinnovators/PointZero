@@ -69,7 +69,7 @@ export const ACTIONS = {
       if (!str(value).trim()) return 'The draft is empty.'
       if (str(value).length > MAX_TEXT) return 'The draft is too long to apply in one go.'
       if (field === 'title' && str(value).trim().length > 160) return 'A title has to be 160 characters or fewer.'
-      if (!item && field !== 'title' && field !== 'problemStatement') return 'Open a sprint first.'
+      if (!item && field !== 'title' && field !== 'problemStatement') return 'Open a project first.'
       return null
     },
     preview: ({ field, value }, item) => ({
@@ -83,7 +83,7 @@ export const ACTIONS = {
     gates: ['apply', 'start-run'],
     reversible: false,
     check: (_a, item, env) => {
-      if (!item) return 'Open a sprint first.'
+      if (!item) return 'Open a project first.'
       if (env?.running) return 'The analysis is already running.'
       if (!str(item.problemDiscovery).trim() && !STAGE_KEYS.some((k) => item[k] != null)) return 'Answer the discovery questions first; the analysis reads them.'
       return null
@@ -96,7 +96,7 @@ export const ACTIONS = {
     gates: ['apply', 'start-run'],
     reversible: false,
     check: ({ stage }, item, env) => {
-      if (!item) return 'Open a sprint first.'
+      if (!item) return 'Open a project first.'
       if (!STAGE_KEYS.includes(stage)) return `Name a stage: ${STAGE_KEYS.map((k, i) => `${i + 1} (${STAGE_LABELS[k]})`).join(', ')}.`
       if (env?.running) return 'The analysis is already running.'
       return null
@@ -108,7 +108,7 @@ export const ACTIONS = {
     risk: 'low',
     gates: ['apply'],
     reversible: false,
-    check: (_a, item, env) => (!item ? 'Open a sprint first.' : !env?.running ? 'Nothing is running.' : null),
+    check: (_a, item, env) => (!item ? 'Open a project first.' : !env?.running ? 'Nothing is running.' : null),
     preview: () => ({ kind: 'run', text: 'Stops the run. Stages already finished are kept.' }),
   },
   addEvidenceDraft: {
@@ -134,7 +134,7 @@ export const ACTIONS = {
     gates: ['apply', 'send-queries-off-machine'],
     reversible: false,
     check: ({ pillars }, item) => {
-      if (!item) return 'Open a sprint first.'
+      if (!item) return 'Open a project first.'
       if (!item.researchSettings?.enabled) return NEVER.enableResearch
       const list = Array.isArray(pillars) ? pillars : []
       if (!list.length || list.some((p) => !PILLAR_NAMES.includes(p))) return `Name pillars to research: ${PILLAR_NAMES.join(', ')}.`
@@ -150,22 +150,22 @@ export const ACTIONS = {
     risk: 'low',
     gates: [],
     reversible: true,
-    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'compare', 'review'].includes(to)) ? null : 'Copilot can go to Define, Analyse, Decide, Build, Ideas, Home, Settings, Help, Compare or Review.'),
+    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'compare', 'review'].includes(to)) ? null : 'Copilot can go to Define, Analyse, Decide, Build, Projects, Home, Settings, Help, Compare or Review.'),
     preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
   },
   // Do it for me (Copilot update §4). Each runs through the page's own
   // functions: the composer's create, Define's Generate.
   createSprint: {
-    label: 'Create a sprint',
+    label: 'Create a project',
     risk: 'low',
     gates: ['apply'],
     reversible: false,
     check: ({ title, problemStatement }, item) => {
-      if (item) return 'A sprint is open. Copilot creates new sprints from the composer on the home page.'
+      if (item) return 'A project is open. Copilot creates new projects from the composer on the home page.'
       const v = validateNewSprint({ title: str(title), statement: str(problemStatement) })
       return v.ok ? null : v.reason
     },
-    preview: ({ title }) => ({ kind: 'create', text: `Creates the sprint “${str(title).trim()}”. You can delete it from Ideas.` }),
+    preview: ({ title }) => ({ kind: 'create', text: `Creates the project “${str(title).trim()}”. You can delete it from Projects.` }),
   },
   writeQuestions: {
     label: 'Write the discovery questions',
@@ -173,8 +173,8 @@ export const ACTIONS = {
     gates: ['apply'],
     reversible: true,
     check: (_a, item, env) => {
-      if (!item) return 'Open a sprint first.'
-      if (!str(item.problemStatement).trim()) return 'The sprint needs a problem statement first.'
+      if (!item) return 'Open a project first.'
+      if (!str(item.problemStatement).trim()) return 'The project needs a problem statement first.'
       if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
       return null
     },
@@ -186,7 +186,7 @@ export const ACTIONS = {
     gates: ['apply'],
     reversible: true,
     check: (_a, item, env) => {
-      if (!item) return 'Open a sprint first.'
+      if (!item) return 'Open a project first.'
       if (!str(item.followUpQuestions).trim()) return 'Write the discovery questions first.'
       if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
       return null
@@ -198,8 +198,8 @@ export const ACTIONS = {
     risk: 'medium',
     gates: ['apply', 'generate-report'],
     reversible: false,
-    check: (_a, item) => (!item ? 'Open a sprint first.' : null),
-    preview: () => ({ kind: 'export', text: 'Makes the sprint report as a PDF and downloads it.' }),
+    check: (_a, item) => (!item ? 'Open a project first.' : null),
+    preview: () => ({ kind: 'export', text: 'Makes the project report as a PDF and downloads it.' }),
   },
 }
 
@@ -265,7 +265,7 @@ export async function applyAction(host, plan) {
     case 'exportPdf': await host.exportPdf(); return { ok: true, message: 'The PDF is being made.' }
     case 'createSprint': {
       const sprintId = await host.createSprint({ title: str(args.title).trim(), problemStatement: str(args.problemStatement).trim() })
-      return { ok: true, message: 'The sprint is created.', sprintId }
+      return { ok: true, message: 'The project is created.', sprintId }
     }
     case 'writeQuestions':
     case 'draftDiscovery': {

@@ -2,37 +2,37 @@
   "pages": [
     {
       "id": "page.ideas",
-      "title": "Ideas",
+      "title": "Projects",
       "route": "/ideas",
-      "purpose": "Every sprint with its status, score, pillar and evidence coverage, and verdict; search, filters, Scout's suggestions.",
+      "purpose": "Every project with its status, score, pillar and evidence coverage, and verdict; search, filters, Scout's suggestions.",
       "phase": "Home"
     }
   ],
   "components": [
     {
       "id": "ideas.new-sprint",
-      "label": "New sprint",
-      "description": "Primary button at the top right of the Ideas list.",
-      "does": "Opens the composer to start a sprint.",
+      "label": "New project",
+      "description": "Primary button at the top right of the Projects list.",
+      "does": "Opens the composer to start a project.",
       "appearsOn": ["page.ideas"],
-      "help": "Select New sprint to describe a new problem.",
-      "explain": "Opens the home page composer, where every sprint starts."
+      "help": "Select New project to describe a new problem.",
+      "explain": "Opens the home page composer, where every project starts."
     },
     {
       "id": "ideas.scout",
       "label": "Suggest ideas",
       "description": "Button that asks Scout for new ideas.",
-      "does": "Runs Scout over your own sprints and adds its proposals under Suggested by Scout, unapproved.",
+      "does": "Runs Scout over your own projects and adds its proposals under Suggested by Scout, unapproved.",
       "affects": "Adds suggestions; nothing joins your list until you approve it.",
       "appearsOn": ["page.ideas"],
       "help": "Select Suggest ideas, then approve, edit, postpone or dismiss each suggestion.",
-      "explain": "Scout drafts new problems from the sprints you already have, using the local model. Its drafts wait for your approval."
+      "explain": "Scout drafts new problems from the projects you already have, using the local model. Its drafts wait for your approval."
     },
     {
       "id": "ideas.search",
       "label": "Search by title",
       "description": "Text box above the list.",
-      "does": "Shows only sprints whose title contains the text.",
+      "does": "Shows only projects whose title contains the text.",
       "appearsOn": ["page.ideas"],
       "help": "Type part of a title to narrow the list.",
       "explain": "Filters the list by title as you type."
@@ -41,7 +41,7 @@
       "id": "ideas.filter",
       "label": "Filters",
       "description": "The Status, Verdict, Decision and Source drop-downs above the list.",
-      "does": "Narrows the list by run status, verdict, your recorded decision, or whether you or Scout created the sprint.",
+      "does": "Narrows the list by run status, verdict, your recorded decision, or whether you or Scout created the project.",
       "appearsOn": ["page.ideas"],
       "terms": ["verdict"],
       "help": "Choose a status, verdict or source. Filters are kept in the page address, so you can bookmark a view.",
@@ -53,46 +53,46 @@
       "description": "Cards or Table switch.",
       "does": "Switches between cards and a sortable table with the pillar scores.",
       "appearsOn": ["page.ideas"],
-      "help": "Choose Table to compare sprints by score and pillar; select a column heading to sort.",
+      "help": "Choose Table to compare projects by score and pillar; select a column heading to sort.",
       "explain": "Cards are for browsing; the table lines up scores and pillars for comparison. PointZero remembers your choice."
     },
     {
       "id": "ideas.card.open",
-      "label": "Sprint title",
-      "description": "The title on a sprint's card.",
-      "does": "Opens the sprint.",
+      "label": "Project title",
+      "description": "The title on a project's card.",
+      "does": "Opens the project.",
       "appearsOn": ["page.ideas"],
-      "help": "Select a sprint's title to open it.",
-      "explain": "Opens this sprint's workspace."
+      "help": "Select a project's title to open it.",
+      "explain": "Opens this project's workspace."
     },
     {
       "id": "ideas.card.retry",
       "label": "Retry",
-      "description": "Button on a failed sprint's card.",
-      "does": "Runs the sprint's analysis again.",
+      "description": "Button on a failed project's card.",
+      "does": "Runs the project's analysis again.",
       "affects": "Replaces the failed run's output.",
       "appearsOn": ["page.ideas"],
       "help": "Use Retry when a run failed, for example because Ollama was not running.",
-      "explain": "Starts the analysis again for this sprint. Per-stage retry comes with the redesigned sprint workspace."
+      "explain": "Starts the analysis again for this project. Per-stage retry comes with the redesigned project workspace."
     },
     {
       "id": "ideas.card.delete",
       "label": "Delete",
-      "description": "Bin icon on a sprint's card.",
-      "does": "Deletes the sprint after 10 seconds unless you press Undo.",
-      "affects": "Removes the sprint and everything in it.",
+      "description": "Bin icon on a project's card.",
+      "does": "Deletes the project after 10 seconds unless you press Undo.",
+      "affects": "Removes the project and everything in it.",
       "appearsOn": ["page.ideas"],
-      "help": "Select the bin to delete a sprint. Press Undo in the notification within 10 seconds to keep it.",
-      "explain": "Deletes this sprint. It disappears at once, and is removed for good after 10 seconds unless you undo."
+      "help": "Select the bin to delete a project. Press Undo in the notification within 10 seconds to keep it.",
+      "explain": "Deletes this project. It disappears at once, and is removed for good after 10 seconds unless you undo."
     },
     {
       "id": "ideas.table.open",
-      "label": "Sprint title",
+      "label": "Project title",
       "description": "The title in a table row.",
-      "does": "Opens the sprint.",
+      "does": "Opens the project.",
       "appearsOn": ["page.ideas"],
-      "help": "Select a title in the table to open that sprint.",
-      "explain": "Opens this sprint's workspace."
+      "help": "Select a title in the table to open that project.",
+      "explain": "Opens this project's workspace."
     },
     {
       "id": "ideas.table.sort",
@@ -100,27 +100,27 @@
       "description": "A sortable column heading in the table.",
       "does": "Sorts by that column; select again to reverse.",
       "appearsOn": ["page.ideas"],
-      "help": "Select Score, a pillar, Sprint or Updated to sort the table.",
+      "help": "Select Score, a pillar, Project or Updated to sort the table.",
       "explain": "Sorts the table by this column, highest first; select again for lowest first."
     },
     {
       "id": "ideas.table.delete",
       "label": "Delete",
       "description": "Bin icon at the end of a table row.",
-      "does": "Deletes the sprint after 10 seconds unless you press Undo.",
-      "affects": "Removes the sprint and everything in it.",
+      "does": "Deletes the project after 10 seconds unless you press Undo.",
+      "affects": "Removes the project and everything in it.",
       "appearsOn": ["page.ideas"],
-      "help": "Select the bin to delete a sprint. Press Undo within 10 seconds to keep it.",
-      "explain": "Deletes this sprint, with 10 seconds to undo."
+      "help": "Select the bin to delete a project. Press Undo within 10 seconds to keep it.",
+      "explain": "Deletes this project, with 10 seconds to undo."
     },
     {
       "id": "ideas.suggested.approve",
       "label": "Approve",
       "description": "Button on a Scout suggestion.",
-      "does": "Adds the suggestion to your sprints as a draft, with any edits you made.",
-      "affects": "Creates a draft sprint.",
+      "does": "Adds the suggestion to your projects as a draft, with any edits you made.",
+      "affects": "Creates a draft project.",
       "appearsOn": ["page.ideas"],
-      "help": "Approve a suggestion to keep it as a draft sprint.",
+      "help": "Approve a suggestion to keep it as a draft project.",
       "explain": "Scout's drafts only join your list when you approve them."
     },
     {
@@ -130,25 +130,25 @@
       "does": "Lets you change the title, problem, target user and proposed solution before approving.",
       "appearsOn": ["page.ideas"],
       "help": "Select Edit, change the fields, then Approve with edits.",
-      "explain": "Edit the suggestion before it becomes a sprint."
+      "explain": "Edit the suggestion before it becomes a project."
     },
     {
       "id": "ideas.suggested.edit-title",
       "label": "Suggestion title",
       "description": "Title field while editing a suggestion.",
-      "does": "Changes the title the sprint will have.",
+      "does": "Changes the title the project will have.",
       "appearsOn": ["page.ideas"],
       "help": "Type the title you want, then Approve with edits.",
-      "explain": "The title the sprint gets when you approve."
+      "explain": "The title the project gets when you approve."
     },
     {
       "id": "ideas.suggested.edit-problem",
       "label": "Suggestion problem",
       "description": "Problem field while editing a suggestion.",
-      "does": "Changes the problem statement the sprint will have.",
+      "does": "Changes the problem statement the project will have.",
       "appearsOn": ["page.ideas"],
       "help": "Rewrite the problem in your own words before approving.",
-      "explain": "The problem statement the sprint analyses."
+      "explain": "The problem statement the project analyses."
     },
     {
       "id": "ideas.suggested.edit-target",
@@ -172,7 +172,7 @@
       "id": "ideas.suggested.later",
       "label": "Later",
       "description": "Button on a Scout suggestion.",
-      "does": "Hides the suggestion until you next open the Ideas list.",
+      "does": "Hides the suggestion until you next open the Projects list.",
       "appearsOn": ["page.ideas"],
       "help": "Choose Later to decide another time.",
       "explain": "Postpones the decision; the suggestion comes back next visit."
@@ -190,35 +190,35 @@
     {
       "id": "ideas.reload",
       "label": "Try again",
-      "description": "Button in the message shown when sprints could not load.",
-      "does": "Loads the sprints again.",
+      "description": "Button in the message shown when projects could not load.",
+      "does": "Loads the projects again.",
       "appearsOn": ["page.ideas"],
-      "help": "If sprints do not load, start the PointZero server, then select Try again.",
-      "explain": "Asks the PointZero server for your sprints again."
+      "help": "If projects do not load, start the PointZero server, then select Try again.",
+      "explain": "Asks the PointZero server for your projects again."
     },
     {
       "id": "ideas.empty.start",
-      "label": "Start a sprint",
-      "description": "Button shown when there are no sprints yet.",
+      "label": "Start a project",
+      "description": "Button shown when there are no projects yet.",
       "does": "Opens the composer.",
       "appearsOn": ["page.ideas"],
-      "help": "Select Start a sprint to create your first one.",
+      "help": "Select Start a project to create your first one.",
       "explain": "Opens the home page composer."
     },
     {
       "id": "ideas.clear-filters",
       "label": "Clear search and filters",
-      "description": "Button shown when the search and filters hide every sprint.",
+      "description": "Button shown when the search and filters hide every project.",
       "does": "Removes the search text and every filter.",
       "appearsOn": ["page.ideas"],
-      "help": "Select Clear search and filters to see all sprints again.",
-      "explain": "Resets the list to show every sprint."
+      "help": "Select Clear search and filters to see all projects again.",
+      "explain": "Resets the list to show every project."
     },
     {
       "id": "ideas.page.prev",
       "label": "Previous page",
       "description": "Arrow under the list.",
-      "does": "Shows the previous page of sprints.",
+      "does": "Shows the previous page of projects.",
       "appearsOn": ["page.ideas"],
       "help": "Use the arrows under the list to move between pages.",
       "explain": "Goes back one page."
@@ -227,7 +227,7 @@
       "id": "ideas.page.next",
       "label": "Next page",
       "description": "Arrow under the list.",
-      "does": "Shows the next page of sprints.",
+      "does": "Shows the next page of projects.",
       "appearsOn": ["page.ideas"],
       "help": "Use the arrows under the list to move between pages.",
       "explain": "Goes forward one page."

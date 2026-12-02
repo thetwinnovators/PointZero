@@ -72,7 +72,7 @@
       "appearsOn": [
         "page.help"
       ],
-      "help": "Some controls need a sprint open.",
+      "help": "Some controls need a project open.",
       "explain": "Esc ends the highlight."
     },
     {
@@ -98,13 +98,13 @@
     },
     {
       "id": "help.practice.start",
-      "label": "Start a practice sprint",
-      "description": "Start a practice sprint, in Help.",
-      "does": "Creates a finished sprint with sample data and opens its Decide phase.",
+      "label": "Start a practice project",
+      "description": "Start a practice project, in Help.",
+      "does": "Creates a finished project with sample data and opens its Decide phase.",
       "appearsOn": [
         "page.help"
       ],
-      "help": "Try every phase and Copilot on it; delete it from Ideas when you are done.",
+      "help": "Try every phase and Copilot on it; delete it from Projects when you are done.",
       "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of Idea Scout."
     }
   ],
@@ -116,8 +116,8 @@
     },
     {
       "id": "concept.practice-sprint",
-      "term": "Practice sprint",
-      "definition": "A finished sprint with sample data, started from Help, for trying PointZero and Copilot without touching your own work. It is labelled Practice wherever it appears and left out of Idea Scout."
+      "term": "Practice project",
+      "definition": "A finished project with sample data, started from Help, for trying PointZero and Copilot without touching your own work. It is labelled Practice wherever it appears and left out of Idea Scout."
     }
   ]
 }

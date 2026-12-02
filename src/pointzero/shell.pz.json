@@ -13,28 +13,28 @@
       "id": "shell.home",
       "label": "PointZero",
       "description": "The PointZero name at the top left of every page.",
-      "does": "Takes you to the home page, where you start a new sprint.",
+      "does": "Takes you to the home page, where you start a new project.",
       "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
       "help": "Select PointZero at the top left to return to the home page from anywhere.",
-      "explain": "This is the PointZero home link. It opens the page where you describe a problem to start a sprint."
+      "explain": "This is the PointZero home link. It opens the page where you describe a problem to start a project."
     },
     {
       "id": "shell.nav.new",
-      "label": "New sprint",
-      "description": "Navigation link to the home page's sprint composer.",
-      "does": "Opens the composer, where you describe a problem and start a sprint.",
+      "label": "New project",
+      "description": "Navigation link to the home page's project composer.",
+      "does": "Opens the composer, where you describe a problem and start a project.",
       "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
-      "help": "Select New sprint in the header to describe a new problem.",
-      "explain": "New sprint opens the composer. A sprint starts from a problem statement and a title."
+      "help": "Select New project in the header to describe a new problem.",
+      "explain": "New project opens the composer. A project starts from a problem statement and a title."
     },
     {
       "id": "shell.nav.ideas",
-      "label": "Ideas",
-      "description": "Navigation link to the list of all your sprints.",
-      "does": "Opens the Ideas list.",
+      "label": "Projects",
+      "description": "Navigation link to the list of all your projects.",
+      "does": "Opens the Projects list.",
       "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
-      "help": "Select Ideas in the header to see every sprint, filter them and compare scores.",
-      "explain": "Ideas lists every sprint with its status, score, coverage and verdict."
+      "help": "Select Projects in the header to see every project, filter them and compare scores.",
+      "explain": "Projects lists every project with its status, score, coverage and verdict."
     },
     {
       "id": "shell.skip",
@@ -47,12 +47,12 @@
     },
     {
       "id": "notfound.ideas",
-      "label": "Go to your ideas",
+      "label": "Go to your projects",
       "description": "Link on the Page not found screen.",
-      "does": "Opens the Ideas list.",
+      "does": "Opens the Projects list.",
       "appearsOn": ["page.not-found"],
-      "help": "Use Go to your ideas to get back to your sprints from an address that does not exist.",
-      "explain": "The address you opened is not a PointZero page; this link takes you to your sprints."
+      "help": "Use Go to your projects to get back to your projects from an address that does not exist.",
+      "explain": "The address you opened is not a PointZero page; this link takes you to your projects."
     },
     {
       "id": "toast.action",

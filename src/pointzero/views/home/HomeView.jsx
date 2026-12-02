@@ -2,7 +2,7 @@
 //
 // Layout from the user's reference (2026-12-01) in the PRD's light palette:
 // a headline, one large problem box, "Research thoroughly", Start, a strip
-// showing who does each step, and a way to the Ideas list ("View all", and an
+// showing who does each step, and a way to the Projects list ("View all", and an
 // "N in progress" pill). The PRD's required title is proposed from the
 // statement and stays editable; once edited it is never overwritten.
 // Start is disabled until the rules in core/newSprint.js pass, with the first
@@ -90,7 +90,7 @@ export default function HomeView() {
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
     },
-    // Do it for me's "Create the sprint": the composer's own save, then open it.
+    // Do it for me's "Create the project": the composer's own save, then open it.
     createSprint: async ({ title: t, problemStatement }) => {
       const created = withOrigins({ ...createItem(t, problemStatement), deepResearchEnabled: false, researchSettings: null }, origin)
       await saveItem(created)
@@ -116,7 +116,7 @@ export default function HomeView() {
         navigate('/ideas')
       }
     } catch (e) {
-      showToast({ severity: 'error', title: 'Could not save the sprint', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
+      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
     } finally {
       setBusy(false)
     }
@@ -126,11 +126,11 @@ export default function HomeView() {
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
     <div className="mx-auto flex max-w-[760px] flex-col gap-8 px-6 pb-16 pt-8 md:pt-10">
       <div className="flex flex-col gap-3">
-        {/* The step label, and one way to your ideas with how many are under way. */}
+        {/* The step label, and one way to your projects with how many are under way. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">01 · Define</p>
         <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
-          Your ideas
+          Your projects
           {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
@@ -140,7 +140,7 @@ export default function HomeView() {
         <div className="flex flex-wrap gap-1.5" aria-label="How PointZero runs here">
           <DataChip label="model" title="The local model the analysis uses (Settings)">{OLLAMA_CONFIG.model}</DataChip>
           <DataChip label="context" title="The model's context window, in tokens">{OLLAMA_CONFIG.numCtx}</DataChip>
-          <DataChip label="data" title="Sprints are stored by PointZero on this computer">local</DataChip>
+          <DataChip label="data" title="Projects are stored by PointZero on this computer">local</DataChip>
         </div>
       </div>
 
@@ -204,7 +204,7 @@ export default function HomeView() {
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-4 pt-4">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="how-heading" className="text-h2 tracking-[-0.01em] text-ink">How a sprint runs</h2>
+          <h2 id="how-heading" className="text-h2 tracking-[-0.01em] text-ink">How a project runs</h2>
           <span className="font-mono text-caption font-normal text-ink">5 steps</span>
         </div>
         <ol className="grid gap-2 sm:grid-cols-5">

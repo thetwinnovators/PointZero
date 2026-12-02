@@ -110,7 +110,7 @@ describe('workspace', () => {
     open('/sprints/s1?phase=decide')
     expect(await screen.findByText(/Web research sends your search queries to the search engines your SearXNG instance uses/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Propose queries' })).toBeNull()
-    fireEvent.click(screen.getByLabelText(/Use web research for this sprint/))
+    fireEvent.click(screen.getByLabelText(/Use web research for this project/))
     await waitFor(() => expect(store.saved.at(-1).researchSettings).toMatchObject({ enabled: true }))
     expect(await screen.findByRole('button', { name: 'Propose queries' })).toBeTruthy()
   })

@@ -78,7 +78,7 @@ async function answerHealthQuestions({ web = 'No' } = {}) {
   // One question at a time: each choice moves on to the next by itself.
   for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
   fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
-  await inPanel().findByText('Plan: start a research sprint')
+  await inPanel().findByText('Plan: start a research project')
   await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
 }
 
@@ -102,7 +102,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
-    const plan = inPanel().getByRole('region', { name: 'Plan: start a research sprint' })
+    const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
     expect(plan.textContent).toMatch(/Run the six-stage analysis/)
     expect(plan.textContent).not.toMatch(/Search the web/)                       // web research: No
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
@@ -163,7 +163,7 @@ describe('Do it for me with web research (§4.5 steps 7 and 8)', () => {
       await inPanel().findByText(gate, {}, { timeout: 15000 })
       fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     }
-    await inPanel().findByText('Search the web for this sprint?', {}, { timeout: 15000 })
+    await inPanel().findByText('Search the web for this project?', {}, { timeout: 15000 })
     const id = store.items.find((x) => x.id !== 'old').id
     expect(store.items.find((x) => x.id === id).researchSettings?.enabled ?? false).toBe(false)     // still off until you approve
     expect(inPanel().getByText(/Your queries leave this computer/)).toBeTruthy()
@@ -182,7 +182,7 @@ describe('Do it for me with web research (§4.5 steps 7 and 8)', () => {
 })
 
 describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
-  it('Esc at a gate stops at once: no sprint created, glow and banner gone, a summary shown', async () => {
+  it('Esc at a gate stops at once: no project created, glow and banner gone, a summary shown', async () => {
     app()
     await askDoIt()
     await answerHealthQuestions()
@@ -289,7 +289,7 @@ describe('walk-through and trust', () => {
     await answerHealthQuestions()
     expect(inPanel().getByText(/I ask before every step in your first three runs/)).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    await inPanel().findByText('Next: Open New sprint', {}, T)
+    await inPanel().findByText('Next: Open New project', {}, T)
     fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))
     await inPanel().findByText('Next: Draft the title and problem statement', {}, T)
   }, 20_000)
@@ -297,7 +297,7 @@ describe('walk-through and trust', () => {
   it('the problem is asked when the request does not say it, and "Just start" assumes the rest', async () => {
     app()
     fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
-    await inPanel().findByText(/What problem should the sprint look at/)
+    await inPanel().findByText(/What problem should the project look at/)
     expect(inPanel().getByText('Question 1 of 5')).toBeTruthy()                                 // one at a time
     expect(inPanel().queryByRole('button', { name: 'Let Copilot assume' })).toBeNull()          // never for the problem
     expect(inPanel().getByRole('button', { name: 'Next' }).disabled).toBe(true)                // it must be answered
@@ -309,7 +309,7 @@ describe('walk-through and trust', () => {
     expect(await inPanel().findByText('Question 1 of 5')).toBeTruthy()
     expect(inPanel().getByLabelText('Your answer').value).toMatch(/^Lifters cannot see/)       // kept
     fireEvent.click(inPanel().getByRole('button', { name: 'Just start' }))
-    const plan = await inPanel().findByRole('region', { name: 'Plan: start a research sprint' })
+    const plan = await inPanel().findByRole('region', { name: 'Plan: start a research project' })
     expect(plan.textContent).toMatch(/Primary user: Individual consumers \(Copilot assumed this\)/)
     expect(plan.textContent).toMatch(/Web research: No \(Copilot assumed this\)/)
   }, 20_000)

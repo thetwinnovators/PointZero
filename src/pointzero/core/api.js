@@ -34,7 +34,7 @@ async function call(path, opts = {}) {
   if (res.status === 401) { _tokenCache = null; res = await attempt() }
   if (!res.ok) {
     // The server explains refusals ({ error: "Web research is off for this
-    // sprint…" }); keep its words, so the person sees the cause and the fix.
+    // project…" }); keep its words, so the person sees the cause and the fix.
     let detail = ''
     try { detail = (await res.json())?.error ?? '' } catch { /* no JSON body */ }
     throw Object.assign(new Error(detail || `PointZero API ${path}: HTTP ${res.status}`), { status: res.status })

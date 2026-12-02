@@ -77,19 +77,19 @@ export default function CompareView() {
     <TechFrame>
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-6 py-10">
       <div className="flex flex-col gap-1">
-        <h1 className="flex items-center gap-2 text-h1 text-ink"><Columns3 size={24} strokeWidth={1.5} aria-hidden="true" />Compare sprints</h1>
-        <p className="text-body text-ink">Up to three sprints side by side. Scores and verdicts are computed by PointZero, the same way as everywhere else.</p>
+        <h1 className="flex items-center gap-2 text-h1 text-ink"><Columns3 size={24} strokeWidth={1.5} aria-hidden="true" />Compare projects</h1>
+        <p className="text-body text-ink">Up to three projects side by side. Scores and verdicts are computed by PointZero, the same way as everywhere else.</p>
       </div>
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
       {!items && !error && (
-        <div className="flex flex-col gap-2" role="status" aria-label="Loading sprints">
+        <div className="flex flex-col gap-2" role="status" aria-label="Loading projects">
           <Skeleton className="h-9 w-80" />
           <Skeleton className="h-64 w-full rounded-md" />
         </div>
       )}
       {items && chosen.length < MAX && (
         <label className="flex flex-wrap items-center gap-2 text-body text-ink">
-          Add a sprint
+          Add a project
           <select data-pz-id="compare.add" value="" onChange={(e) => e.target.value && setIds([...ids, e.target.value])}
             className="h-9 min-w-[16rem] rounded-md border border-ink-muted bg-page px-2 text-body text-ink">
             <option value="">Choose…</option>
@@ -97,7 +97,7 @@ export default function CompareView() {
           </select>
         </label>
       )}
-      {items && chosen.length < 2 && <p className="text-body text-ink">Choose at least two sprints to compare.</p>}
+      {items && chosen.length < 2 && <p className="text-body text-ink">Choose at least two projects to compare.</p>}
       {cols.length > 0 && (
         <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
           <table className="w-full min-w-[560px] border-collapse">

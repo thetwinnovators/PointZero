@@ -221,7 +221,7 @@ describe('ResearchRunner', () => {
   it('a pillar without a score is skipped with a reason, not failed silently', async () => {
     svc.upsertItem(sprint({ stage5: null }))
     await runner(fakeResearch(), () => '{}').start('vf_r', { pillars: ['Viability'] }).done
-    expect(svc.getItem('vf_r')!['researchRuns'][0].pillars[0]).toMatchObject({ status: 'skipped', error: expect.stringMatching(/Run the sprint first/) })
+    expect(svc.getItem('vf_r')!['researchRuns'][0].pillars[0]).toMatchObject({ status: 'skipped', error: expect.stringMatching(/Run the analysis first/) })
   })
 
   it('saves after every query', async () => {

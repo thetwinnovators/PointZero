@@ -127,10 +127,10 @@ function ResearchSettings() {
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   return (
-    <Section id="settings-research" title="Web research" icon={Globe} description="Used only by sprints where you turn web research on. Searches go through a SearXNG service you run, never from the browser.">
+    <Section id="settings-research" title="Web research" icon={Globe} description="Used only by projects where you turn web research on. Searches go through a SearXNG service you run, never from the browser.">
       <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
         <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
-        <span><span className="font-medium">Privacy: </span>Web research sends your search queries to the search engines your SearXNG instance uses. Your sprint content is not sent unless it appears in a query.</span>
+        <span><span className="font-medium">Privacy: </span>Web research sends your search queries to the search engines your SearXNG instance uses. Your project content is not sent unless it appears in a query.</span>
       </p>
       {error && <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{error}</p>}
       {form && (

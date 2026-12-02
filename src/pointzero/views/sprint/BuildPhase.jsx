@@ -49,7 +49,7 @@ function Exports({ s }) {
   const downloadMd = () => saveBlob(new Blob([md()], { type: 'text/markdown' }), `${fileName(item)}-sprint.md`)
 
   return (
-    <Section id="build-exports" title="Export" icon={Download} description="The sprint report: problem, analysis, scorecard, verdict with its reason, evidence, and the documents below.">
+    <Section id="build-exports" title="Export" icon={Download} description="The project report: problem, analysis, scorecard, verdict with its reason, evidence, and the documents below.">
       <div className="flex flex-wrap gap-2">
         <Button pzId="build.export.pdf" variant="secondary" size="sm" icon={Download} loading={busy === 'pdf'} disabled={!!busy} onClick={pdf}>PDF</Button>
         <Button pzId="build.export.pptx" variant="secondary" size="sm" icon={Presentation} loading={busy === 'pptx'} disabled={!!busy} onClick={pptx}>PowerPoint</Button>
@@ -115,7 +115,7 @@ export default function BuildPhase({ s }) {
 
       {field('prdNotes', {
         pzId: 'build.prd.generate', title: 'Product requirements document', icon: BookOpen,
-        description: 'Personas, v1 features and a launch checklist, drafted from the sprint. A draft for you to edit.',
+        description: 'Personas, v1 features and a launch checklist, drafted from the project. A draft for you to edit.',
         onGenerate: () => s.generate('prdNotes', buildGeneratePRDPayload(item)), generateLabel: 'Generate PRD',
         placeholder: 'Generate a PRD, or write your own.',
       })}

@@ -35,7 +35,7 @@ const QUESTIONS = [
 ].join('\n')
 
 const DISCOVERY = [
-  '> Practice sprint: these answers are sample data, written to show what a discovery interview looks like.',
+  '> Practice project: these answers are sample data, written to show what a discovery interview looks like.',
   '',
   '1. I emailed the council twice in two years. Nobody could tell me my position.',
   '2. A neighbour said a plot was empty all summer. I only heard about it afterwards.',

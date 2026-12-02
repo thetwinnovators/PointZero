@@ -2,22 +2,21 @@
   "about": "PointZero's terminology (Client Discovery update UX-18): one name per concept across the UI, Help, Copilot and reports. `use` is the name; `avoid` are words that must not stand in for it in anything a person reads (checked by scripts/pointzero/check-terms.mjs, which also stops existing uses from growing). `open` marks a naming decision still to be made.",
   "terms": [
     {
-      "id": "term.sprint",
-      "use": "sprint",
-      "definition": "One idea worked through Define, Analyse, Decide and Build to a scored verdict.",
-      "avoid": [],
-      "open": "The list of sprints is called Ideas, and the home page link says Your ideas, while every other place says sprint (New sprint, Open sprint, Compare sprints). Settle when D1 adds projects (Evaluate an idea / Understand a client): usability issue PZ-UX-007."
-    },
-    {
       "id": "term.project",
       "use": "project",
-      "definition": "Anything you start in PointZero: a sprint (Evaluate an idea) or a client discovery (Understand a client). Introduced in D1.",
-      "avoid": []
+      "definition": "Anything you start in PointZero. Two kinds: Evaluate an idea (Define, Analyse, Decide, Build, to a scored verdict) and Understand a client (five phases, to hypotheses to validate). The list of them is Projects.",
+      "avoid": [
+        "(?<![/'|(+.-])[Ss]prints?(?![/'|).-])",
+        "SPRINTS?",
+        "Your ideas",
+        "Ideas list"
+      ],
+      "decided": "2026-12-02 (D1, PZ-UX-007): one name, project, for both kinds; the word sprint left the UI. Addresses (/sprints/…, /ideas) are unchanged."
     },
     {
       "id": "term.phase",
       "use": "phase",
-      "definition": "One of the four parts of a sprint: Define, Analyse, Decide, Build. Client discovery has five: Frame, Understand the business, Understand users and intents, CX and UX research, Hypotheses and validation plan.",
+      "definition": "One of the parts of a project. Evaluate an idea has four: Define, Analyse, Decide, Build; Understand a client has five: Frame, Understand the business, Understand users and intents, CX and UX research, Hypotheses and validation plan.",
       "avoid": []
     },
     {

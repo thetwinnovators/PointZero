@@ -42,7 +42,7 @@ const failed = () => sprint({ stage2: null, stageErrors: { stage1: null, stage2:
 
 /** Known breaks of a rule on a screen, with the usability issue that tracks each. Remove a line when its issue is fixed. */
 const KNOWN = {
-  'Sprint: build': { primary: 2, issue: 'PZ-UX-001' },                 // the header's next best action and Generate full kit
+  'Project: build': { primary: 2, issue: 'PZ-UX-001' },                 // the header's next best action and Generate full kit
   'Build, with a failed stage': { primary: 2, issue: 'PZ-UX-001' },
 }
 
@@ -72,7 +72,7 @@ const at = (path, element, route = '*') => render(<MemoryRouter initialEntries={
 beforeEach(() => { store.items = [] })
 
 describe('usability rules on every screen', () => {
-  it('New sprint', async () => { at('/', <HomeView />); await check('New sprint', () => screen.findByRole('heading', { level: 1 })) })
+  it('New project', async () => { at('/', <HomeView />); await check('New project', () => screen.findByRole('heading', { level: 1 })) })
   it('Ideas', async () => { store.items = [sprint()]; at('/ideas', <IdeasView />); await check('Ideas', () => screen.findByRole('link', { name: 'Gym churn' })) })
   it('Review', async () => { at('/review', <ReviewIndex />); await check('Review', () => screen.findByText('Nothing is waiting for you.')) })
   it('Help', async () => { at('/help', <HelpView />); await check('Help', () => screen.findByLabelText('Search help')) })
@@ -80,10 +80,10 @@ describe('usability rules on every screen', () => {
   it('Page not found', async () => { at('/nowhere', <NotFound />); await check('Page not found', () => screen.findByRole('heading', { level: 1 })) })
 
   for (const phase of ['define', 'analyse', 'decide', 'build']) {
-    it(`Sprint: ${phase}`, async () => {
+    it(`Project: ${phase}`, async () => {
       store.items = [sprint()]
       at(`/sprints/s1?phase=${phase}`, <SprintWorkspace />, '/sprints/:id')
-      await check(`Sprint: ${phase}`, () => screen.findByText('Gym churn', { selector: 'h1' }))
+      await check(`Project: ${phase}`, () => screen.findByText('Gym churn', { selector: 'h1' }))
     })
   }
 

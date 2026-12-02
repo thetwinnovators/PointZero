@@ -121,7 +121,7 @@ describe('IdeaScout.runOnce', () => {
     assert.equal(saved.length, 1)
     const item = saved[0]
     // 'proposed', not 'draft': a scouted idea waits for the user to approve it
-    // before it joins the Ideas list.
+    // before it joins the Projects list.
     assert.equal(item.status, 'proposed')
     assert.equal(item.source, 'idea_scout')
     assert.ok(item.id.startsWith('vf_scout_'))

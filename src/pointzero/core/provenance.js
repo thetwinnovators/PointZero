@@ -99,7 +99,7 @@ export function originText(o) {
   if (o.by === 'ai') return { label: 'AI', detail: `Written by the AI${o.model ? ` (${o.model})` : ''}${o.via && VIA[o.via] ? `, through ${VIA[o.via]}` : ''}${o.inferred ? '; inferred, from before PointZero recorded this' : ''}. Check it before you rely on it.` }
   if (o.by === 'ai-edited') return { label: 'AI, edited by you', detail: `Written by the AI${o.model ? ` (${o.model})` : ''}, then changed by you${o.editedAt ? ` on ${String(o.editedAt).slice(0, 10)}` : ''}.` }
   if (o.by === 'you') return { label: 'You', detail: 'Written by you.' }
-  return { label: 'Origin not recorded', detail: 'This sprint is from before PointZero recorded who wrote what.' }
+  return { label: 'Origin not recorded', detail: 'This project is from before PointZero recorded who wrote what.' }
 }
 
 /** True when the content should carry the AI highlight. */

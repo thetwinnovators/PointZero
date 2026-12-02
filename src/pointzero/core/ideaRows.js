@@ -1,4 +1,4 @@
-// src/pointzero/core/ideaRows.js — what the Ideas list shows for each sprint,
+// src/pointzero/core/ideaRows.js — what the Projects list shows for each sprint,
 // and its filters (PRD §6.2). Pure; the views only render these rows.
 
 import { computeCompositeScore, computeVerdict } from './shared.js'
@@ -24,7 +24,7 @@ export function ideaRow(item, now = new Date()) {
   return {
     id: item.id,
     item,
-    title: item.conceptTitle || item.title || 'Untitled sprint',
+    title: item.conceptTitle || item.title || 'Untitled project',
     summary: item.shortSummary ?? '',
     status: item.status ?? 'draft',
     // The decision after the verdict (schema 5); older sprints kept it in the status.

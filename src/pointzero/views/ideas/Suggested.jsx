@@ -67,7 +67,7 @@ export default function Suggested({ proposals, busy, onApprove, onReject, onDefe
           <Telescope size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
           Suggested by Scout ({proposals.length})
         </h2>
-        <p className="text-body text-ink">Drafted from your own sprints. None is in your list or scored until you approve it; Dismiss removes it.</p>
+        <p className="text-body text-ink">Drafted from your own projects. None is in your list or scored until you approve it; Dismiss removes it.</p>
       </div>
       {proposals.map((p) => (
         <Proposal key={p.id} item={p} busy={busy} onApprove={onApprove} onReject={onReject} onDefer={onDefer} />

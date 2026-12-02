@@ -40,7 +40,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete }) {
       <table className="w-full border-collapse text-body">
         <thead className="border-b border-line bg-subtle">
           <tr>
-            <SortHeader k="title" sort={sort} onSort={onSort}>Sprint</SortHeader>
+            <SortHeader k="title" sort={sort} onSort={onSort}>Project</SortHeader>
             <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Status</th>
             <th scope="col" className="px-3 py-2 text-left text-caption text-ink">Verdict</th>
             <SortHeader k="score" sort={sort} onSort={onSort} align="right">Score</SortHeader>
@@ -63,7 +63,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete }) {
                   <Link to={`/sprints/${r.id}`} data-pz-id="ideas.table.open" data-pz-entity-id={r.id} className="line-clamp-1 font-medium text-ink hover:text-primary hover:underline underline-offset-2">
                     {r.title}
                   </Link>
-                  {isPractice(r.item) && <span className="text-caption font-normal text-ink">Practice sprint</span>}
+                  {isPractice(r.item) && <span className="text-caption font-normal text-ink">Practice project</span>}
                 </td>
                 <td className="px-3 py-2"><StatusChip status={r.status} /></td>
                 <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} provisional={provisional(r.item)?.reason} /> : <span className="text-caption font-normal">—</span>}</td>

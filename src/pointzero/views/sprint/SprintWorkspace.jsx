@@ -127,15 +127,15 @@ export default function SprintWorkspace() {
   if (s.missing) {
     return (
       <div className="mx-auto mt-24 max-w-lg px-6 text-center" role="alert">
-        <h1 className="mb-2 text-h2 text-ink">Sprint not found</h1>
+        <h1 className="mb-2 text-h2 text-ink">Project not found</h1>
         <p className="mb-6 text-body text-ink">It may have been deleted, or the PointZero server is not running.</p>
-        <Link to="/ideas" data-pz-id="sprint.missing.ideas" className="text-body text-primary underline underline-offset-2">Go to your ideas</Link>
+        <Link to="/ideas" data-pz-id="sprint.missing.ideas" className="text-body text-primary underline underline-offset-2">Go to your projects</Link>
       </div>
     )
   }
   if (!item) {
     return (
-      <div className="mx-auto max-w-[1280px] space-y-3 px-6 py-8" role="status" aria-label="Loading the sprint">
+      <div className="mx-auto max-w-[1280px] space-y-3 px-6 py-8" role="status" aria-label="Loading the project">
         <Skeleton className="h-8 w-80" /><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" />
       </div>
     )
@@ -167,7 +167,7 @@ export default function SprintWorkspace() {
         {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
-            <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Ideas</Link>
+            <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
             <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
             <span aria-current="page" className="truncate">{item.conceptTitle || item.title}</span>
           </nav>
@@ -195,7 +195,7 @@ export default function SprintWorkspace() {
         <div role="note" className="border-b border-line bg-subtle">
           <p className="mx-auto flex max-w-[1280px] items-center gap-2 px-6 py-2 text-body text-ink">
             <GraduationCap size={16} strokeWidth={1.5} aria-hidden="true" />
-            Practice sprint with sample data. Try anything here, with or without Copilot; it is not real work, and you can delete it from Ideas.
+            Practice project with sample data. Try anything here, with or without Copilot; it is not real work, and you can delete it from Projects.
           </p>
         </div>
       )}

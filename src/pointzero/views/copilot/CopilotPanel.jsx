@@ -30,7 +30,7 @@ import { FileText } from 'lucide-react'
 import { manifest } from '../../manifest/index.js'
 
 const QUICK = {
-  none: ['/do', 'How do I start a sprint?', 'What does the verdict mean?'],
+  none: ['/do', 'How do I start a project?', 'What does the verdict mean?'],
   composer: ['/do', '/improve', '/improve title'],
   define: ['/improve', '/improve title', 'What makes a good problem statement?'],
   analyse: ['/retry', '/explain stage 4', 'Summarise the analysis'],
@@ -271,7 +271,7 @@ export default function CopilotPanel() {
       ) : (
       <div role="tabpanel" id="panel-copilot" aria-labelledby="panel-tab-copilot" className="flex min-h-0 flex-1 flex-col">
       {(host?.kind === 'sprint' || host?.kind === 'composer') && (
-        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink">Working on {host.kind === 'sprint' ? `“${host.latest()?.title}”` : 'the new sprint'}</p>
+        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink">Working on {host.kind === 'sprint' ? `“${host.latest()?.title}”` : 'the new project'}</p>
       )}
       {inControl && (
         <div data-pz-control-ui="" className="flex justify-center border-b border-line px-4 py-2">

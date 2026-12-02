@@ -47,7 +47,7 @@ export function simulate(item, overrides = {}, now = new Date()) {
 /** One sentence for Copilot and the panel. */
 export function describeWhatIf(r) {
   if (!r) return 'There is no scorecard yet, so there is nothing to simulate.'
-  if (!r.changed.length) return 'Those scores are what the sprint already has, so nothing changes.'
+  if (!r.changed.length) return 'Those scores are what the project already has, so nothing changes.'
   const what = r.changed.map((c) => `${c.key} ${c.from ?? '—'} → ${c.to}`).join(', ')
   const v0 = r.before.verdict?.verdict ?? 'none', v1 = r.after.verdict?.verdict ?? 'none'
   return `If ${what}: the score would be ${r.after.score ?? '—'} (now ${r.before.score ?? '—'}) and the verdict ${v1}${v1 === v0 ? ', unchanged' : ` (now ${v0})`}. PointZero's reason would be: ${r.after.verdict?.rationale ?? '—'} This is a simulation: nothing is saved.`

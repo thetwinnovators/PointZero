@@ -33,8 +33,8 @@
         "page.settings",
         "page.help"
       ],
-      "help": "Press Esc or the X to close it; the conversation is kept with the sprint.",
-      "explain": "In a sprint, the conversation is saved with the sprint (the last 50 messages)."
+      "help": "Press Esc or the X to close it; the conversation is kept with the project.",
+      "explain": "In a project, the conversation is saved with the project (the last 50 messages)."
     },
     {
       "id": "copilot.close",
@@ -149,7 +149,7 @@
       "label": "Apply",
       "description": "The main button on a Copilot draft.",
       "does": "Carries out the draft: puts the text in place, adds the evidence draft, or starts the run.",
-      "affects": "Changes the sprint as the draft describes.",
+      "affects": "Changes the project as the draft describes.",
       "appearsOn": [
         "page.home",
         "page.ideas",

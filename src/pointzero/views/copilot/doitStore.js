@@ -250,7 +250,7 @@ export async function undoStep(stepId) {
   const step = s?.steps.find((x) => x.id === stepId)
   const host = getCopilotHost()
   if (!step?.undo || !host) return
-  if (host.kind === 'sprint' && host.latest()?.id !== s.sprintId) { set({ notice: 'Open the sprint this session worked on to undo its steps.' }); return }
+  if (host.kind === 'sprint' && host.latest()?.id !== s.sprintId) { set({ notice: 'Open the project this session worked on to undo its steps.' }); return }
   const r = await undoAction(host, step.undo)
   audit(stepId, r.ok ? 'undone' : 'failed', step.undo.args, r.message)
   set({ session: { ...s, steps: s.steps.map((x) => (x.id === stepId ? { ...x, undo: null, result: r.ok ? `${x.result ?? ''} Undone.`.trim() : x.result } : x)) }, notice: r.message })
@@ -379,7 +379,7 @@ const sprintHost = () => { const h = getCopilotHost(); return h?.kind === 'sprin
 
 async function needSprintHost() {
   const h = await waitFor(sprintHost, 8000)
-  if (!h) throw new StepError('The sprint page did not open.', { fix: 'Open the sprint from Ideas, then select Retry.' })
+  if (!h) throw new StepError('The project page did not open.', { fix: 'Open the project from Projects, then select Retry.' })
   return h
 }
 
@@ -415,8 +415,8 @@ const backed = (e) => e && !e.rejectedAt && e.source !== 'llm' && (e.source === 
 export const EXECUTORS = {
   'open-composer': async () => {
     if (getCopilotHost()?.kind !== 'composer') nav.navigate('/')
-    if (!await waitFor(() => getCopilotHost()?.kind === 'composer', 5000)) throw new StepError('The New sprint page did not open.')
-    await pointAt('home.composer.statement', null, 'Opening New sprint')
+    if (!await waitFor(() => getCopilotHost()?.kind === 'composer', 5000)) throw new StepError('The New project page did not open.')
+    await pointAt('home.composer.statement', null, 'Opening New project')
     return { result: 'The composer is open.' }
   },
   'draft-statement': async (s) => {
@@ -440,7 +440,7 @@ export const EXECUTORS = {
   'create-sprint': async (s) => {
     const c = getCopilotHost()?.composer?.()
     if (!c) throw new StepError('The composer is not open.', { fix: 'Retry opens it.' })
-    await clickAt('home.composer.start', null, 'Creating the sprint')
+    await clickAt('home.composer.start', null, 'Creating the project')
     const out = await act('createSprint', { title: c.title, problemStatement: c.problemStatement })
     set({ session: { ...session(), sprintId: out.sprintId } })
     nav.navigate(`/sprints/${out.sprintId}?phase=define`)
@@ -662,7 +662,7 @@ export function gateInfo(s) {
     case 'approve-statement': {
       const c = host?.composer?.() ?? prev('draft-statement')?.entered ?? {}
       return { step, kind: 'soft', title: 'Approve this problem statement?', proposes: 'This title and statement, as Copilot drafted them.', why: step.why,
-        alternatives: 'Edit it here or in the composer, or Skip and write it yourself later.', consequences: 'The sprint is created from what you approve. Every stage reads it.',
+        alternatives: 'Edit it here or in the composer, or Skip and write it yourself later.', consequences: 'The project is created from what you approve. Every stage reads it.',
         edit: { title: c.title ?? '', text: c.problemStatement ?? c.statement ?? '' } }
     }
     case 'approve-discovery':
@@ -673,16 +673,16 @@ export function gateInfo(s) {
       return { step, kind: 'hard', title: 'Start the six-stage analysis?', proposes: `Run all six stages with ${OLLAMA_CONFIG.model}.`, why: step.why,
         alternatives: 'Skip it and run it yourself later from Analyse.', consequences: 'It takes a few minutes with a local model. Copilot waits and shows the progress; Cancel run stops it.' }
     case 'research':
-      return { step, kind: 'hard', title: 'Search the web for this sprint?', proposes: 'Turn on web research for this sprint and send search queries for the pillars without backed evidence.', why: step.why,
+      return { step, kind: 'hard', title: 'Search the web for this project?', proposes: 'Turn on web research for this project and send search queries for the pillars without backed evidence.', why: step.why,
         alternatives: 'Skip: the verdict then rests on the model\'s analysis and your own evidence.', consequences: 'Your queries leave this computer and go to your search service. Results arrive as drafts; none count until you confirm them.' }
     case 'confirm-sources':
       return { step, kind: 'human', title: 'Your turn: confirm the sources you trust', proposes: 'Open each pillar in Decide and confirm or reject its draft sources.', why: step.why,
         alternatives: 'Skip, and confirm them another time.', consequences: 'Copilot cannot confirm evidence. Select Done when you have finished.' }
     case 'export-report':
-      return { step, kind: 'hard', title: 'Make the PDF report?', proposes: 'Make the sprint report as a PDF and download it.', why: step.why,
+      return { step, kind: 'hard', title: 'Make the PDF report?', proposes: 'Make the project report as a PDF and download it.', why: step.why,
         alternatives: 'Skip, or make it later from Build.', consequences: s.sprintId ? 'The report shows the verdict as Provisional while any assumption is unreviewed.' : 'The report is downloaded to this computer.' }
     default:
-      return { step, kind: 'step', title: `Next: ${step.label}`, proposes: step.does, why: step.why, alternatives: 'Skip this step, or Stop.', consequences: step.action && !step.reversible ? 'This step cannot be undone.' : 'Nothing is final until the sprint is saved.' }
+      return { step, kind: 'step', title: `Next: ${step.label}`, proposes: step.does, why: step.why, alternatives: 'Skip this step, or Stop.', consequences: step.action && !step.reversible ? 'This step cannot be undone.' : 'Nothing is final until the project is saved.' }
   }
 }
 

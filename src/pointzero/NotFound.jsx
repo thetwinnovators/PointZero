@@ -9,7 +9,7 @@ export default function NotFound() {
       <p className="mb-6 text-body text-ink">
         There is no page at <code className="rounded-xs bg-subtle px-1">{pathname}</code> in PointZero.
       </p>
-      <Link to="/ideas" data-pz-id="notfound.ideas" className="text-body text-primary underline underline-offset-2">Go to your ideas</Link>
+      <Link to="/ideas" data-pz-id="notfound.ideas" className="text-body text-primary underline underline-offset-2">Go to your projects</Link>
     </div>
   )
 }

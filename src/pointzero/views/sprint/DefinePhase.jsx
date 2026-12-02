@@ -150,7 +150,7 @@ export default function DefinePhase({ s }) {
   return (
     <div className="flex flex-col gap-5">
       {item.legacy && (
-        <Section title="Imported from the previous release" icon={Archive} description="This sprint was run before the six-stage analysis. Run the analysis to rebuild every stage.">
+        <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
           {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4"><ChatMessage content={item.legacy.markdownOutput} /></div>}
         </Section>
       )}

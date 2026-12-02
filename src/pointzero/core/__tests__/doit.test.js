@@ -36,14 +36,14 @@ describe('clarify-first (CF-1 to CF-10)', () => {
     const known = fillFromRequest(task, r)
     expect(known).toMatchObject({ targetUser: { value: 'independent gym owners' }, geography: { value: 'United Kingdom' }, goal: { value: 'Decide whether to build' }, webResearch: { value: 'Yes' } })
     expect(nextQuestions(task, known, r)).toEqual([])
-    expect(fillFromRequest(task, 'start a sprint', { research: true }).webResearch).toEqual({ value: 'Yes', origin: 'settings' })
+    expect(fillFromRequest(task, 'start a project', { research: true }).webResearch).toEqual({ value: 'Yes', origin: 'settings' })
     const ctx = { targetUser: { value: 'Clinic managers', origin: 'user' } }
     expect(nextQuestions(task, fillFromRequest(task, HEALTH, { context: ctx }), HEALTH).map((q) => q.id)).not.toContain('targetUser')
   })
 
   it('a vague request asks about the problem, never assumes it, and asks at most 5 questions a round', () => {
-    const known = fillFromRequest(task, 'start a sprint')
-    const qs = nextQuestions(task, known, 'start a sprint')
+    const known = fillFromRequest(task, 'start a project')
+    const qs = nextQuestions(task, known, 'start a project')
     expect(qs.length).toBeLessThanOrEqual(MAX_QUESTIONS)
     expect(qs[0]).toMatchObject({ id: 'problem', mustAnswer: true })
     expect(answer(task, known, 'problem', { assume: true })).toBe(known)           // cannot be assumed
@@ -59,7 +59,7 @@ describe('clarify-first (CF-1 to CF-10)', () => {
     expect(nextQuestions(task, known, HEALTH).map((q) => q.id)).toEqual(['webResearch'])
     const ledger = assumptionsFrom(task, known)
     expect(ledger.map((a) => [a.id, a.origin])).toEqual([['as_goal', 'assumed'], ['as_geography', 'skipped']])
-    expect(ledger[0].text).toBe('Goal for the sprint: Decide whether to build (Copilot assumed this)')
+    expect(ledger[0].text).toBe('Goal for the project: Decide whether to build (Copilot assumed this)')
     expect(ledger.every((a) => a.reviewedAt === null)).toBe(true)
   })
 
@@ -73,11 +73,11 @@ describe('clarify-first (CF-1 to CF-10)', () => {
   // Twenty vague requests (test 12): every question is from the checklist,
   // short, specific, explained, and never generic.
   const VAGUE = [
-    'start a sprint', 'do research', 'run an analysis on my idea', 'start research on an app', 'kick off a study',
-    'start a sprint about fitness', 'research a budgeting tool', 'start research for students', 'do a sprint on restaurant software',
-    'begin research', 'start a research sprint please', 'run research on a marketplace', 'create a sprint for a tutoring app',
-    'start research about payments', 'launch a study on wellness', 'set up a sprint', 'start research on something for parents',
-    'research a b2b tool', 'start a sprint on retail', 'do research on habits',
+    'start a project', 'do research', 'run an analysis on my idea', 'start research on an app', 'kick off a study',
+    'start a project about fitness', 'research a budgeting tool', 'start research for students', 'do a project on restaurant software',
+    'begin research', 'start a research project please', 'run research on a marketplace', 'create a project for a tutoring app',
+    'start research about payments', 'launch a study on wellness', 'set up a project', 'start research on something for parents',
+    'research a b2b tool', 'start a project on retail', 'do research on habits',
   ]
   it.each(VAGUE)('vague request "%s" gets specific questions', (r) => {
     const qs = nextQuestions(task, fillFromRequest(task, r), r)
@@ -105,8 +105,8 @@ describe('the plan (DF-1) and its gates (§4.4)', () => {
     const gates = Object.fromEntries(p.steps.filter((s) => s.gate).map((s) => [s.id, s.gate.class]))
     expect(gates).toEqual({ 'approve-statement': 'soft', 'approve-discovery': 'soft', 'run-analysis': 'hard', research: 'hard', 'confirm-sources': 'human', 'export-report': 'hard' })
     expect(p.steps.filter((s) => s.approval).map((s) => s.id)).toEqual(Object.keys(gates))
-    expect(p).toMatchObject({ model: 'qwen2.5:7b', creates: ['A new sprint'] })
-    expect(p.irreversible).toEqual(['Create the sprint', 'Run the six-stage analysis', 'Search the web for recent sources', 'Make the PDF report'])
+    expect(p).toMatchObject({ model: 'qwen2.5:7b', creates: ['A new project'] })
+    expect(p.irreversible).toEqual(['Create the project', 'Run the six-stage analysis', 'Search the web for recent sources', 'Make the PDF report'])
     expect(p.estimateSeconds).toBeGreaterThan(300)
   })
 
@@ -258,9 +258,9 @@ describe('the Provisional verdict (UA-4, unattended update test 3)', () => {
 })
 
 describe('the Do it for me actions in the registry', () => {
-  it('create-sprint validates the title and statement, then creates the sprint through the composer', async () => {
+  it('create-sprint validates the title and statement, then creates the project through the composer', async () => {
     expect(planAction(null, { action: 'createSprint', args: { title: 'Gym', problemStatement: 'too short' } }).error).toMatch(/at least 40 characters/)
-    expect(planAction({ id: 'open' }, { action: 'createSprint', args: { title: 'Gym churn', problemStatement: 'x'.repeat(60) } }).error).toMatch(/A sprint is open/)
+    expect(planAction({ id: 'open' }, { action: 'createSprint', args: { title: 'Gym churn', problemStatement: 'x'.repeat(60) } }).error).toMatch(/A project is open/)
     const ok = planAction(null, { action: 'createSprint', args: { title: 'Gym churn', problemStatement: 'Gym owners lose members in the first ninety days and cannot see it coming.' } })
     expect(ok.ok).toBe(true)
     const host = { latest: () => null, env: {}, createSprint: vi.fn(async () => 'vf_new') }

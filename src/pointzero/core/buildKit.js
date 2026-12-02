@@ -97,13 +97,13 @@ export function deriveLaunchChecklist(item) {
   for (const step of n30.slice(0, 6)) {
     steps.push({
       title: truncate(step, 90),
-      description: `${step.trim()} (from the sprint's recommended next 30 days)`,
+      description: `${step.trim()} (from the project's recommended next 30 days)`,
     })
   }
 
   steps.push({
     title: 'Run the 3 validation experiments',
-    description: 'Execute the experiment plan in this sprint\'s Launch Kit. Record the actual numbers against each success metric — they become scorecard evidence.',
+    description: 'Execute the experiment plan in this project\'s Launch Kit. Record the actual numbers against each success metric — they become scorecard evidence.',
   })
   steps.push({
     title: 'Interview 5 target users',
@@ -117,7 +117,7 @@ export function deriveLaunchChecklist(item) {
   })
   steps.push({
     title: 'Re-run the scorecard with real evidence',
-    description: 'Attach interview/experiment evidence to the sprint and re-run it. A BUILD verdict requires at least 60% of pillars backed by non-LLM evidence.',
+    description: 'Attach interview/experiment evidence to the project and re-run it. A BUILD verdict requires at least 60% of pillars backed by non-LLM evidence.',
   })
 
   if (steps.length < 8) {

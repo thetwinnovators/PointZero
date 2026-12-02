@@ -193,7 +193,7 @@ describe('runSprint', async () => {
     expect(final.stageRaw.stage1).toBe(partial.stageRaw.stage1)
   })
 
-  it('a retry that gets nothing back keeps the sprint partial, never failed', async () => {
+  it('a retry that gets nothing back keeps the project partial, never failed', async () => {
     const partial = await fullRun()
     replies([''])
     await expect(runSprint(partial, undefined, undefined, { only: ['stage3'] })).rejects.toThrow(/No output received/)

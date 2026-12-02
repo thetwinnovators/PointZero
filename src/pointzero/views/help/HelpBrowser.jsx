@@ -80,8 +80,8 @@ function PracticeStart() {
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-body text-ink">A finished sprint with sample data (community garden waiting lists), to try every phase and Copilot without touching your own work.</p>
-      <Button pzId="help.practice.start" variant="secondary" size="sm" icon={GraduationCap} loading={busy} onClick={start} className="self-start">Start a practice sprint</Button>
+      <p className="text-body text-ink">A finished project with sample data (community garden waiting lists), to try every phase and Copilot without touching your own work.</p>
+      <Button pzId="help.practice.start" variant="secondary" size="sm" icon={GraduationCap} loading={busy} onClick={start} className="self-start">Start a practice project</Button>
       {error && <p className="text-caption font-normal text-ink" role="alert">{error}</p>}
     </div>
   )
@@ -119,7 +119,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
     { id: 'rules', icon: Scale, title: 'Why PointZero behaves this way' },
     { id: 'copilot', icon: Sparkles, title: 'What Copilot can and cannot do', note: 'Actions, limits and commands' },
     { id: 'shortcuts', icon: Keyboard, title: 'Keyboard shortcuts', note: 'Press ? anywhere' },
-    { id: 'practice', icon: GraduationCap, title: 'Practice sprint', note: 'Try everything on sample data' },
+    { id: 'practice', icon: GraduationCap, title: 'Practice project', note: 'Try everything on sample data' },
     { id: 'health', icon: Activity, title: 'Guide health', note: 'Where the help and the app disagree' },
   ]
   const titleOf = (t) => (t.id === 'page' ? manifest.pages.find((p) => p.id === t.page)?.title : TOPICS.find((x) => x.id === t.id)?.title)

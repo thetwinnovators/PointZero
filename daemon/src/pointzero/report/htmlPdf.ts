@@ -394,7 +394,7 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
     doc.setTitle(o.title)
     if (o.subject) doc.setSubject(o.subject)
     doc.setProducer('PointZero')
-    doc.setCreator('PointZero sprint export')
+    doc.setCreator('PointZero project export')
     doc.setCreationDate(o.stamp)
     doc.setModificationDate(o.stamp)
     return Buffer.from(await doc.save())

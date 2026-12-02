@@ -100,7 +100,7 @@
         "page.help"
       ],
       "help": "Use it to find where a control is.",
-      "explain": "Show me opens the right page (or the sprint phase) first, then points at the control."
+      "explain": "Show me opens the right page (or the project phase) first, then points at the control."
     },
     {
       "id": "help.tour.start",

@@ -14,7 +14,7 @@ import { useParams } from 'react-router-dom'
 import { loadItems } from '../core/storage.js'
 
 const TYPE_LABELS = {
-  'sprint':    'Innovation Sprint Report',
+  'sprint':    'Innovation Project Report',
   'user-test': 'Virtual User Test Report',
   'prd':       'Product Requirements Document',
 }
@@ -79,9 +79,9 @@ export default function SprintPrint({ type = 'sprint' }) {
         {notFound ? (
           <>
             <div className="vf-print-kicker">{label}</div>
-            <h1>Sprint not found</h1>
+            <h1>Project not found</h1>
             <div className="vf-print-notice">
-              No sprint with id <code>{id}</code> was found in storage.
+              No project with id <code>{id}</code> was found in storage.
             </div>
           </>
         ) : !item ? (

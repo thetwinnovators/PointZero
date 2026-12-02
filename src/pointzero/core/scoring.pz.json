@@ -14,7 +14,7 @@
     {
       "id": "concept.pillar-coverage",
       "term": "Pillar coverage",
-      "definition": "How many of the five pillars have a score. With fewer than five, the score is not comparable with other sprints."
+      "definition": "How many of the five pillars have a score. With fewer than five, the score is not comparable with other projects."
     },
     {
       "id": "concept.evidence-coverage",

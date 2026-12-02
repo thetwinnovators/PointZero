@@ -108,7 +108,7 @@ describe('BUILD gating by freshness (§5.2)', () => {
     expect(verdict([[over], [web(iso(2026, 1, 1))], [web(iso(2026, 2, 1))], [], []]).verdict).toBe('BUILD')
   })
 
-  it('thresholds on the sprint apply', () => {
+  it('thresholds on the project apply', () => {
     const p = pillars([[web(iso(2025, 1, 1))], [web(iso(2025, 1, 1))], [web(iso(2025, 1, 1))], [], []])
     const strict = computeVerdict({ stage5: { pillars: p }, compositeScore: 80, researchSettings: { freshMonths: 6, agingMonths: 12 } }, { now: NOW })
     expect(strict.verdict).toBe('VALIDATE')

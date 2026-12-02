@@ -109,7 +109,7 @@ const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs atte
  */
 export function Stepper({ phases, states, current, onSelect }) {
   return (
-    <nav aria-label="Sprint phases">
+    <nav aria-label="Project phases">
       <ol role="tablist" className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
         {phases.map((p, i) => {
           const s = states[p.id]

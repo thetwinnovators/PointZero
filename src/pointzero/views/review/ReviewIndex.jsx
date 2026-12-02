@@ -1,6 +1,6 @@
 // src/pointzero/views/review/ReviewIndex.jsx — /review: every sprint with
 // something waiting for you (unattended update §2.5, UA-9's in-app badge
-// leads here). Each opens that sprint's review queue.
+// leads here). Each opens that project's review queue.
 
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
@@ -38,7 +38,7 @@ export default function ReviewIndex() {
               <span className="text-body font-medium text-ink">{it.conceptTitle || it.title}</span>
               <span className="text-caption font-normal text-ink">{GROUPS.map((g) => [g.label, q.filter((x) => x.group === g.id).length]).filter(([, n]) => n).map(([l, n]) => `${l}: ${n}`).join(' · ')}</span>
             </span>
-            <DataChip label="sprint">{it.id.replace(/^vf_/, '').slice(0, 8)}</DataChip>
+            <DataChip label="project">{it.id.replace(/^vf_/, '').slice(0, 8)}</DataChip>
             <PendingReview label={`${q.length} to review`} />
             <Button pzId="review.index.open" data-pz-entity-id={it.id} variant="secondary" size="sm" to={`/sprints/${it.id}?view=review`}>Review</Button>
           </li>

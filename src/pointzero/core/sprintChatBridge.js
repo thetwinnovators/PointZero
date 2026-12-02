@@ -26,7 +26,7 @@ export function buildEnhancePayload(vfItem) {
   const score = vfItem.compositeScore != null ? ` (Composite Score: ${vfItem.compositeScore}/100)` : ''
 
   const message = [
-    `I just completed a PointZero Innovation Sprint on "${conceptName}"${score}.`,
+    `I just completed a PointZero Innovation Project on "${conceptName}"${score}.`,
     '',
     `**Problem:** ${vfItem.problemStatement}`,
     '',
@@ -43,7 +43,7 @@ export function buildEnhancePayload(vfItem) {
   ].join('\n')
 
   const systemOverride = [
-    'You are continuing a PointZero Innovation Sprint.',
+    'You are continuing a PointZero Innovation Project.',
     'The user wants to deepen this concept.',
     'Focus on unproven assumptions, weakest pillar scores, and the 30-day action plan.',
     'Do not re-summarize what is already known about the concept.',
@@ -110,7 +110,7 @@ export function prdEvidenceLines(item, now = new Date()) {
     .map((e) => `- ${p.name}: ${String(e.claim ?? '').slice(0, 160)} (${e.source === 'user_discovery' ? `your ${e.kind ?? 'discovery'}${e.date ? `, ${e.date}` : ''}` : `${e.domain ?? 'web'}${e.publishedDate ? `, ${String(e.publishedDate).slice(0, 10)}` : ''}`})`))
     .slice(0, 6)
   return [
-    `**Pillar coverage:** ${cov.pillars.scored}/5 pillars scored${cov.pillars.scored < 5 ? ' (not comparable with other sprints)' : ''}.`,
+    `**Pillar coverage:** ${cov.pillars.scored}/5 pillars scored${cov.pillars.scored < 5 ? ' (not comparable with other projects)' : ''}.`,
     `**Evidence:** ${cov.evidence.backed} of ${cov.evidence.total} pillars have evidence that is not the model's own.`,
     ...(backedItems.length ? ['**Evidence on record:**', ...backedItems] : ['**Evidence on record:** none yet; everything below is unvalidated.']),
   ]

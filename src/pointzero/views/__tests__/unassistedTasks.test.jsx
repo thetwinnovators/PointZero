@@ -69,7 +69,7 @@ describe('core tasks with no Copilot and no help', () => {
     for (const id of ['home.composer.start', 'analyse.run.start', 'decide.evidence.confirm', 'decide.disposition.save', 'build.export.pdf']) expect(HIDDEN.has(id)).toBe(false)
   })
 
-  it('1. start a sprint from a problem statement', async () => {
+  it('1. start a project from a problem statement', async () => {
     app('/')
     fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
     use(screen.getByRole('button', { name: 'Start' }))

@@ -30,7 +30,7 @@ describe('why a control cannot be shown (SM-7)', () => {
     expect(unavailableReason('decide.research.run', { item: sprint() })).toMatch(/Web research is off/)
     expect(unavailableReason('decide.verdict', { item: { id: 's' } })).toMatch(/needs the scorecard/)
     expect(unavailableReason('analyse.run.cancel', { item: sprint(), running: false })).toMatch(/only while the analysis is running/)
-    expect(unavailableReason('decide.verdict', {})).toMatch(/no sprint is open/)
+    expect(unavailableReason('decide.verdict', {})).toMatch(/no project is open/)
     expect(unavailableReason('build.kit.generate-all', { item: sprint({ stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 2 }])) } }) })).toMatch(/Build or Validate/)
     expect(unavailableReason('ideas.search', {})).toBeNull()
   })
@@ -43,7 +43,7 @@ describe('Explain this (EX-1 to EX-6)', () => {
     expect(r.source).toBe('code')
     expect(r.text).toContain(computeVerdict(item).rationale)
   })
-  it('a pillar and a stage are explained from the sprint', () => {
+  it('a pillar and a stage are explained from the project', () => {
     expect(explainElement(manifest, 'decide.pillar.toggle', { entityId: 'Viability', item: sprint() }).text).toMatch(/Viability scores 8\/10 and weighs 20/)
     expect(explainElement(manifest, 'analyse.run.retry-stage', { entityId: 'stage4', item: sprint() }).text).toMatch(/answered with nothing/)
   })
@@ -67,10 +67,10 @@ describe('the right-click menu (§5.1)', () => {
     expect(quick.map((i) => i.id)).toEqual(['draft-evidence', 'research-pillar'])
     expect(quick[1].disabledReason).toMatch(/Web research is off/)          // shown, with why
   })
-  it('selected text gets its own group; phases need a sprint', () => {
+  it('selected text gets its own group; phases need a project', () => {
     const g = menuGroups({ manifest, selection: 'some text', inSprint: false })
     expect(g.map((x) => x.group)).toEqual(['Selected text', 'Go to'])
-    expect(g[1].items.find((i) => i.id === 'go-decide').disabledReason).toMatch(/Open a sprint/)
+    expect(g[1].items.find((i) => i.id === 'go-decide').disabledReason).toMatch(/Open a project/)
     expect(g[1].items.find((i) => i.id === 'go-ideas').disabledReason).toBeNull()
   })
 })

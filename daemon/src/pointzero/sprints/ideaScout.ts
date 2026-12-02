@@ -306,7 +306,7 @@ export class IdeaScout {
         eventType: 'idea_scout_results',
         severity: 'info',
         title: `Idea Scout: ${saved} new candidate${saved === 1 ? '' : 's'}`,
-        body: `${titles.join(' · ')} — drafted in PointZero with evidence citations. Run a sprint on anything promising.`,
+        body: `${titles.join(' · ')} — drafted in PointZero with evidence citations. Start a project on anything promising.`,
         sourceLabel: 'Idea Scout',
       })
     }

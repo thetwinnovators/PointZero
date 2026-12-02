@@ -1,5 +1,5 @@
 // The composer (FR-3: Start disabled with a reason; proposed, editable title)
-// and the Ideas list (coverage beside the score, filters, delete with undo).
+// and the Projects list (coverage beside the score, filters, delete with undo).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -55,11 +55,11 @@ describe('HomeView', () => {
     expect(store.saved[0]).toMatchObject({ title: 'Gym churn', deepResearchEnabled: true, researchSettings: { enabled: true } })
   })
 
-  it('one link to your ideas, with how many are in progress', async () => {
+  it('one link to your projects, with how many are in progress', async () => {
     store.items = [{ id: '1', status: 'draft' }, { id: '2', status: 'failed' }, { id: '3', status: 'complete' }]
     at('/', <HomeView />)
-    const link = (await screen.findByText(/Your ideas/)).closest('a')
-    expect(link.textContent).toBe('Your ideas (2 in progress)')
+    const link = (await screen.findByText(/Your projects/)).closest('a')
+    expect(link.textContent).toBe('Your projects (2 in progress)')
     expect(link.getAttribute('href')).toBe('/ideas')
     expect([...document.querySelectorAll('a[href^="/ideas"]')]).toHaveLength(1)        // no second link to the same place
   })
@@ -102,7 +102,7 @@ describe('IdeasView', () => {
     expect(screen.queryByText('Alpha')).toBeNull()
   })
 
-  it('hides a deleted sprint at once, and Undo keeps it', async () => {
+  it('hides a deleted project at once, and Undo keeps it', async () => {
     at('/ideas', <IdeasView />)
     await screen.findByText('Alpha')
     vi.useFakeTimers()

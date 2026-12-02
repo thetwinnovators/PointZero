@@ -3,7 +3,7 @@
     {
       "id": "action.update-field",
       "name": "Draft into a field",
-      "description": "Puts Copilot's draft text into one of the sprint's text fields (problem, discovery, PRD and so on).",
+      "description": "Puts Copilot's draft text into one of the project's text fields (problem, discovery, PRD and so on).",
       "risk": "low",
       "gates": [
         "apply"
@@ -11,7 +11,7 @@
       "reversible": true,
       "tests": [
         "a field draft applies through the save path and undoes to the previous text",
-        "prompt injection: sprint text and model output that try to set the verdict change nothing",
+        "prompt injection: project text and model output that try to set the verdict change nothing",
         "refuses the score, the verdict, its reason, scores, confirming evidence, decisions, deleting, enabling research"
       ]
     },
@@ -72,7 +72,7 @@
     {
       "id": "action.start-research",
       "name": "Search the web",
-      "description": "Starts a web research run for chosen pillars, only when research is on for the sprint.",
+      "description": "Starts a web research run for chosen pillars, only when research is on for the project.",
       "risk": "high",
       "gates": [
         "apply",
@@ -80,8 +80,8 @@
       ],
       "reversible": false,
       "tests": [
-        "web research cannot be started while it is off for the sprint",
-        "applying re-checks the plan: a stale approval cannot run against a changed sprint"
+        "web research cannot be started while it is off for the project",
+        "applying re-checks the plan: a stale approval cannot run against a changed project"
       ]
     },
     {
@@ -98,7 +98,7 @@
     {
       "id": "action.export-pdf",
       "name": "Export the PDF",
-      "description": "Makes and downloads the sprint report.",
+      "description": "Makes and downloads the project report.",
       "risk": "medium",
       "gates": [
         "apply",

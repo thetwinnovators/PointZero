@@ -67,7 +67,7 @@ describe('stage extractors on complete model output', () => {
 // What sprints imported from the previous release hold: the last 600 characters.
 // Recorded here so a change to how much raw output is kept is a visible,
 // deliberate change rather than an accident.
-describe('stage extractors on a 600-character tail (imported sprints)', () => {
+describe('stage extractors on a 600-character tail (imported projects)', () => {
   const expected = { 1: 'model-incomplete', 2: 'model-incomplete', 3: 'model-incomplete', 4: 'success', 5: 'model-incomplete', 6: 'parse-failed' }
   for (const { n, extract } of STAGES) {
     it(`stage ${n} tail → ${expected[n]}`, () => {

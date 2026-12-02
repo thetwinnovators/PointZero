@@ -13,7 +13,7 @@ import { PILLAR_NAMES } from '../../core/coverage.js'
 import { planResearch, startResearch, getResearchRun, cancelResearch, researchHealth } from '../../core/api.js'
 import { showToast } from '../../ui/toastStore.js'
 
-const PRIVACY_NOTICE = 'Web research sends your search queries to the search engines your SearXNG instance uses. Your sprint content is not sent unless it appears in a query.'
+const PRIVACY_NOTICE = 'Web research sends your search queries to the search engines your SearXNG instance uses. Your project content is not sent unless it appears in a query.'
 
 const RUN_STATE = {
   pending: { icon: Circle, word: 'Waiting' }, searching: { icon: Loader2, word: 'Searching', spin: true },
@@ -161,7 +161,7 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
       </p>
       <Checkbox
         pzId="decide.research.enable"
-        label="Use web research for this sprint"
+        label="Use web research for this project"
         description="Off by default. Sources found are drafts until you confirm each one."
         checked={enabled}
         onChange={(e) => turnOn(e.target.checked)}

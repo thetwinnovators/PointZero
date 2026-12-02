@@ -4,7 +4,7 @@
       "id": "home.composer.do-it",
       "label": "Do it for me",
       "description": "Do it for me on the composer.",
-      "does": "Asks Copilot to run the sprint for you: it asks a few questions, shows a plan, then works while you watch and approve.",
+      "does": "Asks Copilot to run the project for you: it asks a few questions, shows a plan, then works while you watch and approve.",
       "appearsOn": [
         "page.home"
       ],
@@ -29,7 +29,7 @@
         "page.sprint.review"
       ],
       "help": "Pick the answer that fits, or type your own.",
-      "explain": "Answers are remembered on the sprint so Copilot does not ask again."
+      "explain": "Answers are remembered on the project so Copilot does not ask again."
     },
     {
       "id": "doit.answer.text",
@@ -629,7 +629,7 @@
         "page.sprint.review"
       ],
       "help": "Open a step to see its inputs and result.",
-      "explain": "Every step is also recorded in the sprint's activity."
+      "explain": "Every step is also recorded in the project's activity."
     },
     {
       "id": "doit.summary.undo",
@@ -688,13 +688,13 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "The session stays recorded on the sprint.",
+      "help": "The session stays recorded on the project.",
       "explain": "Nothing changes."
     },
     {
       "id": "doit.resume",
       "label": "Resume Do it for me",
-      "description": "Resume, for a stopped session on this sprint.",
+      "description": "Resume, for a stopped session on this project.",
       "does": "Carries on the stopped session from the first step not yet done.",
       "appearsOn": [
         "page.home",
@@ -868,7 +868,7 @@
       "id": "doit.summary.review",
       "label": "Open Review",
       "description": "Open Review, after an unattended run.",
-      "does": "Opens the sprint's review queue.",
+      "does": "Opens the project's review queue.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -1009,7 +1009,7 @@
     {
       "id": "concept.provisional",
       "term": "Provisional verdict",
-      "definition": "A verdict shown while some input to the sprint (an assumption Copilot made, or answers it drafted) has not been reviewed by you. The score and verdict are still computed by code; Provisional says they rest on unreviewed input. Review the assumptions to make it final."
+      "definition": "A verdict shown while some input to the project (an assumption Copilot made, or answers it drafted) has not been reviewed by you. The score and verdict are still computed by code; Provisional says they rest on unreviewed input. Review the assumptions to make it final."
     },
     {
       "id": "concept.do-it-for-me",

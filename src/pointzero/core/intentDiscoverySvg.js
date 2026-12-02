@@ -544,7 +544,7 @@ function verdictSvg(b, w, body) {
   }
   if (d.reframed) {
     panel(b, w, { fill: C.tintVerd, stroke: C.bVerd }, (p, pw) => {
-      label(p, 'Reframed request — what the sprint scopes', { fill: C.good, w: pw })
+      label(p, 'Reframed request — what the project scopes', { fill: C.good, w: pw })
       text(p, plain(d.reframed), { w: pw, size: 12.5, fill: C.ink, lh: 1.55 })
     })
   }

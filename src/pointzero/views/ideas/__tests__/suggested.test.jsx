@@ -1,5 +1,5 @@
 // The Scout gate exists so PointZero cannot put its own drafts into the user's
-// Ideas list unasked. These tests hold the two halves of that promise: the card
+// Projects list unasked. These tests hold the two halves of that promise: the card
 // shows what is being proposed, and each button reports the user's decision.
 
 import { describe, it, expect, vi } from 'vitest'

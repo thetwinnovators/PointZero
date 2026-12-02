@@ -99,7 +99,7 @@ export default function GuideLayer() {
     if (PAGE_TARGETS[`page.${to}`]?.route) { navigate(PAGE_TARGETS[`page.${to}`].route); return true }
     const phase = to === 'report' ? 'build' : to
     if (!['define', 'analyse', 'decide', 'build'].includes(phase)) return false
-    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a sprint first', body: 'Define, Analyse, Decide and Build belong to a sprint.' }); return false }
+    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a project first', body: 'Define, Analyse, Decide and Build belong to a project.' }); return false }
     h.navigate(phase)
     if (to === 'report') setTimeout(() => document.getElementById('build-exports')?.scrollIntoView({ block: 'start' }), 200)
     return true
@@ -213,7 +213,7 @@ export default function GuideLayer() {
     else if (id === 'explain-selection') askCopilot(`/passage ${m.selection}`)
     else if (id === 'flag-selection') openFlag({ target: m.flagTarget, quote: m.selection.trim() })
     else if (id === 'copy-selection') {
-      const where = getCopilotHost()?.latest?.()?.title ? `the sprint “${getCopilotHost().latest().title}”` : document.title
+      const where = getCopilotHost()?.latest?.()?.title ? `the project “${getCopilotHost().latest().title}”` : document.title
       navigator.clipboard?.writeText(`“${m.selection.trim()}”\n(from ${where}, PointZero)`).then(() => showToast({ severity: 'success', title: 'Copied with source', durationMs: 2000 }), () => {})
     } else if (id === 'open-help') navigate(c ? `/help?q=${encodeURIComponent(c.label)}` : '/help')
     else if (id.startsWith('go-')) goTo(id.slice(3))

@@ -108,7 +108,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         </Metric>
         <Metric label={<span className="relative z-10"><Term concept="concept.pillar-coverage">Pillars</Term></span>}>
           {pc ? (
-            <span className="flex flex-col" aria-label={`${pc.scored} of ${pc.total} pillars scored${incomplete ? ', not comparable with other sprints' : ''}`}>
+            <span className="flex flex-col" aria-label={`${pc.scored} of ${pc.total} pillars scored${incomplete ? ', not comparable with other projects' : ''}`}>
               <span className="inline-flex items-center gap-1 font-mono text-body text-ink">
                 {incomplete && <AlertTriangle size={12} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
                 {pc.scored}/{pc.total}
@@ -132,7 +132,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
 
       <div className="flex items-center gap-1">
         <span className="inline-flex items-center gap-1 text-caption text-primary" aria-hidden="true">
-          Open sprint<ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover/card:translate-x-0.5" />
+          Open project<ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover/card:translate-x-0.5" />
         </span>
         <div className="relative z-10 ml-auto flex items-center gap-1">
           {row.status === 'failed' && (

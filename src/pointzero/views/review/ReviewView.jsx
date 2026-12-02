@@ -128,7 +128,7 @@ function Activity({ item }) {
   const sessions = [...(item.copilotSessions ?? [])].reverse()
   if (!sessions.length) return null
   return (
-    <Section title="Activity" icon={History} description="Every Do it for me session on this sprint: what it did, what it assumed, what it queued, and its errors.">
+    <Section title="Activity" icon={History} description="Every Do it for me session on this project: what it did, what it assumed, what it queued, and its errors.">
       {sessions.map((x) => (
         <details key={x.id} className="border-b border-line py-1.5 last:border-0">
           <summary data-pz-id="review.activity.session" data-pz-entity-id={x.id} className="cursor-pointer text-body text-ink">

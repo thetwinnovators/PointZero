@@ -5,7 +5,7 @@ import { practiceSprint, isPractice } from '../practice.js'
 import { itemVerdict } from '../sprintFlow.js'
 import { originOf } from '../provenance.js'
 
-describe('the practice sprint', () => {
+describe('the practice project', () => {
   it('is complete, scored and given a verdict by code, and marked as practice', () => {
     const p = practiceSprint()
     expect(isPractice(p)).toBe(true)

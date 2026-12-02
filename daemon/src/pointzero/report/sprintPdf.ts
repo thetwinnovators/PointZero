@@ -204,7 +204,7 @@ const pageHead = (n: string, title: string, lede: string): string => {
 
 /** Printed where a stage produced nothing, instead of the section vanishing. */
 const absent = (what: string): string =>
-  `<p class="absent">${esc(what)} This sprint did not produce that stage, so this `
+  `<p class="absent">${esc(what)} This project did not produce that stage, so this `
   + 'section is empty rather than estimated.</p>'
 
 // The PRD's pillars and weights (FR-11). The app maps other names onto these
@@ -218,11 +218,11 @@ function pillarCoverageLine(it: SprintItem): string {
   const pillars = ((it.stage5 ?? {}) as Record<string, any>)['pillars'] ?? {}
   const scored = typeof pc?.scored === 'number' ? pc.scored
     : Object.keys(PILLAR_WEIGHTS).filter((n) => typeof pillars[n]?.score === 'number').length
-  return `${scored}/5 pillars${scored < 5 ? ', not comparable with other sprints' : ''}`
+  return `${scored}/5 pillars${scored < 5 ? ', not comparable with other projects' : ''}`
 }
 
 function coverPage(it: SprintItem, generatedAt: string): string {
-  const title = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
+  const title = str(it.conceptTitle) || str(it.title) || 'Innovation project'
   const verdict = str(it.verdict).toUpperCase()
   const score = typeof it.compositeScore === 'number' ? it.compositeScore
     : typeof it.ideaScore === 'number' ? it.ideaScore : null
@@ -230,9 +230,9 @@ function coverPage(it: SprintItem, generatedAt: string): string {
 
   return `<div class="cover">
     <div class="brandline">${wordmark(26)}<span class="name">PointZero</span>
-      <span class="sub">Innovation sprint</span></div>
+      <span class="sub">Innovation project</span></div>
     <div class="hr-dark"></div>
-    <div class="kicker">Innovation sprint report</div>
+    <div class="kicker">Innovation project report</div>
     ${unreviewedLabel(it) ? `<div class="kicker" style="color:${ACCENT_ON_LIGHT}">${esc(unreviewedLabel(it))}</div>` : ''}
     ${anyAI(it) ? '<p class="standfirst">Sections marked (AI) were written by the AI; (AI, edited by you) were changed by you after. The score and the verdict are computed by PointZero.</p>' : ''}
     <h1>${esc(title)}</h1>
@@ -249,7 +249,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
       <div><div class="k">Status</div><div class="v">${esc(it.status ?? 'unknown')}</div></div>
       <div><div class="k">Run</div><div class="v">${esc(dateOf(it.createdAt))}</div></div>
       <div><div class="k">Exported</div><div class="v">${esc(generatedAt)}</div></div>
-      <div><div class="k">Sprint</div><div class="v">${esc(it.id ?? '—')}</div></div>
+      <div><div class="k">Project</div><div class="v">${esc(it.id ?? '—')}</div></div>
     </div>
   </div>`
 }
@@ -279,7 +279,7 @@ function recommendation(it: SprintItem): string {
   return `${pageHead('01', 'Recommendation', summary)}
   <div class="rec">
     <div class="rec-badge" style="border-color:${verdictColour(verdict)}">
-      <div class="k">The sprint says</div>
+      <div class="k">The project says</div>
       <div class="v" style="color:${verdictColour(verdict)}">${esc(verdict || 'No verdict')}</div>
       ${score !== null ? `<div class="s">${score} / 100 composite</div>` : ''}
       ${provisionalReason(it) ? '<div class="s">Provisional</div>' : ''}
@@ -288,7 +288,7 @@ function recommendation(it: SprintItem): string {
       ${provisionalReason(it) ? `<p>${esc(provisionalReason(it))} Review the assumptions in Decide to make it final.</p>` : ''}
       ${rationale
     ? `<p>${rich(rationale)}</p>`
-    : '<p class="absent">The sprint recorded a verdict without a rationale.</p>'}
+    : '<p class="absent">The project recorded a verdict without a rationale.</p>'}
       ${wedge ? `<div class="callout">${icon('target', 4.2, ACCENT_ON_LIGHT)}
         <div><div class="callout-k">Where it goes in</div><div>${rich(wedge)}</div></div></div>` : ''}
     </div>
@@ -445,7 +445,7 @@ function framing(it: SprintItem): string {
   return `${pageHead('02', 'The problem' + aiTag(it, ['stage1']), problem)}
   ${rows.length ? `<table class="kv">${rows.map(([k, v]) =>
     `<tr><th>${esc(k)}</th><td>${rich(v)}</td></tr>`).join('')}</table>` : ''}
-  ${evidence ? `<div class="note"><span class="note-k">Evidence the sprint had</span>
+  ${evidence ? `<div class="note"><span class="note-k">Evidence the project had</span>
     <ul>${evidence}</ul></div>` : ''}`
 }
 
@@ -481,7 +481,7 @@ function curated(it: SprintItem): string {
   }
 
   return `${pageHead('08', 'Curated information and data',
-    `${docs.length} long-form ${docs.length === 1 ? 'document' : 'documents'} the sprint produced, `
+    `${docs.length} long-form ${docs.length === 1 ? 'document' : 'documents'} the project produced, `
     + 'carried through in full rather than summarised.')}
   ${docs.map(([name, body]) => `<div class="doc">
     <h2>${esc(name)}</h2>
@@ -512,7 +512,7 @@ function painPoints(it: SprintItem): string {
     return m
   }, {})
 
-  return `${pageHead('04', 'What people hit' + aiTag(it, ['stage2']), `${pains.length} pain points, as the sprint recorded them.`)}
+  return `${pageHead('04', 'What people hit' + aiTag(it, ['stage2']), `${pains.length} pain points, as the project recorded them.`)}
   <div class="chips">${Object.entries(bySev).map(([k, n]) =>
     `<div class="chip"><span class="dot" style="background:${PAIN_COLOUR[k] ?? INK_TERTIARY}"></span>
       <span class="n">${n}</span><span class="l">${esc(k)}</span></div>`).join('')}</div>
@@ -551,7 +551,7 @@ function preparation(it: SprintItem): string {
   }).join('')
 
   return `${pageHead('05', 'Before you build' + aiTag(it, ['stage6']),
-    'Each of these is something the sprint assumed rather than established. They are the '
+    'Each of these is something the project assumed rather than established. They are the '
     + 'preparation: the work that decides whether the rest is worth doing.')}
   <ol class="steps">${steps}</ol>`
 }
@@ -580,7 +580,7 @@ function execution(it: SprintItem): string {
   }).join('')
 
   return `${pageHead('06', 'Execution' + aiTag(it, ['stage6']),
-    `The first thirty days, as the sprint set them out. ${plan.length} steps, in order.`)}
+    `The first thirty days, as the project set them out. ${plan.length} steps, in order.`)}
   <ol class="steps">${steps}</ol>`
 }
 
@@ -751,7 +751,7 @@ export function solutionDiagram(concept: string, pains: string[], outcome: strin
       font-family="${BODY_STACK}">${esc((outcome || 'The wedge').slice(0, 34))}</text>
   </svg>
   <figcaption>Each pain on the left is one the lead concept claims to address. The arrow is a
-    claim the sprint made, not a result it measured.</figcaption>
+    claim the project made, not a result it measured.</figcaption>
 </figure>`
 }
 
@@ -954,12 +954,12 @@ export function runningChrome(it: SprintItem, generatedAt: string): { header: st
   const bar = 'font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;width:100%;'
     + 'padding:0 20mm;box-sizing:border-box;display:flex;justify-content:space-between;'
   const caps = 'font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#231F20;'
-  const name = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
+  const name = str(it.conceptTitle) || str(it.title) || 'Innovation project'
 
   return {
     header: `<div style="${bar}align-items:flex-end;height:11mm;">
-      <span style="${caps}">${esc(name)} / PointZero innovation sprint</span>
-      <span style="${caps}">Internal · a sprint's own output, not a measurement</span>
+      <span style="${caps}">${esc(name)} / PointZero innovation project</span>
+      <span style="${caps}">Internal · a project's own output, not a measurement</span>
     </div>`,
     footer: `<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#231F20;">
       <span>Prepared with PointZero · ${esc(generatedAt)}</span>
@@ -983,12 +983,12 @@ export async function renderSprintPdf(
   const stamp = o.stamp ?? new Date(str(it.updatedAt) || str(it.createdAt) || 0)
   const generatedAt = dateOf(stamp.toISOString())
   const html = renderSprintHtml(it, generatedAt)
-  const name = str(it.conceptTitle) || str(it.title) || 'Innovation sprint'
+  const name = str(it.conceptTitle) || str(it.title) || 'Innovation project'
 
   return htmlToPdf(html, {
     stamp,
-    title: `${name} — PointZero innovation sprint`,
-    subject: 'Innovation sprint report — internal',
+    title: `${name} — PointZero innovation project`,
+    subject: 'Innovation project report — internal',
     running: {
       ...runningChrome(it, generatedAt),
       // Chromium draws the templates inside these margins and ignores the CSS

@@ -79,7 +79,7 @@ async function answerHealthQuestions({ web = 'No' } = {}) {
   // One question at a time: each choice moves on to the next by itself.
   for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(await inPanel().findByRole('button', { name: o }))
   fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
-  await inPanel().findByText('Plan: start a research sprint')
+  await inPanel().findByText('Plan: start a research project')
   await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
 }
 
@@ -145,7 +145,7 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     await askDoIt()
     await answerHealthQuestions()
     fireEvent.click(inPanel().getByRole('radio', { name: /Run unattended/ }))
-    expect(inPanel().getByText('Without it, the run stops before the sprint is created.')).toBeTruthy()
+    expect(inPanel().getByText('Without it, the run stops before the project is created.')).toBeTruthy()
     fireEvent.click(inPanel().getByRole('checkbox', { name: /Use Copilot's draft of the problem statement/ }))
     fireEvent.click(inPanel().getByRole('button', { name: 'Start unattended run' }))
     await inPanel().findByText('Waiting for you', { selector: 'h3' }, { timeout: 20000 })

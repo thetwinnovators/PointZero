@@ -36,7 +36,7 @@ describe('Copilot', () => {
     expect(out.source).toBe('code')
     expect(out.text).toMatch(/Viability 4 → 9, Desirability 8 → 2/)
   })
-  it('/compare proposes opening Compare with this sprint', async () => {
+  it('/compare proposes opening Compare with this project', async () => {
     const out = await respond({ text: '/compare', item: sprint(), chat: noChat })
     expect(out.proposals[0]).toMatchObject({ action: 'navigate', args: { to: 'compare', ids: ['s1'] } })
   })

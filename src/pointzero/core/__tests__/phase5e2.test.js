@@ -64,7 +64,7 @@ describe('replay as a guided tour', () => {
     expect(t.steps.every((x) => /To do it yourself: /.test(x.text))).toBe(true)
   })
 
-  it('leaves out steps that did not happen, and sprint steps when no sprint was made', () => {
+  it('leaves out steps that did not happen, and project steps when no project was made', () => {
     const s = session()
     s.steps = s.steps.map((x, i) => (i > 2 ? { ...x, status: 'pending' } : x))
     expect(replayTour(s, manifest.components).steps).toHaveLength(3)

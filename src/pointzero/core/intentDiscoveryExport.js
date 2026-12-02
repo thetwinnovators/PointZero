@@ -193,7 +193,7 @@ function verdictHtml(body) {
     d.decisionLine ? `<div class="callout callout-decision">${field('Decision',
       `<p class="decision">${esc(plain(d.decisionLine))}</p>${d.decisionNote ? `<p class="small">${esc(plain(d.decisionNote))}</p>` : ''}`)}</div>` : '',
     d.prose ? `<div class="callout">${field('Position', `<div class="prose">${md(d.prose)}</div>`)}</div>` : '',
-    d.reframed ? `<div class="callout callout-verdict">${field('Reframed request — what the sprint scopes',
+    d.reframed ? `<div class="callout callout-verdict">${field('Reframed request — what the project scopes',
       `<p class="lead">${esc(plain(d.reframed))}</p>`)}</div>` : '',
     (d.why || d.conditions.length) ? `<div class="callout">${field('Why this is the correct verdict',
       `${d.why ? `<div class="prose">${md(d.why)}</div>` : ''}

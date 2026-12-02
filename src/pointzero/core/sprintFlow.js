@@ -108,6 +108,6 @@ export function nextBestAction(item, { running = false, now = new Date() } = {})
   if (verdict && (verdict.verdict === 'BUILD' || verdict.verdict === 'VALIDATE') && !text(item?.prdNotes)) {
     return { id: 'generate-prd', label: 'Generate PRD', phase: 'build', reason: `The verdict is ${verdict.verdict.toLowerCase()}; a PRD turns it into a plan.` }
   }
-  if (!item?.disposition?.value) return { id: 'set-disposition', label: 'Record your decision', phase: 'decide', reason: 'Mark the sprint validated, parked or dropped.' }
+  if (!item?.disposition?.value) return { id: 'set-disposition', label: 'Record your decision', phase: 'decide', reason: 'Mark the project validated, parked or dropped.' }
   return { id: 'export', label: 'Export the report', phase: 'build', reason: 'Everything is in place.' }
 }

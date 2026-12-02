@@ -98,7 +98,7 @@ describe('Show me and tours', () => {
     open('/sprints/s1?phase=decide')
     await screen.findByText('Gym churn', { selector: 'h1' })
     act(() => showMe('decide.research.run'))
-    expect(await screen.findByText(/Web research is off for this sprint/, { selector: 'p.text-body' }, { timeout: 4000 })).toBeTruthy()
+    expect(await screen.findByText(/Web research is off for this project/, { selector: 'p.text-body' }, { timeout: 4000 })).toBeTruthy()
     expect(document.querySelector('.pz-spotlight-pulse')).toBeNull()
   })
 

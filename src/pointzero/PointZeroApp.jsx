@@ -87,8 +87,8 @@ function Header() {
         </Link>
         {/* On a narrow screen the links scroll sideways instead of wrapping. */}
         <nav aria-label="Primary" className="flex min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
-          <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New sprint</NavLink>
-          <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Ideas</NavLink>
+          <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New project</NavLink>
+          <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Projects</NavLink>
           <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} onMouseEnter={preload('review')} onFocus={preload('review')} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
             Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill border border-copilot bg-copilot-tint px-1.5 text-caption tabular-nums text-ink">{review}</span>}
           </NavLink>

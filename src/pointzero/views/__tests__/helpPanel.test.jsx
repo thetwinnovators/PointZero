@@ -48,8 +48,8 @@ describe('HelpBrowser', () => {
     expect(container.querySelector('details')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Every page and control/ }))
     expect(screen.getByRole('heading', { name: 'Every page and control' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /^Ideas/ }))
-    expect(screen.getByRole('heading', { name: 'Ideas' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Projects/ }))
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Show me' }).length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Every page and control' }))     // Back, named for where it goes
     expect(screen.getByRole('heading', { name: 'Every page and control' })).toBeTruthy()

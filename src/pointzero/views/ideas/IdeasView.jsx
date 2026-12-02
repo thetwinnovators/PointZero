@@ -135,11 +135,11 @@ export default function IdeasView() {
         await refresh()
       } catch {
         unhide()
-        showToast({ severity: 'error', title: 'Could not delete the sprint', body: 'The PointZero server did not answer. It is back in the list; try again once the server is running.' })
+        showToast({ severity: 'error', title: 'Could not delete the project', body: 'The PointZero server did not answer. It is back in the list; try again once the server is running.' })
       }
     }, UNDO_MS)
     showToast({
-      severity: 'info', title: 'Sprint deleted', body: row.title, durationMs: UNDO_MS,
+      severity: 'info', title: 'Project deleted', body: row.title, durationMs: UNDO_MS,
       actions: [{ label: 'Undo', onClick: (id) => { undone = true; clearTimeout(timer); unhide(); dismissToast(id) } }],
     })
   }
@@ -165,7 +165,7 @@ export default function IdeasView() {
     setProposalBusy(true)
     try {
       await saveItem({ ...item, ...edits, status: 'draft', updatedAt: new Date().toISOString() })
-      showToast({ severity: 'success', title: 'Added to your sprints', body: edits?.title ?? item.title, durationMs: 4000 })
+      showToast({ severity: 'success', title: 'Added to your projects', body: edits?.title ?? item.title, durationMs: 4000 })
       await refresh()
     } catch (e) {
       showToast({ severity: 'error', title: 'Could not add it', body: e?.message ?? String(e) })
@@ -191,11 +191,11 @@ export default function IdeasView() {
         showToast({ severity: 'success', title: `Scout suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'Review them under “Suggested by Scout”.', durationMs: 6000 })
         await refresh()
       } else if (res.state === 'insufficient-evidence') {
-        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few sprints first; Scout works from them.' })
+        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Scout works from them.' })
       } else if (res.state === 'llm-failed') {
         showToast({ severity: 'warning', title: 'Scout could not run', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.` })
       } else {
-        showToast({ severity: 'info', title: 'No new ideas', body: res.skippedDuplicates > 0 ? `${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} repeated sprints you already have.` : 'Nothing well grounded this time. Try again after more sprints.' })
+        showToast({ severity: 'info', title: 'No new ideas', body: res.skippedDuplicates > 0 ? `${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} repeated projects you already have.` : 'Nothing well grounded this time. Try again after more projects.' })
       }
     } catch (e) {
       showToast({ severity: 'error', title: 'Scout failed', body: `${e?.message ?? e}. Check that the PointZero server is running.` })
@@ -206,21 +206,21 @@ export default function IdeasView() {
     <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-h1 text-ink">Ideas</h1>
-          <p className="text-body text-ink">Every sprint, its score, the evidence behind it and its verdict.</p>
+          <h1 className="text-h1 text-ink">Projects</h1>
+          <p className="text-body text-ink">Every project, its score, the evidence behind it and its verdict.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare sprints</Button>
+          <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare projects</Button>
           <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
             {scouting ? 'Scouting…' : 'Suggest ideas'}
           </Button>
-          <Button pzId="ideas.new-sprint" variant="primary" icon={Plus} to="/">New sprint</Button>
+          <Button pzId="ideas.new-sprint" variant="primary" icon={Plus} to="/">New project</Button>
         </div>
       </div>
 
       {loadError && (
         <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-4 py-3 text-body text-ink">
-          Could not load your sprints: {loadError}. Check that the PointZero server is running, then
+          Could not load your projects: {loadError}. Check that the PointZero server is running, then
           <Button pzId="ideas.reload" variant="tertiary" size="sm" onClick={refresh} className="ml-1">try again</Button>
         </div>
       )}
@@ -246,16 +246,16 @@ export default function IdeasView() {
       </div>
 
       {items === null && !loadError ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading sprints">
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading projects">
           {[0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}
         </div>
       ) : total === 0 && !loadError ? (
-        <EmptyState icon={Lightbulb} title="No sprints yet" action={<Button pzId="ideas.empty.start" variant="primary" icon={Plus} to="/">Start a sprint</Button>}>
+        <EmptyState icon={Lightbulb} title="No projects yet" action={<Button pzId="ideas.empty.start" variant="primary" icon={Plus} to="/">Start a project</Button>}>
           Describe a problem and PointZero analyses it, scores it and tells you whether to build, validate, park or drop it.
         </EmptyState>
       ) : rows.length === 0 && filtered ? (
-        <EmptyState icon={SearchX} title="No sprints match" action={<Button pzId="ideas.clear-filters" onClick={() => setParams({}, { replace: true })}>Clear search and filters</Button>}>
-          {total} sprint{total === 1 ? ' is' : 's are'} hidden by the search or filters.
+        <EmptyState icon={SearchX} title="No projects match" action={<Button pzId="ideas.clear-filters" onClick={() => setParams({}, { replace: true })}>Clear search and filters</Button>}>
+          {total} project{total === 1 ? ' is' : 's are'} hidden by the search or filters.
         </EmptyState>
       ) : view === 'cards' ? (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
@@ -267,7 +267,7 @@ export default function IdeasView() {
 
       {paged.pageCount > 1 && (
         <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-          <span className="text-caption font-normal text-ink tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} sprint{rows.length === 1 ? '' : 's'}</span>
+          <span className="text-caption font-normal text-ink tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
           <div className="flex items-center gap-1">
             <Button pzId="ideas.page.prev" variant="tertiary" size="icon" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} aria-label="Previous page" />
             <Button pzId="ideas.page.next" variant="tertiary" size="icon" icon={ChevronRight} onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} aria-label="Next page" />

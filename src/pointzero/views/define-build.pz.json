@@ -14,7 +14,7 @@
       "label": "Generate full kit",
       "description": "Main button at the top of the Launch kit.",
       "does": "Creates the product prototype, landing page and experiment plan one after another, then assembles the one-pager.",
-      "affects": "Saves new documents with this sprint and replaces any earlier kit versions.",
+      "affects": "Saves new documents with this project and replaces any earlier kit versions.",
       "appearsOn": ["page.sprint.build"],
       "help": "Select Generate full kit to build every launch artifact in one run.",
       "explain": "Runs the whole launch kit in order using the local model: prototype, landing page, experiment plan, then the one-pager."
@@ -32,11 +32,11 @@
       "id": "build.kit.generate",
       "label": "Generate artifact",
       "description": "Button on the prototype, landing page and experiment plan cards.",
-      "does": "Asks the local model to write that one artifact and saves it with this sprint.",
+      "does": "Asks the local model to write that one artifact and saves it with this project.",
       "affects": "Replaces the previous version of that artifact.",
       "appearsOn": ["page.sprint.build"],
       "help": "Select Generate (or Regenerate) on a card to create just that artifact.",
-      "explain": "Writes one launch artifact from your sprint using the local model. Regenerating replaces the saved version."
+      "explain": "Writes one launch artifact from your project using the local model. Regenerating replaces the saved version."
     },
     {
       "id": "build.kit.preview",
@@ -63,7 +63,7 @@
       "does": "Expands or collapses the list of launch steps.",
       "appearsOn": ["page.sprint.build"],
       "help": "Select Show steps to read the checklist, Hide steps to collapse it.",
-      "explain": "Reveals the launch steps taken from the sprint's 30-day plan plus standard launch moves."
+      "explain": "Reveals the launch steps taken from the project's 30-day plan plus standard launch moves."
     },
     {
       "id": "build.kit.copy",
@@ -78,11 +78,11 @@
       "id": "build.kit.assemble-onepager",
       "label": "Assemble one-pager",
       "description": "Button on the One-pager card.",
-      "does": "Builds a shareable one-page summary directly from the sprint, with no model involved.",
-      "affects": "Saves the one-pager with this sprint and replaces any earlier one.",
+      "does": "Builds a shareable one-page summary directly from the project, with no model involved.",
+      "affects": "Saves the one-pager with this project and replaces any earlier one.",
       "appearsOn": ["page.sprint.build"],
       "help": "Select Assemble one-pager to produce a summary you can share.",
-      "explain": "Assembles the pitch, verdict, evidence, riskiest assumptions and next steps exactly as the sprint found them."
+      "explain": "Assembles the pitch, verdict, evidence, riskiest assumptions and next steps exactly as the project found them."
     }
   ]
 }

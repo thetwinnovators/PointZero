@@ -60,7 +60,7 @@ describe('coverage', () => {
   })
 })
 
-describe('new sprint rules (FR-3)', () => {
+describe('new project rules (FR-3)', () => {
   const long = 'Independent gym owners lose members in the first 90 days.'
   it('needs a statement of the minimum length and a title, and gives the reason', () => {
     expect(validateNewSprint({ title: '', statement: '' })).toMatchObject({ ok: false, reason: 'Describe the problem to start.' })
@@ -78,7 +78,7 @@ describe('new sprint rules (FR-3)', () => {
   })
 })
 
-describe('Ideas list rows', () => {
+describe('Projects list rows', () => {
   const scored = { id: 'a', title: 'A', status: 'complete', updatedAt: '2026-11-30T00:00:00Z', stage5: { pillars: five(8) } }
   const draft = { id: 'b', title: 'Bee', status: 'draft', updatedAt: '2026-12-01T00:00:00Z' }
   const scout = { id: 'c', title: 'Cee', status: 'failed', source: 'idea_scout', updatedAt: '2026-11-01T00:00:00Z' }

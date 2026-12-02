@@ -286,7 +286,7 @@ export default function AnalysePhase({ s }) {
           )}
           {tab === 'report' && (
             <StageSlot s={s} keys={['stage6']}>
-              <Section title="Sprint report" icon={ScrollText}>
+              <Section title="Project report" icon={ScrollText}>
                 {item.shortSummary && <Field label="Summary">{item.shortSummary}</Field>}
                 {Array.isArray(s6?.next30Days) && s6.next30Days.length > 0 && (
                   <Field label="Next 30 days"><ol className="list-decimal pl-5">{s6.next30Days.map((x, i) => <li key={i}>{x}</li>)}</ol></Field>

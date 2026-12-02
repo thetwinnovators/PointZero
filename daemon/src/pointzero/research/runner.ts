@@ -115,10 +115,10 @@ export class ResearchRunner {
   /** Start a run; returns at once with its id. One run per sprint at a time. */
   start(sprintId: string, req: RunRequest): { runId: string; done: Promise<void> } {
     const sprint = this.load(sprintId)
-    if (!sprint['researchSettings']?.enabled) throw new ResearchError(409, 'Web research is off for this sprint. Turn it on in the sprint\'s research settings first.')
+    if (!sprint['researchSettings']?.enabled) throw new ResearchError(409, 'Web research is off for this project. Turn it on in the project\'s research settings first.')
     const pillars = [...new Set(req.pillars)].filter((p): p is Pillar => (PILLARS as readonly string[]).includes(p))
     if (!pillars.length) throw new ResearchError(400, `Choose at least one pillar: ${PILLARS.join(', ')}.`)
-    for (const r of this.active.values()) if (r.sprintId === sprintId) throw new ResearchError(409, 'A research run is already in progress for this sprint.')
+    for (const r of this.active.values()) if (r.sprintId === sprintId) throw new ResearchError(409, 'A research run is already in progress for this project.')
 
     const timeRange: TimeRange = req.timeRange ?? sprint['researchSettings']?.timeRange ?? 'year'
     const run: RunRecord = {
@@ -210,7 +210,7 @@ export class ResearchRunner {
       const pillar = pr.pillar
       if (!sprint['stage5']?.pillars?.[pillar]) {
         pr.status = 'skipped'
-        pr.error = 'This pillar has no score yet. Run the sprint first, so there is a pillar to attach evidence to.'
+        pr.error = 'This pillar has no score yet. Run the analysis first, so there is a pillar to attach evidence to.'
         this.save(sprintId, run, {})
         continue
       }

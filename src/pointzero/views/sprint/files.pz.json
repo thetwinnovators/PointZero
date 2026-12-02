@@ -4,7 +4,7 @@
       "id": "define.files.attach",
       "label": "Attach files",
       "description": "Attach files, in Files in Define.",
-      "does": "Opens your computer's file picker to attach files to this sprint.",
+      "does": "Opens your computer's file picker to attach files to this project.",
       "appearsOn": [
         "page.sprint.define"
       ],

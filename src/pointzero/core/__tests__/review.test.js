@@ -59,7 +59,7 @@ describe('deciding on an item (RV-3, §2.6)', () => {
     expect(decide(x, 'rv_stage2', 'approve').stale).toEqual([])
   })
 
-  it('the score and the verdict are still computed by code from the sprint, whatever the queue says', () => {
+  it('the score and the verdict are still computed by code from the project, whatever the queue says', () => {
     const x = item(base(), content('stage5'))
     expect(computeVerdict(x)).toEqual(computeVerdict(base()))
     expect(verdictText('BUILD', x)).toMatch(/provisional/)

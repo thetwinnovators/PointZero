@@ -124,7 +124,7 @@
         "page.help"
       ],
       "help": "Use the arrow keys and Enter, or click.",
-      "explain": "Quick actions that change the sprint open as Copilot drafts, so you still approve them."
+      "explain": "Quick actions that change the project open as Copilot drafts, so you still approve them."
     },
     {
       "id": "guide.menu.backdrop",
@@ -216,31 +216,31 @@
       "id": "shortcut.go-define",
       "keys": "G D",
       "label": "Go to Define",
-      "does": "Opens the sprint's Define phase."
+      "does": "Opens the project's Define phase."
     },
     {
       "id": "shortcut.go-analyse",
       "keys": "G A",
       "label": "Go to Analyse",
-      "does": "Opens the sprint's Analyse phase."
+      "does": "Opens the project's Analyse phase."
     },
     {
       "id": "shortcut.go-decide",
       "keys": "G C",
       "label": "Go to Decide",
-      "does": "Opens the sprint's Decide phase."
+      "does": "Opens the project's Decide phase."
     },
     {
       "id": "shortcut.go-build",
       "keys": "G B",
       "label": "Go to Build",
-      "does": "Opens the sprint's Build phase."
+      "does": "Opens the project's Build phase."
     },
     {
       "id": "shortcut.go-ideas",
       "keys": "G I",
-      "label": "Go to Ideas",
-      "does": "Opens the Ideas list."
+      "label": "Go to Projects",
+      "does": "Opens the Projects list."
     },
     {
       "id": "shortcut.go-report",
@@ -258,9 +258,9 @@
   "tours": [
     {
       "id": "tour.start-sprint",
-      "title": "Start a sprint",
+      "title": "Start a project",
       "page": "page.home",
-      "intro": "From a problem to a running sprint, in four steps.",
+      "intro": "From a problem to a running project, in four steps.",
       "steps": [
         {
           "anchor": "home.composer.statement",
@@ -272,11 +272,11 @@
         },
         {
           "anchor": "home.composer.research",
-          "text": "Tick this to let the sprint search the web for recent sources. Queries leave this computer, so it is off by default."
+          "text": "Tick this to let the project search the web for recent sources. Queries leave this computer, so it is off by default."
         },
         {
           "anchor": "home.composer.start",
-          "text": "Start creates the sprint and writes the first discovery questions. It stays disabled, with the reason beside it, until the statement and title are ready."
+          "text": "Start creates the project and writes the first discovery questions. It stays disabled, with the reason beside it, until the statement and title are ready."
         }
       ]
     },

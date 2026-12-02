@@ -91,7 +91,7 @@ describe('deriveLaunchChecklist', () => {
     }
   })
 
-  it('includes the sprint next30Days steps', () => {
+  it('includes the project next30Days steps', () => {
     const steps = deriveLaunchChecklist(fullItem())
     const all = steps.map((s) => `${s.title} ${s.description}`).join('\n')
     expect(all).toContain('Interview 10 fleet owners')

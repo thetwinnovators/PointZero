@@ -126,7 +126,7 @@ function PreviewBlock({ text, maxH = 240 }) {
 // ── Main component ────────────────────────────────────────────────────────────
 
 // Kit artifacts are kept with the sprint (item.buildKit).
-const KIT_HOME = 'this sprint'
+const KIT_HOME = 'this project'
 
 export default function BuildKitTab({ item, verdictInfo, onError, onKitChange }) {
   const unlocked = isBuildKitUnlocked(verdictInfo?.verdict)
@@ -348,7 +348,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
           <span className="font-semibold">VALIDATE</span> verdict to unlock.
           {verdictInfo?.verdict
             ? <> Current verdict: <span className="font-semibold">{verdictInfo.verdict}</span>{verdictInfo.rationale ? ` — ${verdictInfo.rationale}` : ''}</>
-            : ' Run the Innovation Sprint to get a verdict first.'}
+            : ' Run the Innovation Project to get a verdict first.'}
         </p>
         <p className="mx-auto mt-3 max-w-md text-caption font-normal text-ink">
           The kit turns a validated idea into a working product prototype, a landing page,
@@ -460,7 +460,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       <ArtifactCard
         icon={ListChecks}
         title="Launch checklist"
-        subtitle={`${checklist.length} launch steps derived from the sprint's 30-day plan plus standard launch moves. Copy them into whatever you track work in. No AI involved.`}
+        subtitle={`${checklist.length} launch steps derived from the project's 30-day plan plus standard launch moves. Copy them into whatever you track work in. No AI involved.`}
       >
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -495,7 +495,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       <ArtifactCard
         icon={FlaskConical}
         title="Experiment plan"
-        subtitle="The three cheapest tests that could kill (or validate) this idea — built from the sprint's assumptions and the scorecard's most uncertain area, each with a success metric and a kill criterion."
+        subtitle="The three cheapest tests that could kill (or validate) this idea — built from the project's assumptions and the scorecard's most uncertain area, each with a success metric and a kill criterion."
       >
         <div className="flex flex-wrap items-center gap-2">
           {busy === 'experiments' ? (
@@ -522,7 +522,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
       <ArtifactCard
         icon={FileText}
         title="One-pager"
-        subtitle="A shareable markdown summary assembled directly from the sprint: pitch, verdict and rationale, evidence, riskiest assumptions, and next steps. No AI involved — it says exactly what the sprint found."
+        subtitle="A shareable markdown summary assembled directly from the project: pitch, verdict and rationale, evidence, riskiest assumptions, and next steps. No AI involved — it says exactly what the project found."
       >
         <div className="flex flex-wrap items-center gap-2">
           <Button pzId="build.kit.assemble-onepager" variant="secondary" size="sm" icon={FileText} onClick={assembleOnePager} disabled={anyBusy}>
@@ -544,7 +544,7 @@ export default function BuildKitTab({ item, verdictInfo, onError, onKitChange })
 
       {/* Honest persistence note */}
       <p className="text-caption font-normal text-ink">
-        The kit (what was generated, when, and the generated content) is saved with this sprint on the daemon,
+        The kit (what was generated, when, and the generated content) is saved with this project on the daemon,
         and cached in this browser.
       </p>
     </div>

@@ -2,29 +2,29 @@
   "pages": [
     {
       "id": "page.compare",
-      "title": "Compare sprints",
+      "title": "Compare projects",
       "route": "/compare",
-      "purpose": "Up to three sprints side by side: score, verdict, pillars, evidence, freshness, your decision and how much the AI wrote.",
+      "purpose": "Up to three projects side by side: score, verdict, pillars, evidence, freshness, your decision and how much the AI wrote.",
       "phase": "Decide"
     }
   ],
   "components": [
     {
       "id": "compare.add",
-      "label": "Add a sprint",
-      "description": "The sprint picker on Compare.",
-      "does": "Adds a sprint to the comparison (up to three).",
+      "label": "Add a project",
+      "description": "The project picker on Compare.",
+      "does": "Adds a project to the comparison (up to three).",
       "appearsOn": [
         "page.compare"
       ],
-      "help": "Choose two or three sprints.",
+      "help": "Choose two or three projects.",
       "explain": "The choice is kept in the address, so you can bookmark it."
     },
     {
       "id": "compare.open",
-      "label": "Sprint",
-      "description": "A sprint's name at the top of a Compare column.",
-      "does": "Opens that sprint's Decide phase.",
+      "label": "Project",
+      "description": "A project's name at the top of a Compare column.",
+      "does": "Opens that project's Decide phase.",
       "appearsOn": [
         "page.compare"
       ],
@@ -34,23 +34,23 @@
     {
       "id": "compare.remove",
       "label": "Remove",
-      "description": "Remove a sprint from the comparison.",
-      "does": "Takes the sprint out of the comparison.",
+      "description": "Remove a project from the comparison.",
+      "does": "Takes the project out of the comparison.",
       "appearsOn": [
         "page.compare"
       ],
-      "help": "Nothing changes on the sprint.",
+      "help": "Nothing changes on the project.",
       "explain": "Only the comparison changes."
     },
     {
       "id": "ideas.compare",
-      "label": "Compare sprints",
-      "description": "Compare sprints, at the top of Ideas.",
+      "label": "Compare projects",
+      "description": "Compare projects, at the top of Projects.",
       "does": "Opens Compare.",
       "appearsOn": [
         "page.ideas"
       ],
-      "help": "Pick up to three sprints to put side by side.",
+      "help": "Pick up to three projects to put side by side.",
       "explain": "Useful for choosing which idea to take further."
     },
     {
@@ -68,12 +68,12 @@
       "id": "decide.whatif.reset",
       "label": "Reset",
       "description": "Reset, in What if.",
-      "does": "Puts every slider back to the sprint's real scores.",
+      "does": "Puts every slider back to the project's real scores.",
       "appearsOn": [
         "page.sprint.decide"
       ],
       "help": "Nothing was saved anyway.",
-      "explain": "The sprint's own score and verdict never changed."
+      "explain": "The project's own score and verdict never changed."
     }
   ],
   "concepts": [

@@ -3,8 +3,8 @@
     {
       "id": "sprint.next-best-action",
       "label": "Next best action",
-      "description": "The primary button in the sprint header.",
-      "does": "Does the most useful next step for this sprint: generate questions, run, retry failed stages, gather evidence, generate the PRD, record your decision, or export.",
+      "description": "The primary button in the project header.",
+      "does": "Does the most useful next step for this project: generate questions, run, retry failed stages, gather evidence, generate the PRD, record your decision, or export.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
@@ -12,12 +12,12 @@
         "page.sprint.build"
       ],
       "help": "Select the button at the top right to do the next step. The text beside it says why.",
-      "explain": "PointZero works out the next step from the sprint's state, the same way every time; it never runs anything you did not click."
+      "explain": "PointZero works out the next step from the project's state, the same way every time; it never runs anything you did not click."
     },
     {
       "id": "sprint.stepper.phase",
       "label": "Phase",
-      "description": "One of the four steps under the sprint title: Define, Analyse, Decide, Build.",
+      "description": "One of the four steps under the project title: Define, Analyse, Decide, Build.",
       "does": "Opens that phase. Each step shows whether it is done, in progress, needs attention, or is locked, and why.",
       "appearsOn": [
         "page.sprint.define",
@@ -26,7 +26,7 @@
         "page.sprint.build"
       ],
       "help": "Select a step to open it. A locked step says what it needs first.",
-      "explain": "The four phases are the order a sprint runs in: state the problem, analyse it, decide on it, build from it."
+      "explain": "The four phases are the order a project runs in: state the problem, analyse it, decide on it, build from it."
     },
     {
       "id": "sprint.error.dismiss",
@@ -44,17 +44,17 @@
     },
     {
       "id": "sprint.missing.ideas",
-      "label": "Go to your ideas",
-      "description": "Link shown when a sprint cannot be found.",
-      "does": "Opens the Ideas list.",
+      "label": "Go to your projects",
+      "description": "Link shown when a project cannot be found.",
+      "does": "Opens the Projects list.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
         "page.sprint.decide",
         "page.sprint.build"
       ],
-      "help": "If a sprint is not found, it may have been deleted or the server is not running.",
-      "explain": "The address names a sprint PointZero cannot find."
+      "help": "If a project is not found, it may have been deleted or the server is not running.",
+      "explain": "The address names a project PointZero cannot find."
     },
     {
       "id": "sprint.generated.text",
@@ -116,18 +116,18 @@
       "id": "define.problem.title",
       "label": "Title",
       "description": "The title field while editing the problem.",
-      "does": "Changes the sprint's title.",
+      "does": "Changes the project's title.",
       "appearsOn": [
         "page.sprint.define"
       ],
       "help": "A title is required, at least 3 characters.",
-      "explain": "The name of the sprint in lists and exports."
+      "explain": "The name of the project in lists and exports."
     },
     {
       "id": "define.problem.statement",
       "label": "Problem statement",
       "description": "The statement field while editing the problem.",
-      "does": "Changes the problem the sprint analyses.",
+      "does": "Changes the problem the project analyses.",
       "appearsOn": [
         "page.sprint.define"
       ],
@@ -148,7 +148,7 @@
     {
       "id": "define.problem.save-run",
       "label": "Save and re-run",
-      "description": "Button while editing the problem of a sprint that has results.",
+      "description": "Button while editing the problem of a project that has results.",
       "does": "Saves the change and runs all six stages again from it.",
       "affects": "Replaces the stage output.",
       "appearsOn": [
@@ -255,7 +255,7 @@
       "appearsOn": [
         "page.sprint.analyse"
       ],
-      "help": "Retry a failed or empty stage. A retry that fails leaves the sprint as it was.",
+      "help": "Retry a failed or empty stage. A retry that fails leaves the project as it was.",
       "explain": "Per-stage retry uses the other stages' output as context.",
       "menu": [
         "retry-stage"
@@ -626,9 +626,9 @@
     },
     {
       "id": "decide.research.enable",
-      "label": "Use web research for this sprint",
+      "label": "Use web research for this project",
       "description": "Checkbox in Web research.",
-      "does": "Turns web research on or off for this sprint. It is off by default.",
+      "does": "Turns web research on or off for this project. It is off by default.",
       "appearsOn": [
         "page.sprint.decide"
       ],
@@ -665,7 +665,7 @@
       "appearsOn": [
         "page.sprint.decide"
       ],
-      "help": "Edit freely. Your sprint content leaves this computer only if it is in a query.",
+      "help": "Edit freely. Your project content leaves this computer only if it is in a query.",
       "explain": "Up to 4 queries per pillar."
     },
     {
@@ -776,7 +776,7 @@
         "page.sprint.decide"
       ],
       "help": "Change it any time.",
-      "explain": "Shown on the sprint and in exports."
+      "explain": "Shown on the project and in exports."
     },
     {
       "id": "decide.disposition.clear",
@@ -793,7 +793,7 @@
       "id": "build.export.pdf",
       "label": "PDF",
       "description": "Export button.",
-      "does": "Downloads the sprint report as a PDF made by the PointZero server.",
+      "does": "Downloads the project report as a PDF made by the PointZero server.",
       "appearsOn": [
         "page.sprint.build"
       ],

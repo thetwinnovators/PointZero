@@ -146,7 +146,7 @@ export default function DecidePhase({ s }) {
       </Section>
     )
   }
-  // Computed from the pillars by code, as on the Ideas list; the stored number only if there is nothing to compute from.
+  // Computed from the pillars by code, as on the Projects list; the stored number only if there is nothing to compute from.
   const stored = Number(item.compositeScore)
   const score = computeCompositeScore(item.stage5.pillars) ?? (item.compositeScore != null && Number.isFinite(stored) ? stored : null)
   const verdict = itemVerdict(item, now)
@@ -179,7 +179,7 @@ export default function DecidePhase({ s }) {
             <Term concept="concept.pillar-coverage">
               <span className="inline-flex items-center gap-1 text-body text-ink tabular-nums">
                 {cov.pillars.scored < 5 && <AlertTriangle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
-                {cov.pillars.scored}/5 pillars{cov.pillars.scored < 5 ? ': not comparable with other sprints' : ''}
+                {cov.pillars.scored}/5 pillars{cov.pillars.scored < 5 ? ': not comparable with other projects' : ''}
               </span>
             </Term>
             <Term concept="concept.evidence-coverage">

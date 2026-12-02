@@ -10,7 +10,7 @@ export const STAGE_LABELS = {
   stage3: 'Solution concepts',
   stage4: 'Feasibility matrix',
   stage5: 'Idea scorecard',
-  stage6: 'Sprint report',
+  stage6: 'Project report',
 }
 
 export const STAGE_EXPECTED = {

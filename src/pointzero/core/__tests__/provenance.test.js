@@ -18,7 +18,7 @@ describe('origin records', () => {
     expect(originOf(markYou(it, 'followUpQuestions'), 'followUpQuestions').by).toBe('you')
   })
 
-  it('older sprints: stages are inferred as AI, other filled fields say the origin was not recorded, empty fields have none', () => {
+  it('older projects: stages are inferred as AI, other filled fields say the origin was not recorded, empty fields have none', () => {
     expect(originOf(base, 'stage1')).toMatchObject({ by: 'ai', inferred: true })
     expect(originOf(base, 'problemStatement')).toEqual({ by: 'unknown' })
     expect(originOf(base, 'stage2')).toBeNull()

@@ -148,7 +148,7 @@ function Preauth({ s, pre }) {
       <p className="text-body font-medium text-ink">What Copilot may do without asking</p>
       <p className="text-caption font-normal text-ink">Anything you do not allow here waits for you in Review. Everything the run makes is marked Pending review, and the verdict stays Provisional until you review it.</p>
       {gate('start-run') && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="start-run" label={`Run the six-stage analysis with ${pre.model}`} checked={pre.allow.includes('start-run')} onChange={(e) => toggle('allow', 'start-run', e.target.checked)} />}
-      {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Copilot's draft of the problem statement, marked provisional" description="Without it, the run stops before the sprint is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
+      {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Copilot's draft of the problem statement, marked provisional" description="Without it, the run stops before the project is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
       {gate('discovery-answers') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="discovery-answers" label="Use Copilot's drafted discovery answers, marked provisional" description="Without them, the analysis cannot run." checked={pre.provisional.includes('discovery-answers')} onChange={(e) => toggle('provisional', 'discovery-answers', e.target.checked)} />}
       {pre.researchOffered && <Checkbox pzId="doit.preauth.research" label="Search the web for recent sources" description="Queries leave this computer and go to your search service. Results arrive as drafts; only you can confirm them." checked={pre.research} onChange={(e) => setPreauth({ research: e.target.checked })} />}
       <div className="flex flex-wrap gap-3">
@@ -168,8 +168,8 @@ function Plan({ s, health, exclude, pre }) {
   const p = s.plan
   const ok = health?.state === 'ok'
   return (
-    <Card title="Plan: start a research sprint">
-      <p className="text-body text-ink">I will set up the sprint, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.</p>
+    <Card title="Plan: start a research project">
+      <p className="text-body text-ink">I will set up the project, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.</p>
       <ol className="flex flex-col gap-1.5">
         {p.steps.map((st, i) => (
           <li key={st.id} className="flex flex-col gap-0.5 border-t border-line pt-1.5">
@@ -200,7 +200,7 @@ function Plan({ s, health, exclude, pre }) {
       </dl>
       {p.assumptions.length > 0 && (
         <div className="flex flex-col gap-0.5">
-          <p className="text-caption text-ink">Assumptions (listed on the sprint for you to review; until then the verdict is Provisional):</p>
+          <p className="text-caption text-ink">Assumptions (listed on the project for you to review; until then the verdict is Provisional):</p>
           <ul className="list-disc pl-5 text-caption font-normal text-ink">{p.assumptions.map((a) => <li key={a.id}>{a.text}</li>)}</ul>
         </div>
       )}

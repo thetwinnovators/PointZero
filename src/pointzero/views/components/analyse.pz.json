@@ -143,7 +143,7 @@
       "label": "Add pain point",
       "description": "Primary button at the bottom of the new pain point form.",
       "does": "Adds the pain point to the map.",
-      "affects": "Saves a new pain point on this sprint.",
+      "affects": "Saves a new pain point on this project.",
       "appearsOn": [
         "page.sprint.analyse"
       ],
@@ -355,7 +355,7 @@
       "label": "Add solution",
       "description": "Primary button at the bottom of the new solution form.",
       "does": "Adds the solution to the map.",
-      "affects": "Saves a new solution concept on this sprint.",
+      "affects": "Saves a new solution concept on this project.",
       "appearsOn": [
         "page.sprint.analyse"
       ],

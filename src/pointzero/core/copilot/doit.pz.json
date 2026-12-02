@@ -2,15 +2,15 @@
   "tasks": [
     {
       "id": "task.new-sprint",
-      "title": "Start a research sprint",
-      "intro": "From a request in your words to a sprint with an analysis, an explained verdict and, if you want, recent web sources and a report.",
+      "title": "Start a research project",
+      "intro": "From a request in your words to a project with an analysis, an explained verdict and, if you want, recent web sources and a report.",
       "inputs": [
         {
           "id": "problem",
           "label": "Problem",
           "required": true,
           "mustAnswer": true,
-          "question": "What problem should the sprint look at? Who has it, and when?",
+          "question": "What problem should the project look at? Who has it, and when?",
           "why": "Every stage of the analysis is built on it, so Copilot cannot assume it.",
           "options": []
         },
@@ -50,9 +50,9 @@
         },
         {
           "id": "goal",
-          "label": "Goal for the sprint",
+          "label": "Goal for the project",
           "required": true,
-          "question": "What is the main outcome you want from this sprint?",
+          "question": "What is the main outcome you want from this project?",
           "why": "It decides what the plan spends time on.",
           "options": [
             "Decide whether to build",
@@ -99,9 +99,9 @@
       "steps": [
         {
           "id": "open-composer",
-          "label": "Open New sprint",
+          "label": "Open New project",
           "does": "Goes to the composer on the home page.",
-          "why": "A sprint starts from a problem statement.",
+          "why": "A project starts from a problem statement.",
           "anchor": "home.composer.statement",
           "action": "action.navigate",
           "seconds": 2,
@@ -136,9 +136,9 @@
         },
         {
           "id": "create-sprint",
-          "label": "Create the sprint",
-          "does": "Saves the new sprint and opens it.",
-          "why": "Everything after this is saved on the sprint, step by step.",
+          "label": "Create the project",
+          "does": "Saves the new project and opens it.",
+          "why": "Everything after this is saved on the project, step by step.",
           "anchor": "home.composer.start",
           "action": "action.create-sprint",
           "dependsOn": [
@@ -224,7 +224,7 @@
         {
           "id": "research",
           "label": "Search the web for recent sources",
-          "does": "Turns on web research for this sprint and searches for the pillars without backed evidence.",
+          "does": "Turns on web research for this project and searches for the pillars without backed evidence.",
           "why": "Confirmed web sources are what can lift a verdict to Build.",
           "anchor": "decide.research.enable",
           "action": "action.start-research",
@@ -258,7 +258,7 @@
         {
           "id": "export-report",
           "label": "Make the PDF report",
-          "does": "Makes the sprint report as a PDF and downloads it.",
+          "does": "Makes the project report as a PDF and downloads it.",
           "why": "A report you can share. You choose whether to make it.",
           "anchor": "build.export.pdf",
           "action": "action.export-pdf",
@@ -278,15 +278,15 @@
   "actions": [
     {
       "id": "action.create-sprint",
-      "name": "Create a sprint",
-      "description": "Saves a new sprint from the composer's title and statement (Do it for me).",
+      "name": "Create a project",
+      "description": "Saves a new project from the composer's title and statement (Do it for me).",
       "risk": "low",
       "gates": [
         "apply"
       ],
       "reversible": false,
       "tests": [
-        "create-sprint validates the title and statement, then creates the sprint through the composer"
+        "create-sprint validates the title and statement, then creates the project through the composer"
       ]
     },
     {

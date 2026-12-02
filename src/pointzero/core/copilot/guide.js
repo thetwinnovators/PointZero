@@ -55,12 +55,12 @@ export function whereIs(manifest, anchorId, ctx = {}) {
 export function unavailableReason(anchorId, ctx = {}) {
   const { item = null, running = false } = ctx
   const id = String(anchorId)
-  if (/^(define|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return 'It is inside a sprint, and no sprint is open. Open one from Ideas first.'
-  if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return 'Web research is off for this sprint, so its controls are hidden. Turn it on in Decide, under Web research.'
-  if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return 'The Decision view needs the scorecard, and this sprint has none yet. Run the analysis (stage 5 builds it).'
+  if (/^(define|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return 'It is inside a project, and no project is open. Open one from Projects first.'
+  if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return 'Web research is off for this project, so its controls are hidden. Turn it on in Decide, under Web research.'
+  if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return 'The Decision view needs the scorecard, and this project has none yet. Run the analysis (stage 5 builds it).'
   if (id === 'analyse.run.cancel' && !running) return 'Cancel appears only while the analysis is running.'
   if (id === 'analyse.run.start' && running) return 'The analysis is already running; Cancel is shown instead.'
-  if (id === 'ideas.card.retry') return 'Retry appears only on a sprint whose run failed.'
+  if (id === 'ideas.card.retry') return 'Retry appears only on a project whose run failed.'
   if (id.startsWith('build.kit.')) {
     const v = item ? itemVerdict(item)?.verdict : null
     if (v !== 'BUILD' && v !== 'VALIDATE') return 'The launch kit opens once the verdict is Build or Validate.'
@@ -98,7 +98,7 @@ export function explainElement(manifest, anchorId, { entityId = null, item = nul
         ? [`${row.name} scores ${row.score ?? '—'}/10 and weighs ${row.weight} in the score.`,
           row.qualifying ? 'It is backed by evidence that is not the model\'s own.' : 'It is not backed yet: no evidence that is not the model\'s own.',
           `Evidence: ${row.counts.discovery} of yours, ${row.counts.web} confirmed web, ${row.counts.drafts} to review.`,
-          cov ? `Across the sprint, ${cov.evidence.backed} of ${cov.evidence.total} pillars are backed; BUILD needs 60%.` : null].filter(Boolean).join('\n')
+          cov ? `Across the project, ${cov.evidence.backed} of ${cov.evidence.total} pillars are backed; BUILD needs 60%.` : null].filter(Boolean).join('\n')
         : `“${row.name}” is not one of the five pillars, so it is left out of the score and evidence on it does not count.`
       return { text, source: 'code', refs: ['concept.pillar', 'concept.evidence-coverage'], gap: false, model: null }
     }
@@ -133,13 +133,13 @@ export { SOURCES }
 export const QUICK_ACTIONS = {
   'retry-stage': { label: 'Retry this stage', needs: (c) => (c.entityId ? null : 'No stage here.') },
   'draft-evidence': { label: 'Draft evidence ideas', needs: (c) => (c.item?.stage5 ? null : 'There is no scorecard yet.') },
-  'research-pillar': { label: 'Search the web for this pillar', needs: (c) => (c.item?.researchSettings?.enabled ? null : 'Web research is off for this sprint.') },
+  'research-pillar': { label: 'Search the web for this pillar', needs: (c) => (c.item?.researchSettings?.enabled ? null : 'Web research is off for this project.') },
   'copy-text': { label: 'Copy as Markdown', needs: () => null },
 }
 
 const GO = [
   ['go-define', 'Go to Define', 'G D'], ['go-analyse', 'Go to Analyse', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
-  ['go-build', 'Go to Build', 'G B'], ['go-ideas', 'Go to Ideas', 'G I'], ['go-settings', 'Go to Settings', 'G S'],
+  ['go-build', 'Go to Build', 'G B'], ['go-ideas', 'Go to Projects', 'G I'], ['go-settings', 'Go to Settings', 'G S'],
 ]
 
 /**
@@ -169,7 +169,7 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
     ] })
   }
   groups.push({ group: 'Go to', items: [
-    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-analyse', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a sprint first.' : null })),
+    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-analyse', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a project first.' : null })),
     { id: 'open-help', label: c ? `Open Help for ${c.label}` : 'Open Help' },
   ] })
   return groups

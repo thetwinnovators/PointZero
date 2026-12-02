@@ -4,14 +4,14 @@
       "id": "page.review",
       "title": "Review",
       "route": "/review",
-      "purpose": "Everything waiting for your review, by sprint.",
+      "purpose": "Everything waiting for your review, by project.",
       "phase": "Review"
     },
     {
       "id": "page.sprint.review",
-      "title": "Sprint review",
+      "title": "Project review",
       "route": "/sprints/:id?view=review",
-      "purpose": "One sprint's review queue: decisions waiting, provisional choices, content to verify, errors and gaps; sign-off; activity.",
+      "purpose": "One project's review queue: decisions waiting, provisional choices, content to verify, errors and gaps; sign-off; activity.",
       "phase": "Review"
     }
   ],
@@ -20,7 +20,7 @@
       "id": "shell.nav.review",
       "label": "Review",
       "description": "Review in the header, with the number of items waiting.",
-      "does": "Opens everything waiting for your review, by sprint.",
+      "does": "Opens everything waiting for your review, by project.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -33,25 +33,25 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "The number shows how many items wait across your sprints.",
+      "help": "The number shows how many items wait across your projects.",
       "explain": "Items wait here until you review them; until then verdicts are Provisional."
     },
     {
       "id": "review.index.open",
       "label": "Review",
-      "description": "Review, for one sprint on the Review page.",
-      "does": "Opens that sprint's review queue.",
+      "description": "Review, for one project on the Review page.",
+      "does": "Opens that project's review queue.",
       "appearsOn": [
         "page.review"
       ],
-      "help": "Sprints are listed while anything is waiting.",
-      "explain": "Each sprint has its own queue."
+      "help": "Projects are listed while anything is waiting.",
+      "explain": "Each project has its own queue."
     },
     {
       "id": "sprint.review",
       "label": "Review",
-      "description": "Review (N) in the sprint header.",
-      "does": "Opens this sprint's review queue.",
+      "description": "Review (N) in the project header.",
+      "does": "Opens this project's review queue.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
@@ -66,7 +66,7 @@
       "id": "decide.review-now",
       "label": "Review now",
       "description": "Review now, in the Provisional banner in Decide.",
-      "does": "Opens this sprint's review queue.",
+      "does": "Opens this project's review queue.",
       "appearsOn": [
         "page.sprint.decide"
       ],
@@ -169,7 +169,7 @@
       "id": "review.item.show-me",
       "label": "Show me",
       "description": "Show me, for an item in the review queue.",
-      "does": "Highlights the item where it is in the sprint.",
+      "does": "Highlights the item where it is in the project.",
       "appearsOn": [
         "page.sprint.review"
       ],
@@ -213,12 +213,12 @@
       "id": "review.signoff",
       "label": "Sign off the review",
       "description": "Sign off the review, once nothing is pending.",
-      "does": "Records that you reviewed the sprint, with the date.",
+      "does": "Records that you reviewed the project, with the date.",
       "appearsOn": [
         "page.sprint.review"
       ],
       "help": "Available only when nothing is pending.",
-      "explain": "The sprint then shows Reviewed on {date} by you; reports are no longer labelled."
+      "explain": "The project then shows Reviewed on {date} by you; reports are no longer labelled."
     },
     {
       "id": "review.activity.session",
@@ -323,7 +323,7 @@
     {
       "id": "rule.stored-only",
       "title": "Stored-only files are never read by Copilot",
-      "explanation": "PointZero's server returns passages to Copilot only from files marked readable, and only from the sprint you are in. A stored-only file is read only when you allow it, once or always."
+      "explanation": "PointZero's server returns passages to Copilot only from files marked readable, and only from the project you are in. A stored-only file is read only when you allow it, once or always."
     },
     {
       "id": "rule.unreviewed-label",
@@ -333,7 +333,7 @@
     {
       "id": "rule.origin-recorded",
       "title": "PointZero records who wrote each part",
-      "explanation": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Copilot, or by your typing. Sprints from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing."
+      "explanation": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Copilot, or by your typing. Projects from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing."
     }
   ]
 }

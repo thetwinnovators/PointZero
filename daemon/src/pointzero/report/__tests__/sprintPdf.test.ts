@@ -142,7 +142,7 @@ describe('the diagram', () => {
 
   it('says the arrow is a claim rather than a measurement', () => {
     const svg = solutionDiagram('X', ['a pain'], 'a wedge')
-    expect(svg).toMatch(/claim the sprint made, not a result it measured/)
+    expect(svg).toMatch(/claim the project made, not a result it measured/)
   })
 })
 
@@ -279,7 +279,7 @@ describe('Phase 4c: PRD weights, coverage, launch kit, brand', () => {
     expect(html).toContain('25% weight')
     expect(html).not.toContain('99% weight')
     expect(html).toMatch(/Impact<span class="bar-w">not one of the five pillars; left out of the score/)
-    expect(html).toContain('4/5 pillars, not comparable with other sprints')
+    expect(html).toContain('4/5 pillars, not comparable with other projects')
   })
 
   it('includes the launch kit text, escapes it, and names the HTML artifacts without embedding them (FR-23)', () => {

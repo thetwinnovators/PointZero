@@ -265,7 +265,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { app, port, legacyImport, research } = await createPointZeroServer()
   if (legacyImport?.state === 'imported') {
-    console.info(`[PointZero] imported ${legacyImport.imported} sprint(s) from ${legacyImport.source}; backup at ${legacyImport.backup}`)
+    console.info(`[PointZero] imported ${legacyImport.imported} project(s) from ${legacyImport.source}; backup at ${legacyImport.backup}`)
   }
   if (legacyImport?.kitsPickedUp) {
     console.info(`[PointZero] picked up ${legacyImport.kitsPickedUp} Launch Kit(s) saved since the import`)
