@@ -16,6 +16,7 @@ import { Card, Meter, Term } from '../../design/components/Misc.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
+import { coverFor } from '../../core/covers.js'
 
 export function ScoreBlock({ row, compact = false }) {
   if (row.score == null) {
@@ -64,8 +65,12 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   const pc = row.coverage?.pillars
   const ev = row.coverage?.evidence
   const incomplete = pc && pc.scored < pc.total
+  const cover = coverFor(item)
   return (
     <Card as="article" interactive className="group/card relative flex flex-col gap-3 p-4 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-offset-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-focus" data-pz-entity="sprint" data-pz-entity-id={row.id}>
+      {/* A cover photo matched to the topic on this machine (core/covers.js); decorative. */}
+      <img src={cover.src} alt="" aria-hidden="true" loading="lazy" decoding="async" data-pz-cover={cover.key}
+        className="-mx-4 -mt-4 mb-1 h-32 w-[calc(100%+2rem)] max-w-none rounded-t-md object-cover" />
       <div className="flex items-start gap-3">
         <h3 className="min-w-0 flex-1 text-h3">
           {/* The whole card is this link: its ::after covers the card. */}

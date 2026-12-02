@@ -1,0 +1,58 @@
+// src/pointzero/core/covers.js — the cover photo on a project card (user,
+// 2026-12-02, option 2): a small fixed set of Unsplash photos that ship with
+// the app, picked on this machine by keywords in the project's own text.
+// Nothing about a project is sent anywhere to choose its cover. The photos
+// and their sources are listed in assets/covers/CREDITS.md.
+
+import health from '../assets/covers/health.jpg'
+import money from '../assets/covers/money.jpg'
+import garden from '../assets/covers/garden.jpg'
+import retail from '../assets/covers/retail.jpg'
+import work from '../assets/covers/work.jpg'
+import learning from '../assets/covers/learning.jpg'
+import transport from '../assets/covers/transport.jpg'
+import home from '../assets/covers/home.jpg'
+import software from '../assets/covers/software.jpg'
+import client from '../assets/covers/client.jpg'
+import food from '../assets/covers/food.jpg'
+import fallback from '../assets/covers/fallback.jpg'
+
+/** Each cover and the word stems that pick it, most specific first. */
+export const COVERS = [
+  { key: 'health', src: health, words: ['health', 'medic', 'pharmac', 'prescription', 'patient', 'doctor', 'nurse', 'clinic', 'hospital', 'nhs', 'care', 'drug', 'pill', 'otc', 'therapy', 'wellbeing', 'mental'] },
+  { key: 'money', src: money, words: ['money', 'financ', 'bank', 'budget', 'pay', 'payment', 'invoice', 'tax', 'account', 'saving', 'loan', 'insur', 'benefit', 'allowance', 'price', 'cost', 'billing', 'expense'] },
+  { key: 'garden', src: garden, words: ['garden', 'plot', 'allotment', 'plant', 'farm', 'grow', 'seed', 'green', 'climate', 'environment', 'sustainab'] },
+  { key: 'food', src: food, words: ['food', 'meal', 'recipe', 'grocer', 'restaurant', 'kitchen', 'cook', 'diet', 'nutrition', 'vegetable', 'cafe'] },
+  { key: 'retail', src: retail, words: ['retail', 'shop', 'store', 'ecommerce', 'e-commerce', 'customer', 'checkout', 'product', 'fashion', 'brand', 'marketplace'] },
+  { key: 'learning', src: learning, words: ['learn', 'school', 'student', 'teach', 'course', 'education', 'class', 'tutor', 'training', 'study', 'university'] },
+  { key: 'transport', src: transport, words: ['transport', 'travel', 'bus', 'train', 'commut', 'car', 'parking', 'delivery', 'logistic', 'fleet', 'ride', 'trip'] },
+  { key: 'home', src: home, words: ['home', 'house', 'housing', 'rent', 'tenant', 'landlord', 'property', 'mortgage', 'estate', 'neighbour'] },
+  { key: 'software', src: software, words: ['software', 'code', 'developer', 'api', 'app', 'platform', 'data', 'integration', 'ai', 'automation', 'tool'] },
+  { key: 'client', src: client, words: ['client', 'consult', 'workshop', 'stakeholder', 'strategy', 'meeting', 'team', 'agency', 'research'] },
+  { key: 'work', src: work, words: ['work', 'freelanc', 'job', 'office', 'staff', 'employee', 'hiring', 'remote', 'productiv', 'time', 'schedul', 'calendar'] },
+]
+export const FALLBACK = { key: 'fallback', src: fallback }
+
+const textOf = (item) => [item?.title, item?.conceptTitle, item?.problemStatement, item?.shortSummary, item?.clientProfile?.industry, item?.clientProfile?.problemYours]
+  .filter(Boolean).join(' ').toLowerCase()
+
+/**
+ * The cover for a project: the one whose word stems appear most often at the
+ * start of a word in its title, summary and problem (the title counts twice);
+ * ties go to the earlier, more specific cover; no match gets the fallback.
+ */
+export function coverFor(item) {
+  const title = String(item?.conceptTitle || item?.title || '').toLowerCase()
+  const text = `${title} ${textOf(item)}`
+  let best = FALLBACK, top = 0
+  for (const c of COVERS) {
+    let n = 0
+    for (const w of c.words) {
+      // Short stems ("ai", "bus", "car") match whole words only, so "aim" is not "ai".
+      const re = new RegExp(`\\b${w.replace(/[-]/g, '\\-')}${w.length < 4 ? 's?\\b' : ''}`, 'g')
+      n += (text.match(re) ?? []).length
+    }
+    if (n > top) { best = c; top = n }
+  }
+  return best
+}
