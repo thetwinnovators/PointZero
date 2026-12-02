@@ -18,11 +18,12 @@ import { subscribeDoIt, startDoIt, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
+import ImageViewer from './ImageViewer.jsx'
 import { subscribeCopilotHost, subscribePanel, setPanelOpen, setPanelTab, takePending, getCopilotHost } from '../../core/copilot/host.js'
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
 import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
-import { applyAction, undoAction } from '../../core/copilot/actions.js'
+import { applyAction, undoAction, planAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { auditCopilot, retrieveAttachments, setAttachmentPermission, generateImages } from '../../core/api.js'
@@ -100,6 +101,8 @@ export default function CopilotPanel() {
   const genRef = useRef(null)
   // The card being generated now; a card saved as running without it (a reload mid-run) shows as not yet generated.
   const [runningKey, setRunningKey] = useState(null)
+  // The image viewer: the set it shows, which one, and the card it came from.
+  const [viewer, setViewer] = useState(null)
 
   const sprintId = host?.kind === 'sprint' ? host.latest()?.id : null
   const messages = useMemo(() => (host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages), [host, localMessages, host?.item]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -227,6 +230,30 @@ export default function CopilotPanel() {
       : { status: 'proposed', message: r.message, plan })
   }
 
+  /** A saved image's new metadata goes back to the card, so it shows as saved. */
+  async function imageSaved(meta) {
+    setViewer((v) => (v ? { ...v, images: v.images.map((x) => (x.id === meta.id ? meta : x)) } : v))
+    const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+    await store(current.map((m) => ({ ...m, drafts: m.drafts?.map((d) => (d.images?.some((x) => x.id === meta.id) ? { ...d, images: d.images.map((x) => (x.id === meta.id ? meta : x)) } : d)) })))
+  }
+
+  /**
+   * Regenerate and Edit prompt: a new Generate card with the same request,
+   * which again needs Generate (Edit prompt opens it ready to edit).
+   */
+  async function imageAgain(plan, image, editing) {
+    setViewer(null)
+    const r = planAction(adapter.latest?.() ?? null, { action: 'generateImage', args: { ...plan.args, prompt: image.prompt } }, { ...(adapter.env ?? {}), images: imagesEnv })
+    if (!r.ok) return
+    audit(r.plan.action, 'proposed', r.plan.args)
+    const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+    await store([...current, {
+      id: newId(), role: 'copilot', at: new Date().toISOString(), source: 'none', refusals: [],
+      text: editing ? 'Edit the prompt, then Generate.' : 'The same prompt again. Generate makes a new set.',
+      drafts: [{ plan: r.plan, status: 'proposed', ...(editing ? { editing: true } : {}) }],
+    }])
+  }
+
   async function apply(msgId, i, plan) {
     if (plan.action === 'generateImage') return generate(msgId, i, plan)
     const target = plan.action === 'navigate' ? { ...adapter, navigate: navigateAnywhere } : adapter
@@ -344,7 +371,8 @@ export default function CopilotPanel() {
                 onApply={(plan) => apply(m.id, i, plan)} onDiscard={() => discard(m.id, i, d.plan)}
                 onUndo={d.undo ? () => undo(m.id, i, d) : null}
                 onCancel={d.status === 'running' ? () => genRef.current?.abort() : null}
-                images={d.images}
+                images={d.images} initialEditing={!!d.editing}
+                onOpenImage={d.images?.length ? (index) => setViewer({ images: d.images, index, plan: d.plan }) : null}
               />
             ))}
             {(m.refusals ?? []).map((r, i) => <p key={i} className="rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">Not done: {r.reason}</p>)}
@@ -403,6 +431,10 @@ export default function CopilotPanel() {
       </div>
       )}
       </div>
+      {viewer && (
+        <ImageViewer images={viewer.images} index={viewer.index} onClose={() => setViewer(null)} onSaved={imageSaved}
+          onRegenerate={(img) => imageAgain(viewer.plan, img, false)} onEditPrompt={(img) => imageAgain(viewer.plan, img, true)} />
+      )}
     </aside>
   )
 }

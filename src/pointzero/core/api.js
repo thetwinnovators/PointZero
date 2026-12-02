@@ -62,6 +62,9 @@ export const getImageQuota     = ()      => call('/images/quota')
 /** Make images; abort `signal` to cancel (the server stops the provider call and gives back the quota). */
 export const generateImages    = (body, signal) => call('/images/generate', { method: 'POST', body, signal })
 export const getImageMeta      = (id)    => call(`/images/${id}/meta`)
+/** Save to Media: keep the image, with alt text the person wrote ('person') or accepted from a model ('ai'). */
+export const saveImageToMedia  = (id, { alt = '', altBy = 'person' } = {}) => call(`/images/${encodeURIComponent(id)}/save`, { method: 'POST', body: { alt, altBy } })
+export const listSavedImages   = ()      => call('/images/saved')
 
 /** A generated image's bytes, as a Blob (the token cannot go on an <img src>). */
 export async function imageBlob(id) {

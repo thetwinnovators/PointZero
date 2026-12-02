@@ -43,8 +43,8 @@ function ImagePreview({ p, editing, value, setValue, done }) {
   )
 }
 
-export default function DraftCard({ plan, status, message, onApply, onDiscard, onUndo, onCancel, images, onOpenImage }) {
-  const [editing, setEditing] = useState(false)
+export default function DraftCard({ plan, status, message, onApply, onDiscard, onUndo, onCancel, images, onOpenImage, initialEditing = false }) {
+  const [editing, setEditing] = useState(initialEditing)
   const p = plan.preview ?? {}
   const isImage = p.kind === 'image'
   const [value, setValue] = useState((isImage ? p.prompt : plan.preview?.after) ?? '')

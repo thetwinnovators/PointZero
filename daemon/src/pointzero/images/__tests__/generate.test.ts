@@ -183,3 +183,17 @@ describe('quota and media', () => {
     expect(m.listSaved().map((x) => x.alt)).toEqual(['A cafe at dawn'])
   })
 })
+
+describe('Save to Media', () => {
+  it('keeps an image with its alt text and who wrote it, and lists it', async () => {
+    const { app } = await server(vi.fn(ok))
+    const [img] = (await gen(app, { prompt: 'a cafe', count: 1 })).json().images
+    expect((await app.inject({ method: 'GET', url: '/api/images/saved', headers: H })).json().images).toEqual([])
+    const r = await app.inject({ method: 'POST', url: `/api/images/${img.id}/save`, headers: H, payload: { alt: 'A cafe at dawn', altBy: 'ai' } })
+    expect(r.json()).toMatchObject({ saved: true, alt: 'A cafe at dawn', altBy: 'ai', aiGenerated: true })
+    expect((await app.inject({ method: 'GET', url: '/api/images/saved', headers: H })).json().images.map((x: any) => x.id)).toEqual([img.id])
+    expect((await app.inject({ method: 'POST', url: '/api/images/img_ffffffffffffffff/save', headers: H, payload: {} })).statusCode).toBe(404)
+    expect((await app.inject({ method: 'POST', url: `/api/images/${img.id}/save`, headers: H, payload: { alt: 'x'.repeat(301) } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: `/api/images/${img.id}/save`, payload: {} })).statusCode).toBe(401)
+  })
+})

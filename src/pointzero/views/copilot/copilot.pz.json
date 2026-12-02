@@ -346,6 +346,168 @@
       ],
       "help": "Open one to see it large, download it, or save it to Media.",
       "explain": "Generated images are marked AI-generated and stay out of your project; nothing is saved until you choose Save to Media."
+    },
+    {
+      "id": "image.viewer",
+      "label": "Image viewer",
+      "description": "Dialog that shows a set of AI-generated images large.",
+      "does": "Shows one image large over the whole set, with what made it.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Use the arrow keys to move through the set; Escape closes it.",
+      "explain": "Generated images are marked AI-generated, with the prompt, provider, model, seed and date. Nothing goes into a project."
+    },
+    {
+      "id": "image.viewer.close",
+      "label": "Close",
+      "description": "Close button of the image viewer.",
+      "does": "Closes the viewer.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Focus goes back to what opened it.",
+      "explain": "Generated images are marked AI-generated, with the prompt, provider, model, seed and date. Nothing goes into a project."
+    },
+    {
+      "id": "image.viewer.thumb",
+      "label": "Image in the set",
+      "description": "Thumbnail in the image viewer.",
+      "does": "Shows that image large.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Arrow keys, Home and End move between them.",
+      "explain": "Generated images are marked AI-generated, with the prompt, provider, model, seed and date. Nothing goes into a project."
+    },
+    {
+      "id": "image.viewer.alt",
+      "label": "Alt text",
+      "description": "Text box in the image viewer.",
+      "does": "Holds the description saved with the image.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Write one sentence on what the image shows, for people who cannot see it.",
+      "explain": "A suggestion from the vision model is marked as AI-written until you change it."
+    },
+    {
+      "id": "image.viewer.suggest-alt",
+      "label": "Suggest alt text",
+      "description": "Button under the alt text box.",
+      "does": "Asks the vision model chosen in Settings to describe the image.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Check the suggestion before saving; it is AI-written.",
+      "explain": "The image goes to the vision model in Ollama on this computer, not off it."
+    },
+    {
+      "id": "image.viewer.save",
+      "label": "Save to Media",
+      "description": "The viewer's main button.",
+      "does": "Keeps the image and its alt text.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Saved images are listed in Settings, Image generation.",
+      "explain": "Images nobody saves are removed after a week. Saving never puts an image into a project."
+    },
+    {
+      "id": "image.viewer.download",
+      "label": "Download",
+      "description": "Button in the image viewer.",
+      "does": "Downloads the image file.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "The file name starts with pointzero-ai-image so it is clear it is AI-generated.",
+      "explain": "Generated images are marked AI-generated, with the prompt, provider, model, seed and date. Nothing goes into a project."
+    },
+    {
+      "id": "image.viewer.regenerate",
+      "label": "Regenerate",
+      "description": "Button in the image viewer, for images from Copilot.",
+      "does": "Closes the viewer and gives a new Generate card with the same prompt.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Nothing is made until you press Generate.",
+      "explain": "It counts against today's limit like any Generate."
+    },
+    {
+      "id": "image.viewer.edit-prompt",
+      "label": "Edit prompt",
+      "description": "Button in the image viewer, for images from Copilot.",
+      "does": "Closes the viewer and gives a new Generate card, open to edit.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Change the prompt, then press Generate.",
+      "explain": "The prompt you approve is the only thing sent to the provider."
     }
   ]
 }

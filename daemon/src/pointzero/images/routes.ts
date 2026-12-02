@@ -8,6 +8,8 @@
 //                               → { images: [meta], failed, message?, quota }
 //   GET  /api/images/:id        the image bytes
 //   GET  /api/images/:id/meta   its metadata (AI-generated, prompt, provider, model, seed, date)
+//   POST /api/images/:id/save   { alt, altBy: 'person' | 'ai' }: Save to Media (kept; never put in a project)
+//   GET  /api/images/saved      { images: [meta] }: what was saved, newest first
 //
 // Every route needs the server's token (requireAuth). Generate validates and
 // caps what it is asked (count 1–4, fixed sizes per aspect ratio, prompt
@@ -191,6 +193,20 @@ export function registerImageRoutes(api: FastifyInstance, images: ImageService, 
     } finally {
       reply.raw.off('close', onClose)
     }
+  })
+
+  // Media: generated images the person chose to keep (no media library exists; this is its place).
+  api.get('/images/saved', async (req, reply) => {
+    if (!requireAuth(req, reply)) return reply
+    return { images: images.media.listSaved() }
+  })
+  api.post('/images/:id/save', async (req: any, reply) => {
+    if (!requireAuth(req, reply)) return reply
+    const alt = typeof req.body?.alt === 'string' ? req.body.alt : ''
+    if (alt.length > 300) return reply.code(400).send({ error: 'Keep alt text under 300 characters.' })
+    const altBy = req.body?.altBy === 'ai' ? 'ai' : 'person'
+    const m = images.media.save(String(req.params.id), sanitizePrompt(alt, 300), altBy)
+    return m ?? reply.code(404).send({ error: 'No such image. Images nobody saved are removed after a week.' })
   })
 
   api.get('/images/:id', async (req: any, reply) => {

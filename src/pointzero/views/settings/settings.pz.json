@@ -343,6 +343,17 @@
       ],
       "help": "Use it after saving a token or an address.",
       "explain": "For Cloudflare it checks the token and the model with a model search, so it does not use the free allowance."
+    },
+    {
+      "id": "settings.images.saved",
+      "label": "Saved image",
+      "description": "Thumbnail in the Saved images list of the Image generation card.",
+      "does": "Opens the image in the image viewer.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Change its alt text or download it there.",
+      "explain": "These are the AI-generated images you saved to Media; none of them is in a project."
     }
   ]
 }
