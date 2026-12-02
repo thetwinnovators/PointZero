@@ -13,6 +13,7 @@ import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbu
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Segmented, EmptyState, Skeleton } from '../../design/components/Misc.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
 import IdeaCard from './IdeaCard.jsx'
 import IdeaTable from './IdeaTable.jsx'
 import Suggested from './Suggested.jsx'
@@ -224,6 +225,8 @@ export default function IdeasView() {
           <Button pzId="ideas.reload" variant="tertiary" size="sm" onClick={refresh} className="ml-1">try again</Button>
         </div>
       )}
+
+      {scouting && <Generating label="Scout is suggesting ideas from your projects…" />}
 
       <Suggested proposals={proposals} busy={proposalBusy} onApprove={approve} onReject={dismiss} onDefer={(it) => setDeferred((d) => new Set(d).add(it.id))} />
 

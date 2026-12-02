@@ -1,5 +1,6 @@
 // src/pointzero/views/sprint/parts.jsx — pieces the four phases share.
 
+import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { useId, useState } from 'react'
 import {
@@ -51,12 +52,7 @@ export function GeneratedField({
         <>
           {!generating && <OriginChip origin={origin} />}
           {extraActions}
-          {generating ? (
-            <>
-              <span className="text-caption font-normal text-ink" role="status">{busyText}</span>
-              <Button pzId="sprint.generated.stop" data-pz-entity-id={pzId} variant="destructive" size="sm" icon={Square} onClick={onStop}>Stop</Button>
-            </>
-          ) : (
+          {!generating && (
             <Button pzId={pzId} variant="secondary" size="sm" icon={Sparkles} onClick={onGenerate} disabled={disabled}>
               {has ? regenerateLabel : generateLabel}
             </Button>
@@ -78,6 +74,11 @@ export function GeneratedField({
         className="w-full resize-y rounded-md border border-ink-muted bg-page px-3 py-2 text-body text-ink disabled:bg-subtle"
       />
       {badge}
+      {/* While the model writes: progress where the text arrives, kept in view (user, 2026-12-02). */}
+      {generating && (
+        <Generating label={busyText} follow={value} lines={has ? 0 : 3}
+          action={<Button pzId="sprint.generated.stop" data-pz-entity-id={pzId} variant="destructive" size="sm" icon={Square} onClick={onStop}>Stop</Button>} />
+      )}
       {has && !generating && (
         <div className="flex flex-col gap-2">
           <button

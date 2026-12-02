@@ -122,6 +122,12 @@
     animation: pz-shimmer 1.6s linear infinite;
   }
 
+  /* AI generating (Generating.jsx): a segment sweeps along a thin track,
+     steady and continuous, so the page never looks frozen while a local model
+     works. Primary teal on the line grey; no new colours. */
+  @keyframes pz-progress { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+  .pz-progress-bar { width: 30%; animation: pz-progress 1.6s var(--ease-in-out-strong) infinite; }
+
   /* The landing page's waves (GradientWaves.jsx), fading out downwards so
      the form below sits on the plain page. */
   .gradient-waves-container { position: relative; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
@@ -147,6 +153,7 @@
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
+    .pz-progress-bar { animation: none; transform: none; width: 100%; opacity: 0.5; }
     *,
     *::before,
     *::after {

@@ -11,6 +11,7 @@
 // citations, AT-6); Delete asks first (AT-11).
 
 import { Skeleton } from '../../design/components/Misc.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Paperclip, FileText, Eye, Lock, Download, Trash2, X, AlertTriangle, Upload } from 'lucide-react'
@@ -231,6 +232,8 @@ export default function AttachmentsPanel({ s }) {
           </div>
         </div>
       )}
+
+      {busy && <Generating label="Uploading. For each file Copilot may read, it then writes a short summary for you to check…" lines={2} />}
 
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
       {files && files.length === 0 && !pending && <p className="text-body text-ink">No files yet.</p>}

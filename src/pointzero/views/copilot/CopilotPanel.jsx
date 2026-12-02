@@ -335,7 +335,13 @@ export default function CopilotPanel() {
             )}
           </div>
         )))}
-        {busy && <p className="whitespace-pre-wrap text-body text-ink" role="status">{streaming || 'Thinking…'}</p>}
+        {busy && (
+          // The list follows the answer as it streams; the bar shows it is still coming (user, 2026-12-02).
+          <div className="flex flex-col gap-2" role="status">
+            <p className="whitespace-pre-wrap text-body text-ink">{streaming || 'Thinking…'}</p>
+            <div className="h-1 overflow-hidden rounded-xs bg-line" aria-hidden="true"><div className="pz-progress-bar h-full rounded-xs bg-copilot" /></div>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-2 border-t border-line px-4 py-3">

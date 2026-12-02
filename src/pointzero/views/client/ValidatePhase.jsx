@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Lightbulb, Plus, Sparkles, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import {
@@ -80,12 +81,7 @@ export default function ValidatePhase({ s, next }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {drafting ? (
-            <>
-              <span className="text-body text-ink" role="status">Drafting hypotheses from Frame…</span>
-              <Button pzId="validate.draft.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>
-            </>
-          ) : (
+          {!drafting && (
             <Button pzId="validate.draft" variant={next === 'draft' && !formOpen ? 'primary' : 'secondary'} icon={Sparkles} disabled={!hasProblem} onClick={draft}
               title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
               Draft from Frame
@@ -94,6 +90,11 @@ export default function ValidatePhase({ s, next }) {
           <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
           {!hasProblem && <span className="text-caption font-normal text-ink">Describe the problem in Frame to draft hypotheses.</span>}
         </div>
+
+        {drafting && (
+          <Generating label="Drafting hypotheses from Frame…"
+            action={<Button pzId="validate.draft.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
+        )}
 
         {adding && (
           <div className="rounded-md border border-line bg-page p-4 shadow-card">

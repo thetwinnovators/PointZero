@@ -3,10 +3,11 @@
 // specific messages for empty responses (FR-17), raw output (FR-19), and the
 // stage results. A failed stage never hides the others.
 
+import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { combinedOrigin, originOf } from '../../core/provenance.js'
 import { markEdited } from '../../core/provenance.js'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle,
   ListChecks, Lightbulb, Scale, ScrollText, Swords, FileText,
@@ -27,12 +28,6 @@ const STATE = {
   'not-started': { icon: Circle, word: 'Not started', cls: 'text-ink' },
 }
 
-function Elapsed({ since }) {
-  const [t, setT] = useState(() => Date.now())
-  useEffect(() => { const h = setInterval(() => setT(Date.now()), 1000); return () => clearInterval(h) }, [])
-  const sec = Math.max(0, Math.round((t - since) / 1000))
-  return <span className="tabular-nums">{Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</span>
-}
 
 /** Which results tab shows each stage's output (the scorecard, stage 5, is read in Decide). */
 const STAGE_TAB = { stage1: 'problem', stage2: 'ideation', stage3: 'ideation', stage4: 'feasibility', stage6: 'report' }
@@ -74,11 +69,7 @@ function RunPanel({ s, tab, onView, next }) {
       </div>
       {!ready && <p className="text-body text-ink">Answer the discovery questions in Define first; the analysis reads them.</p>}
       {isRunning && (
-        <p className="flex flex-wrap items-center gap-2 text-body text-ink" role="status" aria-live="polite">
-          <Loader2 size={16} strokeWidth={1.5} className="animate-spin text-primary" aria-hidden="true" />
-          {lastLog || 'Starting…'}
-          {s.runStartedAt && <span className="ml-auto text-caption font-normal">Elapsed <Elapsed since={s.runStartedAt} /></span>}
-        </p>
+        <Generating label={lastLog || 'Starting…'} follow={lastLog} since={s.runStartedAt} lines={0} className="p-3" />
       )}
       {!isRunning && item.status === 'failed' && item.error && (
         <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{item.error}</p>

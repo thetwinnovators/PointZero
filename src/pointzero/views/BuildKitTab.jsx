@@ -5,9 +5,10 @@
 // Report tab and surface failures through the parent's generateError banner
 // (via onError). Kit state persists in localStorage — see buildKit.js header
 // for why it can't live on the venture item yet.
+import { Generating } from '../design/components/Generating.jsx'
 import { useState, useEffect, useRef } from 'react'
 import {
-  Rocket, Lock, Globe, ListChecks, FlaskConical, FileText, RefreshCw,
+  Rocket, Lock, Globe, ListChecks, FlaskConical, FileText,
   Check, Clipboard, Download, ExternalLink, ChevronDown, ChevronRight, Sparkles,
   AppWindow,
 } from 'lucide-react'
@@ -63,17 +64,11 @@ function GenerateAction({ onClick, label, regenerate, disabled, entity }) {
   )
 }
 
+/** Progress where the kit is being written, kept in view (user, 2026-12-02). */
 function BusyRow({ label, hasOutput, onStop }) {
   return (
-    <div className="flex items-center gap-2" role="status">
-      <RefreshCw size={14} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
-      <span className="text-caption font-normal text-ink">{hasOutput ? label : WARMUP_HINT}</span>
-      {onStop && (
-        <Button pzId="build.kit.stop" variant="destructive" size="sm" onClick={onStop}>
-          Stop
-        </Button>
-      )}
-    </div>
+    <Generating label={hasOutput ? label : WARMUP_HINT} follow={label} lines={hasOutput ? 0 : 3}
+      action={onStop ? <Button pzId="build.kit.stop" variant="destructive" size="sm" onClick={onStop}>Stop</Button> : null} />
   )
 }
 

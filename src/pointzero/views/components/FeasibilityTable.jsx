@@ -1,4 +1,5 @@
 // src/pointzero/views/components/FeasibilityTable.jsx
+import { Generating } from '../../design/components/Generating.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { Sparkles, RefreshCw, AlertCircle, RotateCcw, Square, LayoutGrid, Table2 } from 'lucide-react'
 import { streamChat } from '../../lib/llm/ollama.js'
@@ -212,21 +213,17 @@ export default function FeasibilityTable({ factors, item, onChange }) {
           </div>
         )}
 
-        {evaluating ? (
-          <div className="flex items-center gap-2">
-            <span className="max-w-[260px] truncate font-mono text-caption font-normal tabular-nums text-ink" aria-live="polite">
-              {streamStatus}
-            </span>
-            <Button pzId="analyse.feasibility.stop" variant="destructive" size="sm" icon={Square} onClick={handleAbort}>
-              Stop
-            </Button>
-          </div>
-        ) : (
+        {!evaluating && (
           <Button pzId="analyse.feasibility.reevaluate" variant="secondary" size="sm" icon={Sparkles} onClick={handleReevaluate}>
             Reevaluate with PointZero
           </Button>
         )}
       </div>
+
+      {evaluating && (
+        <Generating label={streamStatus || 'Reevaluating the factors…'} follow={streamStatus} lines={0}
+          action={<Button pzId="analyse.feasibility.stop" variant="destructive" size="sm" icon={Square} onClick={handleAbort}>Stop</Button>} />
+      )}
 
       {view === 'board' && (
         <FeasibilityBoard
