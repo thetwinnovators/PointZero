@@ -25,25 +25,72 @@ const str = (v, max = 400) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(
 
 // ── The business model framework (built so another can be added later) ──────
 
-/** The Business Model Canvas, as cards (§3.2): 8 blocks, in reading order. */
+/**
+ * The Business Model Canvas, as cards (§3.2; 9 blocks, user 2026-12-02), in
+ * the order it is filled in (`n`): customers first, costs last. Cost
+ * structure and revenue streams hold figures, so they are `money` blocks: the
+ * model drafts them only from what the research states, and otherwise the
+ * block asks you for them (`question`).
+ */
 export const CANVAS = {
   key: 'canvas',
   label: 'Business Model Canvas',
   blocks: [
-    { key: 'partners', label: 'Key partners', ask: 'Who they rely on outside the business.' },
-    { key: 'activities', label: 'Key activities', ask: 'What they must do well to deliver.' },
-    { key: 'resources', label: 'Key resources', ask: 'What they need to have: people, systems, licences.' },
-    { key: 'value', label: 'Value proposition', ask: 'Why customers choose them.' },
-    { key: 'channels', label: 'Channels', ask: 'How they reach and serve customers.' },
-    { key: 'segments', label: 'Customer segments', ask: 'Who they serve.' },
-    { key: 'costs', label: 'Cost structure', ask: 'What costs the most to run.' },
-    { key: 'revenue', label: 'Revenue streams', ask: 'Where the money comes from.' },
+    { key: 'segments', n: 1, label: 'Customer segments', ask: 'Who they create value for, and which customers matter most.' },
+    { key: 'value', n: 2, label: 'Value propositions', ask: 'What they deliver, and which customer problems or needs it answers.' },
+    { key: 'channels', n: 3, label: 'Channels', ask: 'How they reach customers and deliver to them.' },
+    { key: 'relationships', n: 4, label: 'Customer relationships', ask: 'The relationship each segment expects: self-service, personal, community.' },
+    { key: 'revenue', n: 5, label: 'Revenue streams', money: true, ask: 'What customers pay for, how they pay, and how much each stream brings in.', question: 'Where does the money come from, and roughly how much does each stream bring in a year?' },
+    { key: 'resources', n: 6, label: 'Key resources', ask: 'What they must have: people, systems, data, licences, money.' },
+    { key: 'activities', n: 7, label: 'Key activities', ask: 'What they must do well to deliver.' },
+    { key: 'partners', n: 8, label: 'Key partners', ask: 'Who they rely on outside the business: suppliers, partners.' },
+    { key: 'costs', n: 9, label: 'Cost structure', money: true, ask: 'The biggest costs, fixed and variable, and what they come to.', question: 'What are the biggest costs of running the business, and roughly how much is each a year?' },
   ],
 }
+export const COST_KINDS = [
+  { value: 'fixed', label: 'Fixed' },
+  { value: 'variable', label: 'Variable' },
+]
+export const REVENUE_KINDS = [
+  { value: 'sale', label: 'Sale' },
+  { value: 'usage', label: 'Usage fee' },
+  { value: 'subscription', label: 'Subscription' },
+  { value: 'rental', label: 'Rental or leasing' },
+  { value: 'licensing', label: 'Licensing' },
+  { value: 'commission', label: 'Commission or brokerage' },
+  { value: 'advertising', label: 'Advertising' },
+  { value: 'other', label: 'Other' },
+]
+const MONEY_BLOCKS = CANVAS.blocks.filter((b) => b.money).map((b) => b.key)
 export const FRAMEWORKS = { canvas: CANVAS }
+
+/**
+ * The Value Proposition Canvas (user, 2026-12-02), in Peter J. Thomson's
+ * arrangement: the product side (benefits, features, experience, the product
+ * and its ideal customer) and the customer side (wants, needs, fears and the
+ * substitutes they use today). Each block holds cards, like the Business
+ * Model Canvas; the hypothesis type follows the block.
+ */
+export const VALUE_CANVAS = {
+  key: 'valueProp',
+  label: 'Value Proposition Canvas',
+  credit: 'Value Proposition Canvas by Peter J. Thomson, after Steve Blank, Clayton Christensen, Seth Godin, Yves Pigneur and Alex Osterwalder (CC BY-SA 3.0).',
+  blocks: [
+    { key: 'benefits', side: 'product', label: 'Benefits', type: 'business', ask: 'What the product does for the customer: how it makes their life easier or better.' },
+    { key: 'features', side: 'product', label: 'Features', type: 'business', ask: 'The facts of how it works.' },
+    { key: 'experience', side: 'product', label: 'Experience', type: 'ux', ask: 'How owning or using it makes the customer feel.' },
+    { key: 'product', side: 'product', label: 'Product', type: 'business', ask: 'The product or service, named in a few words.' },
+    { key: 'customer', side: 'product', label: 'Ideal customer', type: 'user', ask: 'Who it is for.' },
+    { key: 'wants', side: 'customer', label: 'Wants', type: 'user', ask: 'The emotional pull: what they want to be, do or have.' },
+    { key: 'needs', side: 'customer', label: 'Needs', type: 'user', ask: 'The rational jobs they must get done, including ones they may not know about yet.' },
+    { key: 'fears', side: 'customer', label: 'Fears', type: 'user', ask: 'What worries them, including the risk and effort of switching.' },
+    { key: 'substitutes', side: 'customer', label: 'Substitutes', type: 'market', ask: 'What they do today instead: competitors, habits and workarounds.' },
+  ],
+}
+const VALUE_KEYS = VALUE_CANVAS.blocks.map((b) => b.key)
 export const frameworkOf = (item) => FRAMEWORKS[item?.businessFramework] ?? CANVAS
 const BLOCK_KEYS = CANVAS.blocks.map((b) => b.key)
-export const blockLabel = (k) => CANVAS.blocks.find((b) => b.key === k)?.label ?? k
+export const blockLabel = (k) => [...CANVAS.blocks, ...VALUE_CANVAS.blocks].find((b) => b.key === k)?.label ?? k
 
 export const STAKEHOLDER_GROUPS = [
   { value: 'decision', label: 'Decision maker' },
@@ -107,6 +154,9 @@ export const SECTIONS = {
     fields: [
       { key: 'block', label: 'Canvas block', kind: 'select', options: CANVAS.blocks.map((b) => ({ value: b.key, label: b.label })), required: true },
       { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 8, placeholder: 'Example: Most revenue comes from prescription fees, not shop sales.' },
+      { key: 'figure', label: 'Figure', kind: 'text', onlyFor: { block: MONEY_BLOCKS }, placeholder: 'Example: about £2.1m a year, or 70% of revenue' },
+      { key: 'costKind', label: 'Fixed or variable', kind: 'select', optional: true, options: COST_KINDS, onlyFor: { block: ['costs'] } },
+      { key: 'revenueKind', label: 'How customers pay', kind: 'select', optional: true, options: REVENUE_KINDS, onlyFor: { block: ['revenue'] } },
     ],
   },
   operations: {
@@ -130,9 +180,19 @@ export const SECTIONS = {
     ],
   },
   intents: { key: 'intents', store: 'intents', phase: 'users', title: 'Intents', noun: 'intent', anchor: 'users.entry' },
+  valueProp: {
+    key: 'valueProp', store: 'valueProposition', phase: 'users', title: 'Value proposition', noun: 'card', hypothesisType: 'user', anchor: 'users.entry',
+    fields: [
+      { key: 'block', label: 'Canvas block', kind: 'select', options: VALUE_CANVAS.blocks.map((b) => ({ value: b.key, label: b.label })), required: true },
+      { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 3, placeholder: 'Example: Patients want to stop chasing the pharmacy.' },
+    ],
+  },
 }
 export const SECTION_KEYS = Object.keys(SECTIONS)
 export const BUSINESS_SECTIONS = ['canvas', 'operations', 'stakeholders']
+
+/** Whether a field applies to an entry: some only to some blocks (`onlyFor: { block: [...] }`). */
+export const appliesTo = (f, values) => !f.onlyFor || Object.entries(f.onlyFor).every(([k, allowed]) => allowed.includes(values?.[k]))
 
 /** The fields an entry of this section (and intent kind) records. */
 export const fieldsOf = (section, kind) => (section === 'intents' ? INTENT_KINDS[kind]?.fields ?? [] : SECTIONS[section]?.fields ?? [])
@@ -177,7 +237,8 @@ function cleanFields(section, kind, fields) {
   const out = {}
   for (const f of fieldsOf(section, kind)) {
     let v = fields[f.key]
-    if (f.kind === 'select') v = f.options.some((o) => o.value === v) ? v : DEFAULTS[f.key] ?? f.options[0].value
+    const valid = (x) => f.options.some((o) => o.value === x)
+    if (f.kind === 'select') v = valid(v) || (f.optional && !v) ? v || '' : valid(DEFAULTS[f.key]) ? DEFAULTS[f.key] : f.options[0].value
     else v = String(v ?? '').trim().slice(0, f.kind === 'textarea' ? 600 : 300)
     out[f.key] = v
   }
@@ -298,12 +359,15 @@ export function hypothesisWording(section, e) {
     case 'business': return `We believe that the client wants to ${lower(bare(e.text)).replace(/^to /, '')}${e.why ? ` because ${lower(bare(e.why))}` : ''}.`
     case 'user': return `We believe that ${e.segment ? lower(bare(e.segment)) : 'users'} want to ${lower(bare(e.text)).replace(/^(i want to|to) /i, '')}${e.soThat ? ` so that ${lower(bare(e.soThat))}` : ''}.`
     case 'ui': return `We believe that ${lower(bare(e.screen))} must let the user ${lower(bare(e.text))}.`
+    case 'valueProp': return `We believe that ${lower(bare(e.text))} (value proposition: ${blockLabel(e.block).toLowerCase()}).`
     default: return ''
   }
 }
 
 /** The hypothesis type an entry becomes. */
-export const hypothesisTypeOf = (section, e) => (section === 'intents' ? INTENT_KINDS[e.kind]?.hypothesisType : SECTIONS[section]?.hypothesisType) ?? 'business'
+export const hypothesisTypeOf = (section, e) => (section === 'intents' ? INTENT_KINDS[e.kind]?.hypothesisType
+  : section === 'valueProp' ? VALUE_CANVAS.blocks.find((b) => b.key === e.block)?.type
+    : SECTIONS[section]?.hypothesisType) ?? 'business'
 
 /** Add a hypothesis made from an entry, linked to it. Returns { item, hypothesis }. */
 export function sendToRegister(item, section, id, fields, opts) {
@@ -455,10 +519,23 @@ export function businessSummary(item) {
   }
 }
 
+/** What the Value Proposition Canvas holds, computed by code: cards per side, drafts, empty blocks. */
+export function valueSummary(item) {
+  const cards = accepted(item, 'valueProp')
+  const side = (k) => cards.filter((c) => VALUE_CANVAS.blocks.find((b) => b.key === c.block)?.side === k).length
+  return {
+    cards: cards.length, product: side('product'), customer: side('customer'),
+    pending: entries(item, 'valueProp').filter(isPending).length,
+    emptyBlocks: VALUE_CANVAS.blocks.filter((b) => !cards.some((c) => c.block === b.key)),
+  }
+}
+
+export const USERS_SECTIONS = ['intents', 'valueProp']
+
 /** Drafts waiting, per phase: { business, users }. */
 export const pendingByPhase = (item) => ({
   business: BUSINESS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
-  users: entries(item, 'intents').filter(isPending).length,
+  users: USERS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
 })
 
 /** Phases 2 and 3 as Copilot reads them (CD-18): labelled, masked, short. */
@@ -471,18 +548,20 @@ export function discoveryFacts(item, { limit = 6 } = {}) {
   if (steps.length) lines.push('Operations, in order:', ...steps.map((e) => `- [${label(e)}] ${maskClient(e.text, item).slice(0, 120)}${e.bottleneck ? ` (likely bottleneck: ${maskClient(e.bottleneck, item).slice(0, 80)})` : ''}`))
   const people = entries(item, 'stakeholders').slice(0, limit)
   if (people.length) lines.push('Stakeholders:', ...people.map((e) => `- [${label(e)}; influence ${optLabel(INFLUENCE, e.influence)}; ${e.heard === 'yes' ? 'heard from' : 'not heard from yet'}] ${maskClient(e.text, item).slice(0, 100)}`))
+  const vp = entries(item, 'valueProp').slice(0, limit + 4)
+  if (vp.length) lines.push('Value Proposition Canvas:', ...vp.map((e) => `- [${label(e)}; ${blockLabel(e.block)}] ${maskClient(e.text, item).slice(0, 140)}`))
   const map = intentMap(item)
   if (map.counts.intents) lines.push(`Intent map (computed by PointZero): ${map.business.length} business, ${map.user.length} user, ${map.ui.length} UI intents; ${map.counts.gaps} gaps, ${map.counts.conflicts} conflicts marked.`)
-  return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders and intents: none yet.'
+  return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders, intents and value proposition: none yet.'
 }
 
 // ── Model drafts (same rules as the register, CD-20) ──────────────────────────
 
 const ASK = {
   canvas: {
-    task: `Draft a Business Model Canvas of how the client's business works today, as 8 to 14 short cards, one or two per block. Blocks: ${BLOCK_KEYS.join(', ')}. Describe their existing business, not a product, fix or project to build for them.`,
-    shape: '{"cards":[{"block":"...","text":"...","basedOn":["..."]}]}',
-    note: 'text: one short belief about how the client works today in that block, a hypothesis, not a fact. Never a recommendation or a plan.',
+    task: `Draft a Business Model Canvas of how the client's business works today, as 9 to 16 short cards, one or two per block. Blocks: ${BLOCK_KEYS.join(', ')}. Describe their existing business, not a product, fix or project to build for them. For ${MONEY_BLOCKS.join(' and ')}, write a card only when the facts or files state it, and never estimate a figure: leave those blocks out otherwise, and the consultant will ask the client.`,
+    shape: '{"cards":[{"block":"...","text":"...","figure":"","basedOn":["..."]}]}',
+    note: 'text: one short belief about how the client works today in that block, a hypothesis, not a fact. Never advice or a plan. figure: only for costs and revenue, copied from the facts or files, else "".',
   },
   operations: {
     task: 'Draft how work most likely flows at the client, from a request coming in to it being delivered, as 4 to 8 steps in order.',
@@ -498,6 +577,11 @@ const ASK = {
     task: 'Draft the intents: 2 to 3 business intents (what the organisation wants to achieve), 3 to 5 user intents (what each kind of user wants to do), and 3 to 6 UI intents (what a screen or step must let the user do). Link each user intent to the business intents it serves, and each UI intent to the user intents it serves, by id. List any pair of intents that pull against each other as a conflict.',
     shape: '{"business":[{"id":"B1","intent":"...","why":"...","measure":"..."}],"user":[{"id":"U1","segment":"...","want":"...","soThat":"...","serves":["B1"]}],"ui":[{"id":"S1","screen":"...","mustLet":"...","communicate":"...","serves":["U1"]}],"conflicts":[{"a":"B1","b":"U2","note":"..."}]}',
     note: 'want is what the user wants to do, without "I want to". mustLet is what the screen must let them do. Use ids B1, B2… U1… S1…; conflicts may be empty.',
+  },
+  valueProp: {
+    task: `Draft a Value Proposition Canvas for the client's main product or service as it is today, as 10 to 16 short cards, one to three per block. Product side: ${VALUE_KEYS.slice(0, 5).join(', ')}. Customer side: ${VALUE_KEYS.slice(5).join(', ')}. Describe what the client offers now and the customers they serve, not a product to build for them.`,
+    shape: '{"cards":[{"block":"...","text":"...","basedOn":["..."]}]}',
+    note: 'block is one of the block names given. text: one short belief, a hypothesis, not a fact. wants are emotional, needs are rational, fears include the cost of switching, substitutes are what customers do today instead.',
   },
 }
 
@@ -534,6 +618,15 @@ const pick = (opts, v, fallback) => {
   const k = String(v ?? '').toLowerCase().trim()
   return opts.some((o) => o.value === k) ? k : fallback
 }
+const numbersIn = (v) => (String(v ?? '').match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]+$/, '').replace(/,/g, ''))
+const hasNumber = (v) => numbersIn(v).length > 0
+/** `figure` when every number in it appears in the source text, else ''. */
+export function statedFigure(figure, source) {
+  const nums = numbersIn(figure)
+  if (!nums.length) return ''
+  const have = new Set(numbersIn(source))
+  return nums.every((n) => have.has(n)) ? figure : ''
+}
 const basedOn = (x) => (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).filter((k) => intakeField(k)).slice(0, 6)
 
 /**
@@ -542,22 +635,37 @@ const basedOn = (x) => (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).
  * { drafts, problem }. Intent drafts carry `ref` (the model's id) and
  * `serves` refs; conflicts carry `a`/`b` refs.
  */
-export function parseSection(section, text, { existing = [] } = {}) {
+export function parseSection(section, text, { existing = [], source = '', known = [] } = {}) {
   const j = firstJson(text)
   if (!j || typeof j !== 'object') return { drafts: [], problem: 'The model did not answer in the expected form.' }
   const seen = new Set(existing.map((s) => String(s).trim().toLowerCase()))
   const fresh = (t) => t && t.length >= 3 && !seen.has(t.toLowerCase()) && (seen.add(t.toLowerCase()), true)
   const drafts = []
-  if (section === 'canvas') {
+  if (section === 'canvas' || section === 'valueProp') {
+    const blocks = section === 'canvas' ? CANVAS.blocks : VALUE_CANVAS.blocks
     for (const x of Array.isArray(j.cards) ? j.cards : []) {
       const t = own(x?.text, 400)
       const block = String(x?.block ?? '').toLowerCase().replace(/[^a-z]/g, '')
       // "segments", "Customer Segments", "customer_segments" all name the same block.
       const norm = (v) => v.toLowerCase().replace(/[^a-z]/g, '')
-      const key = block.length < 3 ? null : CANVAS.blocks.find((b) => block === b.key || block === norm(b.label) || block.includes(b.key) || norm(b.label).includes(block))?.key ?? null
-      if (!key || !fresh(t)) continue
-      drafts.push({ kind: 'canvas', block: key, text: t, fields: basedOn(x) })
-      if (drafts.length === 16) break
+      const exact = blocks.find((b) => block === b.key || block === norm(b.label))
+      const key = block.length < 3 ? null : (exact ?? blocks.find((b) => block.includes(b.key) || norm(b.label).includes(block)))?.key ?? null
+      if (!key) continue
+      const fields = basedOn(x)
+      let figure = ''
+      if (section === 'canvas' && MONEY_BLOCKS.includes(key)) {
+        // Costs and revenue come from the research only (user, 2026-12-02): a
+        // figure is kept only when its numbers are in the facts or files, and
+        // a card with neither a stated figure nor a filled fact behind it is
+        // dropped, so the block asks the person instead.
+        figure = statedFigure(own(x?.figure, 120), source)
+        const backed = fields.some((k) => known.includes(k))
+        if (!figure && !backed) continue
+        if (hasNumber(t) && !statedFigure(t, source)) continue
+      }
+      if (!fresh(t)) continue
+      drafts.push({ kind: section, block: key, text: t, ...(figure ? { figure } : {}), fields })
+      if (drafts.length === 18) break
     }
   } else if (section === 'operations') {
     for (const x of Array.isArray(j.steps) ? j.steps : []) {
@@ -597,7 +705,7 @@ export function parseSection(section, text, { existing = [] } = {}) {
   return { drafts, problem: drafts.length ? null : 'The model returned nothing usable.' }
 }
 
-const DRAFT_TITLE = { canvas: 'Drafted business model card', operations: 'Drafted operations step', stakeholders: 'Drafted stakeholder', business: 'Drafted business intent', user: 'Drafted user intent', ui: 'Drafted UI intent', conflict: 'Suggested conflict between intents' }
+const DRAFT_TITLE = { canvas: 'Drafted business model card', operations: 'Drafted operations step', stakeholders: 'Drafted stakeholder', business: 'Drafted business intent', user: 'Drafted user intent', ui: 'Drafted UI intent', conflict: 'Suggested conflict between intents', valueProp: 'Drafted value proposition card' }
 
 /**
  * Add a section's model drafts, each Pending review, with a review item so
@@ -646,7 +754,7 @@ export function entryFacts(section, e) {
   const out = []
   for (const f of fieldsOf(section, e.kind)) {
     if (f.key === 'text' || (section === 'intents' && e.kind === 'ui' && f.key === 'screen')) continue
-    if (f.key === 'block') continue
+    if (f.key === 'block' || !appliesTo(f, e)) continue
     const v = f.kind === 'select' ? optLabel(f.options, e[f.key]) : e[f.key]
     if (v) out.push({ label: f.label, value: v })
   }

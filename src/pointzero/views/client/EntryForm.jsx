@@ -9,7 +9,7 @@ import { Check } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField, SelectField, Checkbox } from '../../design/components/Field.jsx'
 import { BASIS_KINDS, isPending, register } from '../../core/hypotheses.js'
-import { fieldsOf, INTENT_KINDS, INTENT_KIND_KEYS, intentsOf, entryTitle } from '../../core/discovery.js'
+import { appliesTo, fieldsOf, INTENT_KINDS, INTENT_KIND_KEYS, intentsOf, entryTitle } from '../../core/discovery.js'
 
 const KIND_OPTIONS = INTENT_KIND_KEYS.map((k) => ({ value: k, label: INTENT_KINDS[k].label }))
 const BASIS_HINT = { client: 'Labelled Client-reported.', public: 'Labelled Sourced; name the source.', you: 'Labelled Hypothesis: nothing backs it yet.', attachment: 'Labelled Hypothesis until you check it.' }
@@ -60,7 +60,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
           hint="Business: what the organisation wants. User: what someone wants to do. UI: what a screen or step must let them do." />
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {fields.map((x) => {
+        {fields.filter((x) => appliesTo(x, f)).map((x) => {
           const k = `${kind}.${x.key}`
           const common = { 'data-pz-entity-id': x.key, label: x.label, required: x.required, value: f[x.key] ?? '', onChange: (e) => setF((v) => ({ ...v, [x.key]: e.target.value })), error: tried ? problems[x.key] : undefined }
           if (x.kind === 'select') {

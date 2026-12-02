@@ -1,5 +1,5 @@
 {
-  "version": "e7b62cff",
+  "version": "87bc2eb1",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -318,8 +318,8 @@
     {
       "id": "users.view",
       "kind": "components",
-      "label": "Intent map, Screen inventory",
-      "text": "Use the map to see what links to what; use the inventory for the list of screens.",
+      "label": "Intent map, Value proposition, Screen inventory",
+      "text": "Use the map to see what links to what, the canvas for what customers want and what the client offers in answer, and the inventory for the list of screens.",
       "page": "page.client.users",
       "route": null
     },
@@ -448,6 +448,46 @@
       "kind": "components",
       "label": "CSV",
       "text": "Select it to open the inventory in a spreadsheet.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "business.canvas.ask",
+      "kind": "components",
+      "label": "Ask the client",
+      "text": "Ask the client the question shown, then add what they said.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.canvas.answer",
+      "kind": "components",
+      "label": "Add what they said",
+      "text": "Select it, write what the client said and the figure, and save.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "users.value.summary",
+      "kind": "components",
+      "label": "What the canvas holds",
+      "text": "Read it to see which blocks still need a card.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.value.block",
+      "kind": "components",
+      "label": "Value Proposition Canvas block",
+      "text": "Add a card with the plus, or draft the canvas from Frame.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.value.add",
+      "kind": "components",
+      "label": "Add to a block",
+      "text": "Select the plus on the block you want to add to.",
       "page": "page.client.users",
       "route": null
     },
@@ -652,6 +692,30 @@
       "route": null
     },
     {
+      "id": "validate.readiness.open",
+      "kind": "components",
+      "label": "Readiness",
+      "text": "Select it before meeting the client, to see which areas have no hypothesis yet.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.readiness.dialog",
+      "kind": "components",
+      "label": "Readiness to validate dialog",
+      "text": "Press Escape or select Close to go back to the register.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.readiness.close",
+      "kind": "components",
+      "label": "Close",
+      "text": "Escape does the same.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
       "id": "copilot.tab",
       "kind": "components",
       "label": "Copilot or Help",
@@ -737,6 +801,30 @@
       "label": "Start",
       "text": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
       "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "analyse.stages.open",
+      "kind": "components",
+      "label": "Stages",
+      "text": "Select it to see how each stage went, retry one, or open its result.",
+      "page": "page.sprint.analyse",
+      "route": null
+    },
+    {
+      "id": "analyse.stages.dialog",
+      "kind": "components",
+      "label": "Analysis stages",
+      "text": "Escape or Close closes it.",
+      "page": "page.sprint.analyse",
+      "route": null
+    },
+    {
+      "id": "analyse.stages.close",
+      "kind": "components",
+      "label": "Close",
+      "text": "Select it, or press Escape.",
+      "page": "page.sprint.analyse",
       "route": null
     }
   ],
@@ -1203,7 +1291,16 @@
     {
       "id": "analyse.run.retry-stage",
       "fields": [
+        "description",
         "help"
+      ]
+    },
+    {
+      "id": "analyse.run.view",
+      "fields": [
+        "description",
+        "does",
+        "explain"
       ]
     },
     {

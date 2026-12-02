@@ -1,23 +1,24 @@
 // src/pointzero/views/client/UsersPhase.jsx — phase 3 of Understand a client,
 // D3 (Client Discovery update §3.3, CD-7): business, user and UI intents,
 // linked in the intent map, with the gaps PointZero finds in the links and
-// the conflicts you mark; and the screen inventory built from the UI intents.
-// Personas come in a later update (D4).
+// the conflicts you mark; the Value Proposition Canvas (user, 2026-12-02);
+// and the screen inventory built from the UI intents.
 
 import { useState } from 'react'
-import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, X, Zap } from 'lucide-react'
+import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, Target, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
 import {
-  entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, sendToRegister, markConflict, conflicts,
+  SECTIONS, entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, sendToRegister, markConflict, conflicts,
 } from '../../core/discovery.js'
 import EntryCard from './EntryCard.jsx'
 import EntryForm from './EntryForm.jsx'
 import IntentMap from './IntentMap.jsx'
 import ScreenInventory from './ScreenInventory.jsx'
+import ValueCanvas from './ValueCanvas.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
 
 /** Mark the selected intent as conflicting with another, with a note. */
@@ -46,23 +47,34 @@ export default function UsersPhase({ s, next }) {
   const { item } = s
   const [view, setView] = useState('map')
   const [adding, setAdding] = useState(false)
+  const [addingBlock, setAddingBlock] = useState(null)   // a Value Proposition Canvas block
   const [selected, setSelected] = useState(null)
   const [marking, setMarking] = useState(false)
   const draft = useSectionDraft(s)
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
   const save = (fn) => s.save(fn(s.latest.current))
   const map = intentMap(item)
-  const drafts = entries(item, 'intents').filter(isPending)
+  const section = view === 'value' ? 'valueProp' : 'intents'
+  const drafts = entries(item, section).filter(isPending)
   const marked = conflicts(item)
   const sel = selected ? findEntry(item, 'intents', selected) : null
 
-  const card = (e) => (
-    <EntryCard key={e.id} item={item} section="intents" e={e}
-      onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, 'intents', e.id, fields), 'intents', e.id) : updateEntry(it, 'intents', e.id, fields)))}
-      onAccept={() => save((it) => acceptEntry(it, 'intents', e.id))}
-      onReject={() => save((it) => discardEntry(it, 'intents', e.id))}
-      onDelete={() => { if (selected === e.id) setSelected(null); return save((it) => removeEntry(it, 'intents', e.id)) }}
-      onToRegister={(fields) => save((it) => sendToRegister(it, 'intents', e.id, fields).item)} />
+  const card = (e, extra = {}) => {
+    const sec = e.kind === 'valueProp' ? 'valueProp' : 'intents'
+    return (
+      <EntryCard key={e.id} item={item} section={sec} e={e} {...extra}
+        onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, sec, e.id, fields), sec, e.id) : updateEntry(it, sec, e.id, fields)))}
+        onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
+        onReject={() => save((it) => discardEntry(it, sec, e.id))}
+        onDelete={() => { if (selected === e.id) setSelected(null); return save((it) => removeEntry(it, sec, e.id)) }}
+        onToRegister={(fields) => save((it) => sendToRegister(it, sec, e.id, fields).item)} />
+    )
+  }
+  const valueForm = (initial) => (
+    <div className="rounded-md border border-line bg-page p-3 shadow-card">
+      <EntryForm item={item} section="valueProp" initial={initial} onCancel={() => setAddingBlock(null)}
+        onSave={async (fields) => { await save((it) => addEntry(it, 'valueProp', fields).item); setAddingBlock(null) }} />
+    </div>
   )
   const select = (id) => { setSelected(id); setMarking(false) }
 
@@ -74,25 +86,25 @@ export default function UsersPhase({ s, next }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Segmented pzId="users.view" label="Show" value={view} onChange={setView}
-            options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
+          <Segmented pzId="users.view" label="Show" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
+            options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
           <span className="flex-1" />
           {!draft.drafting && (
-            <Button pzId="users.draft" variant={next === 'draft-intents' && !adding ? 'primary' : 'secondary'} icon={Sparkles}
-              disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start('intents')}>
+            <Button pzId="users.draft" variant={next === 'draft-intents' && section === 'intents' && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+              disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
               Draft from Frame
             </Button>
           )}
-          <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>
+          {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>}
         </div>
 
         {draft.drafting && (
-          <Generating label="Drafting business, user and UI intents from Frame…"
+          <Generating label={draft.drafting === 'valueProp' ? 'Drafting the Value Proposition Canvas from Frame…' : 'Drafting business, user and UI intents from Frame…'}
             action={<Button pzId="users.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
         )}
 
 
-        <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+        {section === 'intents' && <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h3 className="text-h3 text-ink">Gaps and conflicts</h3>
             <p className="text-caption font-normal text-ink">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
@@ -120,9 +132,9 @@ export default function UsersPhase({ s, next }) {
               {map.counts.untested > 0 && <p className="text-body text-ink">{map.counts.untested} {map.counts.untested === 1 ? 'intent has' : 'intents have'} no hypothesis to test {map.counts.untested === 1 ? 'it' : 'them'}. Use Make a hypothesis on an intent.</p>}
             </div>
           </div>
-        </aside>
+        </aside>}
 
-        {adding && (
+        {adding && section === 'intents' && (
           <div className="rounded-md border border-line bg-page p-4 shadow-card">
             <EntryForm item={item} section="intents" onCancel={() => setAdding(false)} saveLabel="Add intent"
               onSave={async (fields) => { await save((it) => addEntry(it, 'intents', fields).item); setAdding(false) }} />
@@ -133,9 +145,11 @@ export default function UsersPhase({ s, next }) {
           <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
               <h3 id="idrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink">The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.</p>
+              <p className="text-caption font-normal text-ink">{section === 'intents'
+                ? 'The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.'
+                : `The model drafted these from Frame for the ${SECTIONS.valueProp.title.toLowerCase()}. They are not on the canvas and count for nothing until you accept them.`}</p>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">{drafts.map(card)}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
@@ -159,13 +173,15 @@ export default function UsersPhase({ s, next }) {
             {marked.length > 0 && (
               <section aria-labelledby="conf-h" className="flex flex-col gap-2">
                 <h3 id="conf-h" className="text-h3 text-ink">Conflicts you marked ({marked.length})</h3>
-                <div className="grid gap-4 sm:grid-cols-2">{marked.map(card)}</div>
+                <div className="grid gap-4 sm:grid-cols-2">{marked.map((e) => card(e))}</div>
               </section>
             )}
           </>
         ) : !adding && !drafts.length && (
           <EmptyState icon={Network} title="No intents yet">Draft them from Frame, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>
-        )) : <ScreenInventory item={item} />}
+        )) : view === 'value'
+          ? <ValueCanvas item={item} adding={addingBlock} setAdding={setAddingBlock} card={card} form={valueForm} />
+          : <ScreenInventory item={item} />}
     </div>
   )
 }

@@ -8,7 +8,7 @@
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { retrieveAttachments } from '../../core/api.js'
-import { clientFacts, maskClient } from '../../core/clientDiscovery.js'
+import { INTAKE_FIELDS, clientFacts, maskClient } from '../../core/clientDiscovery.js'
 import { addSectionDrafts, existingText, parseSection, sectionMessages } from '../../core/discovery.js'
 
 /** Run one draft for `section` and save it. Returns { added, problem, stopped }. `s` is the project hook. */
@@ -32,7 +32,10 @@ export async function draftSection(s, section, { signal } = {}) {
   }
   if (signal?.aborted) return { added: [], problem: null, stopped: true }
 
-  const parsed = raw ? parseSection(section, raw, { existing }) : { drafts: [], problem: null }
+  // Costs and revenue are drafted only from what the research states (user, 2026-12-02).
+  const facts = messages[1].content
+  const known = INTAKE_FIELDS.filter((f) => String(base.clientProfile?.[f.key] ?? '').trim()).map((f) => f.key)
+  const parsed = raw ? parseSection(section, raw, { existing, source: facts, known }) : { drafts: [], problem: null }
   const problem = error ?? parsed.problem ?? (raw ? null : meta.thinking
     ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.'
     : 'The model sent back nothing. Ollama may be offline, or the model failed to load.')

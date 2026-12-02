@@ -226,7 +226,7 @@
     {
       "id": "analyse.run.start",
       "label": "Run analysis",
-      "description": "Button on the Analysis section.",
+      "description": "Button above the analysis results.",
       "does": "Runs all six stages. If there are results already, it re-runs them all.",
       "affects": "Replaces the stage output.",
       "appearsOn": [
@@ -249,7 +249,7 @@
     {
       "id": "analyse.run.retry-stage",
       "label": "Retry this stage",
-      "description": "Button on a stage in the Analysis list.",
+      "description": "Button on a stage in the Analysis stages dialog.",
       "does": "Runs only that stage again; the others keep their output.",
       "affects": "Replaces that stage's output.",
       "appearsOn": [
@@ -264,7 +264,7 @@
     {
       "id": "analyse.run.raw",
       "label": "Show the model's raw output",
-      "description": "Disclosure under a stage.",
+      "description": "Disclosure under a stage in the Analysis stages dialog.",
       "does": "Shows exactly what the model wrote for that stage.",
       "appearsOn": [
         "page.sprint.analyse"
@@ -275,13 +275,46 @@
     {
       "id": "analyse.run.view",
       "label": "Stage name",
-      "description": "Each stage's name in the Analysis stages column, on the right of Analyse.",
-      "does": "Opens the result that stage produced (Problem, Ideation, Feasibility or Report).",
+      "description": "Each stage's name in the Analysis stages dialog.",
+      "does": "Closes the dialog and opens the result that stage produced (Problem, Ideation, Feasibility or Report).",
       "appearsOn": [
         "page.sprint.analyse"
       ],
       "help": "Select a stage's name to read what it produced.",
-      "explain": "The stages behind the result you are reading are marked with a teal bar. The scorecard (stage 5) is read in Decide."
+      "explain": "The stages behind the result you are reading are marked in teal. The scorecard (stage 5) is read in Decide."
+    },
+    {
+      "id": "analyse.stages.open",
+      "label": "Stages",
+      "description": "The button beside Run analysis, with how many stages are done.",
+      "does": "Opens the Analysis stages dialog: each stage, how it went, and its retry and raw output.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select it to see how each stage went, retry one, or open its result.",
+      "explain": "The count is worked out from the saved stage output."
+    },
+    {
+      "id": "analyse.stages.dialog",
+      "label": "Analysis stages",
+      "description": "The dialog opened by Stages.",
+      "does": "Lists the six stages in order with their state, retry, re-run and raw output.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Escape or Close closes it.",
+      "explain": "A failed stage never hides the others; retry it here."
+    },
+    {
+      "id": "analyse.stages.close",
+      "label": "Close",
+      "description": "The X at the top of the Analysis stages dialog.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select it, or press Escape.",
+      "explain": "Nothing changes when you close it."
     },
     {
       "id": "analyse.results.tab",

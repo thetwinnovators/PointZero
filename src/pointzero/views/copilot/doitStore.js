@@ -475,7 +475,7 @@ export const EXECUTORS = {
     let h = await goPhase('analyse')
     const failedNow = stageStates(h.latest()).filter((x) => x.state !== 'done').map((x) => x.key)
     if (step.retry && failedNow.length && failedNow.length < STAGE_KEYS.length) {
-      await clickAt('analyse.run.retry-stage', failedNow[0], `Retrying ${failedNow.length === 1 ? 'the failed stage' : 'the failed stages'}`)
+      await clickAt('analyse.stages.open', null, `Retrying ${failedNow.length === 1 ? 'the failed stage' : 'the failed stages'}`)
       for (const k of failedNow) { const r = planAction(h.latest(), { action: 'retryStage', args: { stage: k } }, h.env); if (!r.ok) throw new StepError(r.error) }
       auditCopilot({ sprintId: s.sprintId, action: 'retryStage', outcome: 'applied', args: { stages: failedNow }, detail: 'Do it for me' })
       h.run({ only: failedNow })

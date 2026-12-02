@@ -25,6 +25,8 @@ export function initPointZeroDb(db: Database.Database): void {
   // empty defaults, which is all a 3 → 4 upgrade needs.
   // 11 → 12: two new columns with empty lists; no data changes.
   // 12 → 13: five new columns with empty lists (D3); no data changes.
+  // 13 → 14: new columns with empty lists (the Value Proposition Canvas, and
+  // D4's personas, journeys, findings and research plan) and one empty; no data changes.
   // 10 → 11: four new columns; project_mode defaults to 'idea', which every
   // earlier project is. No data changes.
   // 9 → 10: one new column with an empty default; older sprints have no

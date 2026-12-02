@@ -154,9 +154,14 @@ describe('core tasks with no Copilot and no help', () => {
   it('11. write down how the client most likely makes money, and turn it into a hypothesis to check', async () => {
     store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], businessModel: [] }]
     app('/sprints/c1?phase=business')
-    use(await screen.findByRole('button', { name: 'Add to Revenue streams' }))
+    // Revenue is not in the research, so the block asks the question instead of guessing.
+    const ask = await waitFor(() => { const el = document.querySelector('[data-pz-id="business.canvas.ask"][data-pz-entity-id="revenue"]'); expect(el).toBeTruthy(); return el })
+    expect(ask.textContent).toMatch(/Ask the client/)
+    use(within(ask).getByRole('button', { name: 'Add what they said' }))
     fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Most revenue comes from NHS prescription fees.' } })
+    fireEvent.change(screen.getByLabelText(/^Figure/), { target: { value: 'About 70% of revenue' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    await waitFor(() => expect(store.items[0].businessModel[0]).toMatchObject({ block: 'revenue', figure: 'About 70% of revenue', basis: { kind: 'client' } }))
     use(await screen.findByRole('button', { name: 'Make a hypothesis' }))
     use(screen.getByRole('button', { name: 'Add to the register' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))

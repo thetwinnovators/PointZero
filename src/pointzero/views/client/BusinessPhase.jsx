@@ -26,15 +26,23 @@ const TABS = [
 ]
 const ADD_LABEL = { operations: 'Add a step', stakeholders: 'Add a stakeholder' }
 const READ = {
-  canvas: 'How to read this: each block of the Business Model Canvas holds what you believe about that part of the business. The label on each card says what backs it.',
+  canvas: 'How to read this: each block of the Business Model Canvas holds what you believe about that part of the business; the number is the order to fill it in, customers first. The label on each card says what backs it. Costs and revenue are drafted only from what the research states; otherwise ask the client, and edit any figure.',
   operations: 'How to read this: the steps run top to bottom, from a request coming in to it being delivered. A step marked as a likely bottleneck is worth asking about.',
   stakeholders: 'How to read this: rows are how much say each person or group has, highest first. "Not heard from yet" means you have only guessed what they want.',
 }
-// Desktop layout of the Canvas blocks (a 10-column grid, the usual Canvas arrangement).
+// Desktop layout of the Canvas blocks (a 10-column grid, the usual Canvas
+// arrangement). The blocks are listed in the order they are filled in, so
+// that is the reading order on a narrow screen and for a screen reader.
 const AREA = {
-  partners: 'xl:col-span-2 xl:row-span-2', activities: 'xl:col-span-2', resources: 'xl:col-span-2 xl:col-start-3 xl:row-start-2',
-  value: 'xl:col-span-2 xl:row-span-2 xl:col-start-5 xl:row-start-1', channels: 'xl:col-span-2 xl:row-span-2 xl:col-start-7 xl:row-start-1',
-  segments: 'xl:col-span-2 xl:row-span-2 xl:col-start-9 xl:row-start-1', costs: 'xl:col-span-5 xl:row-start-3', revenue: 'xl:col-span-5 xl:row-start-3',
+  partners: 'xl:col-start-1 xl:col-span-2 xl:row-start-1 xl:row-span-2',
+  activities: 'xl:col-start-3 xl:col-span-2 xl:row-start-1',
+  resources: 'xl:col-start-3 xl:col-span-2 xl:row-start-2',
+  value: 'xl:col-start-5 xl:col-span-2 xl:row-start-1 xl:row-span-2',
+  relationships: 'xl:col-start-7 xl:col-span-2 xl:row-start-1',
+  channels: 'xl:col-start-7 xl:col-span-2 xl:row-start-2',
+  segments: 'xl:col-start-9 xl:col-span-2 xl:row-start-1 xl:row-span-2',
+  costs: 'xl:col-start-1 xl:col-span-5 xl:row-start-3',
+  revenue: 'xl:col-start-6 xl:col-span-5 xl:row-start-3',
 }
 
 export default function BusinessPhase({ s, next }) {
@@ -138,16 +146,27 @@ export default function BusinessPhase({ s, next }) {
                 <section key={b.key} role="listitem" aria-labelledby={`blk-${b.key}`} data-pz-id="business.canvas.block" data-pz-entity-id={b.key}
                   className={`flex min-h-[10rem] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card ${AREA[b.key]}`}>
                   <div className="flex items-start gap-2">
+                    <span className="mt-0.5 flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-sm border border-primary bg-primary-tint px-1 font-mono text-caption text-ink"
+                      title={`Fill in step ${b.n} of ${CANVAS.blocks.length}`}><span className="sr-only">Step </span>{b.n}</span>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <h3 id={`blk-${b.key}`} className="text-body font-semibold text-ink">{b.label}</h3>
                       <p className="text-caption font-normal text-ink">{b.ask}</p>
                     </div>
-                    <Button pzId="business.canvas.add" data-pz-entity-id={b.key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
-                      disabled={adding === b.key} onClick={() => setAdding(b.key)} />
+                    {/* An empty costs or revenue block asks the question with its own button instead (one button per action). */}
+                    {!(b.money && !cards.length && adding !== b.key) && (
+                      <Button pzId="business.canvas.add" data-pz-entity-id={b.key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
+                        disabled={adding === b.key} onClick={() => setAdding(b.key)} />
+                    )}
                   </div>
-                  {adding === b.key && form({ block: b.key })}
+                  {adding === b.key && form(b.money ? { block: b.key, basis: { kind: 'client' } } : { block: b.key })}
                   {cards.map((e) => card(e, { compact: true }))}
-                  {!cards.length && adding !== b.key && <p className="text-caption font-normal text-ink">Nothing yet.</p>}
+                  {!cards.length && adding !== b.key && (b.money ? (
+                    <div data-pz-id="business.canvas.ask" data-pz-entity-id={b.key} className="flex flex-col gap-2 rounded-sm border border-dashed border-line px-3 py-3">
+                      <p className="text-caption font-normal text-ink">Not in the research yet. Ask the client:</p>
+                      <p className="text-body text-ink">{b.question}</p>
+                      <span><Button pzId="business.canvas.answer" data-pz-entity-id={b.key} variant="tertiary" size="sm" icon={Plus} onClick={() => setAdding(b.key)}>Add what they said</Button></span>
+                    </div>
+                  ) : <p className="text-caption font-normal text-ink">Nothing yet.</p>)}
                 </section>
               )
             })}

@@ -85,7 +85,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         {row.disposition && <Chip>Decision: {row.disposition.charAt(0).toUpperCase() + row.disposition.slice(1)}</Chip>}
       </div>
 
-      {row.summary && <p className="line-clamp-2 text-body text-ink">{row.summary}</p>}
+      {row.summary && <p className="line-clamp-2 text-body text-ink/80">{row.summary}</p>}
 
       {row.status === 'running' && item.runLogs?.length > 0 && (
         <p className="flex items-center gap-1.5 text-caption font-normal text-ink" aria-live="polite">

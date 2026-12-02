@@ -40,7 +40,7 @@ export interface FieldSpec {
 // 12: hypotheses, hypothesisRuns (the hypothesis register, D2).
 // 13: businessModel, operationsMap, stakeholders, intents, discoveryRuns (D3).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 13
+export const SCHEMA_VERSION = 14
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -155,8 +155,19 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'operationsMap',       column: 'operations_map_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
   { key: 'stakeholders',        column: 'stakeholders_json',     kind: 'json', empty: [], sqlDefault: "'[]'" },
   { key: 'intents',             column: 'intents_json',          kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // The Value Proposition Canvas cards (user, 2026-12-02), like the Canvas cards.
+  { key: 'valueProposition',    column: 'value_proposition_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
   // The model's raw answers when drafting those sections (newest 8).
   { key: 'discoveryRuns',       column: 'discovery_runs_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // Personas and CX and UX research (D4): hypothesis personas, journey maps
+  // with a label on every cell, heuristic review findings and the research
+  // questions behind the research plan; and the description of the current UI
+  // that the heuristic review reads.
+  { key: 'personas',            column: 'personas_json',         kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'journeys',            column: 'journeys_json',         kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'uxFindings',          column: 'ux_findings_json',      kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'researchPlan',        column: 'research_plan_json',    kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'uxSource',            column: 'ux_source_json',        kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

@@ -240,3 +240,52 @@ describe('the next step and Copilot (CD-2, CD-18)', () => {
     expect(t).not.toMatch(/Northwind/)
   })
 })
+
+describe('the 9-block Canvas and the Value Proposition Canvas (user, 2026-12-02)', () => {
+  it('the Canvas has nine blocks in fill order, customer segments first and costs last', async () => {
+    const { CANVAS } = await import('../discovery.js')
+    expect(CANVAS.blocks.map((b) => b.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(CANVAS.blocks[0].key).toBe('segments')
+    expect(CANVAS.blocks.find((b) => b.key === 'relationships')).toBeTruthy()
+    expect(CANVAS.blocks.filter((b) => b.money).map((b) => b.key)).toEqual(['revenue', 'costs'])
+  })
+
+  it('costs and revenue are drafted only from the research; a figure only when its numbers are there', async () => {
+    const { parseSection, statedFigure } = await import('../discovery.js')
+    const source = 'Industry: retail pharmacy. Revenue: about £2.1m a year, 70% from NHS fees.'
+    const answer = JSON.stringify({ cards: [
+      { block: 'revenue', text: 'Most revenue comes from NHS fees', figure: '70%', basedOn: [] },
+      { block: 'revenue', text: 'Shop sales bring in the rest', figure: '30%', basedOn: [] },
+      { block: 'costs', text: 'Staff cost about £900k a year', figure: '', basedOn: ['industry'] },
+      { block: 'costs', text: 'Rent is a big cost', figure: '', basedOn: ['industry'] },
+      { block: 'segments', text: 'Patients on repeat medication', basedOn: [] },
+    ] })
+    const { drafts } = parseSection('canvas', answer, { source, known: ['industry'] })
+    expect(drafts.map((d) => [d.block, d.text, d.figure ?? ''])).toEqual([
+      ['revenue', 'Most revenue comes from NHS fees', '70%'],   // the figure is in the research
+      ['costs', 'Rent is a big cost', ''],                       // backed by a filled fact, no number
+      ['segments', 'Patients on repeat medication', ''],
+    ])
+    expect(statedFigure('£2.1m', source)).toBe('£2.1m')
+    expect(statedFigure('£3m', source)).toBe('')
+  })
+
+  it('Value Proposition Canvas cards: drafted per block, typed by side, summed by code', async () => {
+    const { parseSection, addSectionDrafts, addEntry, valueSummary, hypothesisTypeOf, hypothesisWording, pendingByPhase } = await import('../discovery.js')
+    const { drafts } = parseSection('valueProp', JSON.stringify({ cards: [
+      { block: 'Wants', text: 'To stop chasing the pharmacy' }, { block: 'substitutes', text: 'Phoning the store' }, { block: 'nope', text: 'Something' },
+    ] }))
+    expect(drafts.map((d) => d.block)).toEqual(['wants', 'substitutes'])
+    let it1 = addSectionDrafts(base(), 'valueProp', drafts).item
+    expect(pendingByPhase(it1).users).toBe(2)
+    expect(valueSummary(it1).cards).toBe(0)
+    it1 = addEntry(it1, 'valueProp', { block: 'benefits', text: 'Fewer wasted trips' }).item
+    const s = valueSummary(it1)
+    expect([s.cards, s.product, s.customer, s.pending]).toEqual([1, 1, 0, 2])
+    expect(s.emptyBlocks.map((b) => b.key)).not.toContain('benefits')
+    const card = it1.valueProposition.find((e) => e.block === 'benefits')
+    expect(hypothesisTypeOf('valueProp', card)).toBe('business')
+    expect(hypothesisTypeOf('valueProp', { block: 'fears' })).toBe('user')
+    expect(hypothesisWording('valueProp', card)).toMatch(/value proposition: benefits/)
+  })
+})

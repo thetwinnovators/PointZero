@@ -74,7 +74,7 @@
       "id": "business.canvas.block",
       "label": "Canvas block",
       "description": "One block of the Business Model Canvas.",
-      "does": "Holds the cards for that part of the business: partners, activities, resources, value proposition, channels, segments, costs or revenue.",
+      "does": "Holds the cards for that part of the business. The number on it is the order to fill the canvas in: customer segments, value propositions, channels, customer relationships, revenue streams, key resources, key activities, key partners, cost structure.",
       "appearsOn": [
         "page.client.business"
       ],
@@ -350,26 +350,26 @@
     },
     {
       "id": "users.view",
-      "label": "Intent map, Screen inventory",
+      "label": "Intent map, Value proposition, Screen inventory",
       "description": "The switch at the top of Understand users and intents.",
-      "does": "Shows the intent map or the screen inventory.",
+      "does": "Shows the intent map, the Value Proposition Canvas or the screen inventory.",
       "appearsOn": [
         "page.client.users"
       ],
-      "help": "Use the map to see what links to what; use the inventory for the list of screens.",
-      "explain": "Both come from the same intents."
+      "help": "Use the map to see what links to what, the canvas for what customers want and what the client offers in answer, and the inventory for the list of screens.",
+      "explain": "The map and the inventory come from the same intents; the canvas has its own cards."
     },
     {
       "id": "users.draft",
       "label": "Draft from Frame",
       "description": "The button at the top of Understand users and intents.",
-      "does": "Has the local model draft business, user and UI intents from Frame, linked to each other, and any conflicts it sees. Each draft is Pending review.",
+      "does": "Has the local model draft what you are looking at from Frame: business, user and UI intents, linked to each other, with any conflicts it sees; or the Value Proposition Canvas cards. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
         "page.client.users"
       ],
       "help": "Select Draft from Frame, then accept, edit or reject each draft.",
-      "explain": "Drafts are not on the map and count for nothing until you accept them."
+      "explain": "Drafts are not on the map or the canvas and count for nothing until you accept them."
     },
     {
       "id": "users.draft.stop",
@@ -538,6 +538,64 @@
       ],
       "help": "Select it to open the inventory in a spreadsheet.",
       "explain": "The first line says it contains hypotheses to validate; the client's name is masked when Anonymize is on."
+    },
+    {
+      "id": "business.canvas.ask",
+      "label": "Ask the client",
+      "description": "The question shown in an empty Cost structure or Revenue streams block.",
+      "does": "Says that the research holds no costs or revenue yet, and what to ask the client.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Ask the client the question shown, then add what they said.",
+      "explain": "PointZero drafts costs and revenue only from what the research states, and never estimates a figure, so these blocks ask you instead."
+    },
+    {
+      "id": "business.canvas.answer",
+      "label": "Add what they said",
+      "description": "The button under the question in an empty Cost structure or Revenue streams block.",
+      "does": "Opens a form to add a cost or a revenue stream with its figure, labelled as from the client.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select it, write what the client said and the figure, and save.",
+      "explain": "You can edit any figure later with Edit on the card."
+    },
+    {
+      "id": "users.value.summary",
+      "label": "What the canvas holds",
+      "description": "The panel above the Value Proposition Canvas.",
+      "does": "Counts the accepted cards on each side and lists the blocks with nothing yet.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Read it to see which blocks still need a card.",
+      "explain": "Counted by PointZero; drafts are not counted until you accept them."
+    },
+    {
+      "id": "users.value.block",
+      "label": "Value Proposition Canvas block",
+      "description": "One block of the Value Proposition Canvas.",
+      "does": "Holds the cards for that block: benefits, features, experience, the product, the ideal customer, wants, needs, fears or substitutes.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Add a card with the plus, or draft the canvas from Frame.",
+      "explain": "The customer side is what customers want, need and fear and what they use today; the product side is what the client offers in answer."
+    },
+    {
+      "id": "users.value.add",
+      "label": "Add to a block",
+      "description": "The plus button on a Value Proposition Canvas block.",
+      "does": "Opens a form to add a card to that block.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select the plus on the block you want to add to.",
+      "explain": "The card starts with the block filled in; you can change it."
     }
   ]
 }

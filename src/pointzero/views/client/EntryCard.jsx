@@ -25,7 +25,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
   const label = labelOf(item, e)
   const origin = e.origin === 'model' ? { by: e.editedByYou ? 'ai-edited' : 'ai', model: e.model } : null
   const linked = linkedHypotheses(item, e).filter((h) => !isPending(h))
-  const kindLabel = section === 'intents' ? INTENT_KINDS[e.kind]?.label : section === 'canvas' ? blockLabel(e.block) : null
+  const kindLabel = section === 'intents' ? INTENT_KINDS[e.kind]?.label : section === 'canvas' || section === 'valueProp' ? blockLabel(e.block) : null
   const conflict = e.kind === 'conflict'
   const title = e.kind === 'ui' ? e.screen : conflict ? `Conflict: ${entryTitle(item, e)}` : null
   const facts = compact ? [] : entryFacts(section, e)
@@ -52,6 +52,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
         <>
           {title && <p className="text-caption text-ink">{title}</p>}
           <p className={`text-body text-ink ${compact ? '' : 'font-medium'}`}>{conflict ? e.note : e.kind === 'user' && !/^i want/i.test(e.text) ? `I want to ${e.text}` : e.text}</p>
+          {compact && e.figure && <p className="font-mono text-body text-ink">{e.figure}</p>}
           {facts.length > 0 && (
             <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
               {facts.map((x) => (

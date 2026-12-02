@@ -7,29 +7,27 @@
 //   0.95 s  the wordmark rises in, letter by letter
 //   1.70 s  the splash fades and lifts away (360 ms)
 //
-// Once per browser session, so moving around the app never replays it; not
-// on print pages, in tests or under automation. With reduced motion the logo
+// Every time the landing page (/) is loaded or refreshed (user, 2026-12-02);
+// not when another page is opened directly, not when moving around inside
+// the app, and not in tests or under automation. With reduced motion the logo
 // shows still for a moment and the splash simply goes. Palette colours only;
 // the timings live in base.css (.pz-splash*).
 
 import { useEffect, useState } from 'react'
 import { ZERO, WORDMARK, LOCKUP_WIDTH } from './logoPaths.js'
 
-const KEY = 'pz.splash.seen'
 const HOLD_MS = 1700       // the sequence, before the splash leaves
 const LEAVE_MS = 360
 
 function shouldShow() {
   if (typeof window === 'undefined' || import.meta.env?.MODE === 'test' || navigator.webdriver) return false
-  if (/\/print\//.test(window.location.pathname)) return false
-  try { return !window.sessionStorage.getItem(KEY) } catch { return true }
+  return window.location.pathname === '/'
 }
 
 export default function Splash() {
   const [phase, setPhase] = useState(() => (shouldShow() ? 'show' : 'gone'))   // show → leave → gone
   useEffect(() => {
     if (phase !== 'show') return undefined
-    try { window.sessionStorage.setItem(KEY, '1') } catch { /* shown again next time; harmless */ }
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const t1 = setTimeout(() => setPhase('leave'), still ? 400 : HOLD_MS)
     return () => clearTimeout(t1)

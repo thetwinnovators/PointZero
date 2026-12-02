@@ -70,8 +70,8 @@ describe('Understand the business (phase 2)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Understand the business' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()      // the screen's own button is the primary
     expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bbg-primary\b/)
-    expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(8)
-    fireEvent.click(screen.getByRole('button', { name: 'Add to Value proposition' }))
+    expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(9)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Value propositions' }))
     fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Patients choose Northwind for its friendly pharmacists.' } })
     fireEvent.click(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].businessModel).toHaveLength(1))
@@ -97,6 +97,25 @@ describe('Understand the business (phase 2)', () => {
 })
 
 describe('Understand users and intents (phase 3, test 14)', () => {
+  it('the Value Proposition Canvas: product and customer sides, a card you add lands in its block and the summary', async () => {
+    store.items = [client()]
+    open('/sprints/c1?phase=users')
+    fireEvent.click(await screen.findByRole('radio', { name: /Value proposition/ }))
+    expect(screen.getByRole('heading', { level: 3, name: 'Product' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'Customer' })).toBeTruthy()
+    expect(document.querySelectorAll('[data-pz-id="users.value.block"]')).toHaveLength(9)
+    expect(screen.queryByRole('button', { name: 'Add intent' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Fears' }))
+    fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Turning up and the medicine is not ready.' } })
+    fireEvent.click(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    await waitFor(() => expect(store.items[0].valueProposition).toHaveLength(1))
+    const fears = document.querySelector('[data-pz-id="users.value.block"][data-pz-entity-id="fears"]')
+    expect(within(fears).getByText(/Turning up and the medicine is not ready/)).toBeTruthy()
+    const summary = document.querySelector('[data-pz-id="users.value.summary"]')
+    expect(summary.textContent).not.toMatch(/Fears/)
+    expect(summary.textContent).toMatch(/Wants/)
+  })
+
   it('the map shows gaps with a word and an icon, and every node reads as text', async () => {
     store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })], intents: INTENTS })]
     open('/sprints/c1?phase=users')

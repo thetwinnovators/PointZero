@@ -1,0 +1,95 @@
+// src/pointzero/views/client/ValueCanvas.jsx — the Value Proposition Canvas
+// in phase 3 (user, 2026-12-02): the product side (benefits, features,
+// experience, the product and its ideal customer) and the customer side
+// (wants, needs, fears and substitutes), laid out as in Peter J. Thomson's
+// canvas. Each block holds cards, like the Business Model Canvas; the
+// summary above it is counted by code from the accepted cards.
+
+import { ArrowLeft, Plus } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { VALUE_CANVAS, accepted, valueSummary } from '../../core/discovery.js'
+
+const BLOCK = Object.fromEntries(VALUE_CANVAS.blocks.map((b) => [b.key, b]))
+// Where each block sits on a wide screen, inside its side.
+const AREA = {
+  benefits: 'md:col-start-1 md:row-start-1',
+  features: 'md:col-start-1 md:row-start-2',
+  experience: 'md:col-start-2 md:row-start-1 md:row-span-2',
+  wants: 'md:col-start-1 md:row-start-1',
+  needs: 'md:col-start-1 md:row-start-2',
+  fears: 'md:col-start-2 md:row-start-1 md:row-span-2',
+  product: '', customer: '', substitutes: 'md:col-span-2',
+}
+
+/** `card(e)` renders an entry; `form(initial)` the add form; `adding` the block being added to. */
+export default function ValueCanvas({ item, adding, setAdding, card, form }) {
+  const list = accepted(item, 'valueProp')
+  const sum = valueSummary(item)
+
+  const block = (key, tall = false) => {
+    const b = BLOCK[key]
+    const cards = list.filter((e) => e.block === key)
+    return (
+      <section key={key} role="listitem" aria-labelledby={`vp-${key}`} data-pz-id="users.value.block" data-pz-entity-id={key}
+        className={`flex flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card ${tall ? 'min-h-[16rem]' : 'min-h-[8rem]'} ${AREA[key]}`}>
+        <div className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <h4 id={`vp-${key}`} className="text-body font-semibold text-ink">{b.label}</h4>
+            <p className="text-caption font-normal text-ink">{b.ask}</p>
+          </div>
+          <Button pzId="users.value.add" data-pz-entity-id={key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
+            disabled={adding === key} onClick={() => setAdding(key)} />
+        </div>
+        {adding === key && form({ block: key })}
+        {cards.map((e) => card(e, { compact: true }))}
+        {!cards.length && adding !== key && <p className="text-caption font-normal text-ink">Nothing yet.</p>}
+      </section>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className="text-h3 text-ink">What the canvas holds</h3>
+          <p className="text-caption font-normal text-ink">Counted by PointZero from the cards you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
+        </div>
+        <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
+          <dl className="grid grid-cols-3 gap-3 text-center">
+            {[['Cards', sum.cards], ['Product', sum.product], ['Customer', sum.customer]].map(([k, v]) => (
+              <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+            ))}
+          </dl>
+          <div className="flex flex-col gap-1.5">
+            <h4 className="text-caption text-ink">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
+            <p className="max-w-[80ch] text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
+          </div>
+        </div>
+      </section>
+
+      <p className="max-w-[80ch] text-caption font-normal text-ink">
+        How to read this: the customer side, on the right, is what the client&apos;s customers want, need and fear, and what they use today instead. The product side, on the left, is what the client offers in answer. Where a want, need or fear has nothing on the product side to answer it, there is a question to ask the client.
+      </p>
+
+      <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" aria-label={VALUE_CANVAS.label}>
+        <section aria-labelledby="vp-side-product" className="flex flex-col gap-4">
+          <h3 id="vp-side-product" className="text-h3 text-ink">Product</h3>
+          <div role="list" aria-label="Product side" className="grid gap-4 md:grid-cols-2">
+            {block('benefits')}{block('features')}{block('experience', true)}
+          </div>
+          <div role="list" aria-label="Product and ideal customer" className="grid gap-4 md:grid-cols-2">
+            {block('product')}{block('customer')}
+          </div>
+        </section>
+        <ArrowLeft size={20} strokeWidth={1.5} className="hidden self-center text-ink-muted xl:block" aria-hidden="true" />
+        <section aria-labelledby="vp-side-customer" className="flex flex-col gap-4">
+          <h3 id="vp-side-customer" className="text-h3 text-ink">Customer</h3>
+          <div role="list" aria-label="Customer side" className="grid gap-4 md:grid-cols-2">
+            {block('wants')}{block('needs')}{block('fears', true)}{block('substitutes')}
+          </div>
+        </section>
+      </div>
+      <p className="text-caption font-normal text-ink">{VALUE_CANVAS.credit}</p>
+    </div>
+  )
+}

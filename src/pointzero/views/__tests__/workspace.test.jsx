@@ -68,6 +68,8 @@ describe('workspace', () => {
   it('retries one failed stage only, from the stage list (FR-4) and from the next best action', async () => {
     store.items = [sprint({ status: 'partial', stage4: null, stageErrors: { stage4: 'empty-response' } })]
     open('/sprints/s1?phase=analyse')
+    // The stages open in a dialog from the Stages button, which says one failed.
+    fireEvent.click(await screen.findByRole('button', { name: /Stages: 5 of 6 done, 1 failed/ }))
     expect(await screen.findByText(/The model answered with nothing/)).toBeTruthy()         // FR-17
     fireEvent.click(screen.getByRole('button', { name: 'Retry this stage' }))
     await waitFor(() => expect(runSprint).toHaveBeenCalledTimes(1))

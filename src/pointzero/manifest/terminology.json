@@ -139,9 +139,18 @@
     {
       "id": "term.business-model-canvas",
       "use": "Business Model Canvas",
-      "definition": "Phase 2's picture of how the client most likely makes money, in eight blocks (partners, activities, resources, value proposition, channels, customer segments, costs, revenue). Each card is a hypothesis until the client confirms it.",
+      "definition": "Phase 2's picture of how the client most likely makes money, in nine blocks filled in this order: customer segments, value propositions, channels, customer relationships, revenue streams, key resources, key activities, key partners, cost structure. Each card is a hypothesis until the client confirms it; costs and revenue come only from what the research states, or from the client.",
       "avoid": [
         "business canvas"
+      ]
+    },
+    {
+      "id": "term.value-proposition-canvas",
+      "use": "Value Proposition Canvas",
+      "definition": "Phase 3's picture of what the client offers and why customers want it: the product side (benefits, features, experience, the product, the ideal customer) against the customer side (wants, needs, fears, substitutes). Each card is a hypothesis until it is checked.",
+      "avoid": [
+        "value canvas",
+        "VP canvas"
       ]
     },
     {
