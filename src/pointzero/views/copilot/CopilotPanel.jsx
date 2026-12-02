@@ -340,7 +340,6 @@ export default function CopilotPanel() {
       )}
 
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
-        <DoItPanel />
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
             <p>Ask how to do something, why the verdict is what it is, or have Copilot draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
@@ -405,6 +404,8 @@ export default function CopilotPanel() {
             <div className="h-1 overflow-hidden rounded-xs bg-line" aria-hidden="true"><div className="pz-progress-bar h-full rounded-xs bg-copilot" /></div>
           </div>
         )}
+        {/* Do it for me sits in the conversation, after what came before (user, 2026-12-02). */}
+        <DoItPanel />
       </div>
 
       <div className="flex flex-col gap-2 border-t border-line px-4 py-3">

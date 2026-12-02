@@ -15,7 +15,7 @@
 // shows still for a moment and the splash simply goes. Palette colours only;
 // the timings live in base.css (.pz-splash*).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { ZERO, WORDMARK, LOCKUP_WIDTH } from './logoPaths.js'
 
 const HOLD_MS = 3600       // the sequence and the gleam, before the splash leaves
@@ -29,6 +29,14 @@ function shouldShow() {
 
 export default function Splash() {
   const [phase, setPhase] = useState(() => (shouldShow() ? 'show' : 'gone'))   // show → leave → gone
+  // While the splash is up, the page's own entrance animations wait
+  // (base.css, html[data-pz-splash]); they play as it lifts away.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    if (phase === 'show') root.dataset.pzSplash = ''
+    else delete root.dataset.pzSplash
+    return () => { delete root.dataset.pzSplash }
+  }, [phase])
   useEffect(() => {
     if (phase !== 'show') return undefined
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches

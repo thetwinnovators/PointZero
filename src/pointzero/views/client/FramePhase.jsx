@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Square } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { showToast } from '../../ui/toastStore.js'
@@ -74,6 +75,17 @@ export default function FramePhase({ s }) {
     }
   }
   const canGuess = guessableFields(item).length > 0 && !!String(profile.problemYours ?? '').trim()
+
+  // Do it for me on the home page (user, 2026-12-02) arrives here asking for a guess, once.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const asked = useRef(false)
+  useEffect(() => {
+    if (asked.current || !location.state?.guessIntake) return
+    asked.current = true
+    navigate(location.pathname + location.search, { replace: true, state: null })
+    if (canGuess) setTimeout(guess, 0) // after the first paint; not cleared, so StrictMode cannot cancel it
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * After a field loses focus: keep the problem statement in step with "the

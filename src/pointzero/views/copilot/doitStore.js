@@ -39,13 +39,14 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { locate, waitFor, reducedMotion, startTour } from './guideStore.js'
 import { getTrustSetting } from '../../core/copilot/trustSetting.js'
+import { canTailor, tailorMessages, parseTailored, applyTailored } from '../../core/copilot/tailorQuestions.js'
 
 export const SPEEDS = { slow: { glide: 1100, type: 5000 }, normal: { glide: 650, type: 3000 }, fast: { glide: 300, type: 1200 }, instant: { glide: 0, type: 0 } }
 const SPEED_KEY = 'pz_copilot_speed'
 const readSpeed = () => { try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS[v] ? v : 'normal' } catch { return 'normal' } }
 
 const blankCursor = { visible: false, x: 0, y: 0, caption: '', ripple: 0 }
-let state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null }
+let state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null }
 // Review items made before the sprint exists (or while it cannot be saved), saved with the next step.
 let reviewBuffer = []
 const listeners = new Set()
@@ -60,7 +61,7 @@ let nav = { navigate: () => {} }
 export function configureDoIt(n) { nav = { ...nav, ...n } }
 
 /** Test hook: start from a clean slate. */
-export function _resetDoIt() { state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
+export function _resetDoIt() { tailorAbort?.abort(); state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
 
 const task = () => taskFor(manifest)
 const session = () => state.session
@@ -98,11 +99,50 @@ export async function startDoIt({ request, research } = {}) {
 
 async function clarifyOrPlan() {
   const t = task()
-  const s = session()
+  let s = session()
   if (sufficient(t, s.known)) { await makePlan(); return }
   dispatch({ type: 'round' })
-  set({ questions: nextQuestions(t, s.known, s.request) })
+  let questions = nextQuestions(t, s.known, s.request)
+  if (s.tailored === undefined) {
+    // First round: the model fits the questions to this request, or says it is clear (tailorQuestions.js).
+    const topic = s.known.problem?.value ?? ''
+    const tailored = canTailor(topic, questions) ? await tailor(topic, questions) : null
+    if (session()?.id !== s.id || session().state !== 'clarifying') return
+    s = { ...session(), tailored }
+    set({ session: s, tailoring: false })
+    if (tailored?.clear) {
+      // A clear request is not questioned (user, 2026-12-02): what it implies is assumed, and listed for review.
+      set({ session: { ...s, clear: true, known: assumeTheRest(t, s.known, s.request, tailored) } })
+      audit('clarify', 'clear')
+      await makePlan()
+      return
+    }
+    questions = applyTailored(questions, tailored)
+  } else if (s.tailored) {
+    questions = applyTailored(questions, { fit: s.tailored.fit, probes: [] })
+  }
+  set({ questions })
 }
+
+let tailorAbort = null
+/** Ask the local model to fit the questions. null when it fails or takes too long: the declared questions are used. */
+async function tailor(topic, questions) {
+  tailorAbort?.abort()
+  const ctrl = new AbortController()
+  tailorAbort = ctrl
+  const timer = setTimeout(() => ctrl.abort(), 30000)
+  set({ questions: [], tailoring: true })
+  let text = ''
+  try {
+    for await (const chunk of streamChat(tailorMessages(topic, questions), { signal: ctrl.signal, format: 'json', temperature: 0.4, num_predict: 900 })) text += chunk
+  } catch { return null } finally { clearTimeout(timer); if (tailorAbort === ctrl) tailorAbort = null }
+  if (ctrl.signal.aborted) return null
+  const r = parseTailored(text, questions)
+  return r.ok ? r : null
+}
+
+/** "Ask the declared questions instead": stop fitting them. */
+export function skipTailoring() { tailorAbort?.abort() }
 
 /**
  * Answers for this round: { [inputId]: { value } | { assume: true } | { skip: true } }.
@@ -114,8 +154,8 @@ export async function answerQuestions(answers = {}, { justStart = false } = {}) 
   let s = session()
   if (!s || s.state !== 'clarifying') return
   let known = s.known
-  for (const [id, a] of Object.entries(answers)) known = answer(t, known, id, a, s.request)
-  if (justStart || s.round >= MAX_ROUNDS) known = assumeTheRest(t, known, s.request)
+  for (const [id, a] of Object.entries(answers)) known = answer(t, known, id, a, s.request, s.tailored)
+  if (justStart || s.round >= MAX_ROUNDS) known = assumeTheRest(t, known, s.request, s.tailored)
   s = { ...s, known }
   set({ session: s })
   audit('clarify', 'answered', Object.fromEntries(Object.entries(known).map(([k, v]) => [k, v.origin])))
@@ -154,9 +194,10 @@ export function setExcluded(ids) {
 }
 
 export function cancelPlan() {
+  tailorAbort?.abort()
   dispatch({ type: 'stop', reason: 'cancelled' })
   audit('plan', 'cancelled')
-  set({ session: null, questions: [] })
+  set({ session: null, questions: [], tailoring: false })
 }
 
 /** Start (Watch me) or Walk me through it (dry run, DF-17). */

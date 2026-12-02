@@ -87,6 +87,27 @@
   @keyframes pz-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .pz-panel[data-state="open"] .pz-panel-body { animation: pz-rise 360ms 220ms var(--ease-out-soft) both; }
 
+  /* The home panel's entrance (user, 2026-12-02): the panel starts empty and
+     opens from its centre, first across, then down. Then the logo's point and
+     zero, hidden behind it, slide out to its corners, overshooting a little
+     before they settle, and the content cascades in, one row after another. */
+  @keyframes pz-open { 0% { transform: scale(0.02, 0.01); } 45% { transform: scale(1, 0.01); } 100% { transform: none; } }
+  @keyframes pz-peek-point { 0% { opacity: 0; transform: translate(48px, -48px); } 1% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  @keyframes pz-peek-zero { 0% { opacity: 0; transform: translate(-56px, 56px); } 1% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+  .pz-cascade { animation: pz-open 700ms var(--ease-out-soft) both; }
+  .pz-peek-point { animation: pz-peek-point 900ms 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .pz-peek-zero { animation: pz-peek-zero 900ms 800ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .pz-cascade > fieldset,
+  .pz-cascade > form > * { animation: pz-rise 420ms var(--ease-out-soft) both; animation-delay: 700ms; }
+  .pz-cascade > form > :nth-child(1) { animation-delay: 780ms; }
+  .pz-cascade > form > :nth-child(2) { animation-delay: 860ms; }
+  .pz-cascade > form > :nth-child(3) { animation-delay: 940ms; }
+  .pz-cascade > form > :nth-child(4) { animation-delay: 1020ms; }
+  .pz-cascade > form > :nth-child(5) { animation-delay: 1100ms; }
+  .pz-cascade > form > :nth-child(n+6) { animation-delay: 1180ms; }
+  /* They wait while the splash is up (Splash.jsx), and play as it lifts. */
+  html[data-pz-splash] :is(.pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *) { animation-play-state: paused; }
+
   /* The Copilot button: the gradient is twice the button's width, so hover
      can slide it toward the darker magenta. */
   .pz-copilot-button {
@@ -236,6 +257,7 @@
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
+    .pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > * { animation: none; }
     .pz-splash-zero { stroke-dashoffset: 0; fill-opacity: 1; }
     .pz-splash-point { opacity: 1; }
     .pz-splash-gleam, .pz-splash-outline { display: none; }

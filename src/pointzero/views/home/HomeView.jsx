@@ -35,6 +35,7 @@ import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
 import { Sparkles, Wand2 } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
+import { ZERO } from '../../design/components/logoPaths.js'
 
 // The landing page's waves load after the page, as their own chunk.
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
@@ -76,6 +77,8 @@ export default function HomeView() {
   const [inProgress, setInProgress] = useState(null)
   // Which kind of project (D1), and the client start's fields.
   const [mode, setMode] = useState('idea')
+  // The panel's entrance plays once, on load; switching tabs does not replay it (user, 2026-12-02).
+  const [entering, setEntering] = useState(true)
   const [problem, setProblem] = useState('')
   const [clientName, setClientName] = useState('')
   const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
@@ -137,7 +140,7 @@ export default function HomeView() {
   /** Start a client project: save what was typed, and open its Frame phase
    *  for the rest of the intake. As a draft (user, 2026-12-02): save it and
    *  open the Projects list instead; any problem text is enough. */
-  async function createClient(draft = false) {
+  async function createClient(draft = false, { guess = false } = {}) {
     setTried(true)
     if (draft ? !problem.trim() : !clientCheck.ok) return
     setBusy(true)
@@ -154,7 +157,7 @@ export default function HomeView() {
         anonymize: anon,
       }, 'title'), 'problemStatement')
       await saveItem(item)
-      if (!draft) navigate(`/sprints/${item.id}?phase=frame`)
+      if (!draft) navigate(`/sprints/${item.id}?phase=frame`, guess ? { state: { guessIntake: true } } : undefined)
       else {
         showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
         navigate('/ideas')
@@ -212,8 +215,18 @@ export default function HomeView() {
 
       {/* The kind of project and its form sit on one frosted glass panel, so they
           read as a unit above the waves (user, 2026-12-02). */}
-      <div data-pz-id="home.composer" className="pz-glass flex flex-col gap-5 rounded-none px-5 py-4 md:px-7 md:py-5">
-      <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false) }} />
+      {/* The logo's point and zero behind the panel's corners: the teal point
+          bottom left, the white zero top right (user, 2026-12-02). On load they
+          start hidden behind the panel and slide out with a little overshoot,
+          and the panel's content cascades in (base.css, pz-peek, pz-cascade).
+          Hidden on phones, where the panel meets the screen edge. */}
+      <div className="relative">
+      <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />
+      <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
+        <path d={ZERO} fillRule="evenodd" />
+      </svg>
+      <div data-pz-id="home.composer" className={`pz-glass relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 rounded-none px-5 py-4 md:px-7 md:py-5`}>
+      <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false); setEntering(false) }} />
 
       {mode === 'idea' ? (
       <form
@@ -258,16 +271,17 @@ export default function HomeView() {
         />
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button pzId="home.composer.do-it" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research })} disabled={busy}>
-            Do it for me
-          </Button>
           <Button pzId="home.composer.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
             Improve with Copilot
           </Button>
           <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => create(false)} disabled={!effectiveTitle.trim() || busy}>
             Save as draft
           </Button>
-          <Button pzId="home.composer.start" className="ml-auto" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
+          {/* Do it for me sits beside Start (user, 2026-12-02). */}
+          <Button pzId="home.composer.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research })} disabled={busy}>
+            Do it for me
+          </Button>
+          <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
             Start new project
           </Button>
         </div>
@@ -341,7 +355,11 @@ export default function HomeView() {
           <Button pzId="home.client.save-draft" variant="tertiary" onClick={() => createClient(true)} disabled={!problem.trim() || busy}>
             Save as draft
           </Button>
-          <Button pzId="home.client.start" className="ml-auto" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
+          {/* Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check. */}
+          <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => createClient(false, { guess: true })} disabled={!clientCheck.ok || busy}>
+            Do it for me
+          </Button>
+          <Button pzId="home.client.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
             Start new project
           </Button>
         </div>
@@ -350,6 +368,7 @@ export default function HomeView() {
         )}
       </form>
       )}
+      </div>
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">

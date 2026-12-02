@@ -11,10 +11,11 @@ import {
   Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, ChevronLeft, Play, PlayCircle, Square, RotateCcw, Inbox, Ban, Moon,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
 import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
-  takeOver, extendLimit, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun,
+  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun,
 } from './doitStore.js'
 import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
 import { manifest } from '../../manifest/index.js'
@@ -45,9 +46,10 @@ function useNow(active) {
 const secs = (a, b) => (a ? Math.max(0, Math.round(((b ? Date.parse(b) : Date.now()) - Date.parse(a)) / 1000)) : 0)
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-function Card({ children, title, tone = 'copilot' }) {
+/** roomy: more space inside, for the questions (user, 2026-12-02: "the content feels too tight"). */
+function Card({ children, title, tone = 'copilot', roomy = false }) {
   return (
-    <section aria-label={title} className={`flex flex-col gap-2 rounded-md border ${tone === 'copilot' ? 'border-line' : 'border-drop-accent'} bg-page px-3 py-3 shadow-card`}>
+    <section aria-label={title} className={`flex flex-col rounded-md border ${tone !== 'copilot' ? 'border-drop-accent' : roomy ? 'border-ink-muted' : 'border-line'} bg-page shadow-card ${roomy ? 'gap-5 px-5 py-5' : 'gap-2 px-3 py-3'}`}>
       {title && <h3 className="text-body font-medium text-ink">{title}</h3>}
       {children}
     </section>
@@ -77,9 +79,9 @@ function Questions({ s, questions }) {
   }
   if (!q) return null
   return (
-    <Card title={s.round > 1 ? 'A few more details' : 'A few questions before I plan this'}>
-      <div className="flex flex-col gap-1.5">
-        <p className="text-caption font-normal text-ink">I only ask what your request does not already say.</p>
+    <Card roomy title={s.round > 1 ? 'A few more details' : 'A few questions before I plan this'}>
+      <div className="flex flex-col gap-2">
+        <p className="text-caption font-normal text-ink">{questions.some((x) => x.tailored || x.probe) ? 'Fitted to your request. I only ask what it does not already say.' : 'I only ask what your request does not already say.'}</p>
         <p className="font-mono text-caption font-normal text-ink">Question {i + 1} of {questions.length}</p>
         <div className="flex gap-1" aria-hidden="true">
           {questions.map((x, n) => (
@@ -87,15 +89,15 @@ function Questions({ s, questions }) {
           ))}
         </div>
       </div>
-      <fieldset key={q.id} className="pz-page flex flex-col gap-2 pt-1">
-        <legend className="text-body font-medium text-ink">{q.question}</legend>
-        <p className="text-caption font-normal text-ink">{q.why}</p>
+      <fieldset key={q.id} className="pz-page flex flex-col gap-4">
+        <legend className="mb-1.5 text-h3 font-semibold text-primary">{q.question}</legend>
+        <p className="-mt-2 text-caption font-normal text-ink">{q.why}</p>
         {q.options.length > 0 && (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2">
             {q.options.map((o) => (
               <button key={o} type="button" data-pz-id="doit.answer.option" data-pz-entity-id={q.id} aria-pressed={a?.value === o}
                 onClick={() => choose({ value: o })}
-                className={`flex h-9 items-center rounded-sm border px-3 text-left text-body transition-colors duration-150 ${a?.value === o ? 'border-copilot bg-copilot-tint text-ink' : 'border-line bg-page text-ink hover:border-copilot hover:bg-copilot-tint'}`}>{o}</button>
+                className={`flex min-h-10 items-center rounded-sm border px-3 py-2 text-left text-body transition-colors duration-150 ${a?.value === o ? 'border-copilot bg-copilot-tint text-ink' : 'border-ink-muted bg-page text-ink hover:border-copilot hover:bg-copilot-tint'}`}>{o}</button>
             ))}
           </div>
         )}
@@ -106,13 +108,13 @@ function Questions({ s, questions }) {
         )}
         {!q.mustAnswer && (
           <div className="flex gap-1">
-            <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => choose({ assume: true })}>Let Copilot assume</Button>
+            {!q.probe && <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => choose({ assume: true })}>Let Copilot assume</Button>}
             <Button pzId="doit.answer.skip" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.skip} onClick={() => choose({ skip: true })}>Skip</Button>
           </div>
         )}
         {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Copilot will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
       </fieldset>
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {i > 0 && <Button pzId="doit.answer.back" variant="tertiary" size="sm" icon={ChevronLeft} onClick={() => { clearTimeout(timer.current); setI(i - 1) }}>Back</Button>}
         {last
           ? <Button pzId="doit.answer.continue" variant="primary" size="sm" onClick={() => finish()} disabled={q.mustAnswer && !a?.value}>Continue</Button>
@@ -169,6 +171,11 @@ function Plan({ s, health, exclude, pre }) {
   const ok = health?.state === 'ok'
   return (
     <Card title="Plan: start a research project">
+      {s.clear && (
+        <p data-pz-id="doit.plan.clear" role="note" className="rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink">
+          Your request already says who has the problem and why it matters, so I did not ask any questions. What I read from it is listed under Assumptions for you to check.
+        </p>
+      )}
       <p className="text-body text-ink">I will set up the project, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.</p>
       <ol className="flex flex-col gap-1.5">
         {p.steps.map((st, i) => (
@@ -437,11 +444,22 @@ export default function DoItPanel() {
   const [st, setSt] = useState(null)
   useEffect(() => subscribeDoIt(setSt), [])
   const s = st?.session
+  const here = useRef(null)
+  // Inline in the conversation (user, 2026-12-02): each new card scrolls into view.
+  const stage = s ? `${s.state}|${s.round}|${st.tailoring}|${st.questions.length}|${s.cursor}` : ''
+  useEffect(() => { if (stage) here.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' }) }, [stage])
   if (!s) return <StoredResume />
   const host = getCopilotHost()
   const waitingOnRun = s.steps[s.cursor]?.id === 'run-analysis' && s.steps[s.cursor]?.status === 'running' && host?.kind === 'sprint' && host.env?.running
   return (
-    <div data-pz-control-ui="" className="flex flex-col gap-3">
+    <div ref={here} data-pz-control-ui="" className="flex flex-col gap-3">
+      {s.request && <p className="self-end rounded-md bg-subtle px-3 py-2 text-body text-ink">{s.request}</p>}
+      {s.state === 'clarifying' && st.tailoring && (
+        <Card title="Reading your request">
+          <Generating label="Working out what to ask about this problem…" lines={2}
+            action={<Button pzId="doit.tailor.skip" variant="tertiary" size="sm" onClick={skipTailoring}>Ask the usual questions</Button>} />
+        </Card>
+      )}
       {s.state === 'clarifying' && st.questions.length > 0 && <Questions key={s.round} s={s} questions={st.questions} />}
       {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} pre={st.preauth} />}
       {(IN_CONTROL.has(s.state) || (st.showSummary && s.startedAt)) && <Progress s={s} />}

@@ -18,10 +18,11 @@ vi.mock('../../core/storage.js', async (orig) => ({
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 const runSprint = vi.hoisted(() => vi.fn())
 vi.mock('../../core/runner.js', () => ({ runSprint }))
-const model = vi.hoisted(() => ({ statement: null, gate: null }))
+const model = vi.hoisted(() => ({ statement: null, gate: null, tailor: null }))
 vi.mock('../../lib/llm/ollama.js', () => ({
   streamChat: vi.fn(async function* (messages) {
     const sys = messages[0]?.content ?? ''
+    if (sys.includes('First decide CLEAR')) { yield model.tailor ?? 'ok'; return }
     if (sys.includes('TITLE:')) {
       if (model.gate) await model.gate
       yield model.statement ?? 'TITLE: Gym progress health tracker\nSTATEMENT: Gym members who lift track workouts in one app and health readings in another, so after every session they copy numbers by hand and still cannot see whether training is improving their health.'
@@ -85,7 +86,7 @@ async function answerHealthQuestions({ web = 'No' } = {}) {
 beforeEach(() => {
   store.items = [structuredClone(veteran)]; store.saved = []
   audit.mockClear(); pdf.mockClear(); runSprint.mockReset()
-  model.statement = null; model.gate = null
+  model.statement = null; model.gate = null; model.tailor = null
   runSprint.mockImplementation(async (item) => {
     await new Promise((r) => setTimeout(r, 250))
     store.items = store.items.map((x) => (x.id === item.id ? {
@@ -95,6 +96,32 @@ beforeEach(() => {
     } : x))
   })
   act(() => { _resetDoIt(); setSpeed('instant'); setPanelOpen(false) })
+})
+
+describe('Do it for me: questions fitted to the request (user, 2026-12-02)', () => {
+  it('asks the fitted questions, the problem question first', async () => {
+    model.tailor = JSON.stringify({ clear: false,
+      fit: [{ id: 'targetUser', question: 'Who tracks both lifting and health readings?', why: 'It decides whose routine we study.', options: ['Strength athletes', 'People with a heart condition', 'Personal trainers'] }],
+      probe: [{ question: 'What do they do today to see whether training helps their health?', why: 'Shows the workaround.', options: ['Two apps and a spreadsheet', 'Nothing', 'Ask their doctor'] }] })
+    app()
+    await askDoIt()
+    await inPanel().findByText('What do they do today to see whether training helps their health?')
+    expect(inPanel().queryByRole('button', { name: 'Let Copilot assume' })).toBeNull()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Two apps and a spreadsheet' }))
+    await inPanel().findByText('Who tracks both lifting and health readings?')
+    expect(inPanel().getByRole('button', { name: 'Strength athletes' })).toBeTruthy()
+  })
+
+  it('asks nothing when the request is clear, and lists what it read as assumptions', async () => {
+    model.tailor = JSON.stringify({ clear: true, fit: [{ id: 'targetUser', question: 'Who has it?', options: ['Gym members who lift', 'Coaches'], answer: 'Gym members who lift' }], probe: [] })
+    app()
+    await askDoIt()
+    await inPanel().findByText('Plan: start a research project')
+    expect(inPanel().queryByText('A few questions before I plan this')).toBeNull()
+    const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
+    expect(plan.textContent).toMatch(/did not ask any questions/)
+    expect(plan.textContent).toContain("Primary user: Gym members who lift (Copilot assumed this)")
+  })
 })
 
 describe('Do it for me: the health and gym example (test 17)', () => {

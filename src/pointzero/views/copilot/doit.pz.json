@@ -92,6 +92,46 @@
       "explain": "A skipped question is listed under Assumptions for review."
     },
     {
+      "id": "doit.tailor.skip",
+      "label": "Ask the usual questions",
+      "description": "Shown while Copilot reads your request to work out what to ask.",
+      "does": "Stops fitting the questions to your request and asks the standard ones instead.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Use it if the model is slow; the standard questions cover the same ground.",
+      "explain": "Copilot asks the model on this computer to word its questions and answer options for your topic, and to add up to two questions about the problem itself. If the request is already clear, it asks nothing and lists what it read as assumptions."
+    },
+    {
+      "id": "doit.plan.clear",
+      "label": "No questions needed",
+      "description": "Note at the top of the plan when the request was already clear.",
+      "does": "Says that Copilot skipped its questions because your request already said who has the problem and why it matters.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Check the Assumptions list in the plan; Cancel and add detail to your request if any are wrong.",
+      "explain": "The model judged the request clear. What it read from it for the primary user, goal and markets is listed as assumptions, and the verdict stays Provisional until you review them."
+    },
+    {
       "id": "doit.answer.next",
       "label": "Next",
       "description": "Button under a Do it for me question.",

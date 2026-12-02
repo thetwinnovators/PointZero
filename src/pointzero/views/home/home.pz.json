@@ -197,6 +197,18 @@
       "explain": "Start saves what you typed, marked as known from you, and opens Frame."
     },
     {
+      "id": "home.client.do-it",
+      "label": "Do it for me",
+      "description": "Secondary button beside Start on the Understand a client form.",
+      "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked Assumed by AI.",
+      "affects": "Creates a new project and fills its intake with guesses for you to check.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Frame and say where it came from once the client confirms it.",
+      "explain": "It is Start followed by Guess the rest. Guesses never count as known: the tracker keeps them as things to find out."
+    },
+    {
       "id": "home.client.improve",
       "label": "Improve with Copilot",
       "description": "Button under the Understand a client form.",
