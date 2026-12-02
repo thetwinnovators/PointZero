@@ -59,3 +59,22 @@ describe('the bundled manifest', () => {
     expect(lookup('home.composer.start').label).toBe('Start')
   })
 })
+
+describe('manifest versions and change logs (AW-4)', async () => {
+  const { diffManifests, manifestVersion, snapshotManifest } = await import('../manifest.js')
+  const base = { pages: [page], components: [comp, { ...comp, id: 'x.old' }], concepts: [], rules: [], actions: [] }
+  it('the version changes only when content does; file paths do not count', () => {
+    expect(manifestVersion(base)).toBe(manifestVersion({ ...base, components: base.components.map((c) => ({ ...c, source: 'elsewhere.pz.json' })) }))
+    expect(manifestVersion(base)).not.toBe(manifestVersion({ ...base, components: [{ ...comp, help: 'new help' }, base.components[1]] }))
+    expect(snapshotManifest(base).components[0]).not.toHaveProperty('source')
+  })
+  it('reports added, removed, changed and renamed entries', () => {
+    const after = { ...base, components: [{ ...comp, help: 'new help' }, { ...comp, id: 'x.new-name', aliases: ['x.old'] }, { ...comp, id: 'x.added' }] }
+    const d = diffManifests(base, after)
+    expect(d.added.map((e) => e.id)).toEqual(['x.added'])
+    expect(d.removed).toEqual([])
+    expect(d.renamed).toEqual([{ from: 'x.old', to: 'x.new-name' }])
+    expect(d.changed).toEqual([{ id: 'x.button', fields: ['help'] }])
+    expect(diffManifests(after, base).removed.map((e) => e.id)).toContain('x.added')
+  })
+})

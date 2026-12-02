@@ -7,6 +7,7 @@
 //   /sprints/:id               one sprint: Define, Analyse, Decide, Build (?phase=)
 //   /sprints/:id/print/:type   printable sprint, user-test and PRD views
 //   /settings                  the model and web research
+//   /help                      the Help center, from the manifest
 //   anything else              NotFound (the server also answers it with 404)
 
 import { lazy, Suspense, useEffect } from 'react'
@@ -15,6 +16,9 @@ import ToastContainer from './ui/ToastContainer.jsx'
 import { initModelSelection } from './lib/llm/modelSelector.js'
 import { refreshHealth } from './lib/llm/health.js'
 import HealthBanner from './views/settings/HealthBanner.jsx'
+import CopilotPanel from './views/copilot/CopilotPanel.jsx'
+import { togglePanel } from './core/copilot/host.js'
+import { Sparkles } from 'lucide-react'
 import NotFound from './NotFound.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
@@ -23,6 +27,7 @@ const IdeasView   = lazy(() => import('./views/ideas/IdeasView.jsx'))
 const SprintWorkspace = lazy(() => import('./views/sprint/SprintWorkspace.jsx'))
 const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 const SettingsView = lazy(() => import('./views/settings/SettingsView.jsx'))
+const HelpView = lazy(() => import('./views/help/HelpView.jsx'))
 
 const navClass = ({ isActive }) =>
   `inline-flex h-14 items-center border-b-2 px-1 text-body transition-colors ${isActive ? 'border-primary font-medium text-ink' : 'border-transparent text-ink hover:border-line'}`
@@ -39,7 +44,19 @@ function Header() {
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass}>New sprint</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass}>Ideas</NavLink>
           <NavLink to="/settings" data-pz-id="shell.nav.settings" className={navClass}>Settings</NavLink>
+          <NavLink to="/help" data-pz-id="shell.nav.help" className={navClass}>Help</NavLink>
         </nav>
+        <button
+          type="button"
+          data-pz-id="shell.copilot"
+          onClick={togglePanel}
+          aria-keyshortcuts="Control+K Meta+K"
+          title="Copilot (Ctrl+K or Cmd+K)"
+          className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-md border border-copilot bg-copilot-tint px-3 text-body text-ink hover:bg-page"
+        >
+          <Sparkles size={16} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Copilot
+          <kbd className="text-caption font-normal">Ctrl K</kbd>
+        </button>
       </div>
     </header>
   )
@@ -77,10 +94,12 @@ export default function PointZeroApp() {
             <Route path="/sprints/:id/print/user-test" element={<SprintPrint type="user-test" />} />
             <Route path="/sprints/:id/print/prd" element={<SprintPrint type="prd" />} />
             <Route path="/settings" element={<SettingsView />} />
+            <Route path="/help" element={<HelpView />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>
       </main>
+      <CopilotPanel />
       <ToastContainer />
     </div>
   )

@@ -15,6 +15,8 @@ import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
 import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
 import { validateNewSprint } from '../../core/newSprint.js'
 import { hasOutput } from '../../core/sprintFlow.js'
+import { askCopilot } from '../../core/copilot/host.js'
+import { Sparkles } from 'lucide-react'
 
 function ProblemCard({ s }) {
   const { item } = s
@@ -37,9 +39,12 @@ function ProblemCard({ s }) {
       title="Problem"
       icon={FileText}
       actions={!editing && !s.running && (
+        <>
+        <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={Sparkles} onClick={() => askCopilot('/improve')}>Improve with Copilot</Button>
         <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
           Edit
         </Button>
+        </>
       )}
     >
       {editing ? (

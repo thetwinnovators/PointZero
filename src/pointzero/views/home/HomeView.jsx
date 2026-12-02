@@ -17,6 +17,8 @@ import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle, STATEMENT_MIN } from '../../core/newSprint.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
+import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
+import { Sparkles } from 'lucide-react'
 
 const STEPS = [
   { n: 1, phase: 'Define', who: 'You', icon: User, text: 'State the problem and answer a few discovery questions.' },
@@ -46,6 +48,21 @@ export default function HomeView() {
   }, [])
 
   const effectiveTitle = titleEdited ? title : proposeTitle(statement)
+
+  // Copilot drafts into the composer's fields (PRD CP-3); nothing is saved
+  // until the person starts or saves the sprint.
+  useEffect(() => setCopilotHost({
+    kind: 'composer',
+    item: null,
+    latest: () => null,
+    env: {},
+    composer: () => ({ title: effectiveTitle, problemStatement: statement }),
+    updateField: (field, value) => {
+      if (field === 'problemStatement') setStatement(value)
+      if (field === 'title') { setTitle(value); setTitleEdited(true) }
+    },
+    navigate: () => {},
+  }), [effectiveTitle, statement])
   const check = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
   const show = (field) => (tried || touched[field]) && check.errors[field]
 
@@ -131,6 +148,9 @@ export default function HomeView() {
         <div className="flex flex-wrap items-center gap-3">
           <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
             Start
+          </Button>
+          <Button pzId="home.composer.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
+            Improve with Copilot
           </Button>
           <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => create(false)} disabled={!effectiveTitle.trim() || busy}>
             Save as draft

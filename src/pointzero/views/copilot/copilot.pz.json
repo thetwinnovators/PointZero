@@ -1,0 +1,261 @@
+{
+  "components": [
+    {
+      "id": "shell.copilot",
+      "label": "Copilot",
+      "description": "The Copilot button at the right of the header.",
+      "does": "Opens or closes the Copilot panel. Ctrl+K (Cmd+K on a Mac) does the same.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Open Copilot to ask how to do something, why the verdict is what it is, or to have it draft text.",
+      "explain": "Copilot drafts and explains; you review and apply. It never sets the score or the verdict."
+    },
+    {
+      "id": "copilot.panel",
+      "label": "Copilot panel",
+      "description": "The panel on the right of the page.",
+      "does": "Holds the conversation, Copilot's drafts and the message box. Esc closes it.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Press Esc or the X to close it; the conversation is kept with the sprint.",
+      "explain": "In a sprint, the conversation is saved with the sprint (the last 50 messages)."
+    },
+    {
+      "id": "copilot.close",
+      "label": "Close Copilot",
+      "description": "The X at the top of the Copilot panel.",
+      "does": "Closes the panel.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Close it any time; nothing pending is applied.",
+      "explain": "Closing changes nothing."
+    },
+    {
+      "id": "copilot.input",
+      "label": "Message Copilot",
+      "description": "The text box at the bottom of the panel.",
+      "does": "Takes a question or a command. Enter sends; Shift+Enter adds a line.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Type a question, or / for commands such as /explain, /retry, /evidence.",
+      "explain": "Questions about the score and verdict are answered from PointZero's own calculation; other answers say where they came from."
+    },
+    {
+      "id": "copilot.send",
+      "label": "Send",
+      "description": "The send button next to the message box.",
+      "does": "Sends the message.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Or press Enter.",
+      "explain": "Copilot answers in the panel."
+    },
+    {
+      "id": "copilot.stop",
+      "label": "Stop",
+      "description": "The stop button shown while Copilot is writing.",
+      "does": "Stops the answer.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Stop if the answer is going the wrong way.",
+      "explain": "Nothing is applied by stopping."
+    },
+    {
+      "id": "copilot.quick",
+      "label": "Quick action",
+      "description": "The suggestion chips above the message box.",
+      "does": "Sends that question or command.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "The chips change with the phase: in Decide, for example, Why this verdict?",
+      "explain": "Shortcuts to common requests for where you are."
+    },
+    {
+      "id": "copilot.draft.apply",
+      "label": "Apply",
+      "description": "The main button on a Copilot draft.",
+      "does": "Carries out the draft: puts the text in place, adds the evidence draft, or starts the run.",
+      "affects": "Changes the sprint as the draft describes.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Read the draft first. Apply is the approval; nothing happens before it.",
+      "explain": "Applied changes go through the same save path as your own edits, and are logged."
+    },
+    {
+      "id": "copilot.draft.edit",
+      "label": "Edit draft",
+      "description": "Edit on a text draft.",
+      "does": "Lets you change the draft text before applying.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Edit, then Apply.",
+      "explain": "Your edited version is what gets applied."
+    },
+    {
+      "id": "copilot.draft.edit-text",
+      "label": "Draft text",
+      "description": "The text box while editing a draft.",
+      "does": "Holds the draft you are editing.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Change anything before applying.",
+      "explain": "Applied as you leave it."
+    },
+    {
+      "id": "copilot.draft.before",
+      "label": "Current text",
+      "description": "Disclosure on a draft that replaces existing text.",
+      "does": "Shows the text that would be replaced.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Compare before applying.",
+      "explain": "Applying replaces this; Undo brings it back."
+    },
+    {
+      "id": "copilot.draft.discard",
+      "label": "Discard",
+      "description": "Discard on a Copilot draft.",
+      "does": "Drops the draft; nothing changes.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Discard anything you do not want.",
+      "explain": "Discarded drafts are logged but never applied."
+    },
+    {
+      "id": "copilot.draft.undo",
+      "label": "Undo",
+      "description": "Undo on an applied draft that can be undone.",
+      "does": "Reverses it: restores the previous text, or marks an evidence draft rejected.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Undo is offered for text and evidence drafts; runs and exports cannot be undone.",
+      "explain": "Undoing is logged too."
+    },
+    {
+      "id": "home.composer.improve",
+      "label": "Improve with Copilot",
+      "description": "Button under the composer on the home page.",
+      "does": "Asks Copilot for a sharper version of your problem statement, as a draft to apply.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Write a first version, then select Improve with Copilot.",
+      "explain": "Copilot keeps your facts and adds none; you choose whether to apply its version."
+    },
+    {
+      "id": "define.problem.improve",
+      "label": "Improve with Copilot",
+      "description": "Button on the Problem section in Define.",
+      "does": "Asks Copilot for a sharper problem statement, as a draft to apply.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Apply the draft only if it says what you mean.",
+      "explain": "The statement drives the whole analysis; Copilot adds no facts."
+    }
+  ]
+}

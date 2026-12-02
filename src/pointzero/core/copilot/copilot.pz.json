@@ -1,0 +1,113 @@
+{
+  "actions": [
+    {
+      "id": "action.update-field",
+      "name": "Draft into a field",
+      "description": "Puts Copilot's draft text into one of the sprint's text fields (problem, discovery, PRD and so on).",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "a field draft applies through the save path and undoes to the previous text",
+        "prompt injection: sprint text and model output that try to set the verdict change nothing",
+        "refuses the score, the verdict, its reason, scores, confirming evidence, decisions, deleting, enabling research"
+      ]
+    },
+    {
+      "id": "action.run-analysis",
+      "name": "Run the analysis",
+      "description": "Starts the six-stage analysis.",
+      "risk": "medium",
+      "gates": [
+        "apply",
+        "start-run"
+      ],
+      "reversible": false,
+      "tests": [
+        "every registered action declares a risk and its approval points"
+      ]
+    },
+    {
+      "id": "action.retry-stage",
+      "name": "Retry a stage",
+      "description": "Runs one stage again; the others are kept.",
+      "risk": "medium",
+      "gates": [
+        "apply",
+        "start-run"
+      ],
+      "reversible": false,
+      "tests": [
+        "/retry proposes only the stages that need it"
+      ]
+    },
+    {
+      "id": "action.cancel-run",
+      "name": "Cancel the analysis",
+      "description": "Stops a running analysis after the current stage.",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": false,
+      "tests": [
+        "every registered action declares a risk and its approval points"
+      ]
+    },
+    {
+      "id": "action.add-evidence-draft",
+      "name": "Draft an evidence item",
+      "description": "Adds an idea for evidence to a pillar as a model draft that never counts.",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "a Copilot evidence draft is llm, has no link, cannot be confirmed and never counts"
+      ]
+    },
+    {
+      "id": "action.start-research",
+      "name": "Search the web",
+      "description": "Starts a web research run for chosen pillars, only when research is on for the sprint.",
+      "risk": "high",
+      "gates": [
+        "apply",
+        "send-queries-off-machine"
+      ],
+      "reversible": false,
+      "tests": [
+        "web research cannot be started while it is off for the sprint",
+        "applying re-checks the plan: a stale approval cannot run against a changed sprint"
+      ]
+    },
+    {
+      "id": "action.navigate",
+      "name": "Go to",
+      "description": "Opens a phase or page.",
+      "risk": "low",
+      "gates": [],
+      "reversible": true,
+      "tests": [
+        "every registered action declares a risk and its approval points"
+      ]
+    },
+    {
+      "id": "action.export-pdf",
+      "name": "Export the PDF",
+      "description": "Makes and downloads the sprint report.",
+      "risk": "medium",
+      "gates": [
+        "apply",
+        "generate-report"
+      ],
+      "reversible": false,
+      "tests": [
+        "every registered action declares a risk and its approval points"
+      ]
+    }
+  ]
+}

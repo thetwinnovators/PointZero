@@ -105,3 +105,43 @@ export function indexManifest(manifest) {
   for (const c of manifest.components) for (const a of c.aliases ?? []) byId.set(a, c)
   return (id) => byId.get(id) ?? null
 }
+
+// ── Versions and change logs (AW-4) ─────────────────────────────────────────
+
+const strip = ({ source, ...rest }) => rest  // eslint-disable-line no-unused-vars
+
+/** The manifest without file paths, in a stable order: what a release ships. */
+export function snapshotManifest(manifest) {
+  return Object.fromEntries(KINDS.map((k) => [k, [...(manifest[k] ?? [])].map(strip).sort((a, b) => a.id.localeCompare(b.id))]))
+}
+
+/** A short version id: a hash of the snapshot. Same manifest, same version. */
+export function manifestVersion(manifest) {
+  const text = JSON.stringify(snapshotManifest(manifest))
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
+}
+
+/**
+ * What changed between two manifests: added, removed, changed, and renamed
+ * (an entry whose aliases name an id the old manifest had).
+ * @returns {{ added: object[], removed: object[], changed: Array<{ id, fields: string[] }>, renamed: Array<{ from, to }> }}
+ */
+export function diffManifests(before, after) {
+  const all = (m) => new Map(KINDS.flatMap((k) => (m?.[k] ?? []).map((e) => [e.id, { ...strip(e), kind: k }])))
+  const a = all(before), b = all(after)
+  const renamed = []
+  for (const [id, e] of b) for (const alias of e.aliases ?? []) if (a.has(alias) && !b.has(alias)) renamed.push({ from: alias, to: id })
+  const renamedFrom = new Set(renamed.map((r) => r.from)), renamedTo = new Set(renamed.map((r) => r.to))
+  const added = [...b.values()].filter((e) => !a.has(e.id) && !renamedTo.has(e.id))
+  const removed = [...a.values()].filter((e) => !b.has(e.id) && !renamedFrom.has(e.id))
+  const changed = []
+  for (const [id, e] of b) {
+    const old = a.get(id)
+    if (!old) continue
+    const fields = [...new Set([...Object.keys(old), ...Object.keys(e)])].filter((f) => JSON.stringify(old[f]) !== JSON.stringify(e[f]))
+    if (fields.length) changed.push({ id, fields })
+  }
+  return { added, removed, changed, renamed }
+}

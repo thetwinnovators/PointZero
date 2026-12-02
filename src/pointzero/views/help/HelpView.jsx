@@ -1,0 +1,98 @@
+// src/pointzero/views/help/HelpView.jsx — the Help center (Copilot update AW-6).
+//
+// Generated from the app manifest, the same source Copilot answers from, so
+// help and Copilot cannot disagree and a new feature appears here by
+// shipping its manifest entry. Searchable; a glossary; the rules behind the
+// score; what Copilot can and cannot do; the commands. (Shortcuts, tours and
+// What's new arrive with later parts of Phase 5.)
+
+import { useMemo, useState } from 'react'
+import { Search, BookOpen, Scale, Sparkles, LayoutGrid, Terminal } from 'lucide-react'
+import { TextField } from '../../design/components/Field.jsx'
+import { Section } from '../sprint/parts.jsx'
+import { manifest, version } from '../../manifest/index.js'
+import { searchManifest } from '../../core/copilot/context.js'
+import { NEVER } from '../../core/copilot/actions.js'
+import { COMMANDS } from '../../core/copilot/engine.js'
+import { askCopilot } from '../../core/copilot/host.js'
+
+const PHASE_ORDER = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings']
+const NEVER_LABEL = {
+  compositeScore: 'Set or change the score', verdict: 'Set or change the verdict', verdictRationale: 'Rewrite the verdict\'s reason',
+  stage5: 'Edit pillar scores', confirmEvidence: 'Confirm a source for you', disposition: 'Record your decision',
+  enableResearch: 'Turn web research on', delete: 'Delete anything',
+}
+
+function Entry({ title, children, id }) {
+  return (
+    <li className="flex flex-col gap-0.5 border-b border-line py-2 last:border-0" data-pz-entity="help" data-pz-entity-id={id}>
+      <span className="text-body font-medium text-ink">{title}</span>
+      <span className="text-body text-ink">{children}</span>
+    </li>
+  )
+}
+
+export default function HelpView() {
+  const [q, setQ] = useState('')
+  const results = useMemo(() => (q.trim().length > 1 ? searchManifest(manifest, q, 12) : []), [q])
+  const pages = [...manifest.pages].sort((a, b) => PHASE_ORDER.indexOf(a.phase) - PHASE_ORDER.indexOf(b.phase))
+
+  return (
+    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-h1 text-ink">Help</h1>
+        <p className="text-body text-ink">Everything PointZero can do, from the same guide Copilot answers from.</p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <TextField pzId="help.search" label="Search help" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="For example: confirm a source, verdict, retry a stage" />
+        {q.trim().length > 1 && (
+          results.length ? (
+            <ul className="rounded-md border border-line px-3" aria-label="Search results">
+              {results.map(({ entry: e }) => (
+                <Entry key={e.id} id={e.id} title={e.label ?? e.title ?? e.term}>{e.help ?? e.definition ?? e.explanation ?? e.purpose}</Entry>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-body text-ink">
+              Nothing matches “{q}”.{' '}
+              <button type="button" data-pz-id="help.ask-copilot" onClick={() => askCopilot(q)} className="text-primary underline underline-offset-2">Ask Copilot</button>
+            </p>
+          )
+        )}
+      </div>
+
+      <Section id="help-pages" title="Pages and what you can do on them" icon={LayoutGrid}>
+        {pages.map((p) => {
+          const comps = manifest.components.filter((c) => (c.appearsOn ?? [])[0] === p.id)
+          return (
+            <details key={p.id} className="rounded-md border border-line px-3 py-2">
+              <summary data-pz-id="help.page" data-pz-entity-id={p.id} className="cursor-pointer text-body font-medium text-ink">{p.title} <span className="font-normal">· {p.phase}</span></summary>
+              <p className="mt-1 text-body text-ink">{p.purpose}</p>
+              {comps.length > 0 && <ul className="mt-1">{comps.map((c) => <Entry key={c.id} id={c.id} title={c.label}>{c.help}</Entry>)}</ul>}
+            </details>
+          )
+        })}
+      </Section>
+
+      <Section id="help-glossary" title="Glossary" icon={BookOpen}>
+        <ul>{manifest.concepts.map((c) => <Entry key={c.id} id={c.id} title={c.term}>{c.definition}</Entry>)}</ul>
+      </Section>
+
+      <Section id="help-rules" title="Why PointZero behaves this way" icon={Scale}>
+        <ul>{manifest.rules.map((r) => <Entry key={r.id} id={r.id} title={r.title}>{r.explanation}</Entry>)}</ul>
+      </Section>
+
+      <Section id="help-copilot" title="Copilot" icon={Sparkles} description="Open it from the header or with Ctrl+K (Cmd+K on a Mac). It drafts; you review and apply. Every change it makes can be seen before it happens, and most can be undone.">
+        <h3 className="text-body font-medium text-ink">What it can do</h3>
+        <ul>{manifest.actions.map((a) => <Entry key={a.id} id={a.id} title={`${a.name} (${a.risk} risk${a.reversible ? ', can be undone' : ''})`}>{a.description}</Entry>)}</ul>
+        <h3 className="text-body font-medium text-ink">What it never does</h3>
+        <ul>{Object.entries(NEVER).map(([k, why]) => <Entry key={k} id={`never.${k}`} title={NEVER_LABEL[k] ?? k}>{why}</Entry>)}</ul>
+        <h3 className="flex items-center gap-1.5 text-body font-medium text-ink"><Terminal size={16} strokeWidth={1.5} aria-hidden="true" />Commands</h3>
+        <ul>{COMMANDS.map((c) => <Entry key={c.cmd} id={c.cmd} title={c.cmd}>{c.hint}</Entry>)}</ul>
+      </Section>
+
+      <p className="flex items-center gap-1.5 text-caption font-normal text-ink"><Search size={12} strokeWidth={1.5} aria-hidden="true" />Guide version {version}: {manifest.components.length} controls, {manifest.concepts.length} terms, {manifest.actions.length} Copilot actions.</p>
+    </div>
+  )
+}

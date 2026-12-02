@@ -1,0 +1,243 @@
+// src/pointzero/core/copilot/actions.js — what Copilot may do (PRD §9.7, CP-8).
+//
+// Every Copilot action is one of these, checked here before anything runs:
+// a named action, validated arguments, a risk level, the approval points it
+// needs, a preview of what changes, and how to undo it. An action name that
+// is not here is refused, whoever asks: the model, a slash command, or text
+// inside a document. The guardrails (PRD §9.6, Copilot update §4.4) are
+// enforced by what is absent and by the checks below:
+//   - no action writes compositeScore, verdict or verdictRationale, or
+//     anything in stage5 (scores are the scorecard's, the verdict is code's);
+//   - evidence Copilot drafts is source 'llm' with no link and no
+//     confirmedAt; nothing here confirms or promotes evidence;
+//   - no action sets a disposition, deletes anything, changes the model or
+//     connectors, or turns web research on: those are the person's.
+//
+// Pure: `planAction` validates and previews; `applyAction` runs a plan
+// through the functions the workspace already uses (save path, runner,
+// research API), so Copilot writes exactly as the person's own clicks do.
+
+import { PILLAR_NAMES } from '../pillars.js'
+import { STAGE_KEYS, STAGE_LABELS } from '../stageMeta.js'
+import { PHASES } from '../sprintFlow.js'
+
+/** Fields Copilot may draft into (the person applies; every apply can be undone). */
+export const COPILOT_FIELDS = {
+  title: 'Title',
+  problemStatement: 'Problem statement',
+  followUpQuestions: 'Follow-up questions',
+  problemDiscovery: 'Discovery interview',
+  intentDiscovery: 'Intent-driven discovery',
+  competitiveResearch: 'Competitive research',
+  aiConcept: 'Concept critique',
+  userTestingNotes: 'Virtual user testing',
+  prdNotes: 'Product requirements document',
+  techSpecNotes: 'Technical specification',
+}
+
+/** Things Copilot is never allowed to do, with the reason it gives. */
+export const NEVER = {
+  compositeScore: 'The score is computed by PointZero from the pillar scores. Copilot cannot set it.',
+  verdict: 'The verdict is computed by PointZero from the score and the evidence. Copilot cannot set it.',
+  verdictRationale: 'The verdict\'s reason is written by PointZero\'s code with the verdict. Copilot cannot change it.',
+  stage5: 'Pillar scores come from the scorecard stage. Copilot cannot edit them; retry stage 5 to rescore.',
+  confirmEvidence: 'Only you can confirm a source. Open the pillar in Decide and select Confirm source.',
+  disposition: 'Your decision (validated, parked, dropped) is yours to record in Decide.',
+  enableResearch: 'Turning on web research sends queries off this computer, so only you can turn it on (Decide, Web research).',
+  delete: 'Copilot does not delete anything.',
+}
+
+const str = (v) => (typeof v === 'string' ? v : '')
+const MAX_TEXT = 20_000
+
+/**
+ * The registry. Each entry: label, risk ('low'|'medium'|'high'), gates (the
+ * approval points; 'apply' is the Apply click every action needs), whether
+ * it can be undone, `check(args, item)` → error string or null, and
+ * `preview(args, item)` → what will change.
+ */
+export const ACTIONS = {
+  updateField: {
+    label: 'Draft into a field',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: true,
+    check: ({ field, value }, item) => {
+      if (NEVER[field]) return NEVER[field]
+      if (!COPILOT_FIELDS[field]) return `Copilot can draft into ${Object.values(COPILOT_FIELDS).join(', ')}; not “${field}”.`
+      if (!str(value).trim()) return 'The draft is empty.'
+      if (str(value).length > MAX_TEXT) return 'The draft is too long to apply in one go.'
+      if (field === 'title' && str(value).trim().length > 160) return 'A title has to be 160 characters or fewer.'
+      if (!item && field !== 'title' && field !== 'problemStatement') return 'Open a sprint first.'
+      return null
+    },
+    preview: ({ field, value }, item) => ({
+      kind: 'text', field, label: COPILOT_FIELDS[field], before: str(item?.[field]), after: str(value),
+      overwrites: str(item?.[field]).trim().length > 0,
+    }),
+  },
+  runAnalysis: {
+    label: 'Run the analysis',
+    risk: 'medium',
+    gates: ['apply', 'start-run'],
+    reversible: false,
+    check: (_a, item, env) => {
+      if (!item) return 'Open a sprint first.'
+      if (env?.running) return 'The analysis is already running.'
+      if (!str(item.problemDiscovery).trim() && !STAGE_KEYS.some((k) => item[k] != null)) return 'Answer the discovery questions first; the analysis reads them.'
+      return null
+    },
+    preview: (_a, item) => ({ kind: 'run', text: STAGE_KEYS.some((k) => item?.[k] != null) ? 'Runs all six stages again. Each stage\'s output is replaced as it finishes; your evidence stays.' : 'Runs the six stages. Takes a few minutes with a local model.' }),
+  },
+  retryStage: {
+    label: 'Retry a stage',
+    risk: 'medium',
+    gates: ['apply', 'start-run'],
+    reversible: false,
+    check: ({ stage }, item, env) => {
+      if (!item) return 'Open a sprint first.'
+      if (!STAGE_KEYS.includes(stage)) return `Name a stage: ${STAGE_KEYS.map((k, i) => `${i + 1} (${STAGE_LABELS[k]})`).join(', ')}.`
+      if (env?.running) return 'The analysis is already running.'
+      return null
+    },
+    preview: ({ stage }) => ({ kind: 'run', text: `Runs stage ${STAGE_KEYS.indexOf(stage) + 1} (${STAGE_LABELS[stage]}) again; the other stages are kept.` }),
+  },
+  cancelRun: {
+    label: 'Cancel the analysis',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: false,
+    check: (_a, item, env) => (!item ? 'Open a sprint first.' : !env?.running ? 'Nothing is running.' : null),
+    preview: () => ({ kind: 'run', text: 'Stops the run. Stages already finished are kept.' }),
+  },
+  addEvidenceDraft: {
+    label: 'Draft an evidence item',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: true,
+    check: ({ pillar, claim }, item) => {
+      if (!item?.stage5?.pillars) return 'There is no scorecard yet, so there is no pillar to attach evidence to.'
+      if (!PILLAR_NAMES.includes(pillar)) return `Name one of the five pillars: ${PILLAR_NAMES.join(', ')}.`
+      if (!str(claim).trim()) return 'The draft has no claim.'
+      if (str(claim).length > 600) return 'Keep a claim under 600 characters.'
+      return null
+    },
+    preview: ({ pillar, claim, howToCheck }) => ({
+      kind: 'evidence', pillar, claim: str(claim).trim(), howToCheck: str(howToCheck).trim(),
+      text: 'Added as a draft (model). It does not count toward the verdict until you replace it with what you actually found or confirm a real source.',
+    }),
+  },
+  startResearch: {
+    label: 'Search the web',
+    risk: 'high',
+    gates: ['apply', 'send-queries-off-machine'],
+    reversible: false,
+    check: ({ pillars }, item) => {
+      if (!item) return 'Open a sprint first.'
+      if (!item.researchSettings?.enabled) return NEVER.enableResearch
+      const list = Array.isArray(pillars) ? pillars : []
+      if (!list.length || list.some((p) => !PILLAR_NAMES.includes(p))) return `Name pillars to research: ${PILLAR_NAMES.join(', ')}.`
+      return null
+    },
+    preview: ({ pillars, queries }) => ({
+      kind: 'research', pillars,
+      text: `Sends search queries for ${pillars.join(', ')} to your search service. Results arrive as drafts; none count until you confirm them.${queries ? '' : ' The queries are proposed by the model; review them in Decide → Web research to edit them first.'}`,
+    }),
+  },
+  navigate: {
+    label: 'Go to',
+    risk: 'low',
+    gates: [],
+    reversible: true,
+    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help'].includes(to)) ? null : 'Copilot can go to Define, Analyse, Decide, Build, Ideas, Home, Settings or Help.'),
+    preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
+  },
+  exportPdf: {
+    label: 'Export the PDF',
+    risk: 'medium',
+    gates: ['apply', 'generate-report'],
+    reversible: false,
+    check: (_a, item) => (!item ? 'Open a sprint first.' : null),
+    preview: () => ({ kind: 'export', text: 'Makes the sprint report as a PDF and downloads it.' }),
+  },
+}
+
+/**
+ * Validate a proposed action. Returns { ok: true, plan } with everything the
+ * card needs, or { ok: false, error } — including for actions Copilot must
+ * never take, with the reason.
+ */
+export function planAction(item, proposal, env = {}) {
+  const name = str(proposal?.action)
+  const args = proposal?.args && typeof proposal.args === 'object' ? proposal.args : {}
+  if (NEVER[name]) return { ok: false, error: NEVER[name] }
+  if (/^(set|update|change|write)(Score|Verdict|Rationale|CompositeScore)/i.test(name)) return { ok: false, error: NEVER.verdict }
+  if (/confirm|promote|verify/i.test(name)) return { ok: false, error: NEVER.confirmEvidence }
+  if (/delete|remove|clear/i.test(name)) return { ok: false, error: NEVER.delete }
+  const def = ACTIONS[name]
+  if (!def) return { ok: false, error: `“${name || 'that'}” is not something Copilot can do.` }
+  const error = def.check(args, item, env)
+  if (error) return { ok: false, error }
+  return {
+    ok: true,
+    plan: { action: name, args, label: def.label, risk: def.risk, gates: def.gates, reversible: def.reversible, preview: def.preview(args, item) },
+  }
+}
+
+const iso = () => new Date().toISOString()
+
+/**
+ * Run an approved plan through the host (the workspace or the composer).
+ * host: { item, save(next), run({ only }), cancelRun(), navigate(to),
+ *         exportPdf(), startResearch(body), latest() }
+ * Returns { ok, message, undo?: { action, args } } — undo is itself a plan
+ * proposal, so undoing goes through the same checks.
+ */
+export async function applyAction(host, plan) {
+  const item = host.latest?.() ?? host.item
+  const again = planAction(item, { action: plan.action, args: plan.args }, host.env ?? {})
+  if (!again.ok) return { ok: false, message: again.error }
+  const { args } = plan
+  switch (plan.action) {
+    case 'updateField': {
+      const before = str(item?.[args.field])
+      await host.updateField(args.field, args.value)
+      return { ok: true, message: `${COPILOT_FIELDS[args.field]} updated.`, undo: before.trim() ? { action: 'updateField', args: { field: args.field, value: before } } : { action: 'restoreEmpty', args: { field: args.field } } }
+    }
+    case 'runAnalysis': host.run(); return { ok: true, message: 'The analysis has started.' }
+    case 'retryStage': host.run({ only: [args.stage] }); return { ok: true, message: `Stage ${STAGE_KEYS.indexOf(args.stage) + 1} is running again.` }
+    case 'cancelRun': host.cancelRun(); return { ok: true, message: 'Stopping the analysis.' }
+    case 'addEvidenceDraft': {
+      const entry = {
+        id: `ev_c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+        source: 'llm', confirmedAt: null, url: null, draftedBy: 'copilot',
+        claim: str(args.claim).trim(), howToCheck: str(args.howToCheck).trim() || null, addedAt: iso(),
+      }
+      const p = item.stage5.pillars[args.pillar]
+      await host.save({ ...item, stage5: { ...item.stage5, pillars: { ...item.stage5.pillars, [args.pillar]: { ...p, evidence: [...(Array.isArray(p.evidence) ? p.evidence : []), entry] } } }, updatedAt: iso() })
+      return { ok: true, message: `Draft added to ${args.pillar}. It does not count until you replace or confirm it.`, undo: { action: 'rejectDraft', args: { pillar: args.pillar, id: entry.id } } }
+    }
+    case 'startResearch': await host.startResearch({ pillars: args.pillars, ...(args.queries ? { queries: args.queries } : {}) }); return { ok: true, message: 'Web research started. Drafts will appear on the pillars.' }
+    case 'navigate': host.navigate(args.to); return { ok: true, message: `Opened ${args.to}.` }
+    case 'exportPdf': await host.exportPdf(); return { ok: true, message: 'The PDF is being made.' }
+    default: return { ok: false, message: 'Unknown action.' }
+  }
+}
+
+/**
+ * Undo an applied action. Undo steps are deliberately narrow: restore a
+ * field's previous text, or mark a Copilot draft rejected (nothing is deleted).
+ */
+export async function undoAction(host, undo) {
+  const item = host.latest?.() ?? host.item
+  if (undo.action === 'updateField') { await host.updateField(undo.args.field, undo.args.value); return { ok: true, message: 'Restored the previous text.' } }
+  if (undo.action === 'restoreEmpty') { await host.updateField(undo.args.field, ''); return { ok: true, message: 'Restored the empty field.' } }
+  if (undo.action === 'rejectDraft') {
+    const p = item?.stage5?.pillars?.[undo.args.pillar]
+    if (!p) return { ok: false, message: 'That pillar is gone.' }
+    const evidence = (p.evidence ?? []).map((e) => (e?.id === undo.args.id && e.draftedBy === 'copilot' ? { ...e, rejectedAt: iso() } : e))
+    await host.save({ ...item, stage5: { ...item.stage5, pillars: { ...item.stage5.pillars, [undo.args.pillar]: { ...p, evidence } } }, updatedAt: iso() })
+    return { ok: true, message: 'The draft is marked rejected.' }
+  }
+  return { ok: false, message: 'This cannot be undone.' }
+}

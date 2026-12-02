@@ -1,0 +1,205 @@
+// src/pointzero/core/copilot/engine.js — turns what the person types into an
+// answer and, where it helps, proposed actions (PRD §9.5).
+//
+// Order of preference, so the model is used only where it adds something:
+//  1. slash commands (/run, /retry 3, /explain, /evidence Viability, …);
+//  2. questions code can answer exactly: the score, the verdict, why not
+//     BUILD, why a stage failed — quoted from PointZero's own computation
+//     (Copilot update EX-2), never re-worded by a model;
+//  3. a free answer from the model, grounded in the sprint facts and the
+//     relevant manifest entries (AW-9: it says when it does not know).
+// Every proposal goes through planAction; a refused one is shown with why.
+// Each answer says where it came from (Copilot update §6.3).
+
+import { planAction, COPILOT_FIELDS } from './actions.js'
+import { buildCopilotMessages, searchManifest, sprintFacts } from './context.js'
+import { coverageSummary } from '../coverage.js'
+import { whyNotBuild, overallFreshness } from '../decision.js'
+import { itemVerdict, stageStates } from '../sprintFlow.js'
+import { STAGE_KEYS, STAGE_ERROR_TEXT, STAGE_EXPECTED } from '../stageMeta.js'
+import { PILLAR_NAMES, canonicalPillar } from '../pillars.js'
+import { buildGeneratePRDPayload } from '../sprintChatBridge.js'
+
+export const SOURCES = {
+  code: 'From PointZero\'s own calculation',
+  manifest: 'From the app guide',
+  project: 'From your sprint',
+  model: 'Written by the model from your sprint and the app guide: a draft, not verified',
+  none: '',
+}
+
+export const COMMANDS = [
+  { cmd: '/explain', hint: 'the score and the verdict; or /explain stage 3' },
+  { cmd: '/improve', hint: 'a sharper problem statement; or /improve title' },
+  { cmd: '/run', hint: 'run the analysis' },
+  { cmd: '/retry', hint: 'retry failed stages; or /retry 4' },
+  { cmd: '/evidence', hint: 'what would back a pillar, e.g. /evidence Viability' },
+  { cmd: '/research', hint: 'search the web for a pillar, e.g. /research Desirability' },
+  { cmd: '/prd', hint: 'draft the PRD' },
+  { cmd: '/kit', hint: 'open the launch kit' },
+  { cmd: '/export', hint: 'export the PDF' },
+  { cmd: '/go', hint: 'go to define, analyse, decide, build, ideas, settings or help' },
+  { cmd: '/help', hint: 'how to do something, e.g. /help confirm a source' },
+  { cmd: '/compare', hint: 'compare sprints (coming later)' },
+]
+
+/** "/retry 3" → { command: 'retry', arg: '3' } or null. */
+export function parseCommand(text) {
+  const m = String(text ?? '').trim().match(/^\/([a-z]+)\b\s*(.*)$/i)
+  return m ? { command: m[1].toLowerCase(), arg: m[2].trim() } : null
+}
+
+const reply = (text, source = 'none', extra = {}) => ({ role: 'copilot', text, source, proposals: [], refusals: [], refs: [], ...extra })
+
+function propose(out, item, proposal, env) {
+  const r = planAction(item, proposal, env)
+  if (r.ok) out.proposals.push(r.plan)
+  else out.refusals.push({ action: proposal.action, reason: r.error })
+  return out
+}
+
+/** The score and verdict, explained from code (EX-2). */
+export function explainVerdict(item, now = new Date()) {
+  if (!item?.stage5?.pillars) return reply('There is no scorecard yet, so there is no score or verdict to explain. Run the analysis; stage 5 builds the scorecard.', 'code')
+  const v = itemVerdict(item, now)
+  const cov = coverageSummary(item, { now })
+  const fresh = overallFreshness(item, now)
+  const lines = [
+    `The verdict is ${v.verdict}. PointZero's reason: ${v.rationale}`,
+    item.compositeScore != null ? `The score, ${item.compositeScore}/100, is computed from the five pillar scores with fixed weights (Desirability 25, Feasibility 25, Viability 20, Defensibility 15, Responsibility 15).` : null,
+    cov ? `${cov.pillars.scored} of 5 pillars are scored; ${cov.evidence.backed} of ${cov.evidence.total} have evidence that is not the model's own.` : null,
+    fresh.fresh + fresh.aging + fresh.stale + fresh.undated > 0 ? `Web sources: ${fresh.fresh} fresh, ${fresh.aging} aging, ${fresh.stale} stale, ${fresh.undated} undated.` : null,
+  ].filter(Boolean)
+  const why = v.verdict === 'BUILD' ? [] : whyNotBuild(item, now)
+  if (why.length) lines.push('What stands between this and BUILD:', ...why.map((w) => `• ${w.text}`))
+  return reply(lines.join('\n'), 'code', { refs: ['concept.verdict', 'rule.build-needs-evidence', 'rule.code-decides'] })
+}
+
+/** A stage's state and, if it failed, why and what to do. */
+export function explainStage(item, n) {
+  const key = STAGE_KEYS[n - 1]
+  if (!key) return reply('Name a stage from 1 to 6, for example /explain stage 3.', 'code')
+  const st = stageStates(item).find((s) => s.key === key)
+  const lines = [`Stage ${n}, ${st.label}: ${st.state}.`, `It should produce: ${STAGE_EXPECTED[key]}`]
+  if (st.error) lines.push(STAGE_ERROR_TEXT[st.error] ?? `The model's answer could not be used (${st.error}).`)
+  if (item?.contextWarnings?.[key]) lines.push(`Its prompt used about ${item.contextWarnings[key].estimatedTokens} of ${item.contextWarnings[key].numCtx} tokens, so the answer may have been cut short.`)
+  if (item?.stageRaw?.[key]) lines.push('Its raw output is under the stage in Analyse.')
+  return reply(lines.join('\n'), 'code')
+}
+
+const EXPLAIN_RE = /\b(why|explain|how come)\b.*\b(verdict|score|validate|build|park|drop|capped)\b|\bwhat would make (this|it) build\b/i
+
+/** Collect a model stream into text. */
+async function collect(chat, messages, opts) {
+  let text = ''
+  for await (const chunk of chat(messages, opts)) { text += chunk; opts?.onToken?.(text) }
+  return text
+}
+
+/** The action block a model answer may end with, or null. */
+export function extractAction(text) {
+  const m = String(text ?? '').match(/```action\s*([\s\S]*?)```/i)
+  if (!m) return null
+  try {
+    const j = JSON.parse(m[1].trim())
+    return j && typeof j === 'object' ? { action: String(j.action ?? ''), args: j.args && typeof j.args === 'object' ? j.args : {} } : null
+  } catch { return null }
+}
+
+const stripAction = (text) => String(text ?? '').replace(/```action[\s\S]*?```/gi, '').trim()
+
+/**
+ * Respond to one message.
+ * @param {{ text: string, item?: object, phase?: string, env?: object, manifest?: object,
+ *           chat: (messages, opts) => AsyncIterable<string>, numCtx?: number, history?: Array,
+ *           onToken?: (soFar: string) => void, signal?: AbortSignal }} o
+ */
+export async function respond(o) {
+  const { text, item, env = {}, manifest, chat, numCtx = 4096, history = [], onToken, signal } = o
+  const now = new Date()
+  const cmd = parseCommand(text)
+
+  if (cmd) {
+    switch (cmd.command) {
+      case 'explain': {
+        const n = Number(cmd.arg.match(/stage\s*(\d)/i)?.[1])
+        return n ? explainStage(item, n) : explainVerdict(item, now)
+      }
+      case 'run': return propose(reply('This runs the six-stage analysis. Review and apply:', 'none'), item, { action: 'runAnalysis', args: {} }, env)
+      case 'retry': {
+        const n = Number(cmd.arg.match(/\d/)?.[0])
+        const keys = n ? [STAGE_KEYS[n - 1]] : stageStates(item).filter((s) => s.state !== 'done').map((s) => s.key)
+        if (!keys.length || !keys[0]) return reply(item ? 'Every stage has output. Name one to re-run, for example /retry 4.' : 'Open a sprint first.', 'code')
+        const out = reply(`Retry ${keys.length === 1 ? 'this stage' : 'these stages'}, one at a time:`, 'code')
+        for (const k of keys) propose(out, item, { action: 'retryStage', args: { stage: k } }, env)
+        return out
+      }
+      case 'export': return propose(reply('Export the sprint report:', 'none'), item, { action: 'exportPdf', args: {} }, env)
+      case 'kit': return propose(reply('The launch kit is in Build.', 'manifest'), item, { action: 'navigate', args: { to: 'build' } }, env)
+      case 'go': {
+        const to = cmd.arg.toLowerCase().split(/\s+/)[0] || 'ideas'
+        return propose(reply('', 'none'), item, { action: 'navigate', args: { to } }, env)
+      }
+      case 'compare': return reply('Comparing sprints is not built yet; it comes in a later part of this phase. Meanwhile, the Ideas list\'s table view lines up scores and pillars.', 'manifest')
+      case 'help': {
+        const hits = searchManifest(manifest, cmd.arg || text, 5)
+        if (!hits.length) return reply('I could not find that in the app guide. Try other words, or open Help.', 'manifest')
+        return reply(hits.map((h) => `• ${h.entry.label ?? h.entry.title ?? h.entry.term}: ${h.entry.help ?? h.entry.definition ?? h.entry.explanation ?? h.entry.purpose}`).join('\n'), 'manifest', { refs: hits.map((h) => h.entry.id) })
+      }
+      case 'research': {
+        const pillar = canonicalPillar(cmd.arg.split(/\s+/)[0]) ?? PILLAR_NAMES.find((p) => cmd.arg.toLowerCase().includes(p.toLowerCase()))
+        if (!pillar) return reply(`Name a pillar: ${PILLAR_NAMES.join(', ')}.`, 'manifest')
+        return propose(reply(`Search the web for ${pillar} evidence:`, 'none'), item, { action: 'startResearch', args: { pillars: [pillar] } }, env)
+      }
+      case 'evidence': {
+        const pillar = canonicalPillar(cmd.arg.split(/\s+/)[0]) ?? PILLAR_NAMES.find((p) => cmd.arg.toLowerCase().includes(p.toLowerCase()))
+        if (!pillar) return reply(`Name a pillar: ${PILLAR_NAMES.join(', ')}.`, 'manifest')
+        if (!item?.stage5?.pillars) return reply('There is no scorecard yet, so there is no pillar to gather evidence for.', 'code')
+        const messages = [
+          { role: 'system', content: 'You help a founder find evidence for one pillar of an idea\'s scorecard. Propose up to 3 specific things they could find out (interviews, data, pre-sales) that would show whether the pillar holds. You have no sources: never claim a fact, a number or a link. Output one per line as: CLAIM TO TEST | HOW TO CHECK IT' },
+          { role: 'user', content: `Pillar: ${pillar}\n<data>\n${sprintFacts(item)}\n</data>` },
+        ]
+        const raw = await collect(chat, messages, { num_predict: 400, signal, onToken })
+        const out = reply(`Ideas for evidence that would back ${pillar}. Each is a draft to test, not evidence: apply to keep it as a to-do on the pillar, then replace it with what you find.`, 'model')
+        for (const line of raw.split('\n').map((l) => l.replace(/^[\s\-*\d.)]+/, '').trim()).filter((l) => l.includes('|')).slice(0, 3)) {
+          const [claim, how] = line.split('|').map((s) => s.trim())
+          propose(out, item, { action: 'addEvidenceDraft', args: { pillar, claim, howToCheck: how } }, env)
+        }
+        if (!out.proposals.length) out.text = 'The model did not return usable suggestions. Try again, or add your own evidence in Decide.'
+        return out
+      }
+      case 'improve': {
+        const field = /title/i.test(cmd.arg) ? 'title' : 'problemStatement'
+        const current = String(item?.[field] ?? env.composer?.[field] ?? '').trim()
+        if (!current && field === 'problemStatement') return reply('There is no problem statement to improve yet. Write a first version, then ask again.', 'none')
+        const messages = field === 'title'
+          ? [{ role: 'system', content: 'Write a short, specific title (at most 8 words) for this problem. Output only the title.' }, { role: 'user', content: `<data>\n${String(item?.problemStatement ?? env.composer?.problemStatement ?? '').slice(0, 1500)}\n</data>` }]
+          : [{ role: 'system', content: 'Rewrite this problem statement so it is specific: who has the problem, when it happens, what it costs them, and what they do today. Keep every fact it states; add no new facts or numbers. 2 to 4 sentences. Output only the rewritten statement.' }, { role: 'user', content: `<data>\n${current.slice(0, 2500)}\n</data>` }]
+        const draft = (await collect(chat, messages, { num_predict: field === 'title' ? 40 : 300, signal, onToken })).trim().replace(/^["“]|["”]$/g, '')
+        if (!draft) return reply('The model returned nothing. Check the model in Settings, then try again.', 'none')
+        return propose(reply(`A sharper ${COPILOT_FIELDS[field].toLowerCase()}. Review, edit if you like, then apply:`, 'model'), item ?? env.composer ?? null, { action: 'updateField', args: { field, value: draft } }, env)
+      }
+      case 'prd': {
+        if (!item) return reply('Open a sprint first.', 'none')
+        const p = buildGeneratePRDPayload(item)
+        const draft = (await collect(chat, [{ role: 'system', content: p.systemOverride }, { role: 'user', content: p.message }], { signal, onToken })).trim()
+        if (!draft) return reply('The model returned nothing. Check the model in Settings, then try again.', 'none')
+        return propose(reply('A draft PRD. Review it, then apply to put it in Build:', 'model'), item, { action: 'updateField', args: { field: 'prdNotes', value: draft } }, env)
+      }
+      default:
+        return reply(`I don't know /${cmd.command}. Commands: ${COMMANDS.map((c) => c.cmd).join(', ')}.`, 'none')
+    }
+  }
+
+  // Questions code answers exactly.
+  if (EXPLAIN_RE.test(text) && item?.stage5) return explainVerdict(item, now)
+
+  // A free question: grounded model answer.
+  const { messages, refs } = buildCopilotMessages({ question: text, item, phase: o.phase, manifest, numCtx, history })
+  const raw = await collect(chat, messages, { signal, onToken })
+  if (!raw.trim()) return reply('The model returned nothing. Check the model in Settings (a thinking model can do this), then try again.', 'none')
+  const out = reply(stripAction(raw), 'model', { refs })
+  const action = extractAction(raw)
+  if (action) propose(out, item, action, env)
+  return out
+}

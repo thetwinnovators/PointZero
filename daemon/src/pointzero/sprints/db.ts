@@ -23,6 +23,7 @@ export function initPointZeroDb(db: Database.Database): void {
 
   // Rows from an earlier schema: the new columns above arrived with their
   // empty defaults, which is all a 3 → 4 upgrade needs.
+  // 6 → 7: one new column (copilot_history_json); no data changes.
   // 5 → 6: three new columns with empty defaults; no data changes.
   // 4 → 5: a disposition used to replace the status ('validated', 'parked',
   // 'dropped'), losing whether the run was complete or partial. It moves to

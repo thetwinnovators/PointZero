@@ -36,6 +36,7 @@ import { fileURLToPath } from 'node:url'
 import { loadOrCreateConfig, DEFAULT_HOME } from './config.js'
 import { SprintService } from './sprints/service.js'
 import { registerSprintRoutes } from './sprints/routes.js'
+import { CopilotAudit, registerCopilotRoutes } from './copilot/audit.js'
 import { IdeaScout } from './sprints/ideaScout.js'
 import { OllamaClient } from './llm/ollama.js'
 import { importLegacySprints, type ImportReport } from './migrate/legacyImport.js'
@@ -52,6 +53,7 @@ export const APP_ROUTES = [
   /^\/$/,
   /^\/ideas\/?$/,
   /^\/settings\/?$/,
+  /^\/help\/?$/,
   /^\/sprints\/[^/]+\/?$/,
   /^\/sprints\/[^/]+\/print\/(sprint|user-test|prd)\/?$/,
 ]
@@ -168,6 +170,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   app.get('/api/info', async () => ({ port, token, app: 'pointzero' }))
 
   const svc = new SprintService(dbPath)
+  const copilotAudit = new CopilotAudit(svc.db)
   // Before any request: sprints from the previous product, once.
   const legacyImport = legacyDbPath === false ? null
     : await importLegacySprints({ db: svc.db, home, ...(legacyDbPath ? { legacyDbPath } : {}) })
@@ -200,6 +203,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   await app.register(async (api) => {
     registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout })
     registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
+    registerCopilotRoutes(api, copilotAudit, requireAuth)
   }, { prefix: '/api' })
 
   // PointZero's own origins: this server, and the Vite dev server (:5181)

@@ -1,0 +1,64 @@
+{
+  "pages": [
+    {
+      "id": "page.help",
+      "title": "Help",
+      "route": "/help",
+      "purpose": "Every feature, term and rule, generated from the app guide Copilot uses; search, glossary, and what Copilot can and cannot do.",
+      "phase": "Settings"
+    }
+  ],
+  "components": [
+    {
+      "id": "shell.nav.help",
+      "label": "Help",
+      "description": "Navigation link in the header.",
+      "does": "Opens the Help center.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Open Help to search for how to do something.",
+      "explain": "Help is generated from the same guide Copilot answers from."
+    },
+    {
+      "id": "help.search",
+      "label": "Search help",
+      "description": "The search box in Help.",
+      "does": "Finds features, terms and rules as you type.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Try words like confirm, verdict or retry.",
+      "explain": "Searches the app guide."
+    },
+    {
+      "id": "help.ask-copilot",
+      "label": "Ask Copilot",
+      "description": "Link shown when a search finds nothing.",
+      "does": "Sends your search to Copilot.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Use it when the guide has no answer.",
+      "explain": "Copilot says when it does not know."
+    },
+    {
+      "id": "help.page",
+      "label": "Page",
+      "description": "A page heading in Help.",
+      "does": "Opens what that page does and its controls.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "Open a page to see each control's help.",
+      "explain": "Generated from the app guide."
+    }
+  ]
+}

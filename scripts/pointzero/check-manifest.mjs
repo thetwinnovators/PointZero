@@ -22,6 +22,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const APP = join(ROOT, 'src', 'pointzero')
 const rel = (p) => relative(ROOT, p).split('\\').join('/')
 
+function walkAll(dir, acc = []) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) { if (name !== 'node_modules') walkAll(p, acc) } else acc.push(p)
+  }
+  return acc
+}
+
 function walk(dir, acc = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name)
@@ -40,6 +48,13 @@ for (const p of all.filter((f) => f.endsWith('.jsx') && !isLegacy(rel(f)))) {
 
 const { manifest, errors } = mergeManifest(files)
 errors.push(...checkAnchors(manifest, anchors))
+
+// AW-3d: every test an action names has to exist, by its title, in a test file.
+const testText = [...walkAll(join(ROOT, 'src', 'pointzero')), ...walkAll(join(ROOT, 'daemon', 'src', 'pointzero'))]
+  .filter((p) => /__tests__[\\/].+\.test\.[jt]sx?$/.test(p)).map((p) => readFileSync(p, 'utf8')).join('\n')
+for (const a of manifest.actions) {
+  for (const t of a.tests ?? []) if (!testText.includes(t)) errors.push(`${a.source}: actions ${a.id}: no test titled "${t}"`)
+}
 
 const counts = Object.entries(manifest).map(([k, v]) => `${v.length} ${k}`).join(', ')
 console.log(`PointZero manifest: ${Object.keys(files).length} files; ${counts}; ${anchors.size} anchors in the code.`)

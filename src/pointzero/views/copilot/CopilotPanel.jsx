@@ -1,0 +1,209 @@
+// src/pointzero/views/copilot/CopilotPanel.jsx — PointZero Copilot (PRD §9).
+//
+// A right-hand panel, opened from the header or with Ctrl/Cmd+K, on every
+// page. It acts only through the host the open page registered (host.js),
+// through the action registry (actions.js), so its changes take the path a
+// person's click takes and the guardrails hold. Every proposal, apply,
+// discard, undo and refusal goes to the audit log. In a sprint, the
+// conversation is kept on the sprint (copilotHistory, last 50 messages).
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Sparkles, X, Send, Square, Info } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import DraftCard from './DraftCard.jsx'
+import { subscribeCopilotHost, subscribePanel, setPanelOpen, togglePanel, takePending } from '../../core/copilot/host.js'
+import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
+import { applyAction, undoAction } from '../../core/copilot/actions.js'
+import { streamChat } from '../../lib/llm/ollama.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
+import { auditCopilot } from '../../core/api.js'
+import { manifest } from '../../manifest/index.js'
+
+const QUICK = {
+  none: ['How do I start a sprint?', 'What does the verdict mean?'],
+  composer: ['/improve', '/improve title'],
+  define: ['/improve', '/improve title', 'What makes a good problem statement?'],
+  analyse: ['/retry', '/explain stage 4', 'Summarise the analysis'],
+  decide: ['Why this verdict?', 'What would make this Build?', '/evidence Viability'],
+  build: ['/prd', '/export', '/kit'],
+}
+
+const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help' }
+let seq = 0
+const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`
+
+export default function CopilotPanel() {
+  const routerNavigate = useNavigate()
+  const [host, setHost] = useState(null)
+  const [open, setOpen] = useState(false)
+  const [localMessages, setLocalMessages] = useState([])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [streaming, setStreaming] = useState('')
+  const abortRef = useRef(null)
+  const listRef = useRef(null)
+  const inputRef = useRef(null)
+
+  useEffect(() => subscribeCopilotHost(setHost), [])
+  useEffect(() => subscribePanel((p) => setOpen(p.open)), [])
+
+  // Ctrl/Cmd+K opens and closes the panel (PRD §9.2, HK-2).
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); togglePanel() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 0) }, [open])
+
+  const sprintId = host?.kind === 'sprint' ? host.latest()?.id : null
+  const messages = useMemo(() => (host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages), [host, localMessages, host?.item]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const store = useCallback(async (next) => {
+    const trimmed = next.slice(-50)
+    if (host?.kind === 'sprint') await host.saveHistory(trimmed)
+    else setLocalMessages(trimmed)
+  }, [host])
+
+  const adapter = useMemo(() => host ?? {
+    item: null, latest: () => null, env: {},
+    navigate: (to) => ROUTES[to] && routerNavigate(ROUTES[to]),
+  }, [host, routerNavigate])
+
+  const navigateAnywhere = useCallback((to) => {
+    if (ROUTES[to]) { routerNavigate(ROUTES[to]); return }
+    adapter.navigate?.(to)
+  }, [adapter, routerNavigate])
+
+  const audit = useCallback((action, outcome, args, detail) => { auditCopilot({ sprintId, action, outcome, args, detail }) }, [sprintId])
+
+  const send = useCallback(async (text) => {
+    const t = String(text ?? '').trim()
+    if (!t || busy) return
+    setInput('')
+    const userMsg = { id: newId(), role: 'user', text: t, at: new Date().toISOString() }
+    let list = [...messages, userMsg]
+    await store(list)
+    setBusy(true); setStreaming('')
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
+    try {
+      const out = await respond({
+        text: t, item: adapter.latest?.() ?? null, phase: host?.phase, manifest,
+        env: { ...(adapter.env ?? {}), composer: host?.kind === 'composer' ? host.composer() : undefined },
+        chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
+        history: list.slice(-6), onToken: (s) => setStreaming(s), signal: ctrl.signal,
+      })
+      const msg = {
+        id: newId(), role: 'copilot', text: out.text, source: out.source, refs: out.refs, at: new Date().toISOString(),
+        drafts: out.proposals.map((plan) => ({ plan, status: 'proposed' })), refusals: out.refusals,
+      }
+      for (const p of out.proposals) audit(p.action, 'proposed', p.args)
+      for (const r of out.refusals) audit(r.action || 'unknown', 'refused', null, r.reason)
+      list = [...list, msg]
+    } catch (e) {
+      list = [...list, { id: newId(), role: 'copilot', text: ctrl.signal.aborted ? 'Stopped.' : `Something went wrong: ${e?.message ?? e}`, source: 'none', at: new Date().toISOString() }]
+    } finally {
+      setBusy(false); setStreaming(''); abortRef.current = null
+      await store(list)
+    }
+  }, [busy, messages, store, adapter, host, audit])
+
+  // Inline assist buttons (askCopilot) hand the panel a message to send.
+  useEffect(() => subscribePanel(() => { const p = takePending(); if (p) send(p.text) }), [send])
+
+  useEffect(() => { listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight }) }, [messages.length, streaming])
+
+  async function updateDraft(msgId, i, patch) {
+    const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+    await store(current.map((m) => (m.id === msgId ? { ...m, drafts: m.drafts.map((d, j) => (j === i ? { ...d, ...patch } : d)) } : m)))
+  }
+
+  async function apply(msgId, i, plan) {
+    const target = plan.action === 'navigate' ? { ...adapter, navigate: navigateAnywhere } : adapter
+    const r = await applyAction(target, plan).catch((e) => ({ ok: false, message: String(e?.message ?? e) }))
+    audit(plan.action, r.ok ? 'applied' : 'failed', plan.args, r.message)
+    await updateDraft(msgId, i, { status: r.ok ? 'applied' : 'failed', message: r.message, undo: r.undo ?? null, plan })
+  }
+
+  async function discard(msgId, i, plan) {
+    audit(plan.action, 'discarded', plan.args)
+    await updateDraft(msgId, i, { status: 'discarded' })
+  }
+
+  async function undo(msgId, i, d) {
+    const r = await undoAction(adapter, d.undo)
+    audit(d.plan.action, r.ok ? 'undone' : 'failed', d.undo?.args, r.message)
+    await updateDraft(msgId, i, { status: r.ok ? 'undone' : d.status, message: r.message })
+  }
+
+  if (!open) return null
+  const quick = QUICK[host?.kind === 'composer' ? 'composer' : host?.phase ?? 'none'] ?? QUICK.none
+
+  return (
+    <aside
+      aria-label="Copilot"
+      data-pz-id="copilot.panel"
+      className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col border-l border-copilot bg-page shadow-pop"
+      onKeyDown={(e) => { if (e.key === 'Escape' && !busy) setPanelOpen(false) }}
+    >
+      <header className="flex items-center gap-2 border-b border-line border-t-2 border-t-copilot px-4 py-3">
+        <Sparkles size={18} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
+        <h2 className="text-h3 text-ink">Copilot</h2>
+        <span className="text-caption font-normal text-ink">{host?.kind === 'sprint' ? `on “${host.latest()?.title}”` : host?.kind === 'composer' ? 'on the new sprint' : ''}</span>
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="ml-auto" />
+      </header>
+
+      <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
+        {messages.length === 0 && (
+          <div className="flex flex-col gap-2 text-body text-ink">
+            <p>Ask how to do something, why the verdict is what it is, or have Copilot draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
+            <p className="text-caption font-normal">Commands: {COMMANDS.map((c) => c.cmd).join(' ')}</p>
+          </div>
+        )}
+        {messages.map((m) => (m.role === 'user' ? (
+          <p key={m.id} className="self-end rounded-md bg-subtle px-3 py-2 text-body text-ink">{m.text}</p>
+        ) : (
+          <div key={m.id} className="flex flex-col gap-2">
+            {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
+            {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
+            {(m.drafts ?? []).map((d, i) => (
+              <DraftCard
+                key={`${m.id}-${i}`} plan={d.plan} status={d.status} message={d.message}
+                onApply={(plan) => apply(m.id, i, plan)} onDiscard={() => discard(m.id, i, d.plan)}
+                onUndo={d.undo ? () => undo(m.id, i, d) : null}
+              />
+            ))}
+            {(m.refusals ?? []).map((r, i) => <p key={i} className="rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">Not done: {r.reason}</p>)}
+          </div>
+        )))}
+        {busy && <p className="whitespace-pre-wrap text-body text-ink" role="status">{streaming || 'Thinking…'}</p>}
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
+        <div className="flex flex-wrap gap-1">
+          {quick.map((q) => (
+            <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
+              className="h-7 rounded-sm border border-copilot bg-copilot-tint px-2 text-caption text-ink disabled:opacity-60">{q}</button>
+          ))}
+        </div>
+        <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
+          <label htmlFor="copilot-input" className="sr-only">Message Copilot</label>
+          <textarea
+            id="copilot-input" ref={inputRef} data-pz-id="copilot.input" rows={2} value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
+            placeholder="Ask, or type / for commands"
+            className="min-h-9 flex-1 resize-none rounded-md border border-ink-muted bg-page px-2 py-1.5 text-body text-ink"
+          />
+          {busy
+            ? <Button pzId="copilot.stop" variant="destructive" size="icon" icon={Square} aria-label="Stop" onClick={() => abortRef.current?.abort()} />
+            : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} />}
+        </form>
+      </div>
+    </aside>
+  )
+}

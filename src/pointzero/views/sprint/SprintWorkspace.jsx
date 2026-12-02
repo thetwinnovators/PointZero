@@ -20,6 +20,10 @@ import BuildPhase from './BuildPhase.jsx'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates } from '../../core/sprintFlow.js'
 import { buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
 import { buildGeneratePRDPayload } from '../../core/sprintChatBridge.js'
+import { setCopilotHost } from '../../core/copilot/host.js'
+import { startResearch as apiStartResearch } from '../../core/api.js'
+import { downloadSprintPdf } from './downloads.js'
+import { showToast } from '../../ui/toastStore.js'
 
 const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
@@ -45,6 +49,29 @@ export default function SprintWorkspace() {
     setParams((cur) => { const n = new URLSearchParams(cur); n.delete('run'); n.set('phase', 'define'); return n }, { replace: true })
     if (!(item.followUpQuestions ?? '').trim()) s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
   }, [item, params, setParams, s])
+
+  // Copilot acts on this sprint through the same functions as the buttons here.
+  useEffect(() => {
+    if (!item) return undefined
+    return setCopilotHost({
+      kind: 'sprint',
+      item,
+      phase,
+      latest: () => s.latest.current,
+      env: { running: s.running },
+      save: s.save,
+      updateField: (field, value) => s.save({ ...s.latest.current, [field]: value, updatedAt: new Date().toISOString() }),
+      saveHistory: (history) => s.save({ ...s.latest.current, copilotHistory: history }),
+      run: s.run,
+      cancelRun: s.cancelRun,
+      navigate: (to) => goTo(to),
+      exportPdf: async () => {
+        try { showToast({ severity: 'success', title: 'PDF saved', body: await downloadSprintPdf(s.latest.current) }) }
+        catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}` }); throw e }
+      },
+      startResearch: async (body) => { await apiStartResearch(s.latest.current.id, body); goTo('decide'); setTimeout(() => s.refresh(), 1500) },
+    })
+  }, [item, phase, s.running]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (s.missing) {
     return (

@@ -10,24 +10,11 @@ import { Section, GeneratedField } from './parts.jsx'
 import BuildKitTab from '../BuildKitTab.jsx'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../../core/sprintChatBridge.js'
 import { buildMarkdownSummary } from '../../core/sprintDocs.js'
-import { exportSprintPdf } from '../../core/api.js'
+import { fileName, saveBlob, downloadSprintPdf } from './downloads.js'
 import { downloadSprintPptx } from '../../core/exportPptx.js'
 import { coverageSummary } from '../../core/coverage.js'
 import { itemVerdict } from '../../core/sprintFlow.js'
 import { showToast } from '../../ui/toastStore.js'
-
-const fileName = (item) => (item.conceptTitle || item.title || 'sprint').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
-
-function saveBlob(blob, name) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-}
 
 function Exports({ s }) {
   const { item } = s
@@ -39,8 +26,7 @@ function Exports({ s }) {
   async function pdf() {
     setBusy('pdf'); setPdfError(null)
     try {
-      saveBlob(await exportSprintPdf(item.id), `${fileName(item)}-sprint.pdf`)
-      showToast({ severity: 'success', title: 'PDF saved', body: `${fileName(item)}-sprint.pdf` })
+      showToast({ severity: 'success', title: 'PDF saved', body: await downloadSprintPdf(item) })
     } catch (e) {
       setPdfError(`${e?.message ?? e}`)
     } finally { setBusy(null) }
