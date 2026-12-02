@@ -9,11 +9,13 @@ import { AlertCircle } from 'lucide-react'
 
 const CONTROL = 'w-full rounded-md border bg-page px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
 
-// `action` (optional) sits at the right end of the label row, such as
-// dictation's microphone button.
+// `action` (optional) sits at the right end of the label row. A text area
+// puts its action (dictation's microphone) inside the box instead, at the
+// bottom right, so it is noticed (user, 2026-12-02). Labels are body size,
+// semibold (user, 2026-12-02).
 function Frame({ id, label, hint, error, counter, required, action, children }) {
   const labelEl = label && (
-    <label htmlFor={id} className="text-caption text-ink">
+    <label htmlFor={id} className="text-body font-semibold text-ink">
       {label}{required && <span aria-hidden="true"> *</span>}
     </label>
   )
@@ -58,16 +60,19 @@ export function TextField({ pzId, label, hint, error, counter, required, classNa
 export function TextArea({ pzId, label, hint, error, counter, required, action, className = '', ...rest }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} action={action}>
-      <textarea
-        id={id}
-        data-pz-id={pzId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? `${id}-msg` : undefined}
-        aria-required={required || undefined}
-        className={`${CONTROL} py-2 ${error ? 'border-drop-accent' : 'border-ink-muted'} ${className}`}
-        {...rest}
-      />
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
+      <div className="relative">
+        <textarea
+          id={id}
+          data-pz-id={pzId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? `${id}-msg` : undefined}
+          aria-required={required || undefined}
+          className={`${CONTROL} py-2 ${action ? 'pb-12' : ''} ${error ? 'border-drop-accent' : 'border-ink-muted'} ${className}`}
+          {...rest}
+        />
+        {action && <span className="absolute bottom-2 right-5 rounded-md bg-page">{action}</span>}
+      </div>
     </Frame>
   )
 }

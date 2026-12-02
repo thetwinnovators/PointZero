@@ -189,7 +189,7 @@ export default function HomeView() {
 
   return (
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
-    <div className="mx-auto flex max-w-[760px] flex-col gap-5 px-6 pb-16 pt-6 md:pt-8">
+    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 pb-16 pt-6 md:pt-8">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
