@@ -44,15 +44,15 @@ beforeEach(async () => {
 const upload = (sprint: string, name: string, data: string | Buffer, permission?: string) =>
   app.inject({ method: 'POST', url: `/sprints/${sprint}/attachments`, payload: { name, data: b64(data), ...(permission ? { permission } : {}) } })
 const retrieve = (sprint: string, query: string, allowOnce?: string[]) =>
-  app.inject({ method: 'POST', url: `/sprints/${sprint}/attachments/retrieve`, payload: { query, ...(allowOnce ? { allowOnce } : {}) } }).then((r) => r.json())
+  app.inject({ method: 'POST', url: `/sprints/${sprint}/attachments/retrieve`, payload: { query, ...(allowOnce ? { allowOnce } : {}) } }).then((r: any) => r.json())
 
 describe('extracting text (AT-9, AT-10)', () => {
   it('reads PDF, DOCX, TXT, Markdown and CSV', async () => {
     expect(await extractText('a.pdf', pdf('Gym members who lift log sets by hand'))).toMatchObject({ status: 'indexed', pages: 1, text: expect.stringContaining('Gym members who lift log sets by hand') })
     const docx = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Interview notes: lifters want trends')] }] }))
     expect(await extractText('notes.docx', docx)).toMatchObject({ status: 'indexed', text: 'Interview notes: lifters want trends' })
-    expect((await extractText('a.md', '# Notes\n\nText')).text).toBe('# Notes\n\nText')
-    expect((await extractText('a.csv', 'gym,members\nA,10')).status).toBe('indexed')
+    expect((await extractText('a.md', Buffer.from('# Notes\n\nText'))).text).toBe('# Notes\n\nText')
+    expect((await extractText('a.csv', Buffer.from('gym,members\nA,10'))).status).toBe('indexed')
   })
   it('keeps what it cannot read as stored only, and says why', async () => {
     expect(await extractText('a.png', Buffer.from('x'))).toMatchObject({ status: 'unsupported', message: expect.stringMatching(/cannot read \.png/) })
