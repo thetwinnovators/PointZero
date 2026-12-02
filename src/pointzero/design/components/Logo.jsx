@@ -9,11 +9,12 @@
 
 import { ZERO, WORDMARK, LOCKUP_WIDTH } from './logoPaths.js'
 
-/** `tone="light"` is for the dark navigation bar: a white zero and wordmark, the dot in the brighter teal. */
-function Mark({ tone = 'dark' }) {
+/** `tone="light"` is for the dark navigation bar: a white zero and wordmark, the dot in the brighter teal.
+ *  `brightDot` puts that brighter teal dot on the dark tone too (the footer, user 2026-12-02). */
+function Mark({ tone = 'dark', brightDot = false }) {
   return (
     <>
-      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' ? 'fill-focus' : 'fill-primary'} />
+      <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-focus' : 'fill-primary'} />
       <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-ink'} />
     </>
   )
@@ -28,10 +29,10 @@ export function LogoMark({ size = 24, className = '', tone = 'dark' }) {
 }
 
 /** The mark and the wordmark. Decorative: give the link or heading around it its name. */
-export function LogoLockup({ height = 24, className = '', tone = 'dark' }) {
+export function LogoLockup({ height = 24, className = '', tone = 'dark', brightDot = false }) {
   return (
     <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} height={height} width={Math.round((height * LOCKUP_WIDTH) / 64)} aria-hidden="true" focusable="false" className={className}>
-      <Mark tone={tone} />
+      <Mark tone={tone} brightDot={brightDot} />
       <g className={tone === 'light' ? 'fill-page' : 'fill-ink'}>
         {WORDMARK.map((d) => <path key={d} d={d} />)}
       </g>

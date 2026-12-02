@@ -17,7 +17,7 @@ export default function AppFooter() {
     <footer className="sticky bottom-0 z-20 border-t border-line bg-subtle text-ink print:hidden">
       <div className="mx-auto flex max-w-[1120px] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-6 py-2.5 text-caption font-normal">
         <span className="inline-flex items-center gap-4">
-          <LogoLockup height={24} /><span className="sr-only">PointZero</span>
+          <LogoLockup height={24} brightDot /><span className="sr-only">PointZero</span>
           <span>Your projects and settings stay on this computer.</span>
         </span>
         <span>

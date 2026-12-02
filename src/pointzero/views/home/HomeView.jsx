@@ -352,10 +352,7 @@ export default function HomeView() {
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="how-heading" className="text-h2 tracking-[-0.01em] text-ink">{mode === 'idea' ? 'How evaluating an idea runs' : 'How understanding a client runs'}</h2>
-          <span className="font-mono text-caption font-normal text-ink">{steps.length} steps</span>
-        </div>
+        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-ink">{mode === 'idea' ? 'How evaluating an idea runs' : 'How understanding a client runs'}</h2>
         <StepTimeline steps={steps} label={mode === 'idea' ? 'The steps of evaluating an idea' : 'The phases of understanding a client'} />
       </section>
     </div>
