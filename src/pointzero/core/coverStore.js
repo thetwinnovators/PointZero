@@ -88,11 +88,15 @@ function compute() {
 function bundledFor(id) {
   return compute()[id] ?? null
 }
-/** The bundled photos no card on screen shows, best fit for `item` first. */
+/**
+ * The bundled photos that fit `item` and no other card on screen shows, best
+ * fit first. Only photos whose topic is in the project's title or problem
+ * (user, 2026-12-02: the image has to fit the title of the card); an
+ * unrelated photo is never offered just because it is free.
+ */
 function freeFor(item) {
   const shown = new Set(Object.entries(compute()).filter(([id, c]) => c && id !== item.id).map(([, c]) => c.key))
-  const best = matchesFor(item).map((m) => m.cover)
-  return [...best, ...ALL].filter((c, i, all) => !shown.has(c.key) && all.findIndex((x) => x.key === c.key) === i)
+  return matchesFor(item).map((m) => m.cover).filter((c) => !shown.has(c.key))
 }
 function show(item) {
   onScreen = new Map(onScreen).set(item.id, item)
@@ -125,12 +129,12 @@ export function useCover(item) {
   }, [id, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
   const bundled = id ? bundledFor(id) : null
   const cover = id ? s.covers[id] ?? null : null
-  // Something to add: an Unsplash search, or a built-in photo no other card shows.
+  // Something to add: an Unsplash search, or a built-in photo that fits and no other card shows.
   const canAdd = !cover && !bundled && !!id && (s.configured || freeFor(item).length > 0)
   return { cover, bundled, configured: s.configured, busy: !!(id && s.busy[id]), canAdd }
 }
 
-/** Put a free bundled photo on this card, the best fit first. False when every one is on another card. */
+/** Put a free bundled photo that fits on this card, the best fit first. False when none fits or each one that does is on another card. */
 export function pinBundled(item) {
   const [pick] = freeFor(item)
   if (!pick) return false
@@ -141,12 +145,14 @@ export function pinBundled(item) {
 }
 
 /**
- * Fill an empty cover: search Unsplash when a key is set, and fall back to the
- * best bundled photo when there is no key or the search finds nothing.
+ * Fill an empty cover: search Unsplash when a key is set, and fall back to a
+ * bundled photo that fits when there is no key or the search finds nothing.
+ * Returns false when nothing fitting was found.
  */
 export async function fillCover(item) {
   if (state.configured) await enqueue(item, true)
-  if (!state.covers[item.id]) pinBundled(item)
+  if (state.covers[item.id]) return true
+  return pinBundled(item)
 }
 
 /** Pick a different photo for this project. */

@@ -75,7 +75,7 @@ describe('card photos', () => {
     expect(covers).toContain('health')
   })
 
-  it('a card left with no photo offers a button that adds a photo no other card shows, and remembers it', async () => {
+  it('a card left with no photo is never given one that does not fit its title (user, 2026-12-02)', async () => {
     api.getCoverSettings.mockResolvedValue({ configured: false })
     store.items = ['b', 'c'].reduce((all, id) => [...all, { id, title: `Pharmacy ${id}`, problemStatement: 'Patients ring the pharmacy about prescriptions.', status: 'draft', updatedAt: '2026-12-01T00:00:00Z' }], store.items)
     view()
@@ -85,13 +85,12 @@ describe('card photos', () => {
     expect(within(empty).queryByRole('button', { name: /Change the photo/ })).toBeNull()
     const withPhoto = document.querySelector('article img[data-pz-cover]').closest('article')
     expect(within(withPhoto).queryByRole('button', { name: /Add a photo/ })).toBeNull()
-    fireEvent.click(within(empty).getByRole('button', { name: /Add a photo/ }))
-    await waitFor(() => expect(empty.querySelector('img')).toBeTruthy())
-    expect(within(empty).queryByRole('button', { name: /Add a photo/ })).toBeNull()
+    // The health photo, the only one that fits, is on the other pharmacy card: nothing unrelated is offered.
+    const add = within(empty).getByRole('button', { name: /Add a photo/ })
+    expect(add.disabled).toBe(true)
+    expect(add.getAttribute('title')).toMatch(/No free built-in photo fits this title/)
     const covers = [...document.querySelectorAll('article img[data-pz-cover]')].map((el) => el.getAttribute('data-pz-cover'))
-    expect(covers).toHaveLength(3)
-    expect(new Set(covers).size).toBe(3)
-    expect(Object.values(JSON.parse(localStorage.getItem('pz_card_photo_pins')))).toEqual([empty.querySelector('img').getAttribute('data-pz-cover')])
+    expect(new Set(covers).size).toBe(covers.length)
     expect(api.chooseCover).not.toHaveBeenCalled()
   })
 })

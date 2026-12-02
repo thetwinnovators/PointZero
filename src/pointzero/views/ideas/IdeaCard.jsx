@@ -17,6 +17,7 @@ import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.js
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
 import { useCover, changeCover, fillCover } from '../../core/coverStore.js'
+import { showToast } from '../../ui/toastStore.js'
 import { ImagePlus, ImageUp } from 'lucide-react'
 
 export function ScoreBlock({ row, compact = false }) {
@@ -86,8 +87,9 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         {!src && (
           <span className="absolute right-1.5 top-1.5 z-10">
             <Button pzId="ideas.card.add-photo" variant="secondary" size="icon" icon={ImagePlus} loading={photo.busy} disabled={photo.busy || !photo.canAdd}
-              onClick={() => fillCover(item)} aria-label={`Add a photo for ${row.title}`}
-              title={photo.configured ? 'Find a photo on Unsplash' : photo.canAdd ? 'Add a built-in photo no other card on this page shows' : 'Every built-in photo is on another card on this page. Add an Unsplash key in Settings for more photos.'} />
+              onClick={async () => { if (!await fillCover(item)) showToast({ severity: 'info', title: 'No photo fits this title', body: 'Nothing found that matches it and is not already on another card.', durationMs: 6000 }) }}
+              aria-label={`Add a photo for ${row.title}`}
+              title={photo.configured ? 'Find a photo on Unsplash that fits this title' : photo.canAdd ? 'Add a built-in photo that fits this title' : 'No free built-in photo fits this title. Add an Unsplash key in Settings to search for one.'} />
           </span>
         )}
         {photo.cover && (
