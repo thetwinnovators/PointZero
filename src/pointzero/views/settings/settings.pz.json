@@ -222,6 +222,127 @@
       ],
       "help": "Remove the key to stop searching Unsplash.",
       "explain": "Cards then use the photos that come with PointZero, chosen on this computer."
+    },
+    {
+      "id": "settings.images.provider",
+      "label": "Provider",
+      "description": "Drop-down at the top of the Image generation section.",
+      "does": "Chooses who makes Copilot's images: Cloudflare Workers AI, ComfyUI on this computer, or Pollinations (experimental).",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Pick Cloudflare for its free daily allowance, or ComfyUI to keep every prompt on this computer.",
+      "explain": "Copilot's image tool and the image viewer work the same with every provider; only where the prompt goes changes."
+    },
+    {
+      "id": "settings.images.model",
+      "label": "Model",
+      "description": "Text field in the Image generation section.",
+      "does": "Names the model the chosen provider runs.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "For Cloudflare, a Workers AI model ID such as @cf/black-forest-labs/flux-1-schnell.",
+      "explain": "Each provider remembers its own model, so switching back keeps your choice."
+    },
+    {
+      "id": "settings.images.cf-account",
+      "label": "Account ID",
+      "description": "Text field shown when Cloudflare is the provider.",
+      "does": "Takes your Cloudflare account ID.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Find it in the Cloudflare dashboard under Workers AI, Use REST API.",
+      "explain": "It is kept by the PointZero server; the page shows only its first and last four characters."
+    },
+    {
+      "id": "settings.images.cf-token",
+      "label": "API token",
+      "description": "Password field shown when Cloudflare is the provider.",
+      "does": "Takes a Cloudflare API token with the Workers AI permission.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Create a token with Workers AI Read and Edit, then paste it here.",
+      "explain": "The token is kept by the PointZero server and is never sent back to the browser."
+    },
+    {
+      "id": "settings.images.cf-remove",
+      "label": "Remove token",
+      "description": "Button under the API token when one is saved.",
+      "does": "Deletes the saved Cloudflare token.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it to stop image generation through Cloudflare.",
+      "explain": "If the server's environment sets CLOUDFLARE_API_TOKEN, that one applies again."
+    },
+    {
+      "id": "settings.images.comfy-url",
+      "label": "ComfyUI address",
+      "description": "Text field shown when ComfyUI is the provider.",
+      "does": "Sets where your ComfyUI server answers.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Usually http://127.0.0.1:8188.",
+      "explain": "On this computer, prompts and images never leave it. The workflow ComfyUI runs is a file you can edit."
+    },
+    {
+      "id": "settings.images.pollinations-token",
+      "label": "Pollinations token (optional)",
+      "description": "Password field shown when Pollinations is the provider.",
+      "does": "Takes a Pollinations token, if the service asks for one.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Leave it empty unless Pollinations requires a token.",
+      "explain": "Pollinations is experimental because its free access terms change."
+    },
+    {
+      "id": "settings.images.daily-cap",
+      "label": "Images a day, at most",
+      "description": "Number field in the Image generation section.",
+      "does": "Sets PointZero's own daily limit on generated images.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Keep it under your provider's free allowance.",
+      "explain": "The count resets at 00:00 UTC, when Cloudflare's free allowance resets."
+    },
+    {
+      "id": "settings.images.remaining",
+      "label": "Images left today",
+      "description": "Line under the daily limit.",
+      "does": "Shows how many images can still be made today.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "When it reaches zero, wait until 00:00 UTC or raise the limit.",
+      "explain": "Copilot's image card shows the same count before you generate."
+    },
+    {
+      "id": "settings.images.save",
+      "label": "Save",
+      "description": "Button at the end of the Image generation section.",
+      "does": "Saves the provider, model, credentials and daily limit.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Save before testing the connection.",
+      "explain": "Empty credential fields keep what is already saved."
+    },
+    {
+      "id": "settings.images.test",
+      "label": "Test connection",
+      "description": "Button beside Save in the Image generation section.",
+      "does": "Checks that the saved provider answers, without making an image.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it after saving a token or an address.",
+      "explain": "For Cloudflare it checks the token and the model with a model search, so it does not use the free allowance."
     }
   ]
 }

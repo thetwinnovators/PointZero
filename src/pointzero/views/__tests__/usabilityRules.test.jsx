@@ -19,6 +19,8 @@ vi.mock('../../core/api.js', () => ({
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
   uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
   getCoverSettings: vi.fn(async () => ({ configured: false })), saveCoverSettings: vi.fn(), listCovers: vi.fn(async () => ({ covers: {} })), chooseCover: vi.fn(),
+  getImageSettings: vi.fn(async () => ({ provider: 'cloudflare', model: '@cf/black-forest-labs/flux-1-schnell', models: { cloudflare: '@cf/black-forest-labs/flux-1-schnell' }, providers: [{ id: 'cloudflare', label: 'Cloudflare Workers AI', local: false, experimental: false, defaultModel: '@cf/black-forest-labs/flux-1-schnell', models: [] }], configured: false, local: false, cloudflare: { accountId: '', hasAccountId: false, hasToken: false, fromEnv: { accountId: false, apiToken: false } }, comfyuiUrl: '', pollinations: { hasToken: false }, dailyCap: 20 })),
+  getImageQuota: vi.fn(async () => ({ used: 0, cap: 20, remaining: 20, resetsAt: '2026-12-03T00:00:00.000Z' })), saveImageSettings: vi.fn(), testImageProvider: vi.fn(),
 }))
 vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ state: 'ok' })), subscribeHealth: (fn) => { fn({ state: 'ok', model: 'qwen2.5:7b' }); return () => {} }, getHealth: () => ({ state: 'ok' }), listModels: vi.fn(async () => []), isThinkingModel: () => false }))
 

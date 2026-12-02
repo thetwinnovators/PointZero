@@ -53,6 +53,12 @@ export const getCoverSettings  = ()          => call('/covers/settings')
 export const saveCoverSettings = (accessKey) => call('/covers/settings', { method: 'PUT', body: { accessKey } })
 export const listCovers        = ()          => call('/covers')
 export const chooseCover       = (id, topic, again = false) => call(`/covers/${id}`, { method: 'POST', body: { topic, again } })
+// Image generation for Copilot (daemon images/). The server holds the
+// provider's credentials; the browser sees only whether they are set.
+export const getImageSettings  = ()      => call('/images/settings')
+export const saveImageSettings = (patch) => call('/images/settings', { method: 'PUT', body: patch })
+export const testImageProvider = ()      => call('/images/test', { method: 'POST' })
+export const getImageQuota     = ()      => call('/images/quota')
 export const getItem      = (id)      => call(`/sprints/${id}`)
 export const upsertItem   = (item)    => call(`/sprints/${item.id}`, { method: 'PUT', body: item })
 export const deleteItem   = (id)      => call(`/sprints/${id}`,      { method: 'DELETE' })

@@ -18,6 +18,7 @@ import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../
 import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettings, saveCoverSettings } from '../../core/api.js'
 import { resetCovers } from '../../core/coverStore.js'
 import { showToast } from '../../ui/toastStore.js'
+import ImageGenerationSettings from './ImageGenerationSettings.jsx'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
 const RECOMMENDED = 'qwen2.5:7b'
@@ -256,11 +257,12 @@ export default function SettingsView() {
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1 text-ink">Settings</h1>
-        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, and how often Copilot asks.</p>
+        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, image generation, and how often Copilot asks.</p>
       </div>
       <ModelSettings />
       <ResearchSettings />
       <CoverSettings />
+      <ImageGenerationSettings />
       <CopilotSettings />
     </div>
   )

@@ -10,6 +10,7 @@
 //   ...  /api/research/*  web research through SearXNG, server-side only (research/routes.ts)
 //   GET  /api/models/*    dictation's speech model, downloaded once (speech/models.ts)
 //   ...  /api/covers/*    card cover photos from Unsplash (covers/unsplash.ts)
+//   ...  /api/images/*    Copilot's image generation, provider chosen in Settings (images/routes.ts)
 //
 // Plus the app from dist-pointzero/, with a 404 status for any path that is
 // not a PointZero route (the app renders its not-found page).
@@ -26,6 +27,9 @@
 //   OLLAMA_BASE_URL       default http://127.0.0.1:11434
 //   SEARXNG_URL           first-run default for the research settings (then ~/.pointzero/research.json)
 //   IDEA_SCOUT=off        disables the weekly scout (on-demand still works)
+//   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, COMFYUI_URL
+//                         image generation credentials, server-side only; values saved
+//                         in Settings win (images/settings.ts)
 
 import Fastify, { type FastifyInstance } from 'fastify'
 import fastifyStatic from '@fastify/static'
@@ -50,6 +54,7 @@ import { registerResearchRoutes } from './research/routes.js'
 import { fetchPageDate } from './research/pageDate.js'
 import { registerSpeechModelRoutes } from './speech/models.js'
 import { CoverService, registerCoverRoutes } from './covers/unsplash.js'
+import { ImageService, registerImageRoutes } from './images/routes.js'
 
 // Trust this computer's certificate store as well as Node's own, as
 // --use-system-ca does: launchers such as tsx start a child process without
@@ -213,6 +218,9 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     generate: async (prompt) => (await ollama.generate(prompt, { temperature: 0.2, maxTokens: 20, timeoutMs: 60_000 })).text,
   })
 
+  // Copilot's image generation (images/): settings, quota, storage and the provider chosen in Settings.
+  const images = new ImageService({ home, db: svc.db })
+
   // Idea Scout works from PointZero's own sprints: they stand in for the
   // documents and saved research it would otherwise read as evidence.
   const ideaScout = new IdeaScout({
@@ -235,6 +243,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerSpeechModelRoutes(api, { home, requireAuth })
     // Card cover photos from Unsplash, searched with a short local-model phrase (covers/unsplash.ts).
     registerCoverRoutes(api, covers, requireAuth)
+    registerImageRoutes(api, images, requireAuth)
     registerAttachmentRoutes(api, attachments, {
       requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
       // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.
