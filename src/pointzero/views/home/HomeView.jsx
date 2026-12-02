@@ -190,9 +190,10 @@ export default function HomeView() {
   return (
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
     <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-6 pb-16 pt-8 md:pt-10">
-      <div className="flex flex-col gap-3">
+      {/* Centred above the panel (user, 2026-12-02). */}
+      <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         <p className="font-mono text-caption font-normal uppercase tracking-[0.08em] text-primary">New project</p>
         <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
           Your projects
@@ -201,12 +202,12 @@ export default function HomeView() {
         </Link>
         </div>
         <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem do you want to solve?</h1>
-        <p className="max-w-[600px] text-h3 font-normal text-ink">
+        <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
           {mode === 'idea'
             ? 'Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.'
             : 'Say what you know about the client and their problem. PointZero helps you form hypotheses to check with them.'}
         </p>
-        <div className="flex flex-wrap gap-1.5" aria-label="How PointZero runs here">
+        <div className="flex flex-wrap justify-center gap-1.5" aria-label="How PointZero runs here">
           <DataChip label="model" title="The local model the analysis uses (Settings)">{OLLAMA_CONFIG.model}</DataChip>
           <DataChip label="context" title="The model's context window, in tokens">{OLLAMA_CONFIG.numCtx}</DataChip>
           <DataChip label="data" title="Projects are stored by PointZero on this computer">local</DataChip>
