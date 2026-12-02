@@ -58,4 +58,19 @@ describe('card photos', () => {
     expect(within(card).queryByRole('button', { name: /Change the photo/ })).toBeNull()
     expect(api.chooseCover).not.toHaveBeenCalled()
   })
+
+  it('never shows the same photo on two cards: the second pharmacy card gets another photo', async () => {
+    api.getCoverSettings.mockResolvedValue({ configured: false })
+    store.items = [
+      ...store.items,
+      { id: 'b', title: 'Pharmacy queues', problemStatement: 'Patients wait at the pharmacy counter.', status: 'draft', updatedAt: '2026-12-01T00:00:00Z' },
+    ]
+    view()
+    await screen.findByRole('link', { name: 'Pharmacy queues' })
+    await waitFor(() => expect(api.getCoverSettings).toHaveBeenCalled())
+    const covers = [...document.querySelectorAll('article [data-pz-cover]')].map((el) => el.getAttribute('data-pz-cover'))
+    expect(covers).toHaveLength(2)
+    expect(new Set(covers).size).toBe(2)
+    expect(covers).toContain('health')
+  })
 })

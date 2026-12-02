@@ -9,7 +9,7 @@
 // no key, or when a search fails, the card keeps its bundled cover (covers.js).
 
 import { useEffect, useSyncExternalStore } from 'react'
-import { topicFor } from './covers.js'
+import { topicFor, assignBundled } from './covers.js'
 import * as api from './api.js'
 
 let state = { loaded: false, configured: false, covers: {}, busy: {} }
@@ -52,17 +52,49 @@ function enqueue(item, again) {
   return chain
 }
 
-/** { cover (Unsplash photo or null), configured, busy } for one project, fetching a photo once when it has none. */
+// The cards on screen, so the bundled photos can be shared out with none on
+// two cards (user, 2026-12-02). Recomputed when a card comes or goes, or an
+// Unsplash photo arrives (a card with one needs no bundled photo).
+let onScreen = new Map()
+let assigned = null
+let assignedFor = null
+function bundledFor(id) {
+  if (assignedFor !== state || !assigned) {
+    assigned = assignBundled([...onScreen.values()].filter((it) => !state.covers[it.id]))
+    assignedFor = state
+  }
+  return assigned[id] ?? null
+}
+function show(item) {
+  onScreen = new Map(onScreen).set(item.id, item)
+  set({})
+}
+function hide(id) {
+  if (!onScreen.has(id)) return
+  onScreen = new Map(onScreen); onScreen.delete(id)
+  set({})
+}
+
+/**
+ * For one project's card: { cover (its Unsplash photo or null), bundled (the
+ * bundled photo it may show, or null for a plain cover), configured, busy },
+ * fetching an Unsplash photo once when it has none.
+ */
 export function useCover(item) {
   const s = useSyncExternalStore(subscribe, snapshot)
   const id = item?.id
   useEffect(() => { init() }, [])
   useEffect(() => {
+    if (!id) return undefined
+    show(item)
+    return () => hide(id)
+  }, [id, item?.title, item?.conceptTitle, item?.problemStatement]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     if (!id || !s.loaded || !s.configured || s.covers[id] || tried.has(id)) return
     tried.add(id)
     enqueue(item, false)
   }, [id, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
-  return { cover: id ? s.covers[id] ?? null : null, configured: s.configured, busy: !!(id && s.busy[id]) }
+  return { cover: id ? s.covers[id] ?? null : null, bundled: id ? bundledFor(id) : null, configured: s.configured, busy: !!(id && s.busy[id]) }
 }
 
 /** Pick a different photo for this project. */

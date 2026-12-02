@@ -53,9 +53,15 @@ const textOf = (item) => [item?.title, item?.conceptTitle, item?.problemStatemen
  * ties go to the earlier, more specific cover; no match gets the fallback.
  */
 export function coverFor(item) {
+  const [first] = matchesFor(item)
+  return first?.cover ?? FALLBACK
+}
+
+/** Every cover whose words appear in the project, best first: [{ cover, n }]. */
+export function matchesFor(item) {
   const title = String(item?.conceptTitle || item?.title || '').toLowerCase()
   const text = `${title} ${textOf(item)}`
-  let best = FALLBACK, top = 0
+  const out = []
   for (const c of COVERS) {
     let n = 0
     for (const w of c.words) {
@@ -63,7 +69,30 @@ export function coverFor(item) {
       const re = new RegExp(`\\b${w.replace(/[-]/g, '\\-')}${w.length < 4 ? 's?\\b' : ''}`, 'g')
       n += (text.match(re) ?? []).length
     }
-    if (n > top) { best = c; top = n }
+    if (n > 0) out.push({ cover: c, n })
   }
-  return best
+  // Stable: ties keep the earlier, more specific cover.
+  return out.sort((a, b) => b.n - a.n)
+}
+
+/**
+ * Bundled covers for the cards on screen, each photo on one card at most
+ * (user, 2026-12-02: never the same image on two cards). The projects that
+ * match a topic most strongly choose first; each takes its best match nobody
+ * has, then the general photo if it is free. A project left with nothing gets
+ * null: its card shows a plain cover rather than a photo another card shows.
+ * `taken`: photos already on cards some other way (none today; Unsplash
+ * photos never repeat these). Returns { [id]: cover | null }.
+ */
+export function assignBundled(items, taken = new Set()) {
+  const used = new Set(taken)
+  const ranked = (items ?? []).filter((i) => i?.id).map((item) => ({ item, matches: matchesFor(item) }))
+    .sort((a, b) => (b.matches[0]?.n ?? 0) - (a.matches[0]?.n ?? 0) || String(a.item.createdAt ?? '').localeCompare(String(b.item.createdAt ?? '')) || String(a.item.id).localeCompare(String(b.item.id)))
+  const out = {}
+  for (const { item, matches } of ranked) {
+    const pick = matches.map((m) => m.cover).find((c) => !used.has(c.key)) ?? (!used.has(FALLBACK.key) ? FALLBACK : null)
+    if (pick) used.add(pick.key)
+    out[item.id] = pick
+  }
+  return out
 }

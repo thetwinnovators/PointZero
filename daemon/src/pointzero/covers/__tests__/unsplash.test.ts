@@ -99,3 +99,40 @@ describe('CoverService', () => {
     expect(generate).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('no photo on two cards (user, 2026-12-02)', () => {
+  beforeEach(() => {
+    items.b = { id: 'b', title: 'Pharmacy queues', problemStatement: 'Pharmacy customers wait in line.' }
+    svc.saveKey(KEY)
+  })
+
+  it('skips a photo another project already shows', async () => {
+    expect((await svc.choose('a', 'healthcare'))?.id).toBe('p1')
+    expect((await svc.choose('b', 'healthcare'))?.id).toBe('p2')
+    expect((await svc.choose('b', 'healthcare', true))?.id).toBe('p3')
+  })
+
+  it('looks at the next page when every result is taken, and keeps the bundled cover when none is free', async () => {
+    await svc.choose('a', 'healthcare')
+    fetchImpl.mockImplementation(async (url: string) => {
+      if (!String(url).includes('/search/photos')) return new Response('{}', { status: 200 })
+      const page = new URL(url).searchParams.get('page')
+      const results = page === '1' ? Array.from({ length: 20 }, () => photo('p1')) : page === '2' ? [photo('p9')] : []
+      return new Response(JSON.stringify({ results }), { status: 200 })
+    })
+    expect((await svc.choose('b', 'healthcare'))?.id).toBe('p9')
+    fetchImpl.mockImplementation(async (url: string) => new Response(JSON.stringify({ results: String(url).includes('/search/photos') ? [photo('p1'), photo('p9')] : [] }), { status: 200 }))
+    items.c = { id: 'c', title: 'Pharmacy stock', problemStatement: 'Pharmacies run out of stock.' }
+    expect(await svc.choose('c', 'healthcare')).toBeNull()
+  })
+
+  it('a photo saved on two projects before this rule stays with the first, and the other gets a new one', async () => {
+    const at = (s: string) => new Date(s).toISOString()
+    const c = (id: string) => JSON.stringify({ id, url: 'u', alt: '', author: 'x', authorUrl: 'x', photoUrl: 'x', query: 'pharmacy counter', queryFrom: 'model', at: 'x' })
+    db.prepare(`INSERT INTO pz_covers (sprint_id, json, updated_at) VALUES (?, ?, ?)`).run('a', c('p1'), at('2026-01-01'))
+    db.prepare(`INSERT INTO pz_covers (sprint_id, json, updated_at) VALUES (?, ?, ?)`).run('b', c('p1'), at('2026-02-01'))
+    expect(Object.keys(svc.list())).toEqual(['a'])
+    expect((await svc.choose('b', 'healthcare'))?.id).toBe('p2')
+    expect(Object.fromEntries(Object.entries(svc.list()).map(([k, v]) => [k, v.id]))).toEqual({ a: 'p1', b: 'p2' })
+  })
+})

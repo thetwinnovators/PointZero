@@ -88,12 +88,28 @@ export class CoverService {
     lockdown(this.keyFile)
   }
 
+  /**
+   * Every project's photo. No photo is on two cards (user, 2026-12-02): when
+   * two projects hold the same one (saved before this rule), the project that
+   * chose it first keeps it, and the other is left out, so its card asks for
+   * a new one.
+   */
   list(): Record<string, Cover> {
     const out: Record<string, Cover> = {}
-    for (const r of this.o.db.prepare(`SELECT sprint_id, json FROM pz_covers`).all() as any[]) {
-      if (this.o.getItem(r.sprint_id)) out[r.sprint_id] = JSON.parse(r.json)
+    const taken = new Set<string>()
+    for (const r of this.o.db.prepare(`SELECT sprint_id, json FROM pz_covers ORDER BY updated_at, sprint_id`).all() as any[]) {
+      if (!this.o.getItem(r.sprint_id)) continue
+      const c: Cover = JSON.parse(r.json)
+      if (taken.has(c.id)) continue
+      taken.add(c.id)
+      out[r.sprint_id] = c
     }
     return out
+  }
+
+  /** Photo IDs other projects show (the ones list() keeps). */
+  private usedByOthers(sprintId: string): Set<string> {
+    return new Set(Object.entries(this.list()).filter(([id]) => id !== sprintId).map(([, c]) => c.id))
   }
 
   /** The search phrase for a project, and where it came from. */
@@ -126,19 +142,28 @@ export class CoverService {
     if (!key) throw Object.assign(new Error('Add an Unsplash Access Key in Settings first.'), { statusCode: 409 })
     const prev = this.o.db.prepare(`SELECT json FROM pz_covers WHERE sprint_id = ?`).get(sprintId) as any
     const current: Cover | null = prev ? JSON.parse(prev.json) : null
-    if (current && !again) return current
+    const used = this.usedByOthers(sprintId)
+    // A photo another project already shows does not count as this one's.
+    const mine = current && !used.has(current.id) ? current : null
+    if (mine && !again) return mine
 
     // "Again" keeps the phrase, so the next photo is still on topic.
     const { query, queryFrom } = again && current ? { query: current.query, queryFrom: current.queryFrom } : await this.phraseFor(item, topic)
     const headers = { authorization: `Client-ID ${key}`, 'accept-version': 'v1' }
-    const url = `${API}/search/photos?${new URLSearchParams({ query, per_page: '20', orientation: 'landscape', content_filter: 'high' })}`
-    const res = await this.doFetch(url, { headers })
-    if (res.status === 401) throw Object.assign(new Error('Unsplash did not accept the Access Key. Check it in Settings.'), { statusCode: 502 })
-    if (res.status === 403 || res.status === 429) throw Object.assign(new Error('Unsplash\'s hourly limit is reached. Try again later.'), { statusCode: 429 })
-    if (!res.ok) throw Object.assign(new Error(`Unsplash answered ${res.status}.`), { statusCode: 502 })
-    const results: any[] = ((await res.json()) as any)?.results ?? []
-    const pool = results.filter((p) => p?.id && p.id !== current?.id)
-    if (!pool.length) return current
+    // Never a photo another card shows (user, 2026-12-02): look further down
+    // the results, up to three pages, for one nobody uses.
+    let pool: any[] = []
+    for (let page = 1; page <= 3 && !pool.length; page++) {
+      const url = `${API}/search/photos?${new URLSearchParams({ query, per_page: '20', page: String(page), orientation: 'landscape', content_filter: 'high' })}`
+      const res = await this.doFetch(url, { headers })
+      if (res.status === 401) throw Object.assign(new Error('Unsplash did not accept the Access Key. Check it in Settings.'), { statusCode: 502 })
+      if (res.status === 403 || res.status === 429) throw Object.assign(new Error('Unsplash\'s hourly limit is reached. Try again later.'), { statusCode: 429 })
+      if (!res.ok) throw Object.assign(new Error(`Unsplash answered ${res.status}.`), { statusCode: 502 })
+      const results: any[] = ((await res.json()) as any)?.results ?? []
+      pool = results.filter((p) => p?.id && p.id !== current?.id && !used.has(String(p.id)))
+      if (results.length < 20) break
+    }
+    if (!pool.length) return mine
     const p = pool[again ? Math.floor(Math.random() * pool.length) : 0]
 
     const cover: Cover = {
