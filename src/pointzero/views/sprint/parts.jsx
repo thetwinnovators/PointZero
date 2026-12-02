@@ -35,11 +35,16 @@ export function Section({ title, icon: Icon, actions, children, description, id 
  * A text field the model can fill (streamed) and the person can edit. Shows
  * Generate/Stop, a plain textarea, and a formatted preview once there is
  * text. `generateLabel` names the outcome ("Generate questions").
- * `previewOpen` sets whether the formatted view starts open (default open).
+ * `previewOpen` sets whether the formatted view starts open (default open);
+ * `previewColumns` lays a numbered list in it out in two columns on wide screens.
  */
+// Row by row (1 2 / 3 4), like the interview answers below the questions; the
+// list's own vertical spacing is swapped for the grid's gap so rows line up.
+const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 md:[&_ol]:gap-x-10 md:[&_ol]:gap-y-3 md:[&_ol]:space-y-0 md:[&_ol>li]:m-0'
+
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
@@ -93,7 +98,7 @@ export function GeneratedField({
             {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
             Formatted view
           </button>
-          {preview && <div className="rounded-md border border-line bg-page px-6 py-5" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
+          {preview && <div className={`rounded-md border border-line bg-page px-6 py-5 ${previewColumns ? TWO_COLUMNS : ''}`} data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
         </div>
       )}
       </AIContent>
