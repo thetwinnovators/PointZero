@@ -100,6 +100,16 @@
   @keyframes pz-note-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
   .pz-note { animation: pz-note-in 360ms var(--ease-out-soft) both; }
 
+  /* The board behind the notes (user, 2026-12-02): a slight wash of each
+     quadrant's own tint from its corner, fading to the page colour. */
+  .pz-matrix {
+    background-color: var(--color-page);
+    background-image:
+      radial-gradient(circle at 100% 0%, var(--color-build-tint), transparent 55%),
+      radial-gradient(circle at 100% 100%, var(--color-drop-tint), transparent 55%),
+      radial-gradient(circle at 0% 0%, var(--color-primary-tint), transparent 55%);
+  }
+
   /* A page settles in when you arrive on it. */
   .pz-page { animation: pz-rise 320ms var(--ease-out-soft) both; }
 

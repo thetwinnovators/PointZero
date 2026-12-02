@@ -5,6 +5,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import Button from '../../design/components/Button.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import FeasibilityBoard from './FeasibilityBoard.jsx'
+import { moveFactor } from './feasibilityLayout.js'
 
 function extractJsonArray(text) {
   // Strip markdown fences if present
@@ -228,7 +229,11 @@ export default function FeasibilityTable({ factors, item, onChange }) {
       </div>
 
       {view === 'board' && (
-        <FeasibilityBoard factors={localFactors} onOpen={(i) => { setFocusRow(i); setView('table') }} />
+        <FeasibilityBoard
+          factors={localFactors}
+          onOpen={(i) => { setFocusRow(i); setView('table') }}
+          onMove={(i, values) => setLocalFactors((prev) => { const updated = moveFactor(prev, i, values); onChange?.(updated); return updated })}
+        />
       )}
 
       {/* ── Table ──────────────────────────────────────────────────────────────── */}
