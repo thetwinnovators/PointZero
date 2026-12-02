@@ -33,8 +33,9 @@ export interface FieldSpec {
 // 3: PointZero's first release. 4: web research fields (researchRuns,
 // researchRaw, researchSettings). 5: disposition, kept apart from the run
 // status (FR-20, FR-21). 6: pillarCoverage (FR-12), verdictHistory (FR-10),
-// contextWarnings (FR-18). 7: copilotHistory (PRD §9.5). Upgrades are in db.ts.
-export const SCHEMA_VERSION = 7
+// contextWarnings (FR-18). 7: copilotHistory (PRD §9.5). 8: copilotSessions,
+// copilotAssumptions, projectContext (Do it for me). Upgrades are in db.ts.
+export const SCHEMA_VERSION = 8
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -100,6 +101,17 @@ export const FIELDS: readonly FieldSpec[] = [
   // The Copilot conversation for this sprint (PRD §9.5): the last 50
   // messages, with the drafts it proposed and what happened to them.
   { key: 'copilotHistory',      column: 'copilot_history_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // ── Schema 8 ──
+  // Do it for me sessions on this sprint (Copilot update DF-9, DF-11, DF-12):
+  // plan, step statuses, approvals, results; the last 10, saved after every step.
+  { key: 'copilotSessions',     column: 'copilot_sessions_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // The assumptions ledger (clarify-first CF-4): what Copilot assumed or
+  // drafted, and whether the person has reviewed it. Unreviewed entries make
+  // the verdict Provisional (UA-4). Not the stage 6 `assumptions` list.
+  { key: 'copilotAssumptions',  column: 'copilot_assumptions_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // Clarified answers (target user, goal, geography, …) so Copilot does not
+  // ask again (CF-9).
+  { key: 'projectContext',      column: 'project_context_json',  kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

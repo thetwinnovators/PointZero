@@ -15,9 +15,9 @@ vi.mock('../api.js', () => ({
 beforeEach(() => { localStorage.clear(); localStorage.setItem('pz_sprints_imported', '1') })
 
 describe('schema version', () => {
-  it('a new sprint is the current version (7)', async () => {
+  it('a new sprint is the current version (8)', async () => {
     const { createItem, SCHEMA_VERSION } = await import('../storage.js')
-    expect(SCHEMA_VERSION).toBe(7)
+    expect(SCHEMA_VERSION).toBe(8)
     expect(createItem('t', 'p').schemaVersion).toBe(SCHEMA_VERSION)
   })
 

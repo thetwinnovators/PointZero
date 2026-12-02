@@ -1,0 +1,333 @@
+// src/pointzero/views/copilot/DoItPanel.jsx — Do it for me inside the Copilot
+// panel: the clarifying questions (CF-2, CF-3), the plan (DF-1, CF-7), the
+// progress list (DF-9), decision cards (DF-5), the pause card for interrupts,
+// errors and limits (DF-7, DF-10, DF-16), and the summary with Undo and
+// Resume (DF-6, DF-11, DF-13). Everything here is marked data-pz-control-ui,
+// so it keeps working while Copilot blocks input to the page.
+
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, Play, Square, RotateCcw,
+} from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
+import {
+  subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
+  takeOver, extendLimit, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS,
+} from './doitStore.js'
+import { formatDuration, summarize, IN_CONTROL } from '../../core/copilot/doit.js'
+import { getCopilotHost } from '../../core/copilot/host.js'
+
+const STATUS = {
+  done: { icon: CheckCircle2, word: 'Done' },
+  running: { icon: CircleDot, word: 'Running' },
+  waiting: { icon: Hand, word: 'Waiting for you' },
+  skipped: { icon: SkipForward, word: 'Skipped' },
+  failed: { icon: AlertTriangle, word: 'Failed' },
+  pending: { icon: Circle, word: 'To do' },
+}
+const GATE_WORD = { hard: 'Always asks you', soft: 'Asks you to approve or edit', human: 'Your turn' }
+
+function useNow(active) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return undefined
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [active])
+  return now
+}
+
+const secs = (a, b) => (a ? Math.max(0, Math.round(((b ? Date.parse(b) : Date.now()) - Date.parse(a)) / 1000)) : 0)
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+function Card({ children, title, tone = 'copilot' }) {
+  return (
+    <section aria-label={title} className={`flex flex-col gap-2 rounded-md border border-line border-l-2 ${tone === 'copilot' ? 'border-l-copilot' : 'border-l-drop-accent'} bg-page px-3 py-3`}>
+      {title && <h3 className="text-body font-medium text-ink">{title}</h3>}
+      {children}
+    </section>
+  )
+}
+
+function Questions({ s, questions }) {
+  const [answers, setAnswers] = useState({})
+  const put = (id, a) => setAnswers((cur) => ({ ...cur, [id]: a }))
+  return (
+    <Card title={s.round > 1 ? 'A few more details' : 'A few questions before I plan this'}>
+      <p className="text-caption font-normal text-ink">Answer what you can. I only ask about what your request does not already say.</p>
+      {questions.map((q) => {
+        const a = answers[q.id]
+        return (
+          <fieldset key={q.id} className="flex flex-col gap-1.5 border-t border-line pt-2">
+            <legend className="text-body font-medium text-ink">{q.question}</legend>
+            <p className="text-caption font-normal text-ink">{q.why}</p>
+            {q.options.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {q.options.map((o) => (
+                  <button key={o} type="button" data-pz-id="doit.answer.option" data-pz-entity-id={q.id} aria-pressed={a?.value === o}
+                    onClick={() => put(q.id, { value: o })}
+                    className={`h-7 rounded-sm border px-2 text-caption ${a?.value === o ? 'border-copilot bg-copilot-tint text-ink' : 'border-ink-muted text-ink hover:bg-subtle'}`}>{o}</button>
+                ))}
+              </div>
+            )}
+            {q.freeText && (
+              <TextField pzId="doit.answer.text" data-pz-entity-id={q.id} label={q.options.length ? 'Or in your words' : 'Your answer'}
+                value={a?.value && !q.options.includes(a.value) ? a.value : ''} onChange={(e) => put(q.id, { value: e.target.value })} />
+            )}
+            {!q.mustAnswer && (
+              <div className="flex gap-1">
+                <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => put(q.id, { assume: true })}>Let Copilot assume</Button>
+                <Button pzId="doit.answer.skip" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.skip} onClick={() => put(q.id, { skip: true })}>Skip</Button>
+              </div>
+            )}
+            {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Copilot will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
+          </fieldset>
+        )
+      })}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button pzId="doit.answer.continue" variant="primary" size="sm" onClick={() => answerQuestions(answers)}>Continue</Button>
+        <Button pzId="doit.answer.just-start" variant="secondary" size="sm" onClick={() => answerQuestions(answers, { justStart: true })} disabled={questions.some((q) => q.mustAnswer && !answers[q.id]?.value)}>Just start</Button>
+        <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan}>Cancel</Button>
+      </div>
+    </Card>
+  )
+}
+
+function StepKind({ step }) {
+  const Icon = step.gate ? (step.gate.class === 'human' ? User : Hand) : Cpu
+  const word = step.gate ? GATE_WORD[step.gate.class] : step.approval ? 'Automatic, after you say Continue' : 'Automatic'
+  return <span className="inline-flex items-center gap-1 text-caption font-normal text-ink"><Icon size={12} strokeWidth={1.5} aria-hidden="true" className={step.gate ? 'text-copilot' : ''} />{word}</span>
+}
+
+function Plan({ s, health, exclude }) {
+  const [editing, setEditing] = useState(false)
+  const p = s.plan
+  const ok = health?.state === 'ok'
+  return (
+    <Card title="Plan: start a research sprint">
+      <p className="text-body text-ink">I will set up the sprint, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.</p>
+      <ol className="flex flex-col gap-1.5">
+        {p.steps.map((st, i) => (
+          <li key={st.id} className="flex flex-col gap-0.5 border-t border-line pt-1.5">
+            <span className="text-body text-ink"><span className="tabular-nums">{i + 1}.</span> {st.label}</span>
+            <span className="text-caption font-normal text-ink">{st.why}</span>
+            <StepKind step={st} />
+          </li>
+        ))}
+      </ol>
+      {editing && p.optional.length > 0 && (
+        <div className="flex flex-col gap-1 rounded-md bg-subtle px-2 py-2">
+          <p className="text-caption text-ink">Optional steps (steps that depend on one you leave out go too):</p>
+          {p.optional.map((o) => (
+            <Checkbox key={o.id} pzId="doit.plan.optional" data-pz-entity-id={o.id} label={o.label} checked={!exclude.includes(o.id)}
+              onChange={(e) => setExcluded(e.target.checked ? exclude.filter((x) => x !== o.id) : [...exclude, o.id])} />
+          ))}
+        </div>
+      )}
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption font-normal text-ink">
+        <dt className="font-medium">Time</dt><dd>{formatDuration(p.estimateSeconds)}, most of it the analysis</dd>
+        {p.creates.length > 0 && (<><dt className="font-medium">Creates</dt><dd>{p.creates.join(', ')}</dd></>)}
+        {p.changes.length > 0 && (<><dt className="font-medium">Writes</dt><dd>{p.changes.join('; ')}</dd></>)}
+        {p.irreversible.length > 0 && (<><dt className="font-medium">Cannot be undone</dt><dd>{p.irreversible.join('; ')}</dd></>)}
+        <dt className="font-medium">Model</dt>
+        <dd>{p.model}{health?.state === 'checking' || !health ? ': checking…' : ok ? ': ready' : `: ${health.message}`}</dd>
+        <dt className="font-medium">Approvals</dt>
+        <dd>{p.trust === 'strict' ? 'I ask before every step in your first three sessions; after that, only at decision points.' : 'I ask at decision points.'}</dd>
+      </dl>
+      {p.assumptions.length > 0 && (
+        <div className="flex flex-col gap-0.5">
+          <p className="text-caption text-ink">Assumptions (listed on the sprint for you to review; until then the verdict is Provisional):</p>
+          <ul className="list-disc pl-5 text-caption font-normal text-ink">{p.assumptions.map((a) => <li key={a.id}>{a.text}</li>)}</ul>
+        </div>
+      )}
+      {health && !ok && health.state !== 'checking' && (
+        <p className="text-caption font-normal text-ink" role="alert">
+          I cannot start until the model answers. <Link to="/settings" data-pz-id="doit.settings-link" data-pz-control-ui="" className="text-primary underline underline-offset-2">Open Settings</Link>, then{' '}
+          <button type="button" data-pz-id="doit.health.recheck" className="text-primary underline underline-offset-2" onClick={recheckHealth}>check again</button>.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button pzId="doit.plan.start" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'watch' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Start</Button>
+        <Button pzId="doit.plan.dry-run" variant="secondary" size="sm" onClick={() => approvePlan({ mode: 'dry' })}>Walk me through it</Button>
+        <Button pzId="doit.plan.edit" variant="tertiary" size="sm" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Edit plan</Button>
+        <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan}>Cancel</Button>
+      </div>
+    </Card>
+  )
+}
+
+function Progress({ s }) {
+  const [open, setOpen] = useState(null)
+  const now = useNow(s.state === 'running')
+  return (
+    <section aria-label="Do it for me progress" className="flex flex-col gap-1">
+      <p className="text-caption font-normal text-ink">
+        {s.mode === 'dry' ? 'Walk-through' : 'Working'}: {s.steps.filter((x) => x.status === 'done').length} of {s.steps.length} steps · {clock(secs(s.startedAt, s.endedAt ?? new Date(now).toISOString()))}
+      </p>
+      <ol className="flex flex-col">
+        {s.steps.map((st, i) => {
+          const S = STATUS[st.status] ?? STATUS.pending
+          const Icon = S.icon
+          const t = st.startedAt ? secs(st.startedAt, st.endedAt) : null
+          return (
+            <li key={st.id} className={`border-b border-line py-1 last:border-0 ${i === s.cursor && !['completed', 'stopped'].includes(s.state) ? 'bg-copilot-tint' : ''}`}>
+              <button type="button" data-pz-id="doit.step.toggle" data-pz-entity-id={st.id} aria-expanded={open === st.id} onClick={() => setOpen(open === st.id ? null : st.id)}
+                className="flex w-full items-center gap-2 px-1 text-left text-caption text-ink">
+                <Icon size={14} strokeWidth={1.5} aria-hidden="true" className={st.status === 'running' || st.status === 'waiting' ? 'text-copilot' : st.status === 'failed' ? 'text-drop-accent' : ''} />
+                <span className="flex-1 font-normal">{st.label}</span>
+                <span className="font-normal">{S.word}{t != null && st.status !== 'pending' ? ` · ${clock(t)}` : ''}</span>
+                {open === st.id ? <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />}
+              </button>
+              {open === st.id && (
+                <div className="flex flex-col gap-0.5 px-6 pb-1 text-caption font-normal text-ink">
+                  <p>{st.does}</p>
+                  {st.approvedBy && <p>Approved by you.</p>}
+                  {st.result && <p>Result: {st.result}</p>}
+                  {st.entered && Object.entries(st.entered).map(([k, v]) => <p key={k} className="whitespace-pre-wrap break-words">Entered ({k}): {String(v).slice(0, 600)}</p>)}
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function Gate({ s }) {
+  const info = gateInfo(s)
+  const [editing, setEditing] = useState(false)
+  const [title, setTitle] = useState(info?.edit?.title ?? '')
+  const [text, setText] = useState(info?.edit?.text ?? '')
+  if (!info) return null
+  const approve = () => gateDecision('approve', info.edit && editing ? (info.edit.title != null && 'title' in info.edit ? { title, statement: text } : { text }) : null)
+  return (
+    <Card title={info.title}>
+      <dl className="flex flex-col gap-1 text-caption font-normal text-ink">
+        <div><dt className="inline font-medium">Proposes: </dt><dd className="inline">{info.proposes}</dd></div>
+        <div><dt className="inline font-medium">Why: </dt><dd className="inline">{info.why}</dd></div>
+        <div><dt className="inline font-medium">Instead: </dt><dd className="inline">{info.alternatives}</dd></div>
+        <div><dt className="inline font-medium">What happens: </dt><dd className="inline">{info.consequences}</dd></div>
+      </dl>
+      {info.edit && !editing && (
+        <div className="max-h-48 overflow-y-auto rounded-md bg-subtle px-2 py-1.5 text-caption font-normal text-ink">
+          {'title' in info.edit && <p className="font-medium">{info.edit.title}</p>}
+          <p className="whitespace-pre-wrap">{info.edit.text}</p>
+        </div>
+      )}
+      {info.edit && editing && (
+        <div className="flex flex-col gap-2">
+          {'title' in info.edit && <TextField pzId="doit.gate.title" label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />}
+          <TextArea pzId="doit.gate.text" label={'title' in info.edit ? 'Problem statement' : 'Answers'} rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button pzId="doit.gate.approve" variant="primary" size="sm" onClick={approve}>{info.kind === 'human' ? 'Done' : info.kind === 'step' ? 'Continue' : 'Approve'}</Button>
+        {info.edit && <Button pzId="doit.gate.edit" variant="secondary" size="sm" aria-pressed={editing} onClick={() => setEditing((v) => !v)}>Edit</Button>}
+        <Button pzId="doit.gate.skip" variant="tertiary" size="sm" onClick={() => gateDecision('skip')}>Skip</Button>
+        <Button pzId="doit.gate.stop" variant="tertiary" size="sm" icon={Square} onClick={() => stopDoIt('button')}>Stop</Button>
+      </div>
+    </Card>
+  )
+}
+
+function Pause({ s }) {
+  const p = s.pause
+  if (!p) return null
+  return (
+    <Card title={p.reason === 'error' ? 'A step did not work' : p.reason === 'limit' ? 'Session limit' : 'Copilot paused'} tone={p.reason === 'error' ? 'error' : 'copilot'}>
+      <p className="flex items-start gap-1.5 text-body text-ink" role="alert">
+        {p.reason === 'error' ? <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" /> : <PauseCircle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-copilot" aria-hidden="true" />}
+        <span>{p.message}</span>
+      </p>
+      {p.fix && <p className="text-caption font-normal text-ink">What to do: {p.fix}</p>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {p.reason === 'interrupt' && <>
+          <Button pzId="doit.pause.resume" variant="primary" size="sm" onClick={resumeDoIt}>Resume</Button>
+          <Button pzId="doit.pause.take-over" variant="secondary" size="sm" onClick={takeOver}>Take over</Button>
+        </>}
+        {p.reason === 'error' && <>
+          {p.canRetry && <Button pzId="doit.pause.retry" variant="primary" size="sm" icon={RotateCcw} onClick={retryStep}>Retry</Button>}
+          <Button pzId="doit.pause.skip" variant="secondary" size="sm" onClick={skipStep}>Skip</Button>
+        </>}
+        {p.reason === 'limit' && <Button pzId="doit.pause.continue" variant="primary" size="sm" onClick={extendLimit}>Continue</Button>}
+        <Button pzId="doit.pause.end" variant="tertiary" size="sm" onClick={() => stopDoIt('button')}>End</Button>
+      </div>
+    </Card>
+  )
+}
+
+const STOP_WHY = { esc: 'You pressed Esc.', button: 'You selected End.', 'take-over': 'You took over.', stopped: 'You stopped it.', cancelled: 'You cancelled it.' }
+
+function Summary({ s, notice }) {
+  const sum = summarize(s)
+  return (
+    <Card title={s.state === 'completed' ? (s.mode === 'dry' ? 'Walk-through finished' : 'Done') : s.state === 'failed' ? 'Do it for me failed' : 'Do it for me stopped'}>
+      {s.state === 'stopped' && <p className="text-caption font-normal text-ink">{STOP_WHY[s.stopReason] ?? 'Stopped.'} Copilot finished the step it was on and released control.</p>}
+      {s.mode === 'dry' && <p className="text-caption font-normal text-ink">Nothing was changed.</p>}
+      <div className="flex flex-col gap-0.5 text-caption font-normal text-ink">
+        <p className="font-medium">Done ({sum.done.length})</p>
+        <ul className="pl-4">{sum.done.map((x) => (
+          <li key={x.id} className="flex items-center gap-2">
+            <span className="flex-1">{x.label}</span>
+            {x.undo && s.mode !== 'dry' && <Button pzId="doit.summary.undo" data-pz-entity-id={x.id} variant="tertiary" size="sm" onClick={() => undoStep(x.id)}>Undo</Button>}
+          </li>
+        ))}</ul>
+        {sum.skipped.length > 0 && <><p className="font-medium">Skipped ({sum.skipped.length})</p><ul className="pl-4">{sum.skipped.map((x) => <li key={x.id}>{x.label}</li>)}</ul></>}
+        {sum.notDone.length > 0 && <><p className="font-medium">Not done ({sum.notDone.length})</p><ul className="pl-4">{sum.notDone.map((x) => <li key={x.id}>{x.label}</li>)}</ul></>}
+      </div>
+      {notice && <p className="text-caption font-normal text-ink" role="status">{notice}</p>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {sum.resumable && s.mode !== 'dry' && <Button pzId="doit.summary.resume" variant="primary" size="sm" onClick={() => resumeStored(s)}>Resume</Button>}
+        <Button pzId="doit.summary.close" variant="tertiary" size="sm" onClick={closeSummary}>Close</Button>
+      </div>
+    </Card>
+  )
+}
+
+/** A stopped session saved on the open sprint, offered for resuming (DF-11). */
+function StoredResume() {
+  const host = getCopilotHost()
+  const rec = host?.kind === 'sprint' ? [...(host.latest()?.copilotSessions ?? [])].reverse().find((x) => x?.state === 'stopped' && (x.steps ?? []).some((st) => st.status !== 'done' && st.status !== 'skipped')) : null
+  if (!rec) return null
+  const next = rec.steps.find((st) => st.status !== 'done' && st.status !== 'skipped')
+  return (
+    <div data-pz-control-ui="" className="flex items-center gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2">
+      <span className="flex-1 text-caption text-ink">Do it for me stopped at “{next?.label}”.</span>
+      <Button pzId="doit.resume" variant="secondary" size="sm" icon={Play} onClick={() => resumeStored(rec)}>Resume</Button>
+    </div>
+  )
+}
+
+export default function DoItPanel() {
+  const [st, setSt] = useState(null)
+  useEffect(() => subscribeDoIt(setSt), [])
+  const s = st?.session
+  if (!s) return <StoredResume />
+  const host = getCopilotHost()
+  const waitingOnRun = s.steps[s.cursor]?.id === 'run-analysis' && s.steps[s.cursor]?.status === 'running' && host?.kind === 'sprint' && host.env?.running
+  return (
+    <div data-pz-control-ui="" className="flex flex-col gap-3">
+      {s.state === 'clarifying' && st.questions.length > 0 && <Questions key={s.round} s={s} questions={st.questions} />}
+      {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} />}
+      {(IN_CONTROL.has(s.state) || (st.showSummary && s.startedAt)) && <Progress s={s} />}
+      {IN_CONTROL.has(s.state) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {st.cursor.caption && s.state === 'running' && <p className="flex-1 text-caption font-normal text-ink">{st.cursor.caption}</p>}
+          {waitingOnRun && <Button pzId="doit.cancel-run" variant="destructive" size="sm" icon={Square} onClick={() => host.cancelRun()}>Cancel run</Button>}
+          <label className="ml-auto inline-flex items-center gap-1 text-caption font-normal text-ink">
+            Cursor
+            <select data-pz-id="doit.speed" value={st.speed} onChange={(e) => setSpeed(e.target.value)} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink">
+              {Object.keys(SPEEDS).map((k) => <option key={k} value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+      {s.state === 'awaiting-gate' && <Gate key={`${s.cursor}-${s.steps[s.cursor]?.id}`} s={s} />}
+      {s.state === 'paused' && <Pause s={s} />}
+      {st.showSummary && !IN_CONTROL.has(s.state) && <Summary s={s} notice={st.notice} />}
+    </div>
+  )
+}

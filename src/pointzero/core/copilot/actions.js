@@ -20,6 +20,7 @@
 import { PILLAR_NAMES } from '../pillars.js'
 import { STAGE_KEYS, STAGE_LABELS } from '../stageMeta.js'
 import { PHASES } from '../sprintFlow.js'
+import { validateNewSprint } from '../newSprint.js'
 
 /** Fields Copilot may draft into (the person applies; every apply can be undone). */
 export const COPILOT_FIELDS = {
@@ -152,6 +153,46 @@ export const ACTIONS = {
     check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help'].includes(to)) ? null : 'Copilot can go to Define, Analyse, Decide, Build, Ideas, Home, Settings or Help.'),
     preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
   },
+  // Do it for me (Copilot update §4). Each runs through the page's own
+  // functions: the composer's create, Define's Generate.
+  createSprint: {
+    label: 'Create a sprint',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: false,
+    check: ({ title, problemStatement }, item) => {
+      if (item) return 'A sprint is open. Copilot creates new sprints from the composer on the home page.'
+      const v = validateNewSprint({ title: str(title), statement: str(problemStatement) })
+      return v.ok ? null : v.reason
+    },
+    preview: ({ title }) => ({ kind: 'create', text: `Creates the sprint “${str(title).trim()}”. You can delete it from Ideas.` }),
+  },
+  writeQuestions: {
+    label: 'Write the discovery questions',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: true,
+    check: (_a, item, env) => {
+      if (!item) return 'Open a sprint first.'
+      if (!str(item.problemStatement).trim()) return 'The sprint needs a problem statement first.'
+      if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
+      return null
+    },
+    preview: (_a, item) => ({ kind: 'text', field: 'followUpQuestions', label: COPILOT_FIELDS.followUpQuestions, before: str(item?.followUpQuestions), after: '', overwrites: str(item?.followUpQuestions).trim().length > 0, text: 'Generates the follow-up questions in Define.' }),
+  },
+  draftDiscovery: {
+    label: 'Draft the discovery answers',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: true,
+    check: (_a, item, env) => {
+      if (!item) return 'Open a sprint first.'
+      if (!str(item.followUpQuestions).trim()) return 'Write the discovery questions first.'
+      if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
+      return null
+    },
+    preview: (_a, item) => ({ kind: 'text', field: 'problemDiscovery', label: COPILOT_FIELDS.problemDiscovery, before: str(item?.problemDiscovery), after: '', overwrites: str(item?.problemDiscovery).trim().length > 0, text: 'Answers the questions in the target user’s voice. The answers are assumptions until you review them.' }),
+  },
   exportPdf: {
     label: 'Export the PDF',
     risk: 'medium',
@@ -220,6 +261,18 @@ export async function applyAction(host, plan) {
     case 'startResearch': await host.startResearch({ pillars: args.pillars, ...(args.queries ? { queries: args.queries } : {}) }); return { ok: true, message: 'Web research started. Drafts will appear on the pillars.' }
     case 'navigate': host.navigate(args.to); return { ok: true, message: `Opened ${args.to}.` }
     case 'exportPdf': await host.exportPdf(); return { ok: true, message: 'The PDF is being made.' }
+    case 'createSprint': {
+      const sprintId = await host.createSprint({ title: str(args.title).trim(), problemStatement: str(args.problemStatement).trim() })
+      return { ok: true, message: 'The sprint is created.', sprintId }
+    }
+    case 'writeQuestions':
+    case 'draftDiscovery': {
+      const field = plan.action === 'writeQuestions' ? 'followUpQuestions' : 'problemDiscovery'
+      const before = str(item?.[field])
+      const r = plan.action === 'writeQuestions' ? await host.generateQuestions() : await host.generateDiscovery(str(args.context))
+      if (!r?.ok) return { ok: false, message: r?.message ?? 'The model returned nothing.' }
+      return { ok: true, message: `${COPILOT_FIELDS[field]} written.`, undo: before.trim() ? { action: 'updateField', args: { field, value: before } } : { action: 'restoreEmpty', args: { field } } }
+    }
     default: return { ok: false, message: 'Unknown action.' }
   }
 }

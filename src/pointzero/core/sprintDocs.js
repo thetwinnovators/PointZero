@@ -4,6 +4,7 @@
 // the summary now names the disposition.
 
 import { wedgeLabel, normalizeScoreEntry, computeVerdict } from './shared.js'
+import { verdictText } from './assumptions.js'
 
 export function scoreLabel(n) {
   if (n >= 75) return 'Strong concept'
@@ -45,7 +46,7 @@ export function buildMarkdownSummary(item) {
   const verdictInfo = item.verdict
     ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' }
     : computeVerdict(item)
-  if (verdictInfo) lines.push(`**Verdict:** ${verdictInfo.verdict}${verdictInfo.rationale ? ` — ${verdictInfo.rationale}` : ''}`)
+  if (verdictInfo) lines.push(`**Verdict:** ${verdictText(verdictInfo.verdict, item)}${verdictInfo.rationale ? ` — ${verdictInfo.rationale}` : ''}`)
   if (item.disposition?.value) lines.push(`**Decision:** ${item.disposition.value}${item.disposition.reason ? ` — ${item.disposition.reason}` : ''}`)
   if (item.wedge) lines.push(`**Wedge:** ${wedgeLabel(item.wedge)}`)
   lines.push(`\n## Problem\n${item.problemStatement || ''}`)

@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { StatusChip, VerdictBadge } from '../../design/components/Badge.jsx'
+import { provisional } from '../../core/assumptions.js'
 import { Meter } from '../../design/components/Misc.jsx'
 import { PILLAR_NAMES } from '../../core/coverage.js'
 import { timeAgo } from '../../core/shared.js'
@@ -63,7 +64,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete }) {
                   </Link>
                 </td>
                 <td className="px-3 py-2"><StatusChip status={r.status} /></td>
-                <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} /> : <span className="text-caption font-normal">—</span>}</td>
+                <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} provisional={provisional(r.item)?.reason} /> : <span className="text-caption font-normal">—</span>}</td>
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{r.score ?? '—'}</td>
                 <td className="px-3 py-2 text-caption font-normal tabular-nums">{pc ? `${pc.scored}/${pc.total}` : '—'}</td>
                 <td className="px-3 py-2">{ev ? <Meter value={ev.fraction} label="Evidence coverage" valueText={`${ev.backed}/${ev.total}`} /> : <span className="text-caption font-normal">—</span>}</td>

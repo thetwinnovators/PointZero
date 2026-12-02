@@ -96,4 +96,7 @@
   --shadow-pop: 0 2px 8px rgba(35, 31, 32, 0.08);   /* popovers, menus, the Copilot panel */
   /* Show me (Copilot update §7): the page dimmed around the target with soft ink. */
   --shadow-spotlight: 0 0 0 9999px rgba(35, 31, 32, 0.32);
+  /* Copilot control mode (Do it for me, DF-2): a 3 px Copilot border inside
+     the window with a soft glow. */
+  --shadow-control: inset 0 0 0 3px #881E87, inset 0 0 24px rgba(136, 30, 135, 0.28);
 }

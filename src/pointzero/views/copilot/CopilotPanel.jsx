@@ -10,7 +10,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sparkles, X, Send, Square, Info } from 'lucide-react'
+import { Sparkles, X, Send, Square, Info, OctagonX } from 'lucide-react'
+import DoItPanel from './DoItPanel.jsx'
+import { subscribeDoIt, startDoIt, stopDoIt } from './doitStore.js'
+import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
 import { subscribeCopilotHost, subscribePanel, setPanelOpen, takePending } from '../../core/copilot/host.js'
@@ -24,8 +27,8 @@ import { auditCopilot } from '../../core/api.js'
 import { manifest } from '../../manifest/index.js'
 
 const QUICK = {
-  none: ['How do I start a sprint?', 'What does the verdict mean?'],
-  composer: ['/improve', '/improve title'],
+  none: ['/do', 'How do I start a sprint?', 'What does the verdict mean?'],
+  composer: ['/do', '/improve', '/improve title'],
   define: ['/improve', '/improve title', 'What makes a good problem statement?'],
   analyse: ['/retry', '/explain stage 4', 'Summarise the analysis'],
   decide: ['Why this verdict?', 'What would make this Build?', '/evidence Viability'],
@@ -59,6 +62,8 @@ export default function CopilotPanel() {
 
   useEffect(() => subscribeCopilotHost(setHost), [])
   useEffect(() => subscribePanel((p) => setOpen(p.open)), [])
+  const [inControl, setInControl] = useState(false)
+  useEffect(() => subscribeDoIt((d) => setInControl(!!d.session && IN_CONTROL.has(d.session.state))), [])
 
   // Ctrl/Cmd+K is handled with the other shortcuts in GuideLayer.jsx.
 
@@ -106,6 +111,7 @@ export default function CopilotPanel() {
         id: newId(), role: 'copilot', text: out.text, source: out.source, refs: out.refs, at: new Date().toISOString(),
         drafts: out.proposals.map((plan) => ({ plan, status: 'proposed' })), refusals: out.refusals,
       }
+      if (out.doit) startDoIt({ request: out.doit.request, research: host?.kind === 'composer' ? host.composer().research : undefined })
       for (const p of out.proposals) audit(p.action, 'proposed', p.args)
       for (const r of out.refusals) audit(r.action || 'unknown', 'refused', null, r.reason)
       list = [...list, msg]
@@ -162,16 +168,22 @@ export default function CopilotPanel() {
       aria-label="Copilot"
       data-pz-id="copilot.panel"
       className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col border-l border-copilot bg-page shadow-pop lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:shadow-none"
-      onKeyDown={(e) => { if (e.key === 'Escape' && !busy) setPanelOpen(false) }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !busy && !inControl) setPanelOpen(false) }}
     >
       <header className="flex items-center gap-2 border-b border-line border-t-2 border-t-copilot px-4 py-3">
         <Sparkles size={18} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
         <h2 className="text-h3 text-ink">Copilot</h2>
         <span className="text-caption font-normal text-ink">{host?.kind === 'sprint' ? `on “${host.latest()?.title}”` : host?.kind === 'composer' ? 'on the new sprint' : ''}</span>
-        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="ml-auto" />
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="ml-auto" disabled={inControl} title={inControl ? 'End Do It For Me first.' : undefined} />
       </header>
+      {inControl && (
+        <div data-pz-control-ui="" className="flex justify-center border-b border-line px-4 py-2">
+          <Button pzId="doit.end" variant="secondary" size="sm" icon={OctagonX} onClick={() => stopDoIt('button')} className="[&>svg]:text-drop-accent">End Do It For Me</Button>
+        </div>
+      )}
 
       <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
+        <DoItPanel />
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
             <p>Ask how to do something, why the verdict is what it is, or have Copilot draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>

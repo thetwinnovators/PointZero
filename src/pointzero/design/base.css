@@ -51,8 +51,17 @@
   }
   .pz-spotlight-pulse { animation: pz-spotlight-pulse 1.4s ease-in-out infinite; }
 
+  /* Do it for me: the Copilot cursor's click ripple, 300 ms (DF-3); none
+     with reduced motion. */
+  @keyframes pz-ripple {
+    from { transform: translate(-50%, -50%) scale(0.3); opacity: 0.7; }
+    to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+  }
+  .pz-ripple { animation: pz-ripple 300ms ease-out forwards; }
+
   @media (prefers-reduced-motion: reduce) {
     .pz-spotlight-pulse { animation: none; }
+    .pz-ripple { display: none; }
     *,
     *::before,
     *::after {

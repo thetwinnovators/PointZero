@@ -10,6 +10,7 @@
 // see buildKitStore.js.
 
 import { computeVerdict, wedgeLabel } from './shared.js'
+import { verdictText } from './assumptions.js'
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -149,7 +150,7 @@ export function buildOnePagerMarkdown(item, verdictInfo) {
   const v = resolveVerdict(item, verdictInfo)
   const lines = [`# ${idea} — One-Pager`, '']
 
-  if (v?.verdict) lines.push(`**Verdict:** ${v.verdict}${v.rationale ? ` — ${v.rationale}` : ''}`)
+  if (v?.verdict) lines.push(`**Verdict:** ${verdictText(v.verdict, item)}${v.rationale ? ` — ${v.rationale}` : ''}`)
   if (item?.compositeScore != null) lines.push(`**Composite score:** ${item.compositeScore} / 100`)
   if (item?.wedge) lines.push(`**Wedge:** ${wedgeLabel(item.wedge)}`)
 
@@ -461,7 +462,7 @@ export function buildExperimentPlanPayload(item) {
     `Design the 3 cheapest validation experiments for "${idea}".`,
     '',
     `**Problem:** ${item?.problemStatement ?? ''}`,
-    v?.verdict ? `**Current verdict:** ${v.verdict}${v.rationale ? ` — ${v.rationale}` : ''}` : '',
+    v?.verdict ? `**Current verdict:** ${verdictText(v.verdict, item)}${v.rationale ? ` — ${v.rationale}` : ''}` : '',
     mu?.name ? `**Most uncertain score area:** ${mu.name}${mu.whatWouldResolveIt ? ` — what would resolve it: ${mu.whatWouldResolveIt}` : ''}` : '',
     '',
     assumptions.length ? '**Assumptions to test (riskiest first):**' : '**No recorded assumptions — infer the 3 riskiest from the problem.**',

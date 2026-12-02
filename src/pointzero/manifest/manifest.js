@@ -16,9 +16,16 @@
 //     "components": [{ id, label, description, does, affects?, appearsOn, terms?, help, explain, aliases? }],
 //     "concepts":   [{ id, term, definition, examples? }],
 //     "rules":      [{ id, title, explanation }],
-//     "actions":    [{ id, name, risk, gates, tests, ... }] }      (Phase 5)
+//     "actions":    [{ id, name, risk, gates, tests, ... }],     (Phase 5)
+//     "tasks":      [{ id, title, intro, inputs, steps }] }       (Do it for me, 5c)
+//
+// A task's inputs are the clarify-first checklist (CF-1): { id, label,
+// required, question, why, options?, assume? }. Its steps are the plan:
+// { id, label, does, why, anchor?, entity?, action?, gate?: { id, class:
+// 'hard'|'soft'|'human' }, dependsOn?, optional?, when?, seconds? }.
 
-export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions', 'shortcuts', 'tours']
+export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions', 'shortcuts', 'tours', 'tasks']
+export const GATE_CLASSES = ['hard', 'soft', 'human']
 export const PHASES = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings']
 const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/
 
@@ -30,6 +37,7 @@ const REQUIRED = {
   actions: ['name'],
   shortcuts: ['keys', 'label', 'does'],
   tours: ['title', 'page', 'intro'],
+  tasks: ['title', 'intro'],
 }
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
@@ -75,6 +83,24 @@ export function mergeManifest(files) {
     for (const [i, st] of (t.steps ?? []).entries()) {
       if (!componentIds.has(st?.anchor)) errors.push(`${t.source}: tours ${t.id}: step ${i + 1} points at ${st?.anchor}, which no control describes`)
       if (!text(st?.text)) errors.push(`${t.source}: tours ${t.id}: step ${i + 1} has no text`)
+    }
+  }
+  const actionIds = new Set(manifest.actions.map((a) => a.id))
+  for (const t of manifest.tasks) {
+    const where = `${t.source}: tasks ${t.id}`
+    if (!Array.isArray(t.inputs) || !t.inputs.length) errors.push(`${where}: needs its inputs (the clarify-first checklist)`)
+    for (const i of t.inputs ?? []) {
+      for (const f of ['id', 'label', 'question', 'why']) if (!text(i?.[f])) errors.push(`${where}: input ${i?.id ?? '?'} is missing ${f}`)
+    }
+    if (!Array.isArray(t.steps) || t.steps.length < 2) errors.push(`${where}: a task needs at least two steps`)
+    const before = new Set()
+    for (const st of t.steps ?? []) {
+      for (const f of ['id', 'label', 'does', 'why']) if (!text(st?.[f])) errors.push(`${where}: step ${st?.id ?? '?'} is missing ${f}`)
+      if (st?.anchor && !componentIds.has(st.anchor)) errors.push(`${where}: step ${st.id} points at ${st.anchor}, which no control describes`)
+      if (st?.action && !actionIds.has(st.action)) errors.push(`${where}: step ${st.id} names unknown action ${st.action}`)
+      if (st?.gate && (!text(st.gate.id) || !GATE_CLASSES.includes(st.gate.class))) errors.push(`${where}: step ${st.id}: a gate needs an id and a class (${GATE_CLASSES.join(', ')})`)
+      for (const d of st?.dependsOn ?? []) if (!before.has(d)) errors.push(`${where}: step ${st.id} depends on ${d}, which is not an earlier step`)
+      before.add(st?.id)
     }
   }
   for (const a of manifest.actions) {

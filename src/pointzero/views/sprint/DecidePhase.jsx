@@ -5,10 +5,10 @@
 // Nothing here computes a score or a verdict: it shows what code computed.
 
 import { useState } from 'react'
-import { Gauge, Scale, ChevronDown, ChevronRight, AlertTriangle, HelpCircle, ListChecks, Flag, Search } from 'lucide-react'
+import { Gauge, Scale, ChevronDown, ChevronRight, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
-import { VerdictBadge } from '../../design/components/Badge.jsx'
+import { VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { Meter, Term } from '../../design/components/Misc.jsx'
 import { Section, ScoreGauge } from './parts.jsx'
 import EvidencePanel from './EvidencePanel.jsx'
@@ -20,6 +20,7 @@ import { computeCompositeScore } from '../../core/shared.js'
 import { pillarRows, overallFreshness, whyNotBuild } from '../../core/decision.js'
 import { itemVerdict } from '../../core/sprintFlow.js'
 import { setDisposition, DISPOSITIONS } from '../../core/evidenceOps.js'
+import { provisional, reviewAssumption, reopenAssumption } from '../../core/assumptions.js'
 
 const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
 
@@ -70,6 +71,40 @@ function PillarRow({ s, row, now }) {
   )
 }
 
+const ORIGIN = { assumed: 'Copilot assumed', skipped: 'You skipped the question', 'copilot-draft': 'Copilot drafted' }
+
+/** The assumptions ledger (CF-4): review each to make the verdict final (UA-4). */
+function Assumptions({ s }) {
+  const list = Array.isArray(s.item.copilotAssumptions) ? s.item.copilotAssumptions : []
+  const [drafts, setDrafts] = useState({})
+  if (!list.length) return null
+  const open = list.filter((a) => !a.reviewedAt).length
+  return (
+    <Section id="decide-assumptions" title="Assumptions" icon={ClipboardCheck} description={open ? `${open} not reviewed yet. Until they are, the verdict is shown as Provisional. Correct any that are wrong, then mark them reviewed; if a correction matters, re-run the stages it affects.` : 'All reviewed. The verdict is final.'}>
+      <ul className="flex flex-col">
+        {list.map((a) => (
+          <li key={a.id} className="flex flex-col gap-1.5 border-b border-line py-2 last:border-0" data-pz-entity="assumption" data-pz-entity-id={a.id}>
+            <span className="text-caption font-normal text-ink">{ORIGIN[a.origin] ?? 'Assumption'}{a.reviewedAt ? `; reviewed ${String(a.reviewedAt).slice(0, 10)}` : ''}</span>
+            {a.reviewedAt ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex-1 text-body text-ink">{a.text}</span>
+                <Button pzId="decide.assumptions.reopen" data-pz-entity-id={a.id} variant="tertiary" size="sm" onClick={() => s.save(reopenAssumption(s.latest.current, a.id))}>Reopen</Button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[14rem] flex-1">
+                  <TextField pzId="decide.assumptions.text" data-pz-entity-id={a.id} label="Assumption" value={drafts[a.id] ?? a.text} onChange={(e) => setDrafts((d) => ({ ...d, [a.id]: e.target.value }))} />
+                </div>
+                <Button pzId="decide.assumptions.review" data-pz-entity-id={a.id} variant="secondary" size="sm" onClick={() => s.save(reviewAssumption(s.latest.current, a.id, { text: drafts[a.id] }))}>Mark reviewed</Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
+}
+
 function Disposition({ s }) {
   const d = s.item.disposition
   const [value, setValue] = useState(d?.value ?? null)
@@ -112,6 +147,7 @@ export default function DecidePhase({ s }) {
   const stored = Number(item.compositeScore)
   const score = computeCompositeScore(item.stage5.pillars) ?? (item.compositeScore != null && Number.isFinite(stored) ? stored : null)
   const verdict = itemVerdict(item, now)
+  const prov = provisional(item)
   const cov = coverageSummary(item, { now })
   const fresh = overallFreshness(item, now)
   const why = whyNotBuild(item, now)
@@ -149,8 +185,10 @@ export default function DecidePhase({ s }) {
             <div className="flex flex-wrap items-center gap-2">
               <Term concept="concept.verdict"><span className="text-caption text-ink">Verdict</span></Term>
               <VerdictBadge verdict={verdict.verdict} />
+              {prov && <Term concept="concept.provisional"><Chip icon={Hourglass} tone="provisional">Provisional</Chip></Term>}
             </div>
             <p className="text-body text-ink">{verdict.rationale}</p>
+            {prov && <p className="text-caption font-normal text-ink">Provisional: {prov.reason}</p>}
             {Array.isArray(item.verdictHistory) && item.verdictHistory.length > 0 && (
               <details className="text-caption">
                 <summary data-pz-id="decide.verdict.history" className="cursor-pointer text-primary">
@@ -180,6 +218,8 @@ export default function DecidePhase({ s }) {
       <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Open a pillar to review its sources, confirm or reject them, or add your own discovery evidence. Only evidence that is not the model's own counts.">
         <ul className="rounded-md border border-line">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
       </Section>
+
+      <Assumptions s={s} />
 
       <ResearchPanel s={s} suggestPillars={unbacked} />
 

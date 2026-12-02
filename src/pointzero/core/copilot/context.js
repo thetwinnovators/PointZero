@@ -10,6 +10,7 @@ import { coverageSummary } from '../coverage.js'
 import { whyNotBuild } from '../decision.js'
 import { itemVerdict, stageStates, PHASE_LABELS } from '../sprintFlow.js'
 import { mapPillars } from '../pillars.js'
+import { provisional } from '../assumptions.js'
 
 const clip = (s, n) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -37,6 +38,7 @@ export function sprintFacts(item, { phase, now = new Date() } = {}) {
   }
   if (item.compositeScore != null) lines.push(`Score (computed by PointZero): ${item.compositeScore}/100`)
   if (v) lines.push(`Verdict (computed by PointZero): ${v.verdict}. Reason: ${v.rationale}`)
+  if (v && provisional(item)) lines.push(`The verdict is provisional: ${provisional(item).reason}`)
   const why = whyNotBuild(item, now)
   if (why.length && v?.verdict !== 'BUILD') lines.push(`Why not BUILD: ${why.map((w) => w.text).join(' ')}`)
   const filled = ['followUpQuestions', 'problemDiscovery', 'intentDiscovery', 'competitiveResearch', 'prdNotes', 'techSpecNotes'].filter((k) => String(item[k] ?? '').trim())

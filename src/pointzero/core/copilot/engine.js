@@ -19,6 +19,7 @@ import { itemVerdict, stageStates } from '../sprintFlow.js'
 import { STAGE_KEYS, STAGE_ERROR_TEXT, STAGE_EXPECTED } from '../stageMeta.js'
 import { PILLAR_NAMES, canonicalPillar } from '../pillars.js'
 import { buildGeneratePRDPayload } from '../sprintChatBridge.js'
+import { DOIT_RE } from './doit.js'
 
 export const SOURCES = {
   code: 'From PointZero\'s own calculation',
@@ -29,6 +30,7 @@ export const SOURCES = {
 }
 
 export const COMMANDS = [
+  { cmd: '/do', hint: 'have Copilot run a whole sprint while you watch, e.g. /do research a gym progress app' },
   { cmd: '/explain', hint: 'the score and the verdict; or /explain stage 3' },
   { cmd: '/improve', hint: 'a sharper problem statement; or /improve title' },
   { cmd: '/run', hint: 'run the analysis' },
@@ -121,6 +123,12 @@ export async function respond(o) {
 
   if (cmd) {
     switch (cmd.command) {
+      case 'do': {
+        // Do it for me (Copilot update §4). The panel starts it: questions,
+        // then a plan you approve. Nothing changes here.
+        const request = cmd.arg || String(env.composer?.problemStatement ?? '')
+        return reply('I can do this for you while you watch. First a few questions, then a plan for you to approve.', 'manifest', { doit: { request }, refs: ['concept.do-it-for-me'] })
+      }
       case 'explain': {
         const n = Number(cmd.arg.match(/stage\s*(\d)/i)?.[1])
         return n ? explainStage(item, n) : explainVerdict(item, now)
@@ -207,6 +215,9 @@ ${sprintFacts(item).slice(0, 1500)}
         return reply(`I don't know /${cmd.command}. Commands: ${COMMANDS.map((c) => c.cmd).join(', ')}.`, 'none')
     }
   }
+
+  // "Start a research on …" outside a sprint: offer Do it for me.
+  if (!item && DOIT_RE.test(text)) return reply('I can do this for you while you watch. First a few questions, then a plan for you to approve.', 'manifest', { doit: { request: text }, refs: ['concept.do-it-for-me'] })
 
   // Questions code answers exactly.
   if (EXPLAIN_RE.test(text) && item?.stage5) return explainVerdict(item, now)

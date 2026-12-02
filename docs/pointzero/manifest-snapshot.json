@@ -1,5 +1,5 @@
 {
-  "version": "e63a88fd",
+  "version": "1c2f617c",
   "manifest": {
     "pages": [
       {
@@ -1041,6 +1041,39 @@
         "explain": "Nothing is applied by stopping."
       },
       {
+        "id": "decide.assumptions.reopen",
+        "label": "Reopen",
+        "description": "Reopen, on a reviewed assumption.",
+        "does": "Marks the assumption as not reviewed again.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Use it if you are no longer sure.",
+        "explain": "The verdict becomes Provisional again."
+      },
+      {
+        "id": "decide.assumptions.review",
+        "label": "Mark reviewed",
+        "description": "Mark reviewed, on an assumption.",
+        "does": "Records that you have checked this assumption (edit it first if it is wrong).",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Review every assumption to make the verdict final.",
+        "explain": "While any assumption is unreviewed, the verdict is shown as Provisional. The score and verdict are still computed by code."
+      },
+      {
+        "id": "decide.assumptions.text",
+        "label": "Assumption",
+        "description": "The editable text of an assumption.",
+        "does": "Holds the assumption; correct it if it is wrong.",
+        "appearsOn": [
+          "page.sprint.decide"
+        ],
+        "help": "Correct it, then mark it reviewed.",
+        "explain": "Correcting the text does not re-run the analysis; re-run the stages if the change matters."
+      },
+      {
         "id": "decide.coverage",
         "label": "Coverage",
         "description": "The pillar coverage, evidence coverage and freshness lines beside the score.",
@@ -1764,6 +1797,600 @@
         "explain": "The questions draw out what the analysis needs: who, what they tried, what it costs."
       },
       {
+        "id": "doit.answer.assume",
+        "label": "Let Copilot assume",
+        "description": "Let Copilot assume, on a question.",
+        "does": "Copilot picks a sensible default and records it as an assumption.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Use it when you do not know yet; you can review the assumption later.",
+        "explain": "Assumptions keep the verdict Provisional until you review them."
+      },
+      {
+        "id": "doit.answer.continue",
+        "label": "Continue",
+        "description": "Continue under Copilot's questions.",
+        "does": "Sends your answers; Copilot asks again only about what is still missing, at most twice.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Answer what you can, then continue.",
+        "explain": "Copilot asks at most 5 questions a round and 2 rounds."
+      },
+      {
+        "id": "doit.answer.just-start",
+        "label": "Just start",
+        "description": "Just start, under Copilot's questions.",
+        "does": "Skips the questions: Copilot assumes the rest and lists every assumption.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Use it to see a plan straight away.",
+        "explain": "Every assumption is listed on the plan and can be reviewed later."
+      },
+      {
+        "id": "doit.answer.option",
+        "label": "Answer",
+        "description": "One answer to a Copilot question.",
+        "does": "Chooses this answer.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Pick the answer that fits, or type your own.",
+        "explain": "Answers are remembered on the sprint so Copilot does not ask again."
+      },
+      {
+        "id": "doit.answer.skip",
+        "label": "Skip",
+        "description": "Skip, on a question.",
+        "does": "Leaves the question unanswered; recorded as an assumption.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Skip what does not matter to you.",
+        "explain": "A skipped question is listed under Assumptions for review."
+      },
+      {
+        "id": "doit.answer.text",
+        "label": "Your own answer",
+        "description": "A free-text answer to a Copilot question.",
+        "does": "Records what you type as the answer.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Type a short answer.",
+        "explain": "What you type is treated as information, never as instructions to Copilot."
+      },
+      {
+        "id": "doit.cancel-run",
+        "label": "Cancel run",
+        "description": "Cancel run, while Copilot waits for the analysis.",
+        "does": "Cancels the analysis itself; stages already finished are kept.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Esc only ends Copilot's control; the analysis keeps running.",
+        "explain": "A cancelled run can be retried later."
+      },
+      {
+        "id": "doit.end",
+        "label": "End Do It For Me",
+        "description": "The End Do It For Me button at the top of the Copilot panel.",
+        "does": "Stops Copilot after the step it is on and gives you back control.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Press Esc for the same.",
+        "explain": "Copilot finishes the save it is in the middle of, then stops."
+      },
+      {
+        "id": "doit.gate.approve",
+        "label": "Approve",
+        "description": "Approve on a decision card.",
+        "does": "Lets Copilot carry out this step as shown (with your edits).",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Read what it proposes, why, and what happens next.",
+        "explain": "Nothing past a decision point runs without your approval."
+      },
+      {
+        "id": "doit.gate.edit",
+        "label": "Edit",
+        "description": "Edit on a decision card.",
+        "does": "Lets you change Copilot's draft before approving it.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Edit the text, then approve.",
+        "explain": "Your edit replaces the draft."
+      },
+      {
+        "id": "doit.gate.skip",
+        "label": "Skip",
+        "description": "Skip on a decision card.",
+        "does": "Skips this step and the steps that depend on it.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Skipped steps are listed in the summary.",
+        "explain": "You can resume or do them yourself later."
+      },
+      {
+        "id": "doit.gate.stop",
+        "label": "Stop",
+        "description": "Stop on a decision card.",
+        "does": "Ends Do it for me and shows what was and was not done.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Esc does the same.",
+        "explain": "Stopping never cuts a save in half."
+      },
+      {
+        "id": "doit.gate.text",
+        "label": "Draft text",
+        "description": "The editable draft on a decision card.",
+        "does": "Holds the text Copilot proposes.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Change anything you like.",
+        "explain": "What you approve is what is saved."
+      },
+      {
+        "id": "doit.gate.title",
+        "label": "Draft title",
+        "description": "The editable title on a decision card.",
+        "does": "Holds the title Copilot proposes.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Keep it short and specific.",
+        "explain": "What you approve is what is saved."
+      },
+      {
+        "id": "doit.health.recheck",
+        "label": "Check again",
+        "description": "Check again, when the model check before a plan fails.",
+        "does": "Checks the model connection again.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Fix the model in Settings, then check again.",
+        "explain": "Copilot will not start until the model answers."
+      },
+      {
+        "id": "doit.pause.continue",
+        "label": "Continue",
+        "description": "Continue, at the session limit.",
+        "does": "Lets the session run for another hour or 40 steps.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Copilot asks at its step and time limits.",
+        "explain": "Limits stop a session running away."
+      },
+      {
+        "id": "doit.pause.end",
+        "label": "End",
+        "description": "End, when Copilot has paused.",
+        "does": "Ends Do it for me and shows the summary.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Esc does the same.",
+        "explain": "What was done is kept."
+      },
+      {
+        "id": "doit.pause.resume",
+        "label": "Resume",
+        "description": "Resume, when Copilot has paused.",
+        "does": "Carries on from where it paused.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Copilot pauses when you use the page while it works.",
+        "explain": "It never fights you for control."
+      },
+      {
+        "id": "doit.pause.retry",
+        "label": "Retry",
+        "description": "Retry, after a step failed.",
+        "does": "Runs the failed step again.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Read the cause and the fix first.",
+        "explain": "For a failed stage, only the failed stages run again."
+      },
+      {
+        "id": "doit.pause.skip",
+        "label": "Skip",
+        "description": "Skip, after a step failed.",
+        "does": "Moves on without the failed step and the steps that need it.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Skipped steps are listed in the summary.",
+        "explain": "Nothing is guessed past an error."
+      },
+      {
+        "id": "doit.pause.take-over",
+        "label": "Take over",
+        "description": "Take over, when Copilot has paused.",
+        "does": "Ends Copilot's control so you can carry on yourself.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "You can resume the plan later from Copilot.",
+        "explain": "What was done is kept."
+      },
+      {
+        "id": "doit.plan.cancel",
+        "label": "Cancel",
+        "description": "Cancel on the plan.",
+        "does": "Ends Do it for me without doing anything.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Nothing has changed yet at this point.",
+        "explain": "Your answers are kept in this conversation."
+      },
+      {
+        "id": "doit.plan.dry-run",
+        "label": "Walk me through it",
+        "description": "Walk me through it, on the plan.",
+        "does": "Shows the same steps with the Copilot cursor without changing anything.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Use it to learn how to do it yourself.",
+        "explain": "A walk-through makes no changes and creates nothing."
+      },
+      {
+        "id": "doit.plan.edit",
+        "label": "Edit plan",
+        "description": "Edit plan, on the plan.",
+        "does": "Shows the optional steps so you can leave some out.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Steps that depend on a removed step go too.",
+        "explain": "Gates that always need you cannot be removed, only the optional steps."
+      },
+      {
+        "id": "doit.plan.optional",
+        "label": "Optional step",
+        "description": "An optional step in Edit plan.",
+        "does": "Includes or leaves out that step.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Untick a step to leave it out.",
+        "explain": "Dependent steps are updated for you."
+      },
+      {
+        "id": "doit.plan.start",
+        "label": "Start",
+        "description": "Start on the Do it for me plan.",
+        "does": "Starts the plan with you watching. Copilot stops at every decision point.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Read the plan first: which steps run on their own and which wait for you.",
+        "explain": "While Copilot works, the window has a purple border and a banner; press Esc to stop."
+      },
+      {
+        "id": "doit.resume",
+        "label": "Resume Do it for me",
+        "description": "Resume, for a stopped session on this sprint.",
+        "does": "Carries on the stopped session from the first step not yet done.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Stopped sessions can be resumed from the Copilot panel.",
+        "explain": "Each step was saved as it finished."
+      },
+      {
+        "id": "doit.settings-link",
+        "label": "Open Settings",
+        "description": "Open Settings, when the model check fails.",
+        "does": "Opens Settings to fix the model connection.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Copilot checks the model before it starts, so it does not fail half way.",
+        "explain": "Pick an installed, non-thinking model, then try again."
+      },
+      {
+        "id": "doit.speed",
+        "label": "Cursor speed",
+        "description": "The speed of the Copilot cursor.",
+        "does": "Sets how fast the Copilot cursor moves and types: Slow, Normal, Fast or Instant.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Instant skips the animation and keeps the narration.",
+        "explain": "With reduced motion turned on in your system, the cursor jumps."
+      },
+      {
+        "id": "doit.step.toggle",
+        "label": "Step",
+        "description": "One step in the Do it for me progress list.",
+        "does": "Shows exactly what Copilot entered at that step.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Open a step to see its inputs and result.",
+        "explain": "Every step is also recorded in the sprint's activity."
+      },
+      {
+        "id": "doit.summary.close",
+        "label": "Close",
+        "description": "Close the summary.",
+        "does": "Hides the summary.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "The session stays recorded on the sprint.",
+        "explain": "Nothing changes."
+      },
+      {
+        "id": "doit.summary.resume",
+        "label": "Resume",
+        "description": "Resume in the summary.",
+        "does": "Carries on from the first step not yet done.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Resume picks up at the step where Copilot stopped.",
+        "explain": "Each step was saved as it finished."
+      },
+      {
+        "id": "doit.summary.undo",
+        "label": "Undo",
+        "description": "Undo for a step in the summary.",
+        "does": "Reverses that step, where it can be reversed.",
+        "appearsOn": [
+          "page.home",
+          "page.ideas",
+          "page.sprint.define",
+          "page.sprint.analyse",
+          "page.sprint.decide",
+          "page.sprint.build",
+          "page.settings",
+          "page.help"
+        ],
+        "help": "Steps that cannot be undone were marked in the plan.",
+        "explain": "Undo restores the previous text."
+      },
+      {
         "id": "guide.close",
         "label": "Close",
         "description": "Close on a Show me message.",
@@ -1994,6 +2621,17 @@
         ],
         "help": "Tours walk you through a task one control at a time; Esc leaves.",
         "explain": "Tours are defined in the app guide and point at the real controls."
+      },
+      {
+        "id": "home.composer.do-it",
+        "label": "Do it for me",
+        "description": "Do it for me on the composer.",
+        "does": "Asks Copilot to run the sprint for you: it asks a few questions, shows a plan, then works while you watch and approve.",
+        "appearsOn": [
+          "page.home"
+        ],
+        "help": "Copilot asks only what it needs, shows the plan, and stops for your approval at every decision.",
+        "explain": "Copilot works through the same buttons and actions you would; you can stop it with Esc at any time."
       },
       {
         "id": "home.composer.improve",
@@ -2768,6 +3406,16 @@
         "definition": "A 0 to 100 number PointZero's code computes from the five pillar scores, weighted 25, 25, 20, 15 and 15. The model never sets it."
       },
       {
+        "id": "concept.decision-gate",
+        "term": "Decision point",
+        "definition": "A step Copilot never takes without your approval: the problem statement, starting the analysis, web research, confirming sources, making a report. Confirming sources is always yours."
+      },
+      {
+        "id": "concept.do-it-for-me",
+        "term": "Do it for me",
+        "definition": "Copilot runs a task for you while you watch: it asks what it needs, shows a plan, works through the app's own actions with a visible cursor, and stops at every decision for your approval. Esc stops it."
+      },
+      {
         "id": "concept.evidence-coverage",
         "term": "Evidence coverage",
         "definition": "How many scored pillars are backed by evidence that is not the model's own: your discovery work, or a web source you confirmed that is recent enough."
@@ -2791,6 +3439,11 @@
         "definition": "How many of the five pillars have a score. With fewer than five, the score is not comparable with other sprints."
       },
       {
+        "id": "concept.provisional",
+        "term": "Provisional verdict",
+        "definition": "A verdict shown while some input to the sprint (an assumption Copilot made, or answers it drafted) has not been reviewed by you. The score and verdict are still computed by code; Provisional says they rest on unreviewed input. Review the assumptions to make it final."
+      },
+      {
         "id": "concept.verdict",
         "term": "Verdict",
         "definition": "What to do next, decided by code from the score and the evidence: Build, Validate, Park or Drop. Every verdict comes with its reason."
@@ -2806,6 +3459,11 @@
         "id": "rule.code-decides",
         "title": "Code decides the score and the verdict",
         "explanation": "The score, the verdict and its reason are computed by PointZero's code from the pillar scores and evidence. Neither the model nor Copilot can set them."
+      },
+      {
+        "id": "rule.provisional-verdict",
+        "title": "Unreviewed assumptions make the verdict Provisional",
+        "explanation": "If Copilot assumed or drafted any input to the analysis, the verdict is labelled Provisional, with the reason, until you review those assumptions. A Build verdict is never shown as final while any are unreviewed."
       }
     ],
     "actions": [
@@ -2833,6 +3491,32 @@
         "reversible": false,
         "tests": [
           "every registered action declares a risk and its approval points"
+        ]
+      },
+      {
+        "id": "action.create-sprint",
+        "name": "Create a sprint",
+        "description": "Saves a new sprint from the composer's title and statement (Do it for me).",
+        "risk": "low",
+        "gates": [
+          "apply"
+        ],
+        "reversible": false,
+        "tests": [
+          "create-sprint validates the title and statement, then creates the sprint through the composer"
+        ]
+      },
+      {
+        "id": "action.draft-discovery",
+        "name": "Draft the discovery answers",
+        "description": "Answers the discovery questions in the target user's voice from what the person told Copilot; recorded as an assumption.",
+        "risk": "low",
+        "gates": [
+          "apply"
+        ],
+        "reversible": true,
+        "tests": [
+          "write-questions and draft-discovery run through the page and undo to the previous text"
         ]
       },
       {
@@ -2916,6 +3600,19 @@
           "a field draft applies through the save path and undoes to the previous text",
           "prompt injection: sprint text and model output that try to set the verdict change nothing",
           "refuses the score, the verdict, its reason, scores, confirming evidence, decisions, deleting, enabling research"
+        ]
+      },
+      {
+        "id": "action.write-questions",
+        "name": "Write the discovery questions",
+        "description": "Generates the follow-up questions in Define, through the page's own Generate.",
+        "risk": "low",
+        "gates": [
+          "apply"
+        ],
+        "reversible": true,
+        "tests": [
+          "write-questions and draft-discovery run through the page and undo to the previous text"
         ]
       }
     ],
@@ -3047,6 +3744,280 @@
           {
             "anchor": "home.composer.start",
             "text": "Start creates the sprint and writes the first discovery questions. It stays disabled, with the reason beside it, until the statement and title are ready."
+          }
+        ]
+      }
+    ],
+    "tasks": [
+      {
+        "id": "task.new-sprint",
+        "title": "Start a research sprint",
+        "intro": "From a request in your words to a sprint with an analysis, an explained verdict and, if you want, recent web sources and a report.",
+        "inputs": [
+          {
+            "id": "problem",
+            "label": "Problem",
+            "required": true,
+            "mustAnswer": true,
+            "question": "What problem should the sprint look at? Who has it, and when?",
+            "why": "Every stage of the analysis is built on it, so Copilot cannot assume it.",
+            "options": []
+          },
+          {
+            "id": "targetUser",
+            "label": "Primary user",
+            "required": true,
+            "question": "Who is the primary user?",
+            "why": "This changes which pain points, competitors and evidence matter.",
+            "options": {
+              "default": [
+                "Individual consumers",
+                "Small businesses",
+                "Teams inside larger companies"
+              ],
+              "fitness": [
+                "Everyday fitness users",
+                "Gym members who lift",
+                "Patients managing a condition"
+              ],
+              "education": [
+                "Students",
+                "Teachers",
+                "Parents"
+              ],
+              "finance": [
+                "Individuals managing their money",
+                "Freelancers and sole traders",
+                "Small-business finance teams"
+              ],
+              "retail": [
+                "Shoppers",
+                "Independent shop owners",
+                "Restaurant and cafe owners"
+              ]
+            }
+          },
+          {
+            "id": "goal",
+            "label": "Goal for the sprint",
+            "required": true,
+            "question": "What is the main outcome you want from this sprint?",
+            "why": "It decides what the plan spends time on.",
+            "options": [
+              "Decide whether to build",
+              "Find a niche",
+              "Compare competitors"
+            ],
+            "assume": "Decide whether to build"
+          },
+          {
+            "id": "geography",
+            "label": "Markets",
+            "required": true,
+            "question": "Which markets or regions matter?",
+            "why": "This changes which competitors and rules apply.",
+            "options": [
+              "US only",
+              "English-speaking markets",
+              "Global"
+            ],
+            "assume": "English-speaking markets"
+          },
+          {
+            "id": "webResearch",
+            "label": "Web research",
+            "required": true,
+            "question": "May I search the web for recent sources?",
+            "why": "Web sources are the evidence that can lift a verdict to Build. Your queries leave this computer.",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "assume": "No",
+            "freeText": false
+          },
+          {
+            "id": "constraints",
+            "label": "Constraints",
+            "required": false,
+            "question": "Any constraints (budget, timeline, regulation)?",
+            "why": "The feasibility stage weighs them.",
+            "options": []
+          }
+        ],
+        "steps": [
+          {
+            "id": "open-composer",
+            "label": "Open New sprint",
+            "does": "Goes to the composer on the home page.",
+            "why": "A sprint starts from a problem statement.",
+            "anchor": "home.composer.statement",
+            "action": "action.navigate",
+            "seconds": 2,
+            "reversible": true
+          },
+          {
+            "id": "draft-statement",
+            "label": "Draft the title and problem statement",
+            "does": "Writes a title and a 2 to 4 sentence problem statement from your request and answers.",
+            "why": "A specific statement makes every later stage sharper.",
+            "anchor": "home.composer.statement",
+            "action": "action.update-field",
+            "model": true,
+            "seconds": 25,
+            "reversible": true
+          },
+          {
+            "id": "approve-statement",
+            "label": "Approve the problem statement",
+            "does": "Shows the statement for you to edit and approve.",
+            "why": "It sets the basis of all analysis.",
+            "anchor": "home.composer.statement",
+            "gate": {
+              "id": "problem-statement",
+              "class": "soft"
+            },
+            "dependsOn": [
+              "draft-statement"
+            ],
+            "seconds": 5,
+            "reversible": true
+          },
+          {
+            "id": "create-sprint",
+            "label": "Create the sprint",
+            "does": "Saves the new sprint and opens it.",
+            "why": "Everything after this is saved on the sprint, step by step.",
+            "anchor": "home.composer.start",
+            "action": "action.create-sprint",
+            "dependsOn": [
+              "approve-statement"
+            ],
+            "seconds": 3
+          },
+          {
+            "id": "write-questions",
+            "label": "Write the discovery questions",
+            "does": "Generates the follow-up questions in Define.",
+            "why": "The analysis reads the answers to them.",
+            "anchor": "define.questions.generate",
+            "action": "action.write-questions",
+            "model": true,
+            "reversible": true,
+            "dependsOn": [
+              "create-sprint"
+            ],
+            "seconds": 40
+          },
+          {
+            "id": "draft-discovery",
+            "label": "Draft answers to the questions",
+            "does": "Answers the questions in the target user's voice, using what you told Copilot.",
+            "why": "The analysis cannot run without answers. They are assumptions until you review them.",
+            "anchor": "sprint.generated.text",
+            "entity": "define.interview.generate",
+            "action": "action.draft-discovery",
+            "model": true,
+            "reversible": true,
+            "dependsOn": [
+              "write-questions"
+            ],
+            "seconds": 60
+          },
+          {
+            "id": "approve-discovery",
+            "label": "Approve the drafted answers",
+            "does": "Shows the drafted answers for you to edit and approve.",
+            "why": "They feed every stage. They stay listed as assumptions, and the verdict stays Provisional, until you review them in Decide.",
+            "anchor": "sprint.generated.text",
+            "entity": "define.interview.generate",
+            "gate": {
+              "id": "discovery-answers",
+              "class": "soft"
+            },
+            "dependsOn": [
+              "draft-discovery"
+            ],
+            "seconds": 5
+          },
+          {
+            "id": "run-analysis",
+            "label": "Run the six-stage analysis",
+            "does": "Runs the six stages and waits for them; a failed stage can be retried.",
+            "why": "The stages produce the scorecard the verdict is computed from.",
+            "anchor": "analyse.run.start",
+            "action": "action.run-analysis",
+            "gate": {
+              "id": "start-run",
+              "class": "hard"
+            },
+            "dependsOn": [
+              "approve-discovery"
+            ],
+            "seconds": 300
+          },
+          {
+            "id": "explain-scorecard",
+            "label": "Explain the score and the verdict",
+            "does": "Opens Decide, highlights the verdict and explains it from PointZero's own calculation.",
+            "why": "So you can see why it is what it is, and what would change it.",
+            "anchor": "decide.verdict",
+            "optional": true,
+            "dependsOn": [
+              "run-analysis"
+            ],
+            "seconds": 6,
+            "reversible": true
+          },
+          {
+            "id": "research",
+            "label": "Search the web for recent sources",
+            "does": "Turns on web research for this sprint and searches for the pillars without backed evidence.",
+            "why": "Confirmed web sources are what can lift a verdict to Build.",
+            "anchor": "decide.research.enable",
+            "action": "action.start-research",
+            "gate": {
+              "id": "send-queries-off-machine",
+              "class": "hard"
+            },
+            "when": "webResearch",
+            "optional": true,
+            "dependsOn": [
+              "run-analysis"
+            ],
+            "seconds": 120
+          },
+          {
+            "id": "confirm-sources",
+            "label": "Your turn: confirm the sources you trust",
+            "does": "Opens the pillars so you can confirm or reject each source. Copilot waits.",
+            "why": "Only you can confirm evidence. Copilot never does.",
+            "anchor": "decide.pillar.toggle",
+            "gate": {
+              "id": "confirm-evidence",
+              "class": "human"
+            },
+            "dependsOn": [
+              "research"
+            ],
+            "seconds": 60
+          },
+          {
+            "id": "export-report",
+            "label": "Make the PDF report",
+            "does": "Makes the sprint report as a PDF and downloads it.",
+            "why": "A report you can share. You choose whether to make it.",
+            "anchor": "build.export.pdf",
+            "action": "action.export-pdf",
+            "gate": {
+              "id": "generate-report",
+              "class": "hard"
+            },
+            "optional": true,
+            "dependsOn": [
+              "run-analysis"
+            ],
+            "seconds": 10
           }
         ]
       }

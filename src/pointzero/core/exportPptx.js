@@ -17,6 +17,7 @@ import {
 } from './pptx/ooxml.js'
 import { wrapLines, fontOf } from './textMeasure.js'
 import { computeVerdict, wedgeLabel } from './shared.js'
+import { provisional } from './assumptions.js'
 
 const C = {
   ink: '#231F20', line: '#EBEBEB', bg: '#FFFFFF', card: '#FFFFFF', panel: '#E8F6F7',
@@ -319,7 +320,7 @@ function coverSlide(id, item, stamp) {
   // Verdict / score strip
   let x = 80
   const chipRow = []
-  if (v?.verdict) chipRow.push({ label: 'Verdict', value: v.verdict, tone: C.verd })
+  if (v?.verdict) chipRow.push({ label: 'Verdict', value: provisional(item) ? `${v.verdict} (provisional)` : v.verdict, tone: C.verd })
   if (item.compositeScore != null) chipRow.push({ label: 'Composite score', value: `${item.compositeScore} / 100`, tone: C.teal })
   if (item.wedge) chipRow.push({ label: 'Wedge', value: wedgeLabel(item.wedge), tone: C.research })
   for (const cch of chipRow) {

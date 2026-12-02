@@ -1,0 +1,317 @@
+{
+  "tasks": [
+    {
+      "id": "task.new-sprint",
+      "title": "Start a research sprint",
+      "intro": "From a request in your words to a sprint with an analysis, an explained verdict and, if you want, recent web sources and a report.",
+      "inputs": [
+        {
+          "id": "problem",
+          "label": "Problem",
+          "required": true,
+          "mustAnswer": true,
+          "question": "What problem should the sprint look at? Who has it, and when?",
+          "why": "Every stage of the analysis is built on it, so Copilot cannot assume it.",
+          "options": []
+        },
+        {
+          "id": "targetUser",
+          "label": "Primary user",
+          "required": true,
+          "question": "Who is the primary user?",
+          "why": "This changes which pain points, competitors and evidence matter.",
+          "options": {
+            "default": [
+              "Individual consumers",
+              "Small businesses",
+              "Teams inside larger companies"
+            ],
+            "fitness": [
+              "Everyday fitness users",
+              "Gym members who lift",
+              "Patients managing a condition"
+            ],
+            "education": [
+              "Students",
+              "Teachers",
+              "Parents"
+            ],
+            "finance": [
+              "Individuals managing their money",
+              "Freelancers and sole traders",
+              "Small-business finance teams"
+            ],
+            "retail": [
+              "Shoppers",
+              "Independent shop owners",
+              "Restaurant and cafe owners"
+            ]
+          }
+        },
+        {
+          "id": "goal",
+          "label": "Goal for the sprint",
+          "required": true,
+          "question": "What is the main outcome you want from this sprint?",
+          "why": "It decides what the plan spends time on.",
+          "options": [
+            "Decide whether to build",
+            "Find a niche",
+            "Compare competitors"
+          ],
+          "assume": "Decide whether to build"
+        },
+        {
+          "id": "geography",
+          "label": "Markets",
+          "required": true,
+          "question": "Which markets or regions matter?",
+          "why": "This changes which competitors and rules apply.",
+          "options": [
+            "US only",
+            "English-speaking markets",
+            "Global"
+          ],
+          "assume": "English-speaking markets"
+        },
+        {
+          "id": "webResearch",
+          "label": "Web research",
+          "required": true,
+          "question": "May I search the web for recent sources?",
+          "why": "Web sources are the evidence that can lift a verdict to Build. Your queries leave this computer.",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "assume": "No",
+          "freeText": false
+        },
+        {
+          "id": "constraints",
+          "label": "Constraints",
+          "required": false,
+          "question": "Any constraints (budget, timeline, regulation)?",
+          "why": "The feasibility stage weighs them.",
+          "options": []
+        }
+      ],
+      "steps": [
+        {
+          "id": "open-composer",
+          "label": "Open New sprint",
+          "does": "Goes to the composer on the home page.",
+          "why": "A sprint starts from a problem statement.",
+          "anchor": "home.composer.statement",
+          "action": "action.navigate",
+          "seconds": 2,
+          "reversible": true
+        },
+        {
+          "id": "draft-statement",
+          "label": "Draft the title and problem statement",
+          "does": "Writes a title and a 2 to 4 sentence problem statement from your request and answers.",
+          "why": "A specific statement makes every later stage sharper.",
+          "anchor": "home.composer.statement",
+          "action": "action.update-field",
+          "model": true,
+          "seconds": 25,
+          "reversible": true
+        },
+        {
+          "id": "approve-statement",
+          "label": "Approve the problem statement",
+          "does": "Shows the statement for you to edit and approve.",
+          "why": "It sets the basis of all analysis.",
+          "anchor": "home.composer.statement",
+          "gate": {
+            "id": "problem-statement",
+            "class": "soft"
+          },
+          "dependsOn": [
+            "draft-statement"
+          ],
+          "seconds": 5,
+          "reversible": true
+        },
+        {
+          "id": "create-sprint",
+          "label": "Create the sprint",
+          "does": "Saves the new sprint and opens it.",
+          "why": "Everything after this is saved on the sprint, step by step.",
+          "anchor": "home.composer.start",
+          "action": "action.create-sprint",
+          "dependsOn": [
+            "approve-statement"
+          ],
+          "seconds": 3
+        },
+        {
+          "id": "write-questions",
+          "label": "Write the discovery questions",
+          "does": "Generates the follow-up questions in Define.",
+          "why": "The analysis reads the answers to them.",
+          "anchor": "define.questions.generate",
+          "action": "action.write-questions",
+          "model": true,
+          "reversible": true,
+          "dependsOn": [
+            "create-sprint"
+          ],
+          "seconds": 40
+        },
+        {
+          "id": "draft-discovery",
+          "label": "Draft answers to the questions",
+          "does": "Answers the questions in the target user's voice, using what you told Copilot.",
+          "why": "The analysis cannot run without answers. They are assumptions until you review them.",
+          "anchor": "sprint.generated.text",
+          "entity": "define.interview.generate",
+          "action": "action.draft-discovery",
+          "model": true,
+          "reversible": true,
+          "dependsOn": [
+            "write-questions"
+          ],
+          "seconds": 60
+        },
+        {
+          "id": "approve-discovery",
+          "label": "Approve the drafted answers",
+          "does": "Shows the drafted answers for you to edit and approve.",
+          "why": "They feed every stage. They stay listed as assumptions, and the verdict stays Provisional, until you review them in Decide.",
+          "anchor": "sprint.generated.text",
+          "entity": "define.interview.generate",
+          "gate": {
+            "id": "discovery-answers",
+            "class": "soft"
+          },
+          "dependsOn": [
+            "draft-discovery"
+          ],
+          "seconds": 5
+        },
+        {
+          "id": "run-analysis",
+          "label": "Run the six-stage analysis",
+          "does": "Runs the six stages and waits for them; a failed stage can be retried.",
+          "why": "The stages produce the scorecard the verdict is computed from.",
+          "anchor": "analyse.run.start",
+          "action": "action.run-analysis",
+          "gate": {
+            "id": "start-run",
+            "class": "hard"
+          },
+          "dependsOn": [
+            "approve-discovery"
+          ],
+          "seconds": 300
+        },
+        {
+          "id": "explain-scorecard",
+          "label": "Explain the score and the verdict",
+          "does": "Opens Decide, highlights the verdict and explains it from PointZero's own calculation.",
+          "why": "So you can see why it is what it is, and what would change it.",
+          "anchor": "decide.verdict",
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 6,
+          "reversible": true
+        },
+        {
+          "id": "research",
+          "label": "Search the web for recent sources",
+          "does": "Turns on web research for this sprint and searches for the pillars without backed evidence.",
+          "why": "Confirmed web sources are what can lift a verdict to Build.",
+          "anchor": "decide.research.enable",
+          "action": "action.start-research",
+          "gate": {
+            "id": "send-queries-off-machine",
+            "class": "hard"
+          },
+          "when": "webResearch",
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 120
+        },
+        {
+          "id": "confirm-sources",
+          "label": "Your turn: confirm the sources you trust",
+          "does": "Opens the pillars so you can confirm or reject each source. Copilot waits.",
+          "why": "Only you can confirm evidence. Copilot never does.",
+          "anchor": "decide.pillar.toggle",
+          "gate": {
+            "id": "confirm-evidence",
+            "class": "human"
+          },
+          "dependsOn": [
+            "research"
+          ],
+          "seconds": 60
+        },
+        {
+          "id": "export-report",
+          "label": "Make the PDF report",
+          "does": "Makes the sprint report as a PDF and downloads it.",
+          "why": "A report you can share. You choose whether to make it.",
+          "anchor": "build.export.pdf",
+          "action": "action.export-pdf",
+          "gate": {
+            "id": "generate-report",
+            "class": "hard"
+          },
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 10
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "action.create-sprint",
+      "name": "Create a sprint",
+      "description": "Saves a new sprint from the composer's title and statement (Do it for me).",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": false,
+      "tests": [
+        "create-sprint validates the title and statement, then creates the sprint through the composer"
+      ]
+    },
+    {
+      "id": "action.write-questions",
+      "name": "Write the discovery questions",
+      "description": "Generates the follow-up questions in Define, through the page's own Generate.",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "write-questions and draft-discovery run through the page and undo to the previous text"
+      ]
+    },
+    {
+      "id": "action.draft-discovery",
+      "name": "Draft the discovery answers",
+      "description": "Answers the discovery questions in the target user's voice from what the person told Copilot; recorded as an assumption.",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "write-questions and draft-discovery run through the page and undo to the previous text"
+      ]
+    }
+  ]
+}

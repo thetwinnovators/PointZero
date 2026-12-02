@@ -168,6 +168,7 @@ export function useSprint(id) {
       // Keep what was there if nothing came back; otherwise save the new text.
       await save({ ...latest.current, [field]: text || base[field] || '', updatedAt: now() })
     }
+    return { text, stopped: ctrl.signal.aborted, thinking: !!meta.thinking }
   }, [save, setItem])
 
   const stopGenerating = useCallback(() => genAbort.current?.abort(), [])

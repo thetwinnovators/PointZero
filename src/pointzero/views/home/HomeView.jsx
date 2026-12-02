@@ -18,7 +18,8 @@ import { validateNewSprint, proposeTitle, STATEMENT_MIN } from '../../core/newSp
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
-import { Sparkles } from 'lucide-react'
+import { Sparkles, Wand2 } from 'lucide-react'
+import { startDoIt } from '../copilot/doitStore.js'
 
 const STEPS = [
   { n: 1, phase: 'Define', who: 'You', icon: User, text: 'State the problem and answer a few discovery questions.' },
@@ -56,13 +57,23 @@ export default function HomeView() {
     item: null,
     latest: () => null,
     env: {},
-    composer: () => ({ title: effectiveTitle, problemStatement: statement }),
+    composer: () => ({ title: effectiveTitle, problemStatement: statement, research }),
     updateField: (field, value) => {
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
     },
     navigate: () => {},
-  }), [effectiveTitle, statement])
+    typeField: (field, value) => {
+      if (field === 'problemStatement') setStatement(value)
+      if (field === 'title') { setTitle(value); setTitleEdited(true) }
+    },
+    // Do it for me's "Create the sprint": the composer's own save, then open it.
+    createSprint: async ({ title: t, problemStatement }) => {
+      const created = { ...createItem(t, problemStatement), deepResearchEnabled: false, researchSettings: null }
+      await saveItem(created)
+      return created.id
+    },
+  }), [effectiveTitle, statement, research])
   const check = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
   const show = (field) => (tried || touched[field]) && check.errors[field]
 
@@ -148,6 +159,9 @@ export default function HomeView() {
         <div className="flex flex-wrap items-center gap-3">
           <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
             Start
+          </Button>
+          <Button pzId="home.composer.do-it" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research })} disabled={busy}>
+            Do it for me
           </Button>
           <Button pzId="home.composer.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
             Improve with Copilot

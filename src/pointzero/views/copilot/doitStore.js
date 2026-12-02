@@ -1,0 +1,590 @@
+// src/pointzero/views/copilot/doitStore.js — Do it for me, the running part
+// (Copilot update §4; clarify-first §4 of the unattended update).
+//
+// Two layers (§4.2):
+//  - execution: every step that changes something runs through the action
+//    registry (planAction → applyAction) against the page's own functions,
+//    so it is validated, logged and, where possible, undoable, exactly as a
+//    person's click would be;
+//  - presentation: the Copilot cursor glides to the control the step uses
+//    (by its manifest anchor), clicks with a ripple and types at a human
+//    pace. If the control is not on screen, Copilot says what it is doing in
+//    words and logs help drift; the work is the same either way.
+//
+// The session is one state machine (core/copilot/doit.js: reduce). Esc and
+// End stop it after the step in progress; a person using the page pauses
+// it. After every step the session is saved on the sprint (DF-11) and the
+// audit log gets the step, its inputs and who approved it (DF-12).
+
+import { manifest } from '../../manifest/index.js'
+import {
+  taskFor, fillFromRequest, nextQuestions, answer, assumeTheRest, sufficient, buildPlan, newSession, reduce,
+  overLimit, storedSessions, completedSessionCount, trustLevel, statementMessages, parseStatement, discoveryContext,
+  assumptionsFrom, projectContextFrom, JUST_START_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL,
+} from '../../core/copilot/doit.js'
+import { planAction, applyAction, undoAction } from '../../core/copilot/actions.js'
+import { getCopilotHost, setPanelOpen, postToCopilot } from '../../core/copilot/host.js'
+import { explainVerdict } from '../../core/copilot/engine.js'
+import { stageStates } from '../../core/sprintFlow.js'
+import { STAGE_KEYS } from '../../core/stageMeta.js'
+import { PILLAR_NAMES } from '../../core/pillars.js'
+import { validateNewSprint } from '../../core/newSprint.js'
+import { addAssumptions } from '../../core/assumptions.js'
+import { loadItems } from '../../core/storage.js'
+import { auditCopilot } from '../../core/api.js'
+import { refreshHealth } from '../../lib/llm/health.js'
+import { streamChat } from '../../lib/llm/ollama.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
+import { locate, waitFor, reducedMotion } from './guideStore.js'
+
+export const SPEEDS = { slow: { glide: 1100, type: 5000 }, normal: { glide: 650, type: 3000 }, fast: { glide: 300, type: 1200 }, instant: { glide: 0, type: 0 } }
+const SPEED_KEY = 'pz_copilot_speed'
+const readSpeed = () => { try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS[v] ? v : 'normal' } catch { return 'normal' } }
+
+const blankCursor = { visible: false, x: 0, y: 0, caption: '', ripple: 0 }
+let state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null }
+const listeners = new Set()
+const emit = () => { for (const fn of listeners) fn(state) }
+const set = (patch) => { state = { ...state, ...patch }; emit() }
+
+export function subscribeDoIt(fn) { listeners.add(fn); fn(state); return () => listeners.delete(fn) }
+export function getDoIt() { return state }
+
+let nav = { navigate: () => {} }
+/** The control layer hands over the router's navigate (paths) once mounted. */
+export function configureDoIt(n) { nav = { ...nav, ...n } }
+
+/** Test hook: start from a clean slate. */
+export function _resetDoIt() { state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null }; looping = false; emit() }
+
+const task = () => taskFor(manifest)
+const session = () => state.session
+function dispatch(event) {
+  const before = state.session
+  const next = reduce(before, event)
+  if (next !== before) set({ session: next })
+  return next
+}
+
+function audit(action, outcome, args, detail) {
+  const s = session()
+  auditCopilot({ sprintId: s?.sprintId ?? null, action: `doit.${action}`, outcome, args: args ?? null, detail: detail ?? null })
+}
+
+// ── Clarify-first ────────────────────────────────────────────────────────────
+
+/**
+ * Start Do it for me from a request (the composer's Do it for me, /do, or a
+ * "Start a research on…" message). Asks only what is missing (CF-1, CF-2).
+ */
+export async function startDoIt({ request, research } = {}) {
+  const t = task()
+  if (!t) return
+  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
+  const host = getCopilotHost()
+  const context = host?.kind === 'sprint' ? host.latest()?.projectContext : null
+  let known = fillFromRequest(t, request, { research, context })
+  if (JUST_START_RE.test(String(request ?? ''))) known = assumeTheRest(t, known, request)
+  set({ session: newSession({ request, task: t, known }), questions: [], health: null, exclude: [], showSummary: false, notice: null })
+  setPanelOpen(true)
+  audit('start', 'requested', { request: String(request ?? '').slice(0, 300) })
+  await clarifyOrPlan()
+}
+
+async function clarifyOrPlan() {
+  const t = task()
+  const s = session()
+  if (sufficient(t, s.known)) { await makePlan(); return }
+  dispatch({ type: 'round' })
+  set({ questions: nextQuestions(t, s.known, s.request) })
+}
+
+/**
+ * Answers for this round: { [inputId]: { value } | { assume: true } | { skip: true } }.
+ * justStart: assume the rest (CF-8). After the second round, the rest is
+ * assumed and listed; only the problem itself is never assumed.
+ */
+export async function answerQuestions(answers = {}, { justStart = false } = {}) {
+  const t = task()
+  let s = session()
+  if (!s || s.state !== 'clarifying') return
+  let known = s.known
+  for (const [id, a] of Object.entries(answers)) known = answer(t, known, id, a, s.request)
+  if (justStart || s.round >= MAX_ROUNDS) known = assumeTheRest(t, known, s.request)
+  s = { ...s, known }
+  set({ session: s })
+  audit('clarify', 'answered', Object.fromEntries(Object.entries(known).map(([k, v]) => [k, v.origin])))
+  await clarifyOrPlan()
+}
+
+// ── The plan ─────────────────────────────────────────────────────────────────
+
+async function makePlan() {
+  const s = session()
+  const items = await loadItems().catch(() => [])
+  const trust = trustLevel(completedSessionCount(items))
+  const plan = buildPlan(task(), s.known, { trust, model: OLLAMA_CONFIG.model, exclude: state.exclude })
+  dispatch({ type: 'plan', plan, known: s.known })
+  set({ questions: [] })
+  checkHealth()
+}
+
+/** DF-14: the model must answer before Copilot starts, so it does not fail half way. */
+async function checkHealth() {
+  set({ health: { state: 'checking' } })
+  const h = await refreshHealth().catch((e) => ({ state: 'no-instance', message: String(e?.message ?? e) }))
+  set({ health: h })
+  return h
+}
+export const recheckHealth = checkHealth
+
+/** Edit plan: leave optional steps out (and what depends on them). */
+export function setExcluded(ids) {
+  const s = session()
+  if (!s || s.state !== 'awaiting-approval') return
+  set({ exclude: ids })
+  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, model: s.plan.model, exclude: ids }) })
+}
+
+export function cancelPlan() {
+  dispatch({ type: 'stop', reason: 'cancelled' })
+  audit('plan', 'cancelled')
+  set({ session: null, questions: [] })
+}
+
+/** Start (Watch me) or Walk me through it (dry run, DF-17). */
+export async function approvePlan({ mode = 'watch' } = {}) {
+  const s = session()
+  if (!s || s.state !== 'awaiting-approval') return
+  if (mode === 'watch') {
+    const h = state.health?.state === 'ok' ? state.health : await checkHealth()
+    if (h?.state !== 'ok') return
+  }
+  dispatch({ type: 'start', mode })
+  audit('plan', 'approved', { mode, steps: s.steps.map((x) => x.id) }, 'you')
+  runLoop()
+}
+
+// ── Gates, pauses, stop ──────────────────────────────────────────────────────
+
+/** A decision card's answer: approve (with edits) or skip (DF-5). */
+export function gateDecision(decision, edits = null) {
+  const s = session()
+  if (!s || s.state !== 'awaiting-gate') return
+  const step = s.steps[s.cursor]
+  if (decision === 'approve') { dispatch({ type: 'approve', edits }); audit(step.id, 'approved', edits ? { edited: true } : null, 'you') }
+  else if (decision === 'skip') { dispatch({ type: 'skip' }); audit(step.id, 'skipped', null, 'you') }
+  persist()
+  runLoop()
+}
+
+/** The person used the page while Copilot was working (DF-7). */
+export function pauseDoIt(message) {
+  const s = session()
+  if (s?.state !== 'running') return
+  dispatch({ type: 'interrupt', message })
+  audit('control', 'paused', null, message)
+}
+
+export function resumeDoIt() { dispatch({ type: 'resume' }); runLoop() }
+export function retryStep() { dispatch({ type: 'retry' }); runLoop() }
+export function skipStep() { const s = session(); audit(s?.steps[s.cursor]?.id ?? 'step', 'skipped', null, 'you'); dispatch({ type: 'skip' }); persist(); runLoop() }
+export function extendLimit() { dispatch({ type: 'extend' }); runLoop() }
+export function takeOver() { dispatch({ type: 'take-over' }); finish() }
+
+/** Esc or End Do It For Me (DF-6): stop after the step in progress, from any state. */
+export function stopDoIt(by = 'button') {
+  const s = session()
+  if (!s || TERMINAL.has(s.state)) return
+  if (s.state === 'clarifying' || s.state === 'awaiting-approval') { cancelPlan(); return }
+  const n = dispatch({ type: 'stop', by, reason: by })
+  audit('control', 'stop', null, by)
+  if (n.state === 'stopped') finish()
+}
+
+/** Pick up a stopped session saved on this sprint (DF-11). */
+export function resumeStored(record) {
+  if (!record || (session() && IN_CONTROL.has(session().state))) return
+  const base = { ...newSession({ request: record.request, task: task(), known: record.known ?? {} }), ...record, log: record.log ?? [], executed: 0, extendedMs: 0, extendedSteps: 0, pause: null }
+  const n = reduce({ ...base, state: 'stopped' }, { type: 'resume-session' })
+  if (n.state !== 'running') return
+  set({ session: { ...n, startedAt: new Date().toISOString() }, showSummary: false })
+  setPanelOpen(true)
+  audit('control', 'resumed', { from: n.steps[n.cursor]?.id }, 'you')
+  runLoop()
+}
+
+export function closeSummary() { set({ showSummary: false, session: null }) }
+
+export function setSpeed(speed) {
+  if (!SPEEDS[speed]) return
+  try { localStorage.setItem(SPEED_KEY, speed) } catch { /* per-viewer convenience only */ }
+  set({ speed })
+}
+
+/** Undo a reversible step from the summary (DF-13). */
+export async function undoStep(stepId) {
+  const s = session()
+  const step = s?.steps.find((x) => x.id === stepId)
+  const host = getCopilotHost()
+  if (!step?.undo || !host) return
+  if (host.kind === 'sprint' && host.latest()?.id !== s.sprintId) { set({ notice: 'Open the sprint this session worked on to undo its steps.' }); return }
+  const r = await undoAction(host, step.undo)
+  audit(stepId, r.ok ? 'undone' : 'failed', step.undo.args, r.message)
+  set({ session: { ...s, steps: s.steps.map((x) => (x.id === stepId ? { ...x, undo: null, result: r.ok ? `${x.result ?? ''} Undone.`.trim() : x.result } : x)) }, notice: r.message })
+  persist()
+}
+
+function finish() {
+  set({ cursor: blankCursor, showSummary: true })
+  persist()
+  audit('control', session()?.state ?? 'ended', { done: session()?.steps.filter((x) => x.status === 'done').length })
+}
+
+// ── Saving (DF-11) ───────────────────────────────────────────────────────────
+
+let pendingSave = false
+async function persist() {
+  const s = session()
+  const host = getCopilotHost()
+  if (!s?.sprintId || s.mode === 'dry') return
+  if (host?.kind !== 'sprint' || host.latest()?.id !== s.sprintId || host.env?.running) { pendingSave = true; return }
+  pendingSave = false
+  const item = host.latest()
+  await host.saveCopilot({ copilotSessions: storedSessions(item.copilotSessions, s) })
+}
+
+// ── Presentation: cursor, ripple, typing, narration ─────────────────────────
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const speed = () => (reducedMotion() ? SPEEDS.instant : SPEEDS[state.speed] ?? SPEEDS.normal)
+const halted = () => { const st = session()?.state; return st !== 'running' }
+
+function narrate(caption) { set({ cursor: { ...state.cursor, caption } }) }
+
+/** Glide to a control. Returns the element, or null (narration only, drift logged). */
+async function pointAt(anchor, entity, caption) {
+  narrate(caption)
+  if (!anchor) return null
+  const el = await waitFor(() => locate(anchor, entity), 2500)
+  if (!el) {
+    set({ cursor: { ...state.cursor, visible: false, caption } })
+    auditCopilot({ sprintId: session()?.sprintId ?? null, action: 'help.drift', outcome: 'missing-anchor', args: { anchor, entity }, detail: `Do it for me: ${caption}` })
+    return null
+  }
+  el.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+  const r = el.getBoundingClientRect()
+  set({ cursor: { ...state.cursor, visible: true, x: Math.round(r.left + Math.min(28, r.width / 2)), y: Math.round(r.top + Math.min(18, r.height / 2)), caption } })
+  const ms = speed().glide
+  if (ms && !halted()) await sleep(ms)
+  return el
+}
+
+async function clickAt(anchor, entity, caption) {
+  const el = await pointAt(anchor, entity, caption)
+  if (el) { set({ cursor: { ...state.cursor, ripple: state.cursor.ripple + 1 } }); if (speed().glide) await sleep(300) }
+  return el
+}
+
+/** Type a value into a field at a human pace (DF-3), then set it through the registry. */
+async function typeInto(anchor, entity, field, value, caption) {
+  const host = getCopilotHost()
+  await pointAt(anchor, entity, caption)
+  const total = speed().type
+  if (total && host?.typeField && value.length > 1) {
+    const steps = 24
+    for (let i = 1; i < steps && !halted(); i++) {
+      host.typeField(field, value.slice(0, Math.round((value.length * i) / steps)))
+      await sleep(total / steps)
+    }
+  }
+  await act('updateField', { field, value })
+}
+
+// ── Execution through the registry ───────────────────────────────────────────
+
+class StepError extends Error {
+  constructor(message, { fix = null, canRetry = true } = {}) { super(message); this.fix = fix; this.canRetry = canRetry }
+}
+
+/** Plan and apply one registered action on the current page (validated, logged). */
+async function act(action, args = {}) {
+  const host = getCopilotHost()
+  if (!host) throw new StepError('No page is open for Copilot to work on.')
+  const r = planAction(host.latest?.() ?? null, { action, args }, host.env ?? {})
+  if (!r.ok) { auditCopilot({ sprintId: session()?.sprintId ?? null, action, outcome: 'refused', args, detail: r.error }); throw new StepError(r.error) }
+  const out = await applyAction(host, r.plan).catch((e) => ({ ok: false, message: String(e?.message ?? e) }))
+  auditCopilot({ sprintId: session()?.sprintId ?? out.sprintId ?? null, action, outcome: out.ok ? 'applied' : 'failed', args: action === 'updateField' ? { field: args.field } : args, detail: `Do it for me${out.ok ? '' : `: ${out.message}`}` })
+  if (!out.ok) throw new StepError(out.message)
+  return out
+}
+
+const sprintHost = () => { const h = getCopilotHost(); return h?.kind === 'sprint' && h.latest()?.id === session()?.sprintId ? h : null }
+
+async function needSprintHost() {
+  const h = await waitFor(sprintHost, 8000)
+  if (!h) throw new StepError('The sprint page did not open.', { fix: 'Open the sprint from Ideas, then select Retry.' })
+  return h
+}
+
+async function goPhase(p) {
+  const h = await needSprintHost()
+  if (h.phase !== p) { h.navigate(p); await waitFor(() => sprintHost()?.phase === p, 3000) }
+  return sprintHost() ?? h
+}
+
+async function model(messages) {
+  let text = ''
+  const meta = {}
+  try { for await (const chunk of streamChat(messages, { num_predict: 400, meta })) text += chunk }
+  catch (e) { throw new StepError(`The model could not be reached: ${e?.message ?? e}.`, { fix: 'Check that Ollama is running, or pick another model in Settings.' }) }
+  if (!text.trim()) throw new StepError(meta.thinking ? 'The model spent its whole answer thinking and wrote nothing.' : 'The model returned nothing.', { fix: 'Pick a non-thinking model, such as qwen2.5:7b, in Settings, then Retry.' })
+  return text
+}
+
+/** Wait for a condition while the session is not stopped. 'released' if Copilot was stopped first. */
+async function watch(cond, ms) {
+  const start = Date.now()
+  for (;;) {
+    if (cond()) return 'ok'
+    if (session()?.state === 'stopping' || session()?.state === 'stopped') return 'released'
+    if (Date.now() - start > ms) return 'timeout'
+    await sleep(400)
+  }
+}
+
+const backed = (e) => e && !e.rejectedAt && e.source !== 'llm' && (e.source === 'user_discovery' || e.confirmedAt)
+
+/** What each step does. Each returns { result, entered?, undo?, sprintId? }. */
+export const EXECUTORS = {
+  'open-composer': async () => {
+    if (getCopilotHost()?.kind !== 'composer') nav.navigate('/')
+    if (!await waitFor(() => getCopilotHost()?.kind === 'composer', 5000)) throw new StepError('The New sprint page did not open.')
+    await pointAt('home.composer.statement', null, 'Opening New sprint')
+    return { result: 'The composer is open.' }
+  },
+  'draft-statement': async (s) => {
+    narrate('Writing a title and a problem statement')
+    const { title, statement } = parseStatement(await model(statementMessages(s.request, s.known)))
+    const v = validateNewSprint({ title: title || 'Untitled', statement })
+    if (!statement || v.errors.statement) throw new StepError(`The model's statement is not usable: ${v.errors.statement ?? 'it is empty'}.`, { fix: 'Retry, or Skip and write the statement yourself.' })
+    await typeInto('home.composer.statement', null, 'problemStatement', statement, 'Entering the problem statement')
+    if (title) await typeInto('home.composer.title', null, 'title', title, 'Entering the title')
+    return { result: 'Drafted.', entered: { title, statement } }
+  },
+  'approve-statement': async (s, step) => {
+    const host = getCopilotHost()
+    const now = host?.composer?.() ?? {}
+    const e = step.edits
+    if (e?.statement && e.statement !== now.problemStatement) await typeInto('home.composer.statement', null, 'problemStatement', e.statement, 'Entering your edit')
+    if (e?.title && e.title !== now.title) await typeInto('home.composer.title', null, 'title', e.title, 'Entering your title')
+    const final = getCopilotHost()?.composer?.() ?? {}
+    return { result: 'You approved the problem statement.', entered: { title: final.title, statement: final.problemStatement } }
+  },
+  'create-sprint': async (s) => {
+    const c = getCopilotHost()?.composer?.()
+    if (!c) throw new StepError('The composer is not open.', { fix: 'Retry opens it.' })
+    await clickAt('home.composer.start', null, 'Creating the sprint')
+    const out = await act('createSprint', { title: c.title, problemStatement: c.problemStatement })
+    set({ session: { ...session(), sprintId: out.sprintId } })
+    nav.navigate(`/sprints/${out.sprintId}?phase=define`)
+    const h = await needSprintHost()
+    // The ledger and the answers go on the sprint (CF-4, CF-9).
+    await h.saveCopilot({ ...addAssumptions(h.latest(), assumptionsFrom(task(), s.known)), projectContext: projectContextFrom(s.known) })
+    return { result: `Created “${c.title}”.`, entered: { title: c.title }, sprintId: out.sprintId }
+  },
+  'write-questions': async () => {
+    await goPhase('define')
+    await clickAt('define.questions.generate', null, 'Writing the discovery questions')
+    const out = await act('writeQuestions')
+    return { result: 'Questions written.', undo: out.undo }
+  },
+  'draft-discovery': async (s) => {
+    await goPhase('define')
+    await clickAt('define.interview.generate', null, 'Drafting answers from what you told Copilot')
+    const out = await act('draftDiscovery', { context: discoveryContext(s.known) })
+    return { result: 'Answers drafted.', undo: out.undo, entered: { text: String(sprintHost()?.latest()?.problemDiscovery ?? '').slice(0, 400) } }
+  },
+  'approve-discovery': async (s, step) => {
+    const h = await goPhase('define')
+    if (step.edits?.text && step.edits.text !== h.latest()?.problemDiscovery) await typeInto('sprint.generated.text', 'define.interview.generate', 'problemDiscovery', step.edits.text, 'Entering your edit')
+    const latest = sprintHost()?.latest() ?? h.latest()
+    await (sprintHost() ?? h).saveCopilot(addAssumptions(latest, [{
+      id: 'as_discovery', inputId: 'problemDiscovery', origin: 'copilot-draft', affects: 'analysis', createdAt: new Date().toISOString(), reviewedAt: null,
+      text: 'Discovery answers: drafted by Copilot from your answers, not from interviews (Copilot drafted this)',
+    }]))
+    return { result: 'You approved the drafted answers. They are listed as an assumption until you review them in Decide.' }
+  },
+  'run-analysis': async (s, step) => {
+    let h = await goPhase('analyse')
+    const failedNow = stageStates(h.latest()).filter((x) => x.state !== 'done').map((x) => x.key)
+    if (step.retry && failedNow.length && failedNow.length < STAGE_KEYS.length) {
+      await clickAt('analyse.run.retry-stage', failedNow[0], `Retrying ${failedNow.length === 1 ? 'the failed stage' : 'the failed stages'}`)
+      for (const k of failedNow) { const r = planAction(h.latest(), { action: 'retryStage', args: { stage: k } }, h.env); if (!r.ok) throw new StepError(r.error) }
+      auditCopilot({ sprintId: s.sprintId, action: 'retryStage', outcome: 'applied', args: { stages: failedNow }, detail: 'Do it for me' })
+      h.run({ only: failedNow })
+    } else {
+      await clickAt('analyse.run.start', null, 'Starting the analysis')
+      await act('runAnalysis')
+    }
+    narrate('Waiting for the six stages. Esc ends Copilot\'s control; Cancel run stops the analysis.')
+    await waitFor(() => sprintHost()?.env?.running, 5000)
+    const w = await watch(() => sprintHost() && !sprintHost().env.running, 45 * 60 * 1000)
+    if (w === 'released') return { result: 'Copilot stopped watching. The analysis carries on.' }
+    if (w === 'timeout') throw new StepError('The analysis is taking longer than 45 minutes.', { fix: 'It may still finish. Retry waits again; Cancel run stops it.' })
+    h = sprintHost()
+    await h.refresh?.()
+    const broken = stageStates(sprintHost().latest()).filter((x) => x.state !== 'done')
+    if (broken.length) {
+      const which = broken.map((x) => `stage ${STAGE_KEYS.indexOf(x.key) + 1} (${x.label})`).join(', ')
+      throw new StepError(`The analysis finished, but ${which} did not produce output.`, { fix: 'Retry runs only those stages. Skip carries on with what there is; the verdict uses the stages that worked.' })
+    }
+    return { result: 'All six stages finished.' }
+  },
+  'explain-scorecard': async () => {
+    const h = await goPhase('decide')
+    await pointAt('decide.verdict', null, 'Explaining the score and the verdict')
+    const out = explainVerdict(h.latest())
+    postToCopilot({ role: 'copilot', text: out.text, source: out.source, refs: out.refs })
+    return { result: 'Explained in Copilot, from PointZero\'s own calculation.' }
+  },
+  research: async (s) => {
+    let h = await goPhase('decide')
+    if (!h.latest()?.researchSettings?.enabled) {
+      // The person approved this decision point a moment ago: turning web
+      // research on is their act, recorded as such. Copilot cannot propose it.
+      await clickAt('decide.research.enable', null, 'Turning on web research, as you approved')
+      await h.enableResearchApproved()
+      auditCopilot({ sprintId: s.sprintId, action: 'enableResearch', outcome: 'applied', args: null, detail: 'approved by you at the web research decision point' })
+      h = sprintHost() ?? h
+    }
+    const pillars = PILLAR_NAMES.filter((p) => !(h.latest()?.stage5?.pillars?.[p]?.evidence ?? []).some(backed))
+    const runsBefore = (h.latest()?.researchRuns ?? []).length
+    await clickAt('decide.research.run', null, 'Searching the web')
+    await act('startResearch', { pillars: pillars.length ? pillars : PILLAR_NAMES })
+    narrate('Waiting for web research. Sources arrive as drafts on the pillars.')
+    const done = () => {
+      const runs = sprintHost()?.latest()?.researchRuns ?? []
+      return runs.length > runsBefore && runs[runs.length - 1]?.status !== 'running'
+    }
+    const poll = setInterval(() => { sprintHost()?.refresh?.() }, 4000)
+    try {
+      const w = await watch(done, 20 * 60 * 1000)
+      if (w === 'released') return { result: 'Copilot stopped watching. The search carries on.' }
+      if (w === 'timeout') throw new StepError('Web research is taking longer than 20 minutes.', { fix: 'Retry waits again. You can follow it in Decide, Web research.' })
+    } finally { clearInterval(poll) }
+    const run = (sprintHost()?.latest()?.researchRuns ?? []).at(-1)
+    return { result: `Web research ${run?.status === 'complete' ? 'finished' : `ended (${run?.status})`}. Sources are drafts until you confirm them.` }
+  },
+  'confirm-sources': async () => ({ result: 'You reviewed the sources.' }),
+  'export-report': async () => {
+    await goPhase('build')
+    await clickAt('build.export.pdf', null, 'Making the PDF report')
+    await act('exportPdf')
+    return { result: 'The PDF report is made.' }
+  },
+}
+
+/** Walk me through it (DF-17): the cursor and narration only; nothing changes. */
+async function dryStep(step) {
+  const onSprint = getCopilotHost()?.kind === 'sprint'
+  const pageOf = (anchor) => manifest.components.find((c) => c.id === anchor)?.appearsOn?.[0] ?? ''
+  const page = pageOf(step.anchor)
+  if (page === 'page.home' && getCopilotHost()?.kind !== 'composer') { nav.navigate('/'); await waitFor(() => getCopilotHost()?.kind === 'composer', 4000) }
+  if (page.startsWith('page.sprint.') && onSprint) { const p = page.split('.').pop(); getCopilotHost().navigate(p); await sleep(150) }
+  const prefix = step.gate ? 'Here Copilot waits for you: ' : ''
+  const el = page.startsWith('page.sprint.') && !onSprint ? null : await pointAt(step.anchor, step.entity, `${prefix}${step.label}`)
+  if (!el) narrate(`${prefix}${step.label}. ${step.does}`)
+  await sleep(Math.max(900, speed().glide * 2))
+  return { result: 'Walk-through: nothing was changed.' }
+}
+
+// ── The loop ─────────────────────────────────────────────────────────────────
+
+let looping = false
+async function runLoop() {
+  if (looping) return
+  looping = true
+  try {
+    for (;;) {
+      const s = session()
+      if (!s || s.state !== 'running') break
+      const limit = overLimit(s)
+      if (limit) { dispatch({ type: 'limit', message: limit }); break }
+      const step = s.steps[s.cursor]
+      if (!step) { dispatch({ type: 'complete' }); break }
+      if (step.approval && !step.approved && s.mode !== 'dry') {
+        dispatch({ type: 'gate' })
+        await presentGate(step)
+        persist()
+        // Approved (or skipped) while the cursor was still on its way: carry on.
+        if (session()?.state === 'running') continue
+        break
+      }
+      dispatch({ type: 'step-start' })
+      let out
+      try {
+        out = s.mode === 'dry' ? await dryStep(step) : await EXECUTORS[step.id](session(), session().steps[session().cursor])
+      } catch (e) {
+        dispatch({ type: 'step-failed', message: e?.message ?? String(e), fix: e?.fix ?? null, canRetry: e?.canRetry !== false })
+        audit(step.id, 'failed', null, e?.message ?? String(e))
+        narrate('')
+        await persist()
+        break
+      }
+      dispatch({ type: 'step-done', ...out })
+      audit(step.id, 'done', out?.entered ?? null, step.approvedBy ? 'approved by you' : 'automatic')
+      await persist()
+      if (pendingSave) await persist()
+    }
+  } finally {
+    looping = false
+    const s = session()
+    if (s && TERMINAL.has(s.state) && !state.showSummary) finish()
+    // A resume or an approval that arrived while this loop was finishing.
+    else if (s?.state === 'running') setTimeout(runLoop, 0)
+  }
+}
+
+/** Before a decision card: go to its page and point at its control. */
+async function presentGate(step) {
+  try {
+    const page = manifest.components.find((c) => c.id === step.anchor)?.appearsOn?.[0] ?? ''
+    if (page.startsWith('page.sprint.') && sprintHost()) await goPhase(page.split('.').pop())
+    await pointAt(step.anchor, step.entity, step.gate?.class === 'human' ? `Your turn: ${step.label.replace(/^Your turn:\s*/, '')}` : `Waiting for your approval: ${step.label}`)
+  } catch { narrate(`Waiting for your approval: ${step.label}`) }
+}
+
+/** What a decision card shows (DF-5): proposal, why, alternatives, consequences, editable fields. */
+export function gateInfo(s) {
+  const step = s?.steps[s.cursor]
+  if (!step) return null
+  const prev = (id) => s.steps.find((x) => x.id === id)
+  const host = getCopilotHost()
+  switch (step.id) {
+    case 'approve-statement': {
+      const c = host?.composer?.() ?? prev('draft-statement')?.entered ?? {}
+      return { step, kind: 'soft', title: 'Approve this problem statement?', proposes: 'This title and statement, as Copilot drafted them.', why: step.why,
+        alternatives: 'Edit it here or in the composer, or Skip and write it yourself later.', consequences: 'The sprint is created from what you approve. Every stage reads it.',
+        edit: { title: c.title ?? '', text: c.problemStatement ?? c.statement ?? '' } }
+    }
+    case 'approve-discovery':
+      return { step, kind: 'soft', title: 'Approve the drafted answers?', proposes: 'Answers to the discovery questions, in the target user\'s voice, from what you told Copilot.', why: step.why,
+        alternatives: 'Edit them, or Skip: the analysis then waits for answers you write yourself.', consequences: 'They are listed under Assumptions, and the verdict stays Provisional until you review them.',
+        edit: { text: String(sprintHost()?.latest()?.problemDiscovery ?? '') } }
+    case 'run-analysis':
+      return { step, kind: 'hard', title: 'Start the six-stage analysis?', proposes: `Run all six stages with ${OLLAMA_CONFIG.model}.`, why: step.why,
+        alternatives: 'Skip it and run it yourself later from Analyse.', consequences: 'It takes a few minutes with a local model. Copilot waits and shows the progress; Cancel run stops it.' }
+    case 'research':
+      return { step, kind: 'hard', title: 'Search the web for this sprint?', proposes: 'Turn on web research for this sprint and send search queries for the pillars without backed evidence.', why: step.why,
+        alternatives: 'Skip: the verdict then rests on the model\'s analysis and your own evidence.', consequences: 'Your queries leave this computer and go to your search service. Results arrive as drafts; none count until you confirm them.' }
+    case 'confirm-sources':
+      return { step, kind: 'human', title: 'Your turn: confirm the sources you trust', proposes: 'Open each pillar in Decide and confirm or reject its draft sources.', why: step.why,
+        alternatives: 'Skip, and confirm them another time.', consequences: 'Copilot cannot confirm evidence. Select Done when you have finished.' }
+    case 'export-report':
+      return { step, kind: 'hard', title: 'Make the PDF report?', proposes: 'Make the sprint report as a PDF and download it.', why: step.why,
+        alternatives: 'Skip, or make it later from Build.', consequences: s.sprintId ? 'The report shows the verdict as Provisional while any assumption is unreviewed.' : 'The report is downloaded to this computer.' }
+    default:
+      return { step, kind: 'step', title: `Next: ${step.label}`, proposes: step.does, why: step.why, alternatives: 'Skip this step, or Stop.', consequences: step.action && !step.reversible ? 'This step cannot be undone.' : 'Nothing is final until the sprint is saved.' }
+  }
+}

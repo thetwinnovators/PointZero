@@ -18,6 +18,7 @@ import { refreshHealth } from './lib/llm/health.js'
 import HealthBanner from './views/settings/HealthBanner.jsx'
 import CopilotPanel from './views/copilot/CopilotPanel.jsx'
 import GuideLayer from './views/copilot/GuideLayer.jsx'
+import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel } from './core/copilot/host.js'
 import { Sparkles } from 'lucide-react'
 import NotFound from './NotFound.jsx'
@@ -107,6 +108,7 @@ export default function PointZeroApp() {
       <CopilotPanel />
       </div>
       <GuideLayer />
+      <ControlLayer />
       <ToastContainer />
     </div>
   )

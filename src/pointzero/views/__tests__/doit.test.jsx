@@ -1,0 +1,268 @@
+// Do it for me in the running app, with a mocked model (Copilot update tests
+// 6 to 11 and 17; unattended update tests 11 and 15, Watch mode):
+// the health and gym example end to end, Esc, interrupts, a failing step,
+// the walk-through, and strict trust for a first session.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+
+const store = vi.hoisted(() => ({ items: [], saved: [] }))
+vi.mock('../../core/storage.js', async (orig) => ({
+  ...(await orig()),
+  loadItems: vi.fn(async () => store.items.map((i) => structuredClone(i))),
+  saveItem: vi.fn(async (it) => {
+    store.saved.push(structuredClone(it))
+    store.items = store.items.some((x) => x.id === it.id) ? store.items.map((x) => (x.id === it.id ? structuredClone(it) : x)) : [...store.items, structuredClone(it)]
+  }),
+}))
+const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
+const runSprint = vi.hoisted(() => vi.fn())
+vi.mock('../../core/runner.js', () => ({ runSprint }))
+const model = vi.hoisted(() => ({ statement: null, gate: null }))
+vi.mock('../../lib/llm/ollama.js', () => ({
+  streamChat: vi.fn(async function* (messages) {
+    const sys = messages[0]?.content ?? ''
+    if (sys.includes('TITLE:')) {
+      if (model.gate) await model.gate
+      yield model.statement ?? 'TITLE: Gym progress health tracker\nSTATEMENT: Gym members who lift track workouts in one app and health readings in another, so after every session they copy numbers by hand and still cannot see whether training is improving their health.'
+    } else if (sys.includes('problem discovery specialist')) yield '1. What do you track today?\n2. What does it cost you?'
+    else if (sys.includes('primary target user')) yield '1. Sets and weights in a notes app.\n2. Ten minutes a session.'
+    else yield 'ok'
+  }),
+}))
+vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ state: 'ok', model: 'qwen2.5:7b' })), subscribeHealth: () => () => {}, getHealth: () => null }))
+const audit = vi.hoisted(() => vi.fn(async () => ({})))
+vi.mock('../../core/api.js', () => ({
+  auditCopilot: audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
+  planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
+}))
+const pdf = vi.hoisted(() => vi.fn(async () => 'report.pdf'))
+vi.mock('../sprint/downloads.js', () => ({ downloadSprintPdf: pdf, fileName: () => 'f', saveBlob: () => {} }))
+
+import HomeView from '../home/HomeView.jsx'
+import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+import CopilotPanel from '../copilot/CopilotPanel.jsx'
+import ControlLayer from '../copilot/ControlLayer.jsx'
+import { setPanelOpen } from '../../core/copilot/host.js'
+import { _resetDoIt, setSpeed, getDoIt } from '../copilot/doitStore.js'
+
+const HEALTH = 'Start a PointZero research about creating a solution for a health monitoring app that also tracks gym progress.'
+const veteran = { id: 'old', title: 'Old', problemStatement: 'p', copilotSessions: [1, 2, 3].map((n) => ({ id: `x${n}`, state: 'completed' })) }
+
+function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
+function app() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<HomeView />} />
+        <Route path="/sprints/:id" element={<SprintWorkspace />} />
+      </Routes>
+      <CopilotPanel /><ControlLayer /><Where />
+    </MemoryRouter>,
+  )
+}
+const panel = () => screen.getByRole('complementary', { name: 'Copilot' })
+const inPanel = () => within(panel())
+const banner = () => screen.queryByText('Copilot is in control. Press Esc to stop.')
+const T = { timeout: 8000 }
+
+async function askDoIt(statement = HEALTH) {
+  fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: statement } })
+  fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
+  await screen.findByRole('complementary', { name: 'Copilot' })
+}
+async function answerHealthQuestions({ web = 'No' } = {}) {
+  await inPanel().findByText('Who is the primary user?')
+  for (const o of ['Gym members who lift', 'Decide whether to build', 'English-speaking markets', web]) fireEvent.click(inPanel().getByRole('button', { name: o }))
+  fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))
+  await inPanel().findByText('Plan: start a research sprint')
+  await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
+}
+
+beforeEach(() => {
+  store.items = [structuredClone(veteran)]; store.saved = []
+  audit.mockClear(); pdf.mockClear(); runSprint.mockReset()
+  model.statement = null; model.gate = null
+  runSprint.mockImplementation(async (item) => {
+    await new Promise((r) => setTimeout(r, 250))
+    store.items = store.items.map((x) => (x.id === item.id ? {
+      ...x, status: 'complete', stage1: {}, stage2: [], stage3: [], stage4: [], stage6: {},
+      stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 7 }])) },
+      stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
+    } : x))
+  })
+  act(() => { _resetDoIt(); setSpeed('instant'); setPanelOpen(false) })
+})
+
+describe('Do it for me: the health and gym example (test 17)', () => {
+  it('asks only what it needs, plans, works through the gates you approve, and ends with a summary', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    const plan = inPanel().getByRole('region', { name: 'Plan: start a research sprint' })
+    expect(plan.textContent).toMatch(/Run the six-stage analysis/)
+    expect(plan.textContent).not.toMatch(/Search the web/)                       // web research: No
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    expect(banner()).toBeTruthy()                                                // DF-2
+
+    // Gate 1: the problem statement, typed into the composer, waits for you.
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+    expect(screen.getByLabelText(/Problem statement/).value).toMatch(/^Gym members who lift track workouts/)
+    expect(store.saved.some((x) => x.id !== 'old')).toBe(false)                  // nothing created before approval
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    // The sprint is created and opened; questions and answers are written.
+    await inPanel().findByText('Approve the drafted answers?', {}, T)
+    const id = store.items.find((x) => x.id !== 'old').id
+    expect(screen.getByTestId('where').textContent).toBe(`/sprints/${id}?phase=define`)
+    expect(store.items.find((x) => x.id === id).problemDiscovery).toMatch(/^> Drafted by Copilot from your answers/)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    // Gate 2: the analysis.
+    await inPanel().findByText('Start the six-stage analysis?', {}, T)
+    expect(runSprint).not.toHaveBeenCalled()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    // The verdict is explained from code; then Gate 3: the report.
+    await inPanel().findByText('Make the PDF report?', {}, { timeout: 15000 })
+    expect(runSprint).toHaveBeenCalledTimes(1)
+    expect(inPanel().getByText(/The verdict is (VALIDATE|BUILD|PARK|DROP)\. PointZero's reason:/)).toBeTruthy()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    await inPanel().findByText('Done', { selector: 'h3' }, T)
+    expect(pdf).toHaveBeenCalledTimes(1)
+    expect(banner()).toBeNull()                                                  // control released
+
+    const item = store.items.find((x) => x.id === id)
+    expect(item.projectContext.targetUser).toMatchObject({ value: 'Gym members who lift', origin: 'user' })      // CF-9
+    expect(item.copilotAssumptions.map((a) => [a.id, a.origin, a.reviewedAt])).toEqual([['as_discovery', 'copilot-draft', null]])
+    expect(item.copilotSessions.at(-1)).toMatchObject({ state: 'completed' })                                    // DF-11
+    expect(item.copilotSessions.at(-1).steps.find((s) => s.id === 'run-analysis')).toMatchObject({ status: 'done', approvedBy: 'user' })
+    expect(item.verdict ?? null).toBeNull()                                                                       // Copilot never wrote it
+    expect(screen.getByText('Provisional')).toBeTruthy()                                                          // UA-4, in the header
+    const actions = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
+    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement approved', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'runAnalysis applied', 'exportPdf applied', 'doit.export-report done']))
+  }, 40_000)
+})
+
+describe('Do it for me with web research (§4.5 steps 7 and 8)', () => {
+  it('turns research on only after you approve; then waits for you to confirm sources, which it never does itself', async () => {
+    const api = await import('../../core/api.js')
+    api.startResearch.mockImplementation(async (id) => {
+      store.items = store.items.map((x) => (x.id === id ? { ...x, researchRuns: [...(x.researchRuns ?? []), { id: 'r1', status: 'complete' }] } : x))
+      return {}
+    })
+    app()
+    await askDoIt()
+    await answerHealthQuestions({ web: 'Yes' })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    for (const gate of ['Approve this problem statement?', 'Approve the drafted answers?', 'Start the six-stage analysis?']) {
+      await inPanel().findByText(gate, {}, { timeout: 15000 })
+      fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    }
+    await inPanel().findByText('Search the web for this sprint?', {}, { timeout: 15000 })
+    const id = store.items.find((x) => x.id !== 'old').id
+    expect(store.items.find((x) => x.id === id).researchSettings?.enabled ?? false).toBe(false)     // still off until you approve
+    expect(inPanel().getByText(/Your queries leave this computer/)).toBeTruthy()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
+    await inPanel().findByRole('region', { name: 'Your turn: confirm the sources you trust' }, { timeout: 15000 })
+    expect(store.items.find((x) => x.id === id).researchSettings.enabled).toBe(true)
+    expect(api.startResearch).toHaveBeenCalledTimes(1)
+    expect(audit.mock.calls.map(([e]) => e)).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'enableResearch', detail: 'approved by you at the web research decision point' })]))
+    fireEvent.click(inPanel().getByRole('button', { name: 'Done' }))
+    await inPanel().findByText('Make the PDF report?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Skip' }))
+    await inPanel().findByText('Done', { selector: 'h3' }, T)
+    expect(inPanel().getByText('Skipped (1)')).toBeTruthy()
+  }, 60_000)
+})
+
+describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
+  it('Esc at a gate stops at once: no sprint created, glow and banner gone, a summary shown', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await inPanel().findByText('Do it for me stopped', {}, T)
+    expect(inPanel().getByText(/You pressed Esc/)).toBeTruthy()
+    expect(banner()).toBeNull()
+    expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])
+    expect(inPanel().getByText('Done (2)')).toBeTruthy()
+    expect(inPanel().getByText('Not done (8)')).toBeTruthy()
+  }, 20_000)
+
+  it('using the page while Copilot works pauses it, and the keystroke never reaches the page (DF-7, DF-8)', async () => {
+    let release
+    model.gate = new Promise((r) => { release = r })
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await waitFor(() => expect(getDoIt().session.steps[1].status).toBe('running'), T)     // drafting the statement
+    const field = screen.getByLabelText(/^Title/)
+    const delivered = fireEvent.keyDown(field, { key: 'x' })
+    expect(delivered).toBe(false)                                                           // prevented
+    await inPanel().findByText('Copilot paused')
+    expect(inPanel().getByText(/Nothing you typed reached the page/)).toBeTruthy()
+    await act(async () => { release() })
+    await waitFor(() => expect(getDoIt().session.steps[1].status).toBe('done'), T)        // the step's write is kept
+    expect(getDoIt().session.state).toBe('paused')
+    fireEvent.click(inPanel().getByRole('button', { name: 'Resume' }))
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+  }, 20_000)
+
+  it('a step that fails pauses with the cause and the fix, and Retry carries on (DF-10)', async () => {
+    model.statement = ''
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await inPanel().findByText('A step did not work', {}, T)
+    expect(inPanel().getByText('The model returned nothing.')).toBeTruthy()
+    expect(inPanel().getByText(/What to do: Pick a non-thinking model/)).toBeTruthy()
+    model.statement = null
+    fireEvent.click(inPanel().getByRole('button', { name: 'Retry' }))
+    await inPanel().findByText('Approve this problem statement?', {}, T)
+  }, 20_000)
+})
+
+describe('walk-through and trust', () => {
+  it('Walk me through it changes nothing (DF-17)', async () => {
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Walk me through it' }))
+    expect(screen.getByText(/Copilot is showing you how; nothing will change/)).toBeTruthy()
+    await inPanel().findByText('Walk-through finished', {}, { timeout: 30000 })
+    expect(store.saved).toEqual([])
+    expect(screen.getByLabelText(/Problem statement/).value).toBe(HEALTH)
+    expect(runSprint).not.toHaveBeenCalled()
+  }, 40_000)
+
+  it('in the first three sessions Copilot asks before every step', async () => {
+    store.items = []
+    app()
+    await askDoIt()
+    await answerHealthQuestions()
+    expect(inPanel().getByText(/I ask before every step in your first three sessions/)).toBeTruthy()
+    fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
+    await inPanel().findByText('Next: Open New sprint', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Continue' }))
+    await inPanel().findByText('Next: Draft the title and problem statement', {}, T)
+  }, 20_000)
+
+  it('the problem is asked when the request does not say it, and "Just start" assumes the rest', async () => {
+    app()
+    fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
+    await inPanel().findByText(/What problem should the sprint look at/)
+    expect(inPanel().getAllByRole('button', { name: 'Let Copilot assume' })).toHaveLength(4)   // not for the problem
+    fireEvent.change(inPanel().getByLabelText('Your answer'), { target: { value: 'Lifters cannot see whether training improves their health' } })
+    fireEvent.click(inPanel().getByRole('button', { name: 'Just start' }))
+    const plan = await inPanel().findByRole('region', { name: 'Plan: start a research sprint' })
+    expect(plan.textContent).toMatch(/Primary user: Individual consumers \(Copilot assumed this\)/)
+    expect(plan.textContent).toMatch(/Web research: No \(Copilot assumed this\)/)
+  }, 20_000)
+})

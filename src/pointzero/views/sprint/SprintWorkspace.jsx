@@ -10,6 +10,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
+import { provisional } from '../../core/assumptions.js'
+import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { Stepper } from './parts.jsx'
 import { useSprint } from './useSprint.js'
@@ -18,7 +20,8 @@ import AnalysePhase from './AnalysePhase.jsx'
 import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates } from '../../core/sprintFlow.js'
-import { buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
+import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
+import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
 import { buildGeneratePRDPayload } from '../../core/sprintChatBridge.js'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
@@ -27,6 +30,14 @@ import { showToast } from '../../ui/toastStore.js'
 
 const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
+
+/** A generation's outcome as { ok, message }, for Copilot. */
+async function generated(field, promise) {
+  const r = await promise
+  if (r?.text?.trim()) return { ok: true }
+  if (r?.stopped) return { ok: false, message: 'The writing was stopped.' }
+  return { ok: false, message: r?.thinking ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.' : `The model sent back nothing for ${field === 'followUpQuestions' ? 'the questions' : 'the answers'}. Ollama may be offline, or the model failed to load.` }
+}
 
 const scrollTo = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
 
@@ -58,8 +69,9 @@ export default function SprintWorkspace() {
       item,
       phase,
       latest: () => s.latest.current,
-      env: { running: s.running },
+      env: { running: s.running, generating: s.generating },
       save: s.save,
+      refresh: s.refresh,
       updateField: (field, value) => s.save({ ...s.latest.current, [field]: value, updatedAt: new Date().toISOString() }),
       saveHistory: (history) => s.save({ ...s.latest.current, copilotHistory: history }),
       run: s.run,
@@ -70,8 +82,23 @@ export default function SprintWorkspace() {
         catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}` }); throw e }
       },
       startResearch: async (body) => { await apiStartResearch(s.latest.current.id, body); goTo('decide'); setTimeout(() => s.refresh(), 1500) },
+      // Do it for me (Copilot update §4): the same Generate the Define buttons use.
+      typeField: (field, value) => s.editField(field, value),
+      saveCopilot: (patch) => s.save({ ...s.latest.current, ...patch }),
+      generateQuestions: () => generated('followUpQuestions', s.generate('followUpQuestions', buildFollowUpQuestionsPayload(s.latest.current))),
+      generateDiscovery: async (context) => {
+        const base = s.latest.current
+        const p = buildProblemDiscoveryPayload(base)
+        const message = context ? [p.message, '', '<data>', context, '</data>'].join('\n') : p.message
+        const r = await generated('problemDiscovery', s.generate('problemDiscovery', { ...p, message }))
+        if (r.ok) await s.save({ ...s.latest.current, problemDiscovery: `> ${DISCOVERY_NOTE}\n\n${s.latest.current.problemDiscovery}`, updatedAt: new Date().toISOString() })
+        return r
+      },
+      // Only after the person approved the web research decision point; the
+      // same save the Decide checkbox makes. Copilot cannot propose this itself.
+      enableResearchApproved: () => s.save({ ...s.latest.current, researchSettings: { ...(s.latest.current.researchSettings ?? {}), enabled: true, timeRange: s.latest.current.researchSettings?.timeRange ?? 'year' }, updatedAt: new Date().toISOString() }),
     })
-  }, [item, phase, s.running]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [item, phase, s.running, s.generating]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (s.missing) {
     return (
@@ -123,6 +150,7 @@ export default function SprintWorkspace() {
             <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={item.conceptTitle || item.title}>{item.conceptTitle || item.title}</h1>
             <StatusChip status={s.running ? 'running' : item.status} />
             {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
+            {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
             {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
             <div className="flex items-center gap-2">
               <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>

@@ -7,14 +7,18 @@ import { VERDICTS, STATUSES } from './badgeTables.js'
 
 const CHIP = 'inline-flex items-center gap-1 rounded-sm border px-1.5 h-6 text-caption whitespace-nowrap'
 
-export function VerdictBadge({ verdict, title }) {
+/**
+ * `provisional` (a reason string): the verdict rests on input the person has
+ * not reviewed (UA-4), so it is labelled Provisional, with the reason on hover.
+ */
+export function VerdictBadge({ verdict, title, provisional = null }) {
   const v = VERDICTS[verdict]
   if (!v) return null
   const Icon = v.icon
   return (
-    <span className={`${CHIP} ${v.cls}`} title={title || undefined}>
+    <span className={`${CHIP} ${v.cls}`} title={[title, provisional && `Provisional: ${provisional}`].filter(Boolean).join('\n') || undefined}>
       <Icon size={13} strokeWidth={1.5} aria-hidden="true" />
-      <span>{v.label}</span>
+      <span>{v.label}{provisional ? ' (provisional)' : ''}</span>
     </span>
   )
 }
@@ -36,6 +40,7 @@ export function Chip({ icon: Icon, children, tone = 'neutral' }) {
     neutral: 'border-line bg-subtle',
     primary: 'border-primary-soft bg-primary-tint',
     copilot: 'border-copilot bg-copilot-tint',
+    provisional: 'border-park-accent bg-provisional-tint',
   }
   return (
     <span className={`${CHIP} ${tones[tone] ?? tones.neutral} text-ink`}>
