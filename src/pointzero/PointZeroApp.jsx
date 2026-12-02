@@ -34,6 +34,7 @@ import { initStudy, copilotHidden, helpHidden } from './core/study.js'
 initStudy()
 import { LogoLockup, LogoMark } from './design/components/Logo.jsx'
 import Splash from './design/components/Splash.jsx'
+import AppFooter from './ui/AppFooter.jsx'
 import { Skeleton } from './design/components/Misc.jsx'
 
 // Each page is its own chunk, loaded when first visited; hovering or focusing
@@ -156,7 +157,8 @@ export default function PointZeroApp() {
           the page instead of covering it. Below 1024 px it becomes a drawer
           over the page (PRD §7.8). */}
       <div className="flex min-w-0 flex-1 items-start">
-      <main id="main" className="min-w-0 flex-1">
+      <main id="main" className="flex min-h-[calc(100dvh-3rem)] min-w-0 flex-1 flex-col">
+        <div className="flex-1">
         <PageMotion>
         <Suspense fallback={<Loading />}>
           <Routes>
@@ -174,6 +176,8 @@ export default function PointZeroApp() {
           </Routes>
         </Suspense>
         </PageMotion>
+        </div>
+        <AppFooter />
       </main>
       {!copilotHidden() && <CopilotPanel />}
       </div>

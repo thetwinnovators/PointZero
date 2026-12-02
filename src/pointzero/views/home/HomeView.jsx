@@ -14,7 +14,7 @@
 // Start is disabled until the rules in core/newSprint.js pass, with the first
 // failing rule shown beside it (FR-3).
 
-import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
+import { TechFrame } from '../../design/components/Frame.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
@@ -189,7 +189,7 @@ export default function HomeView() {
 
   return (
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
-    <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-6 pb-16 pt-8 md:pt-10">
+    <div className="mx-auto flex max-w-[760px] flex-col gap-5 px-6 pb-16 pt-6 md:pt-8">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The page's name, and one way to your projects with how many are under way. */}
@@ -201,17 +201,12 @@ export default function HomeView() {
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
         </div>
-        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem do you want to solve?</h1>
+        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px] lg:whitespace-nowrap">What problem do you want to solve?</h1>
         <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
           {mode === 'idea'
             ? 'Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.'
             : 'Say what you know about the client and their problem. PointZero helps you form hypotheses to check with them.'}
         </p>
-        <div className="flex flex-wrap justify-center gap-1.5" aria-label="How PointZero runs here">
-          <DataChip label="model" title="The local model the analysis uses (Settings)">{OLLAMA_CONFIG.model}</DataChip>
-          <DataChip label="context" title="The model's context window, in tokens">{OLLAMA_CONFIG.numCtx}</DataChip>
-          <DataChip label="data" title="Projects are stored by PointZero on this computer">local</DataChip>
-        </div>
       </div>
 
       {/* The kind of project and its form sit on one frosted glass panel, so they
@@ -262,9 +257,6 @@ export default function HomeView() {
         />
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
-            Start
-          </Button>
           <Button pzId="home.composer.do-it" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research })} disabled={busy}>
             Do it for me
           </Button>
@@ -274,10 +266,13 @@ export default function HomeView() {
           <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => create(false)} disabled={!effectiveTitle.trim() || busy}>
             Save as draft
           </Button>
-          {!check.ok && (
-            <p className="text-caption font-normal text-ink" aria-live="polite">{check.reason}</p>
-          )}
+          <Button pzId="home.composer.start" className="ml-auto" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
+            Start
+          </Button>
         </div>
+        {!check.ok && (
+          <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{check.reason}</p>
+        )}
       </form>
       ) : (
       <form
@@ -339,19 +334,19 @@ export default function HomeView() {
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button pzId="home.client.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
-            Start
-          </Button>
           <Button pzId="home.client.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={problem.trim().length < 10 || busy}>
             Improve with Copilot
           </Button>
           <Button pzId="home.client.save-draft" variant="tertiary" onClick={() => createClient(true)} disabled={!problem.trim() || busy}>
             Save as draft
           </Button>
-          {!clientCheck.ok && (
-            <p className="text-caption font-normal text-ink" aria-live="polite">{clientCheck.reason}</p>
-          )}
+          <Button pzId="home.client.start" className="ml-auto" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
+            Start
+          </Button>
         </div>
+        {!clientCheck.ok && (
+          <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{clientCheck.reason}</p>
+        )}
       </form>
       )}
       </div>
