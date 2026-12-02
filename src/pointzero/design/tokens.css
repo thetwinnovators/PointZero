@@ -59,6 +59,7 @@
   --color-ink-muted: #939192;    /* placeholder and disabled only, never essential text */
   --color-line: #EBEBEB;         /* borders and dividers */
   --color-subtle: #F3F2F4;       /* subtle panels, table stripes */
+  --color-canvas: #F3F7F7;       /* the page behind the white cards: a light teal-grey */
 
   --color-primary: #006E74;
   --color-primary-hover: #005974;
@@ -111,6 +112,8 @@
   /* The Copilot button (user, 2026-12-02): teal to magenta, both palette
      colours; the hover slides it toward the darker magenta. */
   --gradient-copilot: linear-gradient(100deg, var(--color-primary) 0%, var(--color-copilot) 55%, var(--color-copilot-dark) 100%);
+  /* A very light wash behind AI-written text: teal to magenta at 45 degrees. */
+  --gradient-ai-wash: linear-gradient(45deg, var(--color-primary-tint) 0%, var(--color-copilot-tint) 100%);
 
   /* ── Motion (2026-12-02). Reduced motion turns all of it off (base.css). ── */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);       /* hovers, presses, fades */

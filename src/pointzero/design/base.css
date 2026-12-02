@@ -9,7 +9,7 @@
 
   html {
     font-size: 16px;
-    background: var(--color-subtle);
+    background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -19,7 +19,7 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background: var(--color-subtle);
+    background: var(--color-canvas);
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
   }
@@ -89,6 +89,9 @@
     transition: background-position 400ms var(--ease-out-soft), box-shadow 150ms var(--ease-out-soft), transform 150ms var(--ease-out-soft);
   }
   .pz-copilot-button:hover { background-position: 60% 0; }
+
+  /* AI-written text sits on a very light teal-to-magenta wash. */
+  .pz-ai-wash { background-image: var(--gradient-ai-wash); }
 
   /* The Copilot cursor's first appearance: it grows out of the Copilot logo
      as it starts to move (HumanCursor.jsx). */

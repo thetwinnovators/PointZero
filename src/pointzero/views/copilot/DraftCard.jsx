@@ -38,7 +38,7 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
               className="w-full rounded-md border border-ink-muted bg-page px-2 py-1 text-body text-ink"
             />
           ) : (
-            <p className="max-h-60 overflow-auto whitespace-pre-wrap rounded-sm bg-copilot-tint p-2 text-body text-ink">{value}</p>
+            <p className="max-h-60 overflow-auto whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
           )}
           {p.overwrites && !editing && <details><summary data-pz-id="copilot.draft.before" className="cursor-pointer text-caption text-primary">Current text</summary><p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-caption font-normal text-ink">{p.before}</p></details>}
         </>

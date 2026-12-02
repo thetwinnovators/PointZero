@@ -199,6 +199,8 @@ export const PAIRS = [
     .map((bg) => ['ink', bg, 4.5, 'body text']),
   ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
   ['primary', 'page', 4.5, 'link text'],
+  ['ink', 'canvas', 4.5, 'text on the page background'],
+  ['primary', 'canvas', 4.5, 'links on the page background'],
   ['primary', 'primary-tint', 4.5, 'selected-row text'],
   ['build', 'build-tint', 4.5, 'BUILD label'],
   ['validate', 'validate-tint', 4.5, 'VALIDATE label'],

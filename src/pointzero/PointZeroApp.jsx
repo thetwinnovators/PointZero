@@ -145,7 +145,7 @@ export default function PointZeroApp() {
   useEffect(() => { initModelSelection().finally(() => refreshHealth()) }, [])
 
   return (
-    <div className="flex min-h-screen flex-col bg-subtle text-ink">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <a href="#main" data-pz-id="shell.skip" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-page focus:px-3 focus:py-2 focus:text-primary">
         Skip to content
       </a>

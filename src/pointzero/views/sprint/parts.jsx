@@ -92,7 +92,7 @@ export function GeneratedField({
             {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
             Formatted view
           </button>
-          {preview && <div className="rounded-md border border-line bg-subtle p-4" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
+          {preview && <div className="rounded-md border border-line bg-page p-4" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
         </div>
       )}
       </AIContent>
