@@ -1,26 +1,46 @@
 // src/pointzero/core/clientFlow.js — the one next step of a client project
-// (Client Discovery update CD-2), from the intake and the hypothesis
-// register. Computed by code; Copilot does not choose it. Pure.
+// (Client Discovery update CD-2), from the intake, phases 2 and 3 and the
+// hypothesis register. Computed by code; Copilot does not choose it. Pure.
+//
+// The order follows the phases: describe the problem, review any drafts,
+// draft the business model, draft the intents, draft hypotheses, close the
+// gaps in the intent map, then fill the most useful missing fact.
 
 import { trackerSummary } from './clientDiscovery.js'
 import { register, isPending } from './hypotheses.js'
+import { BUSINESS_SECTIONS, intentMap, pendingByPhase, entries } from './discovery.js'
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 /**
- * { id, label, reason, phase, field?, onScreen? } or null when nothing is
- * next. `onScreen` names the phase whose screen has its own button for the
- * step, so the header can give only the reason there (PZ-UX-011).
+ * { id, label, reason, phase, field?, section?, onScreen? } or null when
+ * nothing is next. `onScreen` names the phase whose screen has its own
+ * button for the step, so the header gives only the reason there (PZ-UX-011).
  */
 export function nextClientAction(item) {
   if (!String(item?.clientProfile?.problemYours ?? '').trim()) {
     return { id: 'problem', label: 'Describe the problem', reason: 'PointZero needs the problem for every hypothesis.', phase: 'frame', field: 'problemYours' }
   }
+  const pend = pendingByPhase(item)
+  if (pend.business) return { id: 'review-business', label: `Review ${plural(pend.business, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'business', onScreen: 'business' }
+  if (pend.users) return { id: 'review-intents', label: `Review ${plural(pend.users, 'drafted intent', 'drafted intents')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'users', onScreen: 'users' }
   const hs = register(item)
-  if (!hs.length) {
-    return { id: 'draft', label: 'Draft hypotheses', reason: 'The problem is set: PointZero can draft hypotheses to check with the client.', phase: 'validate', onScreen: 'validate' }
+  const pendingH = hs.filter(isPending).length
+  if (pendingH) {
+    return { id: 'review-drafts', label: `Review ${plural(pendingH, 'drafted hypothesis', 'drafted hypotheses')}`, reason: 'Drafts add no confidence until you accept them.', phase: 'validate', onScreen: 'validate' }
   }
-  const pending = hs.filter(isPending).length
-  if (pending) {
-    return { id: 'review-drafts', label: `Review ${pending} drafted ${pending === 1 ? 'hypothesis' : 'hypotheses'}`, reason: 'Drafts add no confidence until you accept them.', phase: 'validate', onScreen: 'validate' }
+  if (BUSINESS_SECTIONS.every((sec) => !entries(item, sec).length)) {
+    return { id: 'draft-business', label: 'Draft the business model', reason: 'The problem is set: PointZero can draft how the client likely makes money, as hypotheses.', phase: 'business', section: 'canvas', onScreen: 'business' }
+  }
+  if (!entries(item, 'intents').length) {
+    return { id: 'draft-intents', label: 'Draft intents', reason: 'Next, what the business, its users and each screen are trying to do.', phase: 'users', onScreen: 'users' }
+  }
+  if (!hs.length) {
+    return { id: 'draft', label: 'Draft hypotheses', reason: 'PointZero can draft hypotheses to check with the client.', phase: 'validate', onScreen: 'validate' }
+  }
+  const gaps = intentMap(item).counts.gaps
+  if (gaps) {
+    return { id: 'gaps', label: `Close ${plural(gaps, 'gap', 'gaps')} in the intent map`, reason: 'An intent with nothing linked to it is a question to ask the client.', phase: 'users', onScreen: 'users' }
   }
   const t = trackerSummary(item)
   const first = t.worthFindingOut[0]

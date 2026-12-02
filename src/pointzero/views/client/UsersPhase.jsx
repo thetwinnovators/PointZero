@@ -1,0 +1,166 @@
+// src/pointzero/views/client/UsersPhase.jsx — phase 3 of Understand a client,
+// D3 (Client Discovery update §3.3, CD-7): business, user and UI intents,
+// linked in the intent map, with the gaps PointZero finds in the links and
+// the conflicts you mark; and the screen inventory built from the UI intents.
+// Personas come in a later update (D4).
+
+import { useState } from 'react'
+import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, X, Zap } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
+import { SelectField, TextField } from '../../design/components/Field.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
+import { isPending } from '../../core/hypotheses.js'
+import {
+  entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, sendToRegister, markConflict, conflicts,
+} from '../../core/discovery.js'
+import EntryCard from './EntryCard.jsx'
+import EntryForm from './EntryForm.jsx'
+import IntentMap from './IntentMap.jsx'
+import ScreenInventory from './ScreenInventory.jsx'
+import { useSectionDraft } from './useSectionDraft.js'
+
+/** Mark the selected intent as conflicting with another, with a note. */
+function ConflictForm({ item, from, onSave, onCancel }) {
+  const others = entries(item, 'intents').filter((e) => e.kind !== 'conflict' && !isPending(e) && e.id !== from.id)
+  const [other, setOther] = useState(others[0]?.id ?? '')
+  const [note, setNote] = useState('')
+  const [tried, setTried] = useState(false)
+  if (!others.length) return <p className="text-caption font-normal text-ink">There is no other intent to mark it against yet.</p>
+  return (
+    <form className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3" aria-label="Mark a conflict"
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (note.trim().length >= 8) onSave(other, note.trim()) }}>
+      <SelectField pzId="users.conflict.with" label="It pulls against" value={other} onChange={(e) => setOther(e.target.value)}
+        options={others.map((o) => ({ value: o.id, label: `${INTENT_KINDS[o.kind].label}: ${entryTitle(item, o).slice(0, 90)}` }))} />
+      <TextField pzId="users.conflict.note" label="Why they conflict" required value={note} onChange={(e) => setNote(e.target.value)}
+        placeholder="Example: Fewer calls, but patients want to be reassured by a person." error={tried && note.trim().length < 8 ? 'Say why, in at least 8 characters.' : undefined} />
+      <div className="flex gap-2">
+        <Button pzId="users.conflict.save" type="submit" variant="secondary" size="sm" icon={Zap}>Mark the conflict</Button>
+        <Button pzId="users.conflict.cancel" variant="tertiary" size="sm" onClick={onCancel}>Cancel</Button>
+      </div>
+    </form>
+  )
+}
+
+export default function UsersPhase({ s, next }) {
+  const { item } = s
+  const [view, setView] = useState('map')
+  const [adding, setAdding] = useState(false)
+  const [selected, setSelected] = useState(null)
+  const [marking, setMarking] = useState(false)
+  const draft = useSectionDraft(s)
+  const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
+  const save = (fn) => s.save(fn(s.latest.current))
+  const map = intentMap(item)
+  const drafts = entries(item, 'intents').filter(isPending)
+  const marked = conflicts(item)
+  const sel = selected ? findEntry(item, 'intents', selected) : null
+
+  const card = (e) => (
+    <EntryCard key={e.id} item={item} section="intents" e={e}
+      onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, 'intents', e.id, fields), 'intents', e.id) : updateEntry(it, 'intents', e.id, fields)))}
+      onAccept={() => save((it) => acceptEntry(it, 'intents', e.id))}
+      onReject={() => save((it) => discardEntry(it, 'intents', e.id))}
+      onDelete={() => { if (selected === e.id) setSelected(null); return save((it) => removeEntry(it, 'intents', e.id)) }}
+      onToRegister={(fields) => save((it) => sendToRegister(it, 'intents', e.id, fields).item)} />
+  )
+  const select = (id) => { setSelected(id); setMarking(false) }
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-h2 text-ink">Understand users and intents</h2>
+          <p className="text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented pzId="users.view" label="Show" value={view} onChange={setView}
+            options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
+          <span className="flex-1" />
+          {!draft.drafting && (
+            <Button pzId="users.draft" variant={next === 'draft-intents' && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+              disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start('intents')}>
+              Draft from Frame
+            </Button>
+          )}
+          <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>
+        </div>
+
+        {draft.drafting && (
+          <Generating label="Drafting business, user and UI intents from Frame…"
+            action={<Button pzId="users.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
+        )}
+
+        {adding && (
+          <div className="rounded-md border border-line bg-page p-4 shadow-card">
+            <EntryForm item={item} section="intents" onCancel={() => setAdding(false)} saveLabel="Add intent"
+              onSave={async (fields) => { await save((it) => addEntry(it, 'intents', fields).item); setAdding(false) }} />
+          </div>
+        )}
+
+        {drafts.length > 0 && (
+          <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h3 id="idrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
+              <p className="text-caption font-normal text-ink">The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">{drafts.map(card)}</div>
+          </section>
+        )}
+
+        {view === 'map' ? (map.counts.intents ? (
+          <>
+            <IntentMap item={item} map={map} selected={selected} onSelect={select} />
+            {sel && (
+              <section aria-label="Selected intent" className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="flex-1 text-h3 text-ink">Selected: {INTENT_KINDS[sel.kind]?.label}</h3>
+                  {!marking && <Button pzId="users.conflict.mark" variant="tertiary" size="sm" icon={Zap} onClick={() => setMarking(true)}>Mark a conflict</Button>}
+                  <Button pzId="users.map.clear" variant="tertiary" size="icon" icon={X} aria-label="Clear the selection" title="Clear" onClick={() => select(null)} />
+                </div>
+                {map.gaps.filter((g) => g.intentId === sel.id).map((g) => (
+                  <p key={g.id} className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />{g.text} Edit it to link it, or ask the client.</p>
+                ))}
+                {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
+                {card(sel)}
+              </section>
+            )}
+            {marked.length > 0 && (
+              <section aria-labelledby="conf-h" className="flex flex-col gap-2">
+                <h3 id="conf-h" className="text-h3 text-ink">Conflicts you marked ({marked.length})</h3>
+                <div className="grid gap-3 sm:grid-cols-2">{marked.map(card)}</div>
+              </section>
+            )}
+          </>
+        ) : !adding && !drafts.length && (
+          <EmptyState icon={Network} title="No intents yet">Draft them from Frame, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>
+        )) : <ScreenInventory item={item} />}
+      </div>
+
+      <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-4 rounded-md border border-line bg-page p-4 shadow-card lg:sticky lg:top-[var(--pz-sprint-top)]">
+        <h3 className="text-h3 text-ink">Gaps and conflicts</h3>
+        <dl className="grid grid-cols-3 gap-2 text-center">
+          {[['Intents', map.counts.intents], ['Gaps', map.counts.gaps], ['Conflicts', map.counts.conflicts]].map(([k, v]) => (
+            <div key={k} className="flex flex-col rounded-sm border border-line px-2 py-1.5"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+          ))}
+        </dl>
+        {map.counts.gaps ? (
+          <ul className="flex flex-col gap-1.5">
+            {map.gaps.filter((g) => g.severity === 'gap').map((g) => (
+              <li key={g.id}>
+                <button type="button" data-pz-id="users.gap" data-pz-entity-id={g.intentId} onClick={() => { setView('map'); select(g.intentId) }}
+                  className="flex w-full items-start gap-1.5 rounded-sm px-1 py-1 text-left text-body text-ink hover:bg-subtle">
+                  <AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />
+                  <span><span className="block">{g.text}</span><span className="block text-caption font-normal">{g.about.slice(0, 90)}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-body text-ink">{map.counts.intents ? 'No gaps: every intent is linked.' : 'Add intents to see the gaps.'}</p>}
+        {map.counts.untested > 0 && <p className="text-body text-ink">{map.counts.untested} {map.counts.untested === 1 ? 'intent has' : 'intents have'} no hypothesis to test {map.counts.untested === 1 ? 'it' : 'them'}. Use Make a hypothesis on an intent.</p>}
+        <p className="text-caption font-normal text-ink">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
+      </aside>
+    </div>
+  )
+}

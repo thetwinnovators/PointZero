@@ -3,8 +3,9 @@
 // next step), the five-phase stepper, and the current phase. Same layout as
 // an idea project's workspace, so both kinds are learned once (UX-2, UX-8).
 //
-// Built so far: Frame (D1) and the hypothesis register in phase 5 (D2).
-// Phases 2 to 4 say what they will hold and that they come in a later update.
+// Built so far: Frame (D1), the business and intents phases (D3) and the
+// hypothesis register in phase 5 (D2). Phase 4 says what it will hold and
+// that it comes in a later update.
 // Copilot gets a masked copy of the project (CD-14) and cannot run idea
 // actions here (its host kind is 'client'). Drafted hypotheses also wait in
 // Review, the same queue an idea project uses (CD-20).
@@ -22,19 +23,31 @@ import { pendingCount } from '../../core/review.js'
 import { CD_PHASES, MODES, trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
 import { readiness } from '../../core/hypotheses.js'
 import { nextClientAction } from '../../core/clientFlow.js'
+import { businessSummary, intentMap, pendingByPhase } from '../../core/discovery.js'
 import FramePhase from './FramePhase.jsx'
 import ValidatePhase from './ValidatePhase.jsx'
+import BusinessPhase from './BusinessPhase.jsx'
+import UsersPhase from './UsersPhase.jsx'
 import { focusIntake } from './focusIntake.js'
 
 const PHASE_KEYS = CD_PHASES.map((p) => p.key)
-const PHASE_VIEW = { frame: FramePhase, validate: ValidatePhase }
+const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, validate: ValidatePhase }
 
 /** Each phase's state on the stepper. */
 function phaseStates(item, current) {
   const t = trackerSummary(item)
   const r = readiness(item)
-  const note = { frame: `${t.completeness}% known`, validate: r.total || r.pending ? `${r.total} ${r.total === 1 ? 'hypothesis' : 'hypotheses'}${r.pending ? `, ${r.pending} to review` : ''}` : 'Not started' }
-  const done = { frame: t.completeness >= 100, validate: false }
+  const b = businessSummary(item)
+  const m = intentMap(item)
+  const pend = pendingByPhase(item)
+  const review = (n) => (n ? `, ${n} to review` : '')
+  const note = {
+    frame: `${t.completeness}% known`,
+    business: b.total || pend.business ? `${b.total} ${b.total === 1 ? 'entry' : 'entries'}${review(pend.business)}` : 'Not started',
+    users: m.counts.intents || pend.users ? `${m.counts.intents} ${m.counts.intents === 1 ? 'intent' : 'intents'}, ${m.counts.gaps} ${m.counts.gaps === 1 ? 'gap' : 'gaps'}${review(pend.users)}` : 'Not started',
+    validate: r.total || r.pending ? `${r.total} ${r.total === 1 ? 'hypothesis' : 'hypotheses'}${review(r.pending)}` : 'Not started',
+  }
+  const done = { frame: t.completeness >= 100, business: false, users: false, validate: false }
   return Object.fromEntries(CD_PHASES.map((p) => [p.key, p.ready
     ? { state: done[p.key] ? 'done' : current === p.key ? 'current' : 'open', note: note[p.key] }
     : { state: 'locked', note: 'In a later update' }]))

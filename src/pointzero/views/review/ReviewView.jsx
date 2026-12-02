@@ -20,6 +20,7 @@ import { Section } from '../sprint/parts.jsx'
 import { GROUPS, queue, decide, downstreamOf, impactText, targetLabel, resolveRerun, canSignOff, signOff, signedOff } from '../../core/review.js'
 import { reviewAssumption } from '../../core/assumptions.js'
 import { acceptDraft, discardDraft } from '../../core/hypotheses.js'
+import { acceptEntry, discardEntry } from '../../core/discovery.js'
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { askCopilot } from '../../core/copilot/host.js'
 import { showMe } from '../copilot/guideStore.js'
@@ -40,7 +41,8 @@ function Detail({ s, r, onDone }) {
   const isField = FIELDS.includes(r.target)
   const isStage = STAGE_KEYS.includes(r.target)
   const isHypothesis = r.kind === 'hypothesis'
-  const editable = r.source === 'assumption' || isField || isHypothesis || r.kind === 'attachment-summary' || r.kind === 'provisional'
+  const isDiscovery = r.kind === 'discovery' && !!r.section
+  const editable = r.source === 'assumption' || isField || isHypothesis || isDiscovery || r.kind === 'attachment-summary' || r.kind === 'provisional'
   const current = isField ? String(s.item[r.target] ?? '') : String(r.text ?? '')
   const log = (outcome, before, after) => auditCopilot({ sprintId: s.item.id, action: 'review', outcome, args: { id: r.id, target: r.target, before: before?.slice?.(0, 400) ?? null, after: after?.slice?.(0, 400) ?? null }, detail: r.title })
 
@@ -58,6 +60,13 @@ function Detail({ s, r, onDone }) {
       // A drafted hypothesis (CD-20): the decision is applied to the register too.
       if (isHypothesis && action !== 'skip') {
         const next = action === 'reject' ? discardDraft(base, r.entity) : acceptDraft(base, r.entity, { text: action === 'edit' ? payload.text : null })
+        await s.save(next)
+        log({ approve: 'approved', edit: 'edited', reject: 'rejected' }[action] ?? action, r.text, payload.text ?? null)
+        onDone(); return
+      }
+      // A drafted Canvas card, step, stakeholder, intent or conflict (D3): applied to its section too.
+      if (isDiscovery && action !== 'skip') {
+        const next = action === 'reject' ? discardEntry(base, r.section, r.entity) : acceptEntry(base, r.section, r.entity, { text: action === 'edit' ? payload.text : null })
         await s.save(next)
         log({ approve: 'approved', edit: 'edited', reject: 'rejected' }[action] ?? action, r.text, payload.text ?? null)
         onDone(); return

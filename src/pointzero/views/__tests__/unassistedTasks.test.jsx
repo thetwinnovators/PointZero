@@ -3,7 +3,7 @@
 // done with the screen alone, and every control it uses must be one that
 // study mode (?study=unassisted) leaves on screen.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const store = vi.hoisted(() => ({ items: [], saved: [] }))
@@ -149,5 +149,29 @@ describe('core tasks with no Copilot and no help', () => {
     use(screen.getByRole('button', { name: 'Add to the register' }))
     await waitFor(() => expect(store.items[0].hypotheses?.[0]).toMatchObject({ risk: 'high', status: 'assumed' }))
     expect(await screen.findByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+  })
+
+  it('11. write down how the client most likely makes money, and turn it into a hypothesis to check', async () => {
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [], businessModel: [] }]
+    app('/sprints/c1?phase=business')
+    use(await screen.findByRole('button', { name: 'Add to Revenue streams' }))
+    fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Most revenue comes from NHS prescription fees.' } })
+    use(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    use(await screen.findByRole('button', { name: 'Make a hypothesis' }))
+    use(screen.getByRole('button', { name: 'Add to the register' }))
+    await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
+    expect(store.items[0].businessModel[0].hypothesisIds).toEqual([store.items[0].hypotheses[0].id])
+  })
+
+  it('12. find something in the intent map that nothing links to, and say why it matters', async () => {
+    const e = (id, x) => ({ id, basis: { kind: 'you' }, hypothesisIds: [], origin: 'you', review: null, history: [], ...x })
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [],
+      intents: [e('in_b', { kind: 'business', text: 'Fewer refill calls.', serves: [] }), e('in_u', { kind: 'user', text: 'see when my refill is ready', serves: ['in_b'] })] }]
+    app('/sprints/c1?phase=users')
+    const gaps = await screen.findByRole('complementary', { name: 'Gaps and conflicts' })
+    const gap = within(gaps).getByRole('button', { name: /No screen or step lets users do this/ })
+    use(gap)
+    const selected = await screen.findByRole('region', { name: 'Selected intent' })
+    expect(selected.textContent).toMatch(/No screen or step lets users do this\. Edit it to link it, or ask the client\./)
   })
 })

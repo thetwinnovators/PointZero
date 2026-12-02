@@ -38,8 +38,9 @@ export interface FieldSpec {
 // reviewSignoff (the review queue). 10: provenance (who wrote each field).
 // 11: projectMode, clientProfile, knownUnknown, anonymize (Client Discovery D1).
 // 12: hypotheses, hypothesisRuns (the hypothesis register, D2).
+// 13: businessModel, operationsMap, stakeholders, intents, discoveryRuns (D3).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 12
+export const SCHEMA_VERSION = 13
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -147,6 +148,15 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'hypotheses',          column: 'hypotheses_json',       kind: 'json', empty: [], sqlDefault: "'[]'" },
   // Each "Draft from Frame" run with the model's raw output, kept (newest 5).
   { key: 'hypothesisRuns',      column: 'hypothesis_runs_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // Understand the business and intents (D3): Canvas cards, operations steps,
+  // stakeholders and business/user/UI intents (with links and conflicts), each
+  // labelled with where it came from; model drafts stay Pending review.
+  { key: 'businessModel',       column: 'business_model_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'operationsMap',       column: 'operations_map_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'stakeholders',        column: 'stakeholders_json',     kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'intents',             column: 'intents_json',          kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // The model's raw answers when drafting those sections (newest 8).
+  { key: 'discoveryRuns',       column: 'discovery_runs_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

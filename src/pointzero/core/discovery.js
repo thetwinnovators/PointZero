@@ -1,0 +1,654 @@
+// src/pointzero/core/discovery.js — phases 2 and 3 of a client project
+// (Client Discovery update §3.2, §3.3, CD-6, CD-7; phase D3): the business
+// model as Canvas cards, the operations map, the stakeholder map, and the
+// business, user and UI intents with the intent map and the screen inventory.
+// Pure; no React.
+//
+// Every entry is labelled with where it came from, the same labels the
+// hypothesis register uses (CD-5). A model draft is Pending review until the
+// person accepts it, and counts for nothing until then: it is not on the
+// maps, not in the gaps and not in the inventory. An entry can be sent to the
+// register as a hypothesis; it stays linked, and once that hypothesis is
+// checked the entry carries its label (Validated, Invalidated).
+//
+// Gaps in the intent map are found by code from the links. Conflicts are
+// marked by the person; the model may suggest one, Pending review.
+
+import { addReviewItems, decide, newReviewItem } from './review.js'
+import { INTAKE_FIELDS, intakeField, maskClient, maskItem, projectTitle } from './clientDiscovery.js'
+import { STATUS, register, isPending, statusForBasis, addHypothesis } from './hypotheses.js'
+
+const iso = () => new Date().toISOString()
+let seq = 0
+const newId = (p) => `${p}_${Date.now().toString(36)}${(seq++).toString(36)}`
+const str = (v, max = 400) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
+
+// ── The business model framework (built so another can be added later) ──────
+
+/** The Business Model Canvas, as cards (§3.2): 8 blocks, in reading order. */
+export const CANVAS = {
+  key: 'canvas',
+  label: 'Business Model Canvas',
+  blocks: [
+    { key: 'partners', label: 'Key partners', ask: 'Who they rely on outside the business.' },
+    { key: 'activities', label: 'Key activities', ask: 'What they must do well to deliver.' },
+    { key: 'resources', label: 'Key resources', ask: 'What they need to have: people, systems, licences.' },
+    { key: 'value', label: 'Value proposition', ask: 'Why customers choose them.' },
+    { key: 'channels', label: 'Channels', ask: 'How they reach and serve customers.' },
+    { key: 'segments', label: 'Customer segments', ask: 'Who they serve.' },
+    { key: 'costs', label: 'Cost structure', ask: 'What costs the most to run.' },
+    { key: 'revenue', label: 'Revenue streams', ask: 'Where the money comes from.' },
+  ],
+}
+export const FRAMEWORKS = { canvas: CANVAS }
+export const frameworkOf = (item) => FRAMEWORKS[item?.businessFramework] ?? CANVAS
+const BLOCK_KEYS = CANVAS.blocks.map((b) => b.key)
+export const blockLabel = (k) => CANVAS.blocks.find((b) => b.key === k)?.label ?? k
+
+export const STAKEHOLDER_GROUPS = [
+  { value: 'decision', label: 'Decision maker' },
+  { value: 'user', label: 'User' },
+  { value: 'operator', label: 'Operator or staff' },
+  { value: 'partner', label: 'Partner or supplier' },
+  { value: 'regulator', label: 'Regulator' },
+  { value: 'other', label: 'Other' },
+]
+export const INFLUENCE = [
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+]
+export const HEARD = [
+  { value: 'no', label: 'Not yet' },
+  { value: 'yes', label: 'Yes' },
+]
+const optLabel = (opts, v) => opts.find((o) => o.value === v)?.label ?? ''
+
+/** The three kinds of intent (§3.3), what each records, and which kinds it can serve. */
+export const INTENT_KINDS = {
+  business: {
+    label: 'Business intent', plural: 'Business intents', hypothesisType: 'business', serves: [],
+    fields: [
+      { key: 'text', label: 'What the organisation wants to achieve', kind: 'textarea', required: true, min: 8, placeholder: 'Example: Cut the time staff spend on prescription phone calls.' },
+      { key: 'why', label: 'Why it matters to them', kind: 'text', placeholder: 'Example: Pharmacists are needed at the counter, not on the phone.' },
+      { key: 'measure', label: 'How they would measure it', kind: 'text', placeholder: 'Example: Calls about prescriptions per store per day.' },
+    ],
+  },
+  user: {
+    label: 'User intent', plural: 'User intents', hypothesisType: 'user', serves: ['business'],
+    fields: [
+      { key: 'segment', label: 'Who', kind: 'text', placeholder: 'Example: Patients on repeat medication' },
+      { key: 'text', label: 'I want to…', kind: 'textarea', required: true, min: 8, placeholder: 'Example: know when my prescription is ready' },
+      { key: 'soThat', label: '…so that', kind: 'text', placeholder: 'Example: I only go to the pharmacy once.' },
+      { key: 'trigger', label: 'When it happens', kind: 'text', placeholder: 'Example: A few days after asking for a refill' },
+      { key: 'success', label: 'They know it worked when', kind: 'text', placeholder: 'Example: They collect it on the first visit.' },
+    ],
+  },
+  ui: {
+    label: 'UI intent', plural: 'UI intents', hypothesisType: 'ux', serves: ['user', 'business'],
+    fields: [
+      { key: 'screen', label: 'Screen, step or touchpoint', kind: 'text', required: true, min: 2, placeholder: 'Example: Prescription status page' },
+      { key: 'text', label: 'It must let the user…', kind: 'textarea', required: true, min: 8, placeholder: 'Example: see whether each item is ready, and when it will be' },
+      { key: 'communicate', label: 'It must tell them…', kind: 'text', placeholder: 'Example: what to do if an item is out of stock' },
+    ],
+  },
+}
+export const INTENT_KIND_KEYS = ['business', 'user', 'ui']
+
+/**
+ * The sections (§3.2, §3.3): where each is stored, what an entry records,
+ * the hypothesis type it becomes, and its screen anchor. Intents keep their
+ * fields per kind (INTENT_KINDS); a conflict is an intents entry of kind
+ * 'conflict' linking two intents.
+ */
+export const SECTIONS = {
+  canvas: {
+    key: 'canvas', store: 'businessModel', phase: 'business', title: 'Business model', noun: 'card', hypothesisType: 'business', anchor: 'business.entry',
+    fields: [
+      { key: 'block', label: 'Canvas block', kind: 'select', options: CANVAS.blocks.map((b) => ({ value: b.key, label: b.label })), required: true },
+      { key: 'text', label: 'What you think', kind: 'textarea', required: true, min: 8, placeholder: 'Example: Most revenue comes from prescription fees, not shop sales.' },
+    ],
+  },
+  operations: {
+    key: 'operations', store: 'operationsMap', phase: 'business', title: 'Operations', noun: 'step', hypothesisType: 'operations', anchor: 'business.entry',
+    fields: [
+      { key: 'text', label: 'Step', kind: 'text', required: true, min: 4, placeholder: 'Example: Pharmacist checks the prescription' },
+      { key: 'who', label: 'Who does it', kind: 'text', placeholder: 'Example: Pharmacist' },
+      { key: 'systems', label: 'Systems and tools likely used', kind: 'text', placeholder: 'Example: Dispensing system, phone' },
+      { key: 'bottleneck', label: 'Likely bottleneck', kind: 'text', placeholder: 'Leave empty if you see none.' },
+    ],
+  },
+  stakeholders: {
+    key: 'stakeholders', store: 'stakeholders', phase: 'business', title: 'Stakeholders', noun: 'stakeholder', hypothesisType: 'stakeholder', anchor: 'business.entry',
+    fields: [
+      { key: 'text', label: 'Who', kind: 'text', required: true, min: 3, placeholder: 'Example: Store managers' },
+      { key: 'group', label: 'Group', kind: 'select', options: STAKEHOLDER_GROUPS },
+      { key: 'goals', label: 'Likely goals', kind: 'text', placeholder: 'Example: Fewer queues at the counter' },
+      { key: 'concerns', label: 'Likely concerns', kind: 'text', placeholder: 'Example: A new system that slows staff down' },
+      { key: 'influence', label: 'Influence', kind: 'select', options: INFLUENCE },
+      { key: 'heard', label: 'Have you heard from them?', kind: 'select', options: HEARD },
+    ],
+  },
+  intents: { key: 'intents', store: 'intents', phase: 'users', title: 'Intents', noun: 'intent', anchor: 'users.entry' },
+}
+export const SECTION_KEYS = Object.keys(SECTIONS)
+export const BUSINESS_SECTIONS = ['canvas', 'operations', 'stakeholders']
+
+/** The fields an entry of this section (and intent kind) records. */
+export const fieldsOf = (section, kind) => (section === 'intents' ? INTENT_KINDS[kind]?.fields ?? [] : SECTIONS[section]?.fields ?? [])
+const DEFAULTS = { group: 'other', influence: 'medium', heard: 'no', block: 'value' }
+
+export const entries = (item, section) => (Array.isArray(item?.[SECTIONS[section]?.store]) ? item[SECTIONS[section].store] : [])
+/** Accepted entries only: what counts. */
+export const accepted = (item, section) => entries(item, section).filter((e) => !isPending(e))
+export const intentsOf = (item, kind, { all = false } = {}) => (all ? entries(item, 'intents') : accepted(item, 'intents')).filter((e) => e.kind === kind)
+export const findEntry = (item, section, id) => entries(item, section).find((e) => e.id === id) ?? null
+
+/** Which section an entry id lives in, or null. */
+export function sectionOfEntry(item, id) {
+  for (const s of SECTION_KEYS) if (findEntry(item, s, id)) return s
+  return null
+}
+
+// ── Labels (CD-5) ─────────────────────────────────────────────────────────────
+
+/**
+ * The label an entry shows: the label of a checked hypothesis it is linked to
+ * (Validated or Invalidated) when there is one, else of a linked accepted
+ * hypothesis, else from where the entry came from. { status, via } where via
+ * is 'register' when it comes from the register.
+ */
+export function labelOf(item, e) {
+  const linked = (e?.hypothesisIds ?? []).map((id) => register(item).find((h) => h.id === id)).filter((h) => h && !isPending(h))
+  const checked = linked.find((h) => STATUS[h.status]?.resolved)
+  if (checked) return { status: checked.status, via: 'register' }
+  if (linked[0]) return { status: linked[0].status, via: 'register' }
+  return { status: statusForBasis(e?.basis?.kind), via: null }
+}
+
+/** The hypotheses linked to an entry (accepted or not). */
+export const linkedHypotheses = (item, e) => (e?.hypothesisIds ?? []).map((id) => register(item).find((h) => h.id === id)).filter(Boolean)
+
+// ── Changes (all return a new item) ───────────────────────────────────────────
+
+function withList(item, section, list) { return { ...item, [SECTIONS[section].store]: list, updatedAt: iso() } }
+
+function cleanFields(section, kind, fields) {
+  const out = {}
+  for (const f of fieldsOf(section, kind)) {
+    let v = fields[f.key]
+    if (f.kind === 'select') v = f.options.some((o) => o.value === v) ? v : DEFAULTS[f.key] ?? f.options[0].value
+    else v = String(v ?? '').trim().slice(0, f.kind === 'textarea' ? 600 : 300)
+    out[f.key] = v
+  }
+  return out
+}
+
+function cleanBasis(b) {
+  const kind = ['you', 'client', 'public', 'attachment', 'model'].includes(b?.kind) ? b.kind : 'you'
+  return { kind, note: str(b?.note, 300), source: kind === 'public' && b?.source ? { name: str(b.source.name, 200), date: b.source.date || null } : null, fields: (b?.fields ?? []).filter((k) => intakeField(k)) }
+}
+
+/** Ids of intents an intent of `kind` may serve. */
+const servable = (item, kind, ids) => (Array.isArray(ids) ? ids : []).filter((id) => {
+  const t = findEntry(item, 'intents', id)
+  return t && INTENT_KINDS[kind]?.serves.includes(t.kind)
+})
+
+/** An entry you wrote. `fields.kind` picks the intent kind. Returns { item, entry }. */
+export function addEntry(item, section, fields, { at = iso() } = {}) {
+  const kind = section === 'intents' ? (INTENT_KIND_KEYS.includes(fields.kind) ? fields.kind : 'business') : section
+  const e = {
+    id: newId(section === 'intents' ? 'in' : 'dx'),
+    kind,
+    ...cleanFields(section, kind, fields),
+    basis: cleanBasis(fields.basis),
+    ...(section === 'intents' ? { serves: servable(item, kind, fields.serves) } : {}),
+    hypothesisIds: (fields.hypothesisIds ?? []).filter((id) => register(item).some((h) => h.id === id)),
+    origin: 'you', model: null, review: null,
+    createdAt: at, updatedAt: at, history: [{ at, by: 'you', change: 'added' }],
+  }
+  return { item: withList(item, section, [...entries(item, section), e]), entry: e }
+}
+
+/** Edit an entry: its fields, basis, links. */
+export function updateEntry(item, section, id, patch, { at = iso() } = {}) {
+  return withList(item, section, entries(item, section).map((e) => {
+    if (e.id !== id) return e
+    const next = { ...e }
+    const fields = cleanFields(section, e.kind, { ...e, ...patch })
+    const changed = Object.keys(fields).filter((k) => fields[k] !== e[k])
+    Object.assign(next, fields)
+    if ('basis' in patch) { next.basis = cleanBasis({ ...e.basis, ...patch.basis }); changed.push('basis') }
+    if ('serves' in patch && section === 'intents') { next.serves = servable(item, e.kind, patch.serves); changed.push('serves') }
+    if ('note' in patch && e.kind === 'conflict') { next.note = str(patch.note, 400); changed.push('note') }
+    if ('hypothesisIds' in patch) { next.hypothesisIds = patch.hypothesisIds.filter((h) => register(item).some((x) => x.id === h)); changed.push('hypotheses') }
+    if (!changed.length) return e
+    if (e.origin === 'model' && changed.some((k) => fieldsOf(section, e.kind).some((f) => f.key === k))) next.editedByYou = true
+    return { ...next, updatedAt: at, history: [...(e.history ?? []), { at, by: 'you', change: 'edited', fields: changed }] }
+  }))
+}
+
+/** Move an operations step earlier (-1) or later (+1). */
+export function moveEntry(item, section, id, by) {
+  const list = [...entries(item, section)]
+  const i = list.findIndex((e) => e.id === id)
+  const j = i + by
+  if (i < 0 || j < 0 || j >= list.length) return item
+  ;[list[i], list[j]] = [list[j], list[i]]
+  return withList(item, section, list)
+}
+
+const reviewItemFor = (item, id) => (item?.reviewItems ?? []).find((r) => r.kind === 'discovery' && r.entity === id)
+
+/** Remove an entry, and every link to it. A pending draft is rejected in Review too. */
+export function removeEntry(item, section, id, { at = iso() } = {}) {
+  if (!findEntry(item, section, id)) return item
+  let list = entries(item, section).filter((e) => e.id !== id)
+  if (section === 'intents') {
+    const gone = new Set([id])
+    for (const e of list) if (e.kind === 'conflict' && (e.a === id || e.b === id)) gone.add(e.id)
+    list = list.filter((e) => !gone.has(e.id)).map((e) => (e.serves?.includes(id) ? { ...e, serves: e.serves.filter((x) => x !== id) } : e))
+    let next = withList(item, section, list)
+    for (const g of gone) { const rv = reviewItemFor(next, g); if (rv) next = decide(next, rv.id, 'reject', { at }).item }
+    return next
+  }
+  let next = withList(item, section, list)
+  const rv = reviewItemFor(next, id)
+  if (rv) next = decide(next, rv.id, 'reject', { at }).item
+  return next
+}
+
+/** Accept a draft, as it is or with its main text edited. Its review item is approved or edited. */
+export function acceptEntry(item, section, id, { text = null, at = iso() } = {}) {
+  const e = findEntry(item, section, id)
+  if (!e || !isPending(e)) return item
+  const main = e.kind === 'conflict' ? 'note' : 'text'
+  const value = text != null && String(text).trim() ? String(text).trim().slice(0, 600) : e[main]
+  const edited = value !== e[main]
+  let next = withList(item, section, entries(item, section).map((x) => (x.id === id
+    ? { ...x, [main]: value, review: 'accepted', editedByYou: x.editedByYou || edited, updatedAt: at, history: [...(x.history ?? []), { at, by: 'you', change: edited ? 'accepted, edited' : 'accepted' }] }
+    : x)))
+  const rv = reviewItemFor(next, id)
+  if (rv) next = decide(next, rv.id, edited ? 'edit' : 'approve', { text: value, at }).item
+  return next
+}
+
+export const discardEntry = (item, section, id, opts) => removeEntry(item, section, id, opts)
+
+/** Link or unlink a register hypothesis to an entry. */
+export function linkHypothesis(item, section, id, hypothesisId, on = true) {
+  const e = findEntry(item, section, id)
+  if (!e || !register(item).some((h) => h.id === hypothesisId)) return item
+  const ids = new Set(e.hypothesisIds ?? [])
+  if (on) ids.add(hypothesisId)
+  else ids.delete(hypothesisId)
+  return updateEntry(item, section, id, { hypothesisIds: [...ids] })
+}
+
+const lower = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s)
+const bare = (s) => String(s ?? '').trim().replace(/[.!?]+$/, '')
+
+/** A first wording of the hypothesis an entry becomes; you edit it before adding. */
+export function hypothesisWording(section, e) {
+  switch (e.kind) {
+    case 'canvas': return `We believe that ${lower(bare(e.text))} (${blockLabel(e.block).toLowerCase()}).`
+    case 'operations': return `We believe that "${bare(e.text)}" is a step in how the work gets done${e.bottleneck ? `, and that it is slowed by ${lower(bare(e.bottleneck))}` : ''}.`
+    case 'stakeholders': return `We believe that ${lower(bare(e.text))}${e.goals ? ` want ${lower(bare(e.goals))}` : ' matter to this work'}${e.concerns ? ` and worry about ${lower(bare(e.concerns))}` : ''}.`
+    case 'business': return `We believe that the client wants to ${lower(bare(e.text)).replace(/^to /, '')}${e.why ? ` because ${lower(bare(e.why))}` : ''}.`
+    case 'user': return `We believe that ${e.segment ? lower(bare(e.segment)) : 'users'} want to ${lower(bare(e.text)).replace(/^(i want to|to) /i, '')}${e.soThat ? ` so that ${lower(bare(e.soThat))}` : ''}.`
+    case 'ui': return `We believe that ${lower(bare(e.screen))} must let the user ${lower(bare(e.text))}.`
+    default: return ''
+  }
+}
+
+/** The hypothesis type an entry becomes. */
+export const hypothesisTypeOf = (section, e) => (section === 'intents' ? INTENT_KINDS[e.kind]?.hypothesisType : SECTIONS[section]?.hypothesisType) ?? 'business'
+
+/** Add a hypothesis made from an entry, linked to it. Returns { item, hypothesis }. */
+export function sendToRegister(item, section, id, fields, opts) {
+  if (!findEntry(item, section, id)) return { item, hypothesis: null }
+  const { item: withH, hypothesis } = addHypothesis(item, fields, opts)
+  return { item: linkHypothesis(withH, section, id, hypothesis.id), hypothesis }
+}
+
+/** Mark two intents as conflicting, with a note. Yours counts at once. Returns { item, entry }. */
+export function markConflict(item, a, b, note, { at = iso() } = {}) {
+  const ia = findEntry(item, 'intents', a), ib = findEntry(item, 'intents', b)
+  if (!ia || !ib || a === b || ia.kind === 'conflict' || ib.kind === 'conflict') return { item, entry: null }
+  if (conflicts(item, { all: true }).some((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a))) return { item, entry: null }
+  const e = { id: newId('cf'), kind: 'conflict', a, b, note: str(note, 400), basis: { kind: 'you', note: '', source: null, fields: [] }, hypothesisIds: [], origin: 'you', model: null, review: null, createdAt: at, updatedAt: at, history: [{ at, by: 'you', change: 'added' }] }
+  return { item: withList(item, 'intents', [...entries(item, 'intents'), e]), entry: e }
+}
+
+export const conflicts = (item, { all = false } = {}) => (all ? entries(item, 'intents') : accepted(item, 'intents')).filter((e) => e.kind === 'conflict')
+
+// ── The intent map and its gaps (CD-7, test 9), computed by code ─────────────
+
+const shortText = (e) => (e.kind === 'ui' ? `${e.screen}: ${e.text}` : e.text)
+
+/**
+ * The intent map from accepted intents: the three columns, the links between
+ * them, the hypotheses that test them, the gaps and the conflicts.
+ *
+ * Gaps: a business intent no user intent serves; a user intent that serves
+ * no business intent, or that no UI intent serves; a UI intent that serves
+ * no user intent. "Untested": an intent with no hypothesis in the register.
+ */
+export function intentMap(item) {
+  const business = intentsOf(item, 'business'), user = intentsOf(item, 'user'), ui = intentsOf(item, 'ui')
+  const all = [...business, ...user, ...ui]
+  const ids = new Set(all.map((e) => e.id))
+  const edges = []
+  for (const e of [...user, ...ui]) for (const t of e.serves ?? []) if (ids.has(t)) edges.push({ from: e.id, to: t, kind: 'serves' })
+  const hypIds = new Set()
+  for (const e of all) for (const h of linkedHypotheses(item, e)) if (!isPending(h)) { edges.push({ from: e.id, to: h.id, kind: 'tests' }); hypIds.add(h.id) }
+  const hypotheses = register(item).filter((h) => hypIds.has(h.id))
+  const servedBy = (id, kind) => all.filter((e) => e.kind === kind && (e.serves ?? []).includes(id))
+  const gaps = []
+  const gap = (e, text, severity = 'gap') => gaps.push({ id: `${e.id}:${gaps.length}`, intentId: e.id, kind: e.kind, severity, text, about: shortText(e) })
+  for (const e of business) if (!servedBy(e.id, 'user').length) gap(e, 'No user intent serves this business intent.')
+  for (const e of user) {
+    if (!(e.serves ?? []).some((t) => business.some((b) => b.id === t))) gap(e, 'This user intent serves no business intent.')
+    if (!servedBy(e.id, 'ui').length) gap(e, 'No screen or step lets users do this.')
+  }
+  for (const e of ui) if (!(e.serves ?? []).some((t) => user.some((u) => u.id === t))) gap(e, 'This UI intent serves no user intent.')
+  for (const e of all) if (!linkedHypotheses(item, e).some((h) => !isPending(h))) gap(e, 'Nothing in the register tests it.', 'untested')
+  const marked = conflicts(item).filter((c) => ids.has(c.a) && ids.has(c.b))
+  return {
+    business, user, ui, hypotheses, edges, gaps, conflicts: marked,
+    counts: { intents: all.length, gaps: gaps.filter((g) => g.severity === 'gap').length, untested: gaps.filter((g) => g.severity === 'untested').length, conflicts: marked.length },
+  }
+}
+
+/** Everything linked to one node of the map (both ways), for highlighting. */
+export function connectedTo(map, id) {
+  const out = new Set([id])
+  let grew = true
+  while (grew) {
+    grew = false
+    for (const e of map.edges) {
+      // Follow serves both ways along the chain; a hypothesis only from its intent.
+      if (out.has(e.from) && !out.has(e.to)) { out.add(e.to); grew = true }
+      if (e.kind === 'serves' && out.has(e.to) && !out.has(e.from)) { out.add(e.from); grew = true }
+    }
+  }
+  return out
+}
+
+// ── The screen inventory (Q6, 2026-12-02) ─────────────────────────────────────
+
+/**
+ * One row per accepted UI intent: the screen or step, what it must let the
+ * user do and tell them, the user and business intents it serves (directly,
+ * or through a user intent), the hypotheses that test it, and its label.
+ */
+export function screenInventory(item) {
+  const user = intentsOf(item, 'user'), business = intentsOf(item, 'business')
+  return intentsOf(item, 'ui').map((e) => {
+    const users = user.filter((u) => e.serves?.includes(u.id))
+    const viaUsers = users.flatMap((u) => u.serves ?? [])
+    const biz = business.filter((b) => e.serves?.includes(b.id) || viaUsers.includes(b.id))
+    return {
+      id: e.id, screen: e.screen, mustLet: e.text, communicate: e.communicate ?? '',
+      userIntents: users.map((u) => (u.segment ? `${u.segment}: ${u.text}` : u.text)),
+      businessIntents: biz.map((b) => b.text),
+      hypotheses: linkedHypotheses(item, e).filter((h) => !isPending(h)).map((h) => ({ statement: h.statement, label: STATUS[h.status]?.label })),
+      label: STATUS[labelOf(item, e).status]?.label,
+    }
+  }).sort((a, b) => a.screen.localeCompare(b.screen))
+}
+
+export const COVER_NOTE = 'This document contains hypotheses to validate.'
+
+const mdCell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim() || '–'
+
+/** The screen inventory as Markdown, masked when Anonymize is on, with the cover note (CD-5). */
+export function inventoryMarkdown(item, { at = iso() } = {}) {
+  const m = maskItem(item)
+  const rows = screenInventory(m)
+  const lines = [
+    `# Screen inventory: ${projectTitle(item)}`,
+    '',
+    `> ${COVER_NOTE} Every row is a hypothesis about what a screen must do until it is checked with the client or real users.`,
+    '',
+    `Made by PointZero on ${at.slice(0, 10)} from ${rows.length} UI ${rows.length === 1 ? 'intent' : 'intents'}.`,
+    '',
+    '| Screen or step | Must let the user | Must tell them | Serves user intents | Serves business intents | Tested by | Label |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    ...rows.map((r) => `| ${mdCell(r.screen)} | ${mdCell(r.mustLet)} | ${mdCell(r.communicate)} | ${mdCell(r.userIntents.join('; '))} | ${mdCell(r.businessIntents.join('; '))} | ${mdCell(r.hypotheses.map((h) => `${h.statement} (${h.label})`).join('; '))} | ${mdCell(r.label)} |`),
+  ]
+  if (!rows.length) lines.push('', 'No UI intents yet.')
+  return `${lines.join('\n')}\n`
+}
+
+const csvCell = (s) => {
+  const v = String(s ?? '').replace(/\r?\n/g, ' ')
+  // A leading = + - @ would run as a formula in a spreadsheet: prefix it.
+  const safe = /^[=+\-@]/.test(v) ? `'${v}` : v
+  return /[",;\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
+
+/** The screen inventory as CSV (one header row, the cover note as the first line), masked. */
+export function inventoryCsv(item) {
+  const rows = screenInventory(maskItem(item))
+  const head = ['Screen or step', 'Must let the user', 'Must tell them', 'Serves user intents', 'Serves business intents', 'Tested by', 'Label']
+  return [
+    csvCell(COVER_NOTE),
+    head.map(csvCell).join(','),
+    ...rows.map((r) => [r.screen, r.mustLet, r.communicate, r.userIntents.join('; '), r.businessIntents.join('; '), r.hypotheses.map((h) => `${h.statement} (${h.label})`).join('; '), r.label].map(csvCell).join(',')),
+  ].join('\r\n') + '\r\n'
+}
+
+// ── Summaries ─────────────────────────────────────────────────────────────────
+
+/** What phase 2 holds, computed by code: counts, drafts, empty blocks, who you have not heard from, bottlenecks. */
+export function businessSummary(item) {
+  const cards = accepted(item, 'canvas'), steps = accepted(item, 'operations'), people = accepted(item, 'stakeholders')
+  const pending = BUSINESS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0)
+  return {
+    cards: cards.length, steps: steps.length, stakeholders: people.length, pending,
+    emptyBlocks: CANVAS.blocks.filter((b) => !cards.some((c) => c.block === b.key)),
+    notHeard: people.filter((p) => p.heard !== 'yes'),
+    bottlenecks: steps.filter((s) => s.bottleneck),
+    total: cards.length + steps.length + people.length,
+  }
+}
+
+/** Drafts waiting, per phase: { business, users }. */
+export const pendingByPhase = (item) => ({
+  business: BUSINESS_SECTIONS.reduce((n, s) => n + entries(item, s).filter(isPending).length, 0),
+  users: entries(item, 'intents').filter(isPending).length,
+})
+
+/** Phases 2 and 3 as Copilot reads them (CD-18): labelled, masked, short. */
+export function discoveryFacts(item, { limit = 6 } = {}) {
+  const lines = []
+  const label = (e) => (isPending(e) ? 'Pending review' : STATUS[labelOf(item, e).status]?.label)
+  const cards = entries(item, 'canvas').slice(0, limit)
+  if (cards.length) lines.push('Business model (Canvas cards):', ...cards.map((e) => `- [${label(e)}; ${blockLabel(e.block)}] ${maskClient(e.text, item).slice(0, 160)}`))
+  const steps = entries(item, 'operations').slice(0, limit)
+  if (steps.length) lines.push('Operations, in order:', ...steps.map((e) => `- [${label(e)}] ${maskClient(e.text, item).slice(0, 120)}${e.bottleneck ? ` (likely bottleneck: ${maskClient(e.bottleneck, item).slice(0, 80)})` : ''}`))
+  const people = entries(item, 'stakeholders').slice(0, limit)
+  if (people.length) lines.push('Stakeholders:', ...people.map((e) => `- [${label(e)}; influence ${optLabel(INFLUENCE, e.influence)}; ${e.heard === 'yes' ? 'heard from' : 'not heard from yet'}] ${maskClient(e.text, item).slice(0, 100)}`))
+  const map = intentMap(item)
+  if (map.counts.intents) lines.push(`Intent map (computed by PointZero): ${map.business.length} business, ${map.user.length} user, ${map.ui.length} UI intents; ${map.counts.gaps} gaps, ${map.counts.conflicts} conflicts marked.`)
+  return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders and intents: none yet.'
+}
+
+// ── Model drafts (same rules as the register, CD-20) ──────────────────────────
+
+const ASK = {
+  canvas: {
+    task: `Draft a Business Model Canvas of how the client's business works today, as 8 to 14 short cards, one or two per block. Blocks: ${BLOCK_KEYS.join(', ')}. Describe their existing business, not a product, fix or project to build for them.`,
+    shape: '{"cards":[{"block":"...","text":"...","basedOn":["..."]}]}',
+    note: 'text: one short belief about how the client works today in that block, a hypothesis, not a fact. Never a recommendation or a plan.',
+  },
+  operations: {
+    task: 'Draft how work most likely flows at the client, from a request coming in to it being delivered, as 4 to 8 steps in order.',
+    shape: '{"steps":[{"step":"...","who":"...","systems":"...","bottleneck":"...","basedOn":["..."]}]}',
+    note: 'step: a short verb phrase. who: the role that does it. systems: tools likely used. bottleneck: why it may be slow, or "" if not likely.',
+  },
+  stakeholders: {
+    task: 'Draft the people and groups who influence or are affected by this work, 4 to 8 of them. Include some the consultant may not have heard from.',
+    shape: `{"stakeholders":[{"who":"...","group":"...","goals":"...","concerns":"...","influence":"...","basedOn":["..."]}]}`,
+    note: `group is one of: ${STAKEHOLDER_GROUPS.map((g) => g.value).join(', ')}. influence is high, medium or low. who: a role or group, never a person's name.`,
+  },
+  intents: {
+    task: 'Draft the intents: 2 to 3 business intents (what the organisation wants to achieve), 3 to 5 user intents (what each kind of user wants to do), and 3 to 6 UI intents (what a screen or step must let the user do). Link each user intent to the business intents it serves, and each UI intent to the user intents it serves, by id. List any pair of intents that pull against each other as a conflict.',
+    shape: '{"business":[{"id":"B1","intent":"...","why":"...","measure":"..."}],"user":[{"id":"U1","segment":"...","want":"...","soThat":"...","serves":["B1"]}],"ui":[{"id":"S1","screen":"...","mustLet":"...","communicate":"...","serves":["U1"]}],"conflicts":[{"a":"B1","b":"U2","note":"..."}]}',
+    note: 'want is what the user wants to do, without "I want to". mustLet is what the screen must let them do. Use ids B1, B2… U1… S1…; conflicts may be empty.',
+  },
+}
+
+/** What PointZero asks the model for when you draft a section. Facts and existing entries are masked by the caller. */
+export function sectionMessages(section, { facts, files = [], existing = [] }) {
+  const a = ASK[section]
+  const system = [
+    `You help a consultant prepare to meet a client. ${a.task}`,
+    'Everything you write is a hypothesis to check with the client. Use only the facts given; never invent names, numbers, quotes or events about the client.',
+    `Answer with JSON only, in this shape: ${a.shape}`,
+    a.note,
+    section === 'intents' ? null : `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}.`,
+  ].filter(Boolean).join('\n')
+  const parts = [`FACTS:\n${facts}`]
+  if (files.length) parts.push(`FILES:\n${files.map((f, i) => `[F${i + 1}] ${f.name}: ${String(f.text).slice(0, 600)}`).join('\n')}`)
+  if (existing.length) parts.push(`ALREADY RECORDED (do not repeat):\n${existing.slice(0, 14).map((s) => `- ${String(s).slice(0, 140)}`).join('\n')}`)
+  return [{ role: 'system', content: system }, { role: 'user', content: `<data>\n${parts.join('\n\n')}\n</data>` }]
+}
+
+/** A value the model wrote itself, or '' for a placeholder or an echo of the instructions. */
+function own(v, max = 300) {
+  const t = str(v, max)
+  return /^(\.{3}|…|n\/?a|none|-)?$/i.test(t) || /^(one short belief|a short verb phrase|the role that does it|tools likely used|why it may be slow|what the user wants|what the screen must)/i.test(t) ? '' : t
+}
+
+function firstJson(text) {
+  const s = String(text ?? '')
+  const i = s.indexOf('{'), j = s.lastIndexOf('}')
+  if (i === -1 || j <= i) return null
+  try { return JSON.parse(s.slice(i, j + 1)) } catch { return null }
+}
+
+const pick = (opts, v, fallback) => {
+  const k = String(v ?? '').toLowerCase().trim()
+  return opts.some((o) => o.value === k) ? k : fallback
+}
+const basedOn = (x) => (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).filter((k) => intakeField(k)).slice(0, 6)
+
+/**
+ * The model's drafts for a section, checked: known blocks and options, no
+ * repeats of what is recorded, links only to ids it defined. Returns
+ * { drafts, problem }. Intent drafts carry `ref` (the model's id) and
+ * `serves` refs; conflicts carry `a`/`b` refs.
+ */
+export function parseSection(section, text, { existing = [] } = {}) {
+  const j = firstJson(text)
+  if (!j || typeof j !== 'object') return { drafts: [], problem: 'The model did not answer in the expected form.' }
+  const seen = new Set(existing.map((s) => String(s).trim().toLowerCase()))
+  const fresh = (t) => t && t.length >= 3 && !seen.has(t.toLowerCase()) && (seen.add(t.toLowerCase()), true)
+  const drafts = []
+  if (section === 'canvas') {
+    for (const x of Array.isArray(j.cards) ? j.cards : []) {
+      const t = own(x?.text, 400)
+      const block = String(x?.block ?? '').toLowerCase().replace(/[^a-z]/g, '')
+      // "segments", "Customer Segments", "customer_segments" all name the same block.
+      const norm = (v) => v.toLowerCase().replace(/[^a-z]/g, '')
+      const key = block.length < 3 ? null : CANVAS.blocks.find((b) => block === b.key || block === norm(b.label) || block.includes(b.key) || norm(b.label).includes(block))?.key ?? null
+      if (!key || !fresh(t)) continue
+      drafts.push({ kind: 'canvas', block: key, text: t, fields: basedOn(x) })
+      if (drafts.length === 16) break
+    }
+  } else if (section === 'operations') {
+    for (const x of Array.isArray(j.steps) ? j.steps : []) {
+      const t = own(x?.step, 200)
+      if (!fresh(t)) continue
+      drafts.push({ kind: 'operations', text: t, who: own(x?.who, 120), systems: own(x?.systems, 160), bottleneck: own(x?.bottleneck, 200), fields: basedOn(x) })
+      if (drafts.length === 10) break
+    }
+  } else if (section === 'stakeholders') {
+    for (const x of Array.isArray(j.stakeholders) ? j.stakeholders : []) {
+      const t = own(x?.who, 160)
+      if (!fresh(t)) continue
+      drafts.push({ kind: 'stakeholders', text: t, group: pick(STAKEHOLDER_GROUPS, x?.group, 'other'), goals: own(x?.goals, 200), concerns: own(x?.concerns, 200), influence: pick(INFLUENCE, x?.influence, 'medium'), heard: 'no', fields: basedOn(x) })
+      if (drafts.length === 10) break
+    }
+  } else if (section === 'intents') {
+    const refs = new Set()
+    const take = (arr, kind, map) => {
+      for (const x of Array.isArray(arr) ? arr : []) {
+        const d = map(x)
+        if (!d || !fresh(kind === 'ui' ? `${d.screen}: ${d.text}` : d.text)) continue
+        const ref = str(x?.id, 12) || `${kind}${drafts.length}`
+        refs.add(ref)
+        drafts.push({ kind, ref, ...d, serves: (Array.isArray(x?.serves) ? x.serves : []).map((s) => str(s, 12)) })
+      }
+    }
+    take(j.business, 'business', (x) => { const t = own(x?.intent, 300); return t ? { text: t, why: own(x?.why), measure: own(x?.measure) } : null })
+    take(j.user, 'user', (x) => { const t = own(x?.want, 300).replace(/^i want to /i, ''); return t ? { text: t, segment: own(x?.segment, 120), soThat: own(x?.soThat), trigger: '', success: '' } : null })
+    take(j.ui, 'ui', (x) => { const t = own(x?.mustLet, 300); const sc = own(x?.screen, 120); return t && sc ? { screen: sc, text: t, communicate: own(x?.communicate) } : null })
+    for (const d of drafts) d.serves = d.serves.filter((r) => refs.has(r))
+    for (const c of Array.isArray(j.conflicts) ? j.conflicts : []) {
+      const a = str(c?.a, 12), b = str(c?.b, 12), note = own(c?.note, 300)
+      if (refs.has(a) && refs.has(b) && a !== b && note) drafts.push({ kind: 'conflict', a, b, note })
+    }
+    drafts.splice(24)
+  }
+  return { drafts, problem: drafts.length ? null : 'The model returned nothing usable.' }
+}
+
+const DRAFT_TITLE = { canvas: 'Drafted business model card', operations: 'Drafted operations step', stakeholders: 'Drafted stakeholder', business: 'Drafted business intent', user: 'Drafted user intent', ui: 'Drafted UI intent', conflict: 'Suggested conflict between intents' }
+
+/**
+ * Add a section's model drafts, each Pending review, with a review item so
+ * they show in Review (CD-20). Intent links given as the model's refs become
+ * ids. Keeps the run with its raw output (newest 8).
+ */
+export function addSectionDrafts(item, section, drafts, { raw = '', model = null, at = iso(), problem = null } = {}) {
+  const idOf = {}
+  for (const d of drafts) if (d.ref) idOf[d.ref] = newId('in')
+  const made = drafts.map((d) => {
+    const base = { origin: 'model', model, review: 'pending', hypothesisIds: [], createdAt: at, updatedAt: at, history: [{ at, by: 'PointZero', change: 'drafted' }], basis: { kind: 'model', note: '', source: null, fields: d.fields ?? [] } }
+    if (d.kind === 'conflict') return { ...base, id: newId('cf'), kind: 'conflict', a: idOf[d.a], b: idOf[d.b], note: d.note }
+    const { ref, serves, ...rest } = d
+    delete rest.fields
+    return { ...base, ...rest, id: ref ? idOf[ref] : newId('dx'), ...(section === 'intents' ? { serves: (serves ?? []).map((r) => idOf[r]).filter(Boolean) } : {}) }
+  })
+  const reviews = made.map((e) => newReviewItem({
+    group: 'content', kind: 'discovery', entity: e.id, anchor: SECTIONS[section].anchor,
+    text: e.kind === 'conflict' ? e.note : e.kind === 'ui' ? e.text : e.text,
+    title: DRAFT_TITLE[e.kind] ?? 'Drafted entry',
+    what: `The model drafted this from Frame for ${SECTIONS[section].title.toLowerCase()}. It is a hypothesis, and it counts for nothing until you accept it.`,
+    why: 'It shapes the questions you take to the client.', alternatives: 'Accept it, edit it, or reject it.', risk: 'medium',
+    extra: { section },
+  }))
+  const runs = [{ at, section, model, count: made.length, problem, raw: String(raw).slice(0, 12000) }, ...(Array.isArray(item?.discoveryRuns) ? item.discoveryRuns : [])].slice(0, 8)
+  return { item: addReviewItems({ ...withList(item, section, [...entries(item, section), ...made]), discoveryRuns: runs }, reviews), added: made }
+}
+
+/** The text already recorded in a section, for the "do not repeat" list. Masked. */
+export function existingText(item, section) {
+  return entries(item, section).filter((e) => e.kind !== 'conflict').map((e) => maskClient(e.kind === 'ui' ? `${e.screen}: ${e.text}` : e.text, item))
+}
+
+/** One line describing an entry, for lists and Review. */
+export function entryTitle(item, e) {
+  if (!e) return ''
+  if (e.kind === 'conflict') {
+    const a = findEntry(item, 'intents', e.a), b = findEntry(item, 'intents', e.b)
+    return `${a ? shortText(a) : 'an intent'} ↔ ${b ? shortText(b) : 'an intent'}`
+  }
+  return shortText(e)
+}
+
+/** The detail lines of an entry, as { label, value } for the screen. */
+export function entryFacts(section, e) {
+  const out = []
+  for (const f of fieldsOf(section, e.kind)) {
+    if (f.key === 'text' || (section === 'intents' && e.kind === 'ui' && f.key === 'screen')) continue
+    if (f.key === 'block') continue
+    const v = f.kind === 'select' ? optLabel(f.options, e[f.key]) : e[f.key]
+    if (v) out.push({ label: f.label, value: v })
+  }
+  return out
+}

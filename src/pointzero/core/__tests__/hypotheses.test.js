@@ -8,6 +8,7 @@ import {
 } from '../hypotheses.js'
 import { pendingCount, queue } from '../review.js'
 import { nextClientAction } from '../clientFlow.js'
+import { addEntry } from '../discovery.js'
 
 const NOW = new Date('2026-12-02T12:00:00Z')
 const client = (extra = {}) => ({
@@ -156,11 +157,23 @@ describe('words for Copilot and the screen (test 6)', () => {
   })
 })
 
-describe('the next step (CD-2)', () => {
-  it('problem, then draft, then review drafts, then the most useful fact', () => {
+describe('the next step (CD-2, D3)', () => {
+  // A business model card and a linked business → user → UI intent chain.
+  const discovered = (item) => {
+    let it = addEntry(item, 'canvas', { block: 'value', text: 'Refills without a phone call.' }).item
+    const b = addEntry(it, 'intents', { kind: 'business', text: 'Fewer refill calls.' }); it = b.item
+    const u = addEntry(it, 'intents', { kind: 'user', text: 'see when my refill is ready', serves: [b.entry.id] }); it = u.item
+    return addEntry(it, 'intents', { kind: 'ui', screen: 'Refill status', text: 'See the status of a refill', serves: [u.entry.id] }).item
+  }
+  it('problem, then the business model, intents, hypotheses, drafts to review, then the most useful fact', () => {
     expect(nextClientAction(client({ clientProfile: {} })).id).toBe('problem')
-    expect(nextClientAction(client())).toMatchObject({ id: 'draft', phase: 'validate', onScreen: 'validate' })
-    const { item } = addDrafts(client(), parseDrafts(JSON.stringify({ hypotheses: [{ statement: 'We believe that calls are mostly about refills.', type: 'operations' }] })).drafts)
+    expect(nextClientAction(client())).toMatchObject({ id: 'draft-business', phase: 'business', onScreen: 'business' })
+    expect(nextClientAction(addEntry(client(), 'canvas', { block: 'value', text: 'Refills without a call.' }).item)).toMatchObject({ id: 'draft-intents', onScreen: 'users' })
+    const lone = addEntry(addEntry(client(), 'canvas', { block: 'value', text: 'x' }).item, 'intents', { kind: 'business', text: 'Fewer refill calls.' }).item
+    expect(nextClientAction(addHypothesis(lone, { statement: 'We believe that calls are mostly about refills.', type: 'operations' }).item)).toMatchObject({ id: 'gaps', label: 'Close 1 gap in the intent map' })
+    const ready = discovered(client())
+    expect(nextClientAction(ready)).toMatchObject({ id: 'draft', phase: 'validate', onScreen: 'validate' })
+    const { item } = addDrafts(ready, parseDrafts(JSON.stringify({ hypotheses: [{ statement: 'We believe that calls are mostly about refills.', type: 'operations' }] })).drafts)
     expect(nextClientAction(item)).toMatchObject({ id: 'review-drafts', label: 'Review 1 drafted hypothesis' })
     const accepted = acceptDraft(item, register(item)[0].id)
     expect(nextClientAction(accepted)).toMatchObject({ id: 'find', phase: 'frame' })

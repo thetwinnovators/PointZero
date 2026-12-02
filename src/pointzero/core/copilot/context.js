@@ -7,6 +7,7 @@
 
 import { isClientProject, clientFacts } from '../clientDiscovery.js'
 import { registerFacts } from '../hypotheses.js'
+import { discoveryFacts } from '../discovery.js'
 import { estimateTokens, ANSWER_RESERVE } from '../../lib/llm/context.js'
 import { coverageSummary } from '../coverage.js'
 import { whyNotBuild } from '../decision.js'
@@ -22,7 +23,7 @@ const clip = (s, n) => {
 /** The sprint as a compact fact sheet. Every number in it comes from code. */
 export function sprintFacts(item, { phase, now = new Date() } = {}) {
   if (!item) return 'No project is open.'
-  if (isClientProject(item)) return `${clientFacts(item, { phase })}\n${registerFacts(item)}`
+  if (isClientProject(item)) return `${clientFacts(item, { phase })}\n${discoveryFacts(item)}\n${registerFacts(item)}`
   const lines = [
     `Project: ${clip(item.conceptTitle || item.title, 120)}`,
     phase ? `Current phase: ${PHASE_LABELS[phase] ?? phase}` : null,

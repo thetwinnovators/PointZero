@@ -1,5 +1,5 @@
 {
-  "version": "f52e74ed",
+  "version": "e7b62cff",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -10,6 +10,22 @@
       "text": "Phase 1 of Understand a client: say what you know about the client and the problem, and where each fact came from. The tracker on the right shows how much is known and what is most worth finding out.",
       "page": "page.client.frame",
       "route": "/sprints/:id?phase=frame"
+    },
+    {
+      "id": "page.client.business",
+      "kind": "pages",
+      "label": "Understand the business",
+      "text": "Phase 2 of Understand a client: the business model as Business Model Canvas cards, how work flows from request to delivery, and who has a say. Each entry is a labelled hypothesis; you add them or have the model draft them from Frame, and turn the ones that matter into hypotheses to check.",
+      "page": "page.client.business",
+      "route": "/sprints/:id?phase=business"
+    },
+    {
+      "id": "page.client.users",
+      "kind": "pages",
+      "label": "Understand users and intents",
+      "text": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark, and a screen inventory built from the UI intents.",
+      "page": "page.client.users",
+      "route": "/sprints/:id?phase=users"
     },
     {
       "id": "page.client.validate",
@@ -81,6 +97,358 @@
       "label": "Most worth finding out",
       "text": "Select a fact to jump to its field. If you do not know it, it is a good question to ask the client.",
       "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "business.section",
+      "kind": "components",
+      "label": "Business model, Operations, Stakeholders",
+      "text": "Select the part of the business you want to work on.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.draft",
+      "kind": "components",
+      "label": "Draft from Frame",
+      "text": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.draft.stop",
+      "kind": "components",
+      "label": "Stop",
+      "text": "Select Stop if drafting takes too long.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.add",
+      "kind": "components",
+      "label": "Add a step or Add a stakeholder",
+      "text": "Select it, fill in what you know, and say where it came from.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.canvas.block",
+      "kind": "components",
+      "label": "Canvas block",
+      "text": "Read the question under the block's name; add a card that answers it.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.canvas.add",
+      "kind": "components",
+      "label": "Add to a block",
+      "text": "Select the plus on the block you want to add to.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "business.summary",
+      "kind": "components",
+      "label": "What you have so far",
+      "text": "Use it before meeting the client: fill the empty blocks and plan to hear from those you have not.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry",
+      "kind": "components",
+      "label": "Entry",
+      "text": "Read the label first: it says what backs the entry.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.accept",
+      "kind": "components",
+      "label": "Accept",
+      "text": "Accept a draft only if you think it is worth checking with the client.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.edit",
+      "kind": "components",
+      "label": "Edit",
+      "text": "Select Edit to change what it says, its links or where it came from.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.reject",
+      "kind": "components",
+      "label": "Reject",
+      "text": "Reject drafts that are wrong, vague or not worth checking.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.move-up",
+      "kind": "components",
+      "label": "Move earlier",
+      "text": "Use the arrows to put the steps in the order the work happens.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.move-down",
+      "kind": "components",
+      "label": "Move later",
+      "text": "Use the arrows to put the steps in the order the work happens.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.to-register",
+      "kind": "components",
+      "label": "Make a hypothesis",
+      "text": "Edit the wording so the client can say yes or no, set the risk, and add it.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.delete",
+      "kind": "components",
+      "label": "Delete",
+      "text": "Select the bin, then Delete to confirm.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.delete-confirm",
+      "kind": "components",
+      "label": "Delete (confirm)",
+      "text": "Select Delete to remove it for good.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.entry.delete-cancel",
+      "kind": "components",
+      "label": "Keep",
+      "text": "Select Keep if you selected the bin by mistake.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.kind",
+      "kind": "components",
+      "label": "Kind of intent",
+      "text": "Business: what the organisation wants. User: what someone wants to do. UI: what a screen or step must let them do.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "discovery.form.field",
+      "kind": "components",
+      "label": "Entry field",
+      "text": "Fill in what you know; fields with a star are needed.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.serves",
+      "kind": "components",
+      "label": "It serves",
+      "text": "Tick each business or user intent this one helps achieve.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "discovery.form.tests",
+      "kind": "components",
+      "label": "Hypotheses that test it",
+      "text": "Tick the hypotheses whose answer would confirm or refute this entry.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.basis",
+      "kind": "components",
+      "label": "Where it came from",
+      "text": "Choose the client only when they said it; choose a public source only when you can name it.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.source",
+      "kind": "components",
+      "label": "Source",
+      "text": "Name the report, page or article.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.date",
+      "kind": "components",
+      "label": "Published",
+      "text": "Enter the date, or leave it empty if it has none.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.note",
+      "kind": "components",
+      "label": "Note on where it came from",
+      "text": "For example: mentioned by the operations director.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.save",
+      "kind": "components",
+      "label": "Add or save",
+      "text": "Select it when the required fields are filled in.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "discovery.form.cancel",
+      "kind": "components",
+      "label": "Cancel",
+      "text": "Select Cancel to leave things as they were.",
+      "page": "page.client.business",
+      "route": null
+    },
+    {
+      "id": "users.view",
+      "kind": "components",
+      "label": "Intent map, Screen inventory",
+      "text": "Use the map to see what links to what; use the inventory for the list of screens.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.draft",
+      "kind": "components",
+      "label": "Draft from Frame",
+      "text": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.draft.stop",
+      "kind": "components",
+      "label": "Stop",
+      "text": "Select Stop if drafting takes too long.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.add",
+      "kind": "components",
+      "label": "Add intent",
+      "text": "Pick the kind, say what it is, and tick what it serves.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.map",
+      "kind": "components",
+      "label": "Intent map",
+      "text": "Select an intent to highlight everything linked to it.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.map.node",
+      "kind": "components",
+      "label": "Intent on the map",
+      "text": "Select it again to clear the highlight.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.map.clear",
+      "kind": "components",
+      "label": "Clear the selection",
+      "text": "Select it to see the whole map again.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.conflict.mark",
+      "kind": "components",
+      "label": "Mark a conflict",
+      "text": "Choose the other intent and say why they conflict.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.conflict.with",
+      "kind": "components",
+      "label": "It pulls against",
+      "text": "Choose the intent that pulls the other way.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.conflict.note",
+      "kind": "components",
+      "label": "Why they conflict",
+      "text": "Say what each side wants, in a sentence.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.conflict.save",
+      "kind": "components",
+      "label": "Mark the conflict",
+      "text": "Select it once you have said why.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.conflict.cancel",
+      "kind": "components",
+      "label": "Cancel",
+      "text": "Select Cancel to leave things as they were.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.gaps",
+      "kind": "components",
+      "label": "Gaps and conflicts",
+      "text": "Select a gap to find its intent on the map.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.gap",
+      "kind": "components",
+      "label": "Gap",
+      "text": "Select it, then link the intent or note the question for the client.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.inventory",
+      "kind": "components",
+      "label": "Screen inventory",
+      "text": "Read it as the list of jobs the interface must do; export it for a designer.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.inventory.md",
+      "kind": "components",
+      "label": "Markdown",
+      "text": "Select it to save the inventory for a document or a designer.",
+      "page": "page.client.users",
+      "route": null
+    },
+    {
+      "id": "users.inventory.csv",
+      "kind": "components",
+      "label": "CSV",
+      "text": "Select it to open the inventory in a spreadsheet.",
+      "page": "page.client.users",
       "route": null
     },
     {

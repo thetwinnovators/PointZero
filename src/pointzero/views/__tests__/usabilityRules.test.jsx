@@ -100,6 +100,22 @@ describe('usability rules on every screen', () => {
     await check('Client project: hypotheses', () => screen.findByText('Northwind: slow refills', { selector: 'h1' }))
   })
 
+  it('Client project: business', async () => {
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: slow refills', problemStatement: 'Repeat prescriptions are slow and patients keep calling.', clientProfile: { problemYours: 'Repeat prescriptions are slow and patients keep calling.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' },
+      businessModel: [{ id: 'dx_1', kind: 'canvas', block: 'revenue', text: 'Most revenue comes from prescription fees.', basis: { kind: 'you' }, hypothesisIds: [], origin: 'you', review: null }],
+      stakeholders: [{ id: 'dx_2', kind: 'stakeholders', text: 'Store managers', group: 'operator', influence: 'high', heard: 'no', basis: { kind: 'model' }, hypothesisIds: [], origin: 'model', model: 'm', review: 'pending' }] }]
+    at('/sprints/c1?phase=business', <SprintWorkspace />, '/sprints/:id')
+    await check('Client project: business', () => screen.findByText('Northwind: slow refills', { selector: 'h1' }))
+  })
+
+  it('Client project: users and intents', async () => {
+    const e = (id, x) => ({ id, basis: { kind: 'you' }, hypothesisIds: [], origin: 'you', review: null, ...x })
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: slow refills', problemStatement: 'Repeat prescriptions are slow and patients keep calling.', clientProfile: { problemYours: 'Repeat prescriptions are slow and patients keep calling.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' },
+      intents: [e('in_b', { kind: 'business', text: 'Fewer refill calls.', serves: [] }), e('in_u', { kind: 'user', text: 'see when my refill is ready', serves: ['in_b'] }), e('in_s', { kind: 'ui', screen: 'Refill status', text: 'See each refill', serves: ['in_u'] }), e('in_x', { kind: 'business', text: 'Grow online orders.', serves: [] })] }]
+    at('/sprints/c1?phase=users', <SprintWorkspace />, '/sprints/:id')
+    await check('Client project: users and intents', () => screen.findByText('Northwind: slow refills', { selector: 'h1' }))
+  })
+
   it('Build, with a failed stage', async () => {
     store.items = [failed()]
     at('/sprints/s1?phase=build', <SprintWorkspace />, '/sprints/:id')

@@ -1,0 +1,113 @@
+// src/pointzero/views/client/EntryCard.jsx — one entry in phases 2 and 3: a
+// Canvas card, an operations step, a stakeholder or an intent. It shows its
+// label (where it came from, or the label of the hypothesis it was turned
+// into), what it says, and its details. A model draft waits for Accept or
+// Reject; an accepted entry can be edited, deleted or sent to the register.
+
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, Check, ListPlus, Pencil, Trash2, X } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Chip, PendingReview } from '../../design/components/Badge.jsx'
+import { OriginChip } from '../../design/components/Origin.jsx'
+import { isPending } from '../../core/hypotheses.js'
+import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypothesisWording, hypothesisTypeOf, findEntry, entryTitle } from '../../core/discovery.js'
+import HypothesisBadge from './HypothesisBadge.jsx'
+import HypothesisForm from './HypothesisForm.jsx'
+import EntryForm from './EntryForm.jsx'
+
+/**
+ * Handlers: onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields),
+ * onMove(by) for ordered sections. `compact` hides the details (Canvas blocks).
+ */
+export default function EntryCard({ item, section, e, compact = false, onSave, onAccept, onReject, onDelete, onToRegister, onMove, first, lastOne }) {
+  const [mode, setMode] = useState(null)        // 'edit' | 'register' | 'delete'
+  const pending = isPending(e)
+  const label = labelOf(item, e)
+  const origin = e.origin === 'model' ? { by: e.editedByYou ? 'ai-edited' : 'ai', model: e.model } : null
+  const linked = linkedHypotheses(item, e).filter((h) => !isPending(h))
+  const kindLabel = section === 'intents' ? INTENT_KINDS[e.kind]?.label : section === 'canvas' ? blockLabel(e.block) : null
+  const conflict = e.kind === 'conflict'
+  const title = e.kind === 'ui' ? e.screen : conflict ? `Conflict: ${entryTitle(item, e)}` : null
+  const facts = compact ? [] : entryFacts(section, e)
+  const serves = (e.serves ?? []).map((id) => findEntry(item, 'intents', id)).filter(Boolean)
+
+  return (
+    <article
+      data-pz-id="discovery.entry"
+      data-pz-entity-id={e.id}
+      aria-label={`${pending ? 'Draft' : 'Entry'}: ${entryTitle(item, e)}`}
+      className={`flex flex-col gap-2 rounded-md border p-3 shadow-card ${pending ? 'border-copilot bg-copilot-tint' : 'border-line bg-page'}`}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span title={label.via ? 'The label of the hypothesis it was turned into, in the register.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
+        {kindLabel && !compact && <Chip>{kindLabel}</Chip>}
+        {pending && <PendingReview title="A model draft: it counts for nothing until you accept it." />}
+        {origin && <OriginChip origin={origin} />}
+      </div>
+
+      {mode === 'edit' ? (
+        <EntryForm item={item} section={section} initial={e} editing saveLabel={pending ? 'Accept with changes' : 'Save changes'}
+          onCancel={() => setMode(null)} onSave={async (fields) => { await onSave(fields); setMode(null) }} />
+      ) : (
+        <>
+          {title && <p className="text-caption text-ink">{title}</p>}
+          <p className={`text-body text-ink ${compact ? '' : 'font-medium'}`}>{conflict ? e.note : e.kind === 'user' && !/^i want/i.test(e.text) ? `I want to ${e.text}` : e.text}</p>
+          {facts.length > 0 && (
+            <dl className="grid gap-2 sm:grid-cols-2">
+              {facts.map((x) => (
+                <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
+                  <dt className="text-caption font-normal text-ink">{x.label}</dt>
+                  <dd className="text-body text-ink">{x.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
+          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink">Tested by: {linked.map((h) => h.statement).join('; ')}</p>}
+        </>
+      )}
+
+      {mode === 'register' && (
+        <div className="rounded-md border border-line bg-subtle p-3">
+          <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
+            saveLabel="Add to the register" onCancel={() => setMode(null)} onSave={async (fields) => { await onToRegister(fields); setMode(null) }} />
+        </div>
+      )}
+
+      {mode !== 'edit' && mode !== 'register' && (pending ? (
+        <div className="flex flex-wrap items-center gap-1 border-t border-copilot pt-2">
+          <Button pzId="discovery.entry.accept" data-pz-entity-id={e.id} variant="secondary" size="sm" icon={Check} onClick={onAccept}>Accept</Button>
+          {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit, then accept</Button>}
+          <Button pzId="discovery.entry.reject" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-2">
+          {onMove && (
+            <>
+              <Button pzId="discovery.entry.move-up" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowUp} aria-label="Move this step earlier" title="Earlier" disabled={first} onClick={() => onMove(-1)} />
+              <Button pzId="discovery.entry.move-down" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowDown} aria-label="Move this step later" title="Later" disabled={lastOne} onClick={() => onMove(1)} />
+            </>
+          )}
+          {!conflict && (
+            <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={ListPlus} onClick={() => setMode('register')}
+              title="Write it as a hypothesis to check with the client; it stays linked.">
+              Make a hypothesis
+            </Button>
+          )}
+          {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit</Button>}
+          <span className="ml-auto flex items-center gap-1">
+            {mode === 'delete' ? (
+              <span className="flex items-center gap-1" role="group" aria-label="Delete this entry?">
+                <span className="text-caption text-ink">Delete it?</span>
+                <Button pzId="discovery.entry.delete-confirm" data-pz-entity-id={e.id} variant="destructive" size="sm" onClick={onDelete}>Delete</Button>
+                <Button pzId="discovery.entry.delete-cancel" data-pz-entity-id={e.id} variant="tertiary" size="sm" onClick={() => setMode(null)}>Keep</Button>
+              </span>
+            ) : (
+              <Button pzId="discovery.entry.delete" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={Trash2} aria-label="Delete this entry" title="Delete" onClick={() => setMode('delete')} />
+            )}
+          </span>
+        </div>
+      ))}
+    </article>
+  )
+}

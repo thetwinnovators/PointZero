@@ -1,0 +1,543 @@
+{
+  "pages": [
+    {
+      "id": "page.client.business",
+      "title": "Understand the business",
+      "route": "/sprints/:id?phase=business",
+      "purpose": "Phase 2 of Understand a client: the business model as Business Model Canvas cards, how work flows from request to delivery, and who has a say. Each entry is a labelled hypothesis; you add them or have the model draft them from Frame, and turn the ones that matter into hypotheses to check.",
+      "phase": "Frame",
+      "prerequisites": [
+        "A client project with the problem described in Frame"
+      ]
+    },
+    {
+      "id": "page.client.users",
+      "title": "Understand users and intents",
+      "route": "/sprints/:id?phase=users",
+      "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark, and a screen inventory built from the UI intents.",
+      "phase": "Frame",
+      "prerequisites": [
+        "A client project with the problem described in Frame"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "business.section",
+      "label": "Business model, Operations, Stakeholders",
+      "description": "The switch at the top of Understand the business.",
+      "does": "Shows the Canvas, the operations steps or the stakeholder map.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select the part of the business you want to work on.",
+      "explain": "The three are separate lists; each counts on its own in the column on the right."
+    },
+    {
+      "id": "business.draft",
+      "label": "Draft from Frame",
+      "description": "The button at the top of Understand the business.",
+      "does": "Has the local model draft the part you are looking at (Canvas cards, operations steps or stakeholders) from Frame and the files you let it read. Each draft is Pending review.",
+      "affects": "The drafts list and the Review queue.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "explain": "The model only proposes. Drafts count for nothing until you accept them, and the client's name is masked first when Anonymize is on."
+    },
+    {
+      "id": "business.draft.stop",
+      "label": "Stop",
+      "description": "The button shown while drafting.",
+      "does": "Stops the draft. Nothing is added.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select Stop if drafting takes too long.",
+      "explain": "A stopped draft adds nothing."
+    },
+    {
+      "id": "business.add",
+      "label": "Add a step or Add a stakeholder",
+      "description": "The button beside Draft from Frame on Operations and Stakeholders.",
+      "does": "Opens a form to add an operations step or a stakeholder yourself.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select it, fill in what you know, and say where it came from.",
+      "explain": "What you add counts straight away; its label follows where it came from."
+    },
+    {
+      "id": "business.canvas.block",
+      "label": "Canvas block",
+      "description": "One block of the Business Model Canvas.",
+      "does": "Holds the cards for that part of the business: partners, activities, resources, value proposition, channels, segments, costs or revenue.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Read the question under the block's name; add a card that answers it.",
+      "explain": "A block with nothing in it is listed on the right as something to find out."
+    },
+    {
+      "id": "business.canvas.add",
+      "label": "Add to a block",
+      "description": "The plus button on a Canvas block.",
+      "does": "Opens a form to add a card to that block.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select the plus on the block you want to add to.",
+      "explain": "The card starts with the block filled in; you can change it."
+    },
+    {
+      "id": "business.summary",
+      "label": "What you have so far",
+      "description": "The column on the right of Understand the business.",
+      "does": "Counts the accepted cards, steps and stakeholders, and lists empty Canvas blocks, the stakeholders you have not heard from and the likely bottlenecks.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Use it before meeting the client: fill the empty blocks and plan to hear from those you have not.",
+      "explain": "Counted by PointZero from accepted entries; drafts are not counted."
+    },
+    {
+      "id": "discovery.entry",
+      "label": "Entry",
+      "description": "One Canvas card, operations step, stakeholder, intent or conflict.",
+      "does": "Shows its label (Hypothesis, Client-reported, Sourced, or the label of the hypothesis it became), what it says and its details.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Read the label first: it says what backs the entry.",
+      "explain": "Once an entry is turned into a hypothesis and you validate it, the entry shows Validated too."
+    },
+    {
+      "id": "discovery.entry.accept",
+      "label": "Accept",
+      "description": "The button on a drafted entry.",
+      "does": "Accepts the draft as it is: it counts from now on.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Accept a draft only if you think it is worth checking with the client.",
+      "explain": "Accepting does not make it true; it stays a hypothesis."
+    },
+    {
+      "id": "discovery.entry.edit",
+      "label": "Edit",
+      "description": "The edit button on an entry.",
+      "does": "Opens the entry in the form. On a draft, saving also accepts it.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select Edit to change what it says, its links or where it came from.",
+      "explain": "A draft you edit is marked \"AI, edited by you\"."
+    },
+    {
+      "id": "discovery.entry.reject",
+      "label": "Reject",
+      "description": "The reject button on a drafted entry.",
+      "does": "Removes the draft and marks it rejected in Review.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Reject drafts that are wrong, vague or not worth checking.",
+      "explain": "The model's raw answer is still kept with the project."
+    },
+    {
+      "id": "discovery.entry.move-up",
+      "label": "Move earlier",
+      "description": "The up arrow on an operations step.",
+      "does": "Moves the step one place earlier.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Use the arrows to put the steps in the order the work happens.",
+      "explain": "The order is the flow from request to delivery."
+    },
+    {
+      "id": "discovery.entry.move-down",
+      "label": "Move later",
+      "description": "The down arrow on an operations step.",
+      "does": "Moves the step one place later.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Use the arrows to put the steps in the order the work happens.",
+      "explain": "The order is the flow from request to delivery."
+    },
+    {
+      "id": "discovery.entry.to-register",
+      "label": "Make a hypothesis",
+      "description": "The button on an accepted entry.",
+      "does": "Opens the hypothesis form with a first wording from the entry; adding it puts it in the register, linked to the entry.",
+      "affects": "The hypothesis register and the entry's label.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Edit the wording so the client can say yes or no, set the risk, and add it.",
+      "explain": "The register is where confidence and priority are computed; the entry then carries the hypothesis's label."
+    },
+    {
+      "id": "discovery.entry.delete",
+      "label": "Delete",
+      "description": "The bin icon on an entry.",
+      "does": "Asks whether to delete the entry.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select the bin, then Delete to confirm.",
+      "explain": "Deleting an intent also removes its links and any conflict marked on it."
+    },
+    {
+      "id": "discovery.entry.delete-confirm",
+      "label": "Delete (confirm)",
+      "description": "The Delete button after you select the bin.",
+      "does": "Deletes the entry.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select Delete to remove it for good.",
+      "explain": "Counts and gaps are recomputed without it."
+    },
+    {
+      "id": "discovery.entry.delete-cancel",
+      "label": "Keep",
+      "description": "The Keep button after you select the bin.",
+      "does": "Keeps the entry.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select Keep if you selected the bin by mistake.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "discovery.form.kind",
+      "label": "Kind of intent",
+      "description": "The first list in the intent form.",
+      "does": "Picks Business, User or UI intent; the fields below follow it.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Business: what the organisation wants. User: what someone wants to do. UI: what a screen or step must let them do.",
+      "explain": "Each kind serves the one before it: UI intents serve user intents, which serve business intents."
+    },
+    {
+      "id": "discovery.form.field",
+      "label": "Entry field",
+      "description": "A field in the entry form.",
+      "does": "Records one part of the entry, such as the step, who does it, or what the user wants.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Fill in what you know; fields with a star are needed.",
+      "explain": "Empty optional fields are fine; they show what is still unknown."
+    },
+    {
+      "id": "discovery.form.serves",
+      "label": "It serves",
+      "description": "The checkboxes in the intent form.",
+      "does": "Links the intent to the intents it serves.",
+      "affects": "The intent map and its gaps.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Tick each business or user intent this one helps achieve.",
+      "explain": "An intent with no link shows as a gap in the intent map."
+    },
+    {
+      "id": "discovery.form.tests",
+      "label": "Hypotheses that test it",
+      "description": "The checkboxes for the register in the entry form.",
+      "does": "Links the entry to hypotheses already in the register.",
+      "affects": "The intent map and the entry's label.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Tick the hypotheses whose answer would confirm or refute this entry.",
+      "explain": "An intent no hypothesis tests is marked Untested."
+    },
+    {
+      "id": "discovery.form.basis",
+      "label": "Where it came from",
+      "description": "The basis list in the entry form.",
+      "does": "Records what the entry rests on: your inference, the client, or a public source. It sets the label.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "terms": [
+        "where it came from"
+      ],
+      "help": "Choose the client only when they said it; choose a public source only when you can name it.",
+      "explain": "The label shows on the entry everywhere it appears."
+    },
+    {
+      "id": "discovery.form.source",
+      "label": "Source",
+      "description": "The source box shown for a public source.",
+      "does": "Names the public source, so it can be checked.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Name the report, page or article.",
+      "explain": "A named source can be checked later."
+    },
+    {
+      "id": "discovery.form.date",
+      "label": "Published",
+      "description": "The date beside Source.",
+      "does": "Records when the source was published.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Enter the date, or leave it empty if it has none.",
+      "explain": "The date tells you how fresh the source is."
+    },
+    {
+      "id": "discovery.form.note",
+      "label": "Note on where it came from",
+      "description": "A short note in the entry form.",
+      "does": "Records who said it, or where you saw it.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "For example: mentioned by the operations director.",
+      "explain": "The note stays with the entry."
+    },
+    {
+      "id": "discovery.form.save",
+      "label": "Add or save",
+      "description": "The button at the bottom of the entry form.",
+      "does": "Adds the entry, saves your changes, or accepts a draft with your changes.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select it when the required fields are filled in.",
+      "explain": "Saving records the change in the entry's history."
+    },
+    {
+      "id": "discovery.form.cancel",
+      "label": "Cancel",
+      "description": "The button beside the save button.",
+      "does": "Closes the form without saving.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select Cancel to leave things as they were.",
+      "explain": "Nothing you typed in the form is kept."
+    },
+    {
+      "id": "users.view",
+      "label": "Intent map, Screen inventory",
+      "description": "The switch at the top of Understand users and intents.",
+      "does": "Shows the intent map or the screen inventory.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Use the map to see what links to what; use the inventory for the list of screens.",
+      "explain": "Both come from the same intents."
+    },
+    {
+      "id": "users.draft",
+      "label": "Draft from Frame",
+      "description": "The button at the top of Understand users and intents.",
+      "does": "Has the local model draft business, user and UI intents from Frame, linked to each other, and any conflicts it sees. Each draft is Pending review.",
+      "affects": "The drafts list and the Review queue.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "explain": "Drafts are not on the map and count for nothing until you accept them."
+    },
+    {
+      "id": "users.draft.stop",
+      "label": "Stop",
+      "description": "The button shown while drafting intents.",
+      "does": "Stops the draft. Nothing is added.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select Stop if drafting takes too long.",
+      "explain": "A stopped draft adds nothing."
+    },
+    {
+      "id": "users.add",
+      "label": "Add intent",
+      "description": "The button beside Draft from Frame.",
+      "does": "Opens a form to add a business, user or UI intent yourself.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Pick the kind, say what it is, and tick what it serves.",
+      "explain": "What you add is on the map straight away."
+    },
+    {
+      "id": "users.map",
+      "label": "Intent map",
+      "description": "The four columns: business, user and UI intents, and the hypotheses that test them.",
+      "does": "Shows how the intents link, with lines between linked ones and a mark on each gap, untested intent and conflict.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select an intent to highlight everything linked to it.",
+      "explain": "Gaps are found by PointZero from the links: an intent with nothing serving it, or serving nothing, is a question for the client."
+    },
+    {
+      "id": "users.map.node",
+      "label": "Intent on the map",
+      "description": "One intent or hypothesis in the intent map.",
+      "does": "Selects it: everything linked to it is highlighted and its details open below the map.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select it again to clear the highlight.",
+      "explain": "Its name lists what it serves, what serves it and any gap, so the map reads the same with a keyboard or a screen reader."
+    },
+    {
+      "id": "users.map.clear",
+      "label": "Clear the selection",
+      "description": "The cross beside the selected intent.",
+      "does": "Clears the selection and the highlight.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select it to see the whole map again.",
+      "explain": "Nothing changes in the project."
+    },
+    {
+      "id": "users.conflict.mark",
+      "label": "Mark a conflict",
+      "description": "The button beside the selected intent.",
+      "does": "Opens a form to mark the selected intent as pulling against another.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Choose the other intent and say why they conflict.",
+      "explain": "PointZero cannot judge meaning, so you mark conflicts; the model may suggest one, Pending review."
+    },
+    {
+      "id": "users.conflict.with",
+      "label": "It pulls against",
+      "description": "The list in the conflict form.",
+      "does": "Picks the other intent.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Choose the intent that pulls the other way.",
+      "explain": "Each pair is marked once."
+    },
+    {
+      "id": "users.conflict.note",
+      "label": "Why they conflict",
+      "description": "The box in the conflict form.",
+      "does": "Records why the two intents pull against each other.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Say what each side wants, in a sentence.",
+      "explain": "The note is the question to raise with the client."
+    },
+    {
+      "id": "users.conflict.save",
+      "label": "Mark the conflict",
+      "description": "The button in the conflict form.",
+      "does": "Marks the two intents as conflicting.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select it once you have said why.",
+      "explain": "Both intents show Conflict on the map."
+    },
+    {
+      "id": "users.conflict.cancel",
+      "label": "Cancel",
+      "description": "The button beside Mark the conflict.",
+      "does": "Closes the form without marking anything.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select Cancel to leave things as they were.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "users.gaps",
+      "label": "Gaps and conflicts",
+      "description": "The column on the right of Understand users and intents.",
+      "does": "Counts the intents, gaps and conflicts, and lists each gap.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select a gap to find its intent on the map.",
+      "explain": "Found by PointZero from the links between accepted intents."
+    },
+    {
+      "id": "users.gap",
+      "label": "Gap",
+      "description": "One gap in the list on the right.",
+      "does": "Shows its intent on the map, selected.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select it, then link the intent or note the question for the client.",
+      "explain": "A gap is a missing link, not a mistake: it is something you do not know yet."
+    },
+    {
+      "id": "users.inventory",
+      "label": "Screen inventory",
+      "description": "The table of screens and steps.",
+      "does": "Lists each UI intent: what the screen must let the user do and tell them, what it serves, what tests it and its label.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Read it as the list of jobs the interface must do; export it for a designer.",
+      "explain": "It holds hypotheses about what each screen must do, not a design."
+    },
+    {
+      "id": "users.inventory.md",
+      "label": "Markdown",
+      "description": "The first export button above the screen inventory.",
+      "does": "Saves the screen inventory as a Markdown file.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select it to save the inventory for a document or a designer.",
+      "explain": "The file starts with the note that it contains hypotheses to validate, and the client's name is masked when Anonymize is on."
+    },
+    {
+      "id": "users.inventory.csv",
+      "label": "CSV",
+      "description": "The second export button above the screen inventory.",
+      "does": "Saves the screen inventory as a CSV file for a spreadsheet.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select it to open the inventory in a spreadsheet.",
+      "explain": "The first line says it contains hypotheses to validate; the client's name is masked when Anonymize is on."
+    }
+  ]
+}

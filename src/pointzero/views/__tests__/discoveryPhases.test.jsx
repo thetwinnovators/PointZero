@@ -1,0 +1,152 @@
+// Phases 2 and 3 of Understand a client on screen, D3 (Client Discovery
+// update §3.2–3.3; CD-7, CD-20, test 14 of §7): the Business Model Canvas,
+// drafts from Frame pending review with the model mocked, the intent map with
+// its gaps as text (keyboard and screen reader), the screen inventory export,
+// and discovery drafts decided in Review.
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+
+const store = vi.hoisted(() => ({ items: [], saved: [] }))
+vi.mock('../../core/storage.js', () => ({
+  loadItems: vi.fn(async () => store.items.map((i) => structuredClone(i))),
+  saveItem: vi.fn(async (it) => {
+    store.saved.push(structuredClone(it))
+    store.items = store.items.map((x) => (x.id === it.id ? structuredClone(it) : x))
+  }),
+  deleteItem: vi.fn(),
+}))
+vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn() }))
+const llm = vi.hoisted(() => ({ answer: '', calls: [] }))
+vi.mock('../../lib/llm/ollama.js', () => ({
+  streamChat: vi.fn(async function* (messages, opts) { llm.calls.push({ messages, opts }); yield llm.answer }),
+}))
+vi.mock('../../core/api.js', () => ({
+  auditCopilot: vi.fn(async () => ({})), exportSprintPdf: vi.fn(),
+  researchHealth: vi.fn(async () => ({ health: { ok: true } })), researchSearch: vi.fn(), planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(),
+  attachmentInfo: vi.fn(async () => ({ maxBytes: 1024, types: ['txt'], ollamaRemote: false })),
+  listAttachments: vi.fn(async () => ({ attachments: [] })), uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(),
+  retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })), attachmentText: vi.fn(), attachmentFile: vi.fn(),
+}))
+const saved = vi.hoisted(() => ({ files: [] }))
+vi.mock('../sprint/downloads.js', () => ({
+  fileName: () => 'northwind',
+  saveBlob: vi.fn((blob, name) => saved.files.push({ blob, name })),
+  downloadSprintPdf: vi.fn(),
+}))
+
+import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
+
+function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
+const open = (path) => render(
+  <MemoryRouter initialEntries={[path]}>
+    <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /></>} /></Routes>
+  </MemoryRouter>,
+)
+
+const PROBLEM = 'Patients keep phoning Northwind to ask whether repeat prescriptions are ready.'
+const E = (id, extra) => ({ id, basis: { kind: 'you', note: '', source: null, fields: [] }, hypothesisIds: [], origin: 'you', model: null, review: null, history: [], createdAt: '2026-12-01T00:00:00Z', ...extra })
+const client = (extra = {}) => ({
+  id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'The client: Patients keep phoning', problemStatement: PROBLEM,
+  clientProfile: { clientName: 'Northwind', problemYours: PROBLEM, industry: 'Retail pharmacy' },
+  knownUnknown: { problemYours: { state: 'known-client' } }, anonymize: { enabled: true, alias: '' },
+  hypotheses: [], hypothesisRuns: [], reviewItems: [], businessModel: [], operationsMap: [], stakeholders: [], intents: [], discoveryRuns: [],
+  updatedAt: '2026-12-01T00:00:00Z', ...extra,
+})
+// A linked chain, plus a business intent nothing serves (one gap).
+const INTENTS = [
+  E('in_b', { kind: 'business', text: 'Fewer refill calls to Northwind stores.', serves: [] }),
+  E('in_u', { kind: 'user', text: 'see when my refill is ready', serves: ['in_b'] }),
+  E('in_s', { kind: 'ui', screen: 'Refill status', text: 'See the status of each refill', communicate: 'What to do if it is out of stock', serves: ['in_u'] }),
+  E('in_lone', { kind: 'business', text: 'Grow online orders.', serves: [] }),
+]
+
+beforeEach(() => { store.items = []; store.saved = []; llm.answer = ''; llm.calls = []; saved.files = [] })
+
+describe('Understand the business (phase 2)', () => {
+  it('Draft from Frame is the one primary; a card you add lands in its block and the summary', async () => {
+    store.items = [client()]
+    open('/sprints/c1?phase=business')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Understand the business' })).toBeTruthy()
+    expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()      // the screen's own button is the primary
+    expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bbg-primary\b/)
+    expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(8)
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Value proposition' }))
+    fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Patients choose Northwind for its friendly pharmacists.' } })
+    fireEvent.click(document.querySelector('[data-pz-id="discovery.form.save"]'))
+    await waitFor(() => expect(store.items[0].businessModel).toHaveLength(1))
+    expect(store.items[0].businessModel[0]).toMatchObject({ block: 'value', origin: 'you', review: null })
+    const block = document.querySelector('[data-pz-id="business.canvas.block"][data-pz-entity-id="value"]')
+    expect(await within(block).findByText(/friendly pharmacists/)).toBeTruthy()
+  })
+
+  it('drafts are pending review and count for nothing until accepted (CD-20)', async () => {
+    store.items = [client()]
+    llm.answer = JSON.stringify({ cards: [{ block: 'Revenue streams', text: 'Most revenue comes from NHS prescription fees.', basedOn: ['industry'] }] })
+    open('/sprints/c1?phase=business')
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    expect(await screen.findByRole('heading', { name: 'Drafts to review (1)' })).toBeTruthy()
+    expect(store.items[0].businessModel[0]).toMatchObject({ block: 'revenue', origin: 'model', review: 'pending' })
+    expect(store.items[0].discoveryRuns[0].raw).toBe(llm.answer)          // the raw answer is kept
+    const facts = llm.calls[0].messages.map((m) => m.content).join('\n')
+    expect(facts).not.toMatch(/Northwind/)                                  // masked: Anonymize is on
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    await waitFor(() => expect(store.items[0].businessModel[0].review).toBe('accepted'))
+    expect(store.items[0].reviewItems[0].state).not.toBe('pending')
+  })
+})
+
+describe('Understand users and intents (phase 3, test 14)', () => {
+  it('the map shows gaps with a word and an icon, and every node reads as text', async () => {
+    store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })], intents: INTENTS })]
+    open('/sprints/c1?phase=users')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Understand users and intents' })).toBeTruthy()
+    const nodes = [...document.querySelectorAll('[data-pz-id="users.map.node"]')]
+    expect(nodes).toHaveLength(4)
+    expect(nodes.every((n) => n.tagName === 'BUTTON')).toBe(true)            // reachable by keyboard
+    const lone = nodes.find((n) => n.dataset.pzEntityId === 'in_lone')
+    expect(lone.getAttribute('aria-label')).toMatch(/Gap: No user intent serves this business intent\./)
+    expect(within(lone).getByText('Gap')).toBeTruthy()
+    const user = nodes.find((n) => n.dataset.pzEntityId === 'in_u')
+    expect(user.getAttribute('aria-label')).toMatch(/Serves Fewer refill calls/)
+    // The aside lists the gap; choosing it selects that intent on the map.
+    const aside = document.querySelector('[data-pz-id="users.gaps"]')
+    fireEvent.click(within(aside).getByRole('button', { name: /No user intent serves this business intent/ }))
+    expect(lone.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('region', { name: 'Selected intent' })).toBeTruthy()
+  })
+
+  it('you mark a conflict with a note; it shows on both intents', async () => {
+    store.items = [client({ intents: INTENTS })]
+    open('/sprints/c1?phase=users')
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Business intent: Fewer refill calls/ }))[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Mark a conflict' }))
+    fireEvent.change(screen.getByLabelText(/Why they conflict/), { target: { value: 'Fewer calls, but patients want a person.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mark the conflict' }))
+    await waitFor(() => expect(store.items[0].intents.filter((e) => e.kind === 'conflict')).toHaveLength(1))
+    expect(await screen.findByRole('heading', { name: 'Conflicts you marked (1)' })).toBeTruthy()
+  })
+
+  it('the screen inventory has a row per UI intent and exports Markdown and CSV', async () => {
+    store.items = [client({ intents: INTENTS })]
+    open('/sprints/c1?phase=users')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Screen inventory' }))
+    const table = await screen.findByRole('table')
+    expect(within(table).getByRole('rowheader', { name: 'Refill status' })).toBeTruthy()
+    expect(within(table).getByText(/Users: see when my refill is ready/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Markdown' }))
+    fireEvent.click(screen.getByRole('button', { name: 'CSV' }))
+    expect(saved.files.map((f) => f.name)).toEqual(['northwind-screen-inventory.md', 'northwind-screen-inventory.csv'])
+  })
+
+  it('drafted intents can be approved from the Review queue', async () => {
+    store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })] })]
+    llm.answer = JSON.stringify({ business: [{ id: 'B1', intent: 'Cut refill calls to stores' }], user: [], ui: [], conflicts: [] })
+    open('/sprints/c1?phase=users')
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Review (1)' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/view=review/))
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(store.items[0].intents[0].review).toBe('accepted'))
+  })
+})

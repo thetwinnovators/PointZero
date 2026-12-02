@@ -135,6 +135,48 @@
       "use": "readiness to validate",
       "definition": "How ready a client project is to be checked with the client: how many hypotheses, how many are high priority, and which areas have none. Computed by PointZero; not a go or no-go verdict.",
       "avoid": []
+    },
+    {
+      "id": "term.business-model-canvas",
+      "use": "Business Model Canvas",
+      "definition": "Phase 2's picture of how the client most likely makes money, in eight blocks (partners, activities, resources, value proposition, channels, customer segments, costs, revenue). Each card is a hypothesis until the client confirms it.",
+      "avoid": [
+        "business canvas"
+      ]
+    },
+    {
+      "id": "term.intent",
+      "use": "intent",
+      "definition": "What someone is trying to do, at one of three levels: a business intent (what the organisation wants to achieve), a user intent (what a user wants to do, and why) and a UI intent (what a screen or step must let the user do). Each serves the level above it.",
+      "avoid": []
+    },
+    {
+      "id": "term.intent-map",
+      "use": "intent map",
+      "definition": "Phase 3's map linking business, user and UI intents to each other and to the hypotheses that test them. PointZero finds the gaps in the links; you mark the conflicts.",
+      "avoid": [
+        "intent graph"
+      ]
+    },
+    {
+      "id": "term.gap",
+      "use": "gap",
+      "definition": "In the intent map, an intent with a missing link: a business intent no user intent serves, a user intent with no screen, or a UI intent that serves no user. Found by PointZero. A gap is a question to ask the client, not an error.",
+      "avoid": []
+    },
+    {
+      "id": "term.conflict",
+      "use": "conflict",
+      "definition": "Two intents that pull against each other, marked by you with a note saying why. A model may suggest one; it stays a draft until you accept it.",
+      "avoid": []
+    },
+    {
+      "id": "term.screen-inventory",
+      "use": "screen inventory",
+      "definition": "One row per UI intent: what the screen or step must let the user do and tell them, the intents it serves and the hypotheses that test it. The job of each screen, not its look. Exported as Markdown or CSV.",
+      "avoid": [
+        "screen list"
+      ]
     }
   ]
 }

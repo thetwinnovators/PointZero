@@ -51,11 +51,13 @@ assist / no), time, and where they hesitated.
 | 8 | "Tell me how much you know about this client, and the one thing most worth finding out." | They read the Known percentage and the first fact under Most worth finding out |
 | 9 | "Write down one thing you believe about this client, and say how much it would matter if it were wrong." | A hypothesis is in the register with its risk set |
 | 10 | "Get PointZero to suggest some hypotheses, keep the ones worth checking, and tell me which one to check first." | Drafts are accepted or rejected, and they name the top hypothesis and why (its priority) |
+| 11 | "Write down how this client most likely makes money, and turn the part you're least sure of into a hypothesis to check." | A Business Model Canvas card exists and a hypothesis linked to it is in the register |
+| 12 | "Find something in the intent map that nothing links to, and tell me why it matters." | They open a gap and say what is missing (a question to ask the client) |
 
 Tasks 7 and 8 came with D1 (Understand a client), 9 and 10 with D2 (the
-hypothesis register; 10 needs a running model, so it is not automated).
-Explaining a business hypothesis and running a validation are added when D3
-to D5 are built.
+hypothesis register; 10 needs a running model, so it is not automated), 11
+and 12 with D3 (the business model and the intent map). Running a validation
+is added when D4 and D5 are built.
 
 **Pass:** at least 90% of tasks completed without an assist; median time per
 task within the target you set.

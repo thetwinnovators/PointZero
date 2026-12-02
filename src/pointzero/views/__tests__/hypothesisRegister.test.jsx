@@ -39,11 +39,23 @@ const open = (path) => render(
 )
 
 const PROBLEM = 'Patients keep phoning Northwind to ask whether repeat prescriptions are ready.'
+// Phases 2 and 3 done: a business model card and a linked intent chain, so
+// drafting hypotheses is the next step.
+const E = (id, extra) => ({ id, basis: { kind: 'you', note: '', source: null, fields: [] }, hypothesisIds: [], origin: 'you', model: null, review: null, history: [], createdAt: '2026-12-01T00:00:00Z', ...extra })
+const DISCOVERED = {
+  businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a phone call.' })],
+  operationsMap: [], stakeholders: [],
+  intents: [
+    E('in_b', { kind: 'business', text: 'Fewer refill calls.', serves: [] }),
+    E('in_u', { kind: 'user', text: 'see when my refill is ready', serves: ['in_b'] }),
+    E('in_s', { kind: 'ui', screen: 'Refill status', text: 'See the status of a refill', serves: ['in_u'] }),
+  ],
+}
 const client = (extra = {}) => ({
   id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'The client: Patients keep phoning', problemStatement: PROBLEM,
   clientProfile: { clientName: 'Northwind', problemYours: PROBLEM, industry: 'Retail pharmacy' },
   knownUnknown: { problemYours: { state: 'known-client' } }, anonymize: { enabled: true, alias: '' },
-  hypotheses: [], hypothesisRuns: [], reviewItems: [], updatedAt: '2026-12-01T00:00:00Z', ...extra,
+  hypotheses: [], hypothesisRuns: [], reviewItems: [], updatedAt: '2026-12-01T00:00:00Z', ...DISCOVERED, ...extra,
 })
 const DRAFTS = JSON.stringify({ hypotheses: [
   { statement: 'We believe that the client loses staff hours to refill calls because patients cannot see refill status.', type: 'operations', basedOn: ['problemYours'], files: [1], howToCheck: 'Ask how many calls a day are about refills.', wouldChangeIf: 'Most calls are about stock.' },
