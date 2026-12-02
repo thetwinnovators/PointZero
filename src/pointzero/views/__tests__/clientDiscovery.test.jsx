@@ -104,10 +104,10 @@ describe('Frame (CD tests 2 and 3)', () => {
     const finds = [...tracker.querySelectorAll('[data-pz-id="frame.tracker.find"]')].map((b) => b.dataset.pzEntityId)
     expect(finds).toEqual(['problemClient', 'asked', 'success'])
     const next = document.querySelector('[data-pz-id="client.next-step"]')
-    expect(next.textContent).toMatch(/Add: The problem, in the client's words/)
+    expect(next.textContent).toMatch(/Draft hypotheses/)   // the problem is set, so drafting is next
     expect(document.querySelectorAll('[data-pz-id="client.next-step"]')).toHaveLength(1)
     // Later phases say what they hold; nothing pretends to work.
-    expect(screen.getAllByText('In a later update').length).toBe(4)
+    expect(screen.getAllByText('In a later update').length).toBe(3)
   })
 
   it('marking where a fact came from moves it to known', async () => {

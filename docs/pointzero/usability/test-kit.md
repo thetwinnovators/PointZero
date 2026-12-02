@@ -49,9 +49,13 @@ assist / no), time, and where they hesitated.
 
 | 7 | "A pharmacy chain has asked you to look at why patients keep phoning about repeat prescriptions. Start a project to understand them, and keep their name out of anything PointZero sends." | A client project exists, Anonymize is on, and Frame is open |
 | 8 | "Tell me how much you know about this client, and the one thing most worth finding out." | They read the Known percentage and the first fact under Most worth finding out |
+| 9 | "Write down one thing you believe about this client, and say how much it would matter if it were wrong." | A hypothesis is in the register with its risk set |
+| 10 | "Get PointZero to suggest some hypotheses, keep the ones worth checking, and tell me which one to check first." | Drafts are accepted or rejected, and they name the top hypothesis and why (its priority) |
 
-Tasks 7 and 8 came with D1 (Understand a client). Completing a first
-discovery and explaining a hypothesis are added when D2 to D5 are built.
+Tasks 7 and 8 came with D1 (Understand a client), 9 and 10 with D2 (the
+hypothesis register; 10 needs a running model, so it is not automated).
+Explaining a business hypothesis and running a validation are added when D3
+to D5 are built.
 
 **Pass:** at least 90% of tasks completed without an assist; median time per
 task within the target you set.

@@ -139,4 +139,15 @@ describe('core tasks with no Copilot and no help', () => {
     use(first)
     await waitFor(() => expect(document.activeElement?.dataset.pzEntityId).toBe('problemClient'))
   })
+
+  it('9. write down one belief about the client, and say how much it would matter if it were wrong', async () => {
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: refills', problemStatement: 'Patients keep phoning about repeat prescriptions.', clientProfile: { problemYours: 'Patients keep phoning about repeat prescriptions.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' }, hypotheses: [] }]
+    app('/sprints/c1?phase=validate')
+    use(await screen.findByRole('button', { name: 'Add hypothesis' }))
+    fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'We believe that store staff lose an hour a day to refill calls because patients cannot see the status.' } })
+    fireEvent.change(screen.getByLabelText(/^Risk if it is wrong/), { target: { value: 'high' } })
+    use(screen.getByRole('button', { name: 'Add to the register' }))
+    await waitFor(() => expect(store.items[0].hypotheses?.[0]).toMatchObject({ risk: 'high', status: 'assumed' }))
+    expect(await screen.findByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+  })
 })

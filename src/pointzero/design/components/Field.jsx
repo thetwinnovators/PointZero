@@ -69,6 +69,26 @@ export function TextArea({ pzId, label, hint, error, counter, required, classNam
   )
 }
 
+/** A native select with the same label, hint and error as the text fields. `options` are { value, label }. */
+export function SelectField({ pzId, label, hint, error, required, options, className = '', ...rest }) {
+  const id = useId()
+  return (
+    <Frame id={id} label={label} hint={hint} error={error} required={required}>
+      <select
+        id={id}
+        data-pz-id={pzId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error || hint ? `${id}-msg` : undefined}
+        aria-required={required || undefined}
+        className={`${CONTROL} h-9 cursor-pointer ${error ? 'border-drop-accent' : 'border-ink-muted'} ${className}`}
+        {...rest}
+      >
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </Frame>
+  )
+}
+
 export function Checkbox({ pzId, label, description, className = '', ...rest }) {
   const id = useId()
   return (

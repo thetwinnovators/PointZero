@@ -29,7 +29,7 @@ export const CD_PHASES = [
   { key: 'business', n: 2, label: 'Understand the business', who: 'PointZero', purpose: 'Hypotheses about how the client works: business model, operations, stakeholders, market.' },
   { key: 'users', n: 3, label: 'Understand users and intents', who: 'PointZero', purpose: 'Who uses the product or service, and what the business, its users and each screen are trying to do.' },
   { key: 'research', n: 4, label: 'CX and UX research', who: 'PointZero', purpose: 'Journey maps, pain points and likely usability issues, as hypotheses.' },
-  { key: 'validate', n: 5, label: 'Hypotheses and validation plan', who: 'You', purpose: 'A register of hypotheses, an interview guide, and what you learn from the client.' },
+  { key: 'validate', n: 5, label: 'Hypotheses and validation plan', who: 'You', purpose: 'A register of hypotheses with what backs each one, how to check it and what you learned; later, an interview guide.', ready: true },
 ]
 
 /** Where a fact came from (§3.1). Icon names are lucide's; the label is always shown with the icon. */
@@ -166,15 +166,6 @@ export function maskItem(item) {
 }
 
 export const intakeField = (key) => FIELD_BY_KEY[key]
-
-/** The one next step for a client project, computed from the tracker (CD-2), or null when Frame is complete. */
-export function nextClientAction(item) {
-  if (!String(item?.clientProfile?.problemYours ?? '').trim()) return { id: 'problem', label: 'Describe the problem', reason: 'PointZero needs the problem for every hypothesis.', field: 'problemYours' }
-  const t = trackerSummary(item)
-  const first = t.worthFindingOut[0]
-  if (first) return { id: 'find', label: `Add: ${first.label}`, reason: `${t.completeness}% of what matters is known. This is the most useful fact to add next.`, field: first.key }
-  return null
-}
 
 /**
  * What Copilot is told about a client project (CD-18): the kind, the rule

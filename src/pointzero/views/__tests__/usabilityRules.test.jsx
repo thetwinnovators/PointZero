@@ -90,6 +90,16 @@ describe('usability rules on every screen', () => {
     await check('Client project: frame', () => screen.findByText('Northwind: slow refills', { selector: 'h1' }))
   })
 
+  it('Client project: hypotheses', async () => {
+    store.items = [{ id: 'c1', projectMode: 'client_discovery', status: 'draft', title: 'Northwind: slow refills', problemStatement: 'Repeat prescriptions are slow and patients keep calling.', clientProfile: { problemYours: 'Repeat prescriptions are slow and patients keep calling.' }, knownUnknown: {}, anonymize: { enabled: false, alias: '' },
+      hypotheses: [
+        { id: 'h1', statement: 'We believe that store managers want fewer calls because calls interrupt dispensing.', type: 'stakeholder', basis: { kind: 'you' }, status: 'assumed', risk: 'high', origin: 'you', review: null },
+        { id: 'h2', statement: 'We believe that patients would use a status page because they call to ask.', type: 'user', basis: { kind: 'model', fields: ['problemYours'] }, status: 'assumed', risk: null, origin: 'model', model: 'm', review: 'pending' },
+      ] }]
+    at('/sprints/c1?phase=validate', <SprintWorkspace />, '/sprints/:id')
+    await check('Client project: hypotheses', () => screen.findByText('Northwind: slow refills', { selector: 'h1' }))
+  })
+
   it('Build, with a failed stage', async () => {
     store.items = [failed()]
     at('/sprints/s1?phase=build', <SprintWorkspace />, '/sprints/:id')

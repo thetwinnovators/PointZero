@@ -1,0 +1,251 @@
+{
+  "pages": [
+    {
+      "id": "page.client.validate",
+      "title": "Hypotheses and validation plan",
+      "route": "/sprints/:id?phase=validate",
+      "purpose": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Frame, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
+      "phase": "Frame",
+      "prerequisites": ["A client project with the problem described in Frame"]
+    }
+  ],
+  "components": [
+    {
+      "id": "validate.draft",
+      "label": "Draft from Frame",
+      "description": "The button at the top of the register.",
+      "does": "Has the local model draft 6 to 10 hypotheses from what you entered in Frame and the files you let it read. Each draft is Pending review: it counts for nothing until you accept it.",
+      "affects": "The register and the Review queue. The client's name is masked first when Anonymize is on.",
+      "appearsOn": ["page.client.validate"],
+      "terms": ["hypothesis"],
+      "help": "Select Draft from Frame, then accept, edit or reject each draft. Run it again later to get more; it does not repeat the ones you have.",
+      "explain": "The model only proposes. Confidence, priority and readiness are computed by PointZero, and only you accept a draft or mark a hypothesis Validated."
+    },
+    {
+      "id": "validate.draft.stop",
+      "label": "Stop",
+      "description": "The button shown while hypotheses are being drafted.",
+      "does": "Stops the draft. Nothing is added.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select Stop if drafting takes too long or you started it by mistake.",
+      "explain": "A stopped draft adds nothing to the register."
+    },
+    {
+      "id": "validate.add",
+      "label": "Add hypothesis",
+      "description": "The button beside Draft from Frame.",
+      "does": "Opens a form to write a hypothesis of your own.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select Add hypothesis, write the statement, say where it came from, and add it.",
+      "explain": "A hypothesis you write counts straight away; its confidence follows where it came from."
+    },
+    {
+      "id": "validate.form.statement",
+      "label": "Statement",
+      "description": "The first box in the hypothesis form.",
+      "does": "Holds the belief to check, ideally as \"We believe that {who} struggles with {problem} because {reason}.\"",
+      "appearsOn": ["page.client.validate"],
+      "terms": ["hypothesis"],
+      "help": "Write one belief the client can say yes or no to. At least 20 characters.",
+      "explain": "A specific statement (who, what, why) is one you can check in a single question."
+    },
+    {
+      "id": "validate.form.type",
+      "label": "Type",
+      "description": "The type list in the hypothesis form.",
+      "does": "Files the hypothesis under Business, Operations, Stakeholder, User, UI/UX or Market.",
+      "affects": "Readiness counts areas with no hypothesis by type.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Pick the area the hypothesis is about.",
+      "explain": "Types show which areas of the client you have thought about and which you have not."
+    },
+    {
+      "id": "validate.form.risk",
+      "label": "Risk if it is wrong",
+      "description": "The risk list in the hypothesis form.",
+      "does": "Records how much it would matter if the hypothesis were false: Low, Medium or High. Not set counts as Medium.",
+      "affects": "The priority, with the confidence.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Choose High when a wrong belief would send the work in the wrong direction.",
+      "explain": "Priority is high risk and low confidence first. You set the risk; PointZero computes the rest."
+    },
+    {
+      "id": "validate.form.basis",
+      "label": "Where it came from",
+      "description": "The basis list in the hypothesis form.",
+      "does": "Records what the hypothesis rests on: your own inference, the client, a public source, or a file. It sets the starting status: Hypothesis, Client-reported or Sourced.",
+      "affects": "The confidence.",
+      "appearsOn": ["page.client.validate"],
+      "terms": ["where it came from"],
+      "help": "Choose The client brief or the client only when they said it; choose a public source only when you can name it.",
+      "explain": "What backs a hypothesis decides how sure you can be of it. Your own inference backs nothing yet."
+    },
+    {
+      "id": "validate.form.source",
+      "label": "Source",
+      "description": "The source box shown when a hypothesis comes from a public source.",
+      "does": "Names the public source, so it can be checked.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Name the report, page or article.",
+      "explain": "A named source can be checked later; an unnamed one cannot."
+    },
+    {
+      "id": "validate.form.date",
+      "label": "Published",
+      "description": "The date beside Source.",
+      "does": "Records when the source was published. A fresh source gives Medium confidence; an old or undated one gives Low.",
+      "affects": "The confidence.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Enter the date the source was published, or leave it empty if it has none.",
+      "explain": "Fresh means within the last 24 months, the same rule the evidence in an idea project uses."
+    },
+    {
+      "id": "validate.form.note",
+      "label": "Note on where it came from",
+      "description": "A short note in the hypothesis form.",
+      "does": "Records who said it, or where you saw it.",
+      "appearsOn": ["page.client.validate"],
+      "help": "For example: said by the operations director on the first call.",
+      "explain": "The note is shown under Based on, so anyone reading the register knows where the belief started."
+    },
+    {
+      "id": "validate.form.method",
+      "label": "How to check it",
+      "description": "A box in the hypothesis form.",
+      "does": "Records the question, data or observation that would confirm or refute the hypothesis.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Write the one question you would ask the client, or the one thing you would look at.",
+      "explain": "Later, the interview guide is built from these for the highest-priority hypotheses."
+    },
+    {
+      "id": "validate.form.change-if",
+      "label": "What would show it is wrong",
+      "description": "The last box in the hypothesis form.",
+      "does": "Records what answer or fact would mean the hypothesis is false.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Say what you would expect to hear if you were wrong.",
+      "explain": "Knowing what would disprove a belief keeps you from reading every answer as a yes."
+    },
+    {
+      "id": "validate.form.save",
+      "label": "Add or save the hypothesis",
+      "description": "The button at the bottom of the hypothesis form.",
+      "does": "Adds the hypothesis, saves your changes, or accepts a draft with your changes.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select it when the statement says who, what and why.",
+      "explain": "Saving records the change in the hypothesis's history."
+    },
+    {
+      "id": "validate.form.cancel",
+      "label": "Cancel",
+      "description": "The button beside the save button in the hypothesis form.",
+      "does": "Closes the form without saving.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select Cancel to leave the hypothesis as it was.",
+      "explain": "Nothing you typed in the form is kept."
+    },
+    {
+      "id": "validate.hypothesis",
+      "label": "Hypothesis",
+      "description": "One card in the register.",
+      "does": "Shows the hypothesis's label (Hypothesis, Client-reported, Sourced, Validated or Invalidated), its statement, what it is based on, the confidence and priority PointZero computed with the reason, and how to check it.",
+      "appearsOn": ["page.client.validate"],
+      "terms": ["hypothesis"],
+      "help": "Read the confidence reason to see what backs it, then set the risk and check the highest-priority ones first.",
+      "explain": "Confidence comes from the evidence status and how fresh its source is. A draft pending review has Low confidence and is not counted."
+    },
+    {
+      "id": "validate.hypothesis.accept",
+      "label": "Accept",
+      "description": "The button on a drafted hypothesis.",
+      "does": "Accepts the draft as it is: it joins the register and counts.",
+      "affects": "Readiness and the Review queue.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Accept a draft only if you think it is worth checking with the client.",
+      "explain": "Accepting does not make it true: it stays a hypothesis until you check it."
+    },
+    {
+      "id": "validate.hypothesis.edit",
+      "label": "Edit",
+      "description": "The edit button on a hypothesis.",
+      "does": "Opens the hypothesis in the form. On a draft, saving also accepts it.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select Edit to change the statement, type, risk or how to check it.",
+      "explain": "A draft you edit is marked \"AI, edited by you\"."
+    },
+    {
+      "id": "validate.hypothesis.reject",
+      "label": "Reject",
+      "description": "The reject button on a drafted hypothesis.",
+      "does": "Removes the draft from the register and marks it rejected in Review.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Reject drafts that are wrong, vague or not worth checking.",
+      "explain": "The model's raw answer is still kept with the project."
+    },
+    {
+      "id": "validate.hypothesis.risk",
+      "label": "Risk if it is wrong",
+      "description": "The Low, Medium, High choice on a hypothesis.",
+      "does": "Sets how much it would matter if the hypothesis were false.",
+      "affects": "The priority.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Choose High when a wrong belief would send the work in the wrong direction. Until you choose, it counts as Medium.",
+      "explain": "Priority is the risk times how unsure you are: high risk and low confidence first."
+    },
+    {
+      "id": "validate.hypothesis.status",
+      "label": "Evidence status",
+      "description": "The status list on a hypothesis.",
+      "does": "Records what backs it now: Hypothesis, Client-reported, Sourced, Validated or Invalidated.",
+      "affects": "The confidence, the priority and readiness.",
+      "appearsOn": ["page.client.validate"],
+      "help": "After you check a hypothesis, mark it Validated or Invalidated and say what you learned.",
+      "explain": "Only you can mark a hypothesis Validated or Invalidated; Copilot cannot."
+    },
+    {
+      "id": "validate.hypothesis.outcome",
+      "label": "What you learned",
+      "description": "The box shown on a validated or invalidated hypothesis.",
+      "does": "Records what you learned that settled it.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Write who confirmed or refuted it, and what they said.",
+      "explain": "The outcome is kept with the hypothesis's history."
+    },
+    {
+      "id": "validate.hypothesis.delete",
+      "label": "Delete",
+      "description": "The bin icon on a hypothesis.",
+      "does": "Asks whether to delete the hypothesis.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select the bin, then Delete to confirm.",
+      "explain": "Deleting cannot be undone; mark it Invalidated instead if you want to keep what you learned."
+    },
+    {
+      "id": "validate.hypothesis.delete-confirm",
+      "label": "Delete (confirm)",
+      "description": "The Delete button after you select the bin.",
+      "does": "Deletes the hypothesis.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select Delete to remove it for good.",
+      "explain": "Readiness is recomputed without it."
+    },
+    {
+      "id": "validate.hypothesis.delete-cancel",
+      "label": "Keep",
+      "description": "The Keep button after you select the bin.",
+      "does": "Keeps the hypothesis.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Select Keep if you selected the bin by mistake.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.readiness",
+      "label": "Readiness to validate",
+      "description": "The panel on the right of the register.",
+      "does": "Shows how many hypotheses you have, how many are high priority, which areas have none, and how many have each status.",
+      "appearsOn": ["page.client.validate"],
+      "help": "Use it before meeting the client: fill the areas with none, and plan to check the high-priority ones.",
+      "explain": "Computed by PointZero from the accepted hypotheses; drafts pending review are not counted. It is not a go or no-go verdict."
+    }
+  ]
+}

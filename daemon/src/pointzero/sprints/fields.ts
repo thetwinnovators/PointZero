@@ -37,8 +37,9 @@ export interface FieldSpec {
 // copilotAssumptions, projectContext (Do it for me). 9: reviewItems,
 // reviewSignoff (the review queue). 10: provenance (who wrote each field).
 // 11: projectMode, clientProfile, knownUnknown, anonymize (Client Discovery D1).
+// 12: hypotheses, hypothesisRuns (the hypothesis register, D2).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 11
+export const SCHEMA_VERSION = 12
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -140,6 +141,12 @@ export const FIELDS: readonly FieldSpec[] = [
   // { enabled, alias }: whether the client's name is masked in prompts, the
   // UI, reports and file names, and what replaces it.
   { key: 'anonymize',           column: 'anonymize_json',        kind: 'json', empty: null },
+  // The hypothesis register (D2): statement, type, basis, evidence status,
+  // risk, how to check it, history. Confidence, priority and readiness are
+  // computed from it by code, never stored.
+  { key: 'hypotheses',          column: 'hypotheses_json',       kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // Each "Draft from Frame" run with the model's raw output, kept (newest 5).
+  { key: 'hypothesisRuns',      column: 'hypothesis_runs_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

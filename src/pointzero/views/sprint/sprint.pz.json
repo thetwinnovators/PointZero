@@ -52,7 +52,8 @@
         "page.sprint.analyse",
         "page.sprint.decide",
         "page.sprint.build",
-        "page.client.frame"
+        "page.client.frame",
+        "page.client.validate"
       ],
       "help": "Use the breadcrumb at the top of a project to go back to the Projects list.",
       "explain": "Shows where this project sits in PointZero; each link goes back one level."

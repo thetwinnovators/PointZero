@@ -2,6 +2,7 @@
 // something waiting for you (unattended update §2.5, UA-9's in-app badge
 // leads here). Each opens that project's review queue.
 
+import { projectTitle } from '../../core/clientDiscovery.js'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { TechFrame, DataChip } from '../../design/components/Frame.jsx'
 import { useEffect, useState } from 'react'
@@ -35,7 +36,7 @@ export default function ReviewIndex() {
         {rows.map(({ it, q }) => (
           <li key={it.id} className="flex flex-wrap items-center gap-3 border-b border-line py-3 transition-colors duration-150 last:border-0">
             <span className="flex min-w-[14rem] flex-1 flex-col">
-              <span className="text-body font-medium text-ink">{it.conceptTitle || it.title}</span>
+              <span className="text-body font-medium text-ink">{projectTitle({ ...it, title: it.conceptTitle || it.title })}</span>
               <span className="text-caption font-normal text-ink">{GROUPS.map((g) => [g.label, q.filter((x) => x.group === g.id).length]).filter(([, n]) => n).map(([l, n]) => `${l}: ${n}`).join(' · ')}</span>
             </span>
             <DataChip label="project">{it.id.replace(/^vf_/, '').slice(0, 8)}</DataChip>
@@ -45,7 +46,7 @@ export default function ReviewIndex() {
         ))}
       </ul>
       {signed.length > 0 && (
-        <p className="flex items-center gap-1.5 text-caption font-normal text-ink"><BadgeCheck size={14} strokeWidth={1.5} aria-hidden="true" />Signed off: {signed.map((it) => it.title).join(', ')}.</p>
+        <p className="flex items-center gap-1.5 text-caption font-normal text-ink"><BadgeCheck size={14} strokeWidth={1.5} aria-hidden="true" />Signed off: {signed.map((it) => projectTitle(it)).join(', ')}.</p>
       )}
     </div>
     </TechFrame>

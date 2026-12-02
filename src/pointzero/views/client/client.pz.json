@@ -18,7 +18,8 @@
       "description": "The primary button in a client project's header.",
       "does": "Takes you to the field most worth filling in next, worked out by PointZero from the tracker. First it asks for the problem, then the most important unknown or assumed fact.",
       "appearsOn": [
-        "page.client.frame"
+        "page.client.frame",
+        "page.client.validate"
       ],
       "help": "Select the button at the top right; the text beside it says why that field matters.",
       "explain": "The next step is computed by PointZero's code from what you have entered. Copilot does not choose it."

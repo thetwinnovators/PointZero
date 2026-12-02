@@ -120,6 +120,21 @@
       "use": "Anonymize client",
       "definition": "Replaces the client's name with an alias you choose (by default \"the client\") in the title, in what is sent to the model, in reports and in file names. The real name stays on this computer.",
       "avoid": []
+    },
+    {
+      "id": "term.evidence-status",
+      "use": "evidence status",
+      "definition": "What backs a hypothesis: Hypothesis (assumed), Client-reported, Sourced, Validated or Invalidated. Shown as a labelled badge on every hypothesis. Only you can set Validated or Invalidated.",
+      "avoid": [
+        "Verified hypothesis",
+        "Proven hypothesis"
+      ]
+    },
+    {
+      "id": "term.readiness",
+      "use": "readiness to validate",
+      "definition": "How ready a client project is to be checked with the client: how many hypotheses, how many are high priority, and which areas have none. Computed by PointZero; not a go or no-go verdict.",
+      "avoid": []
     }
   ]
 }

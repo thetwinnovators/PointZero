@@ -23,6 +23,7 @@ export function initPointZeroDb(db: Database.Database): void {
 
   // Rows from an earlier schema: the new columns above arrived with their
   // empty defaults, which is all a 3 → 4 upgrade needs.
+  // 11 → 12: two new columns with empty lists; no data changes.
   // 10 → 11: four new columns; project_mode defaults to 'idea', which every
   // earlier project is. No data changes.
   // 9 → 10: one new column with an empty default; older sprints have no

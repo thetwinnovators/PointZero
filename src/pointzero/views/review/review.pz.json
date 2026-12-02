@@ -57,7 +57,9 @@
         "page.sprint.analyse",
         "page.sprint.decide",
         "page.sprint.build",
-        "page.sprint.review"
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.validate"
       ],
       "help": "Shown while anything is waiting for you.",
       "explain": "The queue is the only way an item stops being pending review."

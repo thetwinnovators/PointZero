@@ -107,6 +107,9 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
           <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
             <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />
           </span>
+          <span className="text-caption font-normal text-ink">
+            {row.readiness.total} {row.readiness.total === 1 ? 'hypothesis' : 'hypotheses'}, {row.readiness.high} high priority{row.readiness.pending ? `, ${row.readiness.pending} to review` : ''}
+          </span>
         </div>
       ) : (
       <div className="mt-auto grid grid-cols-3 gap-4 border-t border-line pt-3">

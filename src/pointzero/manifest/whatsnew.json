@@ -1,5 +1,5 @@
 {
-  "version": "5309361c",
+  "version": "f52e74ed",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -10,6 +10,14 @@
       "text": "Phase 1 of Understand a client: say what you know about the client and the problem, and where each fact came from. The tracker on the right shows how much is known and what is most worth finding out.",
       "page": "page.client.frame",
       "route": "/sprints/:id?phase=frame"
+    },
+    {
+      "id": "page.client.validate",
+      "kind": "pages",
+      "label": "Hypotheses and validation plan",
+      "text": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Frame, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
+      "page": "page.client.validate",
+      "route": "/sprints/:id?phase=validate"
     },
     {
       "id": "client.next-step",
@@ -73,6 +81,206 @@
       "label": "Most worth finding out",
       "text": "Select a fact to jump to its field. If you do not know it, it is a good question to ask the client.",
       "page": "page.client.frame",
+      "route": null
+    },
+    {
+      "id": "validate.draft",
+      "kind": "components",
+      "label": "Draft from Frame",
+      "text": "Select Draft from Frame, then accept, edit or reject each draft. Run it again later to get more; it does not repeat the ones you have.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.draft.stop",
+      "kind": "components",
+      "label": "Stop",
+      "text": "Select Stop if drafting takes too long or you started it by mistake.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.add",
+      "kind": "components",
+      "label": "Add hypothesis",
+      "text": "Select Add hypothesis, write the statement, say where it came from, and add it.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.statement",
+      "kind": "components",
+      "label": "Statement",
+      "text": "Write one belief the client can say yes or no to. At least 20 characters.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.type",
+      "kind": "components",
+      "label": "Type",
+      "text": "Pick the area the hypothesis is about.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.risk",
+      "kind": "components",
+      "label": "Risk if it is wrong",
+      "text": "Choose High when a wrong belief would send the work in the wrong direction.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.basis",
+      "kind": "components",
+      "label": "Where it came from",
+      "text": "Choose The client brief or the client only when they said it; choose a public source only when you can name it.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.source",
+      "kind": "components",
+      "label": "Source",
+      "text": "Name the report, page or article.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.date",
+      "kind": "components",
+      "label": "Published",
+      "text": "Enter the date the source was published, or leave it empty if it has none.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.note",
+      "kind": "components",
+      "label": "Note on where it came from",
+      "text": "For example: said by the operations director on the first call.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.method",
+      "kind": "components",
+      "label": "How to check it",
+      "text": "Write the one question you would ask the client, or the one thing you would look at.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.change-if",
+      "kind": "components",
+      "label": "What would show it is wrong",
+      "text": "Say what you would expect to hear if you were wrong.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.save",
+      "kind": "components",
+      "label": "Add or save the hypothesis",
+      "text": "Select it when the statement says who, what and why.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.form.cancel",
+      "kind": "components",
+      "label": "Cancel",
+      "text": "Select Cancel to leave the hypothesis as it was.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis",
+      "kind": "components",
+      "label": "Hypothesis",
+      "text": "Read the confidence reason to see what backs it, then set the risk and check the highest-priority ones first.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.accept",
+      "kind": "components",
+      "label": "Accept",
+      "text": "Accept a draft only if you think it is worth checking with the client.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.edit",
+      "kind": "components",
+      "label": "Edit",
+      "text": "Select Edit to change the statement, type, risk or how to check it.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.reject",
+      "kind": "components",
+      "label": "Reject",
+      "text": "Reject drafts that are wrong, vague or not worth checking.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.risk",
+      "kind": "components",
+      "label": "Risk if it is wrong",
+      "text": "Choose High when a wrong belief would send the work in the wrong direction. Until you choose, it counts as Medium.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.status",
+      "kind": "components",
+      "label": "Evidence status",
+      "text": "After you check a hypothesis, mark it Validated or Invalidated and say what you learned.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.outcome",
+      "kind": "components",
+      "label": "What you learned",
+      "text": "Write who confirmed or refuted it, and what they said.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.delete",
+      "kind": "components",
+      "label": "Delete",
+      "text": "Select the bin, then Delete to confirm.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.delete-confirm",
+      "kind": "components",
+      "label": "Delete (confirm)",
+      "text": "Select Delete to remove it for good.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.hypothesis.delete-cancel",
+      "kind": "components",
+      "label": "Keep",
+      "text": "Select Keep if you selected the bin by mistake.",
+      "page": "page.client.validate",
+      "route": null
+    },
+    {
+      "id": "validate.readiness",
+      "kind": "components",
+      "label": "Readiness to validate",
+      "text": "Use it before meeting the client: fill the areas with none, and plan to check the high-priority ones.",
+      "page": "page.client.validate",
       "route": null
     },
     {
@@ -555,7 +763,8 @@
       "id": "sprint.review",
       "fields": [
         "description",
-        "does"
+        "does",
+        "appearsOn"
       ]
     },
     {

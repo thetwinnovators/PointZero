@@ -1,0 +1,134 @@
+// src/pointzero/views/client/ValidatePhase.jsx — phase 5 of Understand a
+// client, D2 (Client Discovery update §3.5, CD-4, CD-5, CD-12, CD-20): the
+// hypothesis register, with readiness in the right-hand column (the same
+// column Frame, Analyse and Decide use, PZ-UX-012).
+//
+// You add hypotheses, or have the model draft some from Frame. Drafts are
+// Pending review and count for nothing until you accept them. Confidence,
+// priority and readiness are computed by code; you set only the risk, and
+// only you mark a hypothesis Validated or Invalidated.
+
+import { useEffect, useRef, useState } from 'react'
+import { Lightbulb, Plus, Sparkles, Square } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { EmptyState } from '../../design/components/Misc.jsx'
+import { showToast } from '../../ui/toastStore.js'
+import {
+  addHypothesis, updateHypothesis, setStatus, removeHypothesis, acceptDraft, discardDraft, sortedRegister, isPending,
+} from '../../core/hypotheses.js'
+import HypothesisCard from './HypothesisCard.jsx'
+import HypothesisForm from './HypothesisForm.jsx'
+import ReadinessPanel from './ReadinessPanel.jsx'
+import { draftFromFrame } from './draftHypotheses.js'
+
+export default function ValidatePhase({ s, next }) {
+  const { item } = s
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [drafting, setDrafting] = useState(false)
+  const abort = useRef(null)
+  useEffect(() => () => abort.current?.abort(), [])
+
+  const list = sortedRegister(item)
+  const drafts = list.filter(isPending)
+  const accepted = list.filter((h) => !isPending(h))
+  const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
+  const formOpen = adding || editing
+
+  const save = (fn) => s.save(fn(s.latest.current))
+
+  async function draft() {
+    const ctrl = new AbortController()
+    abort.current = ctrl
+    setDrafting(true)
+    try {
+      const r = await draftFromFrame(s, { signal: ctrl.signal })
+      if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'No hypotheses drafted', body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000 })
+      else showToast({ severity: 'success', title: `${r.added.length} hypotheses drafted`, body: 'Review each one: accept, edit or reject it. Drafts count for nothing until you accept them.', durationMs: 7000 })
+    } finally {
+      setDrafting(false)
+      abort.current = null
+    }
+  }
+
+  const card = (h) => (
+    <HypothesisCard
+      key={h.id}
+      h={h}
+      editing={editing === h.id}
+      onEdit={(open) => { setEditing(open ? h.id : null); setAdding(false) }}
+      onSave={async (fields) => {
+        await save((it) => (isPending(h) ? acceptDraft(updateHypothesis(it, h.id, { ...fields, statement: h.statement }), h.id, { text: fields.statement }) : updateHypothesis(it, h.id, fields)))
+        setEditing(null)
+      }}
+      onStatus={(status) => save((it) => setStatus(it, h.id, status, { by: 'you' }))}
+      onOutcome={(text) => save((it) => updateHypothesis(it, h.id, { outcome: text.trim() }))}
+      onRisk={(risk) => save((it) => updateHypothesis(it, h.id, { risk }))}
+      onAccept={() => save((it) => acceptDraft(it, h.id))}
+      onReject={() => save((it) => discardDraft(it, h.id))}
+      onDelete={() => save((it) => removeHypothesis(it, h.id))}
+    />
+  )
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-h2 text-ink">Hypotheses and validation plan</h2>
+          <p className="text-body text-ink">Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {drafting ? (
+            <>
+              <span className="text-body text-ink" role="status">Drafting hypotheses from Frame…</span>
+              <Button pzId="validate.draft.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>
+            </>
+          ) : (
+            <Button pzId="validate.draft" variant={next === 'draft' && !formOpen ? 'primary' : 'secondary'} icon={Sparkles} disabled={!hasProblem} onClick={draft}
+              title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
+              Draft from Frame
+            </Button>
+          )}
+          <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
+          {!hasProblem && <span className="text-caption font-normal text-ink">Describe the problem in Frame to draft hypotheses.</span>}
+        </div>
+
+        {adding && (
+          <div className="rounded-md border border-line bg-page p-4 shadow-card">
+            <HypothesisForm onCancel={() => setAdding(false)} onSave={async (fields) => { await save((it) => addHypothesis(it, fields).item); setAdding(false) }} />
+          </div>
+        )}
+
+        {drafts.length > 0 && (
+          <section aria-labelledby="drafts-h" className="flex flex-col gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h3 id="drafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
+              <p className="text-caption font-normal text-ink">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+            </div>
+            {drafts.map(card)}
+          </section>
+        )}
+
+        {accepted.length > 0 ? (
+          <section aria-labelledby="register-h" className="flex flex-col gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h3 id="register-h" className="text-h3 text-ink">Register ({accepted.length})</h3>
+              <p className="text-caption font-normal text-ink">Highest priority first: a high risk if wrong and little to back it.</p>
+            </div>
+            {accepted.map(card)}
+          </section>
+        ) : !drafts.length && !adding && (
+          <EmptyState icon={Lightbulb} title="No hypotheses yet">
+            Draft some from Frame, or add your own. Each is a belief to check with the client, such as &ldquo;We believe that patients phone because they cannot see whether a prescription is ready.&rdquo;
+          </EmptyState>
+        )}
+      </div>
+
+      <aside aria-label="Readiness to validate" className="flex flex-col gap-4 lg:sticky lg:top-[var(--pz-sprint-top)]">
+        <ReadinessPanel item={item} />
+      </aside>
+    </div>
+  )
+}

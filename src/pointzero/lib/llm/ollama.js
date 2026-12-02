@@ -187,6 +187,8 @@ export async function* streamChat(messages, opts = {}) {
         messages,
         stream: true,
         keep_alive: -1,   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
+        // JSON mode when asked (the hypothesis drafts); the text still streams and is kept raw.
+        ...(opts.format ? { format: opts.format } : {}),
         options: {
           temperature: opts.temperature ?? 0.3,
           // Context window, clamped to OLLAMA_CONFIG.numCtx (the GPU-safe ceiling).

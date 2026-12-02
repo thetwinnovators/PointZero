@@ -4,6 +4,7 @@
 import { computeCompositeScore, computeVerdict } from './shared.js'
 import { coverageSummary, PILLAR_NAMES, toScore } from './coverage.js'
 import { isClientProject, projectTitle, trackerSummary } from './clientDiscovery.js'
+import { readiness } from './hypotheses.js'
 
 /** Statuses that count as "in progress" on the home page pill. */
 export const IN_PROGRESS = ['draft', 'running', 'partial', 'failed']
@@ -19,6 +20,7 @@ export function ideaRow(item, now = new Date()) {
       disposition: null, source: 'user', score: null, verdict: null, coverage: null,
       pillarScores: Object.fromEntries(PILLAR_NAMES.map((p) => [p, null])),
       known: trackerSummary(item).completeness,
+      readiness: readiness(item, now),
       updatedAt: item.updatedAt ?? item.createdAt ?? null,
     }
   }

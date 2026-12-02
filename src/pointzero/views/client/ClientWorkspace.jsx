@@ -3,29 +3,40 @@
 // next step), the five-phase stepper, and the current phase. Same layout as
 // an idea project's workspace, so both kinds are learned once (UX-2, UX-8).
 //
-// D1 builds Frame; the other four phases say what they will hold and that
-// they come in a later update. Copilot gets a masked copy of the project
-// (CD-14) and cannot run idea actions here (its host kind is 'client').
+// Built so far: Frame (D1) and the hypothesis register in phase 5 (D2).
+// Phases 2 to 4 say what they will hold and that they come in a later update.
+// Copilot gets a masked copy of the project (CD-14) and cannot run idea
+// actions here (its host kind is 'client'). Drafted hypotheses also wait in
+// Review, the same queue an idea project uses (CD-20).
 
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Building2, ChevronRight, EyeOff, Lock } from 'lucide-react'
+import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import { Stepper } from '../sprint/parts.jsx'
+import ReviewView from '../review/ReviewView.jsx'
 import { setCopilotHost } from '../../core/copilot/host.js'
-import { CD_PHASES, MODES, trackerSummary, projectTitle, maskItem, aliasOf, nextClientAction } from '../../core/clientDiscovery.js'
+import { pendingCount } from '../../core/review.js'
+import { CD_PHASES, MODES, trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
+import { readiness } from '../../core/hypotheses.js'
+import { nextClientAction } from '../../core/clientFlow.js'
 import FramePhase from './FramePhase.jsx'
+import ValidatePhase from './ValidatePhase.jsx'
 import { focusIntake } from './focusIntake.js'
 
 const PHASE_KEYS = CD_PHASES.map((p) => p.key)
+const PHASE_VIEW = { frame: FramePhase, validate: ValidatePhase }
 
-/** Each phase's state on the stepper. Only Frame is built so far. */
+/** Each phase's state on the stepper. */
 function phaseStates(item, current) {
   const t = trackerSummary(item)
+  const r = readiness(item)
+  const note = { frame: `${t.completeness}% known`, validate: r.total || r.pending ? `${r.total} ${r.total === 1 ? 'hypothesis' : 'hypotheses'}${r.pending ? `, ${r.pending} to review` : ''}` : 'Not started' }
+  const done = { frame: t.completeness >= 100, validate: false }
   return Object.fromEntries(CD_PHASES.map((p) => [p.key, p.ready
-    ? { state: t.completeness >= 100 ? 'done' : current === p.key ? 'current' : 'open', note: `${t.completeness}% known` }
+    ? { state: done[p.key] ? 'done' : current === p.key ? 'current' : 'open', note: note[p.key] }
     : { state: 'locked', note: 'In a later update' }]))
 }
 
@@ -33,10 +44,15 @@ export default function ClientWorkspace({ s, headRef }) {
   const { item } = s
   const [params, setParams] = useSearchParams()
   const requested = params.get('phase')
+  const reviewing = params.get('view') === 'review'
   const phase = PHASE_KEYS.includes(requested) ? requested : 'frame'
-  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); return n })
+  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('view'); return n })
+  const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
   const nba = nextClientAction(item)
   const alias = aliasOf(item)
+  const pending = pendingCount(item)
+  // One primary, no button twice (PZ-UX-011): where this screen has the step's own button, the header gives only the reason.
+  const headerButton = nba && !(reviewing === false && nba.onScreen === phase)
 
   // Copilot sees the project only as a masked copy; it has no idea actions here.
   useEffect(() => setCopilotHost({
@@ -48,8 +64,14 @@ export default function ClientWorkspace({ s, headRef }) {
     navigate: (to) => (PHASE_KEYS.includes(to) ? goTo(to) : undefined),
   }), [item, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function doNext() {
+    goTo(nba.phase)
+    if (nba.field) setTimeout(() => focusIntake(nba.field), 60)
+  }
+
   const current = CD_PHASES.find((p) => p.key === phase)
   const title = projectTitle(item)
+  const View = PHASE_VIEW[phase]
 
   return (
     <div className="flex flex-col">
@@ -64,23 +86,28 @@ export default function ClientWorkspace({ s, headRef }) {
             <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={title}>{title}</h1>
             <Chip icon={Building2} tone="primary">{MODES.client_discovery.title}</Chip>
             {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
+            {pending > 0 && !reviewing && (
+              <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
+            )}
             {nba && (
               <div className="flex items-center gap-2">
                 <span className="hidden text-caption font-normal text-ink lg:inline" id="client-nba-reason">{nba.reason}</span>
-                <Button pzId="client.next-step" variant="primary" iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={() => { goTo('frame'); setTimeout(() => focusIntake(nba.field), 60) }}>
-                  {nba.label}
-                </Button>
+                {headerButton && (
+                  <Button pzId="client.next-step" variant="primary" iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={doNext}>
+                    {nba.label}
+                  </Button>
+                )}
               </div>
             )}
           </div>
-          <Stepper phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={phase} onSelect={goTo} />
+          <Stepper phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo} />
         </div>
       </div>
 
-      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={`${current.label} phase`}>
-        {phase === 'frame' ? <FramePhase s={s} /> : (
+      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
+        {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
-            {`${current.purpose} This phase comes in a later update of PointZero. Everything you record in Frame now will be used by it.`}
+            {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}
           </EmptyState>
         )}
       </div>

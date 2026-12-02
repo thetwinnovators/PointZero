@@ -19,6 +19,7 @@ import { PendingReview } from '../../design/components/Badge.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { GROUPS, queue, decide, downstreamOf, impactText, targetLabel, resolveRerun, canSignOff, signOff, signedOff } from '../../core/review.js'
 import { reviewAssumption } from '../../core/assumptions.js'
+import { acceptDraft, discardDraft } from '../../core/hypotheses.js'
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { askCopilot } from '../../core/copilot/host.js'
 import { showMe } from '../copilot/guideStore.js'
@@ -38,7 +39,8 @@ function Detail({ s, r, onDone }) {
 
   const isField = FIELDS.includes(r.target)
   const isStage = STAGE_KEYS.includes(r.target)
-  const editable = r.source === 'assumption' || isField || r.kind === 'attachment-summary' || r.kind === 'provisional'
+  const isHypothesis = r.kind === 'hypothesis'
+  const editable = r.source === 'assumption' || isField || isHypothesis || r.kind === 'attachment-summary' || r.kind === 'provisional'
   const current = isField ? String(s.item[r.target] ?? '') : String(r.text ?? '')
   const log = (outcome, before, after) => auditCopilot({ sprintId: s.item.id, action: 'review', outcome, args: { id: r.id, target: r.target, before: before?.slice?.(0, 400) ?? null, after: after?.slice?.(0, 400) ?? null }, detail: r.title })
 
@@ -51,6 +53,13 @@ function Detail({ s, r, onDone }) {
           await s.save(reviewAssumption(base, r.id, { text: action === 'edit' ? payload.text : undefined }))
           log(action === 'edit' ? 'edited' : 'approved', r.text, payload.text ?? r.text)
         }
+        onDone(); return
+      }
+      // A drafted hypothesis (CD-20): the decision is applied to the register too.
+      if (isHypothesis && action !== 'skip') {
+        const next = action === 'reject' ? discardDraft(base, r.entity) : acceptDraft(base, r.entity, { text: action === 'edit' ? payload.text : null })
+        await s.save(next)
+        log({ approve: 'approved', edit: 'edited', reject: 'rejected' }[action] ?? action, r.text, payload.text ?? null)
         onDone(); return
       }
       let next = base
@@ -113,7 +122,7 @@ function Detail({ s, r, onDone }) {
         <div className="flex flex-wrap gap-2">
           <Button pzId="review.item.approve" variant="primary" size="sm" icon={CheckCircle2} disabled={busy} onClick={() => run('approve')}>{r.kind === 'decision' ? 'Approve and continue' : 'Approve'}</Button>
           {editable && <Button pzId="review.item.edit" variant="secondary" size="sm" icon={Pencil} disabled={busy} onClick={() => { setText(isField ? current : r.text ?? ''); setMode('edit') }}>Edit</Button>}
-          {r.source !== 'assumption' && <Button pzId="review.item.reject" variant="secondary" size="sm" icon={RotateCcw} disabled={busy} onClick={rejectAndRedo}>{isStage ? 'Reject and re-run' : 'Reject and redo'}</Button>}
+          {r.source !== 'assumption' && <Button pzId="review.item.reject" variant="secondary" size="sm" icon={RotateCcw} disabled={busy} onClick={rejectAndRedo}>{isStage ? 'Reject and re-run' : isHypothesis ? 'Reject' : 'Reject and redo'}</Button>}
           {isField && <Button pzId="review.item.replace" variant="tertiary" size="sm" icon={Replace} disabled={busy} onClick={() => { setText(''); setMode('replace') }}>Replace with my own</Button>}
           {(isField || isStage) && <Button pzId="review.item.fix" variant="tertiary" size="sm" icon={Sparkles} disabled={busy} onClick={() => askCopilot(`/fix ${r.id}`)}>Ask Copilot to fix</Button>}
           {r.source !== 'assumption' && r.state !== 'skipped' && <Button pzId="review.item.skip" variant="tertiary" size="sm" icon={SkipForward} disabled={busy} onClick={() => run('skip')}>Skip for now</Button>}
