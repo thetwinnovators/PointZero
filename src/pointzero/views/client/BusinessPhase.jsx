@@ -16,6 +16,7 @@ import {
   CANVAS, INFLUENCE, SECTIONS, entries, accepted, businessSummary, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry, sendToRegister,
 } from '../../core/discovery.js'
 import EntryCard from './EntryCard.jsx'
+import BusinessSummary from './BusinessSummary.jsx'
 import EntryForm from './EntryForm.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
 
@@ -95,31 +96,7 @@ export default function BusinessPhase({ s, next }) {
         </div>
         {!hasProblem && <p className="text-caption font-normal text-ink">Describe the problem in Frame to draft from it.</p>}
 
-        <section aria-label="What you have so far" data-pz-id="business.summary" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 className="text-h3 text-ink">What you have so far</h3>
-            <p className="text-caption font-normal text-ink">Counted by PointZero from the entries you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
-          </div>
-          <div className="grid gap-x-8 gap-y-5 md:grid-cols-2 xl:grid-cols-[auto_repeat(3,minmax(0,1fr))]">
-            <dl className="grid grid-cols-3 gap-3 text-center">
-              {[['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]].map(([k, v]) => (
-                <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
-              ))}
-            </dl>
-            <div className="flex flex-col gap-1.5">
-              <h4 className="text-caption text-ink">Canvas blocks with nothing yet ({sum.emptyBlocks.length})</h4>
-              <p className="text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <h4 className="text-caption text-ink">Who you have not heard from ({sum.notHeard.length})</h4>
-              {sum.notHeard.length ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.notHeard.map((p) => <li key={p.id}>{p.text}</li>)}</ul> : <p className="text-body text-ink">{sum.stakeholders ? 'You have heard from everyone listed.' : 'No stakeholders yet.'}</p>}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <h4 className="text-caption text-ink">Likely bottlenecks ({sum.bottlenecks.length})</h4>
-              {sum.bottlenecks.length ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.bottlenecks.map((p) => <li key={p.id}>{p.text}: {p.bottleneck}</li>)}</ul> : <p className="text-body text-ink">None marked.</p>}
-            </div>
-          </div>
-        </section>
+        <BusinessSummary sum={sum} />
 
         {draft.drafting && (
           <Generating label={`Drafting ${SECTIONS[draft.drafting].title.toLowerCase()} from Frame…`}

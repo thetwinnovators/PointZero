@@ -30,7 +30,7 @@ export function TechFrame({ children, className = '', backdrop = null }) {
       <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'absolute inset-x-0 top-0 -z-10 h-[640px]'}>
         {backdrop ?? <div className="pz-grid absolute inset-0" />}
       </div>
-      <div className={`relative mx-auto max-w-[1120px] md:my-4 md:border md:border-line ${className}`}>
+      <div className={`relative mx-auto max-w-[1120px] md:my-4 md:border md:border-page ${className}`}>
         <CornerMark corner="top-left" />
         <CornerMark corner="top-right" />
         <CornerMark corner="bottom-left" />

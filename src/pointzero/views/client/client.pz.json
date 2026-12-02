@@ -54,6 +54,40 @@
       "explain": "Keeping known facts apart from assumptions is what makes later hypotheses honest: an assumption is something to check with the client."
     },
     {
+      "id": "frame.guess",
+      "label": "Guess the rest",
+      "description": "The button under the Frame heading.",
+      "does": "Asks the model on this computer for its best guess at each empty field: the industry, size, where they operate, what they asked for, what success looks like, deadlines, stakeholders and channels. Each guess is saved as Assumed and marked as the model's. Fields you have filled are left alone. It never guesses the client's name, a quote in the client's words or links.",
+      "affects": "The intake fields, and so everything drafted from Frame. The Known percentage does not go up: a guess is an assumption until you say it came from the client or a public source.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select Guess the rest once the problem is described, then read each guess, edit it, and change Where it came from when the client confirms it.",
+      "explain": "The model uses what it knows about the organisation, or what is typical for a business like it. It can be wrong, which is why every guess is marked Assumed."
+    },
+    {
+      "id": "frame.guess.stop",
+      "label": "Stop",
+      "description": "Shown while the model is guessing.",
+      "does": "Stops the guess. Nothing is filled in.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select Stop while the model is guessing.",
+      "explain": "Stopping throws the answer away, so a half-finished guess is never saved."
+    },
+    {
+      "id": "frame.intake.guessed",
+      "label": "Guessed by the model",
+      "description": "A note under a field the model filled in.",
+      "does": "Shows that the value is the model's guess and has not been checked. It goes away when you choose where the fact came from.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Read the guess, edit it if needed, then choose where it came from once you have checked it.",
+      "explain": "A guess is the model's, not a fact: it stays Assumed and is not counted as known."
+    },
+    {
       "id": "frame.intake.source",
       "label": "Source",
       "description": "The box under a fact marked Public source.",

@@ -106,13 +106,24 @@
     {
       "id": "business.summary",
       "label": "What you have so far",
-      "description": "The column on the right of Understand the business.",
+      "description": "The panel above the Canvas in Understand the business.",
       "does": "Counts the accepted cards, steps and stakeholders, and lists empty Canvas blocks, the stakeholders you have not heard from and the likely bottlenecks.",
       "appearsOn": [
         "page.client.business"
       ],
       "help": "Use it before meeting the client: fill the empty blocks and plan to hear from those you have not.",
       "explain": "Counted by PointZero from accepted entries; drafts are not counted."
+    },
+    {
+      "id": "business.summary.toggle",
+      "label": "Show or hide details",
+      "description": "The header of What you have so far.",
+      "does": "Opens or closes the details. The counts stay in the header either way, and PointZero remembers your choice in this browser.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select the header to show or hide the details.",
+      "explain": "Only the details are hidden; the counts stay in view."
     },
     {
       "id": "discovery.entry",

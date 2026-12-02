@@ -6,7 +6,13 @@
 // Typing saves 600 ms after you stop. A filled field is Assumed until you say
 // it came from the client or a public source; an empty one is Unknown.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Sparkles, Square } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
+import { showToast } from '../../ui/toastStore.js'
+import { guessableFields, isGuess } from '../../core/intakeGuess.js'
+import { guessIntake } from './guessIntake.js'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { Section } from '../sprint/parts.jsx'
@@ -34,13 +40,37 @@ export default function FramePhase({ s }) {
   const ku = item.knownUnknown ?? {}
   const anon = item.anonymize ?? { enabled: false, alias: '' }
   const [remote, setRemote] = useState(false)
+  const [guessing, setGuessing] = useState(false)
+  const abort = useRef(null)
+  useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => { attachmentInfo().then((i) => setRemote(!!i?.ollamaRemote)).catch(() => {}) }, [])
 
   const setValue = (key, value) => s.editField('clientProfile', { ...(s.latest.current.clientProfile ?? {}), [key]: value })
   const setState = (key, patch) => {
     const cur = s.latest.current.knownUnknown ?? {}
-    s.save({ ...s.latest.current, knownUnknown: { ...cur, [key]: { ...(cur[key] ?? {}), ...patch } }, updatedAt: now() })
+    // Choosing where it came from is the review: the model's mark goes.
+    const rest = { ...(cur[key] ?? {}) }
+    delete rest.by
+    delete rest.at
+    s.save({ ...s.latest.current, knownUnknown: { ...cur, [key]: { ...rest, ...patch } }, updatedAt: now() })
   }
+
+  /** Guess the rest (core/intakeGuess.js): the model fills the empty fields as Assumed, for you to check. */
+  async function guess() {
+    const ctrl = new AbortController()
+    abort.current = ctrl
+    setGuessing(true)
+    try {
+      const r = await guessIntake(s, { signal: ctrl.signal })
+      if (r.stopped) showToast({ severity: 'info', title: 'Guessing stopped', body: 'Nothing was filled in.', durationMs: 4000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'Nothing guessed', body: r.problem, durationMs: 9000 })
+      else showToast({ severity: 'success', title: `${r.filled.length} fields guessed`, body: 'Each is marked Assumed. Check it, edit it, and say where it came from once the client confirms it.', durationMs: 8000 })
+    } finally {
+      setGuessing(false)
+      abort.current = null
+    }
+  }
+  const canGuess = guessableFields(item).length > 0 && !!String(profile.problemYours ?? '').trim()
 
   /**
    * After a field loses focus: keep the problem statement in step with "the
@@ -74,7 +104,16 @@ export default function FramePhase({ s }) {
         <div className="flex flex-col gap-1">
           <h2 className="text-h2 text-ink">Frame</h2>
           <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button pzId="frame.guess" variant="secondary" icon={Sparkles} onClick={guess} disabled={guessing || !canGuess}>Guess the rest</Button>
+            <p className="text-caption font-normal text-ink">{canGuess ? 'The model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
+          </div>
         </div>
+
+        {guessing && (
+          <Generating label="Guessing the empty fields…"
+            action={<Button pzId="frame.guess.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
+        )}
 
         {INTAKE_GROUPS.map((g) => (
           <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
@@ -116,6 +155,12 @@ export default function FramePhase({ s }) {
                         </>
                       )}
                     </div>
+                    {!empty && state === 'assumed' && isGuess(item, f.key) && (
+                      <p data-pz-id="frame.intake.guessed" className="inline-flex items-center gap-1.5 text-caption font-normal text-ink">
+                        <Sparkles size={14} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
+                        Guessed by the model. Check it with the client, then say where it came from.
+                      </p>
+                    )}
                     {!empty && state === 'known-public' && (
                       <TextField
                         pzId="frame.intake.source"

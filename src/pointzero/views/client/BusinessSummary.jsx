@@ -1,0 +1,86 @@
+// src/pointzero/views/client/BusinessSummary.jsx — "What you have so far" in
+// Understand the business. Collapsible, and the choice is remembered in this
+// browser (user, 2026-12-02). The three counts sit in the header, so they stay
+// in view when it is closed; the details below are three columns, with the
+// empty Canvas blocks as chips so they read at a glance.
+
+import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+
+const OPEN_KEY = 'pz_business_summary_open'
+const readOpen = () => { try { return localStorage.getItem(OPEN_KEY) !== '0' } catch { return true } }
+const writeOpen = (v) => { try { localStorage.setItem(OPEN_KEY, v ? '1' : '0') } catch { /* private window: not remembered */ } }
+
+export default function BusinessSummary({ sum }) {
+  const [open, setOpen] = useState(readOpen)
+  const toggle = () => setOpen((o) => { writeOpen(!o); return !o })
+  const counts = [['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]]
+
+  return (
+    <section aria-labelledby="bsum-h" data-pz-id="business.summary" className="rounded-md border border-line bg-page shadow-card">
+      <h3 id="bsum-h" className="text-h3 text-ink">
+        <button
+          type="button"
+          data-pz-id="business.summary.toggle"
+          aria-expanded={open}
+          aria-controls="bsum-body"
+          onClick={toggle}
+          className="flex w-full flex-wrap items-center gap-x-6 gap-y-3 rounded-md px-6 py-4 text-left transition-colors duration-150 ease-out-soft hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <span className="flex flex-col gap-0.5">
+            <span>What you have so far</span>
+            <span className="text-caption font-normal text-ink">
+              Counted by PointZero from the entries you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}
+            </span>
+          </span>
+          <span className="ml-auto flex items-center gap-5">
+            <span className="flex items-center gap-2">
+              {counts.map(([k, v]) => (
+                <span key={k} className="flex items-baseline gap-1.5 rounded-pill bg-subtle px-3 py-1">
+                  <span className="font-mono text-body font-semibold text-ink">{v}</span>
+                  <span className="text-caption font-normal text-ink">{k}</span>
+                </span>
+              ))}
+            </span>
+            <ChevronDown size={20} strokeWidth={1.5} aria-hidden="true" className={`shrink-0 text-ink transition-transform duration-200 ease-out-soft ${open ? 'rotate-180' : ''}`} />
+            <span className="sr-only">{open ? 'Hide details' : 'Show details'}</span>
+          </span>
+        </button>
+      </h3>
+
+      {open && (
+        <div id="bsum-body" className="grid gap-6 border-t border-line px-6 py-5 md:grid-cols-3">
+          <Column title="Canvas blocks with nothing yet" n={sum.emptyBlocks.length}>
+            {sum.emptyBlocks.length ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {sum.emptyBlocks.map((b) => <li key={b.key ?? b.label} className="rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-ink">{b.label}</li>)}
+              </ul>
+            ) : <p className="text-body text-ink">None: every block has a card.</p>}
+          </Column>
+          <Column title="Who you have not heard from" n={sum.notHeard.length}>
+            {sum.notHeard.length
+              ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.notHeard.map((p) => <li key={p.id}>{p.text}</li>)}</ul>
+              : <p className="text-body text-ink">{sum.stakeholders ? 'You have heard from everyone listed.' : 'No stakeholders yet.'}</p>}
+          </Column>
+          <Column title="Likely bottlenecks" n={sum.bottlenecks.length}>
+            {sum.bottlenecks.length
+              ? <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{sum.bottlenecks.map((p) => <li key={p.id}>{p.text}: {p.bottleneck}</li>)}</ul>
+              : <p className="text-body text-ink">None marked.</p>}
+          </Column>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Column({ title, n, children }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
+        {title}
+        <span className="rounded-pill bg-subtle px-2 font-mono text-caption font-normal text-ink">{n}</span>
+      </h4>
+      {children}
+    </div>
+  )
+}
