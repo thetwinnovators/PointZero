@@ -318,3 +318,16 @@ describe('a provisional verdict', () => {
     expect(renderSprintHtml(full, '2026-09-23')).not.toContain('Provisional')
   })
 })
+
+// RV-8: a report with items waiting in the review queue says so on the cover.
+describe('unreviewed content', () => {
+  const queued = { id: 'rv_1', group: 'content', target: 'stage5', state: 'pending' }
+  it('is labelled on the cover, and the verdict is provisional, until nothing is pending', () => {
+    const html = renderSprintHtml({ ...full, reviewItems: [queued] }, '2026-09-23')
+    expect(html).toContain('Contains unreviewed content (1 item to review)')
+    expect(html).toContain('Provisional: 1 item waits in the review queue, so this verdict is not final.')
+    const reviewed = renderSprintHtml({ ...full, reviewItems: [{ ...queued, state: 'approved' }] }, '2026-09-23')
+    expect(reviewed).not.toContain('unreviewed content')
+    expect(reviewed).not.toContain('Provisional')
+  })
+})

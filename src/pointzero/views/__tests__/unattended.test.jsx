@@ -38,7 +38,9 @@ vi.mock('../../core/api.js', () => ({
   listAttachments: vi.fn(async () => ({ attachments: [] })), attachmentInfo: vi.fn(async () => ({ maxBytes: 20971520, types: [], ollamaRemote: false })), retrieveAttachments: vi.fn(async () => ({ passages: [], storedOnly: [] })),
   uploadAttachment: vi.fn(), setAttachmentPermission: vi.fn(), deleteAttachment: vi.fn(), attachmentText: vi.fn(async () => ({ passages: [] })), attachmentFile: vi.fn(),
 }))
-const pdf = vi.hoisted(() => vi.fn(async () => 'report.pdf'))
+// Saving the PDF clicks a temporary download link, as views/sprint/downloads.js does: that is
+// the app, not you, so it must neither pause Copilot nor be blocked.
+const pdf = vi.hoisted(() => vi.fn(async () => { const a = document.createElement('a'); a.href = '#report'; a.download = 'report.pdf'; document.body.appendChild(a); a.click(); a.remove(); return 'report.pdf' }))
 vi.mock('../sprint/downloads.js', () => ({ downloadSprintPdf: pdf, fileName: () => 'f', saveBlob: () => {} }))
 
 import HomeView from '../home/HomeView.jsx'
@@ -115,6 +117,10 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     expect(pdf).not.toHaveBeenCalled()                                          // the report always waits
 
     const sprint = store.items.find((x) => x.id !== 'old')
+    // The sprint has Copilot's draft, not the request (with no pause between steps,
+    // the next step must still see what the previous one wrote).
+    expect(sprint.title).toBe('Gym progress health tracker')
+    expect(sprint.problemStatement).toMatch(/^Gym members who lift track workouts in one app/)
     const items = Object.fromEntries((sprint.reviewItems ?? []).map((r) => [r.kind === 'stage' ? r.target : r.kind, r.group]))
     expect(items).toMatchObject({ provisional: 'provisional', decision: 'decision', stage1: 'content', stage5: 'content', stage6: 'content' })
     expect(sprint.copilotSessions.at(-1)).toMatchObject({ mode: 'unattended', state: 'waiting', preAuthorization: { allow: ['start-run'], research: false } })

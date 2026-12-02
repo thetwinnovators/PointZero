@@ -333,6 +333,12 @@ async function typeInto(anchor, entity, field, value, caption) {
     }
   }
   await act('updateField', { field, value })
+  // The composer keeps its fields in React state: wait until the page shows
+  // the new value, or the next step (no pause between steps when unattended)
+  // reads the old one.
+  if (getCopilotHost()?.kind === 'composer') {
+    if (!await waitFor(() => getCopilotHost()?.composer?.()?.[field] === value, 3000)) throw new StepError(`The ${field === 'title' ? 'title' : 'problem statement'} did not reach the page.`, { fix: 'Retry.' })
+  }
 }
 
 // ── Execution through the registry ───────────────────────────────────────────

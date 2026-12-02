@@ -8,6 +8,8 @@ import {
 } from '../review.js'
 import { provisional, verdictText } from '../assumptions.js'
 import { computeVerdict } from '../shared.js'
+import { buildMarkdownSummary } from '../sprintDocs.js'
+import { buildOnePagerMarkdown } from '../buildKit.js'
 
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 const base = () => ({
@@ -100,5 +102,17 @@ describe('sign-off (RV-7) and export labels (RV-8)', () => {
     const later = item(x, content('stage2'))
     expect(signedOff(later)).toBeNull()
     expect(canSignOff(base())).toBe(false)                                   // nothing was ever queued
+  })
+})
+
+describe('exports say when they contain unreviewed content (RV-8)', () => {
+  it('the Markdown summary and the one-pager carry the label and a provisional verdict until everything is reviewed', () => {
+    const pending = item(base(), content('stage5'))
+    expect(buildMarkdownSummary(pending)).toContain('> **Contains unreviewed content (1 item to review).** Review it in PointZero before relying on this report.')
+    expect(buildMarkdownSummary(pending)).toMatch(/\*\*Verdict:\*\* \w+ \(provisional: rests on assumptions not yet reviewed\)/)
+    expect(buildOnePagerMarkdown(pending)).toContain('> **Contains unreviewed content (1 item to review).**')
+    const done = decide(pending, 'rv_stage5', 'approve').item
+    expect(buildMarkdownSummary(done)).not.toContain('unreviewed')
+    expect(buildOnePagerMarkdown(done)).not.toContain('unreviewed')
   })
 })

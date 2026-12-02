@@ -19,7 +19,9 @@ import { subscribeDoIt, configureDoIt, stopDoIt, pauseDoIt, SPEEDS } from './doi
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import { reducedMotion } from './guideStore.js'
 
-const allowed = (t) => !!t?.closest?.('[data-pz-control-ui]')
+// Copilot's own controls, and the app saving a file (a step that makes the
+// PDF clicks a temporary download link): neither is you using the page.
+const allowed = (t) => !!t?.closest?.('[data-pz-control-ui]') || !!t?.closest?.('a[download]')
 
 export default function ControlLayer() {
   const navigate = useNavigate()
