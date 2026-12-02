@@ -74,7 +74,7 @@ describe('schema 4 → 5', () => {
   it('moves validated / parked / dropped from the status into the disposition', () => {
     tmp = mkdtempSync(join(tmpdir(), 'pz-s5-'))
     const file = join(tmp, 'pz.db')
-    const v4 = FIELDS.filter((f) => !['disposition', 'pillarCoverage', 'verdictHistory', 'contextWarnings', 'copilotHistory', 'copilotSessions', 'copilotAssumptions', 'projectContext'].includes(f.key))
+    const v4 = FIELDS.filter((f) => !['disposition', 'pillarCoverage', 'verdictHistory', 'contextWarnings', 'copilotHistory', 'copilotSessions', 'copilotAssumptions', 'projectContext', 'reviewItems', 'reviewSignoff'].includes(f.key))
     const db = new Database(file)
     db.prepare(`CREATE TABLE sprints (${v4.map(columnSql).join(', ')})`).run()
     const ins = db.prepare(`INSERT INTO sprints (id, title, problem_statement, status, stage5_json, schema_version, created_at, updated_at) VALUES (?, 't', 'p', ?, ?, 4, '2026-01-01', '2026-02-02')`)

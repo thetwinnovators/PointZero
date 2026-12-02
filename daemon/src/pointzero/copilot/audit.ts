@@ -12,7 +12,15 @@
 import type Database from 'better-sqlite3'
 import type { FastifyInstance } from 'fastify'
 
-export const OUTCOMES = new Set(['proposed', 'applied', 'discarded', 'undone', 'refused', 'failed'])
+// Actions (5a), Do it for me (5c), attachments and review (5d). An outcome
+// not listed is refused, so a typo cannot pass as a new kind of event.
+export const OUTCOMES = new Set([
+  'proposed', 'applied', 'discarded', 'undone', 'refused', 'failed',
+  'requested', 'answered', 'cancelled', 'approved', 'skipped', 'done', 'paused', 'stop', 'resumed',
+  'completed', 'stopped', 'waiting', 'missing-anchor', 'queued', 'provisional',
+  'uploaded', 'permission', 'deleted', 'read', 'allowed-once', 'declined',
+  'edited', 'replaced', 'rejected', 'flagged', 'stale', 'signed-off', 'reopened',
+])
 
 export class CopilotAudit {
   constructor(private readonly db: Database.Database) {

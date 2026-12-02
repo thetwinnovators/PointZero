@@ -23,7 +23,8 @@ import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
 import { applyAction, undoAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { auditCopilot } from '../../core/api.js'
+import { auditCopilot, retrieveAttachments, setAttachmentPermission } from '../../core/api.js'
+import { FileText } from 'lucide-react'
 import { manifest } from '../../manifest/index.js'
 
 const QUICK = {
@@ -90,12 +91,13 @@ export default function CopilotPanel() {
 
   const audit = useCallback((action, outcome, args, detail) => { auditCopilot({ sprintId, action, outcome, args, detail }) }, [sprintId])
 
-  const send = useCallback(async (text) => {
+  // opts: { quiet } re-asks without repeating the question (after "Allow me
+  // to read …?"); { allowOnce: [fileId] } or { noFiles } answer that question.
+  const send = useCallback(async (text, opts = {}) => {
     const t = String(text ?? '').trim()
     if (!t || busy) return
-    setInput('')
-    const userMsg = { id: newId(), role: 'user', text: t, at: new Date().toISOString() }
-    let list = [...messages, userMsg]
+    if (!opts.quiet) setInput('')
+    let list = opts.quiet ? [...messages] : [...messages, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
     await store(list)
     setBusy(true); setStreaming('')
     const ctrl = new AbortController()
@@ -103,13 +105,19 @@ export default function CopilotPanel() {
     try {
       const out = await respond({
         text: t, item: adapter.latest?.() ?? null, phase: host?.phase, manifest,
-        env: { ...(adapter.env ?? {}), composer: host?.kind === 'composer' ? host.composer() : undefined },
+        env: {
+          ...(adapter.env ?? {}), composer: host?.kind === 'composer' ? host.composer() : undefined,
+          files: sprintId ? { retrieve: (q, o) => retrieveAttachments(sprintId, q, o) } : undefined,
+        },
         chat: (m, o) => streamChat(m, { ...o, signal: ctrl.signal }), numCtx: OLLAMA_CONFIG.numCtx,
         history: list.slice(-6), onToken: (s) => setStreaming(s), signal: ctrl.signal,
+        allowOnce: opts.allowOnce, noFiles: opts.noFiles,
       })
       const msg = {
         id: newId(), role: 'copilot', text: out.text, source: out.source, refs: out.refs, at: new Date().toISOString(),
         drafts: out.proposals.map((plan) => ({ plan, status: 'proposed' })), refusals: out.refusals,
+        ...(out.askFiles ? { askFiles: out.askFiles, question: out.question } : {}),
+        ...(out.citations?.length ? { citations: out.citations } : {}),
       }
       if (out.doit) startDoIt({ request: out.doit.request, research: host?.kind === 'composer' ? host.composer().research : undefined })
       for (const p of out.proposals) audit(p.action, 'proposed', p.args)
@@ -121,7 +129,19 @@ export default function CopilotPanel() {
       setBusy(false); setStreaming(''); abortRef.current = null
       await store(list)
     }
-  }, [busy, messages, store, adapter, host, audit])
+  }, [busy, messages, store, adapter, host, audit, sprintId])
+
+  /** "Allow me to read …?" (AT-4): once, always for this file, or no. */
+  const answerFiles = useCallback(async (m, choice) => {
+    const ids = (m.askFiles ?? []).map((f) => f.id)
+    const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
+    await store(current.map((x) => (x.id === m.id ? { ...x, filesAnswered: choice } : x)))
+    if (choice === 'always') {
+      for (const id of ids) await setAttachmentPermission(sprintId, id, 'read').catch(() => null)
+      send(m.question, { quiet: true })
+    } else if (choice === 'once') send(m.question, { quiet: true, allowOnce: ids })
+    else send(m.question, { quiet: true, noFiles: true })
+  }, [host, localMessages, store, send, sprintId])
 
   // Inline assist buttons (askCopilot) hand the panel a message to send.
   // Inline buttons and Explain this hand the panel a question (to send) or a
@@ -215,6 +235,26 @@ export default function CopilotPanel() {
               />
             ))}
             {(m.refusals ?? []).map((r, i) => <p key={i} className="rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">Not done: {r.reason}</p>)}
+            {m.askFiles && !m.filesAnswered && (
+              <div className="flex flex-wrap gap-1">
+                <Button pzId="copilot.files.allow-once" variant="secondary" size="sm" disabled={busy} onClick={() => answerFiles(m, 'once')}>Allow once</Button>
+                <Button pzId="copilot.files.allow-always" variant="tertiary" size="sm" disabled={busy} onClick={() => answerFiles(m, 'always')}>Allow always for {m.askFiles.length === 1 ? 'this file' : 'these files'}</Button>
+                <Button pzId="copilot.files.decline" variant="tertiary" size="sm" disabled={busy} onClick={() => answerFiles(m, 'no')}>No</Button>
+              </div>
+            )}
+            {m.filesAnswered && <p className="text-caption font-normal text-ink">{m.filesAnswered === 'no' ? 'You said no; answered without the file.' : m.filesAnswered === 'once' ? 'Allowed once.' : 'Allowed always for this file.'}</p>}
+            {(m.citations ?? []).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="text-caption font-normal text-ink">Sources:</span>
+                {m.citations.map((c) => (
+                  <button key={c.tag} type="button" data-pz-id="copilot.citation" data-pz-entity-id={c.attachmentId}
+                    onClick={() => routerNavigate(`/sprints/${sprintId}?phase=define&file=${c.attachmentId}&p=${c.n}`)}
+                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-line px-2 text-caption text-ink hover:bg-subtle">
+                    <FileText size={12} strokeWidth={1.5} aria-hidden="true" />[{c.tag}] {c.name}, passage {c.n + 1}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )))}
         {busy && <p className="whitespace-pre-wrap text-body text-ink" role="status">{streaming || 'Thinking…'}</p>}

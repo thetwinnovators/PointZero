@@ -27,8 +27,9 @@ export const MAX_ROUNDS = 2
 export const STRICT_SESSIONS = 3
 export const LIMITS = { maxSteps: 40, maxMs: 60 * 60 * 1000 }
 
-export const STATES = ['idle', 'clarifying', 'awaiting-approval', 'running', 'awaiting-gate', 'paused', 'stopping', 'completed', 'stopped', 'failed']
-export const TERMINAL = new Set(['completed', 'stopped', 'failed'])
+export const STATES = ['idle', 'clarifying', 'awaiting-approval', 'running', 'awaiting-gate', 'paused', 'stopping', 'completed', 'waiting', 'stopped', 'failed']
+/** `waiting`: an unattended run ended with decisions queued for you ("Waiting for you"). */
+export const TERMINAL = new Set(['completed', 'waiting', 'stopped', 'failed'])
 /** States in which Copilot holds control of the page (glow, banner, End button). */
 export const IN_CONTROL = new Set(['running', 'awaiting-gate', 'paused', 'stopping'])
 
@@ -197,7 +198,7 @@ export function buildPlan(task, known, opts = {}) {
     steps.push({
       id: s.id, label: s.label, does: s.does, why: s.why, anchor: s.anchor ?? null, entity: s.entity ?? null,
       gate: s.gate ?? null, action: s.action ?? null, model: !!s.model, optional: !!s.optional, reversible: !!s.reversible,
-      dependsOn: s.dependsOn ?? [], seconds: Number(s.seconds) || 5,
+      dependsOn: s.dependsOn ?? [], seconds: Number(s.seconds) || 5, modelCalls: Number(s.modelCalls ?? (s.model ? 1 : 0)) || 0,
       approval: needsApproval(s, opts.trust), status: 'pending', startedAt: null, endedAt: null, entered: null, result: null, approvedBy: null,
     })
   }
@@ -222,6 +223,59 @@ export function formatDuration(seconds) {
   if (s < 60) return `${s} seconds`
   const m = Math.round(s / 60)
   return m === 1 ? 'about a minute' : `about ${m} minutes`
+}
+
+// ── Unattended runs (unattended update §2) ──────────────────────────────────
+
+/** Decision points an unattended run can never pass, whatever the manifest, plan or prompt says (UA-2, UA-6). */
+export const ALWAYS_QUEUED = new Set(['confirm-evidence', 'generate-report', 'accept-stale', 'disposition', 'delete', 'change-connectors'])
+/** Hard gates a person may pre-authorize before an unattended run: the model run and web research. */
+export const PREAUTHORIZABLE = new Set(['start-run', 'send-queries-off-machine'])
+export const UNATTENDED_DEFAULTS = { maxMinutes: 60, maxSteps: 40, maxModelCalls: 30 }
+
+/**
+ * The pre-authorization screen's starting point (UA-1): the model run and
+ * provisional drafts are offered ticked, web research unticked; the person
+ * sees and can change each before starting.
+ */
+export function defaultPreauth(plan, known = {}) {
+  const gates = plan.steps.filter((s) => s.gate).map((s) => s.gate)
+  return {
+    model: plan.model,
+    allow: gates.filter((g) => g.id === 'start-run').map((g) => g.id),
+    provisional: gates.filter((g) => g.class === 'soft').map((g) => g.id),
+    research: false,
+    researchOffered: yes(known.webResearch?.value) && gates.some((g) => g.id === 'send-queries-off-machine'),
+    ...UNATTENDED_DEFAULTS,
+  }
+}
+
+/**
+ * What an unattended run does at a step that would wait for you (§2.3):
+ * 'run' (no decision point; pre-authorization covers it), 'preauth' (a hard
+ * gate you pre-authorized), 'provisional' (a soft gate: a labelled
+ * provisional choice, queued for review) or 'queue' (the decision waits for
+ * you in Review; steps that need it wait too).
+ */
+export function unattendedPolicy(step, pre) {
+  const g = step.gate
+  if (!g) return 'run'
+  if (ALWAYS_QUEUED.has(g.id) || g.class === 'human') return 'queue'
+  if (g.class === 'soft') return (pre?.provisional ?? []).includes(g.id) ? 'provisional' : 'queue'
+  if (PREAUTHORIZABLE.has(g.id)) {
+    if (g.id === 'send-queries-off-machine') return pre?.research ? 'preauth' : 'queue'
+    return (pre?.allow ?? []).includes(g.id) ? 'preauth' : 'queue'
+  }
+  return 'queue'
+}
+
+/** Mark the steps that need `id` (directly or not) as blocked. */
+function blockFrom(steps, id, why) {
+  const gone = new Set([id])
+  return steps.map((x) => {
+    if (x.status === 'pending' && x.dependsOn.some((d) => gone.has(d))) { gone.add(x.id); return { ...x, status: 'blocked', result: why } }
+    return x
+  })
 }
 
 // ── 3. The session state machine ─────────────────────────────────────────────
@@ -280,16 +334,32 @@ export function reduce(s, e) {
       if (e.type === 'replan') return { ...s, plan: e.plan, steps: e.plan.steps }
       if (e.type === 'start') {
         const first = s.steps.findIndex((x) => x.status === 'pending')
-        return log({ ...s, state: first === -1 ? 'completed' : 'running', mode: e.mode ?? s.mode, cursor: first === -1 ? s.steps.length : first, startedAt: iso() }, { event: 'plan approved', by: 'user', mode: e.mode ?? s.mode })
+        return log({ ...s, state: first === -1 ? 'completed' : 'running', mode: e.mode ?? s.mode, preAuthorization: e.preauth ?? null, cursor: first === -1 ? s.steps.length : first, startedAt: iso() }, { event: 'plan approved', by: 'user', mode: e.mode ?? s.mode })
       }
       return s
     case 'running': {
       const step = cur(s)
       if (e.type === 'gate' && step && step.status === 'pending') return withStep({ ...s, state: 'awaiting-gate' }, s.cursor, { status: 'waiting' })
-      if (e.type === 'step-start' && step && step.status === 'pending') return withStep({ ...s, executed: s.executed + 1 }, s.cursor, { status: 'running', startedAt: iso() })
+      if (e.type === 'step-start' && step && step.status === 'pending') return withStep({ ...s, executed: s.executed + 1, modelCalls: (s.modelCalls ?? 0) + (step.modelCalls ?? 0) }, s.cursor, { status: 'running', startedAt: iso() })
       if (e.type === 'interrupt') return log({ ...s, state: 'paused', pause: { reason: 'interrupt', message: e.message ?? 'You used the page, so Copilot paused.' } }, { event: 'paused', why: 'interrupt' })
-      if (e.type === 'limit') return { ...s, state: 'paused', pause: { reason: 'limit', message: e.message } }
-      if (e.type === 'complete' && !step) return log(end(s, 'completed'), { event: 'completed' })
+      if (e.type === 'limit') {
+        // Unattended: save and stop in Waiting for you (UA-8); watched: ask to continue.
+        if (s.mode === 'unattended') return log({ ...end(s, 'waiting', 'limit'), limitMessage: e.message }, { event: 'limit', message: e.message })
+        return { ...s, state: 'paused', pause: { reason: 'limit', message: e.message } }
+      }
+      if (e.type === 'complete' && !step) {
+        const open = s.steps.some((x) => ['queued', 'blocked', 'failed'].includes(x.status))
+        return log(end(s, open ? 'waiting' : 'completed'), { event: open ? 'waiting for you' : 'completed' })
+      }
+      if (step && step.status === 'pending' && s.mode === 'unattended') {
+        if (e.type === 'preauth' || e.type === 'provisional') {
+          return log(withStep(s, s.cursor, { approved: true, approvedBy: e.type === 'preauth' ? 'pre-authorized' : 'provisional', provisional: e.type === 'provisional' }), { event: e.type === 'preauth' ? 'pre-authorized' : 'provisional choice', step: step.id })
+        }
+        if (e.type === 'queue') {
+          const steps = blockFrom(withStep(s, s.cursor, { status: 'queued', result: 'Waiting for your decision in Review.' }).steps, step.id, `Waits for “${step.label}”.`)
+          return log(advance({ ...s, steps }), { event: 'queued', step: step.id })
+        }
+      }
       break
     }
     case 'awaiting-gate': {
@@ -317,12 +387,20 @@ export function reduce(s, e) {
     if (e.sprintId) n = { ...n, sprintId: e.sprintId }
     n = log(advance(n), { event: 'done', step: cur(s).id })
     if (n.state === 'stopping') return end(n, 'stopped', n.stopReason)
-    if (n.state === 'running' && !cur(n)) return log(end(n, 'completed'), { event: 'completed' })
+    if (n.state === 'running' && !cur(n)) {
+      const open = n.steps.some((x) => ['queued', 'blocked', 'failed'].includes(x.status))
+      return log(end(n, open ? 'waiting' : 'completed'), { event: open ? 'waiting for you' : 'completed' })
+    }
     return n
   }
   if (e.type === 'step-failed' && cur(s)?.status === 'running') {
     const n = withStep(s, s.cursor, { status: 'failed', endedAt: iso(), result: e.message })
     if (n.state === 'stopping') return end(n, 'stopped', n.stopReason)
+    // Unattended (UA-7): record the error, hold what depends on it, carry on with the rest.
+    if (s.mode === 'unattended') {
+      const step = cur(s)
+      return log(advance({ ...n, steps: blockFrom(n.steps, step.id, `Waits for “${step.label}”, which failed.`) }), { event: 'failed', step: step.id, message: e.message })
+    }
     return log({ ...n, state: 'paused', pause: { reason: 'error', message: e.message, fix: e.fix ?? null, canRetry: e.canRetry !== false } }, { event: 'failed', step: cur(s).id, message: e.message })
   }
   if (e.type === 'resume-session' && (s.state === 'stopped' || s.state === 'paused')) {
@@ -337,6 +415,13 @@ export function reduce(s, e) {
 /** Over the step or time limit (DF-16)? Returns the message, or null. */
 export function overLimit(s, now = Date.now()) {
   if (!s.startedAt) return null
+  const pre = s.mode === 'unattended' ? s.preAuthorization : null
+  if (pre) {
+    if (s.executed >= pre.maxSteps) return `The run reached its limit of ${pre.maxSteps} steps.`
+    if ((s.modelCalls ?? 0) >= pre.maxModelCalls) return `The run reached its limit of ${pre.maxModelCalls} model calls.`
+    if (now - Date.parse(s.startedAt) >= pre.maxMinutes * 60_000) return `The run reached its limit of ${pre.maxMinutes} minutes.`
+    return null
+  }
   if (s.executed >= LIMITS.maxSteps + s.extendedSteps) return `Copilot has run ${s.executed} steps in this session. Continue?`
   if (now - Date.parse(s.startedAt) >= LIMITS.maxMs + s.extendedMs) return 'This session has run for an hour. Continue?'
   return null
@@ -346,7 +431,7 @@ export function overLimit(s, now = Date.now()) {
 export function summarize(s) {
   const by = (st) => s.steps.filter((x) => st.includes(x.status))
   return {
-    done: by(['done']), skipped: by(['skipped']), notDone: by(['pending', 'waiting', 'failed', 'running']),
+    done: by(['done']), skipped: by(['skipped']), notDone: by(['pending', 'waiting', 'failed', 'running', 'blocked']), queued: by(['queued']),
     undoable: by(['done']).filter((x) => x.undo),
     resumable: s.state === 'stopped' && by(['pending', 'waiting', 'failed']).length > 0,
   }
@@ -357,6 +442,7 @@ export function storedSessions(existing, s) {
   const rec = {
     id: s.id, task: s.task, request: s.request, mode: s.mode, state: s.state, known: s.known, cursor: s.cursor,
     steps: s.steps, startedAt: s.startedAt, endedAt: s.endedAt, createdAt: s.createdAt, stopReason: s.stopReason, log: s.log.slice(-60), sprintId: s.sprintId,
+    preAuthorization: s.preAuthorization ?? null, limitMessage: s.limitMessage ?? null,
   }
   const list = (Array.isArray(existing) ? existing : []).filter((x) => x?.id !== s.id)
   return [...list, rec].slice(-10)

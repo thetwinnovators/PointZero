@@ -205,7 +205,8 @@
           "dependsOn": [
             "approve-discovery"
           ],
-          "seconds": 300
+          "seconds": 300,
+          "modelCalls": 6
         },
         {
           "id": "explain-scorecard",
@@ -236,7 +237,8 @@
           "dependsOn": [
             "run-analysis"
           ],
-          "seconds": 120
+          "seconds": 120,
+          "modelCalls": 3
         },
         {
           "id": "confirm-sources",

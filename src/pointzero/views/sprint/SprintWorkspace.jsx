@@ -11,6 +11,10 @@ import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
+import { pendingCount } from '../../core/review.js'
+import ReviewView from '../review/ReviewView.jsx'
+import FlagDialog from '../review/FlagDialog.jsx'
+import { ClipboardList } from 'lucide-react'
 import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { Stepper } from './parts.jsx'
@@ -51,7 +55,9 @@ export default function SprintWorkspace() {
   const requested = params.get('phase')
   const nba = item ? nextBestAction(item, { running: s.running }) : null
   const phase = PHASES.includes(requested) ? requested : (nba?.phase ?? 'define')
-  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); return n })
+  const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
+  const reviewing = params.get('view') === 'review'
+  const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
 
   // From the home page's Start: write the discovery questions once.
   useEffect(() => {
@@ -151,6 +157,9 @@ export default function SprintWorkspace() {
             <StatusChip status={s.running ? 'running' : item.status} />
             {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
             {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
+            {pendingCount(item) > 0 && !reviewing && (
+              <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pendingCount(item)})</Button>
+            )}
             {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
             <div className="flex items-center gap-2">
               <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>
@@ -159,11 +168,11 @@ export default function SprintWorkspace() {
               </Button>
             </div>
           </div>
-          <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={phase} onSelect={goTo} />
+          <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} />
         </div>
       </div>
 
-      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={`${PHASE_LABELS[phase]} phase`}>
+      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-6" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
         {s.generateError && (
           <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
             <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
@@ -174,7 +183,8 @@ export default function SprintWorkspace() {
             <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
           </div>
         )}
-        <View s={s} />
+        {reviewing ? <ReviewView s={s} /> : <View s={s} />}
+        <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
       </div>
     </div>
   )

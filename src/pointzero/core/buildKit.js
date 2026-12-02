@@ -11,6 +11,7 @@
 
 import { computeVerdict, wedgeLabel } from './shared.js'
 import { verdictText } from './assumptions.js'
+import { unreviewedLabel } from './review.js'
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
 
@@ -149,6 +150,7 @@ export function buildOnePagerMarkdown(item, verdictInfo) {
   const idea = ideaName(item)
   const v = resolveVerdict(item, verdictInfo)
   const lines = [`# ${idea} — One-Pager`, '']
+  if (unreviewedLabel(item)) lines.push(`> **${unreviewedLabel(item)}.**`, '')
 
   if (v?.verdict) lines.push(`**Verdict:** ${verdictText(v.verdict, item)}${v.rationale ? ` — ${v.rationale}` : ''}`)
   if (item?.compositeScore != null) lines.push(`**Composite score:** ${item.compositeScore} / 100`)

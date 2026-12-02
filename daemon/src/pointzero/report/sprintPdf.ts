@@ -142,8 +142,24 @@ const verdictColour = (v: string): string => VERDICT_COLOUR[v.toUpperCase()] ?? 
 export function provisionalReason(it: SprintItem): string {
   const list = Array.isArray(it['copilotAssumptions']) ? (it['copilotAssumptions'] as Array<Record<string, unknown>>) : []
   const open = list.filter((a) => a && !a['reviewedAt'] && a['affects'] !== 'none')
-  if (!open.length) return ''
-  return `Provisional: ${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Copilot made ${open.length === 1 ? 'has' : 'have'} not been reviewed, so this verdict is not final.`
+  const queued = openReview(it)
+  if (!open.length && !queued.length) return ''
+  const parts = [
+    open.length ? `${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Copilot made ${open.length === 1 ? 'has' : 'have'} not been reviewed` : '',
+    queued.length ? `${queued.length} ${queued.length === 1 ? 'item waits' : 'items wait'} in the review queue` : '',
+  ].filter(Boolean)
+  return `Provisional: ${parts.join(', and ')}, so this verdict is not final.`
+}
+
+/** Review-queue items still open (same rule as src/pointzero/core/review.js). */
+const openReview = (it: SprintItem): unknown[] => (Array.isArray(it['reviewItems']) ? (it['reviewItems'] as Array<Record<string, unknown>>) : [])
+  .filter((r) => r && ['pending', 'skipped', 'stale'].includes(String(r['state'])))
+
+/** RV-8: the cover of a report with unreviewed content says so; it cannot be turned off. */
+export function unreviewedLabel(it: SprintItem): string {
+  const list = Array.isArray(it['copilotAssumptions']) ? (it['copilotAssumptions'] as Array<Record<string, unknown>>) : []
+  const n = list.filter((a) => a && !a['reviewedAt'] && a['affects'] !== 'none').length + openReview(it).length
+  return n ? `Contains unreviewed content (${n} ${n === 1 ? 'item' : 'items'} to review)` : ''
 }
 
 /** Severity of a pain point, on the same two hues. */
@@ -193,6 +209,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
       <span class="sub">Innovation sprint</span></div>
     <div class="hr-dark"></div>
     <div class="kicker">Innovation sprint report</div>
+    ${unreviewedLabel(it) ? `<div class="kicker" style="color:${ACCENT_ON_LIGHT}">${esc(unreviewedLabel(it))}</div>` : ''}
     <h1>${esc(title)}</h1>
     ${summary ? `<p class="standfirst">${esc(summary)}</p>` : ''}
     ${verdict ? `<div class="score-box">

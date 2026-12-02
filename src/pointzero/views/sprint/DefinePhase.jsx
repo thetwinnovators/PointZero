@@ -2,6 +2,8 @@
 // and pressure-tested (PRD §6.1): problem statement, follow-up questions, the
 // discovery interview, and intent-driven discovery.
 
+import ReviewBadge from '../review/ReviewBadge.jsx'
+import AttachmentsPanel from './AttachmentsPanel.jsx'
 import { useState } from 'react'
 import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -58,7 +60,10 @@ function ProblemCard({ s }) {
           </div>
         </div>
       ) : (
-        <p className="whitespace-pre-wrap text-body text-ink">{item.problemStatement || 'No problem statement yet. Select Edit to add one.'}</p>
+        <>
+          <ReviewBadge item={item} target="problemStatement" />
+          <p className="whitespace-pre-wrap text-body text-ink" data-pz-review-target="problemStatement">{item.problemStatement || 'No problem statement yet. Select Edit to add one.'}</p>
+        </>
       )}
     </Section>
   )
@@ -158,6 +163,8 @@ export default function DefinePhase({ s }) {
         generateLabel="Generate questions"
         placeholder="Write your own questions, or generate them."
         disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
+        reviewTarget="followUpQuestions"
+        badge={<ReviewBadge item={item} target="followUpQuestions" />}
       />
 
       <GeneratedField
@@ -176,7 +183,11 @@ export default function DefinePhase({ s }) {
         placeholder="Write the answers here, question by question."
         disabled={!questions.trim() || (!!s.generating && s.generating !== 'problemDiscovery')}
         rows={10}
+        reviewTarget="problemDiscovery"
+        badge={<ReviewBadge item={item} target="problemDiscovery" />}
       />
+
+      <AttachmentsPanel s={s} />
 
       <IntentDiscovery s={s} />
     </div>

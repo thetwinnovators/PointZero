@@ -10,6 +10,7 @@
 // it (SM-8). The right-click menu appears on described controls and on
 // selected text; Shift+right-click and text fields keep the browser's menu.
 
+import { openFlag } from '../review/flagStore.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
@@ -169,6 +170,7 @@ export default function GuideLayer() {
     else if (id === 'research-pillar') askCopilot(`/research ${m.entity}`)
     else if (id === 'copy-text') navigator.clipboard?.writeText(m.text ?? '').then(() => showToast({ severity: 'success', title: 'Copied', durationMs: 2000 }), () => showToast({ severity: 'info', title: 'The browser blocked copying' }))
     else if (id === 'explain-selection') askCopilot(`/passage ${m.selection}`)
+    else if (id === 'flag-selection') openFlag({ target: m.flagTarget, quote: m.selection.trim() })
     else if (id === 'copy-selection') {
       const where = getCopilotHost()?.latest?.()?.title ? `the sprint “${getCopilotHost().latest().title}”` : document.title
       navigator.clipboard?.writeText(`“${m.selection.trim()}”\n(from ${where}, PointZero)`).then(() => showToast({ severity: 'success', title: 'Copied with source', durationMs: 2000 }), () => {})
@@ -180,12 +182,12 @@ export default function GuideLayer() {
   // ── Global listeners: hover, right-click, shortcuts ──
   useEffect(() => {
     const onOver = (e) => { const el = e.target?.closest?.('[data-pz-id]'); if (el && !el.closest('[data-pz-guide]')) hovered.current = el }
-    const menuFor = (el, x, y, selection) => {
+    const menuFor = (el, x, y, selection, flagTarget = null) => {
       const item = getCopilotHost()?.latest?.() ?? null
       const anchor = el?.dataset.pzId ?? null
       const entity = el?.dataset.pzEntityId ?? null
-      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)) })
-      openMenu({ x, y, anchor, entity, selection, groups, text: el?.value ?? el?.innerText ?? '', returnFocus: document.activeElement })
+      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)), flagTarget })
+      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', returnFocus: document.activeElement })
     }
     const onContext = (e) => {
       if (e.shiftKey) return                                  // Shift+right-click: the browser's own menu
@@ -195,7 +197,9 @@ export default function GuideLayer() {
       const selection = window.getSelection?.()?.toString() ?? ''
       if (!el && !selection.trim()) return
       e.preventDefault()
-      menuFor(el, e.clientX, e.clientY, selection)
+      const node = window.getSelection?.()?.anchorNode
+      const flagTarget = selection.trim() ? ((node?.nodeType === 1 ? node : node?.parentElement)?.closest?.('[data-pz-review-target]')?.dataset.pzReviewTarget ?? null) : null
+      menuFor(el, e.clientX, e.clientY, selection, flagTarget)
     }
     const onKey = (e) => {
       if (e.key === 'Escape') {

@@ -25,7 +25,7 @@ describe('copilot audit', () => {
 
     const app = Fastify()
     registerCopilotRoutes(app, audit, () => true)
-    const bad = await app.inject({ method: 'POST', url: '/copilot/audit', payload: { action: 'x', outcome: 'deleted' } })
+    const bad = await app.inject({ method: 'POST', url: '/copilot/audit', payload: { action: 'x', outcome: 'exploded' } })
     expect(bad.statusCode).toBe(400)
     const ok = await app.inject({ method: 'POST', url: '/copilot/audit', payload: { sprintId: 's2', action: 'navigate', outcome: 'applied' } })
     expect(ok.statusCode).toBe(201)

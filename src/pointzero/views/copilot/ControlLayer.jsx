@@ -76,7 +76,9 @@ export default function ControlLayer() {
       <div aria-hidden="true" className="absolute inset-0 shadow-control" />
       <div role="status" className="absolute left-1/2 top-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border border-copilot bg-copilot-tint px-3 py-1.5 text-caption text-ink shadow-pop">
         <Sparkles size={14} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
-        <span>{s.mode === 'dry' ? 'Copilot is showing you how; nothing will change. Press Esc to stop.' : 'Copilot is in control. Press Esc to stop.'}</span>
+        <span>{s.mode === 'dry' ? 'Copilot is showing you how; nothing will change. Press Esc to stop.'
+          : s.mode === 'unattended' ? 'Copilot is running unattended. Keep this window open and your computer awake. Press Esc to stop.'
+            : 'Copilot is in control. Press Esc to stop.'}</span>
         {waiting && <span className="font-normal">{waiting}</span>}
       </div>
       {c.visible && (

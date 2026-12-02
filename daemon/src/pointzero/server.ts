@@ -37,6 +37,7 @@ import { loadOrCreateConfig, DEFAULT_HOME } from './config.js'
 import { SprintService } from './sprints/service.js'
 import { registerSprintRoutes } from './sprints/routes.js'
 import { CopilotAudit, registerCopilotRoutes } from './copilot/audit.js'
+import { AttachmentStore, registerAttachmentRoutes } from './attachments/store.js'
 import { IdeaScout } from './sprints/ideaScout.js'
 import { OllamaClient } from './llm/ollama.js'
 import { importLegacySprints, type ImportReport } from './migrate/legacyImport.js'
@@ -54,6 +55,7 @@ export const APP_ROUTES = [
   /^\/ideas\/?$/,
   /^\/settings\/?$/,
   /^\/help\/?$/,
+  /^\/review\/?$/,
   /^\/sprints\/[^/]+\/?$/,
   /^\/sprints\/[^/]+\/print\/(sprint|user-test|prd)\/?$/,
 ]
@@ -171,6 +173,9 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   const svc = new SprintService(dbPath)
   const copilotAudit = new CopilotAudit(svc.db)
+  // Files attached to sprints (5d). Files of deleted sprints go at start-up.
+  const attachments = new AttachmentStore(svc.db, home)
+  attachments.prune((id) => !!svc.getItem(id))
   // Before any request: sprints from the previous product, once.
   const legacyImport = legacyDbPath === false ? null
     : await importLegacySprints({ db: svc.db, home, ...(legacyDbPath ? { legacyDbPath } : {}) })
@@ -204,6 +209,11 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout })
     registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
     registerCopilotRoutes(api, copilotAudit, requireAuth)
+    registerAttachmentRoutes(api, attachments, {
+      requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
+      // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.
+      ollamaRemote: !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(new URL(ollamaUrl).hostname),
+    })
   }, { prefix: '/api' })
 
   // PointZero's own origins: this server, and the Vite dev server (:5181)

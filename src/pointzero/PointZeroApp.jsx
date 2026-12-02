@@ -8,10 +8,14 @@
 //   /sprints/:id/print/:type   printable sprint, user-test and PRD views
 //   /settings                  the model and web research
 //   /help                      the Help center, from the manifest
+//   /review                    everything waiting for your review, by sprint
 //   anything else              NotFound (the server also answers it with 404)
 
-import { lazy, Suspense, useEffect } from 'react'
-import { Routes, Route, NavLink, Link } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
+import { loadItems } from './core/storage.js'
+import { pendingCount } from './core/review.js'
+import { subscribeDoIt } from './views/copilot/doitStore.js'
 import ToastContainer from './ui/ToastContainer.jsx'
 import { initModelSelection } from './lib/llm/modelSelector.js'
 import { refreshHealth } from './lib/llm/health.js'
@@ -30,11 +34,27 @@ const SprintWorkspace = lazy(() => import('./views/sprint/SprintWorkspace.jsx'))
 const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 const SettingsView = lazy(() => import('./views/settings/SettingsView.jsx'))
 const HelpView = lazy(() => import('./views/help/HelpView.jsx'))
+const ReviewIndex = lazy(() => import('./views/review/ReviewIndex.jsx'))
+
+/** How many items wait for review across sprints (the header badge, UA-9). Re-read on every page change and when a run ends. */
+function useReviewCount() {
+  const { pathname, search } = useLocation()
+  const [n, setN] = useState(0)
+  const [ended, setEnded] = useState(0)
+  useEffect(() => subscribeDoIt((d) => { if (d.showSummary) setEnded((x) => x + 1) }), [])
+  useEffect(() => {
+    let live = true
+    loadItems().then((items) => { if (live) setN(items.reduce((a, it) => a + pendingCount(it), 0)) }).catch(() => {})
+    return () => { live = false }
+  }, [pathname, search, ended])
+  return n
+}
 
 const navClass = ({ isActive }) =>
   `inline-flex h-14 items-center border-b-2 px-1 text-body transition-colors ${isActive ? 'border-primary font-medium text-ink' : 'border-transparent text-ink hover:border-line'}`
 
 function Header() {
+  const review = useReviewCount()
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-page">
       <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-8 px-6">
@@ -47,6 +67,9 @@ function Header() {
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass}>Ideas</NavLink>
           <NavLink to="/settings" data-pz-id="shell.nav.settings" className={navClass}>Settings</NavLink>
           <NavLink to="/help" data-pz-id="shell.nav.help" className={navClass}>Help</NavLink>
+          <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
+            Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-copilot bg-copilot-tint px-1 text-caption tabular-nums text-ink">{review}</span>}
+          </NavLink>
         </nav>
         <button
           type="button"
@@ -101,6 +124,7 @@ export default function PointZeroApp() {
             <Route path="/sprints/:id/print/prd" element={<SprintPrint type="prd" />} />
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/help" element={<HelpView />} />
+            <Route path="/review" element={<ReviewIndex />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

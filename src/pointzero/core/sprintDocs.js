@@ -5,6 +5,7 @@
 
 import { wedgeLabel, normalizeScoreEntry, computeVerdict } from './shared.js'
 import { verdictText } from './assumptions.js'
+import { unreviewedLabel } from './review.js'
 
 export function scoreLabel(n) {
   if (n >= 75) return 'Strong concept'
@@ -42,6 +43,8 @@ export function buildMarkdownSummary(item) {
   const lines = []
   const title = item.conceptTitle || item.title
   lines.push(`# ${title}`)
+  // RV-8: a report with unreviewed content says so at the top.
+  if (unreviewedLabel(item)) lines.push(`\n> **${unreviewedLabel(item)}.** Review it in PointZero before relying on this report.`)
   if (item.compositeScore != null) lines.push(`\n**Composite Score:** ${item.compositeScore} / 100 — ${scoreLabel(item.compositeScore)}`)
   const verdictInfo = item.verdict
     ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' }

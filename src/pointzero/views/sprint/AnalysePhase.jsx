@@ -219,7 +219,7 @@ export default function AnalysePhase({ s }) {
           })}
         </div>
 
-        <div role="tabpanel">
+        <div role="tabpanel" data-pz-review-target={{ problem: 'stage1', ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
           {tab === 'problem' && (
             <StageSlot s={s} keys={['stage1']}>
               <Section title="Problem deconstruction" icon={FileText}><ProblemBreakdown stage1={item.stage1} /></Section>

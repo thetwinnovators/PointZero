@@ -26,7 +26,7 @@
 
 export const KINDS = ['pages', 'components', 'concepts', 'rules', 'actions', 'shortcuts', 'tours', 'tasks']
 export const GATE_CLASSES = ['hard', 'soft', 'human']
-export const PHASES = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings']
+export const PHASES = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings', 'Review']
 const ID = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+$/
 
 const REQUIRED = {

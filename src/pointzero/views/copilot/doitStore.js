@@ -20,8 +20,10 @@ import { manifest } from '../../manifest/index.js'
 import {
   taskFor, fillFromRequest, nextQuestions, answer, assumeTheRest, sufficient, buildPlan, newSession, reduce,
   overLimit, storedSessions, completedSessionCount, trustLevel, statementMessages, parseStatement, discoveryContext,
-  assumptionsFrom, projectContextFrom, JUST_START_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL,
+  assumptionsFrom, projectContextFrom, JUST_START_RE, MAX_ROUNDS, TERMINAL, IN_CONTROL, unattendedPolicy, defaultPreauth,
 } from '../../core/copilot/doit.js'
+import { newReviewItem, addReviewItems } from '../../core/review.js'
+import { showToast } from '../../ui/toastStore.js'
 import { planAction, applyAction, undoAction } from '../../core/copilot/actions.js'
 import { getCopilotHost, setPanelOpen, postToCopilot } from '../../core/copilot/host.js'
 import { explainVerdict } from '../../core/copilot/engine.js'
@@ -42,7 +44,9 @@ const SPEED_KEY = 'pz_copilot_speed'
 const readSpeed = () => { try { const v = localStorage.getItem(SPEED_KEY); return SPEEDS[v] ? v : 'normal' } catch { return 'normal' } }
 
 const blankCursor = { visible: false, x: 0, y: 0, caption: '', ripple: 0 }
-let state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null }
+let state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: readSpeed(), showSummary: false, notice: null, preauth: null }
+// Review items made before the sprint exists (or while it cannot be saved), saved with the next step.
+let reviewBuffer = []
 const listeners = new Set()
 const emit = () => { for (const fn of listeners) fn(state) }
 const set = (patch) => { state = { ...state, ...patch }; emit() }
@@ -55,7 +59,7 @@ let nav = { navigate: () => {} }
 export function configureDoIt(n) { nav = { ...nav, ...n } }
 
 /** Test hook: start from a clean slate. */
-export function _resetDoIt() { state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null }; looping = false; emit() }
+export function _resetDoIt() { state = { session: null, questions: [], health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
 
 const task = () => taskFor(manifest)
 const session = () => state.session
@@ -125,6 +129,7 @@ async function makePlan() {
   const trust = trustLevel(completedSessionCount(items))
   const plan = buildPlan(task(), s.known, { trust, model: OLLAMA_CONFIG.model, exclude: state.exclude })
   dispatch({ type: 'plan', plan, known: s.known })
+  set({ preauth: defaultPreauth(plan, s.known) })
   set({ questions: [] })
   checkHealth()
 }
@@ -153,14 +158,17 @@ export function cancelPlan() {
 }
 
 /** Start (Watch me) or Walk me through it (dry run, DF-17). */
+/** The pre-authorization screen (UA-1): what an unattended run may do without asking. */
+export function setPreauth(patch) { set({ preauth: { ...state.preauth, ...patch } }) }
+
 export async function approvePlan({ mode = 'watch' } = {}) {
   const s = session()
   if (!s || s.state !== 'awaiting-approval') return
-  if (mode === 'watch') {
+  if (mode !== 'dry') {
     const h = state.health?.state === 'ok' ? state.health : await checkHealth()
     if (h?.state !== 'ok') return
   }
-  dispatch({ type: 'start', mode })
+  dispatch({ type: 'start', mode, preauth: mode === 'unattended' ? { ...state.preauth } : null })
   audit('plan', 'approved', { mode, steps: s.steps.map((x) => x.id) }, 'you')
   runLoop()
 }
@@ -238,6 +246,14 @@ export async function undoStep(stepId) {
 function finish() {
   set({ cursor: blankCursor, showSummary: true })
   persist()
+  const s = session()
+  if (s?.mode === 'unattended') {
+    // UA-9: say so in the app (OS notifications are off by default and not built).
+    const queued = s.steps.filter((x) => x.status === 'queued').length
+    showToast(s.state === 'completed'
+      ? { severity: 'success', title: 'The unattended run finished', body: 'Everything it made is pending your review.', durationMs: 10000 }
+      : { severity: 'warning', title: 'Copilot is waiting for you', body: `${queued ? `${queued} ${queued === 1 ? 'decision' : 'decisions'} and ` : ''}its work are in Review.${s.limitMessage ? ` ${s.limitMessage}` : ''}`, durationMs: 12000 })
+  }
   audit('control', session()?.state ?? 'ended', { done: session()?.steps.filter((x) => x.status === 'done').length })
 }
 
@@ -251,13 +267,30 @@ async function persist() {
   if (host?.kind !== 'sprint' || host.latest()?.id !== s.sprintId || host.env?.running) { pendingSave = true; return }
   pendingSave = false
   const item = host.latest()
-  await host.saveCopilot({ copilotSessions: storedSessions(item.copilotSessions, s) })
+  const withReview = reviewBuffer.length ? addReviewItems(item, reviewBuffer.map((r) => ({ ...r, sessionId: s.id }))) : item
+  reviewBuffer = []
+  await host.saveCopilot({ copilotSessions: storedSessions(item.copilotSessions, s), reviewItems: withReview.reviewItems ?? item.reviewItems ?? [] })
+}
+
+/** Something for the person to review (unattended runs, §2.3). */
+function queueReview(...items) { reviewBuffer.push(...items) }
+
+/** A queued decision (a hard gate, or a soft one not pre-authorized). */
+function decisionItem(s, step) {
+  const info = gateInfo({ ...s, cursor: s.steps.indexOf(step) }) ?? {}
+  return newReviewItem({
+    id: `rv_${s.id}_${step.id}`, group: 'decision', kind: 'decision', stepId: step.id, sessionId: s.id, risk: 'high',
+    title: info.title ?? step.label, what: `${info.proposes ?? step.does} The unattended run did not do this: it needs your decision.`,
+    why: step.why, alternatives: info.alternatives ?? '', anchor: step.anchor, entity: step.entity,
+  })
 }
 
 // ── Presentation: cursor, ripple, typing, narration ─────────────────────────
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const speed = () => (reducedMotion() ? SPEEDS.instant : SPEEDS[state.speed] ?? SPEEDS.normal)
+// Unattended runs have no cursor choreography (UA-12): narration only, at once.
+const unattended = () => session()?.mode === 'unattended'
+const speed = () => (reducedMotion() || unattended() ? SPEEDS.instant : SPEEDS[state.speed] ?? SPEEDS.normal)
 const halted = () => { const st = session()?.state; return st !== 'running' }
 
 function narrate(caption) { set({ cursor: { ...state.cursor, caption } }) }
@@ -266,6 +299,7 @@ function narrate(caption) { set({ cursor: { ...state.cursor, caption } }) }
 async function pointAt(anchor, entity, caption) {
   narrate(caption)
   if (!anchor) return null
+  if (unattended()) return waitFor(() => locate(anchor, entity), 2500)
   const el = await waitFor(() => locate(anchor, entity), 2500)
   if (!el) {
     set({ cursor: { ...state.cursor, visible: false, caption } })
@@ -439,7 +473,13 @@ export const EXECUTORS = {
       const which = broken.map((x) => `stage ${STAGE_KEYS.indexOf(x.key) + 1} (${x.label})`).join(', ')
       throw new StepError(`The analysis finished, but ${which} did not produce output.`, { fix: 'Retry runs only those stages. Skip carries on with what there is; the verdict uses the stages that worked.' })
     }
-    return { result: 'All six stages finished.' }
+    // Unattended: every stage it produced is content to verify (RV-1, UA-3).
+    const reviewItems = s.mode === 'unattended' ? STAGE_KEYS.filter((k) => sprintHost()?.latest()?.[k] != null).map((k) => newReviewItem({
+      id: `rv_${s.id}_${k}`, group: 'content', kind: 'stage', target: k, title: `Stage ${STAGE_KEYS.indexOf(k) + 1}: ${stageStates(sprintHost().latest()).find((x) => x.key === k)?.label ?? k}`,
+      what: 'Generated by the analysis during an unattended run.', why: k === 'stage5' ? 'The score and the verdict are computed from it.' : 'Later stages, the score and the verdict read it.',
+      alternatives: 'Approve it, mark a detail as incorrect, or reject it and re-run.', anchor: 'analyse.run.retry-stage', entity: k, risk: k === 'stage5' ? 'high' : 'medium',
+    })) : null
+    return { result: 'All six stages finished.', reviewItems }
   },
   'explain-scorecard': async () => {
     const h = await goPhase('decide')
@@ -513,6 +553,19 @@ async function runLoop() {
       if (limit) { dispatch({ type: 'limit', message: limit }); break }
       const step = s.steps[s.cursor]
       if (!step) { dispatch({ type: 'complete' }); break }
+      if (step.approval && !step.approved && s.mode === 'unattended') {
+        const policy = unattendedPolicy(step, s.preAuthorization)
+        if (policy === 'queue') {
+          queueReview(decisionItem(s, step))
+          dispatch({ type: 'queue' })
+          audit(step.id, 'queued', null, 'waits for you in Review')
+          await persist()
+          continue
+        }
+        dispatch({ type: policy === 'provisional' ? 'provisional' : 'preauth' })
+        audit(step.id, policy === 'provisional' ? 'provisional' : 'approved', null, policy === 'provisional' ? 'provisional choice, pending your review' : 'pre-authorized by you')
+        continue
+      }
       if (step.approval && !step.approved && s.mode !== 'dry') {
         dispatch({ type: 'gate' })
         await presentGate(step)
@@ -529,8 +582,22 @@ async function runLoop() {
         dispatch({ type: 'step-failed', message: e?.message ?? String(e), fix: e?.fix ?? null, canRetry: e?.canRetry !== false })
         audit(step.id, 'failed', null, e?.message ?? String(e))
         narrate('')
+        if (s.mode === 'unattended') {
+          // UA-7: recorded, queued for you, and the run carries on with what does not need it.
+          queueReview(newReviewItem({ id: `rv_${s.id}_${step.id}_error`, group: 'error', kind: 'error', stepId: step.id, title: `${step.label}: failed`, what: e?.message ?? String(e), why: e?.fix ?? 'The unattended run could not resolve it safely.', alternatives: 'Fix the cause, then continue the run from Review, or do the step yourself.', anchor: step.anchor, entity: step.entity, risk: 'high' }))
+          await persist()
+          continue
+        }
         await persist()
         break
+      }
+      if (s.mode === 'unattended') {
+        const done = session().steps[session().cursor]
+        if (done?.provisional && done.id === 'approve-statement') {
+          queueReview(newReviewItem({ id: `rv_${s.id}_statement`, group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Copilot\'s draft, used provisionally', text: out?.entered?.statement ?? null,
+            what: 'The unattended run used Copilot\'s draft of the problem statement without your approval.', why: 'Every stage reads it.', alternatives: 'Approve it, edit it, or replace it with your own; the stages after it then need a re-run.', anchor: 'define.problem.edit', risk: 'medium' }))
+        }
+        if (out?.reviewItems) queueReview(...out.reviewItems)
       }
       dispatch({ type: 'step-done', ...out })
       audit(step.id, 'done', out?.entered ?? null, step.approvedBy ? 'approved by you' : 'automatic')
@@ -587,4 +654,45 @@ export function gateInfo(s) {
     default:
       return { step, kind: 'step', title: `Next: ${step.label}`, proposes: step.does, why: step.why, alternatives: 'Skip this step, or Stop.', consequences: step.action && !step.reversible ? 'This step cannot be undone.' : 'Nothing is final until the sprint is saved.' }
   }
+}
+
+/**
+ * A decision an unattended run queued was approved in Review: carry on from
+ * that step, watched, with the steps that were waiting for it (§2.5).
+ */
+export async function continueDecision(item, r) {
+  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
+  const rec = (item?.copilotSessions ?? []).find((x) => x.id === r.sessionId)
+  const idx = rec ? rec.steps.findIndex((x) => x.id === r.stepId) : -1
+  if (idx === -1) return
+  const freed = new Set([r.stepId])
+  const steps = rec.steps.map((x, j) => {
+    if (j === idx) return { ...x, status: 'pending', approved: true, approvedBy: 'user', result: null }
+    if (j > idx && ['blocked', 'failed'].includes(x.status) && x.dependsOn.some((d) => freed.has(d))) { freed.add(x.id); return { ...x, status: 'pending', result: null } }
+    return x
+  })
+  const at = new Date().toISOString()
+  set({
+    session: {
+      ...newSession({ request: rec.request, task: task(), known: rec.known ?? {} }), ...rec, steps, cursor: idx, state: 'running', mode: 'watch',
+      pause: null, endedAt: null, stopReason: null, executed: 0, modelCalls: 0, extendedMs: 0, extendedSteps: 0, startedAt: at,
+      log: [...(rec.log ?? []), { at, event: 'decision approved in Review', step: r.stepId, by: 'user' }],
+    },
+    showSummary: false,
+  })
+  setPanelOpen(true)
+  audit(r.stepId, 'approved', null, 'in Review; continuing, watched')
+  runLoop()
+}
+
+/** From the summary of a run that ended waiting: carry on with you present; each queued decision asks you as usual. */
+export function continueWatched() {
+  const s = session()
+  if (!s || s.state !== 'waiting') return
+  const steps = s.steps.map((x) => (['queued', 'blocked'].includes(x.status) ? { ...x, status: 'pending', result: null } : x))
+  const cursor = steps.findIndex((x) => x.status === 'pending')
+  if (cursor === -1) return
+  const at = new Date().toISOString()
+  set({ session: { ...s, steps, cursor, state: 'running', mode: 'watch', endedAt: null, stopReason: null, executed: 0, modelCalls: 0, startedAt: at, log: [...s.log, { at, event: 'continued, watched', by: 'user' }] }, showSummary: false })
+  runLoop()
 }

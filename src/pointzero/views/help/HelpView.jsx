@@ -20,7 +20,7 @@ import { NEVER } from '../../core/copilot/actions.js'
 import { COMMANDS } from '../../core/copilot/engine.js'
 import { askCopilot } from '../../core/copilot/host.js'
 
-const PHASE_ORDER = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Settings']
+const PHASE_ORDER = ['Home', 'Define', 'Analyse', 'Decide', 'Build', 'Review', 'Settings']
 const NEVER_LABEL = {
   compositeScore: 'Set or change the score', verdict: 'Set or change the verdict', verdictRationale: 'Rewrite the verdict\'s reason',
   stage5: 'Edit pillar scores', confirmEvidence: 'Confirm a source for you', disposition: 'Record your decision',

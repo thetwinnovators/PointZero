@@ -1,0 +1,169 @@
+{
+  "components": [
+    {
+      "id": "define.files.attach",
+      "label": "Attach files",
+      "description": "Attach files, in Files in Define.",
+      "does": "Opens your computer's file picker to attach files to this sprint.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "PDF, DOCX, TXT, Markdown and CSV are readable, up to 20 MB each.",
+      "explain": "For every file you choose whether Copilot may read it."
+    },
+    {
+      "id": "define.files.input",
+      "label": "File picker",
+      "description": "The hidden file picker behind Attach files.",
+      "does": "Receives the files you choose.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use Attach files.",
+      "explain": "Files stay on this computer, in PointZero's own folder."
+    },
+    {
+      "id": "define.files.choice",
+      "label": "Upload choice",
+      "description": "The choice for one file: Upload and read file, or Upload file for future context.",
+      "does": "Sets whether Copilot may read the file.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "There is no default: choose for every file.",
+      "explain": "Stored-only files are never read by Copilot until you allow it."
+    },
+    {
+      "id": "define.files.apply-all",
+      "label": "Apply to all",
+      "description": "Apply one choice to every file being uploaded.",
+      "does": "Sets the same choice for all files in this upload.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Useful for several files at once.",
+      "explain": "You can still change each file afterwards."
+    },
+    {
+      "id": "define.files.remember",
+      "label": "Remember my choice",
+      "description": "Remember my choice, when uploading.",
+      "does": "Starts the next upload with the same choice selected.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Off by default. You still confirm every upload.",
+      "explain": "It is remembered in this browser only."
+    },
+    {
+      "id": "define.files.upload",
+      "label": "Upload",
+      "description": "Upload, when uploading files.",
+      "does": "Uploads the files with the choices you made.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Enabled once every file has a choice.",
+      "explain": "Files uploaded to be read get a short summary from Copilot, pending your review."
+    },
+    {
+      "id": "define.files.cancel",
+      "label": "Cancel",
+      "description": "Cancel, when uploading files.",
+      "does": "Uploads nothing.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Nothing is stored.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.permission",
+      "label": "Copilot access",
+      "description": "Readable by Copilot or Stored only, for one file.",
+      "does": "Changes whether Copilot may read the file. It takes effect at once and is logged.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Files PointZero cannot read stay stored only.",
+      "explain": "PointZero's server enforces this: Copilot never gets text from a stored-only file unless you allow it."
+    },
+    {
+      "id": "define.files.open",
+      "label": "Open",
+      "description": "Open a file's text.",
+      "does": "Shows the file's text, passage by passage.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Copilot's citations open the file at the passage they used.",
+      "explain": "This is your view of the file; it does not let Copilot read it."
+    },
+    {
+      "id": "define.files.viewer-close",
+      "label": "Close",
+      "description": "Close the file viewer.",
+      "does": "Closes the file's text.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Esc does the same.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.download",
+      "label": "Download",
+      "description": "Download a file.",
+      "does": "Saves the attached file to your computer.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "You get the file exactly as uploaded.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.delete",
+      "label": "Delete",
+      "description": "Delete a file.",
+      "does": "Asks you to confirm deleting the file.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Deleting removes the file and its index.",
+      "explain": "It cannot be undone; it is logged."
+    },
+    {
+      "id": "define.files.delete-confirm",
+      "label": "Delete",
+      "description": "Confirm deleting a file.",
+      "does": "Deletes the file and its index.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "This cannot be undone.",
+      "explain": "The deletion is logged."
+    },
+    {
+      "id": "define.files.delete-cancel",
+      "label": "Keep",
+      "description": "Keep the file instead of deleting it.",
+      "does": "Closes the question; nothing is deleted.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Nothing changes.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.files.viewer",
+      "label": "File viewer",
+      "description": "The window showing a file's text.",
+      "does": "Shows the file passage by passage.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Esc or Close closes it.",
+      "explain": "Opening a file does not let Copilot read it."
+    }
+  ]
+}

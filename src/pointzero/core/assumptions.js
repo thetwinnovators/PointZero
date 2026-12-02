@@ -15,18 +15,26 @@ export function unreviewedAssumptions(item) {
   return list(item).filter((a) => a && !a.reviewedAt && a.affects !== 'none')
 }
 
+/** Review-queue items still open (core/review.js keeps the full rules). */
+const openReview = (item) => (Array.isArray(item?.reviewItems) ? item.reviewItems : []).filter((r) => r && ['pending', 'skipped', 'stale'].includes(r.state))
+
 /**
  * Is the verdict provisional? null when not; otherwise { count, reason }.
- * The reason names what is unreviewed (UA-4: "with a reason").
+ * The reason names what is unreviewed (UA-4: "with a reason"): assumptions
+ * Copilot made, and items waiting in the review queue.
  */
 export function provisional(item) {
   const open = unreviewedAssumptions(item)
-  if (!open.length) return null
-  const first = open.slice(0, 2).map((a) => a.text.replace(/\s*\(.*\)$/, '')).join('; ')
-  return {
-    count: open.length,
-    reason: `${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Copilot made ${open.length === 1 ? 'has' : 'have'} not been reviewed (${first}${open.length > 2 ? '; …' : ''}). Review ${open.length === 1 ? 'it' : 'them'} under Assumptions to make the verdict final.`,
+  const queued = openReview(item)
+  if (!open.length && !queued.length) return null
+  const parts = []
+  if (open.length) {
+    const first = open.slice(0, 2).map((a) => a.text.replace(/\s*\(.*\)$/, '')).join('; ')
+    parts.push(`${open.length} ${open.length === 1 ? 'assumption' : 'assumptions'} Copilot made ${open.length === 1 ? 'has' : 'have'} not been reviewed (${first}${open.length > 2 ? '; …' : ''})`)
   }
+  if (queued.length) parts.push(`${queued.length} ${queued.length === 1 ? 'item waits' : 'items wait'} in the review queue`)
+  const count = open.length + queued.length
+  return { count, reason: `${parts.join(', and ')}. Review ${count === 1 ? 'it' : 'them'} to make the verdict final.` }
 }
 
 /** "VALIDATE (provisional)" while assumptions are unreviewed: for exports and prompts. */

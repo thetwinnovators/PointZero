@@ -1,0 +1,329 @@
+{
+  "pages": [
+    {
+      "id": "page.review",
+      "title": "Review",
+      "route": "/review",
+      "purpose": "Everything waiting for your review, by sprint.",
+      "phase": "Review"
+    },
+    {
+      "id": "page.sprint.review",
+      "title": "Sprint review",
+      "route": "/sprints/:id?view=review",
+      "purpose": "One sprint's review queue: decisions waiting, provisional choices, content to verify, errors and gaps; sign-off; activity.",
+      "phase": "Review"
+    }
+  ],
+  "components": [
+    {
+      "id": "shell.nav.review",
+      "label": "Review",
+      "description": "Review in the header, with the number of items waiting.",
+      "does": "Opens everything waiting for your review, by sprint.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "The number shows how many items wait across your sprints.",
+      "explain": "Items wait here until you review them; until then verdicts are Provisional."
+    },
+    {
+      "id": "review.index.open",
+      "label": "Review",
+      "description": "Review, for one sprint on the Review page.",
+      "does": "Opens that sprint's review queue.",
+      "appearsOn": [
+        "page.review"
+      ],
+      "help": "Sprints are listed while anything is waiting.",
+      "explain": "Each sprint has its own queue."
+    },
+    {
+      "id": "sprint.review",
+      "label": "Review",
+      "description": "Review (N) in the sprint header.",
+      "does": "Opens this sprint's review queue.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Shown while anything is waiting for you.",
+      "explain": "The queue is the only way an item stops being pending review."
+    },
+    {
+      "id": "decide.review-now",
+      "label": "Review now",
+      "description": "Review now, in the Provisional banner in Decide.",
+      "does": "Opens this sprint's review queue.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Review every item to make the verdict final.",
+      "explain": "The score and the verdict are computed by code either way."
+    },
+    {
+      "id": "review.badge",
+      "label": "Pending review",
+      "description": "A Pending review badge beside content.",
+      "does": "Opens the item in the review queue.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Shown beside content Copilot made or assumed that you have not reviewed.",
+      "explain": "Stale content says re-run recommended."
+    },
+    {
+      "id": "review.item.select",
+      "label": "Item to review",
+      "description": "One item in the review queue.",
+      "does": "Shows the item: what Copilot did or assumed, why, the alternatives and what depends on it.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "J and K move between items.",
+      "explain": "Items are grouped: decisions waiting, provisional choices, content to verify, errors and gaps."
+    },
+    {
+      "id": "review.item.approve",
+      "label": "Approve",
+      "description": "Approve, for an item in the review queue.",
+      "does": "Accepts the item as it is. For a decision, Copilot carries on from that step while you watch.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Press A.",
+      "explain": "Your decision is logged with the date."
+    },
+    {
+      "id": "review.item.edit",
+      "label": "Edit",
+      "description": "Edit, for an item in the review queue.",
+      "does": "Lets you correct the item, then saves your version.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Press E. What depends on it becomes stale: re-run recommended.",
+      "explain": "Before and after are kept in the item's history."
+    },
+    {
+      "id": "review.item.replace",
+      "label": "Replace with my own",
+      "description": "Replace with my own, for an item in the review queue.",
+      "does": "Lets you write your own version from scratch.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Use it when the draft is not worth editing.",
+      "explain": "What depends on it becomes stale."
+    },
+    {
+      "id": "review.item.reject",
+      "label": "Reject and redo",
+      "description": "Reject and redo, for an item in the review queue.",
+      "does": "Rejects the item; a stage is re-run from there, a text opens for you to rewrite.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Press R.",
+      "explain": "Re-running replaces the stage's output; the verdict is recomputed by code."
+    },
+    {
+      "id": "review.item.fix",
+      "label": "Ask Copilot to fix",
+      "description": "Ask Copilot to fix, for an item in the review queue.",
+      "does": "Asks Copilot for a fix, which you review and apply like any draft.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Copilot changes only what the flagged detail needs.",
+      "explain": "Nothing changes until you apply the draft."
+    },
+    {
+      "id": "review.item.skip",
+      "label": "Skip for now",
+      "description": "Skip for now, for an item in the review queue.",
+      "does": "Leaves the item pending, marked skipped.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "It stays in the queue.",
+      "explain": "The verdict stays Provisional."
+    },
+    {
+      "id": "review.item.show-me",
+      "label": "Show me",
+      "description": "Show me, for an item in the review queue.",
+      "does": "Highlights the item where it is in the sprint.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Opens the right phase first.",
+      "explain": "Esc ends the highlight."
+    },
+    {
+      "id": "review.item.text",
+      "label": "Your version",
+      "description": "The text box when editing or replacing an item.",
+      "does": "Holds your version.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Save keeps it; Cancel discards it.",
+      "explain": "What you save replaces the draft."
+    },
+    {
+      "id": "review.item.save",
+      "label": "Save",
+      "description": "Save, when editing or replacing an item.",
+      "does": "Saves your version and marks the item edited or replaced.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "What depends on it becomes stale.",
+      "explain": "Logged with before and after."
+    },
+    {
+      "id": "review.item.cancel",
+      "label": "Cancel",
+      "description": "Cancel, when editing or replacing an item.",
+      "does": "Discards your changes.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Nothing changes.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "review.signoff",
+      "label": "Sign off the review",
+      "description": "Sign off the review, once nothing is pending.",
+      "does": "Records that you reviewed the sprint, with the date.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Available only when nothing is pending.",
+      "explain": "The sprint then shows Reviewed on {date} by you; reports are no longer labelled."
+    },
+    {
+      "id": "review.activity.session",
+      "label": "Session",
+      "description": "One Do it for me session in Activity.",
+      "does": "Shows what the session did, assumed, queued and where it failed.",
+      "appearsOn": [
+        "page.sprint.review"
+      ],
+      "help": "Open it to read the log.",
+      "explain": "Each step is also in the audit log."
+    },
+    {
+      "id": "review.flag.correction",
+      "label": "What is right instead",
+      "description": "The correction, when marking a detail as incorrect.",
+      "does": "Records what the detail should say.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Optional.",
+      "explain": "Copilot uses it when you ask it to fix the item."
+    },
+    {
+      "id": "review.flag.save",
+      "label": "Mark as incorrect",
+      "description": "Confirm marking a detail as incorrect.",
+      "does": "Adds the detail to the review queue, with what depends on it.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Select the text, right-click, Mark as incorrect.",
+      "explain": "Nothing changes in the content until you fix it."
+    },
+    {
+      "id": "review.flag.cancel",
+      "label": "Cancel",
+      "description": "Cancel marking a detail as incorrect.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Nothing changes.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "review.flag.dialog",
+      "label": "Mark as incorrect",
+      "description": "The window for marking a detail as incorrect.",
+      "does": "Shows the passage, asks for the correction and says what depends on it.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Esc closes it without changes.",
+      "explain": "Flagged details go into the review queue."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept.attachment-permission",
+      "term": "Readable by Copilot / Stored only",
+      "definition": "Each attached file is either readable by Copilot, so it may use passages from it and cite them, or stored only, so Copilot never reads it unless you allow it once or always. You choose at upload and can change it any time."
+    },
+    {
+      "id": "concept.review-queue",
+      "term": "Review queue",
+      "definition": "Everything Copilot did or assumed that needs you: decisions an unattended run waited on, provisional choices, generated content to verify, errors and details you marked incorrect. It is the only way content stops being pending review."
+    },
+    {
+      "id": "concept.unattended",
+      "term": "Unattended run",
+      "definition": "Do it for me without you watching: Copilot does what you pre-authorized, uses labelled provisional drafts where you allowed it, and queues every other decision for you. Nothing it makes is final until you review it."
+    },
+    {
+      "id": "concept.stale",
+      "term": "Stale",
+      "definition": "Content made from an earlier version of something you have since changed. Re-run it, or approve it as it is."
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule.stored-only",
+      "title": "Stored-only files are never read by Copilot",
+      "explanation": "PointZero's server returns passages to Copilot only from files marked readable, and only from the sprint you are in. A stored-only file is read only when you allow it, once or always."
+    },
+    {
+      "id": "rule.unreviewed-label",
+      "title": "Reports say when they contain unreviewed content",
+      "explanation": "While anything waits for review, every report carries “Contains unreviewed content” on the cover and the verdict is labelled provisional. The label goes only when nothing is pending."
+    }
+  ]
+}

@@ -15,6 +15,8 @@ export const PAGE_TARGETS = {
   'page.ideas': { route: '/ideas' },
   'page.settings': { route: '/settings' },
   'page.help': { route: '/help' },
+  'page.review': { route: '/review' },
+  'page.sprint.review': null,
   'page.not-found': null,
   'page.sprint.define': { phase: 'define' },
   'page.sprint.analyse': { phase: 'analyse' },
@@ -145,7 +147,7 @@ const GO = [
  * text, Go to. Items that do not apply are left out; items that apply but
  * cannot run now carry `disabledReason` (shown on hover).
  */
-export function menuGroups({ manifest, anchorId = null, entityId = null, selection = '', item = null, inSprint = false, toursFor = [] }) {
+export function menuGroups({ manifest, anchorId = null, entityId = null, selection = '', item = null, inSprint = false, toursFor = [], flagTarget = null }) {
   const c = anchorId ? manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId)) : null
   const groups = []
   if (anchorId) {
@@ -161,6 +163,8 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
     groups.push({ group: 'Selected text', items: [
       { id: 'explain-selection', label: 'Explain this passage' },
       { id: 'copy-selection', label: 'Copy with source' },
+      // RV-4: only inside generated content the review queue knows about.
+      ...(flagTarget ? [{ id: 'flag-selection', label: 'Mark as incorrect' }] : []),
     ] })
   }
   groups.push({ group: 'Go to', items: [

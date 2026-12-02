@@ -36,7 +36,7 @@ export function Section({ title, icon: Icon, actions, children, description, id 
  */
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(true)
@@ -74,6 +74,7 @@ export function GeneratedField({
         placeholder={placeholder}
         className="w-full resize-y rounded-md border border-ink-muted bg-page px-3 py-2 text-body text-ink disabled:bg-subtle"
       />
+      {badge}
       {has && !generating && (
         <div className="flex flex-col gap-2">
           <button
@@ -87,7 +88,7 @@ export function GeneratedField({
             {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
             Formatted view
           </button>
-          {preview && <div className="rounded-md border border-line bg-subtle p-4"><ChatMessage content={value} /></div>}
+          {preview && <div className="rounded-md border border-line bg-subtle p-4" data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
         </div>
       )}
     </Section>

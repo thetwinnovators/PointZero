@@ -8,13 +8,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, Play, Square, RotateCcw,
+  Cpu, Hand, User, CheckCircle2, CircleDot, Circle, SkipForward, AlertTriangle, PauseCircle, ChevronDown, ChevronRight, Play, Square, RotateCcw, Inbox, Ban, Moon,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
-  takeOver, extendLimit, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS,
+  takeOver, extendLimit, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched,
 } from './doitStore.js'
 import { formatDuration, summarize, IN_CONTROL } from '../../core/copilot/doit.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
@@ -26,6 +26,8 @@ const STATUS = {
   skipped: { icon: SkipForward, word: 'Skipped' },
   failed: { icon: AlertTriangle, word: 'Failed' },
   pending: { icon: Circle, word: 'To do' },
+  queued: { icon: Inbox, word: 'Waiting for you in Review' },
+  blocked: { icon: Ban, word: 'Waits for a decision' },
 }
 const GATE_WORD = { hard: 'Always asks you', soft: 'Asks you to approve or edit', human: 'Your turn' }
 
@@ -101,8 +103,40 @@ function StepKind({ step }) {
   return <span className="inline-flex items-center gap-1 text-caption font-normal text-ink"><Icon size={12} strokeWidth={1.5} aria-hidden="true" className={step.gate ? 'text-copilot' : ''} />{word}</span>
 }
 
-function Plan({ s, health, exclude }) {
+/** The pre-authorization screen for an unattended run (UA-1, §2.2). */
+function Preauth({ s, pre }) {
+  const p = s.plan
+  const gate = (id) => p.steps.find((x) => x.gate?.id === id)
+  const toggle = (key, id, on) => setPreauth({ [key]: on ? [...new Set([...(pre[key] ?? []), id])] : (pre[key] ?? []).filter((x) => x !== id) })
+  const limit = (key, label, options, unit) => (
+    <label className="inline-flex items-center gap-1 text-caption font-normal text-ink">{label}
+      <select data-pz-id="doit.preauth.limit" data-pz-entity-id={key} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink">
+        {options.map((o) => <option key={o} value={o}>{o} {unit}</option>)}
+      </select>
+    </label>
+  )
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+      <p className="text-body font-medium text-ink">What Copilot may do without asking</p>
+      <p className="text-caption font-normal text-ink">Anything you do not allow here waits for you in Review. Everything the run makes is marked Pending review, and the verdict stays Provisional until you review it.</p>
+      {gate('start-run') && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="start-run" label={`Run the six-stage analysis with ${pre.model}`} checked={pre.allow.includes('start-run')} onChange={(e) => toggle('allow', 'start-run', e.target.checked)} />}
+      {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Copilot's draft of the problem statement, marked provisional" description="Without it, the run stops before the sprint is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
+      {gate('discovery-answers') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="discovery-answers" label="Use Copilot's drafted discovery answers, marked provisional" description="Without them, the analysis cannot run." checked={pre.provisional.includes('discovery-answers')} onChange={(e) => toggle('provisional', 'discovery-answers', e.target.checked)} />}
+      {pre.researchOffered && <Checkbox pzId="doit.preauth.research" label="Search the web for recent sources" description="Queries leave this computer and go to your search service. Results arrive as drafts; only you can confirm them." checked={pre.research} onChange={(e) => setPreauth({ research: e.target.checked })} />}
+      <div className="flex flex-wrap gap-3">
+        {limit('maxMinutes', 'At most', [30, 60, 120], 'minutes')}
+        {limit('maxSteps', 'and', [20, 40, 80], 'steps')}
+        {limit('maxModelCalls', 'and', [15, 30, 60], 'model calls')}
+      </div>
+      <p className="text-caption font-normal text-ink">Always waits for you: confirming sources, and making the report. Copilot never confirms evidence, records your decision or changes the model.</p>
+      <p className="flex items-start gap-1.5 text-caption font-normal text-ink" role="note"><Moon size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />Keep this window open and your computer awake until it finishes. In this version the run stops if the window is closed or the computer sleeps.</p>
+    </div>
+  )
+}
+
+function Plan({ s, health, exclude, pre }) {
   const [editing, setEditing] = useState(false)
+  const [mode, setMode] = useState('watch')
   const p = s.plan
   const ok = health?.state === 'ok'
   return (
@@ -148,8 +182,19 @@ function Plan({ s, health, exclude }) {
           <button type="button" data-pz-id="doit.health.recheck" className="text-primary underline underline-offset-2" onClick={recheckHealth}>check again</button>.
         </p>
       )}
+      <div role="radiogroup" aria-label="How to run it" className="flex flex-wrap gap-3">
+        {[['watch', 'Watch me', 'You watch and approve each decision.'], ['unattended', 'Run unattended', 'Copilot works on its own; decisions wait for you.']].map(([id, label, hint]) => (
+          <label key={id} className="flex items-start gap-2 text-body text-ink">
+            <input type="radio" name="doit-mode" data-pz-id="doit.plan.mode" data-pz-entity-id={id} checked={mode === id} onChange={() => setMode(id)} className="mt-1 accent-primary" />
+            <span><span className="font-medium">{label}</span><span className="block text-caption font-normal">{hint}</span></span>
+          </label>
+        ))}
+      </div>
+      {mode === 'unattended' && pre && <Preauth s={s} pre={pre} />}
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button pzId="doit.plan.start" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'watch' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Start</Button>
+        {mode === 'unattended'
+          ? <Button pzId="doit.plan.start-unattended" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'unattended' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Start unattended run</Button>
+          : <Button pzId="doit.plan.start" variant="primary" size="sm" icon={Play} onClick={() => approvePlan({ mode: 'watch' })} disabled={!ok} title={ok ? undefined : 'The model has to answer first.'}>Start</Button>}
         <Button pzId="doit.plan.dry-run" variant="secondary" size="sm" onClick={() => approvePlan({ mode: 'dry' })}>Walk me through it</Button>
         <Button pzId="doit.plan.edit" variant="tertiary" size="sm" aria-expanded={editing} onClick={() => setEditing((v) => !v)}>Edit plan</Button>
         <Button pzId="doit.plan.cancel" variant="tertiary" size="sm" onClick={cancelPlan}>Cancel</Button>
@@ -264,7 +309,9 @@ const STOP_WHY = { esc: 'You pressed Esc.', button: 'You selected End.', 'take-o
 function Summary({ s, notice }) {
   const sum = summarize(s)
   return (
-    <Card title={s.state === 'completed' ? (s.mode === 'dry' ? 'Walk-through finished' : 'Done') : s.state === 'failed' ? 'Do it for me failed' : 'Do it for me stopped'}>
+    <Card title={s.state === 'completed' ? (s.mode === 'dry' ? 'Walk-through finished' : s.mode === 'unattended' ? 'Unattended run finished' : 'Done') : s.state === 'waiting' ? 'Waiting for you' : s.state === 'failed' ? 'Do it for me failed' : 'Do it for me stopped'}>
+      {s.mode === 'unattended' && <p className="text-caption font-normal text-ink">Everything this run made is pending your review{s.limitMessage ? `. ${s.limitMessage}` : ''}.</p>}
+      {sum.queued.length > 0 && <p className="text-caption font-normal text-ink">Decisions waiting for you: {sum.queued.map((x) => x.label).join('; ')}.</p>}
       {s.state === 'stopped' && <p className="text-caption font-normal text-ink">{STOP_WHY[s.stopReason] ?? 'Stopped.'} Copilot finished the step it was on and released control.</p>}
       {s.mode === 'dry' && <p className="text-caption font-normal text-ink">Nothing was changed.</p>}
       <div className="flex flex-col gap-0.5 text-caption font-normal text-ink">
@@ -281,6 +328,8 @@ function Summary({ s, notice }) {
       {notice && <p className="text-caption font-normal text-ink" role="status">{notice}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {sum.resumable && s.mode !== 'dry' && <Button pzId="doit.summary.resume" variant="primary" size="sm" onClick={() => resumeStored(s)}>Resume</Button>}
+        {s.state === 'waiting' && s.sprintId && <Button pzId="doit.summary.review" variant="primary" size="sm" to={`/sprints/${s.sprintId}?view=review`}>Open Review</Button>}
+        {s.state === 'waiting' && <Button pzId="doit.summary.continue" variant="secondary" size="sm" onClick={continueWatched}>Continue, watched</Button>}
         <Button pzId="doit.summary.close" variant="tertiary" size="sm" onClick={closeSummary}>Close</Button>
       </div>
     </Card>
@@ -311,7 +360,7 @@ export default function DoItPanel() {
   return (
     <div data-pz-control-ui="" className="flex flex-col gap-3">
       {s.state === 'clarifying' && st.questions.length > 0 && <Questions key={s.round} s={s} questions={st.questions} />}
-      {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} />}
+      {s.state === 'awaiting-approval' && s.plan && <Plan s={s} health={st.health} exclude={st.exclude} pre={st.preauth} />}
       {(IN_CONTROL.has(s.state) || (st.showSummary && s.startedAt)) && <Progress s={s} />}
       {IN_CONTROL.has(s.state) && (
         <div className="flex flex-wrap items-center gap-2">

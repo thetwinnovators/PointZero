@@ -3,6 +3,7 @@
 // Colour is never the only signal (PRD §7.4): every badge has an icon and a
 // text label, and the text is always ink on a tint.
 
+import { ClipboardList } from 'lucide-react'
 import { VERDICTS, STATUSES } from './badgeTables.js'
 
 const CHIP = 'inline-flex items-center gap-1 rounded-sm border px-1.5 h-6 text-caption whitespace-nowrap'
@@ -19,6 +20,16 @@ export function VerdictBadge({ verdict, title, provisional = null }) {
     <span className={`${CHIP} ${v.cls}`} title={[title, provisional && `Provisional: ${provisional}`].filter(Boolean).join('\n') || undefined}>
       <Icon size={13} strokeWidth={1.5} aria-hidden="true" />
       <span>{v.label}{provisional ? ' (provisional)' : ''}</span>
+    </span>
+  )
+}
+
+/** "Pending review" (unattended update UA-3, §2.7): icon and text, Copilot outline on its tint. */
+export function PendingReview({ label = 'Pending review', title }) {
+  return (
+    <span className={`${CHIP} border-copilot bg-copilot-tint text-ink`} title={title || undefined}>
+      <ClipboardList size={13} strokeWidth={1.5} aria-hidden="true" />
+      <span>{label}</span>
     </span>
   )
 }

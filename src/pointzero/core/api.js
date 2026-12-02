@@ -108,3 +108,23 @@ export async function exportSprintPdf(id) {
   }
   return res.blob()
 }
+
+// ── Attachments (unattended update §3) ──
+// Copilot reads files only through retrieveAttachments: the server returns
+// passages from files marked "Copilot can read", and names (never text) of
+// stored-only files that might help.
+export const attachmentInfo = () => call('/attachments/info')
+export const listAttachments = (id) => call(`/sprints/${id}/attachments`)
+export const uploadAttachment = (id, { name, data, permission }) => call(`/sprints/${id}/attachments`, { method: 'POST', body: { name, data, permission } })
+export const setAttachmentPermission = (id, aid, permission) => call(`/sprints/${id}/attachments/${aid}`, { method: 'PATCH', body: { permission } })
+export const deleteAttachment = (id, aid) => call(`/sprints/${id}/attachments/${aid}`, { method: 'DELETE' })
+export const attachmentText = (id, aid) => call(`/sprints/${id}/attachments/${aid}/text`)
+export const retrieveAttachments = (id, query, { k, allowOnce, only } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only } })
+
+/** The attached file itself, as a Blob (for Download). */
+export async function attachmentFile(id, aid) {
+  const token = await getToken()
+  const res = await fetch(`${BASE}/sprints/${id}/attachments/${aid}/file`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  if (!res.ok) throw new Error(`The file could not be downloaded (HTTP ${res.status}).`)
+  return res.blob()
+}

@@ -188,7 +188,16 @@ export default function DecidePhase({ s }) {
               {prov && <Term concept="concept.provisional"><Chip icon={Hourglass} tone="provisional">Provisional</Chip></Term>}
             </div>
             <p className="text-body text-ink">{verdict.rationale}</p>
-            {prov && <p className="text-caption font-normal text-ink">Provisional: {prov.reason}</p>}
+            {prov && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2" role="note">
+                <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
+                <span className="flex-1 text-body text-ink">
+                  Provisional: {prov.count} {prov.count === 1 ? 'item needs' : 'items need'} your review.
+                  <span className="block text-caption font-normal">{prov.reason}</span>
+                </span>
+                <Button pzId="decide.review-now" variant="primary" size="sm" to={`/sprints/${item.id}?view=review`}>Review now</Button>
+              </div>
+            )}
             {Array.isArray(item.verdictHistory) && item.verdictHistory.length > 0 && (
               <details className="text-caption">
                 <summary data-pz-id="decide.verdict.history" className="cursor-pointer text-primary">
