@@ -103,14 +103,19 @@ export default function HomeView() {
     item: null,
     latest: () => null,
     env: {},
-    composer: () => ({ title: effectiveTitle, problemStatement: statement, research }),
+    // In client mode, Copilot's /improve works on the client problem (user, 2026-12-02).
+    composer: () => (mode === 'client_discovery'
+      ? { title: '', problemStatement: problem, research: false }
+      : { title: effectiveTitle, problemStatement: statement, research }),
     updateField: (field, value, meta = {}) => {
+      if (field === 'problemStatement' && mode === 'client_discovery') { setProblem(value); return }
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
       setOrigin((o) => ({ ...o, [field]: 'restore' in meta ? meta.restore?.by : meta.by ?? 'you' }))
     },
     navigate: () => {},
     typeField: (field, value) => {
+      if (field === 'problemStatement' && mode === 'client_discovery') { setProblem(value); return }
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
     },
@@ -120,17 +125,19 @@ export default function HomeView() {
       await saveItem(created)
       return created.id
     },
-  }), [effectiveTitle, statement, research, origin])
+  }), [effectiveTitle, statement, research, origin, mode, problem])
   const check = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
   const show = (field) => (tried || touched[field]) && check.errors[field]
 
   const clientCheck = useMemo(() => validateClientStart({ problem }), [problem])
   const steps = mode === 'idea' ? IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research })) : CLIENT_STEPS
 
-  /** Start a client project: save what was typed, and open its Frame phase for the rest of the intake. */
-  async function createClient() {
+  /** Start a client project: save what was typed, and open its Frame phase
+   *  for the rest of the intake. As a draft (user, 2026-12-02): save it and
+   *  open the Projects list instead; any problem text is enough. */
+  async function createClient(draft = false) {
     setTried(true)
-    if (!clientCheck.ok) return
+    if (draft ? !problem.trim() : !clientCheck.ok) return
     setBusy(true)
     try {
       const anon = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
@@ -145,7 +152,11 @@ export default function HomeView() {
         anonymize: anon,
       }, 'title'), 'problemStatement')
       await saveItem(item)
-      navigate(`/sprints/${item.id}?phase=frame`)
+      if (!draft) navigate(`/sprints/${item.id}?phase=frame`)
+      else {
+        showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
+        navigate('/ideas')
+      }
     } catch (e) {
       showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
     } finally {
@@ -324,6 +335,12 @@ export default function HomeView() {
         <div className="flex flex-wrap items-center gap-3">
           <Button pzId="home.client.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
             Start
+          </Button>
+          <Button pzId="home.client.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={problem.trim().length < 10 || busy}>
+            Improve with Copilot
+          </Button>
+          <Button pzId="home.client.save-draft" variant="tertiary" onClick={() => createClient(true)} disabled={!problem.trim() || busy}>
+            Save as draft
           </Button>
           {!clientCheck.ok && (
             <p className="text-caption font-normal text-ink" aria-live="polite">{clientCheck.reason}</p>

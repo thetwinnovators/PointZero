@@ -27,7 +27,8 @@ export default function StepTimeline({ steps, label }) {
             >
               {s.n}
             </span>
-            <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal text-ink ${s.who === 'You' ? 'border-line bg-subtle' : 'border-primary-soft bg-primary-tint'}`}>
+            {/* Who does it (user, 2026-12-02): You in teal, PointZero in magenta. */}
+            <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal ${s.who === 'You' ? 'border-primary-soft bg-primary-tint text-primary' : 'border-copilot bg-copilot-tint text-copilot'}`}>
               <Who size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
             </span>
             <span className="text-body font-semibold text-ink">

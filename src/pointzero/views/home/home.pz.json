@@ -173,6 +173,29 @@
       "explain": "Start saves what you typed, marked as known from you, and opens Frame."
     },
     {
+      "id": "home.client.improve",
+      "label": "Improve with Copilot",
+      "description": "Button under the Understand a client form.",
+      "does": "Asks Copilot for a sharper version of the client problem, as a draft to apply.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Write a first version of the problem, then select Improve with Copilot.",
+      "explain": "Copilot keeps your facts and adds none; you choose whether to apply its version."
+    },
+    {
+      "id": "home.client.save-draft",
+      "label": "Save as draft",
+      "description": "Secondary action under the Understand a client form.",
+      "does": "Saves the client project without opening it and shows the Projects list.",
+      "affects": "Creates a new project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use Save as draft to keep a client problem for later. It needs some problem text.",
+      "explain": "Saves what you typed, marked as known from you; open it later from the Projects list to continue with Frame."
+    },
+    {
       "id": "home.composer",
       "label": "New project panel",
       "description": "The frosted panel holding the two kinds of project and the start form.",

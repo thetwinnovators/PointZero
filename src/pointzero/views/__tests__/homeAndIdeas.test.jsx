@@ -11,10 +11,11 @@ vi.mock('../../core/storage.js', () => ({
   deleteItem: vi.fn(async (id) => { store.deleted.push(id) }),
   createItem: (title, problemStatement) => ({ id: 'vf_new', title, problemStatement, status: 'draft', createdAt: 'x', updatedAt: 'x' }),
 }))
-vi.mock('../../core/api.js', () => ({ scoutIdeas: vi.fn() }))
+vi.mock('../../core/api.js', () => ({ scoutIdeas: vi.fn(), attachmentInfo: vi.fn(async () => ({ remote: false })) }))
 vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn() }))
 
 import HomeView from '../home/HomeView.jsx'
+import { getCopilotHost } from '../../core/copilot/host.js'
 import IdeasView from '../ideas/IdeasView.jsx'
 import ToastContainer from '../../ui/ToastContainer.jsx'
 import { _reset as resetToasts } from '../../ui/toastStore.js'
@@ -53,6 +54,25 @@ describe('HomeView', () => {
     fireEvent.click(start)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
     expect(store.saved[0]).toMatchObject({ title: 'Gym churn', deepResearchEnabled: true, researchSettings: { enabled: true } })
+  })
+
+  it('client form: Improve with Copilot works on the client problem, and Save as draft keeps it for later', async () => {
+    at('/', <HomeView />)
+    fireEvent.click(screen.getByLabelText(/Understand a client/))
+    const improve = screen.getByRole('button', { name: 'Improve with Copilot' })
+    const draft = screen.getByRole('button', { name: 'Save as draft' })
+    expect(improve.disabled).toBe(true)
+    expect(draft.disabled).toBe(true)
+
+    fireEvent.change(screen.getByLabelText(/The problem, in your words/), { target: { value: 'Patients ring the pharmacy' } })
+    expect(improve.disabled).toBe(false)
+    expect(getCopilotHost().composer().problemStatement).toBe('Patients ring the pharmacy')
+    act(() => getCopilotHost().updateField('problemStatement', 'Patients ring the pharmacy repeatedly.', { by: 'copilot' }))
+    expect(screen.getByLabelText(/The problem, in your words/).value).toBe('Patients ring the pharmacy repeatedly.')
+
+    fireEvent.click(draft)
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/ideas'))
+    expect(store.saved[0]).toMatchObject({ problemStatement: 'Patients ring the pharmacy repeatedly.' })
   })
 
   it('one link to your projects, with how many are in progress', async () => {

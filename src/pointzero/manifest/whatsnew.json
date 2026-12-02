@@ -1,5 +1,5 @@
 {
-  "version": "98bf6b17",
+  "version": "c3b44097",
   "previous": "c1c1da91",
   "date": "2026-12-02",
   "added": [
@@ -1000,6 +1000,30 @@
       "kind": "components",
       "label": "Start",
       "text": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.improve",
+      "kind": "components",
+      "label": "Improve with Copilot",
+      "text": "Write a first version of the problem, then select Improve with Copilot.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.client.save-draft",
+      "kind": "components",
+      "label": "Save as draft",
+      "text": "Use Save as draft to keep a client problem for later. It needs some problem text.",
+      "page": "page.home",
+      "route": null
+    },
+    {
+      "id": "home.composer",
+      "kind": "components",
+      "label": "New project panel",
+      "text": "Pick the kind of project, describe the problem, then select Start.",
       "page": "page.home",
       "route": null
     },
