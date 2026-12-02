@@ -258,6 +258,9 @@ export const SECTIONS = {
       { key: 'frustrations', label: 'What gets in their way', kind: 'text', placeholder: 'Example: Not knowing when it will be ready' },
       { key: 'behaviours', label: 'What they do today', kind: 'text', placeholder: 'Example: Phones the pharmacy before going' },
       { key: 'context', label: 'Where and when', kind: 'text', placeholder: 'Example: On a break at work, on their phone' },
+      { key: 'says', label: 'Says', kind: 'text', placeholder: 'Example: I just want to know if it is ready. (In your words, not a real quote.)' },
+      { key: 'thinks', label: 'Thinks', kind: 'text', placeholder: 'Example: They will have lost my request again.' },
+      { key: 'feels', label: 'Feels', kind: 'text', placeholder: 'Example: Anxious about running out, annoyed at wasted calls' },
     ],
   },
   journeys: { key: 'journeys', store: 'journeys', phase: 'research', title: 'Journey maps', noun: 'cell', anchor: 'research.entry', kinds: JOURNEY_KINDS },
@@ -721,8 +724,8 @@ const ASK = {
   },
   personas: {
     task: "Draft 2 to 4 hypothesis personas for the client's users: the main kinds of people the user intents and the value proposition in CONTEXT describe. Each is a kind of person, never a named or real individual.",
-    shape: '{"personas":[{"who":"...","goals":"...","frustrations":"...","behaviours":"...","context":"...","intents":["U1"]}]}',
-    note: 'who: a short description of the kind of person. intents: the ids of the user intents in CONTEXT that this persona has, or []. No names, ages or quotes.',
+    shape: '{"personas":[{"who":"...","goals":"...","frustrations":"...","behaviours":"...","context":"...","says":"...","thinks":"...","feels":"...","intents":["U1"]}]}',
+    note: 'who: a short description of the kind of person. says, thinks and feels complete an empathy map with goals (gains), frustrations (pains) and behaviours (does): says is the kind of thing they might say, in your own words; thinks is what they may think but not say; feels is how they may feel. intents: the ids of the user intents in CONTEXT that this persona has, or []. No names, ages or quotes.',
   },
   journeys: {
     task: 'Draft a journey map for the persona in CONTEXT: 4 to 6 stages in order, from first noticing the need to after it is done. For each stage write one short line per lane: actions, thoughts, emotion, touchpoints, pain and opportunities.',
@@ -760,7 +763,7 @@ export function draftContext(item, section, { personaId = null, now = new Date()
     const p = findEntry(item, 'personas', personaId)
     if (p) {
       lines.push(`Persona: ${m(p.text, 120)}`)
-      for (const k of ['goals', 'frustrations', 'behaviours', 'context']) if (p[k]) lines.push(`${SECTIONS.personas.fields.find((f) => f.key === k).label}: ${m(p[k], 160)}`)
+      for (const k of ['goals', 'frustrations', 'behaviours', 'context', 'thinks', 'feels']) if (p[k]) lines.push(`${SECTIONS.personas.fields.find((f) => f.key === k).label}: ${m(p[k], 160)}`)
       for (const id of p.intentIds ?? []) { const u = findEntry(item, 'intents', id); if (u) lines.push(`Wants to: ${m(u.text, 140)}`) }
     }
     for (const e of accepted(item, 'operations').slice(0, 6)) lines.push(`Client step: ${m(e.text, 100)}`)
@@ -897,7 +900,7 @@ export function parseSection(section, text, { existing = [], source = '', known 
       const t = own(x?.who, 160)
       if (!fresh(t)) continue
       const intentIds = (Array.isArray(x?.intents) ? x.intents : []).map((r) => refs[str(r, 12)]).filter(Boolean)
-      drafts.push({ kind: 'personas', text: t, goals: own(x?.goals, 200), frustrations: own(x?.frustrations, 200), behaviours: own(x?.behaviours, 200), context: own(x?.context, 200), intentIds, fields: basedOn(x) })
+      drafts.push({ kind: 'personas', text: t, goals: own(x?.goals, 200), frustrations: own(x?.frustrations, 200), behaviours: own(x?.behaviours, 200), context: own(x?.context, 200), says: own(x?.says, 200), thinks: own(x?.thinks, 200), feels: own(x?.feels, 200), intentIds, fields: basedOn(x) })
       if (drafts.length === 6) break
     }
   } else if (section === 'journeys') {
@@ -983,9 +986,24 @@ export function entryTitle(item, e) {
 }
 
 /** The detail lines of an entry, as { label, value } for the screen. */
+/**
+ * A persona's empathy map (user, 2026-12-02): six quadrants, three of them
+ * the persona's own fields under their empathy-map names. Shown on each
+ * persona card (EmpathyMap.jsx) instead of listing those fields.
+ */
+export const EMPATHY = [
+  { key: 'says', label: 'Says', hint: 'What they might say' },
+  { key: 'thinks', label: 'Thinks', hint: 'What they may think but not say' },
+  { key: 'behaviours', label: 'Does', hint: 'What they do today' },
+  { key: 'feels', label: 'Feels', hint: 'How they may feel' },
+  { key: 'frustrations', label: 'Pains', hint: 'What gets in their way' },
+  { key: 'goals', label: 'Gains', hint: 'What they are trying to do' },
+]
+
 export function entryFacts(section, e) {
   const out = []
   for (const f of fieldsOf(section, e.kind)) {
+    if (section === 'personas' && EMPATHY.some((q) => q.key === f.key)) continue
     if (f.key === 'text' || (section === 'intents' && e.kind === 'ui' && f.key === 'screen')) continue
     if (f.key === 'block' || f.key === 'lane' || !appliesTo(f, e)) continue
     const v = f.kind === 'select' ? optLabel(f.options, e[f.key]) : e[f.key]

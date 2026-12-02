@@ -199,7 +199,7 @@ export default function UsersPhase({ s, next }) {
                 <p className="max-w-[80ch] text-body text-ink">Short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX and UX research.</p>
               </div>
               {personas.length
-                ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{personas.map((e) => card(e))}</div>
+                ? <div className="grid gap-4 lg:grid-cols-2">{personas.map((e) => card(e))}</div>
                 : !adding && !drafts.length && <EmptyState icon={UserRound} title="No personas yet">Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>}
             </section>
           )

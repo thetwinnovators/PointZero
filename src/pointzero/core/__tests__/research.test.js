@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   addEntry, removeEntry, acceptEntry, moveEntry, entries, findEntry, parseSection, addSectionDrafts, draftContext, sectionMessages,
-  pendingByPhase, labelOf, COVER_NOTE,
+  pendingByPhase, labelOf, COVER_NOTE, EMPATHY, entryFacts,
 } from '../discovery.js'
 import { addHypothesis } from '../hypotheses.js'
 import { journeyFor, emotionCurve, painMap, researchSummary, personasWithJourney } from '../journeys.js'
@@ -64,6 +64,16 @@ describe('personas (D4: phase 3, linked to user intents)', () => {
     const { item, added } = addSectionDrafts(it, 'personas', parsed.drafts, { raw, model: 'm' })
     expect(added).toHaveLength(1)
     expect(pendingByPhase(item).users).toBe(1)
+  })
+  it('a drafted persona carries its empathy map, and the card lists the map apart from the other facts', () => {
+    const { it } = withPersona()
+    const { refs } = draftContext(it, 'personas')
+    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/"says":"...","thinks":"...","feels"/)
+    const raw = JSON.stringify({ personas: [{ who: 'Carer collecting for a parent', goals: 'One trip', frustrations: 'No word when it is ready', behaviours: 'Phones first', says: 'Is it ready yet?', thinks: 'They have lost it again', feels: 'Anxious' }] })
+    const d = parseSection('personas', raw, { refs }).drafts[0]
+    expect(d).toMatchObject({ says: 'Is it ready yet?', thinks: 'They have lost it again', feels: 'Anxious' })
+    expect(EMPATHY.map((q) => q.label)).toEqual(['Says', 'Thinks', 'Does', 'Feels', 'Pains', 'Gains'])
+    expect(entryFacts('personas', { kind: 'personas', ...d, context: 'At work' }).map((f) => f.label)).toEqual(['Where and when'])
   })
 })
 

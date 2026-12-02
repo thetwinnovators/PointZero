@@ -661,6 +661,18 @@
       "explain": "Their journeys are drawn in CX and UX research."
     },
     {
+      "id": "users.persona.empathy",
+      "label": "Empathy map",
+      "description": "The map on each persona card: Says, Thinks, Does and Feels, with Pains and Gains below.",
+      "does": "Shows what the persona might say, think, do and feel, and what gets in their way and what they want. Does, Pains and Gains are the persona's What they do today, What gets in their way and What they are trying to do. An empty quadrant says it is not known yet.",
+      "affects": "Nothing is counted from it; Thinks and Feels go to the model when it drafts the persona's journey map.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select Edit on the persona to fill or change a quadrant. Drafted personas come with the map filled in.",
+      "explain": "Everything on the map is a hypothesis until research backs it; Says is the kind of thing they might say, not a quote from a real person."
+    },
+    {
       "id": "research.view",
       "label": "Journey maps, Pain points, Heuristic review, Research plan",
       "description": "The switch at the top of CX and UX research.",

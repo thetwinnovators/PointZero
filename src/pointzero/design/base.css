@@ -193,11 +193,11 @@
     .pz-glass { background-color: var(--color-page); }
   }
 
-  /* A field the AI filled in (Field.jsx, user 2026-12-02): light teal, then
-     magenta, then white, at 45 degrees, so it reads apart from your own entries. */
-  .pz-field-ai {
-    background-color: var(--color-page);
-    background-image: linear-gradient(45deg, color-mix(in srgb, var(--color-primary-soft) 55%, var(--color-page)), var(--color-copilot-tint) 55%, var(--color-page));
+  /* A filled text field or text box (Field.jsx, user 2026-12-02): a teal
+     border on a teal lighter than primary-tint. The same for what you typed
+     and what the AI filled in; an AI pill inside marks the latter. */
+  .pz-field-filled {
+    background-color: color-mix(in srgb, var(--color-primary-tint) 45%, var(--color-page));
   }
 
   /* The landing page's waves (GradientWaves.jsx), fading out downwards so

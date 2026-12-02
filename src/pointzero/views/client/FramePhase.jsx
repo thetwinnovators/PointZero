@@ -30,6 +30,7 @@ const BASIS_OPTIONS = [
   { value: 'known-client', label: 'From the client' },
   { value: 'known-public', label: 'Public source' },
   { value: 'assumed', label: 'Assumed' },
+  { value: 'assumed-ai', label: 'Assumed by AI' },
 ]
 
 const now = () => new Date().toISOString()
@@ -54,6 +55,8 @@ export default function FramePhase({ s }) {
     delete rest.at
     s.save({ ...s.latest.current, knownUnknown: { ...cur, [key]: { ...rest, ...patch } }, updatedAt: now() })
   }
+  /** Assumed by AI (user, 2026-12-02) is Assumed with the model's mark; the other choices clear the mark. */
+  const setBasis = (key, v) => (v === 'assumed-ai' ? setState(key, { state: 'assumed', by: 'model', at: now() }) : setState(key, { state: v }))
 
   /** Guess the rest (core/intakeGuess.js): the model fills the empty fields as Assumed, for you to check. */
   async function guess() {
@@ -118,6 +121,12 @@ export default function FramePhase({ s }) {
         {INTAKE_GROUPS.map((g) => (
           <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
             <div className="flex flex-col gap-5">
+              {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
+                <p data-pz-id="frame.intake.guessed" role="note" className="flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
+                  <Sparkles size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+                  <span>Fields marked Assumed by AI were guessed by the model. Check each one with the client, then say where it came from.</span>
+                </p>
+              )}
               {INTAKE_FIELDS.filter((f) => f.group === g.key).map((f) => {
                 const value = profile[f.key] ?? ''
                 const state = basisOf(item, f.key)
@@ -149,19 +158,13 @@ export default function FramePhase({ s }) {
                           <Segmented
                             pzId="frame.intake.basis"
                             label={`Where "${f.label}" came from`}
-                            value={state}
+                            value={isGuess(item, f.key) ? 'assumed-ai' : state}
                             options={BASIS_OPTIONS}
-                            onChange={(v) => setState(f.key, { state: v })}
+                            onChange={(v) => setBasis(f.key, v)}
                           />
                         </>
                       )}
                     </div>
-                    {!empty && state === 'assumed' && isGuess(item, f.key) && (
-                      <p data-pz-id="frame.intake.guessed" className="inline-flex items-center gap-1.5 text-caption font-normal text-ink">
-                        <Sparkles size={14} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
-                        Guessed by the model. Check it with the client, then say where it came from.
-                      </p>
-                    )}
                     {!empty && state === 'known-public' && (
                       <TextField
                         pzId="frame.intake.source"

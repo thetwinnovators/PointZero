@@ -44,13 +44,13 @@
     {
       "id": "frame.intake.basis",
       "label": "Where it came from",
-      "description": "The three choices under a filled field: From the client, Public source, Assumed.",
-      "does": "Records where the fact came from. From the client and Public source count as known; Assumed does not.",
+      "description": "The choices under a filled field: From the client, Public source, Assumed, Assumed by AI.",
+      "does": "Records where the fact came from. From the client and Public source count as known; Assumed and Assumed by AI do not. Assumed by AI marks a guess the model made that nobody has checked yet.",
       "affects": "The tracker's Known percentage and its counts.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Choose From the client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief.",
+      "help": "Choose From the client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief. Assumed by AI is chosen for the model's guesses; change it once you have checked one.",
       "explain": "Keeping known facts apart from assumptions is what makes later hypotheses honest: an assumption is something to check with the client."
     },
     {
@@ -79,12 +79,12 @@
     {
       "id": "frame.intake.guessed",
       "label": "Guessed by the model",
-      "description": "A note under a field the model filled in.",
-      "does": "Shows that the value is the model's guess and has not been checked. It goes away when you choose where the fact came from.",
+      "description": "A note at the top of a Frame section that holds the model's guesses.",
+      "does": "Says that the fields marked Assumed by AI were guessed by the model and need checking with the client. It goes when no field in the section is marked Assumed by AI.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Read the guess, edit it if needed, then choose where it came from once you have checked it.",
+      "help": "Check each field marked Assumed by AI with the client, edit it, then choose where it came from.",
       "explain": "A guess is the model's, not a fact: it stays Assumed and is not counted as known."
     },
     {

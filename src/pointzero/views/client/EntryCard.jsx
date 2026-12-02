@@ -14,6 +14,7 @@ import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypoth
 import { methodFor } from '../../core/researchPlan.js'
 import { METHODS } from '../../core/researchMethods.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
+import EmpathyMap from './EmpathyMap.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
 
@@ -73,6 +74,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
           {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
           {!compact && intents.length > 0 && <p className="text-caption font-normal text-ink">User intents: {intents.map((t) => entryTitle(item, t)).join('; ')}</p>}
           {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
+          {persona && !compact && <EmpathyMap e={e} />}
           {persona && label.status !== 'validated' && <p className="text-caption font-normal text-ink">Hypothesis: not based on research.</p>}
         </>
       )}
