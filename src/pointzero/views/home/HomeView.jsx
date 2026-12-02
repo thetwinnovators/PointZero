@@ -43,7 +43,7 @@ const IDEA_STEPS = [
   { n: 2, phase: 'Analyse', who: 'PointZero', text: 'Six stages: the problem, pain points, solutions, feasibility, a scorecard and a report.' },
   { n: 3, phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Turned on by "Research thoroughly".' },
   { n: 4, phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
-  { n: 5, phase: 'Build', who: 'PointZero', text: 'A PRD, a launch kit and exports.' },
+  { n: 5, phase: 'Build', who: 'PointZero', text: 'A PRD, a technical specification and exports.' },
 ]
 const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
 

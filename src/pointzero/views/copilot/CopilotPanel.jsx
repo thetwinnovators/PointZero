@@ -37,7 +37,7 @@ const QUICK = {
   define: ['/improve', '/improve title', 'What makes a good problem statement?'],
   analyse: ['/retry', '/explain stage 4', 'Summarise the analysis'],
   decide: ['Why this verdict?', 'What would make this Build?', '/evidence Viability'],
-  build: ['/prd', '/export', '/kit'],
+  build: ['/prd', '/export'],
 }
 
 const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review', compare: '/compare' }

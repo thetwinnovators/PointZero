@@ -1,14 +1,13 @@
 // src/pointzero/views/sprint/BuildPhase.jsx — phase 4 (PRD §6.2 Build view):
 // a readiness checklist, the PRD and the other generated documents, Build it
-// (implementation prompts or the complete PRD), the Launch Kit, and exports. If the server cannot render the PDF, the message
+// (implementation prompts or the complete PRD), and exports. If the server cannot render the PDF, the message
 // says why and offers the Markdown instead (FR-24).
 
 import { originOf } from '../../core/provenance.js'
 import { useState } from 'react'
-import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, Rocket, FileDown } from 'lucide-react'
+import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, FileDown } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Section, GeneratedField } from './parts.jsx'
-import BuildKitTab from '../BuildKitTab.jsx'
 import Handoff from './Handoff.jsx'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../../core/sprintChatBridge.js'
 import { buildMarkdownSummary } from '../../core/sprintDocs.js'
@@ -76,7 +75,6 @@ function Readiness({ item }) {
     { ok: !!item.disposition?.value, text: item.disposition?.value ? `Decision recorded: ${item.disposition.value}` : 'No decision recorded (Decide)' },
     { ok: !!item.prdNotes?.trim(), text: 'Product requirements document' },
     { ok: !!item.techSpecNotes?.trim(), text: 'Technical specification' },
-    { ok: !!item.buildKit, text: 'Launch kit' },
   ]
   return (
     <Section id="build-readiness" title="Readiness" icon={CheckCircle2}>
@@ -94,7 +92,6 @@ function Readiness({ item }) {
 
 export default function BuildPhase({ s }) {
   const { item } = s
-  const verdict = itemVerdict(item)
   const busyOther = (f) => !!s.generating && s.generating !== f
   const field = (key, props) => (
     <GeneratedField
@@ -141,15 +138,6 @@ export default function BuildPhase({ s }) {
         onGenerate: () => s.generate('aiConcept', buildEnhancePayload(item)), generateLabel: 'Critique the concept',
         placeholder: 'Generate a critique, or write your own notes.',
       })}
-
-      <Section id="build-kit" title="Launch kit" icon={Rocket}>
-        <BuildKitTab
-          item={item}
-          verdictInfo={verdict}
-          onError={s.reportError}
-          onKitChange={async (kit) => { await s.save({ ...s.latest.current, buildKit: kit, updatedAt: new Date().toISOString() }) }}
-        />
-      </Section>
 
       <Exports s={s} />
     </div>

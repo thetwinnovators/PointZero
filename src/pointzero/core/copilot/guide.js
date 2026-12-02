@@ -4,7 +4,7 @@
 // panel, the right-click menu, the shortcuts and the Help center.
 
 import { explainVerdict, explainStage, SOURCES } from './engine.js'
-import { nextBestAction, itemVerdict } from '../sprintFlow.js'
+import { nextBestAction } from '../sprintFlow.js'
 import { coverageSummary } from '../coverage.js'
 import { pillarRows } from '../decision.js'
 import { STAGE_KEYS } from '../stageMeta.js'
@@ -61,10 +61,6 @@ export function unavailableReason(anchorId, ctx = {}) {
   if (id === 'analyse.run.cancel' && !running) return 'Cancel appears only while the analysis is running.'
   if (id === 'analyse.run.start' && running) return 'The analysis is already running; Cancel is shown instead.'
   if (id === 'ideas.card.retry') return 'Retry appears only on a project whose run failed.'
-  if (id.startsWith('build.kit.')) {
-    const v = item ? itemVerdict(item)?.verdict : null
-    if (v !== 'BUILD' && v !== 'VALIDATE') return 'The launch kit opens once the verdict is Build or Validate.'
-  }
   if (id.startsWith('copilot.draft.')) return 'Draft buttons appear on a Copilot draft in the Copilot panel; ask Copilot for one first.'
   if (id.startsWith('shell.health.')) return 'This banner appears only when the model is not ready.'
   return null

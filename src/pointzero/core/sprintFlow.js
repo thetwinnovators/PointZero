@@ -79,7 +79,7 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
 
   let build
   if (!verdict) build = { state: 'locked', note: 'Needs a verdict' }
-  else if (text(item?.prdNotes) || item?.buildKit) build = { state: 'done', note: 'Artefacts started' }
+  else if (text(item?.prdNotes)) build = { state: 'done', note: 'Artefacts started' }
   else build = { state: 'open', note: 'Nothing generated yet' }
 
   return { define, analyse, decide, build }

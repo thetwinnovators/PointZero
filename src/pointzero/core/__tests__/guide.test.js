@@ -31,7 +31,6 @@ describe('why a control cannot be shown (SM-7)', () => {
     expect(unavailableReason('decide.verdict', { item: { id: 's' } })).toMatch(/needs the scorecard/)
     expect(unavailableReason('analyse.run.cancel', { item: sprint(), running: false })).toMatch(/only while the analysis is running/)
     expect(unavailableReason('decide.verdict', {})).toMatch(/no project is open/)
-    expect(unavailableReason('build.kit.generate-all', { item: sprint({ stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 2 }])) } }) })).toMatch(/Build or Validate/)
     expect(unavailableReason('ideas.search', {})).toBeNull()
   })
 })

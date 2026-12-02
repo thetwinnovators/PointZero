@@ -42,7 +42,7 @@ describe('Copilot', () => {
   })
 })
 
-describe('CP-9: Build documents and the launch kit', () => {
+describe('CP-9: Build documents', () => {
   const doc = { ...sprint(), prdNotes: '# PRD\n\nGoals: retain members.' }
   it('/revise drafts a revised PRD for review, and asks for an instruction or a document first', async () => {
     const chat = async function* () { yield '# PRD\n\nGoals: retain members.\n\n## Pricing\nTo be decided.' }
@@ -50,10 +50,5 @@ describe('CP-9: Build documents and the launch kit', () => {
     expect(out.proposals[0]).toMatchObject({ action: 'updateField', args: { field: 'prdNotes', value: expect.stringContaining('## Pricing') } })
     expect((await respond({ text: '/revise spec tighten it', item: doc, chat })).text).toMatch(/no technical specification yet/i)
     expect((await respond({ text: '/revise prd', item: doc, chat })).text).toMatch(/Say what to change/)
-  })
-  it('/kit landing points at that section\'s own Generate button', async () => {
-    const out = await respond({ text: '/kit landing', item: doc, chat: noChat })
-    expect(out.showme).toEqual([{ anchor: 'build.kit.generate', entity: 'landing' }])
-    expect(out.proposals[0]).toMatchObject({ action: 'navigate', args: { to: 'build' } })
   })
 })

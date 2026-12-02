@@ -10,7 +10,7 @@
 //
 // Browser storage is kept as a local cache (it is what the tab reads while it
 // works), but it is no longer the only copy:
-//  - every kit change is also written to the item (BuildKitTab → onKitChange);
+//  - kits saved earlier stay on the item (the Launch kit screen was removed, user 2026-12-02);
 //  - `rescueLocalKits` copies any kit that exists only in this browser onto
 //    its item, once, the first time items are loaded from the daemon;
 //  - `hydrateKitState` seeds the cache from the server copy, so a browser

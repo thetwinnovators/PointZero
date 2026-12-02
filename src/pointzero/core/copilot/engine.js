@@ -43,7 +43,6 @@ export const COMMANDS = [
   { cmd: '/evidence', hint: 'what would back a pillar, e.g. /evidence Viability' },
   { cmd: '/research', hint: 'search the web for a pillar, e.g. /research Desirability' },
   { cmd: '/prd', hint: 'draft the PRD' },
-  { cmd: '/kit', hint: 'the launch kit; or /kit landing, /kit prototype, /kit experiments' },
   { cmd: '/revise', hint: 'revise a Build document, e.g. /revise prd add a pricing section (also spec, concept, testing)' },
   { cmd: '/export', hint: 'export the PDF' },
   { cmd: '/image', hint: 'make images from a prompt you approve, e.g. /image 2 landscape a quiet cafe at dawn, style: watercolour' },
@@ -172,16 +171,6 @@ export async function respond(o) {
         return propose(reply(`${note} Review or edit it, then select Generate. Free providers have daily limits.`, prompt === a.prompt ? 'none' : 'request'), item, { action: 'generateImage', args: { ...a, prompt, original: a.prompt } }, env)
       }
       case 'export': return propose(reply('Export the project report:', 'none'), item, { action: 'exportPdf', args: {} }, env)
-      case 'kit': {
-        // CP-9: the kit's sections are drafted by their own Generate buttons in
-        // Build; Copilot takes you there and points at the one you name.
-        const SECTIONS = { prototype: 'product prototype', landing: 'landing page', experiments: 'experiment plan' }
-        const want = Object.keys(SECTIONS).find((k) => cmd.arg.toLowerCase().includes(k.slice(0, 5)))
-        const text = want
-          ? `The ${SECTIONS[want]} is drafted by its own Generate button in Build, from this project. Show me points at it; review what it writes before you use it.`
-          : 'The launch kit is in Build: a product prototype, a landing page, an experiment plan, a launch checklist and a one-pager. Each section has its own Generate button; /kit landing, /kit prototype or /kit experiments points at one.'
-        return propose(reply(text, 'manifest', { refs: ['build.kit.generate'], ...(want ? { showme: [{ anchor: 'build.kit.generate', entity: want }] } : {}) }), item, { action: 'navigate', args: { to: 'build' } }, env)
-      }
       case 'go': {
         const to = cmd.arg.toLowerCase().split(/\s+/)[0] || 'ideas'
         return propose(reply('', 'none'), item, { action: 'navigate', args: { to } }, env)

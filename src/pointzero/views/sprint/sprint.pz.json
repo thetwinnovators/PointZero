@@ -34,7 +34,7 @@
       "id": "page.sprint.build",
       "title": "Build",
       "route": "/sprints/:id?phase=build",
-      "purpose": "Turn the decision into artefacts: PRD, technical specification, user testing, the launch kit, and exports.",
+      "purpose": "Turn the decision into artefacts: PRD, technical specification, user testing, and exports.",
       "phase": "Build",
       "prerequisites": [
         "A verdict"
