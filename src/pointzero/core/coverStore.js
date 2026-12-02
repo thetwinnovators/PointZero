@@ -78,7 +78,9 @@ function compute() {
   const out = {}
   for (const it of cards.filter((c) => state.pins[c.id]).sort((x, y) => String(x.id).localeCompare(String(y.id)))) {
     const k = state.pins[it.id]
-    if (byKey(k) && !taken.has(k)) { taken.add(k); out[it.id] = byKey(k) }
+    // A photo pinned before the fit rule (user, 2026-12-02) counts only if it fits the title.
+    const fits = matchesFor(it).some((m) => m.cover.key === k)
+    if (byKey(k) && fits && !taken.has(k)) { taken.add(k); out[it.id] = byKey(k) }
   }
   Object.assign(out, assignBundled(cards.filter((c) => !out[c.id]), taken))
   assigned = out
