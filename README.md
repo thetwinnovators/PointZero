@@ -110,6 +110,9 @@ docker run -d --name whisper-accurate -p 9000:9000 \
   onerahmet/openai-whisper-asr-webservice:latest-gpu
 ```
 
+**Image generation (PointZero Copilot) — Cloudflare Workers AI or ComfyUI**
+Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (or `COMFYUI_URL` for a local ComfyUI) for the PointZero server, or enter them in Settings, Image generation. Setup steps, the ComfyUI workflow file and the limits are in [`docs/pointzero/image-generation.md`](docs/pointzero/image-generation.md).
+
 To point at different hosts/ports, edit the `server.proxy` targets in [`vite.config.js`](vite.config.js) and restart the dev server.
 
 ## Architecture
