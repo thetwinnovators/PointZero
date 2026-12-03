@@ -384,6 +384,24 @@
       "explain": "Generated images are marked AI-generated, with the prompt, provider, model, seed and date. Nothing goes into a project."
     },
     {
+      "id": "image.viewer.thumbs",
+      "label": "Images in this set",
+      "description": "The row of thumbnails under the image when a set has more than one image.",
+      "does": "Shows the image you pick in the viewer.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select a thumbnail, or use the left and right arrow keys to move through the set.",
+      "explain": "Each image in a set keeps its own prompt, provider, model, seed and date."
+    },
+    {
       "id": "image.viewer.thumb",
       "label": "Image in the set",
       "description": "Thumbnail in the image viewer.",

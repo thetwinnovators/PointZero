@@ -305,6 +305,17 @@
       "explain": "Unsplash asks every app that shows its photos to name the photographer and link to Unsplash."
     },
     {
+      "id": "ideas.card.photo-source",
+      "label": "Unsplash link",
+      "description": "The Unsplash link after the photographer's name on a card's photo.",
+      "does": "Opens the photo's page on Unsplash in a new tab.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select Unsplash to see the photo where it was published.",
+      "explain": "Unsplash asks every app that shows its photos to link to the photo on Unsplash as well as to the photographer."
+    },
+    {
       "id": "ideas.card.add-photo",
       "label": "Add a photo",
       "description": "The small image button on a project card whose cover has no photo.",

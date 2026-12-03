@@ -1,0 +1,28 @@
+{
+  "components": [
+    {
+      "id": "dialog.backdrop",
+      "label": "Outside a dialog",
+      "description": "The dimmed page behind an open dialog, such as Remove outputs? or the image viewer.",
+      "does": "Closes the dialog without doing what it asks, like Esc or Close.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select anywhere outside a dialog, or press Esc, to close it. Nothing the dialog offers happens.",
+      "explain": "A dialog keeps focus inside it while open. Closing it from outside is the same as Cancel."
+    }
+  ]
+}

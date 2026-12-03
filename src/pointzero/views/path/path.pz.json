@@ -96,6 +96,27 @@
       "explain": "The time estimate changes with the depth; Standard is the default."
     },
     {
+      "id": "path.step.depth.option",
+      "label": "Depth option",
+      "description": "One depth for a step (such as Quick or Thorough), as a radio button inside its box.",
+      "does": "Sets how deep that step goes.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a depth, or move between them with the arrow keys.",
+      "explain": "A deeper step takes longer and gives more detail."
+    },
+    {
       "id": "path.step.example",
       "label": "See an example",
       "description": "Under each step.",
@@ -409,6 +430,27 @@
       ],
       "help": "Tick to add, untick to remove.",
       "explain": "Removing an output others need asks first."
+    },
+    {
+      "id": "path.output.select",
+      "label": "Choose output",
+      "description": "The checkbox inside an output card.",
+      "does": "Adds the output to your path, or takes it out.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select the card, or press Space on it, to add or remove the output.",
+      "explain": "A ticked output is part of your path; untick it to leave it out."
     },
     {
       "id": "path.output.example",
@@ -790,6 +832,27 @@
       "explain": "PointZero works out what fits from each step's estimate, by fixed rules. The model does not choose."
     },
     {
+      "id": "path.timebox.option",
+      "label": "Time box option",
+      "description": "One of the answers to How much time do you have?, as a radio button inside its box.",
+      "does": "Picks that much time; the path shortens to fit it.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select a box, or move between them with the arrow keys.",
+      "explain": "The box you choose decides the shortest useful path that fits the time you have."
+    },
+    {
       "id": "path.copilot",
       "label": "Copilot suggestion",
       "description": "Under the presets in the picker, in Copilot's colour.",
@@ -1040,6 +1103,27 @@
       ],
       "help": "Select it and choose the file.",
       "explain": "A template whose name you already use is skipped, not replaced."
+    },
+    {
+      "id": "path.template.file",
+      "label": "Template file",
+      "description": "The file picker that Import templates opens.",
+      "does": "Reads the templates from the JSON file you pick.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use Import templates, then pick a file you exported before.",
+      "explain": "Only template files PointZero exported can be read; nothing else in the file is used."
     }
   ]
 }

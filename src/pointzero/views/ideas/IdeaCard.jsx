@@ -95,7 +95,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         {photo.cover && (
           <p className="absolute bottom-1.5 left-1.5 z-10 max-w-[75%] truncate rounded-sm bg-page/85 px-1.5 py-0.5 text-caption font-normal text-ink">
             Photo: <a href={photo.cover.authorUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-credit" className="underline underline-offset-2 hover:text-primary">{photo.cover.author}</a>
-            {' on '}<a href={photo.cover.photoUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-primary">Unsplash</a>
+            {' on '}<a href={photo.cover.photoUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-source" className="underline underline-offset-2 hover:text-primary">Unsplash</a>
           </p>
         )}
         {photo.configured && src && (

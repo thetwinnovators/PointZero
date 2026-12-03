@@ -300,7 +300,7 @@ function Templates({ selection, order, settings, onUse }) {
           <Button pzId="path.template.save" size="sm" variant="secondary" disabled={!selection.length} onClick={() => { setSaid(null); setNaming(true) }}>Save this path as a template</Button>
           <Button pzId="path.template.export" size="sm" variant="tertiary" disabled={!list.length} onClick={download}>Export templates</Button>
           <Button pzId="path.template.import" size="sm" variant="tertiary" onClick={() => file.current?.click()}>Import templates</Button>
-          <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={upload} data-testid="template-file" />
+          <input ref={file} type="file" accept="application/json,.json" data-pz-id="path.template.file" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={upload} data-testid="template-file" />
         </div>
       )}
       {said && <p role="status" className="text-caption text-ink">{said}</p>}
@@ -320,7 +320,7 @@ function TimeBoxChoice({ value, onChange }) {
           const on = value === t.value
           return (
             <label key={t.label} title={t.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
-              <input type="radio" name="path-timebox" value={t.value ?? 'none'} checked={on} onChange={() => onChange(t.value)} className="sr-only" />
+              <input type="radio" name="path-timebox" value={t.value ?? 'none'} checked={on} onChange={() => onChange(t.value)} data-pz-id="path.timebox.option" className="sr-only" />
               {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
               <span className={on ? 'font-semibold' : ''}>{t.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
             </label>
@@ -339,7 +339,7 @@ function DepthChoice({ name, output, value, onChange, disabled }) {
         const on = value === d.key
         return (
           <label key={d.key} title={d.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
-            <input type="radio" name={name} value={d.key} checked={on} disabled={disabled} onChange={() => onChange(d.key)} className="sr-only" />
+            <input type="radio" name={name} value={d.key} checked={on} disabled={disabled} onChange={() => onChange(d.key)} data-pz-id="path.step.depth.option" className="sr-only" />
             {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
             <span className={on ? 'font-semibold' : ''}>{d.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
           </label>
@@ -400,7 +400,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
                   <li key={o.key} data-pz-id="path.output" data-output={o.key}
                     className={`flex flex-col gap-2 rounded-md border p-3 ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page'}`}>
                     <label className="flex cursor-pointer items-start gap-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
-                      <input type="checkbox" checked={on} onChange={() => onToggle(o.key)} className="sr-only" />
+                      <input type="checkbox" checked={on} onChange={() => onToggle(o.key)} data-pz-id="path.output.select" className="sr-only" />
                       <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={14} strokeWidth={2} />}</span>
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-body font-semibold text-ink">{o.name}</span>

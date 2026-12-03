@@ -87,7 +87,7 @@ export function ChoiceGroup({ pzId, legend, options, value, onChange, describedB
         return (
           <label key={o.value} data-pz-id={pzId} data-value={o.value}
             className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-out-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
-            <input type="radio" name={name} value={o.value} checked={on} onChange={() => onChange(o.value)} className="sr-only" />
+            <input type="radio" name={name} value={o.value} checked={on} onChange={() => onChange(o.value)} data-pz-id="home.choice.input" className="sr-only" />
             <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>
               {on && <Check size={14} strokeWidth={2} />}
             </span>

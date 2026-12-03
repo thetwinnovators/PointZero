@@ -200,6 +200,17 @@
       "explain": "The chosen answer is shown by a border, a check and the word Selected, not by colour alone."
     },
     {
+      "id": "home.choice.input",
+      "label": "Answer choice",
+      "description": "The radio button inside an answer card on the start questions.",
+      "does": "Picks that answer.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Select a card, or move between answers with the arrow keys.",
+      "explain": "The card you pick is your answer; you can change it before you continue."
+    },
+    {
       "appearsOn": [
         "page.home"
       ],

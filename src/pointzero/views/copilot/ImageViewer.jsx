@@ -106,7 +106,7 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
               : <p className="p-6 text-body text-ink" role="status">{error ? `The image could not be loaded. ${error}` : 'Loading…'}</p>}
           </div>
           {images.length > 1 && (
-            <div role="group" aria-label="Images in this set: use the arrow keys to move" onKeyDown={keys} className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+            <div role="group" aria-label="Images in this set: use the arrow keys to move" data-pz-id="image.viewer.thumbs" onKeyDown={keys} className="grid grid-cols-4 gap-2 sm:grid-cols-6">
               {images.map((img, i) => (
                 <Thumb key={img.id} image={img} index={i} total={images.length} selected={i === at} onSelect={select} refFn={(el) => { thumbs.current[i] = el }} />
               ))}
