@@ -6,10 +6,11 @@
 // right says what is there, computed by code: empty Canvas blocks, the
 // stakeholders you have not heard from, the likely bottlenecks.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { ArrowDown, Building, Plus, Sparkles, Square, Users, Workflow } from 'lucide-react'
+import { ArrowDown, Building, Plus, Square, Users, Workflow } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -92,7 +93,7 @@ export default function BusinessPhase({ s, next }) {
             options={TABS.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
           <span className="flex-1" />
           {!draft.drafting && (
-            <Button pzId="business.draft" variant={next === 'draft-business' && section === 'canvas' && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+            <Button pzId="business.draft" variant={next === 'draft-business' && section === 'canvas' && !adding ? 'primary' : 'secondary'} icon={PointIcon}
               disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
               Draft from Frame
             </Button>

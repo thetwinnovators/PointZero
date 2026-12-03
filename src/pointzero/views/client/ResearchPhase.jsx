@@ -8,10 +8,11 @@
 // until you accept them; the plan's methods, samples and effort come from
 // code, never from the model.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Sparkles, Square, UserRound, X } from 'lucide-react'
+import { ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Square, UserRound, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextArea } from '../../design/components/Field.jsx'
@@ -170,7 +171,7 @@ export default function ResearchPhase({ s, next }) {
         <span className="flex-1" />
         {(tab === 'journeys' || tab === 'pains') && personaSelect}
         {tab !== 'pains' && !draft.drafting && (
-          <Button pzId="research.draft" data-pz-entity-id={tab} variant={primaryDraft && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+          <Button pzId="research.draft" data-pz-entity-id={tab} variant={primaryDraft && !adding ? 'primary' : 'secondary'} icon={PointIcon}
             disabled={!canDraft} title={canDraft ? undefined : why}
             onClick={() => draft.start(section, tab === 'journeys' ? { personaId } : tab === 'heuristics' ? { images: shots.map((x) => x.data) } : {})}>
             {tab === 'journeys' ? 'Draft the journey' : tab === 'heuristics' ? 'Draft findings' : 'Draft questions'}

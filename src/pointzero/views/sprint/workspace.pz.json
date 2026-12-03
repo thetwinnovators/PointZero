@@ -3,16 +3,26 @@
     {
       "id": "sprint.next-best-action",
       "label": "Next best action",
-      "description": "The primary button in the project header.",
-      "does": "Does the most useful next step for this project: generate questions, run, retry failed stages, gather evidence, generate the PRD, record your decision, or export.",
+      "description": "The primary button in the bar at the bottom of a phase.",
+      "does": "Does the most useful next step for this project: run, retry failed stages, gather evidence, generate the PRD, record your decision, or export.",
       "appearsOn": [
-        "page.sprint.define",
         "page.sprint.analyse",
         "page.sprint.decide",
         "page.sprint.build"
       ],
-      "help": "Select the button at the top right to do the next step. The text beside it says why.",
+      "help": "Select the button in the bar at the bottom of the page to do the next step. The text beside it says why.",
       "explain": "PointZero works out the next step from the project's state, the same way every time; it never runs anything you did not click."
+    },
+    {
+      "id": "define.continue",
+      "label": "Continue to Analyse",
+      "description": "The button in the bar at the bottom of Define.",
+      "does": "Opens Analyse, where you run the analysis on your answers.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "It unlocks once at least one discovery question has an answer, live or simulated.",
+      "explain": "The analysis reads the answers, so it waits for them."
     },
     {
       "id": "sprint.stepper.phase",

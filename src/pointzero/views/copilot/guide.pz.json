@@ -163,6 +163,24 @@
       "explain": "Closing changes nothing."
     },
     {
+      "id": "guide.sheet.platform",
+      "label": "Mac or Windows",
+      "description": "Switch at the top of the keyboard shortcut list.",
+      "does": "Shows the keys as a Mac or a Windows keyboard names them.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "It starts on the kind of computer you are using.",
+      "explain": "Cmd on a Mac is Ctrl on Windows; the shortcuts are the same otherwise."
+    },
+    {
       "id": "guide.sheet.close",
       "label": "Close",
       "description": "Close on the keyboard shortcut list.",

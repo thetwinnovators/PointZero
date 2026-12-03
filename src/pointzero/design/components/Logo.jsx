@@ -12,12 +12,30 @@ import { ZERO, WORDMARK, LOCKUP_WIDTH } from './logoPaths.js'
 /** `tone="light"` is for the dark navigation bar: a white zero and wordmark, the dot in the brighter teal.
  *  `brightDot` puts that brighter teal dot on the dark tone too (the footer, user 2026-12-02). */
 function Mark({ tone = 'dark', brightDot = false }) {
+  // `tone="current"`: the whole mark in the text colour, so a button's teal (or its disabled grey) carries it.
+  if (tone === 'current') {
+    return (
+      <>
+        <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-current" />
+        <path d={ZERO} fillRule="evenodd" className="fill-current" />
+      </>
+    )
+  }
   return (
     <>
       <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-focus' : 'fill-primary'} />
       <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-heading'} />
     </>
   )
+}
+
+/**
+ * The .0 as a button icon (user, 2026-12-03): marks a button that has
+ * PointZero's AI write something, in the button's own colour. Takes the same
+ * props as a lucide icon.
+ */
+export function PointIcon({ size = 16, className = '' }) {
+  return <LogoMark size={size} tone="current" className={className} />
 }
 
 export function LogoMark({ size = 24, className = '', tone = 'dark' }) {

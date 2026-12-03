@@ -253,7 +253,24 @@ export default function SprintWorkspace() {
         {/* The next step, at the end of the phase's work (user, 2026-12-03: it was in
             the header, away from where it applies). Not shown when the phase already
             has that action on screen. */}
-        {headerKind !== 'none' && (
+        {/* Define always ends on the way forward (user, 2026-12-03: "How would the user
+            know when to move to the next screen?"): Continue to Analyse, locked with the
+            reason until there are answers. */}
+        {!reviewing && phase === 'define' ? (
+          <div className="mt-8">
+            <StickyActionBar>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <span className="text-caption font-normal text-ink" id="define-next-reason">
+                  {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
+                </span>
+                <Button pzId="define.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('analyse')}
+                  disabled={states.analyse?.state === 'locked'} aria-describedby="define-next-reason">
+                  Continue to Analyse
+                </Button>
+              </div>
+            </StickyActionBar>
+          </div>
+        ) : headerKind !== 'none' && (
           <div className="mt-8">
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-end gap-3">

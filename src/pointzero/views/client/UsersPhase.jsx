@@ -5,10 +5,11 @@
 // hypothesis personas linked to user intents (D4); and the screen inventory
 // built from the UI intents.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, Target, UserRound, X, Zap } from 'lucide-react'
+import { AlertTriangle, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
@@ -98,7 +99,7 @@ export default function UsersPhase({ s, next }) {
             options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'personas', label: 'Personas', icon: UserRound }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
           <span className="flex-1" />
           {!draft.drafting && (
-            <Button pzId="users.draft" variant={((next === 'draft-intents' && section === 'intents') || (next === 'draft-personas' && section === 'personas')) && !adding ? 'primary' : 'secondary'} icon={Sparkles}
+            <Button pzId="users.draft" variant={((next === 'draft-intents' && section === 'intents') || (next === 'draft-personas' && section === 'personas')) && !adding ? 'primary' : 'secondary'} icon={PointIcon}
               disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
               Draft from Frame
             </Button>

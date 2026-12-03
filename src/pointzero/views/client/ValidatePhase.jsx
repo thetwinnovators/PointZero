@@ -8,10 +8,11 @@
 // priority and readiness are computed by code; you set only the risk, and
 // only you mark a hypothesis Validated or Invalidated.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useShownHypothesis } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { Lightbulb, Plus, Sparkles, Square } from 'lucide-react'
+import { Lightbulb, Plus, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
@@ -88,7 +89,7 @@ export default function ValidatePhase({ s, next }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {!drafting && (
-            <Button pzId="validate.draft" variant={next === 'draft' && !formOpen ? 'primary' : 'secondary'} icon={Sparkles} disabled={!hasProblem} onClick={draft}
+            <Button pzId="validate.draft" variant={next === 'draft' && !formOpen ? 'primary' : 'secondary'} icon={PointIcon} disabled={!hasProblem} onClick={draft}
               title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
               Draft from Frame
             </Button>

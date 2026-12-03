@@ -1,4 +1,5 @@
 // src/pointzero/views/components/FeasibilityTable.jsx
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { useState, useEffect, useRef } from 'react'
 import { Sparkles, RefreshCw, AlertCircle, RotateCcw, Square, LayoutGrid, Table2 } from 'lucide-react'
@@ -214,7 +215,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
         )}
 
         {!evaluating && (
-          <Button pzId="analyse.feasibility.reevaluate" variant="secondary" size="sm" icon={Sparkles} onClick={handleReevaluate}>
+          <Button pzId="analyse.feasibility.reevaluate" variant="secondary" size="sm" icon={PointIcon} onClick={handleReevaluate}>
             Reevaluate with PointZero
           </Button>
         )}

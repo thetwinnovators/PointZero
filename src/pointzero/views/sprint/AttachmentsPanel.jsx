@@ -14,7 +14,8 @@ import { Skeleton } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Paperclip, FileText, Eye, Lock, Download, Trash2, X, AlertTriangle, Upload } from 'lucide-react'
+import { Paperclip, FileText, Eye, Lock, Download, Trash2, X, AlertTriangle } from 'lucide-react'
+import FileDropZone from '../../ui/FileDropZone.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { PendingReview } from '../../design/components/Badge.jsx'
@@ -193,10 +194,15 @@ export default function AttachmentsPanel({ s }) {
 
   return (
     <Section id="define-files" title="Files" icon={Paperclip}
-      description="Attach notes, interviews or data. For each file you choose whether Copilot may read it; you can change that at any time."
-      actions={<Button pzId="define.files.attach" variant="secondary" size="sm" icon={Upload} onClick={() => input.current?.click()} disabled={busy}>Attach files</Button>}>
+      description="Attach notes, interviews or data. For each file you choose whether Copilot may read it; you can change that at any time.">
+      {/* Drag and drop, or browse (user, 2026-12-03). */}
+      {!pending && (
+        <FileDropZone pzId="define.files.attach" onFiles={choose} onBrowse={() => input.current?.click()} disabled={busy}
+          hint={`PDF, DOCX, TXT, Markdown and CSV can be read, up to ${info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.`} />
+      )}
       <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-pz-id="define.files.input"
         onChange={(e) => { if (e.target.files?.length) choose(e.target.files); e.target.value = '' }} />
+      {files && files.length === 0 && !pending && <p className="text-body text-ink">No files yet.</p>}
 
       {pending && (
         <div role="group" aria-label="Choose for each file" className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3">
@@ -236,7 +242,7 @@ export default function AttachmentsPanel({ s }) {
       {busy && <Generating label="Uploading. For each file Copilot may read, it then writes a short summary for you to check…" lines={2} />}
 
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
-      {files && files.length === 0 && !pending && <p className="text-body text-ink">No files yet.</p>}
+
       {files && files.length > 0 && (
         <ul className="flex flex-col">
           {files.map((a) => {

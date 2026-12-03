@@ -1,10 +1,11 @@
 // src/pointzero/views/sprint/parts.jsx — pieces the four phases share.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { useId, useState } from 'react'
 import {
-  Sparkles, Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
+  Square, CheckCircle2, CircleDot, AlertTriangle, CircleDashed, Circle, ExternalLink,
   Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -99,7 +100,7 @@ export function GeneratedField({
             </Button>
           )}
           {!generating && (
-            <Button pzId={pzId} variant="secondary" size="sm" icon={Sparkles} onClick={onGenerate} disabled={disabled}>
+            <Button pzId={pzId} variant="secondary" size="sm" icon={PointIcon} onClick={onGenerate} disabled={disabled}>
               {has ? regenerateLabel : generateLabel}
             </Button>
           )}
@@ -163,8 +164,11 @@ export function GeneratedField({
   )
 }
 
-const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTriangle, open: Circle, locked: Lock }
-const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Locked' }
+// A phase still waiting on an earlier one can be opened and read, so it is a
+// dashed circle, "Not ready yet", not a lock (user, 2026-12-03: "the lock has no
+// meaning"); the line under its name says what it waits for.
+const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTriangle, open: Circle, locked: CircleDashed }
+const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Not ready yet' }
 
 /**
  * The four-phase stepper (PRD §6.1, FR-1). Each step is a tab: a connected

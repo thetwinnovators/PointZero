@@ -6,6 +6,7 @@
 // Typing saves 600 ms after you stop. A filled field is Assumed until you say
 // it came from the client or a public source; an empty one is Unknown.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Sparkles, Square } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -127,7 +128,7 @@ export default function FramePhase({ s }) {
           <h2 className="text-h2 text-ink">Frame</h2>
           <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button pzId="frame.guess" variant="secondary" icon={Sparkles} onClick={guess} disabled={guessing || !canGuess}>Guess the rest</Button>
+            <Button pzId="frame.guess" variant="secondary" icon={PointIcon} onClick={guess} disabled={guessing || !canGuess}>Guess the rest</Button>
             <p className="text-caption font-normal text-ink">{canGuess ? 'The model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
           </div>
         </div>

@@ -18,7 +18,36 @@ import Button from '../../design/components/Button.jsx'
 import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, locateNear, waitFor, reducedMotion } from './guideStore.js'
 import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../core/copilot/host.js'
 import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
-import { matchShortcut, keyLabel } from '../../core/copilot/shortcuts.js'
+import { matchShortcut, keyLabel, isMac } from '../../core/copilot/shortcuts.js'
+import { Segmented } from '../../design/components/Misc.jsx'
+
+// The keys as Mac and Windows name them.
+const KEY_NAMES = {
+  mac: { Mod: '⌘ Cmd', Shift: '⇧ Shift', Alt: '⌥ Option' },
+  win: { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt' },
+}
+
+/** "Mod+Shift+E" drawn as keys; "G D" as G, then D. The plain words are read out. */
+function KeyCaps({ keys, mac }) {
+  const names = KEY_NAMES[mac ? 'mac' : 'win']
+  const steps = keys.split(' ')
+  return (
+    <span className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+      <span className="sr-only">{keyLabel(keys, mac)}</span>
+      {steps.map((step, i) => (
+        <span key={i} aria-hidden="true" className="flex items-center gap-1">
+          {i > 0 && <span className="px-0.5 text-caption font-normal text-ink">then</span>}
+          {step.split('+').map((k, j) => (
+            <span key={j} className="flex items-center gap-1">
+              {j > 0 && <span className="text-caption font-normal text-ink">+</span>}
+              <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-sm border border-b-2 border-ink-muted bg-page px-2 font-data text-caption font-semibold text-heading shadow-card">{names[k] ?? k}</kbd>
+            </span>
+          ))}
+        </span>
+      ))}
+    </span>
+  )
+}
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { manifest, lookup } from '../../manifest/index.js'
 import { auditCopilot } from '../../core/api.js'
@@ -79,6 +108,7 @@ export default function GuideLayer() {
   const pathRef = useRef(location.pathname)
   useEffect(() => { pathRef.current = location.pathname }, [location.pathname])
   const [g, setG] = useState(getGuide())
+  const [mac, setMac] = useState(() => isMac())   // the shortcuts sheet's Mac / Windows switch
   const [rect, setRect] = useState(null)
   const [found, setFound] = useState(null)   // { key, el }: the element found for a spot
   const [guide, setGuide] = useState(null)   // the guiding cursor: { x, y, caption, ripple }
@@ -444,24 +474,35 @@ export default function GuideLayer() {
       )}
 
       {g.sheet && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
-          <div ref={sheetRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="max-h-[80vh] w-full max-w-lg overflow-auto rounded-md border border-line bg-page p-5 shadow-pop">
-            <div className="mb-3 flex items-center gap-2">
-              <Keyboard size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
-              <h2 id="sheet-title" className="text-h3 text-ink">Keyboard shortcuts</h2>
-              <Button pzId="guide.sheet.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={closeSheet} className="ml-auto" />
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30 p-4" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
+          {/* Wider, with the keys drawn as keys and a Mac / Windows switch (user, 2026-12-03). */}
+          <div ref={sheetRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-md border border-line bg-page p-6 shadow-pop">
+            <div className="mb-5 flex flex-wrap items-center gap-3">
+              <Keyboard size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
+              <h2 id="sheet-title" className="text-h3 text-heading">Keyboard shortcuts</h2>
+              <div className="ml-auto flex items-center gap-2">
+                <Segmented pzId="guide.sheet.platform" label="Keyboard" value={mac ? 'mac' : 'win'} onChange={(v) => setMac(v === 'mac')}
+                  options={[{ value: 'mac', label: 'Mac' }, { value: 'win', label: 'Windows' }]} />
+                <Button pzId="guide.sheet.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={closeSheet} />
+              </div>
             </div>
-            <table className="w-full text-body">
-              <tbody>
-                {manifest.shortcuts.map((s) => (
-                  <tr key={s.id} className="border-b border-line last:border-0">
-                    <td className="py-1.5 pr-4"><kbd className="font-medium">{keyLabel(s.keys)}</kbd></td>
-                    <td className="py-1.5">{s.label}<span className="block text-caption font-normal">{s.does}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-3 text-caption font-normal">Single-key shortcuts do nothing while you are typing in a field. Shift+right-click opens the browser's own menu.</p>
+            {[['General', manifest.shortcuts.filter((s) => !/^G /.test(s.keys))], ['Go to', manifest.shortcuts.filter((s) => /^G /.test(s.keys))]].map(([group, list]) => list.length > 0 && (
+              <section key={group} aria-label={group} className="mb-5 last:mb-0">
+                <h3 className="mb-2 text-body font-semibold text-heading">{group}</h3>
+                <ul className="grid gap-x-8 md:grid-cols-2">
+                  {list.map((s) => (
+                    <li key={s.id} className="flex items-start gap-4 border-b border-line py-2.5">
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-body text-ink">{s.label}</span>
+                        <span className="text-caption font-normal text-ink">{s.does}</span>
+                      </span>
+                      <KeyCaps keys={s.keys} mac={mac} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <p className="mt-4 text-caption font-normal text-ink">Single-key shortcuts do nothing while you are typing in a field. Shift+right-click opens the browser's own menu.</p>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@
 // and pressure-tested (PRD §6.1): problem statement, follow-up questions, the
 // discovery interview, and intent-driven discovery.
 
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { originOf } from '../../core/provenance.js'
 import { markEdited } from '../../core/provenance.js'
@@ -47,7 +48,7 @@ function ProblemCard({ s }) {
   if (!editing) {
     return (
       <section id="define-problem" aria-labelledby="define-problem-h"
-        className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-md border border-line bg-page px-5 py-3 shadow-card">
+        className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-md border border-line px-5 py-3">
         <h2 id="define-problem-h" className="flex shrink-0 items-center gap-2 pt-0.5 text-body font-semibold text-heading">
           <FileText size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Problem
         </h2>
@@ -192,7 +193,7 @@ function QuestionsAndAnswers({ s }) {
         options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
       {/* In Live interview too (user, 2026-12-02): the simulated answers are one click away. */}
       {mode === 'live' && (
-        <Button pzId="define.answers.simulate" variant="secondary" size="sm" icon={Sparkles}
+        <Button pzId="define.answers.simulate" variant="secondary" size="sm" icon={PointIcon}
           disabled={!questions.trim() || !!s.generating}
           onClick={() => { setMode('simulated'); simulate() }}>
           Answer as the target user
@@ -204,6 +205,7 @@ function QuestionsAndAnswers({ s }) {
     <Section
       id="define-interview"
       title="Target user questionnaire"
+      actions={questions.trim() ? switcher : null}   // far right of the title (user, 2026-12-03)
       icon={HelpCircle}
       description="The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say."
     >
@@ -236,8 +238,8 @@ function QuestionsAndAnswers({ s }) {
         {!questions.trim() ? (
           <SubBlock title="Answers" icon={MessageSquare} description="Write or generate the questions first; the answers go under them." />
         ) : mode === 'live' ? (
-          live.rows.length ? <InterviewAnswers s={s} actions={switcher} />
-            : <SubBlock title="Answers" icon={MessageSquare} actions={switcher} description="Number the questions (1., 2., …) to get an answer box under each one." />
+          live.rows.length ? <InterviewAnswers s={s} />
+            : <SubBlock title="Answers" icon={MessageSquare} description="Number the questions (1., 2., …) to get an answer box under each one." />
         ) : (
           <GeneratedField
             bare
@@ -245,7 +247,7 @@ function QuestionsAndAnswers({ s }) {
             origin={originOf(item, 'problemDiscovery')}
             title="Answers"
             icon={MessageSquare}
-            extraActions={switcher}
+            // The switch sits beside the card title (user, 2026-12-03).
             description="The answers as the target user would give them. PointZero answers in the user's voice, so they are its inference, not evidence; write them from real interviews if you have them. The analysis unlocks once there are answers, live or simulated, and reads both; live answers outweigh these."
             value={item.problemDiscovery ?? ''}
             onChange={(v) => s.editField('problemDiscovery', v)}
