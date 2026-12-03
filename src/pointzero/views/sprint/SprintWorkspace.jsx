@@ -14,6 +14,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
+import { AiPill } from '../../design/components/Origin.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { pendingCount } from '../../core/review.js'
 import ReviewView from '../review/ReviewView.jsx'
@@ -208,7 +209,8 @@ export default function SprintWorkspace() {
           </nav>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={projectName(item)}>{projectName(item)}</h1>
-            {nameIsSuggested(item) && <Chip>Suggested name</Chip>}
+            {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
+            {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
             <StatusChip status={s.running ? 'running' : item.status} />
             {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
             {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}

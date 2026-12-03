@@ -8,7 +8,7 @@ import { MessageSquare } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
 import { SubBlock } from './parts.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
-import { interviewView, answerList, setAnswer } from '../../core/interviewAnswers.js'
+import { interviewView, answerList, setAnswer, splitTopic } from '../../core/interviewAnswers.js'
 
 export default function InterviewAnswers({ s, actions = null }) {
   const { item } = s
@@ -26,10 +26,20 @@ export default function InterviewAnswers({ s, actions = null }) {
       <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
         {v.rows.map((r) => (
           <li key={r.n} data-pz-id="define.answers.question" data-pz-entity-id={String(r.n)} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4">
-            <p className="flex gap-2 text-body font-medium text-ink">
-              <span className="font-data font-normal" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
-              <span>{r.text}</span>
-            </p>
+            {/* The number and topic on one line ("01 Who:"), the question under it in
+                semibold; no capitals (user, 2026-12-03). */}
+            {(() => {
+              const { topic, question } = splitTopic(r.text)
+              return (
+                <div className="flex flex-col gap-1">
+                  <p className="flex gap-2 text-body font-normal text-ink">
+                    <span className="font-data" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
+                    {topic && <span>{topic}:</span>}
+                  </p>
+                  <p className="text-body font-semibold text-heading">{question}</p>
+                </div>
+              )
+            })()}
             <TextArea pzId="define.answers.answer" data-pz-entity-id={String(r.n)} label="Their answer" aria-label={`Answer to question ${r.n}: ${r.text}`}
               rows={4} className="resize-y" value={r.answer} placeholder="What they said, in their words."
               onChange={(e) => write(r.text, e.target.value)}

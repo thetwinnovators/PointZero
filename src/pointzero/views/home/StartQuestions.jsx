@@ -16,6 +16,7 @@ import { Skeleton } from '../../design/components/Misc.jsx'
 import { ZERO } from '../../design/components/logoPaths.js'
 import { LogoMark } from '../../design/components/Logo.jsx'
 import { TextArea } from '../../design/components/Field.jsx'
+import { AiPill } from '../../design/components/Origin.jsx'
 import { PROJECT_TYPES, decideFor, optionLabel } from '../../core/questionnaire.js'
 
 /** "Looks like: Evaluating an idea. Change" (CP-10). `brief`: the explanation only when you open Change (it was on the screen before). */
@@ -112,7 +113,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       <p aria-hidden="true" className="text-h3 font-semibold text-primary">{q.title}{q.optional && <span className="ml-2 text-body font-normal text-ink">(Optional)</span>}</p>
       <p id={`${id}-why`} className="-mt-1 text-caption text-ink">Why we ask: {q.why}</p>
       {q.options ? (
-        <ChoiceGroup pzId="home.questions.option" icons={OPTION_ICONS[q.key]} legend={q.title} describedBy={`${id}-why`} options={q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare />
+        <ChoiceGroup pzId="home.questions.option" icons={OPTION_ICONS[q.key]} legend={q.title} describedBy={`${id}-why`} options={q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare aiPicked={answer?.by === 'copilot'} />
       ) : (
         <TextArea
           pzId="home.questions.text"
@@ -128,7 +129,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="home.questions.skip" size="sm" variant="tertiary" onClick={() => onAnswer(q.key, { value: null, by: 'skipped' })} aria-label={`Skip: ${q.title}`}>Skip</Button>
         <Button pzId="home.questions.decide" size="sm" variant="tertiary" onClick={() => set(decideFor(q.key, answers), 'copilot')} aria-label={`Let Copilot decide: ${q.title}`}>Let Copilot decide</Button>
-        {state && <span role="status" className="text-caption text-ink">{state}</span>}
+        {state && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-caption text-ink">{answer?.by === 'copilot' && !q.options && <AiPill />}{state}</span>}
       </div>
     </fieldset>
     </PeekPanel>
@@ -145,7 +146,8 @@ const OPTION_ICONS = {
 }
 
 /** Radio cards: border, check and "Selected" on the chosen one. `icons`: value → icon component. Three answers sit in three columns (user, 2026-12-03). */
-export function ChoiceGroup({ pzId, legend, options, value, onChange, describedBy, bare = false, icons = null }) {
+// `aiPicked`: Copilot chose the answer, so the chosen card carries the AI pill (user, 2026-12-03).
+export function ChoiceGroup({ pzId, legend, options, value, onChange, describedBy, bare = false, icons = null, aiPicked = false }) {
   const name = useId()
   const list = (
     <div role="radiogroup" aria-label={legend} aria-describedby={describedBy} className={`grid gap-2 sm:grid-cols-2 ${options.length === 3 ? 'lg:grid-cols-3' : ''}`}>
@@ -162,7 +164,7 @@ export function ChoiceGroup({ pzId, legend, options, value, onChange, describedB
             </span>
             {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" className={`mt-0.5 shrink-0 ${on ? 'text-primary' : 'text-ink'}`} />}
             <span className="flex min-w-0 flex-col">
-              <span className="text-body font-semibold text-ink">{o.label}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
+              <span className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">{o.label}{on && <span className="text-caption font-semibold text-primary">Selected</span>}{on && aiPicked && <AiPill detail="Chosen by Copilot. Pick an answer to replace it." />}</span>
               {o.text && <span className="text-caption text-ink">{o.text}</span>}
             </span>
           </label>

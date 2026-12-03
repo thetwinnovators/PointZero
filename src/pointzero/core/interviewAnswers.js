@@ -61,3 +61,15 @@ export function setAnswer(list, question, answer, { at = new Date().toISOString(
   const text = String(answer ?? '').slice(0, 4000)
   return text.trim() ? [...rest, { question: clean(question), answer: text, at }] : rest
 }
+
+/**
+ * "WHO: What …" → { topic: 'Who', question: 'What …' }, so the topic sits
+ * above the question in sentence case, not capitals (user, 2026-12-03). A
+ * question with no capitalised topic comes back whole.
+ */
+export function splitTopic(text) {
+  const m = /^\s*([A-Z][A-Z /&-]{1,30}):\s*(.+)$/s.exec(text ?? '')
+  if (!m) return { topic: null, question: text }
+  const t = m[1].trim().toLowerCase()
+  return { topic: t.charAt(0).toUpperCase() + t.slice(1), question: m[2].trim() }
+}

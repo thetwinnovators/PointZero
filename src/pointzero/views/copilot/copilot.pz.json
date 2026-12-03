@@ -91,6 +91,25 @@
       "explain": "Questions about the score and verdict are answered from PointZero's own calculation; other answers say where they came from."
     },
     {
+      "id": "copilot.dictate",
+      "label": "Dictate",
+      "description": "Microphone button above the message box.",
+      "does": "Records what you say and adds it to the message box as text. Select it again (Stop) to finish.",
+      "affects": "The message box only; nothing is sent until you select Send.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select Dictate, speak, then select Stop. Check the text, then send it.",
+      "explain": "Speech is turned into text on this computer by a local whisper-base model. The audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
+    },
+    {
       "id": "copilot.send",
       "label": "Send",
       "description": "The send button next to the message box.",

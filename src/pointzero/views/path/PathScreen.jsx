@@ -24,6 +24,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Check, MessageCircleQuestion, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
+import { AiPill } from '../../design/components/Origin.jsx'
 import StickyActionBar from '../../ui/StickyActionBar.jsx'
 import { outputIcon } from './outputIcons.js'
 import { TextField } from '../../design/components/Field.jsx'
@@ -211,8 +212,10 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
                 </div>
                 {s.labels.length > 0 && (
                   <div className="flex shrink-0 flex-wrap justify-end gap-1 text-caption">
-                    {/* AI is a light magenta pill (user, 2026-12-03): the Copilot colours. */}
-                    {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot-soft px-2 font-semibold text-copilot' : 'rounded-sm border border-line bg-subtle px-1.5 text-ink'}>{LABEL[l]}</span>)}
+                    {/* AI: the one shared AI pill (user, 2026-12-03). */}
+                    {s.labels.map((l) => l === 'ai'
+                      ? <AiPill key={l} detail="The AI writes this output. Check it before you rely on it." />
+                      : <span key={l} className="rounded-sm border border-line bg-subtle px-1.5 text-ink">{LABEL[l]}</span>)}
                   </div>
                 )}
               </div>

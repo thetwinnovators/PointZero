@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Sparkles, X, Send, Square, Info, OctagonX, CircleHelp } from 'lucide-react'
 import HelpBrowser from '../help/HelpBrowser.jsx'
+import DictateButton from '../../ui/DictateButton.jsx'
 import DoItPanel from './DoItPanel.jsx'
 import { subscribeDoIt, startDoIt, startContinue, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
@@ -415,6 +416,11 @@ export default function CopilotPanel() {
             <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
               className="h-7 rounded-pill border border-copilot bg-copilot-tint px-2.5 text-caption text-ink transition-colors duration-150 hover:bg-page disabled:opacity-60">{q}</button>
           ))}
+        </div>
+        {/* Speak the message instead of typing it (user, 2026-12-03); added after what is already there. */}
+        <div className="flex justify-end">
+          <DictateButton pzId="copilot.dictate" name="Dictate a message to Copilot" disabled={busy}
+            onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
           <label htmlFor="copilot-input" className="sr-only">Message Copilot</label>

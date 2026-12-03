@@ -5,7 +5,8 @@
 // colour alone. Borders use ink-muted so the control meets 3:1 (WCAG 1.4.11).
 
 import { useId } from 'react'
-import { AlertCircle, Sparkles } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
+import { AiPill } from './Origin.jsx'
 
 const CONTROL = 'w-full rounded-md border px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
 
@@ -16,12 +17,9 @@ const CONTROL = 'w-full rounded-md border px-3 text-body text-ink shadow-[inset_
  * shows an AI pill inside the box. An error always wins.
  */
 /** The AI pill inside a field the AI filled in. */
-function AiPill({ className = '' }) {
-  return (
-    <span className={`pointer-events-none absolute inline-flex items-center gap-1 rounded-pill border border-copilot bg-copilot-tint px-2 py-px text-caption font-semibold text-copilot ${className}`} title="Filled in by the AI. Check it.">
-      <Sparkles size={12} strokeWidth={1.5} aria-hidden="true" />AI<span className="sr-only">: filled in by the AI</span>
-    </span>
-  )
+// The shared AI pill (user, 2026-12-03), placed inside the box.
+function FieldAiPill({ className = '' }) {
+  return <AiPill detail="Filled in by the AI. Check it." className={`pointer-events-none absolute ${className}`} />
 }
 
 const showAi = (aiFilled, value) => !!aiFilled && value != null && String(value).trim() !== ''
@@ -79,7 +77,7 @@ export function TextField({ pzId, label, hint, error, counter, required, aiFille
           className={`${CONTROL} h-9 ${showAi(aiFilled, rest.value) ? 'pr-14' : ''} ${tone({ error, value: rest.value, aiFilled })} ${className}`}
           {...rest}
         />
-        {showAi(aiFilled, rest.value) && <AiPill className="right-2 top-1/2 -translate-y-1/2" />}
+        {showAi(aiFilled, rest.value) && <FieldAiPill className="right-2 top-1/2 -translate-y-1/2" />}
       </div>
     </Frame>
   )
@@ -99,7 +97,7 @@ export function TextArea({ pzId, label, hint, error, counter, required, action, 
           className={`${CONTROL} py-2 ${action ? 'pb-12' : ''} ${showAi(aiFilled, rest.value) ? 'pr-14' : ''} ${tone({ error, value: rest.value, aiFilled })} ${className}`}
           {...rest}
         />
-        {showAi(aiFilled, rest.value) && <AiPill className="right-3 top-2" />}
+        {showAi(aiFilled, rest.value) && <FieldAiPill className="right-3 top-2" />}
         {action && <span className="absolute bottom-2 right-5 rounded-md bg-page">{action}</span>}
       </div>
     </Frame>
