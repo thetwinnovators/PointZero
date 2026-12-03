@@ -36,7 +36,7 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/30 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div data-pz-id="dialog.backdrop" className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/30 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} aria-describedby={description ? `${id}-d` : undefined} data-pz-id={pzId} tabIndex={-1} onKeyDown={keys}
         className={`flex max-h-full w-full ${width} flex-col overflow-hidden rounded-md border border-line bg-page shadow-raised outline-none`}>
         <header className="flex items-start gap-3 border-b border-line px-6 py-4">

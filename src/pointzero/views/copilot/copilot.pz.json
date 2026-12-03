@@ -402,6 +402,24 @@
       "explain": "Generated images are marked AI-generated, with the prompt, provider, model, seed and date. Nothing goes into a project."
     },
     {
+      "id": "image.viewer.thumbs",
+      "label": "Images in this set",
+      "description": "The row of thumbnails under the large image in the image viewer.",
+      "does": "Moves between the images of the set with the arrow keys, Home and End.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select a thumbnail, or use the arrow keys, Home and End, to show another image large.",
+      "explain": "Every image in the set is AI-generated and stays out of the project until you save it to Media."
+    },
+    {
       "id": "image.viewer.alt",
       "label": "Alt text",
       "description": "Text box in the image viewer.",
