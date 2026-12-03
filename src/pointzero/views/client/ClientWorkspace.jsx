@@ -31,6 +31,9 @@ import BusinessPhase from './BusinessPhase.jsx'
 import UsersPhase from './UsersPhase.jsx'
 import ResearchPhase from './ResearchPhase.jsx'
 import { focusIntake } from './focusIntake.js'
+import ReportButton from '../sprint/ReportButton.jsx'
+import { downloadSprintPdf } from '../sprint/downloads.js'
+import { showToast } from '../../ui/toastStore.js'
 
 const PHASE_KEYS = CD_PHASES.map((p) => p.key)
 const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase }
@@ -81,6 +84,11 @@ export default function ClientWorkspace({ s, headRef }) {
     latest: () => maskItem(s.latest.current),
     env: {},
     navigate: (to) => (PHASE_KEYS.includes(to) ? goTo(to) : undefined),
+    // /export and Export the PDF: the client report, masked like the rest (UX review G4).
+    exportPdf: async () => {
+      try { showToast({ severity: 'success', title: 'Report saved', body: await downloadSprintPdf(s.latest.current) }) }
+      catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e} Use Report, then Download Markdown.` }); throw e }
+    },
   }), [item, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function doNext() {
@@ -108,6 +116,7 @@ export default function ClientWorkspace({ s, headRef }) {
             {pending > 0 && !reviewing && (
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
+            <ReportButton item={item} latest={s.latest} />
             {nba && (
               <div className="flex items-center gap-2">
                 <span className="hidden text-caption font-normal text-ink lg:inline" id="client-nba-reason">{nba.reason}</span>

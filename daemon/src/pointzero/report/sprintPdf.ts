@@ -50,17 +50,17 @@ import { icon } from './icons.js'
 
 // Text from the model and the user goes into element content and into
 // attributes, so quotes are escaped too.
-const esc = (s: unknown): string =>
+export const esc = (s: unknown): string =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 /** Text that may hold the model's markdown emphasis, rendered as emphasis. */
-const rich = (s: unknown): string => esc(s)
+export const rich = (s: unknown): string => esc(s)
   .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   .replace(/\*(.+?)\*/g, '<em>$1</em>')
 
-const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : [])
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+export const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? v as T[] : [])
+export const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 
 /**
  * A list entry the stages write two ways.
@@ -83,7 +83,7 @@ function entry(v: unknown): { label: string; detail: string } | null {
 }
 
 /** Entries as list items, label bold where there is a detail to separate. */
-const entryList = (items: unknown[]): string => items
+export const entryList = (items: unknown[]): string => items
   .map(entry)
   .filter((e): e is { label: string; detail: string } => e !== null)
   .map((e) => `<li>${e.detail ? `<strong>${rich(e.label)}</strong> ${rich(e.detail)}` : rich(e.label)}</li>`)
@@ -192,7 +192,7 @@ const PAIN_COLOUR: Record<string, string> = {
 // ── Sections ─────────────────────────────────────────────────────────────────
 
 /** A heading with its lede, which travel together across a page break. */
-const pageHead = (n: string, title: string, lede: string): string => {
+export const pageHead = (n: string, title: string, lede: string): string => {
   // A title can end with an origin mark from aiTag(): it is shown as a label
   // beside the title, so the title itself stays clean.
   const m = title.match(/^(.*?) \((AI(?:, edited by you)?)\)$/)
@@ -203,8 +203,8 @@ const pageHead = (n: string, title: string, lede: string): string => {
 }
 
 /** Printed where a stage produced nothing, instead of the section vanishing. */
-const absent = (what: string): string =>
-  `<p class="absent">${esc(what)} This project did not produce that stage, so this `
+export const absent = (what: string): string =>
+  `<p class="absent"><strong>Not completed.</strong> ${esc(what)} This project did not produce that stage, so this `
   + 'section is empty rather than estimated.</p>'
 
 // The PRD's pillars and weights (FR-11). The app maps other names onto these
@@ -236,6 +236,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
     ${unreviewedLabel(it) ? `<div class="kicker" style="color:${ACCENT_ON_LIGHT}">${esc(unreviewedLabel(it))}</div>` : ''}
     ${anyAI(it) ? '<p class="standfirst">Sections marked (AI) were written by the AI; (AI, edited by you) were changed by you after. The score and the verdict are computed by PointZero.</p>' : ''}
     <h1>${esc(title)}</h1>
+    ${str(it.title) && str(it.title) !== title ? `<p class="standfirst">Started as: ${esc(str(it.title))}</p>` : ''}
     ${summary ? `<p class="standfirst">${esc(summary)}</p>` : ''}
     ${verdict ? `<div class="score-box">
       <div class="k">Verdict</div>
@@ -250,11 +251,15 @@ function coverPage(it: SprintItem, generatedAt: string): string {
       <div><div class="k">Run</div><div class="v">${esc(dateOf(it.createdAt))}</div></div>
       <div><div class="k">Exported</div><div class="v">${esc(generatedAt)}</div></div>
       <div><div class="k">Project</div><div class="v">${esc(it.id ?? '—')}</div></div>
+      <div><div class="k">Mode</div><div class="v">Evaluate an idea</div></div>
+      <div><div class="k">Review</div><div class="v">${esc(unreviewedLabel(it) ? 'Provisional: not fully reviewed' : 'Reviewed')}</div></div>
+      <div><div class="k">Model</div><div class="v">${esc(modelLine(it))}</div></div>
+      <div><div class="k">Sources dated</div><div class="v">${esc(freshnessRange(it, parsed(generatedAt) ?? new Date()))}</div></div>
     </div>
   </div>`
 }
 
-const dateOf = (v: unknown): string => {
+export const dateOf = (v: unknown): string => {
   const d = v ? new Date(String(v)) : null
   return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '—'
 }
@@ -414,17 +419,22 @@ function discovery(it: SprintItem): string {
 function framing(it: SprintItem): string {
   const s1 = (it.stage1 ?? {}) as Record<string, unknown>
   const problem = str(it.problemStatement)
-  const who = s1['who'] as Record<string, unknown> | undefined
+  const who = s1['who'] as Record<string, unknown> | string | undefined
   const whyHow = s1['whyHow']
   const rootCause = str((whyHow as Record<string, unknown>)?.['rootCause']) || str(s1['rootCause'])
+  const whoText = typeof who === 'string' ? who.trim()
+    : [str(who?.['primary']), arr<string>(who?.['adjacent']).join(', ')].filter(Boolean).join(' · ') || plain(who)
 
+  // Any other field the stage wrote prints too, under its own name (§6.2).
+  const SHOWN = new Set(['who', 'what', 'when', 'where', 'whyHow', 'rootCause', 'evidence'])
   const rows: Array<[string, string]> = ([
-    ['Who', [str(who?.['primary']), arr<string>(who?.['adjacent']).join(', ')].filter(Boolean).join(' · ')],
+    ['Who', whoText],
     ['What', str(s1['what'])],
     ['When', str(s1['when'])],
     ['Where', str(s1['where'])],
     ['Why and how', proseOf(whyHow)],
     ['Root cause', rootCause],
+    ...Object.entries(s1).filter(([k]) => !SHOWN.has(k)).map(([k, v]) => [k.replace(/([a-z])([A-Z])/g, '$1 $2'), plain(v)]),
   ] as Array<[string, string]>).filter((r) => r[1].length > 0)
 
   // `evidence` is a list of `{ claim, source }`, not a sentence. Read as a
@@ -532,9 +542,10 @@ function painPoints(it: SprintItem): string {
  */
 function preparation(it: SprintItem): string {
   const s6 = (it.stage6 ?? {}) as Record<string, unknown>
-  const assumptions = arr<unknown>(s6['assumptions']).length
-    ? arr<unknown>(s6['assumptions'])
-    : arr<unknown>(it.assumptions)
+  // Both lists, the stage's first; one the project keeps apart is not hidden by it (§6.2).
+  const seen = new Set(arr<unknown>(s6['assumptions']).map((a) => entry(a)?.label.toLowerCase()))
+  const assumptions = [...arr<unknown>(s6['assumptions']),
+    ...arr<unknown>(it.assumptions).filter((a) => !seen.has(entry(a)?.label.toLowerCase()))]
 
   if (assumptions.length === 0) {
     return pageHead('05', 'Before you build' + aiTag(it, ['stage6']), '')
@@ -757,12 +768,289 @@ export function solutionDiagram(concept: string, pains: string[], outcome: strin
 
 // ── The document ─────────────────────────────────────────────────────────────
 
-export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOString().slice(0, 10)): string {
-  const font = fontFace()
+// ── The rest of what the project holds (UX review G3, §6.2) ───────────────────
+//
+// Every stored field is in the report or left out on purpose, and report/
+// coverage.ts says which (its test fails for a field it does not list). These
+// sections carry what the first ten did not: the evidence behind each pillar
+// with its age, the decision and every change of verdict, the assumptions
+// ledger, the interview guide with the answers, the review queue, the files
+// attached, and how the run went.
+
+type Rec = Record<string, any>
+export const rec = (v: unknown): Rec => (v && typeof v === 'object' && !Array.isArray(v) ? v as Rec : {})
+
+/** A stored value as one line of text: objects and lists are flattened, never printed as [object Object]. */
+export function plain(v: unknown): string {
+  if (v == null) return ''
+  if (typeof v === 'string') return v.trim()
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) return v.map(plain).filter(Boolean).join('; ')
+  const e = entry(v)
+  if (e) return e.detail ? `${e.label}: ${e.detail}` : e.label
+  return Object.entries(v as Rec).map(([k, x]) => (plain(x) ? `${k}: ${plain(x)}` : '')).filter(Boolean).join('; ')
+}
+
+/** Lists a client project keeps, whose entries may say which model drafted them. */
+export const CLIENT_LISTS = ['businessModel', 'operationsMap', 'stakeholders', 'intents', 'valueProposition', 'personas', 'journeys', 'uxFindings', 'researchPlan', 'hypotheses']
+
+/** The models that wrote this project and how PointZero reached them (provenance, runs, drafts). */
+export function modelsUsed(it: SprintItem): { models: string[]; via: string[] } {
+  const models = new Set<string>(), via = new Set<string>()
+  const take = (r: Rec) => {
+    const m = str(r['model']); if (m) models.add(m)
+    const v = str(r['via']); if (v) via.add(v)
+  }
+  for (const p of Object.values(rec(it['provenance']))) take(rec(p))
+  for (const k of ['researchRuns', 'hypothesisRuns', 'discoveryRuns', ...CLIENT_LISTS]) for (const r of arr<Rec>(it[k])) take(rec(r))
+  return { models: [...models], via: [...via] }
+}
+
+export function modelLine(it: SprintItem): string {
+  const { models, via } = modelsUsed(it)
+  if (!models.length) return 'Not recorded'
+  return models.join(', ') + (via.length ? ` (via ${via.join(', ')})` : '')
+}
+
+// Freshness, same rule as src/pointzero/core/freshness.js: fresh within
+// freshMonths (24), aging within agingMonths (60), stale before that.
+function thresholds(it: SprintItem): { fresh: number; aging: number } {
+  const s = rec(it['researchSettings'])
+  const f = Number(s['freshMonths']), a = Number(s['agingMonths'])
+  return { fresh: Number.isFinite(f) && f > 0 ? f : 24, aging: Number.isFinite(a) && a > 0 ? a : 60 }
+}
+const parsed = (v: unknown): Date | null => {
+  if (!v) return null
+  const d = new Date(String(v))
+  return Number.isNaN(d.getTime()) ? null : d
+}
+const monthsBefore = (d: Date, n: number): Date => { const x = new Date(d.getTime()); x.setUTCMonth(x.getUTCMonth() - n); return x }
+export function freshnessOf(date: unknown, now: Date, t: { fresh: number; aging: number }): 'fresh' | 'aging' | 'stale' | 'undated' {
+  const d = parsed(date)
+  if (!d) return 'undated'
+  if (d >= monthsBefore(now, t.fresh)) return 'fresh'
+  if (d >= monthsBefore(now, t.aging)) return 'aging'
+  return 'stale'
+}
+
+export interface EvidenceRow { pillar: string; claim: string; kind: string; date: string; freshness: string; status: string; url: string; counted: boolean }
+
+const KIND_LABEL: Record<string, string> = { web: 'Web source', llm: 'Model knowledge', user_discovery: 'Your discovery' }
+
+/** Every evidence item behind the pillar scores, rejected ones included and labelled. */
+export function evidenceRows(it: SprintItem, now: Date): EvidenceRow[] {
+  const t = thresholds(it)
+  const pillars = rec(rec(it.stage5)['pillars'])
+  const rows: EvidenceRow[] = []
+  for (const [pillar, p] of Object.entries(pillars)) {
+    for (const raw of arr<Rec>(rec(p)['evidence'])) {
+      const e = rec(raw)
+      const source = str(e['source'])
+      const claim = str(e['claim']) || str(e['text']) || str(e['title']) || str(e['snippet']) || plain(e)
+      const date = str(e['publishedDate']) || str(e['date'])
+      const external = source === 'web' || source === 'llm' || !!str(e['url'])
+      const status = e['rejectedAt'] ? 'Rejected'
+        : source === 'llm' || (source === 'web' && !e['confirmedAt']) ? 'Draft, not confirmed'
+          : source === 'user_discovery' ? 'Yours' : 'Confirmed'
+      const age = external ? freshnessOf(date, now, t) : null
+      const override = str(e['evergreen'] ? 'evergreen' : '') || (e['override'] ? 'kept by you' : '')
+      rows.push({
+        pillar, claim,
+        kind: source === 'user_discovery' ? `Your ${str(e['kind']) || 'note'}` : KIND_LABEL[source] ?? (source || 'Not recorded'),
+        date: date ? dateOf(date) : 'Undated',
+        freshness: age ? `${age[0]!.toUpperCase()}${age.slice(1)}${override ? `, ${override}` : ''}` : '—',
+        status, url: str(e['url']), counted: !e['rejectedAt'],
+      })
+    }
+  }
+  return rows
+}
+
+/** "2019-03-01 to 2026-10-12 · 3 fresh, 1 aging, 0 stale", or "No dated sources". */
+export function freshnessRange(it: SprintItem, now: Date): string {
+  const t = thresholds(it)
+  const dates: Date[] = []
+  const n = { fresh: 0, aging: 0, stale: 0 }
+  for (const p of Object.values(rec(rec(it.stage5)['pillars']))) {
+    for (const raw of arr<Rec>(rec(p)['evidence'])) {
+      const e = rec(raw)
+      if (e['rejectedAt']) continue
+      const d = parsed(e['publishedDate'] ?? e['date'])
+      if (!d) continue
+      dates.push(d)
+      const f = freshnessOf(d.toISOString(), now, t)
+      if (f !== 'undated') n[f]++
+    }
+  }
+  if (!dates.length) return 'No dated sources'
+  dates.sort((a, b) => a.getTime() - b.getTime())
+  return `${dateOf(dates[0]!.toISOString())} to ${dateOf(dates.at(-1)!.toISOString())} · ${n.fresh} fresh, ${n.aging} aging, ${n.stale} stale`
+}
+
+function evidenceSection(it: SprintItem, now: Date): string {
+  const rows = evidenceRows(it, now)
+  const legacy = arr<unknown>(it['evidenceSummary'])
+  const lede = rows.length
+    ? `${rows.length} ${rows.length === 1 ? 'item' : 'items'} behind the pillar scores, with where each came from and how old it is. Drafts and rejected items are listed and labelled; only confirmed sources and your own discovery count. Dated sources: ${freshnessRange(it, now)}.`
+    : ''
+  const head = pageHead('00', 'Evidence and sources', lede)
+  if (!rows.length && !legacy.length) return head + absent('Evidence comes from web research and from what you record in Decide.')
+  const table = rows.length ? `<table class="grid compact"><thead><tr><th>Pillar</th><th>Claim</th><th>Type</th><th>Date</th><th>Freshness</th><th>Status</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>${esc(r.pillar)}</td><td>${rich(r.claim)}${r.url ? `<div class="src">${esc(r.url)}</div>` : ''}</td>
+      <td class="who">${esc(r.kind)}</td><td class="id">${esc(r.date)}</td><td class="who">${esc(r.freshness)}</td>
+      <td class="who"${r.counted ? '' : ' style="text-decoration:line-through"'}>${esc(r.status)}</td></tr>`).join('')}
+  </tbody></table>` : ''
+  return `${head}${table}${legacy.length ? `<h2>Evidence summary</h2><ul>${entryList(legacy)}</ul>` : ''}`
+}
+
+const DISPOSITION: Record<string, string> = { validated: 'Validated: go ahead', parked: 'Parked', dropped: 'Dropped' }
+
+function decisionSection(it: SprintItem): string {
+  const d = rec(it['disposition'])
+  const hist = arr<Rec>(it['verdictHistory'])
+  const head = pageHead('00', 'Decision and verdict history', 'What you decided after the verdict, and every time the verdict changed, with why.')
+  const decision = str(d['value'])
+    ? `<table class="kv"><tr><th>Decision</th><td>${esc(DISPOSITION[str(d['value'])] ?? d['value'])}</td></tr>
+       <tr><th>Reason</th><td>${rich(str(d['reason']) || 'None given')}</td></tr>
+       <tr><th>Decided</th><td>${esc(dateOf(d['decidedAt']))}</td></tr></table>`
+    : absent('No decision is recorded yet: it is made in Decide, after the verdict.')
+  const history = hist.length
+    ? `<h2>Verdict history</h2><table class="grid compact"><thead><tr><th>Date</th><th>From</th><th>To</th><th>Why</th></tr></thead><tbody>
+      ${hist.map((h) => `<tr><td class="id">${esc(dateOf(h['at']))}</td><td>${esc(str(h['from']) || '—')}</td><td>${esc(str(h['to']) || '—')}</td>
+        <td>${rich([str(h['note']), str(h['cause']) && `(${str(h['cause'])})`].filter(Boolean).join(' ') || '—')}</td></tr>`).join('')}
+    </tbody></table>`
+    : '<p class="dim">The verdict has not changed since it was first given.</p>'
+  return head + decision + history
+}
+
+/** The assumptions ledger (copilotAssumptions) and what you told Copilot (projectContext). */
+export function assumptionsSection(it: SprintItem, title = 'Assumptions and context'): string {
+  const ledger = arr<Rec>(it['copilotAssumptions']).map(rec)
+  const ctx = Object.entries(rec(it['projectContext'])).filter(([, v]) => plain(v))
+  const head = pageHead('00', title, 'What Copilot assumed or drafted for you, whether you have reviewed it, and the answers you gave so it would not ask again. An unreviewed assumption keeps the result provisional.')
+  if (!ledger.length && !ctx.length) return head + '<p class="dim">Nothing was assumed for you, and no context was recorded.</p>'
+  const table = ledger.length ? `<h2>Assumptions ledger</h2><table class="grid compact"><thead><tr><th>Assumption</th><th>Affects</th><th>Reviewed</th></tr></thead><tbody>
+    ${ledger.map((a) => `<tr><td>${rich(str(a['text']) || plain(a))}</td><td class="who">${esc(str(a['affects']) || '—')}</td>
+      <td class="who">${a['reviewedAt'] ? esc(`Yes, ${dateOf(a['reviewedAt'])}`) : '<strong>Not reviewed</strong>'}</td></tr>`).join('')}
+  </tbody></table>` : ''
+  const context = ctx.length ? `<h2>Context you gave</h2><table class="kv">${ctx.map(([k, v]) => `<tr><th>${esc(k.replace(/([a-z])([A-Z])/g, '$1 $2'))}</th><td>${rich(plain(v))}</td></tr>`).join('')}</table>` : ''
+  return head + table + context
+}
+
+function interviewSection(it: SprintItem): string {
+  const questions = str(it['followUpQuestions'])
+  const answers = arr<Rec>(it['interviewAnswers']).map(rec).filter((a) => str(a['answer']))
+  const head = pageHead('00', 'Interview guide and answers' + aiTag(it, ['followUpQuestions']), 'The follow-up questions to take into interviews, and what people said.')
+  if (!questions && !answers.length) return head + absent('The interview guide is generated in Define.')
+  return `${head}${questions ? `<div class="doc"><h2>Follow-up questions</h2><div class="doc-b">${markdownToHtml(questions)}</div></div>` : ''}
+    ${answers.length ? `<h2>Answers from live interviews</h2>${answers.map((a, i) => `<div class="qa"><div class="qa-h"><span class="qa-n">${String(i + 1).padStart(2, '0')}</span></div>
+      <p class="qa-q">${rich(str(a['question']) || 'Question')}</p><div class="qa-a"><p>${rich(str(a['answer']))}</p></div></div>`).join('')}` : '<p class="dim">No answers recorded yet.</p>'}`
+}
+
+const REVIEW_STATE: Record<string, string> = { pending: 'Waiting', skipped: 'Skipped', stale: 'Re-run recommended', approved: 'Approved', edited: 'Edited and approved', rejected: 'Rejected', dismissed: 'Dismissed' }
+
+/** The review queue: what waits, what was decided, and the sign-off. Always printed: the label cannot be turned off. */
+export function reviewSection(it: SprintItem): string {
+  const items = arr<Rec>(it['reviewItems']).map(rec)
+  const sign = rec(it['reviewSignoff'])
+  const open = items.filter((r) => ['pending', 'skipped', 'stale'].includes(str(r['state'])))
+  const lede = items.length
+    ? `${open.length} of ${items.length} ${items.length === 1 ? 'item' : 'items'} still open${str(sign['at']) ? `; signed off by ${str(sign['by']) || 'you'} on ${dateOf(sign['at'])}` : ''}.`
+    : 'Nothing has been through the review queue.'
+  const head = pageHead('00', 'Review status', lede)
+  if (!items.length) return head
+  return `${head}<table class="grid compact"><thead><tr><th>Item</th><th>Kind</th><th>State</th><th>Decided</th></tr></thead><tbody>
+    ${[...open, ...items.filter((r) => !open.includes(r))].map((r) => `<tr><td>${rich(str(r['title']) || str(r['what']) || plain(r['quote']) || 'Review item')}${str(r['what']) && str(r['title']) ? `<div class="sub">${rich(str(r['what']))}</div>` : ''}</td>
+      <td class="who">${esc([str(r['group']), str(r['kind'])].filter(Boolean).join(', ') || '—')}</td>
+      <td class="who">${open.includes(r) ? `<strong>${esc(REVIEW_STATE[str(r['state'])] ?? str(r['state']))}</strong>` : esc(REVIEW_STATE[str(r['state'])] ?? str(r['state']))}</td>
+      <td class="id">${esc(dateOf(r['decidedAt']))}</td></tr>`).join('')}
+  </tbody></table>`
+}
+
+export interface AttachmentInfo { name: string; ext?: string; size?: number; pages?: number | null; permission?: string; status?: string; uploadedAt?: string }
+
+const kb = (n: unknown): string => (typeof n === 'number' ? (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`) : '—')
+
+export function attachmentsSection(files: AttachmentInfo[] | undefined): string {
+  const head = pageHead('Appendix A', 'Attached files', 'The files attached to this project. Their contents stay in PointZero and are not copied into this report.')
+  if (!files) return head + '<p class="absent">The file list was not available when this report was made.</p>'
+  if (!files.length) return head + '<p class="dim">No files are attached.</p>'
+  return `${head}<table class="grid compact"><thead><tr><th>File</th><th>Type</th><th class="num">Size</th><th class="num">Pages</th><th>Use</th><th>Added</th></tr></thead><tbody>
+    ${files.map((f) => `<tr><td>${esc(f.name)}</td><td class="who">${esc((f.ext ?? '').toUpperCase() || '—')}</td><td class="num">${esc(kb(f.size))}</td>
+      <td class="num">${esc(f.pages ?? '—')}</td><td class="who">${esc(f.permission === 'read' ? 'PointZero may read it' : 'Stored only')}${f.status && f.status !== 'indexed' ? ` (${esc(f.status)})` : ''}</td>
+      <td class="id">${esc(dateOf(f.uploadedAt))}</td></tr>`).join('')}
+  </tbody></table>`
+}
+
+/** How the run went: status, errors per stage, prompts near the context limit, research runs, tools, the log. */
+export function runSection(it: SprintItem): string {
+  const errors = Object.entries(rec(it['stageErrors'])).filter(([, v]) => plain(v))
+  const warnings = Object.entries(rec(it['contextWarnings'])).filter(([, v]) => v)
+  const runs = arr<Rec>(it['researchRuns']).map(rec)
+  const tools = arr<unknown>(it['toolsUsed'])
+  const logs = arr<unknown>(it['runLogs']).map(plain).filter(Boolean)
+  const settings = rec(it['researchSettings'])
+  const kv: Array<[string, string]> = [
+    ['Status', str(it.status) || 'unknown'],
+    ['Error', str(it['error']) || 'None'],
+    ['Started', dateOf(it.createdAt)],
+    ['Last change', dateOf(it.updatedAt)],
+    ['Models', modelLine(it)],
+    ['Web research', settings['enabled'] ? `On${str(settings['timeRange']) ? `, ${str(settings['timeRange'])}` : ''}` : 'Off'],
+    ['Deep research', it['deepResearchEnabled'] ? 'On' : 'Off'],
+    ['Started from', str(it['source']) || 'You'],
+  ]
+  return `${pageHead('Appendix B', 'Run details', 'For whoever has to trust or repeat this: how the analysis ran and what went wrong, if anything.')}
+    <table class="kv">${kv.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
+    ${errors.length ? `<h2>Stage errors</h2><table class="kv">${errors.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(plain(v))}</td></tr>`).join('')}</table>` : ''}
+    ${warnings.length ? `<h2>Prompts near the model's context limit</h2><table class="kv">${warnings.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(plain(v))}</td></tr>`).join('')}</table>` : ''}
+    ${runs.length ? `<h2>Research runs</h2><table class="grid compact"><thead><tr><th>Started</th><th>Status</th><th>Time range</th><th class="num">Queries</th><th>Message</th></tr></thead><tbody>
+      ${runs.map((r) => `<tr><td class="id">${esc(dateOf(r['startedAt']))}</td><td>${esc(str(r['status']) || '—')}</td><td>${esc(str(r['timeRange']) || '—')}</td>
+        <td class="num">${arr(r['queries']).length}</td><td class="who">${esc([str(r['message']), ...arr<string>(r['warnings']).map(plain)].filter(Boolean).join(' ') || '—')}</td></tr>`).join('')}
+    </tbody></table>` : ''}
+    ${tools.length ? `<h2>Tools used</h2><ul>${entryList(tools)}</ul>` : ''}
+    ${logs.length ? `<h2>Run log</h2><ol class="doc-b">${logs.slice(-40).map((l) => `<li>${esc(l)}</li>`).join('')}</ol>${logs.length > 40 ? `<p class="dim">The last 40 of ${logs.length} lines.</p>` : ''}` : ''}`
+}
+
+export interface ReportExtras {
+  /** The files attached to the project; undefined when the list could not be read. */
+  attachments?: AttachmentInfo[]
+}
+
+export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOString().slice(0, 10), extras: ReportExtras = {}): string {
+  const now = parsed(generatedAt) ?? new Date()
   const sections = [
     recommendation(it), framing(it), discovery(it), painPoints(it),
-    preparation(it), execution(it), scoring(it), curated(it), solution(it), launchKit(it),
+    preparation(it), execution(it), scoring(it), evidenceSection(it, now), decisionSection(it),
+    curated(it), interviewSection(it), solution(it), launchKit(it),
+    assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
   ].filter(Boolean)
+  return reportDocument(coverPage(it, generatedAt), sections)
+}
+
+/**
+ * Sections numbered in the order they print (a section passes '00'), and a
+ * contents page read from their headings. Appendices keep their letters.
+ */
+export function numberSections(sections: string[]): { html: string[]; toc: Array<{ n: string; title: string; id: string }> } {
+  let i = 0
+  const toc: Array<{ n: string; title: string; id: string }> = []
+  const html = sections.map((s, k) => {
+    const id = `sec-${k + 1}`
+    const out = s.replace(/<div class="sec-n">(\d+)<\/div>/, () => `<div class="sec-n">${String(++i).padStart(2, '0')}</div>`)
+    const m = out.match(/<div class="sec-n">([^<]*)<\/div><h1 class="page-title">([^<]*)<\/h1>/)
+    if (m) toc.push({ n: m[1]!, title: m[2]!, id })
+    return `<section id="${id}">${out}</section>`
+  })
+  return { html, toc }
+}
+
+export function reportDocument(cover: string, sections: string[]): string {
+  const font = fontFace()
+  const { html, toc } = numberSections(sections)
+  const contents = `<section class="toc"><div class="sec-head"><h1 class="page-title">Contents</h1></div>
+    <p class="page-lede">Page numbers are in the footer of every page. A section the project has not reached yet says so: Not completed.</p>
+    <ol class="toc-l">${toc.map((t) => `<li><a href="#${t.id}"><span class="toc-n">${esc(t.n)}</span><span>${t.title}</span></a></li>`).join('')}</ol></section>`
 
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 ${font.css}
@@ -800,7 +1088,12 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
   line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
 .score-box .v.words { font-size: 17pt; }
 .cover .meta { position: absolute; left: 22mm; right: 22mm; bottom: 16mm;
-  display: grid; grid-template-columns: repeat(4, 1fr); }
+  display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 5mm; }
+.cover .meta > div:nth-child(4n+1) { border-left: 0; padding-left: 0; }
+.toc-l { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 12mm; max-width: 240mm; }
+.toc-l li { break-inside: avoid; border-bottom: 1px solid ${BORDER_LIGHT}; }
+.toc-l a { display: flex; gap: 4mm; padding: 2.6mm 0; color: ${INK}; text-decoration: none; font-size: 10.6pt; }
+.toc-n { font-family: ${DATA_STACK}; font-weight: 600; color: ${INK_TERTIARY}; min-width: 22mm; }
 .cover .meta > div { border-left: 1px solid ${BORDER_DARK}; padding: 0 4mm; }
 .cover .meta > div:first-child { border-left: 0; padding-left: 0; }
 .cover .meta .k { font-size: 7.1pt; letter-spacing: .18em; text-transform: uppercase;
@@ -941,8 +1234,9 @@ pre, code, kbd, samp { font-family: ${DATA_STACK}; }
 .pill { font-size: 8.2pt; background: ${WASH}; padding: 1.2mm 2.5mm; border-radius: 3px;
   color: ${INK_SECONDARY}; }
 </style></head><body>
-${coverPage(it, generatedAt)}
-${sections.map((s) => `<section>${s}</section>`).join('\n')}
+${cover}
+${contents}
+${html.join('\n')}
 </body></html>`
 }
 
@@ -987,11 +1281,11 @@ export function runningChrome(it: SprintItem, generatedAt: string): { header: st
  */
 export async function renderSprintPdf(
   it: SprintItem,
-  o: { stamp?: Date } = {},
+  o: { stamp?: Date } & ReportExtras = {},
 ): Promise<Buffer> {
   const stamp = o.stamp ?? new Date(str(it.updatedAt) || str(it.createdAt) || 0)
   const generatedAt = dateOf(stamp.toISOString())
-  const html = renderSprintHtml(it, generatedAt)
+  const html = renderSprintHtml(it, generatedAt, { attachments: o.attachments })
   const name = str(it.conceptTitle) || str(it.title) || 'Innovation project'
 
   return htmlToPdf(html, {

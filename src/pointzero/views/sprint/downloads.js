@@ -1,11 +1,15 @@
 // src/pointzero/views/sprint/downloads.js — saving export files, shared by
-// Build's buttons and Copilot's exportPdf action.
+// the header's Report button, Build's buttons and Copilot's exportPdf action.
 
 import { exportSprintPdf } from '../../core/api.js'
-import { maskClient } from '../../core/clientDiscovery.js'
+import { maskClient, isClientProject } from '../../core/clientDiscovery.js'
+import { reportMarkdown } from '../../core/reportOutline.js'
 
 // Masked when Anonymize is on (CD-14), so the client's name never lands in a file name.
 export const fileName = (item) => (maskClient(item.conceptTitle || item.title || 'sprint', item)).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+
+/** "-sprint" for an idea project's files, "-discovery" for a client project's. */
+const suffix = (item) => (isClientProject(item) ? 'discovery' : 'sprint')
 
 export function saveBlob(blob, name) {
   const url = URL.createObjectURL(blob)
@@ -20,7 +24,14 @@ export function saveBlob(blob, name) {
 
 /** Ask the server for the PDF and save it. Throws with the server's reason. */
 export async function downloadSprintPdf(item) {
-  const name = `${fileName(item)}-sprint.pdf`
+  const name = `${fileName(item)}-${suffix(item)}.pdf`
   saveBlob(await exportSprintPdf(item.id), name)
+  return name
+}
+
+/** The report as Markdown, made in the browser: works when the server is down. */
+export function downloadReportMarkdown(item) {
+  const name = `${fileName(item)}-${suffix(item)}.md`
+  saveBlob(new Blob([reportMarkdown(item)], { type: 'text/markdown' }), name)
   return name
 }

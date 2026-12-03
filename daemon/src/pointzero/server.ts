@@ -238,7 +238,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   if (o.ideaScoutSchedule ?? process.env['IDEA_SCOUT'] !== 'off') ideaScout.start()
 
   await app.register(async (api) => {
-    registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout })
+    registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout, attachments: (id) => attachments.list(id) })
     registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
     registerCopilotRoutes(api, copilotAudit, requireAuth)
     // Dictation's speech model: fetched once from huggingface.co, then served from <home>/models/.

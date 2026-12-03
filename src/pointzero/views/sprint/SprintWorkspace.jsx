@@ -36,6 +36,7 @@ import { buildGeneratePRDPayload } from '../../core/sprintChatBridge.js'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
 import { downloadSprintPdf } from './downloads.js'
+import ReportButton from './ReportButton.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import ClientWorkspace from '../client/ClientWorkspace.jsx'
@@ -206,6 +207,7 @@ export default function SprintWorkspace() {
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pendingCount(item)})</Button>
             )}
             {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
+            <ReportButton item={item} latest={s.latest} />
             <div className="flex items-center gap-2">
               <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>
               {headerKind !== 'none' && (

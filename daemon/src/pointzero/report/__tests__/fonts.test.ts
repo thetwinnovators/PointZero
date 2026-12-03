@@ -6,6 +6,7 @@
 import { describe, it, expect, afterAll } from 'vitest'
 import { PDFDocument, PDFDict, PDFName } from 'pdf-lib'
 import { renderSprintPdf, type SprintItem } from '../sprintPdf.js'
+import { renderClientPdf } from '../clientPdf.js'
 import { closeHtmlPdfBrowser } from '../htmlPdf.js'
 import { fontFace } from '../brand.js'
 
@@ -53,5 +54,15 @@ describe('the sprint PDF', () => {
     for (const f of fonts) expect(f).toMatch(/^(Public-?Sans|Hanken-?Grotesk)(-|$)/i)
     expect(fonts.some((f) => /^Public-?Sans/i.test(f))).toBe(true)
     expect(fonts.some((f) => /^Hanken-?Grotesk/i.test(f))).toBe(true)
+  }, 90_000)
+
+  it('the client report renders and embeds the same two faces only', async () => {
+    const pdf = await renderClientPdf({
+      id: 'pz_client_fonts', title: 'Repeat prescriptions are slow', projectMode: 'client_discovery',
+      problemStatement: 'Patients call several times to ask whether a refill is ready.',
+      hypotheses: [{ id: 'h1', statement: 'Patients would use a status page.', type: 'user', status: 'assumed', risk: 'high' }],
+    } as unknown as SprintItem, { stamp: new Date('2026-11-01'), attachments: [] })
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBeGreaterThan(5)
+    for (const f of await embeddedFonts(pdf)) expect(f).toMatch(/^(Public-?Sans|Hanken-?Grotesk)(-|$)/i)
   }, 90_000)
 })

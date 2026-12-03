@@ -1099,6 +1099,106 @@
       ],
       "help": "Sections with nothing behind them say which stage would fill them.",
       "explain": "Your specification and PRD draft are added at the end, labelled with who wrote them."
+    },
+    {
+      "id": "report.download",
+      "label": "Report",
+      "description": "The main part of the Report button in the project header, on every phase of both kinds of project.",
+      "does": "Downloads the full project report as a PDF in one click: every section, with a contents page, the cover labels and the appendices.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Report at the top of the project. If the server cannot make the PDF, the options open with the reason and a Markdown download instead.",
+      "explain": "The PDF is made by the PointZero server with PointZero's layout and fonts. A section the project has not reached prints as Not completed, never filled in."
+    },
+    {
+      "id": "report.menu",
+      "label": "Report options",
+      "description": "The arrow beside Report.",
+      "does": "Opens what the report holds: how many sections it includes, which are not completed yet, the pages every report carries, and the PDF and Markdown downloads.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select the arrow beside Report. Press Esc to close.",
+      "explain": "\"Report includes N of M sections\" counts the sections the project has reached; the record pages (assumptions, review status, attached files, run details) are always included."
+    },
+    {
+      "id": "report.panel",
+      "label": "Project report",
+      "description": "The panel the Report options arrow opens.",
+      "does": "Lists the report sections with a tick or Not completed, and offers Download PDF and Download Markdown.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Choose a download, or press Esc to close.",
+      "explain": "The label on the cover saying the report contains unreviewed content cannot be turned off."
+    },
+    {
+      "id": "report.pdf",
+      "label": "Download PDF",
+      "description": "Button in the Project report panel.",
+      "does": "Downloads the full report as a PDF made by the PointZero server.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "If it fails, use Download Markdown, which works without the server.",
+      "explain": "A client project gets the client discovery report, with the client name masked when Anonymize is on."
+    },
+    {
+      "id": "report.markdown",
+      "label": "Download Markdown",
+      "description": "Button in the Project report panel.",
+      "does": "Downloads the report as Markdown, made in the browser.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it when the server is not running, or to paste the report somewhere else.",
+      "explain": "It works without the PointZero server. A client project is masked when Anonymize is on."
     }
   ]
 }

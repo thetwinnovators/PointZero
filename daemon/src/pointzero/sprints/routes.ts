@@ -37,7 +37,11 @@ export function registerSprintRoutes(
   app: FastifyInstance,
   svc: SprintService,
   requireAuth: Guard,
-  opts: { scout?: () => ScoutRunner | null | undefined } = {},
+  opts: {
+    scout?: () => ScoutRunner | null | undefined
+    /** The files attached to a project, for the report's appendix. */
+    attachments?: (id: string) => Array<{ name: string; ext?: string; size?: number; pages?: number | null; permission?: string; status?: string; uploadedAt?: string }>
+  } = {},
 ): void {
   app.get('/sprints', async (req, reply) => {
     if (!requireAuth(req, reply)) return
@@ -58,14 +62,25 @@ export function registerSprintRoutes(
     if (!item) return reply.code(404).send({ error: 'not found' })
     // Loaded on demand: it pulls in Playwright, and a server that will not
     // start because a browser is missing is worse than an export that says so.
-    const { renderSprintPdf } = await import('../report/sprintPdf.js')
+    // An Understand a client project gets its own report, masked when Anonymize is on.
     try {
-      const bytes = await renderSprintPdf(item as never)
-      const name = String(item.conceptTitle ?? item.title ?? 'sprint')
-        .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+      let attachments
+      try { attachments = opts.attachments?.(item.id as string) } catch { attachments = undefined }
+      let bytes: Buffer, file: string
+      if (item['projectMode'] === 'client_discovery') {
+        const { renderClientPdf, clientFileName } = await import('../report/clientPdf.js')
+        bytes = await renderClientPdf(item as never, { attachments })
+        file = clientFileName(item as never)
+      } else {
+        const { renderSprintPdf } = await import('../report/sprintPdf.js')
+        bytes = await renderSprintPdf(item as never, { attachments })
+        const name = String(item.conceptTitle ?? item.title ?? 'sprint')
+          .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+        file = `${name}-sprint.pdf`
+      }
       return reply
         .header('content-type', 'application/pdf')
-        .header('content-disposition', `attachment; filename="${name}-sprint.pdf"`)
+        .header('content-disposition', `attachment; filename="${file}"`)
         .send(bytes)
     } catch (err: any) {
       req.log.error({ err }, 'project pdf export failed')
