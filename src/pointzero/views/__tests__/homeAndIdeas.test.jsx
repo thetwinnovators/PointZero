@@ -15,6 +15,7 @@ vi.mock('../../core/api.js', () => ({ scoutIdeas: vi.fn(), attachmentInfo: vi.fn
 vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn() }))
 
 import HomeView from '../home/HomeView.jsx'
+import { readStart } from '../../core/questionnaire.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
 import IdeasView from '../ideas/IdeasView.jsx'
 import ToastContainer from '../../ui/ToastContainer.jsx'
@@ -45,10 +46,19 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(go.disabled).toBe(false)
   })
 
-  it('examples only fill the box', () => {
+  it('the ways to start only start the sentence; Other leaves the box to you', () => {
     at('/', <HomeView />)
-    fireEvent.click(screen.getByRole('button', { name: 'I have an idea I want to test' }))
-    expect(screen.getByLabelText(/In your own words/).value).toBe('I have an idea I want to test: ')
+    const box = screen.getByLabelText(/In your own words/)
+    fireEvent.click(screen.getByRole('button', { name: 'Other (enter your own text)' }))
+    expect(box.value).toBe('')
+    expect(document.activeElement).toBe(box)
+    fireEvent.click(screen.getByRole('button', { name: "I need to understand my client's and their users' needs" }))
+    expect(box.value).toBe("I need to understand my client's needs and their users' needs: ")
+    fireEvent.click(screen.getByRole('button', { name: 'I want to validate an idea or a concept' }))
+    expect(box.value).toMatch(/^I need to understand/)                     // never overwrites what is there
+    expect(readStart(box.value).situation.value).toBe('client')
+    expect(readStart('I want to validate an idea or a concept: a gym app').situation.value).toBe('idea')
+    expect(readStart('I have a problem I want to solve: x').situation).toBeUndefined()   // asked, not guessed
     expect(screen.getByRole('heading', { level: 1, name: 'What problem are you working on?' })).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
   })
@@ -70,7 +80,9 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(screen.getByText(/Assumed by Copilot: About an hour/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Skip: Who will see/ }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start new project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Your path' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Start this path' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
     const saved = store.saved[0]
     expect(saved).toMatchObject({ title: 'Gym churn', projectType: 'idea', deepResearchEnabled: true, researchSettings: { enabled: true } })
@@ -78,6 +90,10 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(saved.intakeAnswers.time).toMatchObject({ value: '1h', by: 'copilot' })
     expect(saved.intakeAnswers.audience).toMatchObject({ value: null, by: 'skipped' })
     expect(saved.desiredOutputs.map((o) => o.key)).toEqual(['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary'])
+    // The path you approved is saved with the project, computed by code (CP-5, §6).
+    expect(saved.pathPlan).toMatchObject({ version: 1, verdict: true, approvedBy: 'you' })
+    expect(saved.pathPlan.steps.map((s) => s.key)).toEqual(['framing', 'painMap', 'concepts', 'feasibility', 'scorecard', 'evidence', 'summary'])
+    expect(saved.pathPlan.steps.find((s) => s.key === 'feasibility')).toMatchObject({ autoAdded: true })
   })
 
   it('a client start: the situation is not asked again, Improve with Copilot fills the box, Save as draft keeps it', async () => {

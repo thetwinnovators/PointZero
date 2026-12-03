@@ -41,8 +41,9 @@ export interface FieldSpec {
 // 13: businessModel, operationsMap, stakeholders, intents, discoveryRuns (D3).
 // 14: valueProposition, personas, journeys, uxFindings, researchPlan, uxSource (D4).
 // 15: projectType, intakeAnswers, desiredOutputs (One Start, P2).
+// 16: pathPlan (One Start, P3).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 15
+export const SCHEMA_VERSION = 16
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -183,6 +184,11 @@ export const FIELDS: readonly FieldSpec[] = [
   // The outputs chosen at the start: [{ key, name, depth?, skip? }]
   // (src/pointzero/core/outputs.js keys).
   { key: 'desiredOutputs',      column: 'desired_outputs_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
+  // ── Schema 16 (P3) ── The path you approved (pathBuilder.js pathPlanOf):
+  // { version, steps: [{ key, name, depth, skip, minutes, runs, autoAdded,
+  // reason, why, ready }], order, settings, totals, stages, verdict,
+  // approvedAt, approvedBy, history }. Computed by code, never the model.
+  { key: 'pathPlan',            column: 'path_plan_json',        kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

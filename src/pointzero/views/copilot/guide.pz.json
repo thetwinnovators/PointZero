@@ -268,7 +268,7 @@
         },
         {
           "anchor": "home.start.example",
-          "text": "Or start from an example. It only fills the box; nothing is chosen for you."
+          "text": "Or pick how to start: it only starts the sentence in the box, and Other leaves it to you. Nothing is chosen for you."
         },
         {
           "anchor": "home.start.continue",

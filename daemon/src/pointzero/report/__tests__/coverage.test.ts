@@ -66,6 +66,7 @@ const IDEA: Record<string, [unknown, string?]> = {
   projectType: ['mixed', 'Idea and users'],
   intakeAnswers: [{ audience: { value: 'team', label: m('intakeAnswers'), question: 'Who will see the result?', by: 'copilot' } }, `${m('intakeAnswers')} (assumed by Copilot)`],
   desiredOutputs: [[{ key: 'personas', name: m('desiredOutputs') }], m('desiredOutputs')],
+  pathPlan: [{ version: 2, approvedAt: AT, steps: [{ key: 'personas', name: m('pathPlan'), depth: 'deep', skip: false, autoAdded: true }] }, `${m('pathPlan')} (Deep, added for another output)`],
 }
 
 const CLIENT: Record<string, [unknown, string?]> = {
@@ -107,6 +108,7 @@ const CLIENT: Record<string, [unknown, string?]> = {
   projectType: ['client', 'Client discovery'],
   intakeAnswers: [{ ...(IDEA['intakeAnswers']![0] as object), clientName: { value: 'Northwind', label: 'Northwind', question: "What is the client's name?", by: 'you' } }, IDEA['intakeAnswers']![1]],
   desiredOutputs: IDEA['desiredOutputs']!,
+  pathPlan: IDEA['pathPlan']!,
 }
 
 const build = (samples: Record<string, [unknown, string?]>): SprintItem =>

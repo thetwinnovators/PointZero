@@ -37,26 +37,26 @@
     },
     {
       "id": "home.composer.start",
-      "label": "Start new project",
-      "description": "The primary button under the quick questions.",
-      "does": "Creates the project with your answers, its type and the outputs they point to, and opens it: Frame for client discovery, the discovery questions otherwise.",
+      "label": "Start this path",
+      "description": "The primary button under Your path.",
+      "does": "Creates the project with your answers, its type and Your path, and opens it: Frame for client discovery, the discovery questions otherwise.",
       "affects": "Creates a new project.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Start is available once what you wrote has at least 40 characters and there is a project name. Questions you did not answer count as skipped.",
-      "explain": "Start saves the project, the answers you gave (marked as yours, assumed by Copilot, or skipped) and the proposed outputs, then opens it."
+      "help": "Start is available once there is at least one output in the path. Questions you did not answer count as skipped.",
+      "explain": "Start saves the project, your answers (marked as yours, assumed by Copilot, or skipped) and the path you approved, then opens it."
     },
     {
       "id": "home.composer.save-draft",
       "label": "Save as draft",
-      "description": "Secondary action under the quick questions.",
+      "description": "Secondary action under the quick questions and Your path.",
       "does": "Saves the project without starting it and opens the Projects list.",
       "affects": "Creates a new project with Draft status.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Use Save as draft to keep the project for later, with the answers so far.",
+      "help": "Use Save as draft to keep the project for later, with your answers and the outputs you chose.",
       "explain": "Saves the problem as a draft project; you can open and start it later from the Projects list."
     },
     {
@@ -124,7 +124,7 @@
     {
       "id": "home.client.do-it",
       "label": "Do it for me",
-      "description": "Secondary button beside Start on the quick questions, for client discovery.",
+      "description": "Secondary button beside Start this path, for client discovery.",
       "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked Assumed by AI.",
       "affects": "Creates a new project and fills its intake with guesses for you to check.",
       "appearsOn": [
@@ -149,11 +149,11 @@
         "page.home"
       ],
       "id": "home.start.example",
-      "label": "Examples",
-      "description": "Three example starts under the box: an idea to test, a client meeting, understanding your users.",
-      "does": "Fills the empty box with the start of a sentence. It chooses nothing; you finish the sentence.",
-      "help": "Click an example to start the sentence, then finish it in your own words.",
-      "explain": "The examples only fill the box. What kind of project it is comes from what you write and the quick questions."
+      "label": "Ways to start",
+      "description": "Four buttons under the box: a problem to solve, a client and their users, an idea or concept to validate, and Other.",
+      "does": "Starts the sentence in an empty box; Other puts the cursor in the box for your own words. They choose nothing themselves.",
+      "help": "Pick one, then finish the sentence in your own words.",
+      "explain": "What kind of project it is comes from what you write and the quick questions, not from these buttons."
     },
     {
       "appearsOn": [

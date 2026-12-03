@@ -81,11 +81,11 @@ describe('sprint fields', () => {
     expect(it).toMatchObject({ title: 'Old sprint', status: 'complete', schemaVersion: SCHEMA_VERSION, researchRuns: [], researchRaw: {}, researchSettings: null, disposition: null, pillarCoverage: null, verdictHistory: [], contextWarnings: {}, copilotHistory: [], copilotSessions: [], copilotAssumptions: [], projectContext: null, reviewItems: [], reviewSignoff: null, provenance: {} })
   })
 
-  it('a schema 14 database upgrades to 15: the project type comes from the mode, the start fields are empty', () => {
+  it('a schema 14 database upgrades to the current schema: the project type comes from the mode, the start fields are empty', () => {
     svc.close()
     const path = join(tmp, 'v14.db')
     const old = new Database(path)
-    const v14 = FIELDS.filter((f) => !['project_type', 'intake_answers_json', 'desired_outputs_json'].includes(f.column))
+    const v14 = FIELDS.filter((f) => !['project_type', 'intake_answers_json', 'desired_outputs_json', 'path_plan_json'].includes(f.column))
     old.prepare(`CREATE TABLE sprints (${v14.map(columnSql).join(', ')})`).run()
     const ins = old.prepare(`INSERT INTO sprints (id, title, problem_statement, status, project_mode, created_at, updated_at, schema_version)
       VALUES (?, 't', 'p', 'draft', ?, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', 14)`)
@@ -93,7 +93,7 @@ describe('sprint fields', () => {
     ins.run('i', 'idea')
     old.close()
     svc = new SprintService(path)
-    expect(svc.getItem('c')).toMatchObject({ projectMode: 'client_discovery', projectType: 'client', intakeAnswers: {}, desiredOutputs: [], schemaVersion: 15 })
+    expect(svc.getItem('c')).toMatchObject({ projectMode: 'client_discovery', projectType: 'client', intakeAnswers: {}, desiredOutputs: [], schemaVersion: SCHEMA_VERSION, pathPlan: null })
     expect(svc.getItem('i')).toMatchObject({ projectMode: 'idea', projectType: 'idea' })
   })
 

@@ -1,0 +1,312 @@
+{
+  "components": [
+    {
+      "id": "home.path",
+      "label": "Your path step",
+      "description": "The third step of New project, after the quick questions.",
+      "does": "Shows Your path, and saves it with the project when you start.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Check the steps, change what you like, then Start this path.",
+      "explain": "Nothing runs until you start; the path is saved with the project."
+    },
+    {
+      "id": "path.screen",
+      "label": "Your path",
+      "description": "The ordered steps PointZero proposes from your answers, with time and model runs.",
+      "does": "Shows each step, why it is there, what was added for you, and what else is available.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Change the path with Edit path, Also available, or the buttons on each step.",
+      "explain": "The order, what each output needs, and the estimates are computed by PointZero from fixed rules, never by the model."
+    },
+    {
+      "id": "path.steps",
+      "label": "Steps",
+      "description": "The numbered list of steps in Your path.",
+      "does": "Lists the outputs in the order they will be made.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "The first eight steps are shown; Show all lists the rest.",
+      "explain": "A step comes after everything it needs."
+    },
+    {
+      "id": "path.step",
+      "label": "Step",
+      "description": "One step of Your path.",
+      "does": "Shows the output, its time, Why this?, and why it was added if you did not choose it.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use the buttons under it to change depth, skip, move or remove it.",
+      "explain": "Labels such as AI and Hypothesis stay on the output whatever path you choose."
+    },
+    {
+      "id": "path.step.depth",
+      "label": "Depth",
+      "description": "Quick, Standard or Deep for one step, each with a one-line description.",
+      "does": "Sets how much detail the output gets, and how long it takes.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Pick Quick for a first pass, Deep for more detail and checking.",
+      "explain": "The time estimate changes with the depth; Standard is the default."
+    },
+    {
+      "id": "path.step.example",
+      "label": "See an example",
+      "description": "Under each step.",
+      "does": "Shows what this output looks like, from a made-up sample project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use it to see what you are choosing.",
+      "explain": "The example is sample content, never your project."
+    },
+    {
+      "id": "path.step.skip",
+      "label": "Skip for now",
+      "description": "Under each step.",
+      "does": "Keeps the step in the path but leaves it out of the run and the estimate.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Skip a step you want later; Include again brings it back.",
+      "explain": "Steps that need a skipped step say so, and use what exists."
+    },
+    {
+      "id": "path.step.up",
+      "label": "Move up",
+      "description": "Under each step.",
+      "does": "Moves the step one place earlier, if it does not need the step before it.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "If the move is not possible, the reason is shown.",
+      "explain": "A step can never come before what it needs."
+    },
+    {
+      "id": "path.step.down",
+      "label": "Move down",
+      "description": "Under each step.",
+      "does": "Moves the step one place later, if the next step does not need it.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "If the move is not possible, the reason is shown.",
+      "explain": "A step can never come before what it needs."
+    },
+    {
+      "id": "path.step.remove",
+      "label": "Remove",
+      "description": "Under each step.",
+      "does": "Takes the output out of the path. If other outputs need it, PointZero first says which and asks.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Remove what you do not want; Undo puts it back.",
+      "explain": "Nothing is removed silently."
+    },
+    {
+      "id": "path.steps.all",
+      "label": "Show all steps",
+      "description": "Under the step list when there are more than eight.",
+      "does": "Shows every step, or the first eight again.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use it to see the whole path.",
+      "explain": "Long paths show eight steps at first to stay readable."
+    },
+    {
+      "id": "path.also",
+      "label": "Also available",
+      "description": "Under the steps.",
+      "does": "Lists every output not in your path, each with Add.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Add any output; what it needs is added too, and marked.",
+      "explain": "Nothing is hidden: every output PointZero can make is listed here or in the path."
+    },
+    {
+      "id": "path.also.add",
+      "label": "Add",
+      "description": "Beside each output under Also available.",
+      "does": "Adds the output, and anything it needs, to the path.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Click Add; Undo takes it out again.",
+      "explain": "What it needs is added and marked \"Added for you\"."
+    },
+    {
+      "id": "path.edit",
+      "label": "Edit path",
+      "description": "Under Your path.",
+      "does": "Opens the output picker, with presets, search and every output as a card; Done goes back.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use it to choose outputs by card, or start from a preset.",
+      "explain": "The picker and Your path change the same choice."
+    },
+    {
+      "id": "path.back",
+      "label": "Back to questions",
+      "description": "Under Your path.",
+      "does": "Returns to the quick questions, keeping your path.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use it to change an answer.",
+      "explain": "If your answers point to different outputs, the path starts again from what they now point to."
+    },
+    {
+      "id": "path.undo",
+      "label": "Undo",
+      "description": "Beside the message after a change.",
+      "does": "Puts back the outputs you had before the last change.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Click Undo right after a change you did not mean.",
+      "explain": "Only the last change can be undone this way."
+    },
+    {
+      "id": "path.picker",
+      "label": "Choose your outputs",
+      "description": "The output picker, opened by Edit path.",
+      "does": "Shows presets, search, and every output as a card in five groups.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Tick the cards you want; a preset replaces the choice.",
+      "explain": "A ticked card has a check, a border and the word Selected; one added for another output says \"In your path\" and why."
+    },
+    {
+      "id": "path.preset",
+      "label": "Preset",
+      "description": "One of the presets at the top of the picker, with Recommend for me first.",
+      "does": "Replaces your choice with the preset's outputs.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Start from a preset, then change it.",
+      "explain": "Recommend for me uses your answers, by fixed rules. The presets are fixed for now."
+    },
+    {
+      "id": "path.picker.search",
+      "label": "Search outputs",
+      "description": "Above the output cards.",
+      "does": "Shows only outputs whose name, description or use matches.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Type a word such as empathy or verdict.",
+      "explain": "Search covers every output in the catalog."
+    },
+    {
+      "id": "path.output",
+      "label": "Output card",
+      "description": "One output in the picker.",
+      "does": "Shows its name, a small preview, what it is good for, its time and what it needs; ticking it adds it to the path.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Tick to add, untick to remove.",
+      "explain": "Removing an output others need asks first."
+    },
+    {
+      "id": "path.output.example",
+      "label": "See an example",
+      "description": "On each output card.",
+      "does": "Shows what this output looks like, from a made-up sample project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use it before choosing.",
+      "explain": "The example is sample content, never your project."
+    },
+    {
+      "id": "path.example",
+      "label": "Example",
+      "description": "A dialog with a sample output.",
+      "does": "Shows the output for a made-up project, marked as a sample.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Close it with Close or Escape.",
+      "explain": "Sample content is never mixed with your project."
+    },
+    {
+      "id": "path.example.close",
+      "label": "Close",
+      "description": "Top right of the example.",
+      "does": "Closes the example.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Click Close or press Escape.",
+      "explain": "Focus returns to where you were."
+    },
+    {
+      "id": "path.remove",
+      "label": "Remove outputs?",
+      "description": "A dialog when what you remove is needed by other outputs.",
+      "does": "Says what else would be removed, and asks first.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Remove them, or keep them.",
+      "explain": "Nothing is removed silently (CP-7)."
+    },
+    {
+      "id": "path.remove.confirm",
+      "label": "Remove them",
+      "description": "In the remove dialog.",
+      "does": "Removes the output and the outputs that need it.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Undo puts them back.",
+      "explain": "You can add any of them again from Also available."
+    },
+    {
+      "id": "path.remove.cancel",
+      "label": "Keep them",
+      "description": "In the remove dialog.",
+      "does": "Keeps everything as it was.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use it if you changed your mind.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "path.remove.close",
+      "label": "Close",
+      "description": "Top right of the remove dialog.",
+      "does": "Closes the dialog without removing anything.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Click Close or press Escape.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "home.questions.continue",
+      "label": "Continue to your path",
+      "description": "Under the quick questions.",
+      "does": "Shows Your path: the outputs your answers point to, as steps you can change.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Continue once what you wrote and the project name are ready.",
+      "explain": "Nothing is saved or run until you start the path."
+    }
+  ]
+}

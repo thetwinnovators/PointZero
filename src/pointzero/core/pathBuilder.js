@@ -17,15 +17,15 @@ const byCatalog = (a, b) => INDEX[a] - INDEX[b]
 const list = (keys) => keys.map((k) => outputOf(k).name)
 const and = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-/** { key → { depth, skip } } from a selection, unknown keys set aside. */
+/** { key → { depth, skip } } from a selection (undefined where it says nothing), unknown keys set aside. */
 export function normalize(selection) {
   const chosen = new Map()
   const ignored = []
   for (const s of Array.isArray(selection) ? selection : []) {
     const key = typeof s === 'string' ? s : s?.key
     if (!outputOf(key)) { ignored.push(String(key)); continue }
-    const depth = FACTOR[s?.depth] ? s.depth : DEFAULT_DEPTH
-    chosen.set(key, { depth, skip: !!s?.skip })
+    // Only what the selection says; the rest comes from `settings` or the defaults.
+    chosen.set(key, { depth: FACTOR[s?.depth] ? s.depth : undefined, skip: s?.skip === undefined ? undefined : !!s.skip })
   }
   return { chosen, ignored }
 }
@@ -54,7 +54,7 @@ export function dependentsOf(key, keys) {
  *   verdict        whether the path gives an idea verdict (CP-11)
  *   ignored        keys that are not in the catalog
  */
-export function buildPath(selection, { order = [], item = null } = {}) {
+export function buildPath(selection, { order = [], item = null, settings = {} } = {}) {
   const { chosen, ignored } = normalize(selection)
 
   // Prerequisites: added once, with who asked for them.
@@ -83,11 +83,17 @@ export function buildPath(selection, { order = [], item = null } = {}) {
     done.add(ready[0])
   }
 
-  const skipped = new Set(placed.filter((k) => chosen.get(k)?.skip))
+  // Depth and "skip for now" for a step that was added for another one come
+  // from `settings` ({ key: { depth, skip } }), so it stays marked as added.
+  const setting = (k) => {
+    const c = chosen.get(k) ?? {}
+    return { depth: c.depth ?? settings[k]?.depth, skip: c.skip ?? settings[k]?.skip ?? false }
+  }
+  const skipped = new Set(placed.filter((k) => setting(k).skip))
   const steps = placed.map((key, i) => {
     const o = outputOf(key)
     const c = chosen.get(key)
-    const depth = c?.depth ?? DEFAULT_DEPTH
+    const depth = FACTOR[setting(key).depth] ? setting(key).depth : DEFAULT_DEPTH
     const askers = requested.get(key)
     const blockedBy = prerequisitesOf(key).filter((p) => skipped.has(p))
     const missing = o.input && item && !hasValue(item[o.input.key])
@@ -174,4 +180,29 @@ export function moveStep(path, key, by) {
   next[i] = keys[j]
   next[j] = keys[i]
   return { order: next }
+}
+
+/** The selection with `key` added (once). */
+export function addOutput(selection, key) {
+  const list = Array.isArray(selection) ? selection : []
+  if (!outputOf(key) || list.some((s) => (typeof s === 'string' ? s : s?.key) === key)) return list
+  return [...list, key]
+}
+
+/**
+ * The path as it is stored on the project (`pathPlan`, §6): the ordered
+ * steps with their estimates, why-this lines and added-for reasons, the
+ * totals, and a history of who changed it. A new version is added to the
+ * history only when the steps differ from the last one.
+ */
+export function pathPlanOf(path, { order = [], settings = {}, previous = null, by = 'you', change = 'approved', at = new Date().toISOString() } = {}) {
+  const steps = path.steps.map((s) => ({
+    key: s.key, name: s.name, depth: s.depth, skip: s.skip, minutes: s.minutes, runs: s.runs,
+    autoAdded: s.autoAdded, reason: s.reason, why: s.why, ready: s.ready,
+  }))
+  const history = Array.isArray(previous?.history) ? [...previous.history] : []
+  const same = previous && JSON.stringify(previous.steps) === JSON.stringify(steps)
+  const version = same ? previous.version : (previous?.version ?? 0) + 1
+  if (!same) history.push({ version, at, by, change, steps: steps.map((s) => s.key) })
+  return { version, steps, order, settings, totals: path.totals, stages: path.stages, verdict: path.verdict, approvedAt: at, approvedBy: by, history }
 }

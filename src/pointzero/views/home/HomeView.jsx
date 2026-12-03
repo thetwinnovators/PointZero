@@ -8,7 +8,11 @@
 // from the answers and shown as "Looks like: … Change". Start new project
 // saves the answers, the type and the outputs they point to, and opens the
 // workspace for that type: Frame for client discovery, the discovery
-// questions for an idea. The path screen comes in P3.
+// questions for an idea.
+//
+// P3: after the questions, Your path (views/path/PathScreen.jsx) shows the
+// outputs the answers point to as ordered steps, which you can change before
+// anything runs; "Start this path" saves the path with the project.
 //
 // Layout from the user's reference (2026-12-01) in the PRD's light palette:
 // a headline, one large box on a frosted glass panel above the waves, a strip
@@ -23,6 +27,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
 import { TypeTag, Question } from './StartQuestions.jsx'
+import PathScreen from '../path/PathScreen.jsx'
+import { buildPath, pathPlanOf } from '../../core/pathBuilder.js'
 import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle } from '../../core/clientDiscovery.js'
 import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
@@ -51,11 +57,14 @@ const IDEA_STEPS = [
 ]
 const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
 
-// Examples that only fill the box (CP-1): they choose nothing.
+// Ways to start (user, 2026-12-03). They only start the sentence in the box
+// (CP-1: they choose nothing themselves); the quick questions then read the
+// situation from it. Other leaves the box empty for your own words.
 const EXAMPLES = [
-  { label: 'I have an idea I want to test', text: 'I have an idea I want to test: ' },
-  { label: "I'm preparing for a client", text: "I'm preparing for a meeting with my client about " },
-  { label: 'I want to understand my users', text: 'I want to understand my users: ' },
+  { label: 'I have a problem statement that I want to solve', text: 'I have a problem I want to solve: ' },
+  { label: "I need to understand my client's and their users' needs", text: "I need to understand my client's needs and their users' needs: " },
+  { label: 'I want to validate an idea or a concept', text: 'I want to validate an idea or a concept: ' },
+  { label: 'Other (enter your own text)', text: null },
 ]
 
 /** Who wrote the statement and the title. A proposed title comes from your own statement, by rule, not by the AI: it is yours. */
@@ -107,11 +116,17 @@ export default function HomeView() {
   const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
   // Whether the model server is on another computer (CD-14's warning).
   const [remote, setRemote] = useState(false)
+  // Your path: the outputs you chose, your preferred order, depth and skip per
+  // output, and which recommendation they started from.
+  const [selection, setSelection] = useState([])
+  const [order, setOrder] = useState([])
+  const [settings, setSettings] = useState({})
+  const [pathFrom, setPathFrom] = useState(null)
 
   const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
   const inferred = inferProjectType(all)
-  const type = step === 'questions' ? inferred.type : inferProjectType(readStart(statement)).type
-  const round2 = step === 'questions' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
+  const type = step !== 'start' ? inferred.type : inferProjectType(readStart(statement)).type
+  const round2 = step !== 'start' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
   const clientName = String(answers.clientName?.value ?? '')
 
   useEffect(() => {
@@ -178,6 +193,18 @@ export default function HomeView() {
   }
 
   const setAnswer = (key, a) => setAnswers((prev) => ({ ...prev, [key]: a }))
+  const recommended = recommend(all)
+
+  /** Your path. It starts from what the answers recommend (decision 2), and
+   *  starts again only when the recommendation changes. */
+  function goPath() {
+    setTried(true)
+    if (!canStart) return
+    const key = recommended.outputs.join()
+    if (pathFrom !== key) { setSelection([...recommended.outputs]); setOrder([]); setSettings({}); setPathFrom(key) }
+    setTried(false)
+    setStep('path')
+  }
 
   /** Save the project from the start text and the answers; open it, or the Projects list for a draft. */
   async function finish({ draft = false, guess = false } = {}) {
@@ -188,8 +215,11 @@ export default function HomeView() {
       const at = new Date().toISOString()
       const keys = [...asked, ...round2.map((q) => q.key), ...(type === 'client' ? ['clientName'] : []), ...Object.keys(fromStart)]
       const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
-      const desiredOutputs = recommend(all).outputs.map((key) => ({ key, name: outputOf(key).name }))
-      const start = { projectType: type, intakeAnswers, desiredOutputs }
+      const chosen = step === 'path' ? selection : recommended.outputs
+      const desiredOutputs = chosen.map((key) => ({ key, name: outputOf(key).name, ...(settings[key] ?? {}) }))
+      // The path you approved, computed by code (CP-5); a draft keeps only the choice.
+      const pathPlan = step === 'path' && !draft ? pathPlanOf(buildPath(selection, { order, settings }), { order, settings, at }) : null
+      const start = { projectType: type, intakeAnswers, desiredOutputs, pathPlan }
       const text = statement.trim()
       let item
       if (type === 'client') {
@@ -280,11 +310,14 @@ export default function HomeView() {
         />
 
         <div className="flex flex-col gap-2">
-          <p id="home-examples" className="text-caption text-ink">Or start from an example. It only fills the box; nothing is chosen for you.</p>
+          <p id="home-examples" className="text-caption text-ink">Or pick how to start. It only starts the sentence in the box; you finish it.</p>
           <div role="group" aria-labelledby="home-examples" className="flex flex-wrap gap-2">
             {EXAMPLES.map((x) => (
               <button key={x.label} type="button" data-pz-id="home.start.example"
-                onClick={() => { setStatement((p) => (p.trim() ? p : x.text)); youEdit('problemStatement') }}
+                onClick={() => {
+                  if (x.text) { setStatement((p) => (p.trim() ? p : x.text)); youEdit('problemStatement') }
+                  document.querySelector('textarea[data-pz-id="home.composer.statement"]')?.focus()
+                }}
                 className="rounded-sm border border-line bg-page/80 px-3 py-1.5 text-caption font-medium text-ink transition-colors duration-200 ease-out-soft hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                 {x.label}
               </button>
@@ -308,8 +341,8 @@ export default function HomeView() {
           <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{check.reason}</p>
         )}
       </form>
-      ) : (
-      <form data-pz-id="home.questions" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); finish() }} noValidate>
+      ) : step === 'questions' ? (
+      <form data-pz-id="home.questions" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); goPath() }} noValidate>
         <div className="flex flex-col gap-1">
           <p className="text-caption text-ink">You wrote</p>
           <p className="line-clamp-3 text-body text-ink">{statement.trim()}</p>
@@ -379,7 +412,7 @@ export default function HomeView() {
         )}
 
         <p className="text-caption text-ink">
-          Your answers point to these outputs: {recommend(all).outputs.map((k) => outputOf(k).name).join(', ')}. They are saved with the project.
+          Your answers point to: {recommended.outputs.map((k) => outputOf(k).name).join(', ')}. You can change them on the next screen.
         </p>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -389,19 +422,42 @@ export default function HomeView() {
           <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => finish({ draft: true })} disabled={!statement.trim() || busy}>
             Save as draft
           </Button>
-          {type === 'client' && (
-            // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
-            <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => finish({ guess: true })} disabled={!canStart || busy}>
-              Do it for me
-            </Button>
-          )}
-          <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={type === 'client' ? '' : 'ml-auto'} disabled={!canStart || busy} loading={busy}>
-            Start new project
+          <Button pzId="home.questions.continue" type="submit" variant="primary" iconRight={ArrowRight} className="ml-auto" disabled={!canStart || busy}>
+            Continue to your path
           </Button>
         </div>
         {!canStart && (
           <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{titleCheck.reason}</p>
         )}
+      </form>
+      ) : (
+      <form data-pz-id="home.path" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); finish() }} noValidate>
+        <PathScreen
+          selection={selection} onSelection={setSelection}
+          order={order} onOrder={setOrder}
+          settings={settings} onSettings={setSettings}
+          recommended={recommended}
+          item={{ uxSource: null }}
+          typeTag={<TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
+          actions={<>
+            <Button pzId="path.back" variant="tertiary" icon={ArrowLeft} onClick={() => setStep('questions')} disabled={busy}>
+              Back to questions
+            </Button>
+            <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => finish({ draft: true })} disabled={!statement.trim() || busy}>
+              Save as draft
+            </Button>
+            {type === 'client' && (
+              // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
+              <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => finish({ guess: true })} disabled={!canStart || !selection.length || busy}>
+                Do it for me
+              </Button>
+            )}
+            <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={type === 'client' ? '' : 'ml-auto'} disabled={!canStart || !selection.length || busy} loading={busy}>
+              Start this path
+            </Button>
+          </>}
+        />
+        {!selection.length && <p className="-mt-3 text-right text-caption text-ink" aria-live="polite">Add at least one output to start.</p>}
       </form>
       )}
       </div>

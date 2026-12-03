@@ -17,7 +17,7 @@ beforeEach(() => { localStorage.clear(); localStorage.setItem('pz_sprints_import
 describe('schema version', () => {
   it('a new project is the current version', async () => {
     const { createItem, SCHEMA_VERSION } = await import('../storage.js')
-    expect(SCHEMA_VERSION).toBe(15)
+    expect(SCHEMA_VERSION).toBe(16)
     expect(createItem('t', 'p').schemaVersion).toBe(SCHEMA_VERSION)
   })
 

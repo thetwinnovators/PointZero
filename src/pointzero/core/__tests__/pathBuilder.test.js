@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { CATALOG, GROUPS, PRESETS, DEPTHS, OUTPUT_KEYS, outputOf, searchCatalog } from '../outputs.js'
-import { buildPath, prerequisitesOf, removalEffect, removeOutput, moveStep, estimateText } from '../pathBuilder.js'
+import { buildPath, prerequisitesOf, removalEffect, removeOutput, moveStep, estimateText, addOutput, pathPlanOf } from '../pathBuilder.js'
 
 const keys = (p) => p.steps.map((s) => s.key)
 
@@ -163,5 +163,31 @@ describe('changing the path', () => {
   it('keeps the person\'s order only where dependencies allow', () => {
     const p = buildPath(['painMap', 'interviewGuide'], { order: ['painMap', 'interviewGuide', 'framing'] })
     expect(keys(p)).toEqual(['framing', 'painMap', 'interviewGuide'])
+  })
+})
+
+describe('settings and the stored plan (P3)', () => {
+  it('sets depth and skip on an added prerequisite without making it chosen', () => {
+    const p = buildPath(['journey'], { settings: { personas: { depth: 'quick', skip: true } } })
+    const personas = p.steps.find((s) => s.key === 'personas')
+    expect(personas).toMatchObject({ autoAdded: true, depth: 'quick', skip: true })
+    expect(p.steps.find((s) => s.key === 'journey').blockedBy).toEqual(['Personas (hypothesis)'])
+  })
+
+  it('adds an output once', () => {
+    expect(addOutput(['framing'], 'painMap')).toEqual(['framing', 'painMap'])
+    expect(addOutput(['framing'], 'framing')).toEqual(['framing'])
+    expect(addOutput(['framing'], 'nope')).toEqual(['framing'])
+  })
+
+  it('stores the path with a version history, adding a version only when the steps change', () => {
+    const a = pathPlanOf(buildPath(['journey']), { at: 'T1' })
+    expect(a).toMatchObject({ version: 1, verdict: false, approvedBy: 'you' })
+    expect(a.steps.map((s) => s.key)).toEqual(['tracker', 'personas', 'journey'])
+    expect(a.steps[1]).toMatchObject({ autoAdded: true, reason: expect.stringMatching(/needs Personas/) })
+    expect(pathPlanOf(buildPath(['journey']), { previous: a, at: 'T2' }).history).toHaveLength(1)
+    const b = pathPlanOf(buildPath(['journey', 'scorecard']), { previous: a, at: 'T3', change: 'added Idea scorecard' })
+    expect(b.version).toBe(2)
+    expect(b.history.map((h) => h.change)).toEqual(['approved', 'added Idea scorecard'])
   })
 })

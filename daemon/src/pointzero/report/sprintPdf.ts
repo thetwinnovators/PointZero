@@ -984,6 +984,7 @@ export function attachmentsSection(files: AttachmentInfo[] | undefined): string 
 
 /** How the run went: status, errors per stage, prompts near the context limit, research runs, tools, the log. */
 /** The project types of src/pointzero/core/questionnaire.js. */
+const DEPTH_LABEL: Record<string, string> = { quick: 'Quick', standard: 'Standard', deep: 'Deep' }
 const PROJECT_TYPE_LABEL: Record<string, string> = { idea: 'Evaluating an idea', client: 'Client discovery', mixed: 'Idea and users' }
 
 export function runSection(it: SprintItem): string {
@@ -1006,9 +1007,12 @@ export function runSection(it: SprintItem): string {
   ]
   const answers = Object.values(rec(it['intakeAnswers'])).map(rec).filter((a) => a['by'] !== 'skipped' && (str(a['label']) || str(a['value'])))
   const outputs = arr<unknown>(it['desiredOutputs']).map((o) => (typeof o === 'string' ? o : str(rec(o)['name']) || str(rec(o)['key']))).filter(Boolean)
+  const plan = arr<unknown>(rec(it['pathPlan'])['steps']).map(rec)
+  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null)
   const byNote = (by: unknown): string => (by === 'copilot' ? ' (assumed by Copilot)' : by === 'start' ? ' (from what you wrote)' : '')
   const startPart = `${answers.length ? `<h2>Answers at the start</h2><table class="kv">${answers.map((a) => `<tr><th>${esc(str(a['question']) || 'Answer')}</th><td>${esc((str(a['label']) || str(a['value'])) + byNote(a['by']))}</td></tr>`).join('')}</table>` : ''}
-    ${outputs.length ? `<h2>Outputs chosen at the start</h2><ul>${outputs.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}`
+    ${outputs.length ? `<h2>Outputs chosen at the start</h2><ul>${outputs.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}
+    ${plan.length ? `<h2>Your path${num(rec(it['pathPlan'])['version']) ? ` (version ${num(rec(it['pathPlan'])['version'])})` : ''}</h2><ol>${plan.map((p) => `<li>${esc(str(p['name']) || str(p['key']))} (${esc(DEPTH_LABEL[str(p['depth'])] ?? 'Standard')}${p['skip'] ? ', skipped for now' : ''}${p['autoAdded'] ? ', added for another output' : ''})</li>`).join('')}</ol>` : ''}`
   return `${pageHead('Appendix B', 'Run details', 'For whoever has to trust or repeat this: how the analysis ran and what went wrong, if anything.')}
     <table class="kv">${kv.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>
     ${startPart}
