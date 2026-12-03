@@ -161,6 +161,20 @@ function FirstStep({ first }) {
           <span className="text-caption text-ink">{first.when}</span>
         </div>
         <p className="text-body text-ink">{first.text}</p>
+        {/* What to expect, one line each (user, 2026-12-03). */}
+        {first.expect?.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-body font-semibold text-heading">What to expect</p>
+            <ol className="flex flex-col gap-1.5">
+              {first.expect.map((line, i) => (
+                <li key={line} className="flex items-start gap-2 text-body text-ink">
+                  <span aria-hidden="true" className="w-4 shrink-0 font-semibold tabular-nums text-primary">{i + 1}</span>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
     </div>
   )

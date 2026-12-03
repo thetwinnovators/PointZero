@@ -112,14 +112,25 @@ const FIRST_STEP = {
     name: 'Interview your target user',
     short: 'the interview',
     when: 'You, a few minutes',
-    text: 'PointZero writes discovery questions for the people who have this problem, not the ones you just answered. Ask them in a real conversation, or let PointZero simulate their answers. The analysis reads them, then makes the outputs below.',
+    // Says why, then what happens (user, 2026-12-03: "let the user know what they should expect").
+    text: 'To make the outputs below, PointZero needs to hear from the people who have this problem.',
+    expect: [
+      'PointZero helps you write discovery questions for them.',
+      'You interview real people, or PointZero interviews simulated users for you.',
+      'Their answers shape every output below.',
+    ],
     button: 'Start with step 1: interview your target user',
   },
   client: {
     name: 'Frame what you know about the client',
     short: 'framing the client',
     when: 'You, a few minutes',
-    text: 'Record what you know about the client and the problem: what they told you, what is public, and what you are assuming. The outputs below draw on it.',
+    text: 'To make the outputs below, PointZero needs what you know about the client and the problem.',
+    expect: [
+      'You record what the client told you.',
+      'You add what is public, and mark what you are assuming.',
+      'The outputs below draw on it.',
+    ],
     button: 'Start with step 1: frame the client',
   },
 }
