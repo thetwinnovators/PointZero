@@ -220,6 +220,36 @@
       "avoid": [
         "study plan"
       ]
+    },
+    {
+      "id": "term.outside-evidence",
+      "use": "outside evidence",
+      "definition": "Evidence that is not the model's own: your notes and interviews, files you attached, and sources you confirmed. BUILD needs it on 60% of the scored pillars.",
+      "avoid": [
+        "have evidence that is not the model's own",
+        "pillars have evidence that"
+      ],
+      "decided": "2026-12-03 (usability test, F9): \"0 of 5 pillars have evidence that is not the model's own\" was hard to parse; core/coverage.js outsideEvidence() says it one way."
+    },
+    {
+      "id": "term.analysis-stage-names",
+      "use": "the path's output names (Problem statement and framing, Idea scorecard and verdict, Executive summary)",
+      "definition": "The analysis stages carry the names of the outputs your path lists, so the path and the analysis agree.",
+      "avoid": [
+        "Problem [Dd]econstruction"
+      ],
+      "decided": "2026-12-03 (usability test, F9): the path promised outputs the analysis showed under other names."
+    },
+    {
+      "id": "term.decision-choice",
+      "use": "Go ahead, Park it, Drop it",
+      "definition": "Your decision on an idea, as the actions you will take. The verdict is PointZero's; this is yours.",
+      "avoid": [
+        "Recorded Validated",
+        "Recorded Parked",
+        "Recorded Dropped"
+      ],
+      "decided": "2026-12-03 (usability test, F9): Validated, Parked and Dropped read as things that had already happened."
     }
   ]
 }

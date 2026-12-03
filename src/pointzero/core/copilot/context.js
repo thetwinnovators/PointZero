@@ -9,7 +9,7 @@ import { isClientProject, clientFacts } from '../clientDiscovery.js'
 import { registerFacts } from '../hypotheses.js'
 import { discoveryFacts } from '../discovery.js'
 import { estimateTokens, ANSWER_RESERVE } from '../../lib/llm/context.js'
-import { coverageSummary } from '../coverage.js'
+import { coverageSummary, outsideEvidence } from '../coverage.js'
 import { whyNotBuild } from '../decision.js'
 import { itemVerdict, stageStates, PHASE_LABELS } from '../sprintFlow.js'
 import { mapPillars } from '../pillars.js'
@@ -39,7 +39,7 @@ export function sprintFacts(item, { phase, now = new Date() } = {}) {
     const { byPillar, unmapped } = mapPillars(item.stage5.pillars)
     lines.push(`Pillar scores (1–10): ${Object.entries(byPillar).map(([p, { entry }]) => `${p} ${entry?.score ?? '—'}`).join(', ')}`)
     if (unmapped.length) lines.push(`Left out of the score (not one of the five pillars): ${unmapped.map((u) => u.name).join(', ')}`)
-    lines.push(`Pillar coverage: ${cov.pillars.scored}/5. Evidence coverage: ${cov.evidence.backed} of ${cov.evidence.total} pillars have evidence that is not the model's own (BUILD needs 60%).`)
+    lines.push(`Pillar coverage: ${cov.pillars.scored}/5. Evidence coverage: ${outsideEvidence(cov.evidence.backed, cov.evidence.total)} (outside evidence: not the model's own; BUILD needs it on 60%).`)
   }
   if (item.compositeScore != null) lines.push(`Score (computed by PointZero): ${item.compositeScore}/100`)
   if (v) lines.push(`Verdict (computed by PointZero): ${v.verdict}. Reason: ${v.rationale}`)

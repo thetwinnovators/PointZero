@@ -70,14 +70,15 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     at('/', <HomeView />)
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
+    expect(screen.queryByText(/Looks like:/)).toBeNull()                       // asked, so not shown as a guess first
     for (const t of ["What's the situation?", 'What do you want to walk away with?', 'Who will see the result?', 'How much time do you have now?']) expect(screen.getByRole('group', { name: t })).toBeTruthy()
     expect(screen.getAllByText(/^Why we ask:/).length).toBeGreaterThanOrEqual(3)
 
     expect(screen.getByLabelText(/^Project name/).value).toBe('Independent gym owners lose members in the first…')
     fireEvent.change(screen.getByLabelText(/^Project name/), { target: { value: 'Gym churn' } })
     fireEvent.click(screen.getByRole('radio', { name: /^My own idea/ }))
-    expect(screen.getByRole('radio', { name: /^My own idea.*Selected/ }).checked).toBe(true)   // selected: check and word, not colour alone
+    expect(screen.getByRole('radio', { name: /^My own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
+    expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Let Copilot decide: How much time/ }))
     expect(screen.getByText(/Assumed by Copilot: About an hour/)).toBeTruthy()

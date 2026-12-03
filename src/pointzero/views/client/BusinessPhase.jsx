@@ -52,6 +52,8 @@ export default function BusinessPhase({ s, next }) {
   const { item } = s
   const [section, setSection] = useState('canvas')
   const [adding, setAdding] = useState(null)        // 'operations' | 'stakeholders' | a Canvas block key
+  // "Add what they said" records the client's answer; anything else you add is your own inference until you say otherwise (usability test, 2026-12-03).
+  const [fromClient, setFromClient] = useState(false)
   const draft = useSectionDraft(s)
   const showInRegister = useShowInRegister()
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
@@ -137,16 +139,16 @@ export default function BusinessPhase({ s, next }) {
                     {/* An empty costs or revenue block asks the question with its own button instead (one button per action). */}
                     {!(b.money && !cards.length && adding !== b.key) && (
                       <Button pzId="business.canvas.add" data-pz-entity-id={b.key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
-                        disabled={adding === b.key} onClick={() => setAdding(b.key)} />
+                        disabled={adding === b.key} onClick={() => { setFromClient(false); setAdding(b.key) }} />
                     )}
                   </div>
-                  {adding === b.key && form(b.money ? { block: b.key, basis: { kind: 'client' } } : { block: b.key })}
+                  {adding === b.key && form(b.money && fromClient ? { block: b.key, basis: { kind: 'client' } } : { block: b.key })}
                   {cards.map((e) => card(e, { compact: true }))}
                   {!cards.length && adding !== b.key && (b.money ? (
                     <div data-pz-id="business.canvas.ask" data-pz-entity-id={b.key} className="flex flex-col gap-2 rounded-sm border border-dashed border-line px-3 py-3">
                       <p className="text-caption font-normal text-ink">Not in the research yet. Ask the client:</p>
                       <p className="text-body text-ink">{b.question}</p>
-                      <span><Button pzId="business.canvas.answer" data-pz-entity-id={b.key} variant="tertiary" size="sm" icon={Plus} onClick={() => setAdding(b.key)}>Add what they said</Button></span>
+                      <span><Button pzId="business.canvas.answer" data-pz-entity-id={b.key} variant="tertiary" size="sm" icon={Plus} onClick={() => { setFromClient(true); setAdding(b.key) }}>Add what they said</Button></span>
                     </div>
                   ) : <p className="text-caption font-normal text-ink">Nothing yet.</p>)}
                 </section>

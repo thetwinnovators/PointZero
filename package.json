@@ -20,12 +20,13 @@
     "check:pointzero-bundle": "node scripts/pointzero/check-bundle.mjs",
     "check:pointzero-design": "node scripts/pointzero/check-design.mjs",
     "check:pointzero-terms": "node scripts/pointzero/check-terms.mjs",
+    "check:pointzero-words": "node scripts/pointzero/check-words.mjs",
     "check:pointzero-manifest": "node scripts/pointzero/check-manifest.mjs",
     "pointzero": "npm run build:pointzero && cd daemon && npm run pointzero",
     "test:pointzero": "vitest run src/pointzero && cd daemon && npx vitest run src/pointzero",
     "check:pointzero-names": "node scripts/pointzero/check-names.mjs && vitest run src/pointzero/core/__tests__/exportNames.test.js && cd daemon && npx vitest run src/pointzero/report/__tests__/exportNames.test.ts",
     "lint:pointzero": "eslint -c eslint.pointzero.config.js src/pointzero vite.pointzero.config.js eslint.pointzero.config.js scripts/pointzero",
-    "ci:pointzero": "npm run build:pointzero && npm run check:pointzero-bundle && npm run check:pointzero-names && npm run check:pointzero-design && npm run check:pointzero-manifest && npm run lint:pointzero && npm run test:pointzero"
+    "ci:pointzero": "npm run build:pointzero && npm run check:pointzero-bundle && npm run check:pointzero-names && npm run check:pointzero-design && npm run check:pointzero-terms && npm run check:pointzero-words && npm run check:pointzero-manifest && npm run lint:pointzero && npm run test:pointzero"
   },
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "5.3.0",

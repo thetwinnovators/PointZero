@@ -39,7 +39,7 @@ import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle } from '../../core/newSprint.js'
-import { readStart, questionsToAsk, questionOf, inferProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
+import { answered, readStart, questionsToAsk, questionOf, inferProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
 import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -405,7 +405,10 @@ export default function HomeView() {
           <p className="line-clamp-3 text-body text-ink">{statement.trim()}</p>
         </div>
 
-        <TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
+        {/* Until the situation is answered, "Looks like" would only be a default, then asked again (usability test, 2026-12-03). */}
+        {(!asked.includes('situation') || answered(all.situation) || typeChoice) && (
+          <TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
+        )}
 
         <div className="flex flex-col gap-4">
           {asked.map((k) => (
@@ -496,7 +499,7 @@ export default function HomeView() {
           item={{ uxSource: null }}
           key={pathFrom ?? 'path'}
           first={FIRST_STEP[type === 'client' ? 'client' : 'idea']}
-          box={box?.minutes ?? null} boxNote={box?.text ?? null}
+          box={box?.minutes ?? null} boxNote={box?.text ?? null} timeAnswered={answered(all.time)}
           context={{ statement, answers: all, item: { anonymize: anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }, clientProfile: { clientName: clientName.trim() } } }}
           typeTag={<TypeTag brief inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
           actions={<>

@@ -16,6 +16,18 @@ import { PILLAR_NAMES, mapPillars } from './pillars.js'
 export { PILLAR_NAMES }
 
 /**
+ * Evidence coverage in words, said one way everywhere (usability test,
+ * 2026-12-03: the old count-of-pillars sentence
+ * was hard to parse). Outside evidence: anything that is not the model's
+ * own, such as your notes, interviews and confirmed sources.
+ */
+export function outsideEvidence(backed, total) {
+  if (!backed) return `No outside evidence yet for any of the ${total} pillars`
+  if (backed >= total) return `Outside evidence for all ${total} pillars`
+  return `Outside evidence for ${backed} of ${total} pillars`
+}
+
+/**
  * A pillar's score as a number, or NaN when it has none. null, '' and
  * whitespace are "no score", not 0: Number(null) is 0, and a missing pillar
  * scored 0 would drag the composite down and trip the "pillar at 2 or

@@ -1157,7 +1157,7 @@
     },
     {
       "id": "report.download",
-      "label": "Report",
+      "label": "Download PDF",
       "description": "The main part of the Report button in the project header, on every phase of both kinds of project.",
       "does": "Downloads the full project report as a PDF in one click: every section, with a contents page, the cover labels and the appendices.",
       "appearsOn": [

@@ -75,7 +75,7 @@ describe('the plan has only what is still to do (worked out by code)', () => {
     expect(work).toMatchObject({ toRun: ['stage4', 'stage5', 'stage6'], partial: true })
     const run = plan(item).steps.find((s) => s.id === 'run-analysis')
     expect(run.label).toBe('Run the 3 stages still to do')
-    expect(run.does).toMatch(/Feasibility matrix, Idea scorecard, Project report.*stages already done are kept/)
+    expect(run.does).toMatch(/Feasibility matrix, Idea scorecard and verdict, Executive summary.*stages already done are kept/)
     expect(ids(plan(item))).toEqual(['intent-discovery', 'run-analysis', 'explain-scorecard', 'export-report'])
   })
 

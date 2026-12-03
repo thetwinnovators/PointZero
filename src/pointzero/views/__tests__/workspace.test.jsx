@@ -55,7 +55,7 @@ describe('workspace', () => {
     expect(screen.getByRole('tab', { name: /Decide/, selected: true })).toBeTruthy()
     // The screen has the next step's button, so it is the primary and the header gives only the reason (PZ-UX-011).
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]')).toBeNull()
-    expect(document.getElementById('nba-reason').textContent).toMatch(/BUILD needs 60%/)
+    expect(document.getElementById('nba-reason').textContent).toMatch(/BUILD needs it on 60%/)
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
     expect(gather[0].className).toMatch(/\bbg-primary\b/)
@@ -122,7 +122,7 @@ describe('workspace', () => {
     const verdict = (await screen.findAllByText('Validate'))[0]
     expect(verdict).toBeTruthy()
     expect(screen.getByText(/meets the BUILD bar, but the scores carry no recorded evidence|only 0% of pillars/)).toBeTruthy()
-    expect(screen.getByText(/0 of 5 pillars have evidence that is not the model's own; BUILD needs 60%, so 3 more/)).toBeTruthy()
+    expect(screen.getByText(/No outside evidence yet for any of the 5 pillars\. BUILD needs it on 60% of them, so 3 more/)).toBeTruthy()
   })
 
   it('confirming sources is a click per source; the verdict moves to Build in code and is saved', async () => {
@@ -146,7 +146,7 @@ describe('workspace', () => {
   it('records a disposition without changing the run status', async () => {
     store.items = [sprint()]
     open('/sprints/s1?phase=decide')
-    fireEvent.click(await screen.findByRole('radio', { name: 'Parked' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Park it' }))
     fireEvent.change(screen.getByLabelText(/Reason \(optional\)/), { target: { value: 'Waiting for pricing' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save decision' }))
     await waitFor(() => expect(store.saved.at(-1).disposition).toMatchObject({ value: 'parked', reason: 'Waiting for pricing' }))

@@ -107,7 +107,7 @@ describe('the engine', () => {
     expect(chat).not.toHaveBeenCalled()
     expect(r.source).toBe('code')
     expect(r.text).toContain(sprint().verdictRationale)
-    expect(r.text).toMatch(/0 of 5 pillars have evidence that is not the model's own; BUILD needs 60%/)
+    expect(r.text).toMatch(/No outside evidence yet for any of the 5 pillars\. BUILD needs it on 60%/)
     expect(explainVerdict({}).text).toMatch(/no scorecard yet/)
   })
 

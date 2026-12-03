@@ -12,7 +12,7 @@
  * @param {object} vfItem  A SprintItem (v2 schema)
  */
 
-import { coverageSummary, scoredPillars } from './coverage.js'
+import { coverageSummary, scoredPillars, outsideEvidence } from './coverage.js'
 import { evidenceQualifies, DEFAULT_FRESHNESS } from './freshness.js'
 
 function dispatch(message, systemOverride) {
@@ -111,7 +111,7 @@ export function prdEvidenceLines(item, now = new Date()) {
     .slice(0, 6)
   return [
     `**Pillar coverage:** ${cov.pillars.scored}/5 pillars scored${cov.pillars.scored < 5 ? ' (not comparable with other projects)' : ''}.`,
-    `**Evidence:** ${cov.evidence.backed} of ${cov.evidence.total} pillars have evidence that is not the model's own.`,
+    `**Evidence:** ${outsideEvidence(cov.evidence.backed, cov.evidence.total)} (outside evidence: not the model's own).`,
     ...(backedItems.length ? ['**Evidence on record:**', ...backedItems] : ['**Evidence on record:** none yet; everything below is unvalidated.']),
   ]
 }

@@ -1,0 +1,31 @@
+{
+  "about": "Known long strings (over 45 words) per file, and sentences written out in more than one file (count of files). They may only go down (usability test 2026-12-03, F9).",
+  "counts": {
+    "long | src/pointzero/core/copilot/context.js": 1,
+    "long | src/pointzero/core/copilot/tailorQuestions.js": 3,
+    "long | src/pointzero/core/discovery.js": 3,
+    "long | src/pointzero/core/hypotheses.js": 1,
+    "long | src/pointzero/views/client/BusinessPhase.jsx": 1,
+    "long | src/pointzero/views/client/ValueCanvas.jsx": 1,
+    "long | src/pointzero/views/settings/ImageGenerationSettings.jsx": 1,
+    "long | src/pointzero/views/settings/SettingsView.jsx": 1,
+    "long | src/pointzero/views/sprint/DefinePhase.jsx": 1,
+    "long | src/pointzero/views/sprint/Handoff.jsx": 1,
+    "long | src/pointzero/views/sprint/InterviewAnswers.jsx": 1,
+    "repeat | we ll ask a few questions to fill in the rest": 3,
+    "repeat | say what the image should show for example image a quiet cafe at dawn": 2,
+    "repeat | there is no scorecard yet so there is nothing to simulate": 2,
+    "repeat | you help a consultant prepare to meet a client": 3,
+    "repeat | never invent names numbers quotes or events about the client": 2,
+    "repeat | outcome measures what success actually looks like x": 3,
+    "repeat | they count for nothing until you accept them": 3,
+    "repeat | x x for review and x not counted": 2,
+    "repeat | the model spent its whole answer thinking and wrote nothing": 6,
+    "repeat | ollama may be offline or the model failed to load": 5,
+    "repeat | where it came from drafted by the model from frame": 2,
+    "repeat | review each one accept edit or reject it": 2,
+    "repeat | drafts count for nothing until you accept them": 2,
+    "repeat | web research sends your search queries to the search engines your searxng instance uses": 2,
+    "repeat | your project content is not sent unless it appears in a query": 2
+  }
+}

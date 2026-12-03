@@ -20,6 +20,7 @@ import FeasibilityTable from '../components/FeasibilityTable.jsx'
 import { stageStates } from '../../core/sprintFlow.js'
 import { STAGE_EXPECTED, STAGE_ERROR_TEXT } from '../../core/stageMeta.js'
 import { discoveryDone, hasOutput } from '../../core/sprintFlow.js'
+import { outputOf } from '../../core/outputs.js'
 
 const STATE = {
   done: { icon: CheckCircle2, word: 'Done', cls: 'text-build' },
@@ -50,6 +51,9 @@ function RunBar({ s, tab, onView, next }) {
   const inPath = stages.filter((st) => st.state !== 'skipped')
   const done = inPath.filter((st) => st.state === 'done').length
   const failed = stages.filter((st) => st.state === 'failed' || st.state === 'empty').length
+  // Path steps that are not analysis stages, so the counts add up (usability test, 2026-12-03: the path said 7, the analysis 6).
+  const elsewhere = (Array.isArray(item.desiredOutputs) ? item.desiredOutputs : [])
+    .map((o) => outputOf(typeof o === 'string' ? o : o?.key)).filter((o) => o && o.makes.kind !== 'stage').map((o) => o.name)
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,7 +78,7 @@ function RunBar({ s, tab, onView, next }) {
       )}
 
       <Dialog open={open} onClose={() => setOpen(false)} pzId="analyse.stages.dialog" width="max-w-[560px]" title="Analysis stages"
-        description={`PointZero runs ${inPath.length === stages.length ? 'six stages' : `the ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'} your path needs`}, in order. Select a stage's name to read what it produced.`}
+        description={`PointZero runs ${inPath.length === stages.length ? 'six stages' : `the ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'} your path needs`}, in order.${elsewhere.length ? ` Your path's other ${elsewhere.length === 1 ? 'step' : `${elsewhere.length} steps`} (${elsewhere.join(', ')}) ${elsewhere.length === 1 ? 'is' : 'are'} made outside the analysis.` : ''} Select a stage's name to read what it produced.`}
         close={<Button pzId="analyse.stages.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}>
         <div className="flex flex-col gap-1.5">
           <p className="flex items-baseline justify-between gap-2 text-caption font-normal text-ink">
@@ -267,7 +271,7 @@ export default function AnalysePhase({ s, next }) {
         <div role="tabpanel" data-pz-review-target={{ problem: 'stage1', ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
           {tab === 'problem' && (
             <StageSlot s={s} keys={['stage1']}>
-              <Section title="Problem deconstruction" icon={FileText}><ProblemBreakdown stage1={item.stage1} /></Section>
+              <Section title="Problem statement and framing" icon={FileText}><ProblemBreakdown stage1={item.stage1} /></Section>
             </StageSlot>
           )}
           {tab === 'ideation' && (
@@ -286,7 +290,7 @@ export default function AnalysePhase({ s, next }) {
           )}
           {tab === 'report' && (
             <StageSlot s={s} keys={['stage6']}>
-              <Section title="Project report" icon={ScrollText}>
+              <Section title="Executive summary" icon={ScrollText}>
                 {item.shortSummary && <Field label="Summary">{item.shortSummary}</Field>}
                 {Array.isArray(s6?.next30Days) && s6.next30Days.length > 0 && (
                   <Field label="Next 30 days"><ol className="list-decimal pl-5">{s6.next30Days.map((x, i) => <li key={i}>{x}</li>)}</ol></Field>

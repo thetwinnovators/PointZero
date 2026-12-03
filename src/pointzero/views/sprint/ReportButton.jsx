@@ -62,10 +62,10 @@ export default function ReportButton({ item, latest }) {
   return (
     <div ref={wrap} className="relative flex">
       <Button pzId="report.download" variant="secondary" size="sm" icon={FileText} loading={busy} onClick={pdf}
-        className="rounded-r-none" title={`Download the full report as a PDF. ${c.text}.`}>
-        Report
+        className="rounded-r-none" title={`The full report, as a PDF. ${c.text}.`}>
+        Download PDF
       </Button>
-      <Button pzId="report.menu" variant="secondary" size="icon" icon={ChevronDown} aria-label={`Report options. ${c.text}`}
+      <Button pzId="report.menu" variant="secondary" size="icon" icon={ChevronDown} aria-label={`Report: sections and Markdown. ${c.text}`}
         aria-expanded={open} aria-controls="report-panel" onClick={() => setOpen((o) => !o)} className="-ml-px rounded-l-none" />
       {open && (
         <div id="report-panel" role="dialog" aria-label="Project report" data-pz-id="report.panel" tabIndex={-1}

@@ -25,7 +25,8 @@ import { itemVerdict } from '../../core/sprintFlow.js'
 import { setDisposition, DISPOSITIONS } from '../../core/evidenceOps.js'
 import { provisional, reviewAssumption, reopenAssumption } from '../../core/assumptions.js'
 
-const DISPOSITION_LABEL = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
+// The choices are actions (usability test, 2026-12-03: "Validated" read as something that had already happened).
+const DISPOSITION_LABEL = { validated: 'Go ahead', parked: 'Park it', dropped: 'Drop it' }
 
 function freshnessLine(f) {
   const parts = [f.fresh && `${f.fresh} fresh`, f.aging && `${f.aging} aging`, f.stale && `${f.stale} stale`, f.undated && `${f.undated} undated`].filter(Boolean)
@@ -129,7 +130,7 @@ function Disposition({ s }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="decide.disposition.save" variant="secondary" size="sm" disabled={!value || !changed} onClick={() => s.apply(setDisposition(s.latest.current, value, reason))}>Save decision</Button>
         {d && <Button pzId="decide.disposition.clear" variant="tertiary" size="sm" onClick={() => { setValue(null); setReason(''); s.apply(setDisposition(s.latest.current, null)) }}>Clear</Button>}
-        {d && <span className="text-caption font-normal text-ink">Recorded {DISPOSITION_LABEL[d.value]} on {String(d.decidedAt).slice(0, 10)}{d.reason ? `: ${d.reason}` : ''}.</span>}
+        {d && <span className="text-caption font-normal text-ink">You chose {DISPOSITION_LABEL[d.value]} on {String(d.decidedAt).slice(0, 10)}{d.reason ? `: ${d.reason}` : ''}.</span>}
       </div>
     </Section>
   )

@@ -33,7 +33,7 @@ const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
 const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
 const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
 
-export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, extra = null, context = null, ask = askRecommend, first = null }) {
+export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null }) {
   const [view, setView] = useState('path')
   const [box, setBox] = useState(initialBox)
   const [example, setExample] = useState(null)
@@ -86,7 +86,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       </div>
       {typeTag}
 
-      {view === 'path' && <TimeBoxChoice value={box} onChange={chooseBox} />}
+      {view === 'path' && <TimeBoxChoice value={box} onChange={chooseBox} answered={timeAnswered} />}
       {boxNote && !note && <p role="status" className="text-caption text-ink">{boxNote}</p>}
 
       {note && (
@@ -331,12 +331,16 @@ function Templates({ selection, order, settings, onUse }) {
   )
 }
 
-/** "How much time do you have?" A box picks the shortest useful path that fits (CP-20). */
-function TimeBoxChoice({ value, onChange }) {
+/**
+ * "How much time do you have?" A box picks the shortest useful path that fits (CP-20).
+ * `answered`: you already said on the questions, so it shows your answer to change, not the question again.
+ */
+function TimeBoxChoice({ value, onChange, answered = false }) {
+  const title = answered ? 'Your time (you can change it)' : 'How much time do you have?'
   return (
     <fieldset data-pz-id="path.timebox" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-      <legend className="sr-only">How much time do you have?</legend>
-      <span aria-hidden="true" className="text-body font-medium text-ink">How much time do you have?</span>
+      <legend className="sr-only">{title}</legend>
+      <span aria-hidden="true" className="text-body font-medium text-ink">{title}</span>
       <div className="flex flex-wrap gap-1.5">
         {TIME_BOXES.map((t) => {
           const on = value === t.value

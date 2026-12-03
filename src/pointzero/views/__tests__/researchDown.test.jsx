@@ -34,7 +34,7 @@ describe('what web research being down means for the verdict', () => {
     expect(researchDownEffect({ stage5: scored() }, NOW)).toBe("Evidence is the model's own on every pillar, so the verdict cannot be BUILD. Adding your own evidence to 3 pillars would lift that limit.")
   })
   it('some of your own: how many more', () => {
-    expect(researchDownEffect({ stage5: scored({ Desirability: [mine] }) }, NOW)).toMatch(/^Only 1 of 5 pillars .* cannot be BUILD\. Adding your own evidence to 2 more/)
+    expect(researchDownEffect({ stage5: scored({ Desirability: [mine] }) }, NOW)).toMatch(/^Outside evidence for 1 of 5 pillars only, so the verdict cannot be BUILD\. Adding your own evidence to 2 more/)
   })
   it('enough of your own: the verdict does not depend on it', () => {
     expect(researchDownEffect({ stage5: scored({ Desirability: [mine], Feasibility: [mine], Viability: [mine] }) }, NOW)).toMatch(/does not depend on web research/)

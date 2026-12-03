@@ -61,7 +61,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     expect(screen.queryByRole('radio')).toBeNull()
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
+    expect(screen.queryByText(/Looks like:/)).toBeNull()                       // not a guess before the question that decides it
     fireEvent.click(screen.getByRole('radio', { name: /^A client's problem/ }))
     expect(screen.getByText(/Looks like: Client discovery\./)).toBeTruthy()
     expect(screen.getByText('How client discovery runs')).toBeTruthy()

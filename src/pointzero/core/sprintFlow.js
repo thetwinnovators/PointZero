@@ -5,7 +5,7 @@
 // the stored state, never kept as state of their own.
 
 import { STAGE_KEYS, STAGE_LABELS, pathStagesOf } from './stageMeta.js'
-import { coverageSummary } from './coverage.js'
+import { coverageSummary, outsideEvidence } from './coverage.js'
 import { computeVerdict, computeCompositeScore } from './shared.js'
 import { hasLiveAnswers } from './interviewAnswers.js'
 
@@ -122,7 +122,7 @@ export function nextBestAction(item, { running = false, now = new Date() } = {})
   const verdict = itemVerdict(item, now)
   const cov = coverageSummary(item, { now })
   if (verdict && verdict.verdict !== 'BUILD' && verdict.verdict !== 'DROP' && cov && cov.evidence.fraction < 0.6) {
-    return { id: 'gather-evidence', label: 'Gather evidence', phase: 'decide', reason: `${cov.evidence.backed} of ${cov.evidence.total} pillars have evidence that is not the model's own; BUILD needs 60%.` }
+    return { id: 'gather-evidence', label: 'Gather evidence', phase: 'decide', reason: `${outsideEvidence(cov.evidence.backed, cov.evidence.total)}. BUILD needs it on 60% of them.` }
   }
   if (verdict && (verdict.verdict === 'BUILD' || verdict.verdict === 'VALIDATE') && !text(item?.prdNotes)) {
     return { id: 'generate-prd', label: 'Generate PRD', phase: 'build', reason: `The verdict is ${verdict.verdict.toLowerCase()}; a PRD turns it into a plan.` }

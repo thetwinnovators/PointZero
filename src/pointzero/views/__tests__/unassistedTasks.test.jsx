@@ -108,7 +108,7 @@ describe('core tasks with no Copilot and no help', () => {
   it('5. record your decision', async () => {
     store.items = [finished()]
     app('/sprints/s1?phase=decide')
-    use(await screen.findByRole('radio', { name: 'Validated' }))
+    use(await screen.findByRole('radio', { name: 'Go ahead' }))
     use(screen.getByRole('button', { name: 'Save decision' }))
     await waitFor(() => expect(store.saved.at(-1)?.disposition?.value).toBe('validated'))
   })

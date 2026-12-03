@@ -5,7 +5,7 @@
 
 import { computeCompositeScore } from './shared.js'
 import { PILLAR_WEIGHTS, mapPillars } from './pillars.js'
-import { PILLAR_NAMES, scoredPillars, evidenceCoverage, toScore } from './coverage.js'
+import { PILLAR_NAMES, scoredPillars, evidenceCoverage, toScore, outsideEvidence } from './coverage.js'
 import { DEFAULT_FRESHNESS, evidenceQualifies, blockedReason, summariseEvidence } from './freshness.js'
 
 /**
@@ -66,7 +66,7 @@ export function whyNotBuild(item, now = new Date()) {
   if (cov.fraction < 0.6) {
     const need = Math.ceil(0.6 * cov.total) - cov.backed
     const lacking = entries.filter((p) => !(p.evidence ?? []).some((e) => evidenceQualifies(e, now, th))).map((p) => p.name)
-    out.push({ kind: 'evidence', text: `${cov.backed} of ${cov.total} pillars have evidence that is not the model's own; BUILD needs 60%, so ${need} more. Missing on: ${lacking.join(', ')}.` })
+    out.push({ kind: 'evidence', text: `${outsideEvidence(cov.backed, cov.total)}. BUILD needs it on 60% of them, so ${need} more. Missing on: ${lacking.join(', ')}.` })
   }
   const blocked = { stale: 0, undated: 0 }
   for (const p of entries) for (const e of p.evidence ?? []) { const b = blockedReason(e, now, th); if (b) blocked[b]++ }
@@ -88,11 +88,11 @@ export function whyNotBuild(item, now = new Date()) {
  */
 export function researchDownEffect(item, now = new Date()) {
   const entries = scoredPillars(item?.stage5?.pillars)
-  if (!entries.length) return "Until it works, evidence comes only from the model and from what you add yourself. BUILD needs evidence that is not the model's own on 60% of the pillars."
+  if (!entries.length) return "Until it works, evidence comes only from the model and from what you add yourself. BUILD needs outside evidence (not the model's own) on 60% of the pillars."
   const cov = evidenceCoverage(entries, now, item?.researchSettings ?? DEFAULT_FRESHNESS)
   if (cov.fraction >= 0.6) return `Your own evidence already backs ${cov.backed} of ${cov.total} pillars, so the verdict does not depend on web research.`
   const need = Math.ceil(0.6 * cov.total) - cov.backed
   return cov.backed === 0
     ? `Evidence is the model's own on every pillar, so the verdict cannot be BUILD. Adding your own evidence to ${need} ${need === 1 ? 'pillar' : 'pillars'} would lift that limit.`
-    : `Only ${cov.backed} of ${cov.total} pillars have evidence that is not the model's own, so the verdict cannot be BUILD. Adding your own evidence to ${need} more would lift that limit.`
+    : `${outsideEvidence(cov.backed, cov.total)} only, so the verdict cannot be BUILD. Adding your own evidence to ${need} more would lift that limit.`
 }

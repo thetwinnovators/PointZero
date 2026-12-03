@@ -27,7 +27,7 @@ describe('the path Do it for me proposes', () => {
 
   it('names the analysis by the stages it runs', () => {
     expect(analysisLabel({ stages: ['stage1', 'stage2'] })).toMatchObject({ label: 'Run the analysis (2 stages)', n: 2 })
-    expect(analysisLabel({ stages: ['stage1'] }).does).toMatch(/^Runs the stage your path needs \(Problem deconstruction\)/)
+    expect(analysisLabel({ stages: ['stage1'] }).does).toMatch(/^Runs the stage your path needs \(Problem statement and framing\)/)
   })
 })
 

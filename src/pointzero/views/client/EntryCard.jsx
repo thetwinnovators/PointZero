@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, Check, ListPlus, Pencil, Trash2, X } from 'lucide-r
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
-import { isPending } from '../../core/hypotheses.js'
+import { isPending, STATUS } from '../../core/hypotheses.js'
 import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypothesisWording, hypothesisTypeOf, findEntry, entryTitle, laneLabel, HEURISTICS, noHypothesis } from '../../core/discovery.js'
 import { methodFor } from '../../core/researchPlan.js'
 import { METHODS } from '../../core/researchMethods.js'
@@ -24,6 +24,18 @@ import EntryForm from './EntryForm.jsx'
  */
 export default function EntryCard({ item, section, e, compact = false, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne }) {
   const [mode, setMode] = useState(null)        // 'edit' | 'register' | 'delete'
+  // Closing a form shrinks the card and moves the cards below it; keep this card
+  // in view with focus on it, so the next click lands where you look (usability test, 2026-12-03).
+  const card = useRef(null)
+  const close = () => {
+    setMode(null)
+    setTimeout(() => {
+      const el = card.current
+      if (!el) return
+      el.scrollIntoView?.({ block: 'nearest' })
+      el.querySelector('[data-pz-id="discovery.entry.edit"], [data-pz-id="discovery.entry.accept"], [data-pz-id="discovery.entry.to-register"]')?.focus()
+    }, 0)
+  }
   // Just added to the register: "Added" for a moment, so a second press does not add it twice.
   const [added, setAdded] = useState(false)
   const adding = useRef(false)
@@ -54,21 +66,31 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
 
   return (
     <article
+      ref={card}
       data-pz-id="discovery.entry"
       data-pz-entity-id={e.id}
       aria-label={`${pending ? 'Draft' : 'Entry'}: ${entryTitle(item, e)}`}
       className={`flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        <span title={label.via ? 'The label of the hypothesis it was turned into, in the register.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
+        {/* A draft carries one chip; its label and origin are in the tooltip and for screen readers (usability test, 2026-12-03: three chips on every draft). */}
+        {pending ? (
+          <span title={`Drafted by ${e.model ?? 'the model'}. Once you accept it, it is labelled ${STATUS[label.status]?.label ?? 'Assumed'}. Until then it counts for nothing.`}>
+            <PendingReview />
+            <span className="sr-only">AI draft, labelled {STATUS[label.status]?.label ?? 'Assumed'} once accepted.</span>
+          </span>
+        ) : (
+          <>
+            <span title={label.via ? 'The label of the hypothesis it was turned into, in the register.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
+            {origin && <OriginChip origin={origin} />}
+          </>
+        )}
         {kindLabel && !compact && <Chip>{kindLabel}</Chip>}
-        {pending && <PendingReview title="A model draft: it counts for nothing until you accept it." />}
-        {origin && <OriginChip origin={origin} />}
       </div>
 
       {mode === 'edit' ? (
         <EntryForm item={item} section={section} initial={e} editing saveLabel={pending ? 'Accept with changes' : 'Save changes'}
-          onCancel={() => setMode(null)} onSave={async (fields) => { await onSave(fields); setMode(null) }} />
+          onCancel={close} onSave={async (fields) => { await onSave(fields); close() }} />
       ) : (
         <>
           {title && <p className="text-caption text-ink">{title}</p>}
@@ -102,7 +124,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
       {mode === 'register' && (
         <div className="rounded-md border border-line bg-subtle p-3">
           <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
-            saveLabel="Add to the register" onCancel={() => setMode(null)} onSave={toRegister} />
+            saveLabel="Add to the register" onCancel={close} onSave={toRegister} />
         </div>
       )}
 

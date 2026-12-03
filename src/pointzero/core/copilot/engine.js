@@ -14,7 +14,7 @@
 import { simulate, describeWhatIf } from '../whatif.js'
 import { planAction, COPILOT_FIELDS } from './actions.js'
 import { buildCopilotMessages, searchManifest, sprintFacts } from './context.js'
-import { coverageSummary } from '../coverage.js'
+import { coverageSummary, outsideEvidence } from '../coverage.js'
 import { whyNotBuild, overallFreshness } from '../decision.js'
 import { itemVerdict, stageStates, needsWork } from '../sprintFlow.js'
 import { STAGE_KEYS, STAGE_ERROR_TEXT, STAGE_EXPECTED } from '../stageMeta.js'
@@ -95,7 +95,7 @@ export function explainVerdict(item, now = new Date()) {
   const lines = [
     `The verdict is ${v.verdict}. PointZero's reason: ${v.rationale}`,
     item.compositeScore != null ? `The score, ${item.compositeScore}/100, is computed from the five pillar scores with fixed weights (Desirability 25, Feasibility 25, Viability 20, Defensibility 15, Responsibility 15).` : null,
-    cov ? `${cov.pillars.scored} of 5 pillars are scored; ${cov.evidence.backed} of ${cov.evidence.total} have evidence that is not the model's own.` : null,
+    cov ? `${cov.pillars.scored} of 5 pillars are scored. ${outsideEvidence(cov.evidence.backed, cov.evidence.total)}.` : null,
     fresh.fresh + fresh.aging + fresh.stale + fresh.undated > 0 ? `Web sources: ${fresh.fresh} fresh, ${fresh.aging} aging, ${fresh.stale} stale, ${fresh.undated} undated.` : null,
   ].filter(Boolean)
   const why = v.verdict === 'BUILD' ? [] : whyNotBuild(item, now)

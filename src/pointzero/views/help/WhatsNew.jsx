@@ -14,7 +14,14 @@ import { manifest } from '../../manifest/index.js'
 import { showMe } from '../copilot/guideStore.js'
 
 const SEEN_KEY = 'pz_whatsnew_seen'
-const readSeen = () => { try { return localStorage.getItem(SEEN_KEY) } catch { return notes.version } }
+// A first visit has nothing "new": the release you start on counts as seen (usability test, 2026-12-03).
+const readSeen = () => {
+  try {
+    const seen = localStorage.getItem(SEEN_KEY)
+    if (seen == null) { localStorage.setItem(SEEN_KEY, notes.version); return notes.version }
+    return seen
+  } catch { return notes.version }
+}
 const markSeen = () => { try { localStorage.setItem(SEEN_KEY, notes.version) } catch { /* per-viewer only */ } }
 
 const headline = notes.added.filter((a) => a.kind !== 'components')
