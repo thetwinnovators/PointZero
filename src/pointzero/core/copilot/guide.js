@@ -25,6 +25,35 @@ export const PAGE_TARGETS = {
   'page.sprint.build': { phase: 'build' },
 }
 
+/**
+ * Pages inside a project, and the practice project that shows each one
+ * (user, 2026-12-03): Show me opens it there when the control is not on
+ * the screen you are on.
+ */
+export const DEMO_PAGES = {
+  'page.sprint.define': { kind: 'idea', phase: 'define' },
+  'page.sprint.analyse': { kind: 'idea', phase: 'analyse' },
+  'page.sprint.decide': { kind: 'idea', phase: 'decide' },
+  'page.sprint.build': { kind: 'idea', phase: 'build' },
+  'page.client.frame': { kind: 'client', phase: 'frame' },
+  'page.client.business': { kind: 'client', phase: 'business' },
+  'page.client.users': { kind: 'client', phase: 'users' },
+  'page.client.research': { kind: 'client', phase: 'research' },
+  'page.client.validate': { kind: 'client', phase: 'validate' },
+}
+
+/**
+ * Where the practice project shows a control: { page, kind, phase }. Null
+ * for a control that also lives outside projects (the header, Help, the
+ * start page): those are shown where they are.
+ */
+export function demoFor(manifest, anchorId) {
+  const c = manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId))
+  const pages = (c?.appearsOn ?? []).filter((p) => p !== 'page.sprint.review')
+  if (!pages.length || !pages.every((p) => DEMO_PAGES[p])) return null
+  return { page: pages[0], ...DEMO_PAGES[pages[0]] }
+}
+
 /** The page a location is on, from the path and the sprint phase. */
 export function currentPage({ pathname = '/', phase = null } = {}) {
   if (/^\/sprints\/[^/]+\/?$/.test(pathname)) return phase ? `page.sprint.${phase}` : null

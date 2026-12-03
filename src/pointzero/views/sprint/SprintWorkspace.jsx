@@ -6,7 +6,7 @@
 // Replaces the old eight-tab page (views/SprintView.jsx, deleted in Phase 4b).
 // An Understand a client project opens ClientWorkspace instead.
 
-import { GraduationCap } from 'lucide-react'
+import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import { isPractice } from '../../core/practice.js'
 import { useEffect, useRef } from 'react'
 import { useArrival } from '../../ui/arrival.js'
@@ -239,14 +239,7 @@ export default function SprintWorkspace() {
         </div>
       </div>
 
-      {isPractice(item) && (
-        <div role="note" className="border-b border-line bg-subtle">
-          <p className="mx-auto flex max-w-[1280px] items-center gap-2 px-6 py-2 text-body text-ink">
-            <GraduationCap size={16} strokeWidth={1.5} aria-hidden="true" />
-            Practice project with sample data. Try anything here, with or without Copilot; it is not real work, and you can delete it from Projects.
-          </p>
-        </div>
-      )}
+      {isPractice(item) && <PracticeBanner />}
       <div ref={phaseRegion} role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
         {s.generateError && (
           <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">

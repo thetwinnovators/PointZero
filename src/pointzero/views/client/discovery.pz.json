@@ -566,7 +566,11 @@
         "hypothesis"
       ],
       "help": "Read it as the list of jobs the interface must do; export it for a designer.",
-      "explain": "It holds hypotheses about what each screen must do, not a design."
+      "explain": "It holds hypotheses about what each screen must do, not a design.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "inventory"
+      }
     },
     {
       "id": "users.inventory.md",
@@ -577,7 +581,11 @@
         "page.client.users"
       ],
       "help": "Select it to save the inventory for a document or a designer.",
-      "explain": "The file starts with the note that it contains hypotheses to validate, and the client's name is masked when Anonymize is on."
+      "explain": "The file starts with the note that it contains hypotheses to validate, and the client's name is masked when Anonymize is on.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "inventory"
+      }
     },
     {
       "id": "users.inventory.csv",
@@ -588,7 +596,11 @@
         "page.client.users"
       ],
       "help": "Select it to open the inventory in a spreadsheet.",
-      "explain": "The first line says it contains hypotheses to validate; the client's name is masked when Anonymize is on."
+      "explain": "The first line says it contains hypotheses to validate; the client's name is masked when Anonymize is on.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "inventory"
+      }
     },
     {
       "id": "business.canvas.ask",
@@ -621,7 +633,11 @@
         "page.client.users"
       ],
       "help": "Read it to see which blocks still need a card.",
-      "explain": "Counted by PointZero; drafts are not counted until you accept them."
+      "explain": "Counted by PointZero; drafts are not counted until you accept them.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "value"
+      }
     },
     {
       "id": "users.value.block",
@@ -635,7 +651,11 @@
         "hypothesis"
       ],
       "help": "Add a card with the plus, or draft the canvas from Frame.",
-      "explain": "The customer side is what customers want, need and fear and what they use today; the product side is what the client offers in answer."
+      "explain": "The customer side is what customers want, need and fear and what they use today; the product side is what the client offers in answer.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "value"
+      }
     },
     {
       "id": "users.value.add",
@@ -646,7 +666,11 @@
         "page.client.users"
       ],
       "help": "Select the plus on the block you want to add to.",
-      "explain": "The card starts with the block filled in; you can change it."
+      "explain": "The card starts with the block filled in; you can change it.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "value"
+      }
     },
     {
       "id": "users.persona.add",
@@ -657,7 +681,11 @@
         "page.client.users"
       ],
       "help": "Say who they are, what they are trying to do and what gets in their way, then tick their user intents.",
-      "explain": "Every persona is labelled as a hypothesis, not based on research, until you validate it."
+      "explain": "Every persona is labelled as a hypothesis, not based on research, until you validate it.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "personas"
+      }
     },
     {
       "id": "users.personas",
@@ -671,7 +699,11 @@
         "hypothesis"
       ],
       "help": "Read the cards; edit one, or make a hypothesis from it to check with real users.",
-      "explain": "Their journeys are drawn in CX and UX research."
+      "explain": "Their journeys are drawn in CX and UX research.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "personas"
+      }
     },
     {
       "id": "users.persona.empathy",
@@ -683,7 +715,11 @@
         "page.client.users"
       ],
       "help": "Select Edit on the persona to fill or change a quadrant. Drafted personas come with the map filled in.",
-      "explain": "Everything on the map is a hypothesis until research backs it; Says is the kind of thing they might say, not a quote from a real person."
+      "explain": "Everything on the map is a hypothesis until research backs it; Says is the kind of thing they might say, not a quote from a real person.",
+      "reveal": {
+        "click": "users.view",
+        "entity": "personas"
+      }
     },
     {
       "id": "research.view",
@@ -794,7 +830,11 @@
         "page.client.research"
       ],
       "help": "Set a severity on each pain point below.",
-      "explain": "Counted by PointZero. The model never sets a severity."
+      "explain": "Counted by PointZero. The model never sets a severity.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "pains"
+      }
     },
     {
       "id": "research.pains",
@@ -805,7 +845,11 @@
         "page.client.research"
       ],
       "help": "Read the worst stage first.",
-      "explain": "Only accepted pain points are shown; drafts are reviewed in the journey map."
+      "explain": "Only accepted pain points are shown; drafts are reviewed in the journey map.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "pains"
+      }
     },
     {
       "id": "research.pain.severity",
@@ -816,7 +860,11 @@
         "page.client.research"
       ],
       "help": "Pick a severity, or leave it Not rated.",
-      "explain": "Yours to set; it orders the map and names the worst stage."
+      "explain": "Yours to set; it orders the map and names the worst stage.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "pains"
+      }
     },
     {
       "id": "research.ux",
@@ -827,7 +875,11 @@
         "page.client.research"
       ],
       "help": "Describe the screens, what each shows and what users do on them.",
-      "explain": "The files you added to the project are read too. Screenshots are not stored."
+      "explain": "The files you added to the project are read too. Screenshots are not stored.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "heuristics"
+      }
     },
     {
       "id": "research.ux.text",
@@ -838,7 +890,11 @@
         "page.client.research"
       ],
       "help": "Write what you know about the screens.",
-      "explain": "It is saved when you leave the box, and sent to the model masked when Anonymize is on."
+      "explain": "It is saved when you leave the box, and sent to the model masked when Anonymize is on.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "heuristics"
+      }
     },
     {
       "id": "research.ux.shots",
@@ -849,7 +905,11 @@
         "page.client.research"
       ],
       "help": "Pick images of the screens.",
-      "explain": "They are shrunk and sent only to the model on this computer, and are gone when you leave the page."
+      "explain": "They are shrunk and sent only to the model on this computer, and are gone when you leave the page.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "heuristics"
+      }
     },
     {
       "id": "research.ux.shot.remove",
@@ -860,7 +920,11 @@
         "page.client.research"
       ],
       "help": "Select it to drop a screenshot.",
-      "explain": "Removed screenshots are not sent with the next draft."
+      "explain": "Removed screenshots are not sent with the next draft.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "heuristics"
+      }
     },
     {
       "id": "research.finding.add",
@@ -871,7 +935,11 @@
         "page.client.research"
       ],
       "help": "Pick the heuristic it breaks, say what may go wrong for users and where.",
-      "explain": "Findings are likely issues to check, not results of a usability test."
+      "explain": "Findings are likely issues to check, not results of a usability test.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "heuristics"
+      }
     },
     {
       "id": "research.question.add",
@@ -882,7 +950,11 @@
         "page.client.research"
       ],
       "help": "Say what you need to learn and tick the hypotheses it helps check.",
-      "explain": "Leave the method empty and it follows the type of the hypothesis."
+      "explain": "Leave the method empty and it follows the type of the hypothesis.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "plan"
+      }
     },
     {
       "id": "research.plan",
@@ -893,7 +965,11 @@
         "page.client.research"
       ],
       "help": "Read it as a starting point and adjust it with the client.",
-      "explain": "Built by code from a fixed table of methods: guidance, not measurements. The model drafts only the questions."
+      "explain": "Built by code from a fixed table of methods: guidance, not measurements. The model drafts only the questions.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "plan"
+      }
     },
     {
       "id": "research.plan.md",
@@ -904,7 +980,11 @@
         "page.client.research"
       ],
       "help": "Select it to share the plan.",
-      "explain": "The file starts with the note that it contains hypotheses to validate; the client's name is masked when Anonymize is on."
+      "explain": "The file starts with the note that it contains hypotheses to validate; the client's name is masked when Anonymize is on.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "plan"
+      }
     },
     {
       "id": "research.plan.uncovered",
@@ -915,7 +995,11 @@
         "page.client.research"
       ],
       "help": "Add or draft a question for each.",
-      "explain": "An open hypothesis with no question has no plan to check it yet."
+      "explain": "An open hypothesis with no question has no plan to check it yet.",
+      "reveal": {
+        "click": "research.view",
+        "entity": "plan"
+      }
     }
   ]
 }

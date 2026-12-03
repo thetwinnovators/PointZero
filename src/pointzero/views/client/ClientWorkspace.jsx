@@ -15,6 +15,8 @@ import { requestDraft } from './requestedDraft.js'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from 'lucide-react'
+import { isPractice } from '../../core/practice.js'
+import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
@@ -141,6 +143,7 @@ export default function ClientWorkspace({ s, headRef }) {
         </div>
       </div>
 
+      {isPractice(item) && <PracticeBanner client />}
       <div ref={phaseRegion} role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8 outline-none" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>

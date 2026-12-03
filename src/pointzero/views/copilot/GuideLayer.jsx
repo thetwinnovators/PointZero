@@ -17,7 +17,7 @@ import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, waitFor, reducedMotion } from './guideStore.js'
 import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../core/copilot/host.js'
-import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS } from '../../core/copilot/guide.js'
+import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
 import { matchShortcut, keyLabel } from '../../core/copilot/shortcuts.js'
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { manifest, lookup } from '../../manifest/index.js'
@@ -155,9 +155,30 @@ export default function GuideLayer() {
         locate(c.reveal.click, c.reveal.entity ?? null)?.click()
         el = await waitFor(() => locate(spot.anchor, spot.entity), 2000)
       }
+      // Still not here and it lives inside a project: show it in the practice
+      // project, on its page, so you see it in context (user, 2026-12-03).
+      const demo = !el && !spot.route ? demoFor(manifest, spot.anchor) : null
+      let why = !el ? unavailableReason(spot.anchor, ctx()) : null
+      if (demo && !cancelled) {
+        try {
+          const { practiceProjectId } = await import('../../core/practiceOpen.js')
+          const pid = await practiceProjectId(demo.kind)
+          const here = getCopilotHost()
+          const onIt = pathRef.current === `/sprints/${pid}` && here?.phase === demo.phase
+          if (!cancelled && !onIt) {
+            setNotice(`Opening the practice project at ${pageTitle(demo.page)} to show you “${c?.label ?? 'it'}” with sample data.`)
+            navigate(`/sprints/${pid}?phase=${demo.phase}`)
+            el = await waitFor(() => locate(spot.anchor, null), 5000)
+            if (!el && c?.reveal && !cancelled) {
+              locate(c.reveal.click, c.reveal.entity ?? null)?.click()
+              el = await waitFor(() => locate(spot.anchor, null), 2000)
+            }
+            if (!el) why = unavailableReason(spot.anchor, ctx())
+          }
+        } catch (e) { console.warn('[PointZero] practice project:', e) }
+      }
       if (cancelled) return
       if (!el) {
-        const why = unavailableReason(spot.anchor, ctx())
         if (why) setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
         else if (c) {
           setNotice(`“${c.label}” should be on ${c.appearsOn.map(pageTitle).join(' or ')}, but it is not on screen. ${c.does}`)
