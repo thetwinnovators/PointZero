@@ -208,8 +208,9 @@ export default function SprintWorkspace() {
         {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
             name, its status, then Outputs and the PDF. The next step is not up
             here; it sits at the end of the phase, by the work it follows. */}
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-6 pt-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-6">
+          <div className="mb-4 mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
             <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
               <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
               <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
