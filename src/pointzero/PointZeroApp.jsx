@@ -23,6 +23,7 @@ import ToastContainer from './ui/ToastContainer.jsx'
 import { initModelSelection } from './lib/llm/modelSelector.js'
 import { refreshHealth } from './lib/llm/health.js'
 import HealthBanner from './views/settings/HealthBanner.jsx'
+import GlobalSearch from './ui/GlobalSearch.jsx'
 import CopilotPanel from './views/copilot/CopilotPanel.jsx'
 import GuideLayer from './views/copilot/GuideLayer.jsx'
 import ControlLayer from './views/copilot/ControlLayer.jsx'
@@ -96,6 +97,10 @@ function Header() {
             Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill border border-copilot bg-copilot-tint px-1.5 text-caption tabular-nums text-ink">{review}</span>}
           </NavLink>
         </nav>
+        {/* Search your projects and Help (user, 2026-12-03); from a tablet up. */}
+        <div className="hidden min-w-0 flex-1 justify-center md:flex">
+          <GlobalSearch />
+        </div>
         {/* Help and Settings sit beside Copilot (user, 2026-12-02): Help opens
             the Copilot window on its Help tab; Settings is an icon. */}
         <div className="ml-auto flex flex-shrink-0 items-center gap-1">

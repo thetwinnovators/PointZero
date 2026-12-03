@@ -31,6 +31,42 @@
       ]
     },
     {
+      "id": "shell.search",
+      "label": "Search projects and help",
+      "description": "The search field in the middle of the header.",
+      "does": "Finds your projects by name, summary, problem statement or client as you type, and offers the same words in Help. Arrow keys move through the results, Enter opens one, Esc closes the list.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Type a few words from a project's name or problem to open it, or choose Search Help to look the words up in Help.",
+      "explain": "The search runs on this computer: nothing you type is sent anywhere. With Anonymize on, a client project is found by its alias, not the client's name."
+    },
+    {
+      "id": "shell.search.result",
+      "label": "Search result",
+      "description": "One line in the header search's list: a project, or Search Help.",
+      "does": "Opens the project, or Help with your words already searched.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Select a project to open it, or Search Help to look the words up in Help.",
+      "explain": "Projects are listed best match first: a word in the name counts more than one in the text. Proposals from Idea Scout are not listed until you keep them."
+    },
+    {
       "id": "help.search",
       "label": "Search help",
       "description": "The search box in Help.",
