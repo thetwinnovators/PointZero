@@ -107,11 +107,13 @@ const skeletonPlays = () => import.meta.env.MODE !== 'test' && !(typeof window !
 
 const FIRST_STEP = {
   idea: {
-    name: 'Answer the discovery questions',
-    short: 'the discovery questions',
+    // Named for who answers them (user, 2026-12-03: "What discovery questions?"):
+    // not the questions just asked here, but ones for the people with the problem.
+    name: 'Interview your target user',
+    short: 'the interview',
     when: 'You, a few minutes',
-    text: 'PointZero writes a few questions about the problem. Answer them from a real conversation, or let PointZero simulate the answers. The analysis reads them, then the outputs below are made.',
-    button: 'Start with step 1: answer the questions',
+    text: 'PointZero writes discovery questions for the people who have this problem, not the ones you just answered. Ask them in a real conversation, or let PointZero simulate their answers. The analysis reads them, then makes the outputs below.',
+    button: 'Start with step 1: interview your target user',
   },
   client: {
     name: 'Frame what you know about the client',
@@ -120,6 +122,13 @@ const FIRST_STEP = {
     text: 'Record what you know about the client and the problem: what they told you, what is public, and what you are assuming. The outputs below draw on it.',
     button: 'Start with step 1: frame the client',
   },
+}
+
+/** The page title and lead for each step of the start (user, 2026-12-03). */
+const PAGE_TITLES = {
+  start: { text: 'What problem are you working on', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
+  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let Copilot decide; you can change everything later.' },
+  path: { text: 'Your path to an outcome', mark: '.', lead: 'What happens first, and the outputs you will get. Change any step, then start.' },
 }
 
 /** What a screen reader hears on arriving at each step of the start. */
@@ -344,12 +353,9 @@ export default function HomeView() {
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
-        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem are you working on<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
-        <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-ink">
-          {step === 'start'
-            ? 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.'
-            : 'A few quick questions. Answer, skip, or let Copilot decide; you can change everything later.'}
-        </p>
+        {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
+        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
+        <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-ink">{PAGE_TITLES[step].lead}</p>
       </div>
 
       {/* The start sits on one frosted glass panel, so it reads as a unit above

@@ -75,7 +75,7 @@ describe('core tasks with no Copilot and no help', () => {
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
     use(screen.getByRole('button', { name: 'Continue' }))
     use(screen.getByRole('button', { name: 'Continue to your path' }))
-    use(screen.getByRole('button', { name: 'Start with step 1: answer the questions' }))
+    use(screen.getByRole('button', { name: 'Start with step 1: interview your target user' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?run=questions$/))
     expect(store.saved[0].title).toBeTruthy()
   })
