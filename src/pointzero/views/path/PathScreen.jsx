@@ -184,7 +184,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
       <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s) => (
           // Tiles at 35% white without an outline (user, 2026-12-03); a skipped step keeps its dashed edge.
-          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md border px-5 py-4 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-transparent bg-page/35'}`}>
+          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md border px-5 py-4 transition-[background-color,border-color,box-shadow] duration-200 ease-out-soft hover:shadow-card ${s.skip ? 'border-dashed border-ink-muted bg-subtle hover:border-primary' : 'border-transparent bg-page/35 hover:border-primary hover:bg-page/70'}`}>
             {/* Hierarchy (user, 2026-12-03): the output's icon in its own column (in place
                 of the number); the title with its labels at the right, the time, what it
                 makes, and Change at the bottom of the card. */}
@@ -266,7 +266,7 @@ function AlsoAvailable({ keys, onAdd, bare = false }) {
       <div className="flex flex-col gap-3">
           <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
             {keys.map((k) => (
-              <li key={k} className="flex items-center justify-between gap-2 border-b border-line py-1">
+              <li key={k} className={`flex items-center justify-between gap-2 border-b border-line px-2 py-1 transition-colors duration-200 ease-out-soft ${outputOf(k).ready === false ? '' : 'hover:bg-primary-tint'}`}>
                 <span className="text-body text-ink">{outputOf(k).name}</span>
                 {/* Not built yet: "Coming later" where Add would be (user, 2026-12-03). */}
                 {outputOf(k).ready === false
