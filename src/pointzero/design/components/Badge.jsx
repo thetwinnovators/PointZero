@@ -6,7 +6,8 @@
 import { ClipboardList } from 'lucide-react'
 import { VERDICTS, STATUSES } from './badgeTables.js'
 
-const CHIP = 'inline-flex items-center gap-1 rounded-pill border px-2 h-6 text-caption whitespace-nowrap'
+// A fill, no outline: the border is transparent so the size holds and high-contrast mode still draws it.
+const CHIP = 'inline-flex items-center gap-1 rounded-pill border border-transparent px-2 h-6 text-caption whitespace-nowrap'
 
 /**
  * `provisional` (a reason string): the verdict rests on input the person has
@@ -24,10 +25,10 @@ export function VerdictBadge({ verdict, title, provisional = null }) {
   )
 }
 
-/** "Pending review" (unattended update UA-3, §2.7): icon and text, Copilot outline on its tint. */
+/** "Pending review" (unattended update UA-3, §2.7): icon and text on a Copilot fill. */
 export function PendingReview({ label = 'Pending review', title }) {
   return (
-    <span className={`${CHIP} border-copilot bg-copilot-tint text-ink`} title={title || undefined}>
+    <span className={`${CHIP} bg-copilot-soft text-ink`} title={title || undefined}>
       <ClipboardList size={13} strokeWidth={1.5} aria-hidden="true" />
       <span>{label}</span>
     </span>
@@ -37,7 +38,7 @@ export function PendingReview({ label = 'Pending review', title }) {
 export function StatusChip({ status }) {
   const s = STATUSES[status] ?? STATUSES.draft
   const Icon = s.icon
-  const tone = status === 'failed' ? 'border-drop-accent bg-drop-tint' : 'border-line bg-subtle'
+  const tone = status === 'failed' ? 'bg-drop-tint' : 'bg-subtle'
   return (
     <span className={`${CHIP} ${tone} text-ink`}>
       <Icon size={13} strokeWidth={1.5} className={s.spin ? 'animate-spin' : undefined} aria-hidden="true" />
@@ -48,10 +49,10 @@ export function StatusChip({ status }) {
 
 export function Chip({ icon: Icon, children, tone = 'neutral' }) {
   const tones = {
-    neutral: 'border-line bg-subtle',
-    primary: 'border-primary-soft bg-primary-tint',
-    copilot: 'border-copilot bg-copilot-tint',
-    provisional: 'border-park-accent bg-provisional-tint',
+    neutral: 'bg-subtle',
+    primary: 'bg-primary-tint',
+    copilot: 'bg-copilot-soft',
+    provisional: 'bg-provisional-tint',
   }
   return (
     <span className={`${CHIP} ${tones[tone] ?? tones.neutral} text-ink`}>

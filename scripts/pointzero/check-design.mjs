@@ -305,7 +305,7 @@ export function contrast(a, b) {
 
 /** The pairs the components actually use: [foreground, background, minimum, where]. */
 export const PAIRS = [
-  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
+  ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
     .map((bg) => ['ink', bg, 4.5, 'body text']),
   ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
   ['primary', 'page', 4.5, 'link text'],

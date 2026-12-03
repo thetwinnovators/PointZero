@@ -34,11 +34,11 @@ export const typeLabel = (v) => TYPES.find((t) => t.value === v)?.label ?? 'Busi
  * word, never colour alone. "Hypothesis" is what an assumed one is called.
  */
 export const STATUS = {
-  assumed: { label: 'Hypothesis', icon: 'CircleHelp', cls: 'border-park-accent bg-provisional-tint', resolved: false },
-  'client-reported': { label: 'Client-reported', icon: 'MessageSquareQuote', cls: 'border-validate-accent bg-validate-tint', resolved: false },
-  sourced: { label: 'Sourced', icon: 'Globe', cls: 'border-primary bg-primary-tint', resolved: false },
-  validated: { label: 'Validated', icon: 'CheckCircle2', cls: 'border-build-accent bg-build-tint', resolved: true },
-  invalidated: { label: 'Invalidated', icon: 'XCircle', cls: 'border-drop-accent bg-drop-tint', resolved: true },
+  assumed: { label: 'Hypothesis', icon: 'CircleHelp', cls: 'bg-provisional-tint', resolved: false },
+  'client-reported': { label: 'Client-reported', icon: 'MessageSquareQuote', cls: 'bg-validate-tint', resolved: false },
+  sourced: { label: 'Sourced', icon: 'Globe', cls: 'bg-primary-tint', resolved: false },
+  validated: { label: 'Validated', icon: 'CheckCircle2', cls: 'bg-build-tint', resolved: true },
+  invalidated: { label: 'Invalidated', icon: 'XCircle', cls: 'bg-drop-tint', resolved: true },
 }
 export const STATUS_ORDER = ['assumed', 'client-reported', 'sourced', 'validated', 'invalidated']
 /** The statuses you can give a hypothesis when you write it; Validated and Invalidated come from checking it. */

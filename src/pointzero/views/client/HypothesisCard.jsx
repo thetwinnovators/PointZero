@@ -44,7 +44,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
       data-pz-lit={lit || undefined}
-      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
+      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <HypothesisBadge status={h.status} />
@@ -70,7 +70,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       )}
 
       {!editing && pending && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-copilot pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <Button pzId="validate.hypothesis.accept" data-pz-entity-id={h.id} variant="secondary" size="sm" icon={Check} onClick={() => onAccept()}>Accept</Button>
           <Button pzId="validate.hypothesis.edit" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Edit, then accept</Button>
           <Button pzId="validate.hypothesis.reject" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>

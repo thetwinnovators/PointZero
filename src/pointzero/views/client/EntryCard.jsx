@@ -57,7 +57,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
       data-pz-id="discovery.entry"
       data-pz-entity-id={e.id}
       aria-label={`${pending ? 'Draft' : 'Entry'}: ${entryTitle(item, e)}`}
-      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot bg-copilot-tint' : 'border-line bg-page'}`}
+      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span title={label.via ? 'The label of the hypothesis it was turned into, in the register.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
@@ -107,7 +107,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
       )}
 
       {mode !== 'edit' && mode !== 'register' && (pending ? (
-        <div className="flex flex-wrap items-center gap-1 border-t border-copilot pt-3">
+        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3">
           <Button pzId="discovery.entry.accept" data-pz-entity-id={e.id} variant="secondary" size="sm" icon={Check} onClick={onAccept}>Accept</Button>
           {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit, then accept</Button>}
           <Button pzId="discovery.entry.reject" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>

@@ -7,10 +7,10 @@ import {
 } from 'lucide-react'
 
 export const VERDICTS = {
-  BUILD: { label: 'Build', icon: Hammer, cls: 'bg-build-tint text-build border-build-accent' },
-  VALIDATE: { label: 'Validate', icon: FlaskConical, cls: 'bg-validate-tint text-validate border-validate-accent' },
-  PARK: { label: 'Park', icon: PauseCircle, cls: 'bg-park-tint text-ink border-park-accent' },
-  DROP: { label: 'Drop', icon: XCircle, cls: 'bg-drop-tint text-ink border-drop-accent' },
+  BUILD: { label: 'Build', icon: Hammer, cls: 'bg-build-tint text-build' },
+  VALIDATE: { label: 'Validate', icon: FlaskConical, cls: 'bg-validate-tint text-validate' },
+  PARK: { label: 'Park', icon: PauseCircle, cls: 'bg-park-tint text-ink' },
+  DROP: { label: 'Drop', icon: XCircle, cls: 'bg-drop-tint text-ink' },
 }
 
 export const STATUSES = {

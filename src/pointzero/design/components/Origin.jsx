@@ -10,7 +10,7 @@
 import { Sparkles, HelpCircle } from 'lucide-react'
 import { originText, isAI } from '../../core/provenance.js'
 
-const CHIP = 'inline-flex h-6 w-fit items-center gap-1 whitespace-nowrap rounded-pill border px-2 text-caption text-ink'
+const CHIP = 'inline-flex h-6 w-fit items-center gap-1 whitespace-nowrap rounded-pill border border-transparent px-2 text-caption text-ink'
 
 /** The chip, or nothing for your own writing and for empty fields. */
 export function OriginChip({ origin, prefix = '' }) {
@@ -18,7 +18,7 @@ export function OriginChip({ origin, prefix = '' }) {
   if (!t || origin.by === 'you') return null
   const Icon = isAI(origin) ? Sparkles : HelpCircle
   return (
-    <span className={`${CHIP} ${isAI(origin) ? 'border-copilot bg-copilot-tint' : 'border-line bg-subtle'}`} title={t.detail} data-origin={origin.by}>
+    <span className={`${CHIP} ${isAI(origin) ? 'bg-copilot-soft' : 'bg-subtle'}`} title={t.detail} data-origin={origin.by}>
       <Icon size={12} strokeWidth={1.5} className={isAI(origin) ? 'text-copilot' : undefined} aria-hidden="true" />
       <span>{prefix}{t.label}</span>
       <span className="sr-only">. {t.detail}</span>

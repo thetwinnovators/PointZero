@@ -85,6 +85,10 @@
   /* ── Colour: Copilot (Copilot update §7) ─────────────────────────────── */
   --color-copilot: #881E87;
   --color-copilot-tint: #FBF7FB;
+  /* Copilot pills: a fill that shows on the tint (no outline). */
+  --color-copilot-soft: #F4EBF4;
+  /* The outline of a draft waiting for your review: lighter than the Copilot purple. */
+  --color-copilot-line: #C591C4;
   --color-copilot-dark: #490447;
 
   /* ── Colour: verdicts. Always paired with an icon and a label. ───────── */
