@@ -206,3 +206,58 @@ export function pathPlanOf(path, { order = [], settings = {}, previous = null, b
   if (!same) history.push({ version, at, by, change, steps: steps.map((s) => s.key) })
   return { version, steps, order, settings, totals: path.totals, stages: path.stages, verdict: path.verdict, approvedAt: at, approvedBy: by, history }
 }
+
+// ── Time-box mode (CP-20) ─────────────────────────────────────────────────────
+
+/** The time boxes on offer, in minutes; null is no limit. */
+export const TIME_BOXES = [
+  { value: null, label: 'No limit', text: 'Every step you chose, at the depth you set.' },
+  { value: 15, label: '15 minutes', text: 'The shortest useful path.' },
+  { value: 30, label: '30 minutes', text: 'A short path.' },
+  { value: 60, label: 'An hour', text: 'Most paths fit.' },
+]
+
+/**
+ * The shortest useful path that fits in `minutes` (CP-20), by rule: a path
+ * that already fits stays as it is; otherwise every step goes to Quick; if that is still too long, the outputs you chose
+ * leave from the end of the path (with what only they needed), until it fits
+ * or one is left. Returns the new { selection, settings }, what was made
+ * Quick, what was left out, whether it fits, the totals and a sentence that
+ * says so. Nothing is decided by the model.
+ */
+export function timeBox(selection, minutes, { order = [], settings = {} } = {}) {
+  const before = buildPath(selection, { order, settings })
+  if (before.totals.minutes <= minutes) {
+    return { selection, settings, madeQuick: [], leftOut: [], fits: true, totals: before.totals, minutes,
+      text: `Already fits in ${minutes} minutes: ${estimateText(before.totals)}. Nothing was changed.` }
+  }
+  const quickSettings = Object.fromEntries(before.steps.map((s) => [s.key, { ...settings[s.key], depth: 'quick' }]))
+  const quick = (sel) => sel.map((s) => ({ ...(typeof s === 'string' ? { key: s } : s), depth: 'quick' }))
+  let sel = quick(Array.isArray(selection) ? selection : [])
+  let path = buildPath(sel, { order, settings: quickSettings })
+  while (path.totals.minutes > minutes && sel.length > 1) {
+    const chosenInOrder = path.steps.filter((s) => !s.autoAdded).map((s) => s.key)
+    const last = chosenInOrder.at(-1)
+    sel = removeOutput(sel, last, { confirmed: true })
+    path = buildPath(sel, { order, settings: quickSettings })
+  }
+  const kept = new Set(path.steps.map((s) => s.key))
+  const leftOut = before.steps.map((s) => s.key).filter((k) => !kept.has(k))
+  const madeQuick = before.steps.filter((s) => kept.has(s.key) && s.depth !== 'quick' && !s.skip).map((s) => s.key)
+  const fits = path.totals.minutes <= minutes
+  const parts = [
+    fits ? `Fits in ${minutes} minutes: ${estimateText(path.totals)}.` : `The shortest path here takes ${estimateText(path.totals)}, more than ${minutes} minutes.`,
+    madeQuick.length ? `Set to Quick: ${and(list(madeQuick))}.` : null,
+    leftOut.length ? `Left out to fit: ${and(list(leftOut))}. Add them back any time.` : 'Nothing was left out.',
+  ]
+  return {
+    selection: sel,
+    settings: Object.fromEntries(Object.entries(quickSettings).filter(([k]) => kept.has(k))),
+    madeQuick, leftOut, fits, totals: path.totals,
+    text: parts.filter(Boolean).join(' '),
+    minutes,
+  }
+}
+
+/** The time box an answer to "How much time do you have now?" asks for (questionnaire.js), or null. */
+export const timeBoxFor = (timeAnswer) => ({ '15m': 15, '1h': 60 }[timeAnswer] ?? null)

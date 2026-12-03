@@ -95,6 +95,7 @@ function EditPath({ item, onSave, onCancel }) {
     <div>
       <PathScreen selection={selection} onSelection={setSelection} order={order} onOrder={setOrder} settings={settings} onSettings={setSettings}
         recommended={recommended} item={item}
+        context={{ statement: item.problemStatement ?? '', answers: item.intakeAnswers ?? {}, item }}
         actions={(
           <>
             <Button pzId="outputs.edit.cancel" variant="secondary" onClick={onCancel}>Cancel</Button>

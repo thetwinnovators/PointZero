@@ -146,7 +146,9 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     await askDoIt()
     await answerHealthQuestions()
     const plan = inPanel().getByRole('region', { name: 'Plan: start a research project' })
-    expect(plan.textContent).toMatch(/Run the six-stage analysis/)
+    expect(plan.textContent).toMatch(/Run the analysis \(6 stages\)/)
+    expect(plan.textContent).toMatch(/Approve the path/)                          // CP-15: the path is a gate
+    expect(plan.textContent).toMatch(/Path.*Idea scorecard and verdict.*You approve it before the project is created/)
     expect(plan.textContent).not.toMatch(/Search the web/)                       // web research: No
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
     expect(banner()).toBeTruthy()                                                // DF-2
@@ -157,6 +159,12 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     expect(store.saved.some((x) => x.id !== 'old')).toBe(false)                  // nothing created before approval
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
+    // Gate 2 (CP-15): the path. Still nothing created.
+    await inPanel().findByText('Approve this path?', {}, T)
+    expect(inPanel().getByText(/1\. Problem statement and framing;.*Feasibility matrix \(needed by another output\)/)).toBeTruthy()
+    expect(store.saved.some((x) => x.id !== 'old')).toBe(false)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+
     // The sprint is created and opened; questions and answers are written.
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     const id = store.items.find((x) => x.id !== 'old').id
@@ -164,8 +172,8 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     expect(store.items.find((x) => x.id === id).problemDiscovery).toMatch(/^> Drafted by Copilot from your answers/)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
-    // Gate 2: the analysis.
-    await inPanel().findByText('Start the six-stage analysis?', {}, T)
+    // Gate 4: the analysis.
+    await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
     expect(runSprint).not.toHaveBeenCalled()
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
@@ -180,6 +188,9 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     expect(banner()).toBeNull()                                                  // control released
 
     const item = store.items.find((x) => x.id === id)
+    expect(item.pathPlan).toMatchObject({ version: 1, approvedBy: 'you', verdict: true })                       // the approved path is saved
+    expect(item.pathPlan.steps.map((s) => s.key)).toEqual(['framing', 'painMap', 'concepts', 'feasibility', 'scorecard', 'evidence', 'summary'])
+    expect(item.desiredOutputs.map((o) => o.key)).toEqual(['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary'])
     expect(item.projectContext.targetUser).toMatchObject({ value: 'Gym members who lift', origin: 'user' })      // CF-9
     expect(item.copilotAssumptions.map((a) => [a.id, a.origin, a.reviewedAt])).toEqual([['as_discovery', 'copilot-draft', null]])
     expect(item.copilotSessions.at(-1)).toMatchObject({ state: 'completed' })                                    // DF-11
@@ -187,7 +198,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     expect(item.verdict ?? null).toBeNull()                                                                       // Copilot never wrote it
     expect(screen.getByText('Provisional')).toBeTruthy()                                                          // UA-4, in the header
     const actions = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
-    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement approved', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'runAnalysis applied', 'exportPdf applied', 'doit.export-report done']))
+    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement approved', 'doit.approve-path approved', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'runAnalysis applied', 'exportPdf applied', 'doit.export-report done']))
   }, 40_000)
 })
 
@@ -202,7 +213,7 @@ describe('Do it for me with web research (§4.5 steps 7 and 8)', () => {
     await askDoIt()
     await answerHealthQuestions({ web: 'Yes' })
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-    for (const gate of ['Approve this problem statement?', 'Approve the drafted answers?', 'Start the six-stage analysis?']) {
+    for (const gate of ['Approve this problem statement?', 'Approve this path?', 'Approve the drafted answers?', 'Start the analysis (6 stages)?']) {
       await inPanel().findByText(gate, {}, { timeout: 15000 })
       fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     }
@@ -237,7 +248,7 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     expect(banner()).toBeNull()
     expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])
     expect(inPanel().getByText('Done (2)')).toBeTruthy()
-    expect(inPanel().getByText('Not done (8)')).toBeTruthy()
+    expect(inPanel().getByText('Not done (9)')).toBeTruthy()
   }, 20_000)
 
   it('using the page while Copilot works pauses it, and the keystroke never reaches the page (DF-7, DF-8)', async () => {
@@ -297,6 +308,8 @@ describe('walk-through and trust', () => {
     fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))
     fireEvent.change(inPanel().getByLabelText('Problem statement'), { target: { value: 'Gym members who lift cannot see, in one place, whether their training is improving their blood pressure and resting heart rate.' } })
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Approve this path?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     const made = store.items.find((x) => x.id !== 'old')
     expect(made.problemStatement).toMatch(/^Gym members who lift cannot see, in one place/)
@@ -314,9 +327,11 @@ describe('walk-through and trust', () => {
       expect(inPanel().getByText(/I ask only for risky steps/)).toBeTruthy()
       expect(inPanel().getAllByText(/Goes ahead as a provisional draft/)).toHaveLength(2)
       fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
-      // Both soft approvals go ahead, so the first stop is the analysis, a hard gate.
-      await inPanel().findByText('Start the six-stage analysis?', {}, { timeout: 15000 })
+      // Both soft approvals go ahead; the path (CP-15) and the analysis are hard gates and still ask.
+      await inPanel().findByText('Approve this path?', {}, { timeout: 15000 })
       expect(inPanel().queryByText('Approve this problem statement?')).toBeNull()
+      fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+      await inPanel().findByText('Start the analysis (6 stages)?', {}, { timeout: 15000 })
       const made = store.items.find((x) => x.id !== 'old')
       expect((made.reviewItems ?? []).some((r) => r.kind === 'provisional' && r.target === 'problemStatement')).toBe(true)
       // Skipping the analysis also skips what depends on it, so the run ends here.
@@ -368,9 +383,11 @@ describe('working together (user, 2026-12-02)', () => {
     await inPanel().findByText('Approve this problem statement?', {}, T)
     expect(getDoIt().session.pause ?? null).toBeNull()
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
+    await inPanel().findByText('Approve this path?', {}, T)
+    fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
-    await inPanel().findByText('Start the six-stage analysis?', {}, T)
+    await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
     // The analysis gate lists what Copilot wrote earlier, editable.
     expect(inPanel().getByText('What Copilot has written so far')).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Edit' }))

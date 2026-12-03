@@ -1199,6 +1199,46 @@
       ],
       "help": "Use it when the server is not running, or to paste the report somewhere else.",
       "explain": "It works without the PointZero server. A client project is masked when Anonymize is on."
+    },
+    {
+      "id": "report.sections.path",
+      "label": "From your path, in path order",
+      "description": "The first list in the Project report panel, on a project with a path.",
+      "does": "Lists the report sections your path's outputs make, in the order of your path. The report prints them first.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Change the order by changing your path.",
+      "explain": "The Recommendation stays first when your path ends in a verdict."
+    },
+    {
+      "id": "report.sections.other",
+      "label": "Also in the report",
+      "description": "The second list in the Project report panel, or the only one on a project without a path.",
+      "does": "Lists the other report sections, in the usual order, after the path's.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Nothing is left out of the report.",
+      "explain": "A section not completed yet says Not completed."
     }
   ]
 }

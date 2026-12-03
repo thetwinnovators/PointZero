@@ -19,6 +19,8 @@
 // evidence: no step here does, and the runner acts only through the action
 // registry (actions.js) and the page's own functions.
 
+import { analysisLabel } from './doitPath.js'
+
 const str = (v) => (typeof v === 'string' ? v : '')
 const iso = () => new Date().toISOString()
 
@@ -220,7 +222,12 @@ export const provisionalByTrust = (step, trust) => trust === 'risky' && !!step.g
 
 /**
  * The plan for a task with these answers.
- * opts: { trust: 'strict'|'gates', model: string, exclude?: string[], keepStatement?: boolean }
+ * opts: { trust: 'strict'|'gates', model: string, exclude?: string[], keepStatement?: boolean, path?: pathForDoit() }
+ *
+ * path (CP-15): the path Do it for me proposes. "Approve the path" is a gate
+ * before the project is created; the analysis runs only the stages the path
+ * needs, and is left out when it needs none; the verdict is explained only
+ * when the path ends in one. Without a path the plan has no path step.
  *
  * keepStatement: the person already wrote the problem statement (user,
  * 2026-12-02: Copilot should not write what is already there). Copilot keeps
@@ -234,9 +241,15 @@ export function buildPlan(task, known, opts = {}) {
     const unmet = s.when === 'webResearch' && !yes(known.webResearch?.value)
     if (unmet || exclude.has(s.id) || (s.dependsOn ?? []).some((d) => dropped.has(d))) { dropped.add(s.id); continue }
     if (opts.keepStatement && s.id === 'approve-statement') continue
+    if (s.id === 'approve-path' && !opts.path) continue
+    if (opts.path && ((s.id === 'run-analysis' && !opts.path.stages?.length) || (s.id === 'explain-scorecard' && !opts.path.verdict))) { dropped.add(s.id); continue }
     const keep = opts.keepStatement && s.id === 'draft-statement'
       ? { label: 'Use your problem statement', does: 'Keeps the problem statement you wrote, as it is.', why: 'You already said what the problem is.', action: null, model: false, seconds: 1, modelCalls: 0 }
-      : null
+      : s.id === 'run-analysis' && opts.path
+        ? (({ label, does, n }) => ({ label, does, seconds: 50 * n, modelCalls: n }))(analysisLabel(opts.path))
+        : s.id === 'approve-path' && opts.path
+          ? { does: `Shows the path for you to approve: ${opts.path.steps.map((x) => x.name).join(', ')} (${opts.path.text.replace(/\.$/, '')}).` }
+          : null
     steps.push({
       id: s.id, label: s.label, does: s.does, why: s.why, anchor: s.anchor ?? null, entity: s.entity ?? null,
       gate: s.gate ?? null, action: s.action ?? null, model: !!s.model, optional: !!s.optional, reversible: !!s.reversible,
@@ -252,6 +265,7 @@ export function buildPlan(task, known, opts = {}) {
     optional,
     trust: opts.trust ?? 'strict',
     keepStatement: !!opts.keepStatement,
+    path: opts.path ?? null,
     trustSetting: validTrust(opts.trustSetting),
     model: opts.model ?? null,
     estimateSeconds: steps.reduce((n, s) => n + s.seconds, 0),
@@ -274,8 +288,8 @@ export function formatDuration(seconds) {
 
 /** Decision points an unattended run can never pass, whatever the manifest, plan or prompt says (UA-2, UA-6). */
 export const ALWAYS_QUEUED = new Set(['confirm-evidence', 'generate-report', 'accept-stale', 'disposition', 'delete', 'change-connectors'])
-/** Hard gates a person may pre-authorize before an unattended run: the model run and web research. */
-export const PREAUTHORIZABLE = new Set(['start-run', 'send-queries-off-machine'])
+/** Hard gates a person may pre-authorize before an unattended run: the path shown to them, the model run and web research. */
+export const PREAUTHORIZABLE = new Set(['start-run', 'send-queries-off-machine', 'approve-path'])
 export const UNATTENDED_DEFAULTS = { maxMinutes: 60, maxSteps: 40, maxModelCalls: 30 }
 
 /**
@@ -287,7 +301,7 @@ export function defaultPreauth(plan, known = {}) {
   const gates = plan.steps.filter((s) => s.gate).map((s) => s.gate)
   return {
     model: plan.model,
-    allow: gates.filter((g) => g.id === 'start-run').map((g) => g.id),
+    allow: gates.filter((g) => g.id === 'start-run' || g.id === 'approve-path').map((g) => g.id),
     provisional: gates.filter((g) => g.class === 'soft').map((g) => g.id),
     research: false,
     researchOffered: yes(known.webResearch?.value) && gates.some((g) => g.id === 'send-queries-off-machine'),

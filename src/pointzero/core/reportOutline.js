@@ -45,9 +45,48 @@ const CLIENT = [
 /** Printed in every report, whatever the project has reached: integrity and record pages. */
 export const ALWAYS = ['Contents', 'Assumptions and context', 'Review status', 'Attached files', 'Run details']
 
-/** The report's sections for this project, each with whether the project has reached it. */
+/**
+ * The report sections each output prints in (CP-16). The same table is in
+ * daemon/src/pointzero/report/pathOrder.ts, which orders the PDF; its test
+ * checks the two agree.
+ */
+export const SECTIONS_OF_OUTPUT = {
+  framing: ['problem'], painMap: ['pains'], concepts: ['solution'], feasibility: ['scoring'],
+  scorecard: ['recommendation', 'scoring'], evidence: ['evidence'], summary: ['preparation', 'execution'],
+  interviewGuide: ['interview', 'discovery'], competitive: ['documents'], prd: ['documents'], launchKit: ['launch'],
+  tracker: ['brief'], businessModel: ['business'], operations: ['business'], stakeholders: ['business'],
+  intents: ['intents'], valueProp: ['intents'], personas: ['personas'], empathyMap: ['personas'],
+  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register'],
+}
+
+const pathSteps = (item) => (Array.isArray(item?.pathPlan?.steps) ? item.pathPlan.steps.map((s) => s?.key).filter(Boolean) : null)
+
+/**
+ * Section keys in the path's order (CP-16): the path's sections first, the
+ * rest after, as usual. The Recommendation stays first when the path ends in
+ * a verdict. A project without a saved path keeps the usual order.
+ */
+export function pathOrder(item, keys) {
+  const path = pathSteps(item)
+  if (!path) return keys
+  const known = new Set(keys)
+  const first = []
+  if (path.includes('scorecard') && known.has('recommendation')) first.push('recommendation')
+  for (const k of path) for (const sec of SECTIONS_OF_OUTPUT[k] ?? []) if (known.has(sec) && !first.includes(sec)) first.push(sec)
+  return [...first, ...keys.filter((k) => !first.includes(k))]
+}
+
+/**
+ * The report's sections for this project, in the order the report prints
+ * them, each with whether the project has reached it and whether an output
+ * on the path makes it (`fromPath`).
+ */
 export function reportSections(item) {
-  return (isClientProject(item) ? CLIENT : IDEA).map((s) => ({ key: s.key, title: s.title, done: !!s.done(item ?? {}) }))
+  const all = isClientProject(item) ? CLIENT : IDEA
+  const byKey = Object.fromEntries(all.map((s) => [s.key, s]))
+  const path = pathSteps(item)
+  const mine = new Set((path ?? []).flatMap((k) => SECTIONS_OF_OUTPUT[k] ?? []))
+  return pathOrder(item, all.map((s) => s.key)).map((k) => ({ key: k, title: byKey[k].title, done: !!byKey[k].done(item ?? {}), fromPath: !!path && mine.has(k) }))
 }
 
 /** "Report includes 9 of 13 sections". */

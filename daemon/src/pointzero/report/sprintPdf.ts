@@ -47,6 +47,7 @@ import {
   HEADING_STACK, BODY_STACK, DATA_STACK,
 } from './brand.js'
 import { icon } from './icons.js'
+import { pathOrder } from './pathOrder.js'
 
 // Text from the model and the user goes into element content and into
 // attributes, so quotes are escaped too.
@@ -1033,10 +1034,16 @@ export interface ReportExtras {
 
 export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOString().slice(0, 10), extras: ReportExtras = {}): string {
   const now = parsed(generatedAt) ?? new Date()
+  // The content sections in their usual order; a saved path reorders them
+  // (pathOrder.ts, CP-16). The record pages always close the report.
+  const content: Array<[string, () => string]> = [
+    ['recommendation', () => recommendation(it)], ['problem', () => framing(it)], ['discovery', () => discovery(it)], ['pains', () => painPoints(it)],
+    ['preparation', () => preparation(it)], ['execution', () => execution(it)], ['scoring', () => scoring(it)], ['evidence', () => evidenceSection(it, now)], ['decision', () => decisionSection(it)],
+    ['documents', () => curated(it)], ['interview', () => interviewSection(it)], ['solution', () => solution(it)], ['launch', () => launchKit(it)],
+  ]
+  const byKey = new Map(content)
   const sections = [
-    recommendation(it), framing(it), discovery(it), painPoints(it),
-    preparation(it), execution(it), scoring(it), evidenceSection(it, now), decisionSection(it),
-    curated(it), interviewSection(it), solution(it), launchKit(it),
+    ...pathOrder(it, content.map(([k]) => k)).map((k) => byKey.get(k)!()),
     assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
   ].filter(Boolean)
   return reportDocument(coverPage(it, generatedAt), sections)

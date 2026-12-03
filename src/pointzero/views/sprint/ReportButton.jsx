@@ -50,6 +50,11 @@ export default function ReportButton({ item, latest }) {
 
   const sections = reportSections(item)
   const c = reportCompleteness(item)
+  // A project with a path: its sections first, in path order (CP-16); the rest stay in the report.
+  const mine = sections.filter((s) => s.fromPath)
+  const groups = mine.length
+    ? [{ id: 'report.sections.path', label: 'From your path, in path order', list: mine }, { id: 'report.sections.other', label: 'Also in the report', list: sections.filter((s) => !s.fromPath) }].filter((g) => g.list.length)
+    : [{ id: 'report.sections.other', label: null, list: sections }]
 
   return (
     <div ref={wrap} className="relative flex">
@@ -71,17 +76,23 @@ export default function ReportButton({ item, latest }) {
               The PDF could not be made: {error}. The PDF is made by the PointZero server; check that it is running. The Markdown is made here and works without it.
             </div>
           )}
-          <ul className="flex flex-col gap-1" aria-label="Sections">
-            {sections.map((s) => (
-              <li key={s.key} className="flex items-center gap-2 text-body text-ink">
-                {s.done
-                  ? <CheckCircle2 size={16} strokeWidth={1.5} className="flex-shrink-0 text-build-accent" aria-hidden="true" />
-                  : <Circle size={16} strokeWidth={1.5} className="flex-shrink-0 text-ink" aria-hidden="true" />}
-                <span className="flex-1">{s.title}</span>
-                {!s.done && <span className="text-caption text-ink">Not completed</span>}
-              </li>
-            ))}
-          </ul>
+          {groups.map((g) => (
+            <div key={g.label ?? 'all'} className="flex flex-col gap-1">
+              {g.label && <p className="text-caption font-medium text-ink">{g.label}</p>}
+              {/* Both anchors are written out so the manifest check finds them: data-pz-id="report.sections.path" and data-pz-id="report.sections.other". */}
+              <ul className="flex flex-col gap-1" aria-label={g.label ?? 'Sections'} data-pz-id={g.id}>
+                {g.list.map((s) => (
+                  <li key={s.key} className="flex items-center gap-2 text-body text-ink">
+                    {s.done
+                      ? <CheckCircle2 size={16} strokeWidth={1.5} className="flex-shrink-0 text-build-accent" aria-hidden="true" />
+                      : <Circle size={16} strokeWidth={1.5} className="flex-shrink-0 text-ink" aria-hidden="true" />}
+                    <span className="flex-1">{s.title}</span>
+                    {!s.done && <span className="text-caption text-ink">Not completed</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
           <p className="flex items-start gap-2 text-caption text-ink">
             <Lock size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>Always included: {ALWAYS.join(', ')}. The unreviewed-content label on the cover cannot be turned off.</span>

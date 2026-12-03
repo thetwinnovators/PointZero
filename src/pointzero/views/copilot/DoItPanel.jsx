@@ -18,6 +18,7 @@ import {
   takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun,
 } from './doitStore.js'
 import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
+import { analysisLabel } from '../../core/copilot/doitPath.js'
 import { manifest } from '../../manifest/index.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
 
@@ -149,7 +150,8 @@ function Preauth({ s, pre }) {
     <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle px-3 py-2">
       <p className="text-body font-medium text-ink">What Copilot may do without asking</p>
       <p className="text-caption font-normal text-ink">Anything you do not allow here waits for you in Review. Everything the run makes is marked Pending review, and the verdict stays Provisional until you review it.</p>
-      {gate('start-run') && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="start-run" label={`Run the six-stage analysis with ${pre.model}`} checked={pre.allow.includes('start-run')} onChange={(e) => toggle('allow', 'start-run', e.target.checked)} />}
+      {gate('approve-path') && p.path && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="approve-path" label={`Use this path: ${p.path.steps.map((x) => x.name).join(', ')}`} description="Without it, the run stops before the project is created." checked={pre.allow.includes('approve-path')} onChange={(e) => toggle('allow', 'approve-path', e.target.checked)} />}
+      {gate('start-run') && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="start-run" label={`Run the analysis (${analysisLabel(p.path).n} ${analysisLabel(p.path).n === 1 ? 'stage' : 'stages'}) with ${pre.model}`} checked={pre.allow.includes('start-run')} onChange={(e) => toggle('allow', 'start-run', e.target.checked)} />}
       {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Copilot's draft of the problem statement, marked provisional" description="Without it, the run stops before the project is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
       {gate('discovery-answers') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="discovery-answers" label="Use Copilot's drafted discovery answers, marked provisional" description="Without them, the analysis cannot run." checked={pre.provisional.includes('discovery-answers')} onChange={(e) => toggle('provisional', 'discovery-answers', e.target.checked)} />}
       {pre.researchOffered && <Checkbox pzId="doit.preauth.research" label="Search the web for recent sources" description="Queries leave this computer and go to your search service. Results arrive as drafts; only you can confirm them." checked={pre.research} onChange={(e) => setPreauth({ research: e.target.checked })} />}
@@ -196,6 +198,7 @@ function Plan({ s, health, exclude, pre }) {
         </div>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption font-normal text-ink">
+        {p.path && (<><dt className="font-medium">Path</dt><dd data-pz-id="doit.plan.path">{p.path.steps.map((x) => x.name).join(', ')}. {p.path.text} You approve it before the project is created.</dd></>)}
         <dt className="font-medium">Time</dt><dd>{formatDuration(p.estimateSeconds)}, most of it the analysis</dd>
         {p.creates.length > 0 && (<><dt className="font-medium">Creates</dt><dd>{p.creates.join(', ')}</dd></>)}
         {p.changes.length > 0 && (<><dt className="font-medium">Writes</dt><dd>{p.changes.join('; ')}</dd></>)}

@@ -28,7 +28,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
 import { TypeTag, Question } from './StartQuestions.jsx'
 import PathScreen from '../path/PathScreen.jsx'
-import { buildPath, pathPlanOf } from '../../core/pathBuilder.js'
+import { buildPath, pathPlanOf, timeBox, timeBoxFor } from '../../core/pathBuilder.js'
 import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle } from '../../core/clientDiscovery.js'
 import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
@@ -122,6 +122,7 @@ export default function HomeView() {
   const [order, setOrder] = useState([])
   const [settings, setSettings] = useState({})
   const [pathFrom, setPathFrom] = useState(null)
+  const [box, setBox] = useState(null)              // { minutes, text }: from "How much time do you have now?" (CP-20)
 
   const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
   const inferred = inferProjectType(all)
@@ -166,8 +167,13 @@ export default function HomeView() {
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
     },
     // Do it for me's "Create the project": the start's own save, then open it.
-    createSprint: async ({ title: t, problemStatement }) => {
-      const created = withOrigins({ ...createItem(t, problemStatement), deepResearchEnabled: false, researchSettings: null }, origin)
+    // outputs: the path approved at Do it for me's "Approve the path" (CP-15); saved as on the start screen.
+    createSprint: async ({ title: t, problemStatement, outputs: asked = null }) => {
+      const at = new Date().toISOString()
+      const outputs = (Array.isArray(asked) ? asked : []).filter((k) => outputOf(k))
+      const path = outputs.length ? buildPath(outputs) : null
+      const start = path ? { projectType: 'idea', desiredOutputs: outputs.map((key) => ({ key, name: outputOf(key).name })), pathPlan: pathPlanOf(path, { at, change: 'approved in Do it for me' }) } : {}
+      const created = withOrigins({ ...createItem(t, problemStatement), ...start, deepResearchEnabled: false, researchSettings: null }, origin)
       await saveItem(created)
       return created.id
     },
@@ -200,8 +206,14 @@ export default function HomeView() {
   function goPath() {
     setTried(true)
     if (!canStart) return
-    const key = recommended.outputs.join()
-    if (pathFrom !== key) { setSelection([...recommended.outputs]); setOrder([]); setSettings({}); setPathFrom(key) }
+    const minutes = timeBoxFor(all.time?.value)
+    const key = `${recommended.outputs.join()}|${minutes ?? ''}`
+    if (pathFrom !== key) {
+      // 15 minutes or an hour: the shortest useful path that fits, saying what was left out.
+      const t = minutes ? timeBox([...recommended.outputs], minutes) : null
+      setSelection(t ? t.selection : [...recommended.outputs]); setOrder([]); setSettings(t ? t.settings : {}); setPathFrom(key)
+      setBox(t ? { minutes, text: `You have ${minutes === 15 ? '15 minutes' : 'about an hour'}. ${t.text}` } : null)
+    }
     setTried(false)
     setStep('path')
   }
@@ -216,7 +228,7 @@ export default function HomeView() {
       const keys = [...asked, ...round2.map((q) => q.key), ...(type === 'client' ? ['clientName'] : []), ...Object.keys(fromStart)]
       const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
       const chosen = step === 'path' ? selection : recommended.outputs
-      const desiredOutputs = chosen.map((key) => ({ key, name: outputOf(key).name, ...(settings[key] ?? {}) }))
+      const desiredOutputs = chosen.map((s) => { const key = typeof s === 'string' ? s : s.key; return { ...(settings[key] ?? {}), ...(typeof s === 'string' ? {} : s), key, name: outputOf(key).name } })
       // The path you approved, computed by code (CP-5); a draft keeps only the choice.
       const pathPlan = step === 'path' && !draft ? pathPlanOf(buildPath(selection, { order, settings }), { order, settings, at }) : null
       const start = { projectType: type, intakeAnswers, desiredOutputs, pathPlan }
@@ -438,6 +450,9 @@ export default function HomeView() {
           settings={settings} onSettings={setSettings}
           recommended={recommended}
           item={{ uxSource: null }}
+          key={pathFrom ?? 'path'}
+          box={box?.minutes ?? null} boxNote={box?.text ?? null}
+          context={{ statement, answers: all, item: { anonymize: anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }, clientProfile: { clientName: clientName.trim() } } }}
           typeTag={<TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
           actions={<>
             <Button pzId="path.back" variant="tertiary" icon={ArrowLeft} onClick={() => setStep('questions')} disabled={busy}>

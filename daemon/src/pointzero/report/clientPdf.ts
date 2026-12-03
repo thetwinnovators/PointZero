@@ -12,6 +12,7 @@
 // src/pointzero/core/clientDiscovery.js maskClient.
 
 import { htmlToPdf } from './htmlPdf.js'
+import { pathOrder } from './pathOrder.js'
 import { wordmark, TEXT_TERTIARY } from './brand.js'
 import {
   esc, rich, arr, str, pageHead, absent, dateOf, rec, plain, modelLine, CLIENT_LISTS,
@@ -232,8 +233,14 @@ function cover(it: SprintItem, generatedAt: string): string {
 
 export function renderClientHtml(raw: SprintItem, generatedAt = new Date().toISOString().slice(0, 10), extras: ReportExtras = {}): string {
   const it = maskProject(raw)
+  // Content in its usual order, or the path's (pathOrder.ts, CP-16); the record pages close it.
+  const content: Array<[string, () => string]> = [
+    ['brief', () => brief(it)], ['business', () => business(it)], ['intents', () => intents(it)], ['personas', () => personas(it)],
+    ['research', () => research(it)], ['plan', () => researchPlan(it)], ['register', () => register(it)],
+  ]
+  const byKey = new Map(content)
   return reportDocument(cover(it, generatedAt), [
-    brief(it), business(it), intents(it), personas(it), research(it), researchPlan(it), register(it),
+    ...pathOrder(it, content.map(([k]) => k)).map((k) => byKey.get(k)!()),
     assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
   ])
 }

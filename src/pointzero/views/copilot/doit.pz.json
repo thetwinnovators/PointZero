@@ -845,6 +845,26 @@
       "explain": "In this version the run stops if the window closes or the computer sleeps."
     },
     {
+      "id": "doit.plan.path",
+      "label": "Path",
+      "description": "In the Do it for me plan, above Time.",
+      "does": "Lists the outputs the project will make, in order, with the time they take.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "You approve it at Approve the path, before the project is created.",
+      "explain": "The path comes from PointZero's rules, not from Copilot. Change it after under Your outputs."
+    },
+    {
       "id": "doit.preauth.allow",
       "label": "Pre-authorize",
       "description": "A step an unattended run may do without asking.",

@@ -50,6 +50,10 @@ export const NEVER = {
   disposition: 'Your decision (validated, parked, dropped) is yours to record in Decide.',
   enableResearch: 'Turning on web research sends queries off this computer, so only you can turn it on (Decide, Web research).',
   delete: 'Copilot does not delete anything.',
+  pathPlan: 'Your path changes only when you approve it: Your outputs, Edit path, Save the path. Copilot can suggest outputs there, never save them.',
+  desiredOutputs: 'Your outputs change only when you approve the path (Your outputs, Edit path). Copilot cannot change them.',
+  outputStatus: 'Whether an output is up to date is worked out by PointZero. Copilot cannot change it.',
+  projectType: 'The project type is yours to choose. Copilot cannot change it.',
 }
 
 const str = (v) => (typeof v === 'string' ? v : '')
@@ -307,7 +311,9 @@ export async function applyAction(host, plan) {
       }
     }
     case 'createSprint': {
-      const sprintId = await host.createSprint({ title: str(args.title).trim(), problemStatement: str(args.problemStatement).trim() })
+      // outputs: only the path you approved at Do it for me's "Approve the path" (CP-15).
+      const outputs = Array.isArray(args.outputs) ? args.outputs.filter((k) => typeof k === 'string') : null
+      const sprintId = await host.createSprint({ title: str(args.title).trim(), problemStatement: str(args.problemStatement).trim(), outputs })
       return { ok: true, message: 'The project is created.', sprintId }
     }
     case 'writeQuestions':

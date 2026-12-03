@@ -767,6 +767,279 @@
       ],
       "help": "Nothing changes.",
       "explain": "Nothing is saved."
+    },
+    {
+      "id": "path.timebox",
+      "label": "How much time do you have?",
+      "description": "Four choices above Your path: No limit, 15 minutes, 30 minutes, An hour.",
+      "does": "Proposes the shortest useful path that fits: every step set to Quick, then outputs left out from the end of the path until it fits. It says what was left out; Undo puts it back.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Pick the time you have.",
+      "explain": "PointZero works out what fits from each step's estimate, by fixed rules. The model does not choose."
+    },
+    {
+      "id": "path.copilot",
+      "label": "Copilot suggestion",
+      "description": "Under the presets in the picker, in Copilot's colour.",
+      "does": "Holds Ask Copilot to recommend and what it says.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Ask Copilot, then change what it fills in.",
+      "explain": "Copilot reads what you wrote and your answers on this computer. Anonymize masks the client's name first."
+    },
+    {
+      "id": "path.copilot.recommend",
+      "label": "Ask Copilot to recommend",
+      "description": "Button under the presets in the picker.",
+      "does": "Asks Copilot which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it, then check the outputs it chose.",
+      "explain": "Copilot only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so."
+    },
+    {
+      "id": "path.copilot.stop",
+      "label": "Stop",
+      "description": "Next to Ask Copilot to recommend while Copilot is reading.",
+      "does": "Stops Copilot. Your outputs stay as they were.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to stop.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "path.templates",
+      "label": "Your templates",
+      "description": "Under the presets in the picker.",
+      "does": "Lists the paths you saved as templates, with Save, Export and Import.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use one as a preset, or save the path you have.",
+      "explain": "Templates hold outputs, order and depth, never project text, and stay in this browser."
+    },
+    {
+      "id": "path.template.use",
+      "label": "Template",
+      "description": "One of your templates in the picker.",
+      "does": "Replaces your outputs, their order and depths with the template's. Undo puts back what you had.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to use it.",
+      "explain": "Shows Selected when your outputs match it."
+    },
+    {
+      "id": "path.template.delete",
+      "label": "Delete template",
+      "description": "Next to each template.",
+      "does": "Deletes that template from this browser.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to delete the template.",
+      "explain": "Projects that used it keep their path."
+    },
+    {
+      "id": "path.template.save",
+      "label": "Save this path as a template",
+      "description": "Under Your templates.",
+      "does": "Asks for a name, then saves your outputs, order and depths as a template.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it, name the template, then Save template.",
+      "explain": "A template with the same name is replaced."
+    },
+    {
+      "id": "path.template.name",
+      "label": "Template name",
+      "description": "Field shown after Save this path as a template.",
+      "does": "Names the template.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Up to 60 characters.",
+      "explain": "Names are not case sensitive: My path and my path are the same template."
+    },
+    {
+      "id": "path.template.save-confirm",
+      "label": "Save template",
+      "description": "Next to Template name.",
+      "does": "Saves the template in this browser.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to save.",
+      "explain": "You can keep up to 30 templates."
+    },
+    {
+      "id": "path.template.cancel",
+      "label": "Cancel",
+      "description": "Next to Save template.",
+      "does": "Closes the name field without saving.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to cancel.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "path.template.export",
+      "label": "Export templates",
+      "description": "Under Your templates.",
+      "does": "Downloads your templates as pointzero-path-templates.json to share.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it, then send the file.",
+      "explain": "The file holds output names, order and depth only."
+    },
+    {
+      "id": "path.template.import",
+      "label": "Import templates",
+      "description": "Under Your templates.",
+      "does": "Reads a templates file someone shared and adds its templates.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it and choose the file.",
+      "explain": "A template whose name you already use is skipped, not replaced."
     }
   ]
 }

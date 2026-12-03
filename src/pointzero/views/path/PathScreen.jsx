@@ -17,21 +17,25 @@
 // State lives with the caller: `selection` (the output keys you chose),
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { CATALOG, DEPTHS, GROUPS, PRESETS, outputOf, searchCatalog } from '../../core/outputs.js'
-import { addOutput, buildPath, estimateText, moveStep, removalEffect, removeOutput } from '../../core/pathBuilder.js'
+import { addOutput, buildPath, estimateText, moveStep, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
 import { ExampleDialog, SampleView } from './OutputSample.jsx'
+import { loadTemplates, saveTemplate, deleteTemplate, exportTemplates, importTemplates } from '../../core/pathTemplates.js'
+import { askRecommend } from './askRecommend.js'
 
 const VISIBLE = 8
 const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
-const same = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join()
+const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
+const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
 
-export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null }) {
+export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, extra = null, context = null, ask = askRecommend }) {
   const [view, setView] = useState('path')
+  const [box, setBox] = useState(initialBox)
   const [example, setExample] = useState(null)
   const [confirm, setConfirm] = useState(null)   // { key, text }
   const [note, setNote] = useState(null)         // { text, undo }
@@ -51,6 +55,26 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
   const toggle = (key) => (path.steps.some((s) => s.key === key) ? remove(key) : apply(addOutput(selection, key), `Added ${outputOf(key).name}.`))
   const setFor = (key, patch) => onSettings({ ...settings, [key]: { ...settings[key], ...patch } })
 
+  /** A template replaces the outputs, their order and depths; Undo puts back what you had (CP-18). */
+  function useTemplate(t) {
+    const before = { selection, order, settings }
+    onSelection(t.selection.map((s) => ({ ...s })))
+    onOrder([...t.order])
+    onSettings({ ...t.settings })
+    setNote({ text: `Your outputs now match your template “${t.name}”.`, undo: () => { onSelection(before.selection); onOrder(before.order); onSettings(before.settings); setNote(null) } })
+  }
+
+  /** Time-box mode (CP-20): the rule in pathBuilder.js decides what fits and says what was left out. */
+  function chooseBox(minutes) {
+    const before = { selection, settings, box }
+    setBox(minutes)
+    if (minutes == null) { setNote({ text: 'No time limit. Your steps are as you left them.', undo: null }); return }
+    const r = timeBox(selection, minutes, { order, settings })
+    onSelection(r.selection)
+    onSettings(r.settings)
+    setNote({ text: r.text, undo: () => { onSelection(before.selection); onSettings(before.settings); setBox(before.box); setNote(null) } })
+  }
+
   return (
     <div data-pz-id="path.screen" className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
@@ -62,6 +86,9 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       </div>
       {typeTag}
 
+      {view === 'path' && <TimeBoxChoice value={box} onChange={chooseBox} />}
+      {boxNote && !note && <p role="status" className="text-caption text-ink">{boxNote}</p>}
+
       {note && (
         <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-ink">
           {note.text}
@@ -71,7 +98,9 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
 
       {view === 'path'
         ? <Steps path={path} onRemove={remove} onSet={setFor} order={order} onOrder={onOrder} onExample={setExample} />
-        : <Picker path={path} selection={selection} recommended={recommended} onToggle={toggle} onApply={apply} onExample={setExample} />}
+        : <Picker path={path} selection={selection} recommended={recommended} onToggle={toggle} onApply={apply} onExample={setExample}
+            copilot={context ? <CopilotRecommend context={context} ask={ask} onApply={apply} /> : null}
+            templates={<Templates selection={selection} order={order} settings={settings} onUse={useTemplate} />} />}
 
       {view === 'path' && path.alsoAvailable.length > 0 && (
         <section aria-labelledby="also-h" data-pz-id="path.also" className="flex flex-col gap-2 border-t border-line pt-4">
@@ -94,6 +123,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
         </Button>
         {actions}
       </div>
+      {extra}
 
       {example && <ExampleDialog outputKey={example} onClose={() => setExample(null)} />}
       {confirm && (
@@ -157,6 +187,149 @@ function Steps({ path, onRemove, onSet, onOrder, onExample }) {
 }
 
 /** Quick, Standard, Deep: radio cards with a check and a one-line description (UX §5). */
+/**
+ * "Ask Copilot to recommend" (CP-4): Copilot reads what you wrote and your
+ * answers and proposes outputs; code checks them against the catalog and the
+ * path builder adds what they need. It only fills the picker: you change it
+ * or Undo, and nothing runs until you start (or Save the path).
+ */
+function CopilotRecommend({ context, ask, onApply }) {
+  const [busy, setBusy] = useState(false)
+  const [said, setSaid] = useState(null)
+  const ctrl = useRef(null)
+  async function go() {
+    ctrl.current?.abort()
+    const c = new AbortController()
+    ctrl.current = c
+    setBusy(true); setSaid(null)
+    const r = await ask(context, { signal: c.signal })
+    if (ctrl.current !== c) return
+    setBusy(false)
+    if (r?.stopped) { setSaid('Stopped. Your outputs are as they were.'); return }
+    const names = r.outputs.map((k) => outputOf(k).name).join(', ')
+    onApply([...r.outputs], r.by === 'copilot' ? `Copilot suggests: ${names}. Why: ${r.why}` : `${r.note} ${r.why} Suggested: ${names}.`)
+  }
+  return (
+    <div data-pz-id="path.copilot" className="flex flex-col gap-2 rounded-md border border-copilot bg-copilot-tint p-3">
+      <p className="text-caption text-ink">Copilot reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button pzId="path.copilot.recommend" size="sm" variant="secondary" disabled={busy} onClick={go}>{busy ? 'Copilot is reading…' : 'Ask Copilot to recommend'}</Button>
+        {busy && <Button pzId="path.copilot.stop" size="sm" variant="tertiary" onClick={() => { ctrl.current?.abort(); ctrl.current = null; setBusy(false); setSaid('Stopped. Your outputs are as they were.') }}>Stop</Button>}
+      </div>
+      {said && <p role="status" className="text-caption text-ink">{said}</p>}
+    </div>
+  )
+}
+
+/**
+ * Your templates (CP-18): save the path you have as a template, use one as a
+ * preset, delete one, and share them as a file. Kept in this browser.
+ */
+function Templates({ selection, order, settings, onUse }) {
+  const [list, setList] = useState(() => loadTemplates())
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const [said, setSaid] = useState(null)
+  const [error, setError] = useState(null)
+  const file = useRef(null)
+  const refresh = () => setList(loadTemplates())
+
+  function save() {
+    const r = saveTemplate({ name, selection, order, settings })
+    if (r.error) { setError(r.error); return }
+    setError(null); setNaming(false); setName(''); refresh()
+    setSaid(r.replaced ? `Template “${r.template.name}” updated.` : `Saved as “${r.template.name}”. It is listed here next time.`)
+  }
+  function download() {
+    const url = URL.createObjectURL(new Blob([exportTemplates()], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url; a.download = 'pointzero-path-templates.json'
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    setSaid(`Exported ${list.length} ${list.length === 1 ? 'template' : 'templates'} to pointzero-path-templates.json.`)
+  }
+  async function upload(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    const r = importTemplates(await f.text())
+    refresh()
+    if (r.error) { setError(r.error); setSaid(null); return }
+    setError(null)
+    setSaid(`Imported ${r.added} ${r.added === 1 ? 'template' : 'templates'}${r.skipped ? `; ${r.skipped} skipped (a name you already use, or not valid)` : ''}.`)
+  }
+
+  return (
+    <section aria-labelledby="templates-h" data-pz-id="path.templates" className="flex flex-col gap-2">
+      <h3 id="templates-h" className="text-h3 font-semibold text-ink">Your templates</h3>
+      <p className="text-caption text-ink">Paths you saved. They hold outputs, order and depth, never project text, and stay in this browser.</p>
+      {list.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {list.map((t) => {
+            const on = same(selection, t.selection.map((s) => s.key))
+            return (
+              <li key={t.id} className="flex flex-wrap items-center gap-2">
+                <button type="button" data-pz-id="path.template.use" data-pz-entity-id={t.id} aria-pressed={on} onClick={() => onUse(t)}
+                  className={`flex min-w-0 flex-1 items-start gap-3 rounded-md border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
+                  <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={14} strokeWidth={2} />}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-body font-semibold text-ink">{t.name}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
+                    <span className="text-caption text-ink">{t.selection.map((s) => outputOf(s.key).name).join(', ')}</span>
+                  </span>
+                </button>
+                <Button pzId="path.template.delete" data-pz-entity-id={t.id} size="sm" variant="tertiary" aria-label={`Delete template ${t.name}`}
+                  onClick={() => { deleteTemplate(t.id); refresh(); setSaid(`Deleted “${t.name}”.`) }}>Delete</Button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : <p className="text-caption text-ink">No templates yet.</p>}
+      {naming ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[14rem] flex-1">
+            <TextField pzId="path.template.name" label="Template name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Example: My client prep path" error={error ?? undefined} />
+          </div>
+          <Button pzId="path.template.save-confirm" size="sm" variant="secondary" onClick={save}>Save template</Button>
+          <Button pzId="path.template.cancel" size="sm" variant="tertiary" onClick={() => { setNaming(false); setError(null) }}>Cancel</Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button pzId="path.template.save" size="sm" variant="secondary" disabled={!selection.length} onClick={() => { setSaid(null); setNaming(true) }}>Save this path as a template</Button>
+          <Button pzId="path.template.export" size="sm" variant="tertiary" disabled={!list.length} onClick={download}>Export templates</Button>
+          <Button pzId="path.template.import" size="sm" variant="tertiary" onClick={() => file.current?.click()}>Import templates</Button>
+          <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={upload} data-testid="template-file" />
+        </div>
+      )}
+      {said && <p role="status" className="text-caption text-ink">{said}</p>}
+      {error && !naming && <p role="alert" className="text-caption text-ink">{error}</p>}
+    </section>
+  )
+}
+
+/** "How much time do you have?" A box picks the shortest useful path that fits (CP-20). */
+function TimeBoxChoice({ value, onChange }) {
+  return (
+    <fieldset data-pz-id="path.timebox" className="flex flex-col gap-2">
+      <legend className="mb-1 text-body font-medium text-ink">How much time do you have?</legend>
+      <div className="grid gap-2 sm:grid-cols-4">
+        {TIME_BOXES.map((t) => {
+          const on = value === t.value
+          return (
+            <label key={t.label} className={`flex cursor-pointer items-start gap-2 rounded-sm border px-2.5 py-1.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
+              <input type="radio" name="path-timebox" value={t.value ?? 'none'} checked={on} onChange={() => onChange(t.value)} className="sr-only" />
+              <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={12} strokeWidth={2} />}</span>
+              <span className="flex flex-col">
+                <span className="text-caption font-semibold text-ink">{t.label}{on && <span className="ml-1 text-primary">Selected</span>}</span>
+                <span className="text-caption text-ink">{t.text}</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
 function DepthChoice({ name, output, value, onChange, disabled }) {
   return (
     <div role="radiogroup" aria-label={`Depth: ${output}`} data-pz-id="path.step.depth" className="grid gap-2 sm:grid-cols-3">
@@ -177,7 +350,7 @@ function DepthChoice({ name, output, value, onChange, disabled }) {
   )
 }
 
-function Picker({ path, selection, recommended, onToggle, onApply, onExample }) {
+function Picker({ path, selection, recommended, onToggle, onApply, onExample, templates = null, copilot = null }) {
   const [q, setQ] = useState('')
   const found = new Set(searchCatalog(q).map((o) => o.key))
   const inPath = new Map(path.steps.map((s) => [s.key, s]))
@@ -205,7 +378,10 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample }) 
             )
           })}
         </div>
+        {copilot}
       </section>
+
+      {templates}
 
       <TextField pzId="path.picker.search" label="Search outputs" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Example: empathy, interview, verdict" hint={q ? `${found.size} of ${CATALOG.length} outputs match.` : undefined} />
 
@@ -218,7 +394,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample }) 
             <ul className="grid gap-3 sm:grid-cols-2">
               {items.map((o) => {
                 const step = inPath.get(o.key)
-                const chosen = selection.includes(o.key)
+                const chosen = keysOf(selection).includes(o.key)
                 const on = !!step
                 const state = chosen ? 'Selected' : step ? `In your path: ${step.reason}` : null
                 return (

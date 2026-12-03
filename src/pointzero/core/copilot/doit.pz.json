@@ -135,6 +135,19 @@
           "reversible": true
         },
         {
+          "id": "approve-path",
+          "label": "Approve the path",
+          "does": "Shows the outputs PointZero will make, in order, with the time each takes, for you to approve.",
+          "why": "The path decides what runs. Copilot cannot choose or change it without you.",
+          "anchor": "home.composer.statement",
+          "gate": {
+            "id": "approve-path",
+            "class": "hard"
+          },
+          "seconds": 5,
+          "reversible": true
+        },
+        {
           "id": "create-sprint",
           "label": "Create the project",
           "does": "Saves the new project and opens it.",
@@ -142,7 +155,8 @@
           "anchor": "home.composer.start",
           "action": "action.create-sprint",
           "dependsOn": [
-            "approve-statement"
+            "approve-statement",
+            "approve-path"
           ],
           "seconds": 3
         },
@@ -193,8 +207,8 @@
         },
         {
           "id": "run-analysis",
-          "label": "Run the six-stage analysis",
-          "does": "Runs the six stages and waits for them; a failed stage can be retried.",
+          "label": "Run the analysis",
+          "does": "Runs the stages your path needs and waits for them; a failed stage can be retried.",
           "why": "The stages produce the scorecard the verdict is computed from.",
           "anchor": "analyse.run.start",
           "action": "action.run-analysis",

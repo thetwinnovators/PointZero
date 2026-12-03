@@ -106,7 +106,7 @@ describe('the plan (DF-1) and its gates (§4.4)', () => {
     expect(gates).toEqual({ 'approve-statement': 'soft', 'approve-discovery': 'soft', 'run-analysis': 'hard', research: 'hard', 'confirm-sources': 'human', 'export-report': 'hard' })
     expect(p.steps.filter((s) => s.approval).map((s) => s.id)).toEqual(Object.keys(gates))
     expect(p).toMatchObject({ model: 'qwen2.5:7b', creates: ['A new project'] })
-    expect(p.irreversible).toEqual(['Create the project', 'Run the six-stage analysis', 'Search the web for recent sources', 'Make the PDF report'])
+    expect(p.irreversible).toEqual(['Create the project', 'Run the analysis', 'Search the web for recent sources', 'Make the PDF report'])
     expect(p.estimateSeconds).toBeGreaterThan(300)
   })
 
@@ -266,7 +266,7 @@ describe('the Do it for me actions in the registry', () => {
     const host = { latest: () => null, env: {}, createSprint: vi.fn(async () => 'vf_new') }
     const r = await applyAction(host, ok.plan)
     expect(r).toMatchObject({ ok: true, sprintId: 'vf_new' })
-    expect(host.createSprint).toHaveBeenCalledWith({ title: 'Gym churn', problemStatement: 'Gym owners lose members in the first ninety days and cannot see it coming.' })
+    expect(host.createSprint).toHaveBeenCalledWith({ title: 'Gym churn', problemStatement: 'Gym owners lose members in the first ninety days and cannot see it coming.', outputs: null })
   })
 
   it('write-questions and draft-discovery run through the page and undo to the previous text', async () => {
