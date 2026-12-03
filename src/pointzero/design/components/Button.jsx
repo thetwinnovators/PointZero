@@ -21,6 +21,7 @@ const VARIANTS = {
 }
 
 const SIZES = {
+  lg: 'h-14 px-6 text-body',     // 56 px: the start page's main buttons (user, 2026-12-03)
   md: 'h-9 px-4 text-body',
   sm: 'h-8 px-3 text-caption',
   icon: 'h-8 w-8 text-body',

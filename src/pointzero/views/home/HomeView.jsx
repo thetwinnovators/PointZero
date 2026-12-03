@@ -382,14 +382,14 @@ export default function HomeView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <Button pzId="home.composer.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
+          <Button pzId="home.composer.improve" size="lg" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
             Improve with Copilot
           </Button>
           {/* Do it for me sits beside Continue (user, 2026-12-02). */}
-          <Button pzId="home.composer.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
+          <Button pzId="home.composer.do-it" className="ml-auto" size="lg" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
             Do it for me
           </Button>
-          <Button pzId="home.start.continue" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy}>
+          <Button pzId="home.start.continue" type="submit" size="lg" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy}>
             Continue
           </Button>
         </div>
