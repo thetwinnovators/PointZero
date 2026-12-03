@@ -257,7 +257,8 @@ export default function SprintWorkspace() {
             know when to move to the next screen?"): Continue to Analyse, locked with the
             reason until there are answers. */}
         {!reviewing && phase === 'define' ? (
-          <div className="mt-8">
+          <>
+            <div aria-hidden="true" className="h-8" />
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <span className="text-caption font-normal text-ink" id="define-next-reason">
@@ -269,9 +270,10 @@ export default function SprintWorkspace() {
                 </Button>
               </div>
             </StickyActionBar>
-          </div>
+          </>
         ) : headerKind !== 'none' && (
-          <div className="mt-8">
+          <>
+            <div aria-hidden="true" className="h-8" />
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <span className="text-caption font-normal text-ink" id="nba-reason">{nba.reason}</span>
@@ -280,7 +282,7 @@ export default function SprintWorkspace() {
                 </Button>
               </div>
             </StickyActionBar>
-          </div>
+          </>
         )}
         <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
       </div>
