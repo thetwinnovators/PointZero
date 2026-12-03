@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router-dom'
 import { Sparkles, X, Send, Square, Info, OctagonX, CircleHelp } from 'lucide-react'
 import HelpBrowser from '../help/HelpBrowser.jsx'
 import DoItPanel from './DoItPanel.jsx'
-import { subscribeDoIt, startDoIt, stopDoIt } from './doitStore.js'
+import { subscribeDoIt, startDoIt, startContinue, stopDoIt } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import Button from '../../design/components/Button.jsx'
 import DraftCard from './DraftCard.jsx'
@@ -164,7 +164,8 @@ export default function CopilotPanel() {
         ...(out.citations?.length ? { citations: out.citations } : {}),
         ...(out.showme?.length ? { showme: out.showme } : {}),
       }
-      if (out.doit) startDoIt({ request: out.doit.request, research: live?.kind === 'composer' ? live.composer().research : undefined })
+      if (out.doit?.continue) startContinue({ request: out.doit.request })
+      else if (out.doit) startDoIt({ request: out.doit.request, research: live?.kind === 'composer' ? live.composer().research : undefined })
       for (const p of out.proposals) log(p.action, 'proposed', p.args)
       for (const r of out.refusals) log(r.action || 'unknown', 'refused', null, r.reason)
       list = [...list, msg]

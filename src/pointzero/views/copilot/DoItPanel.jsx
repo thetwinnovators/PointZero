@@ -20,6 +20,7 @@ import {
 import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
 import { analysisLabel } from '../../core/copilot/doitPath.js'
 import { manifest } from '../../manifest/index.js'
+import { CONTINUE_TASK } from '../../core/copilot/doitContinue.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
 
 const STATUS = {
@@ -171,14 +172,17 @@ function Plan({ s, health, exclude, pre }) {
   const [mode, setMode] = useState('watch')
   const p = s.plan
   const ok = health?.state === 'ok'
+  const going = s.task === CONTINUE_TASK
   return (
-    <Card title="Plan: start a research project">
+    <Card title={going ? 'Plan: finish this project' : 'Plan: start a research project'}>
       {s.clear && (
         <p data-pz-id="doit.plan.clear" role="note" className="rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink">
           Your request already says who has the problem and why it matters, so I did not ask any questions. What I read from it is listed under Assumptions for you to check.
         </p>
       )}
-      <p className="text-body text-ink">I will set up the project, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.</p>
+      <p className="text-body text-ink">{going
+        ? 'I will take over this project from where it is: only the steps still to do on your path are below. I stop at every decision for you, and you can stop me with Esc at any time.'
+        : 'I will set up the project, run the analysis and explain the result. I stop at every decision for you, and you can stop me with Esc at any time.'}</p>
       <ol className="flex flex-col gap-1.5">
         {p.steps.map((st, i) => (
           <li key={st.id} className="flex flex-col gap-0.5 border-t border-line pt-1.5">
@@ -198,8 +202,8 @@ function Plan({ s, health, exclude, pre }) {
         </div>
       )}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption font-normal text-ink">
-        {p.path && (<><dt className="font-medium">Path</dt><dd data-pz-id="doit.plan.path">{p.path.steps.map((x) => x.name).join(', ')}. {p.path.text} You approve it before the project is created.</dd></>)}
-        <dt className="font-medium">Time</dt><dd>{formatDuration(p.estimateSeconds)}, most of it the analysis</dd>
+        {p.path && (<><dt className="font-medium">Path</dt><dd data-pz-id="doit.plan.path">{p.path.steps.map((x) => x.name).join(', ')}. {p.path.text}{p.path.saved ? '' : ' You approve it before the project is created.'}</dd></>)}
+        <dt className="font-medium">Time</dt><dd>{formatDuration(p.estimateSeconds)}{p.steps.some((x) => x.id === 'run-analysis') ? ', most of it the analysis' : ''}</dd>
         {p.creates.length > 0 && (<><dt className="font-medium">Creates</dt><dd>{p.creates.join(', ')}</dd></>)}
         {p.changes.length > 0 && (<><dt className="font-medium">Writes</dt><dd>{p.changes.join('; ')}</dd></>)}
         {p.irreversible.length > 0 && (<><dt className="font-medium">Cannot be undone</dt><dd>{p.irreversible.join('; ')}</dd></>)}
@@ -208,6 +212,12 @@ function Plan({ s, health, exclude, pre }) {
         <dt className="font-medium">Approvals</dt>
         <dd>{APPROVALS_TEXT(p)} You can change this in Settings.</dd>
       </dl>
+      {p.notes?.length > 0 && (
+        <div data-pz-id="doit.plan.left" className="flex flex-col gap-0.5">
+          <p className="text-caption text-ink">Left for you:</p>
+          <ul className="list-disc pl-5 text-caption font-normal text-ink">{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </div>
+      )}
       {p.assumptions.length > 0 && (
         <div className="flex flex-col gap-0.5">
           <p className="text-caption text-ink">Assumptions (listed on the project for you to review; until then the verdict is Provisional):</p>

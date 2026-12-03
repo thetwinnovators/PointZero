@@ -41,6 +41,7 @@ import { locate, waitFor, reducedMotion, startTour } from './guideStore.js'
 import { getTrustSetting } from '../../core/copilot/trustSetting.js'
 import { canTailor, tailorMessages, parseTailored, applyTailored } from '../../core/copilot/tailorQuestions.js'
 import { pathForDoit, analysisLabel } from '../../core/copilot/doitPath.js'
+import { CONTINUE_TASK, remainingWork, continuePlanOpts, continueContext, nothingLeftText } from '../../core/copilot/doitContinue.js'
 
 export const SPEEDS = { slow: { glide: 1100, type: 5000 }, normal: { glide: 650, type: 3000 }, fast: { glide: 300, type: 1200 }, instant: { glide: 0, type: 0 } }
 const SPEED_KEY = 'pz_copilot_speed'
@@ -64,7 +65,9 @@ export function configureDoIt(n) { nav = { ...nav, ...n } }
 /** Test hook: start from a clean slate. */
 export function _resetDoIt() { tailorAbort?.abort(); state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
 
-const task = () => taskFor(manifest)
+/** The task of the session in progress: a new project, or finishing the open one. */
+const task = () => taskFor(manifest, session()?.task ?? 'task.new-sprint')
+const taskOf = (id) => taskFor(manifest, id ?? 'task.new-sprint')
 const session = () => state.session
 function dispatch(event) {
   const before = state.session
@@ -85,7 +88,7 @@ function audit(action, outcome, args, detail) {
  * "Start a research on…" message). Asks only what is missing (CF-1, CF-2).
  */
 export async function startDoIt({ request, research } = {}) {
-  const t = task()
+  const t = taskOf('task.new-sprint')
   if (!t) return
   if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
   const host = getCopilotHost()
@@ -101,6 +104,30 @@ export async function startDoIt({ request, research } = {}) {
   set({ session: { ...newSession({ request, task: t, known }), ownStatement }, questions: [], health: null, exclude: [], showSummary: false, notice: null })
   setPanelOpen(true)
   audit('start', 'requested', { request: String(request ?? '').slice(0, 300) })
+  await clarifyOrPlan()
+}
+
+/**
+ * "Do it for me", "take over", "finish this project" with a project open:
+ * Copilot takes over the rest of it. The plan holds only what is still to
+ * do on the project's saved path (core/copilot/doitContinue.js); the gates,
+ * trust levels, review queue and both modes are the same as for a new project.
+ */
+export async function startContinue({ request = '' } = {}) {
+  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
+  const t = taskOf(CONTINUE_TASK)
+  const host = getCopilotHost()
+  const item = host?.kind === 'sprint' ? host.latest() : null
+  if (!t || !item) { set({ notice: 'Open a project first.' }); return }
+  const work = remainingWork(item, { running: host.env?.running })
+  if (!work.ok || !work.todo.length) { set({ notice: work.ok ? nothingLeftText(work) : work.reason }); return }
+  let known = fillFromRequest(t, request, { research: item.researchSettings?.enabled ? true : undefined, context: item.projectContext })
+  // No evidence step on this path: there is nothing to ask about web research.
+  if (!work.research) known = { ...known, webResearch: { value: 'No', origin: 'path' } }
+  if (JUST_START_RE.test(String(request ?? ''))) known = assumeTheRest(t, known, request)
+  set({ session: { ...newSession({ request, task: t, known }), sprintId: item.id }, questions: [], health: null, exclude: [], showSummary: false, notice: null })
+  setPanelOpen(true)
+  audit('start', 'requested', { request: String(request ?? '').slice(0, 300), task: CONTINUE_TASK, todo: work.todo })
   await clarifyOrPlan()
 }
 
@@ -171,12 +198,27 @@ export async function answerQuestions(answers = {}, { justStart = false } = {}) 
 
 // ── The plan ─────────────────────────────────────────────────────────────────
 
+/**
+ * What the plan is built from, besides the answers: for a new project the
+ * proposed path; for the open one, what is still to do on its saved path,
+ * read from the project as it is now.
+ */
+function planOptsFor(s) {
+  if (s.task !== CONTINUE_TASK) return { keepStatement: !!s.ownStatement, path: pathForDoit(s.known) }
+  const host = sprintHostFor(s)
+  const work = host ? remainingWork(host.latest(), { running: host.env?.running }) : null
+  return work?.ok ? continuePlanOpts(task(), work) : { done: (task()?.steps ?? []).map((x) => x.id), notes: [work?.reason ?? 'Open the project first.'] }
+}
+const sprintHostFor = (s) => { const h = getCopilotHost(); return h?.kind === 'sprint' && h.latest()?.id === s?.sprintId ? h : null }
+
 async function makePlan() {
-  const s = session()
   const items = await loadItems().catch(() => [])
   const trustSetting = getTrustSetting()
   const trust = trustLevel(completedSessionCount(items), trustSetting)
-  const plan = buildPlan(task(), s.known, { trust, trustSetting, model: OLLAMA_CONFIG.model, exclude: state.exclude, keepStatement: !!s.ownStatement, path: pathForDoit(s.known) })
+  const planOpts = planOptsFor(session())
+  const s = { ...session(), planOpts }
+  set({ session: s })
+  const plan = buildPlan(task(), s.known, { trust, trustSetting, model: OLLAMA_CONFIG.model, exclude: state.exclude, ...planOpts })
   dispatch({ type: 'plan', plan, known: s.known })
   set({ preauth: defaultPreauth(plan, s.known) })
   set({ questions: [] })
@@ -197,7 +239,8 @@ export function setExcluded(ids) {
   const s = session()
   if (!s || s.state !== 'awaiting-approval') return
   set({ exclude: ids })
-  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: ids, keepStatement: !!s.plan.keepStatement, path: s.plan.path ?? null }) })
+  const planOpts = s.planOpts ?? { keepStatement: !!s.plan.keepStatement, path: s.plan.path ?? null }
+  dispatch({ type: 'replan', plan: buildPlan(task(), s.known, { trust: s.plan.trust, trustSetting: s.plan.trustSetting, model: s.plan.model, exclude: ids, ...planOpts }) })
 }
 
 export function cancelPlan() {
@@ -220,6 +263,10 @@ export async function approvePlan({ mode = 'watch' } = {}) {
   }
   dispatch({ type: 'start', mode, preauth: mode === 'unattended' ? { ...state.preauth } : null })
   audit('plan', 'approved', { mode, steps: s.steps.map((x) => x.id) }, 'you')
+  // Finishing an open project: what Copilot assumed goes on its ledger now (CF-4).
+  const h = s.task === CONTINUE_TASK && mode !== 'dry' ? sprintHostFor(s) : null
+  const ledger = h ? assumptionsFrom(task(), s.known).filter((a) => !(h.latest()?.copilotAssumptions ?? []).some((x) => x.id === a.id)) : []
+  if (ledger.length) await h.saveCopilot(addAssumptions(h.latest(), ledger))
   runLoop()
 }
 
@@ -315,7 +362,7 @@ export function stopDoIt(by = 'button') {
 /** Pick up a stopped session saved on this sprint (DF-11). */
 export function resumeStored(record) {
   if (!record || (session() && IN_CONTROL.has(session().state))) return
-  const base = { ...newSession({ request: record.request, task: task(), known: record.known ?? {} }), ...record, log: record.log ?? [], executed: 0, extendedMs: 0, extendedSteps: 0, pause: null }
+  const base = { ...newSession({ request: record.request, task: taskOf(record.task), known: record.known ?? {} }), ...record, log: record.log ?? [], executed: 0, extendedMs: 0, extendedSteps: 0, pause: null }
   const n = reduce({ ...base, state: 'stopped' }, { type: 'resume-session' })
   if (n.state !== 'running') return
   set({ session: { ...n, startedAt: new Date().toISOString() }, showSummary: false })
@@ -571,7 +618,8 @@ export const EXECUTORS = {
   'draft-discovery': async (s) => {
     await goPhase('define')
     await clickAt('define.interview.generate', null, 'Drafting answers from what you told Copilot')
-    const out = await act('draftDiscovery', { context: discoveryContext(s.known) })
+    // Finishing an open project: what the person told Copilot when it was made, too.
+    const out = await act('draftDiscovery', { context: discoveryContext(s.task === CONTINUE_TASK ? continueContext(sprintHost()?.latest(), s.known) : s.known) })
     return { result: 'Answers drafted.', undo: out.undo, entered: { text: String(sprintHost()?.latest()?.problemDiscovery ?? '').slice(0, 400) } }
   },
   'approve-discovery': async (s, step) => {
@@ -584,11 +632,15 @@ export const EXECUTORS = {
     }]))
     return { result: step.provisional ? 'The drafted answers are used provisionally. They are listed as an assumption until you review them in Decide.' : 'You approved the drafted answers. They are listed as an assumption until you review them in Decide.' }
   },
-  'run-analysis': async (s, step) => {
+  'run-analysis': async (s) => {
     let h = await goPhase('analyse')
-    const failedNow = stageStates(h.latest()).filter(needsWork).map((x) => x.key)
-    if (step.retry && failedNow.length && failedNow.length < stageStates(h.latest()).filter((x) => x.state !== 'skipped').length) {
-      await clickAt('analyse.stages.open', null, `Retrying ${failedNow.length === 1 ? 'the failed stage' : 'the failed stages'}`)
+    const states = stageStates(h.latest())
+    const failedNow = states.filter(needsWork).map((x) => x.key)
+    // Some stages on the path are done (a retry, or a project Copilot took
+    // over part-way): run only the ones still to do, and keep the rest.
+    if (failedNow.length && failedNow.length < states.filter((x) => x.state !== 'skipped').length) {
+      const fresh = states.filter((x) => failedNow.includes(x.key)).every((x) => x.state === 'not-started')
+      await clickAt('analyse.stages.open', null, fresh ? `Running ${failedNow.length === 1 ? 'the stage' : 'the stages'} still to do` : `Retrying ${failedNow.length === 1 ? 'the failed stage' : 'the failed stages'}`)
       for (const k of failedNow) { const r = planAction(h.latest(), { action: 'retryStage', args: { stage: k } }, h.env); if (!r.ok) throw new StepError(r.error) }
       auditCopilot({ sprintId: s.sprintId, action: 'retryStage', outcome: 'applied', args: { stages: failedNow }, detail: 'Do it for me' })
       h.run({ only: failedNow })
@@ -839,7 +891,7 @@ export async function continueDecision(item, r) {
   const at = new Date().toISOString()
   set({
     session: {
-      ...newSession({ request: rec.request, task: task(), known: rec.known ?? {} }), ...rec, steps, cursor: idx, state: 'running', mode: 'watch',
+      ...newSession({ request: rec.request, task: taskOf(rec.task), known: rec.known ?? {} }), ...rec, steps, cursor: idx, state: 'running', mode: 'watch',
       pause: null, endedAt: null, stopReason: null, executed: 0, modelCalls: 0, extendedMs: 0, extendedSteps: 0, startedAt: at,
       log: [...(rec.log ?? []), { at, event: 'decision approved in Review', step: r.stepId, by: 'user' }],
     },
