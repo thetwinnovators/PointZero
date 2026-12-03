@@ -503,7 +503,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
                 const state = chosen ? 'Selected' : step ? `In your path: ${step.reason}` : null
                 return (
                   <li key={o.key} data-pz-id="path.output" data-output={o.key}
-                    className={`flex flex-col gap-2 rounded-md border p-3 ${on ? 'border-2 border-primary bg-primary-tint' : 'border-transparent bg-page/35'}`}>
+                    className={`flex flex-col gap-2 rounded-md border p-3 transition-[background-color,border-color,box-shadow] duration-200 ease-out-soft hover:shadow-card ${on ? 'border-2 border-primary bg-primary-tint' : 'border-transparent bg-page/35 hover:border-primary hover:bg-page/70'}`}>
                     <label className="flex cursor-pointer items-start gap-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
                       <input type="checkbox" checked={on} onChange={() => onToggle(o.key)} data-pz-id="path.output.toggle" data-pz-entity-id={o.key} className="sr-only" />
                       <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={14} strokeWidth={2} />}</span>
