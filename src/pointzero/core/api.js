@@ -30,14 +30,24 @@ async function call(path, opts = {}) {
     return fetch(url, { method, headers, body: rawBody, ...(signal ? { signal } : {}) })
   }
 
-  let res = await attempt()
-  if (res.status === 401) { _tokenCache = null; res = await attempt() }
+  // `unreachable` marks the server not answering (no connection, or the dev
+  // proxy's bare 5xx); without it, the server answered and refused.
+  let res
+  try {
+    res = await attempt()
+    if (res.status === 401) { _tokenCache = null; res = await attempt() }
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    throw Object.assign(new Error(`The PointZero server could not be reached (${err?.message ?? err}).`), { unreachable: true, cause: err })
+  }
   if (!res.ok) {
     // The server explains refusals ({ error: "Web research is off for this
     // project…" }); keep its words, so the person sees the cause and the fix.
     let detail = ''
-    try { detail = (await res.json())?.error ?? '' } catch { /* no JSON body */ }
-    throw Object.assign(new Error(detail || `PointZero API ${path}: HTTP ${res.status}`), { status: res.status })
+    let answered = false
+    try { const body = await res.json(); answered = true; detail = body?.error ?? '' } catch { /* no JSON body */ }
+    const unreachable = [502, 503, 504].includes(res.status) || (res.status >= 500 && !answered)
+    throw Object.assign(new Error(detail || `PointZero API ${path}: HTTP ${res.status}`), { status: res.status, ...(unreachable ? { unreachable: true } : {}) })
   }
   if (res.status === 204) return {}
   const ct = res.headers.get('content-type') ?? ''

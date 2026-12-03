@@ -2,7 +2,11 @@
 // shared by the four phases of the workspace.
 //
 // What it keeps from the old sprint page, unchanged in behaviour:
-//  - save after every change; text fields save debounced (600 ms);
+//  - save after every change; text fields save debounced (600 ms). A save
+//    made at once replaces a waiting text save (it carries the same text);
+//    leaving the page or closing the tab sends the waiting one instead of
+//    losing it, and saves go out one at a time, in order;
+//  - a project past the first page of the list is read by its id;
 //  - generations stream into the field and save when they finish; an empty
 //    answer without a Stop is reported as a failure, never a silent reset;
 //  - the intent-driven discovery runs as four calls (one per exercise) to
@@ -14,7 +18,7 @@
 // refresh from the server after web research writes evidence there.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { loadItems, saveItem } from '../../core/storage.js'
+import { loadItem, loadItems, saveItem, stashItem } from '../../core/storage.js'
 import { runSprint } from '../../core/runner.js'
 import { researchSearch } from '../../core/api.js'
 import { streamChat } from '../../lib/llm/ollama.js'
@@ -34,6 +38,24 @@ export const TEXT_FIELDS = [
 
 const now = () => new Date().toISOString()
 
+function reportSaveError(e) {
+  showToast({ severity: 'error', title: 'Could not save', body: `${e?.message ?? e}. Your change is shown here but not stored.` })
+}
+
+/**
+ * Saves go out one after another, so an earlier one can never land last; the
+ * text save waits 600 ms after typing stops.
+ */
+function makeSaver() {
+  let chain = Promise.resolve()
+  const store = (next) => {
+    const done = chain.then(() => saveItem(next))
+    chain = done.catch(() => {})
+    return done
+  }
+  return { store, debouncedSave: debounce((next) => store(next).catch(reportSaveError), 600) }
+}
+
 export function useSprint(id) {
   const [item, setItemState] = useState(null)
   const [missing, setMissing] = useState(false)
@@ -52,8 +74,11 @@ export function useSprint(id) {
 
   const fetchItem = useCallback(async () => {
     const all = await loadItems()
-    return all.find((x) => x.id === id) ?? null
+    // The list stops at the newest 100; older projects are read by id.
+    return all.find((x) => x.id === id) ?? await loadItem(id)
   }, [id])
+
+  const { store, debouncedSave } = useMemo(() => makeSaver(), [])
 
   useEffect(() => {
     let live = true
@@ -66,11 +91,11 @@ export function useSprint(id) {
         // so exports and lists show what this page shows.
         const synced = syncDerived(found)
         setItem(synced.item)
-        if (synced.changed && found.status !== 'running') saveItem(synced.item).catch(() => {})
+        if (synced.changed && found.status !== 'running') store(synced.item).catch(() => {})
       })
       .catch(() => { if (live) setMissing(true) })
     return () => { live = false; runAbort.current?.abort(); genAbort.current?.abort() }
-  }, [fetchItem, setItem])
+  }, [fetchItem, setItem, store])
 
   /** Re-read the sprint from the server (after web research wrote evidence there). */
   const refresh = useCallback(async () => {
@@ -80,13 +105,28 @@ export function useSprint(id) {
   }, [fetchItem, setItem])
 
   const save = useCallback(async (next) => {
+    // `next` is built from the latest item, typed text included: the waiting
+    // text save is older and must not land after it.
+    debouncedSave.cancel()
     setItem(next)
-    try { await saveItem(next) } catch (e) {
-      showToast({ severity: 'error', title: 'Could not save', body: `${e?.message ?? e}. Your change is shown here but not stored; check that the PointZero server is running.` })
-    }
-  }, [setItem])
+    try { await store(next) } catch (e) { reportSaveError(e) }
+  }, [setItem, store, debouncedSave])
 
-  const debouncedSave = useMemo(() => debounce((next) => { saveItem(next).catch(() => {}) }, 600), [])
+  // Leaving the page sends the waiting text save; closing the tab also keeps
+  // it in the browser first, since the request may not finish (storage.js
+  // sends it on the next load if it did not).
+  useEffect(() => {
+    const onHide = () => {
+      if (!debouncedSave.pending()) return
+      if (latest.current) stashItem(latest.current)
+      debouncedSave.flush()
+    }
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      debouncedSave.flush()
+    }
+  }, [debouncedSave])
 
   /**
    * Edit a text field: shows at once, saves 600 ms after typing stops. Your
@@ -120,7 +160,8 @@ export function useSprint(id) {
     setRunningStage(only?.[0] ?? null)
     setRunStartedAt(Date.now())
     const reset = { ...base, status: only ? base.status : 'running', runLogs: [only ? `Retrying ${only.join(', ')}…` : 'Starting analysis…'], error: null, legacy: undefined, updatedAt: now() }
-    if (!only) await saveItem(reset).catch(() => {})
+    debouncedSave.cancel()   // `reset` carries the typed text
+    if (!only) await store(reset).catch(() => {})
     setItem(reset)
     try {
       await runSprint(reset, (msg) => { setProgress(msg); refresh() }, ctrl.signal, only ? { only } : undefined)
@@ -132,7 +173,7 @@ export function useSprint(id) {
       runAbort.current = null
       await refresh()
     }
-  }, [running, refresh, setItem])
+  }, [running, refresh, setItem, store, debouncedSave])
 
   const cancelRun = useCallback(() => runAbort.current?.abort(), [])
 
