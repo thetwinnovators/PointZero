@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   MODES, isClientProject, basisOf, trackerSummary, validateClientStart, maskClient, maskItem,
-  clientProjectTitle, projectTitle, aliasOf, INTAKE_FIELDS, CD_PHASES,
+  clientProjectTitle, uniqueName, projectTitle, aliasOf, INTAKE_FIELDS, CD_PHASES,
 } from '../clientDiscovery.js'
 import { createItem } from '../storage.js'
 import { respond } from '../copilot/engine.js'
@@ -65,6 +65,45 @@ describe('starting a client project', () => {
     expect(clientProjectTitle({ clientName: 'Northwind', problem: 'Patients call many times about prescriptions. More text.' })).toBe('Northwind: Patients call many times about prescriptions')
     expect(clientProjectTitle({ clientName: 'Northwind', problem: 'Patients call many times.' }, { enabled: true, alias: 'Retailer A' })).toBe('Retailer A: Patients call many times')
     expect(clientProjectTitle({ clientName: 'Northwind', problem: 'Patients call.' }, { enabled: true })).toBe('The client: Patients call')
+  })
+
+  // Usability test, 2026-12-03: every project started from the same chip was
+  // called "The client: I need to understand my client's needs…".
+  it('five similar client projects from the same chip get five readable, different names', () => {
+    const chip = "I need to understand my client's needs: "
+    const problems = [
+      'Patients miss 15% of dental appointments.',
+      'Patients miss appointments and the slots go unused.',
+      'Reception staff spend hours rebooking cancellations.',
+      'Patients do not know they can book online.',
+      'Patients miss 15% of dental appointments.',
+    ]
+    const taken = []
+    for (const p of problems) {
+      const t = uniqueName(clientProjectTitle({ clientName: 'Northbridge Dental', problem: chip + p, industry: 'dental clinic' }, { enabled: true, alias: '' }), taken, new Date(2026, 11, 3))
+      expect(t).not.toMatch(/I need to understand/)
+      expect(t).not.toMatch(/Northbridge/)
+      taken.push(t)
+    }
+    expect(new Set(taken).size).toBe(5)
+    expect(taken[0]).toBe('Dental clinic: Patients miss 15% of dental appointments')
+    expect(taken[4]).toBe('Dental clinic: Patients miss 15% of dental appointments (3 Dec)')
+  })
+
+  it('uses the alias you chose over the industry, and the name when Anonymize is off', () => {
+    expect(clientProjectTitle({ clientName: 'Northbridge Dental', problem: 'No-shows.', industry: 'dental clinic' }, { enabled: true, alias: 'Clinic A' })).toBe('Clinic A: No-shows')
+    expect(clientProjectTitle({ clientName: 'Northbridge Dental', problem: 'No-shows.', industry: 'dental clinic' }, { enabled: false })).toBe('Northbridge Dental: No-shows')
+    expect(clientProjectTitle({ clientName: '', problem: 'No-shows.', industry: 'dental clinic' })).toBe('Dental clinic: No-shows')
+    // Not said twice when the problem starts with who it is about.
+    expect(clientProjectTitle({ clientName: 'Northbridge Dental', problem: 'Northbridge Dental has 15% no-shows.' }, { enabled: true, alias: '' })).toBe('The client has 15% no-shows')
+    expect(clientProjectTitle({ clientName: 'Northbridge Dental', problem: 'Northbridge Dental has 15% no-shows.' })).toBe('Northbridge Dental has 15% no-shows')
+  })
+
+  it('a unique name adds a date only on a clash, then a number', () => {
+    const d = new Date(2026, 11, 3)
+    expect(uniqueName('Gym churn', ['Other'], d)).toBe('Gym churn')
+    expect(uniqueName('Gym churn', ['gym churn'], d)).toBe('Gym churn (3 Dec)')
+    expect(uniqueName('Gym churn', ['Gym churn', 'Gym churn (3 Dec)'], d)).toBe('Gym churn (3 Dec) 2')
   })
 })
 

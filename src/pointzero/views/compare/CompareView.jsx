@@ -23,6 +23,7 @@ import { provisional } from '../../core/assumptions.js'
 import { PILLAR_NAMES } from '../../core/pillars.js'
 import { pillarKey } from '../../core/whatif.js'
 import { ORIGIN_FIELDS, originOf, isAI } from '../../core/provenance.js'
+import { projectName } from '../../core/projectName.js'
 
 const MAX = 3
 const DISPOSITION = { validated: 'Validated', parked: 'Parked', dropped: 'Dropped' }
@@ -93,7 +94,7 @@ export default function CompareView() {
           <select data-pz-id="compare.add" value="" onChange={(e) => e.target.value && setIds([...ids, e.target.value])}
             className="h-9 min-w-[16rem] rounded-md border border-ink-muted bg-page px-2 text-body text-ink">
             <option value="">Choose…</option>
-            {others.map((x) => <option key={x.id} value={x.id}>{x.conceptTitle || x.title}</option>)}
+            {others.map((x) => <option key={x.id} value={x.id}>{projectName(x)}</option>)}
           </select>
         </label>
       )}
@@ -107,7 +108,7 @@ export default function CompareView() {
                 {cols.map(({ it }) => (
                   <th key={it.id} scope="col" className="px-3 py-2 text-left align-top">
                     <span className="flex items-start gap-1">
-                      <Link to={`/sprints/${it.id}?phase=decide`} data-pz-id="compare.open" data-pz-entity-id={it.id} className="flex-1 text-body font-medium text-ink hover:text-primary hover:underline">{it.conceptTitle || it.title}</Link>
+                      <Link to={`/sprints/${it.id}?phase=decide`} data-pz-id="compare.open" data-pz-entity-id={it.id} className="flex-1 text-body font-medium text-ink hover:text-primary hover:underline">{projectName(it)}</Link>
                       <Button pzId="compare.remove" data-pz-entity-id={it.id} variant="tertiary" size="icon" icon={X} aria-label={`Remove ${it.title} from the comparison`} onClick={() => setIds(ids.filter((x) => x !== it.id))} />
                     </span>
                   </th>

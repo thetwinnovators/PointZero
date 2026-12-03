@@ -5,6 +5,7 @@ import { computeCompositeScore, computeVerdict } from './shared.js'
 import { coverageSummary, PILLAR_NAMES, toScore } from './coverage.js'
 import { isClientProject, projectTitle, trackerSummary } from './clientDiscovery.js'
 import { readiness } from './hypotheses.js'
+import { projectName } from './projectName.js'
 
 /** Statuses that count as "in progress" on the home page pill. */
 export const IN_PROGRESS = ['draft', 'running', 'partial', 'failed']
@@ -40,7 +41,7 @@ export function ideaRow(item, now = new Date()) {
   return {
     id: item.id,
     item,
-    title: item.conceptTitle || item.title || 'Untitled project',
+    title: projectName(item),
     summary: item.shortSummary ?? '',
     status: item.status ?? 'draft',
     // The decision after the verdict (schema 5); older sprints kept it in the status.

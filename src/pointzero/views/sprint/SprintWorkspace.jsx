@@ -42,6 +42,7 @@ import OutputsPanel from '../path/OutputsPanel.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import ClientWorkspace from '../client/ClientWorkspace.jsx'
+import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName } from '../../core/projectName.js'
 
 const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 
@@ -202,10 +203,11 @@ export default function SprintWorkspace() {
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
             <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
             <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
-            <span aria-current="page" className="truncate">{item.conceptTitle || item.title}</span>
+            <span aria-current="page" className="truncate">{projectName(item)}</span>
           </nav>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={item.conceptTitle || item.title}>{item.conceptTitle || item.title}</h1>
+            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={projectName(item)}>{projectName(item)}</h1>
+            {nameIsSuggested(item) && <Chip>Suggested name</Chip>}
             <StatusChip status={s.running ? 'running' : item.status} />
             {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
             {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
@@ -224,6 +226,14 @@ export default function SprintWorkspace() {
               )}
             </div>
           </div>
+          {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
+          {nameSuggestion(item) && (
+            <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink">
+              <span>Suggested name from the analysis: <span className="font-semibold">{nameSuggestion(item)}</span></span>
+              <Button pzId="sprint.name.use" variant="tertiary" size="sm" onClick={() => s.save(applySuggestedName(s.latest.current))}>Use this</Button>
+              <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
+            </div>
+          )}
           <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} />
         </div>
       </div>

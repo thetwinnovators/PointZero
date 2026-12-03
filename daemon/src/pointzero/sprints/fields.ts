@@ -76,6 +76,9 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'deepResearchEnabled', column: 'deep_research_enabled', kind: 'bool', sqlDefault: '0' },
   { key: 'source',              column: 'source',                kind: 'text' },
   { key: 'aiConcept',           column: 'ai_concept',            kind: 'text' },
+  // Whose the name is, and a concept name you chose not to use (usability test, 2026-12-03).
+  { key: 'titleSource',         column: 'title_source',          kind: 'text' },
+  { key: 'nameSuggestionDismissed', column: 'name_suggestion_dismissed', kind: 'text' },
   { key: 'userTestingNotes',    column: 'user_testing_notes',    kind: 'text' },
   { key: 'prdNotes',            column: 'prd_notes',             kind: 'text' },
   { key: 'techSpecNotes',       column: 'tech_spec_notes',       kind: 'text' },

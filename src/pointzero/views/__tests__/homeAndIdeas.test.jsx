@@ -85,7 +85,11 @@ describe('HomeView: one start (Curated Path update P2)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Your path' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Start this path' }))
+    // What happens first is step 1, and the button names it (usability test, 2026-12-03).
+    expect(screen.getByRole('heading', { level: 3, name: 'Answer the discovery questions' })).toBeTruthy()
+    expect(document.querySelector('[data-pz-id="path.first"]').textContent).toMatch(/^1/)
+    expect(document.querySelector('[data-pz-id="path.step"]').textContent).toMatch(/^2/)
+    fireEvent.click(screen.getByRole('button', { name: 'Start with step 1: answer the questions' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
     const saved = store.saved[0]
     expect(saved).toMatchObject({ title: 'Gym churn', projectType: 'idea', deepResearchEnabled: true, researchSettings: { enabled: true } })

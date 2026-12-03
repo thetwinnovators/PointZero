@@ -21,7 +21,7 @@ import AttachmentsPanel from '../sprint/AttachmentsPanel.jsx'
 import { attachmentInfo } from '../../core/api.js'
 import { markYou } from '../../core/provenance.js'
 import {
-  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS,
+  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS, maskClient,
 } from '../../core/clientDiscovery.js'
 import KnownTracker from './KnownTracker.jsx'
 import BasisBadge from './BasisBadge.jsx'
@@ -35,6 +35,9 @@ const BASIS_OPTIONS = [
 ]
 
 const now = () => new Date().toISOString()
+
+/** A name you typed or chose from a suggestion: Frame does not replace it. */
+const ownName = (item) => item?.titleSource === 'user' || item?.titleSource === 'suggested'
 
 export default function FramePhase({ s }) {
   const { item } = s
@@ -99,8 +102,9 @@ export default function FramePhase({ s }) {
     if (key === 'problemYours' && (p.problemYours ?? '').trim() && p.problemYours.trim() !== base.problemStatement) {
       next = markYou({ ...next, problemStatement: p.problemYours.trim() }, 'problemStatement')
     }
-    if (key === 'clientName' || key === 'problemYours') {
-      const proposed = clientProjectTitle({ clientName: p.clientName ?? '', problem: next.problemStatement }, base.anonymize)
+    // A proposed name follows the intake; a name you typed (or chose) is never replaced (usability test, 2026-12-03).
+    if ((key === 'clientName' || key === 'problemYours' || key === 'industry') && !ownName(base)) {
+      const proposed = clientProjectTitle({ clientName: p.clientName ?? '', problem: next.problemStatement, industry: p.industry ?? '' }, base.anonymize)
       if (proposed !== base.title) next = { ...next, title: proposed }
     }
     if (next !== base) s.save({ ...next, updatedAt: now() })
@@ -109,7 +113,10 @@ export default function FramePhase({ s }) {
   const setAnon = (patch) => {
     const base = s.latest.current
     const a = { ...(base.anonymize ?? { enabled: false, alias: '' }), ...patch }
-    const title = clientProjectTitle({ clientName: base.clientProfile?.clientName ?? '', problem: base.problemStatement }, a)
+    // Your own name stays, with the client's name masked in it when Anonymize goes on.
+    const title = ownName(base)
+      ? (a.enabled ? maskClient(base.title, { ...base, anonymize: a }) : base.title)
+      : clientProjectTitle({ clientName: base.clientProfile?.clientName ?? '', problem: base.problemStatement, industry: base.clientProfile?.industry ?? '' }, a)
     s.save({ ...base, anonymize: a, title, updatedAt: now() })
   }
 

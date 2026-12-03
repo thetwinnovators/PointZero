@@ -33,7 +33,7 @@ const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
 const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
 const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
 
-export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, extra = null, context = null, ask = askRecommend }) {
+export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, extra = null, context = null, ask = askRecommend, first = null }) {
   const [view, setView] = useState('path')
   const [box, setBox] = useState(initialBox)
   const [example, setExample] = useState(null)
@@ -80,7 +80,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       <div className="flex flex-col gap-1">
         <h2 className="text-h2 tracking-[-0.01em] text-ink">{view === 'path' ? 'Your path' : 'Choose your outputs'}</h2>
         <p className="text-body text-ink" aria-live="polite">
-          {path.totals.steps} {path.totals.steps === 1 ? 'step' : 'steps'}, {estimateText(path.totals)}.{' '}
+          {path.totals.steps + (first ? 1 : 0)} {path.totals.steps + (first ? 1 : 0) === 1 ? 'step' : 'steps'}{first ? `: ${first.short} first, then the outputs (${estimateText(path.totals)})` : `, ${estimateText(path.totals)}`}.{' '}
           {path.verdict ? 'Ends in a verdict computed by PointZero.' : 'No verdict: add the Idea scorecard and verdict if you want one.'}
         </p>
       </div>
@@ -97,7 +97,10 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       )}
 
       {view === 'path'
-        ? <Steps path={path} onRemove={remove} onSet={setFor} order={order} onOrder={onOrder} onExample={setExample} />
+        ? <>
+            {first && <FirstStep first={first} />}
+            <Steps path={path} onRemove={remove} onSet={setFor} order={order} onOrder={onOrder} onExample={setExample} offset={first ? 1 : 0} />
+          </>
         : <Picker path={path} selection={selection} recommended={recommended} onToggle={toggle} onApply={apply} onExample={setExample}
             copilot={context ? <CopilotRecommend context={context} ask={ask} onApply={apply} /> : null}
             templates={<Templates selection={selection} order={order} settings={settings} onUse={useTemplate} />} />}
@@ -139,7 +142,26 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
   )
 }
 
-function Steps({ path, onRemove, onSet, onOrder, onExample }) {
+/**
+ * What happens first when you start, before any output: the discovery
+ * questions for an idea, Frame for a client. Shown as step 1 so the button
+ * that starts the path does what the page says (usability test, 2026-12-03:
+ * "I pressed Start this path and then it asked me to answer questions").
+ */
+function FirstStep({ first }) {
+  return (
+    <div data-pz-id="path.first" className="flex flex-col gap-1.5 rounded-md border border-primary bg-page px-4 py-2.5">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-brand text-h3 font-semibold tabular-nums text-primary">1</span>
+        <h3 className="text-h3 font-semibold text-ink">{first.name}</h3>
+        <span className="text-caption text-ink">{first.when}</span>
+      </div>
+      <p className="text-body text-ink">{first.text}</p>
+    </div>
+  )
+}
+
+function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
   const [all, setAll] = useState(false)
   const [moveError, setMoveError] = useState(null)   // { key, text }
   const shown = all ? path.steps : path.steps.slice(0, VISIBLE)
@@ -157,7 +179,7 @@ function Steps({ path, onRemove, onSet, onOrder, onExample }) {
         {shown.map((s, i) => (
           <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`flex flex-col gap-1.5 rounded-md border px-4 py-2.5 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-brand text-h3 font-semibold tabular-nums text-primary">{s.n}</span>
+              <span className="font-brand text-h3 font-semibold tabular-nums text-primary">{s.n + offset}</span>
               <h3 className="text-h3 font-semibold text-ink">{s.name}</h3>
               <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min, ${s.runs} model ${s.runs === 1 ? 'run' : 'runs'}`}</span>
               {s.labels.map((l) => <span key={l} className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL[l]}</span>)}

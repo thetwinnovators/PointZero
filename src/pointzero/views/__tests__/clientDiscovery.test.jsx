@@ -80,7 +80,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     fireEvent.click(screen.getByLabelText(/Anonymize client/))
     expect(await screen.findByText(/model server is on another computer/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
-    const start = screen.getByRole('button', { name: 'Start this path' })
+    const start = screen.getByRole('button', { name: 'Start with step 1: frame the client' })
     expect(start.disabled).toBe(false)
     fireEvent.click(start)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?phase=frame'))
@@ -94,6 +94,24 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     })
     expect(store.saved[0].title).not.toMatch(/Northwind/)          // masked from the start
     expect(store.saved[0].title).toMatch(/^The client: /)
+    expect(store.saved[0].titleSource).toBe('proposed')
+  })
+
+  // Usability test, 2026-12-03: a client project's name can be set at the start, and it is yours.
+  it('a name you type for a client project is kept, with the client masked in it', async () => {
+    at('/')
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^A client's problem/ }))
+    fireEvent.change(screen.getByLabelText(/Client name/), { target: { value: 'Northwind' } })
+    fireEvent.click(screen.getByLabelText(/Anonymize client/))
+    const name = screen.getByLabelText(/Project name/)
+    expect(name.value).toMatch(/^The client: /)
+    fireEvent.change(name, { target: { value: 'Northwind refill calls' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start with step 1: frame the client' }))
+    await waitFor(() => expect(store.saved[0]).toBeTruthy())
+    expect(store.saved[0]).toMatchObject({ title: 'The client refill calls', titleSource: 'user' })
   })
 })
 

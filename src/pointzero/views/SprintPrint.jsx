@@ -12,6 +12,7 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { loadItems } from '../core/storage.js'
+import { projectName } from '../core/projectName.js'
 
 const TYPE_LABELS = {
   'sprint':    'Innovation Project Report',
@@ -89,7 +90,7 @@ export default function SprintPrint({ type = 'sprint' }) {
         ) : (
           <>
             <div className="vf-print-kicker">{label}</div>
-            <h1>{item.conceptTitle || item.title}</h1>
+            <h1>{projectName(item)}</h1>
             {item.problemStatement && (
               <div className="vf-print-problem">{item.problemStatement}</div>
             )}

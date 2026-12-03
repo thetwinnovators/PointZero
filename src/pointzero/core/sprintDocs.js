@@ -7,6 +7,7 @@ import { originSuffix, originOf, isAI, ORIGIN_FIELDS } from './provenance.js'
 import { wedgeLabel, normalizeScoreEntry, computeVerdict } from './shared.js'
 import { verdictText } from './assumptions.js'
 import { unreviewedLabel } from './review.js'
+import { projectName } from './projectName.js'
 
 export function scoreLabel(n) {
   if (n >= 75) return 'Strong concept'
@@ -42,7 +43,7 @@ export function demoteHeadings(md) {
 
 export function buildMarkdownSummary(item) {
   const lines = []
-  const title = item.conceptTitle || item.title
+  const title = projectName(item)
   lines.push(`# ${title}`)
   // RV-8: a report with unreviewed content says so at the top.
   // Who wrote what: a legend when anything here is the AI's (provenance.js).

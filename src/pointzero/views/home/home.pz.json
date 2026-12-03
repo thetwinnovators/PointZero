@@ -37,7 +37,7 @@
     },
     {
       "id": "home.composer.start",
-      "label": "Start this path",
+      "label": "Start with step 1",
       "description": "The primary button under Your path.",
       "does": "Creates the project with your answers, its type and Your path, and opens it: Frame for client discovery, the discovery questions otherwise.",
       "affects": "Creates a new project.",
@@ -124,7 +124,7 @@
     {
       "id": "home.client.do-it",
       "label": "Do it for me",
-      "description": "Secondary button beside Start this path, for client discovery.",
+      "description": "Secondary button beside Start with step 1, for client discovery.",
       "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked Assumed by AI.",
       "affects": "Creates a new project and fills its intake with guesses for you to check.",
       "appearsOn": [

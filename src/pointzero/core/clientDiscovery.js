@@ -139,15 +139,44 @@ export function maskClient(text, item) {
 /** A project's title as shown, in prompts and in file names: masked when Anonymize is on. */
 export const projectTitle = (item) => maskClient(item?.title ?? '', item)
 
-/** The title a client project gets from its intake: "Client name: first words of the problem". */
-export function clientProjectTitle({ clientName = '', problem = '' }, anonymize) {
+// The start's chips begin the sentence ("I need to understand my client's
+// needs: …"); the name skips that lead-in, or every project from one chip
+// gets the same name (usability test, 2026-12-03).
+const STARTER = /^\s*(?:i|we)\b[^:\n]{0,90}:\s*/i
+const LEAD_IN = /^\s*(?:(?:i|we)\s+(?:want|would like|need)\s+to\s+(?:understand|solve|fix|address|validate)\s+|the\s+problem\s+is\s+(?:that\s+)?|problem:\s*|how\s+(?:can|do|might)\s+(?:i|we)\s+)/i
+
+/**
+ * The title a client project gets from its intake: "Who: what the problem is".
+ * Who is the client's name; with Anonymize on, the alias you chose, else the
+ * industry ("Dental clinic"), else "The client" — never the name.
+ */
+export function clientProjectTitle({ clientName = '', problem = '', industry = '' }, anonymize) {
   const name = String(clientName).trim()
-  const who = anonymize?.enabled ? capital(String(anonymize.alias ?? '').trim() || DEFAULT_ALIAS) : name
+  const alias = String(anonymize?.alias ?? '').trim()
+  const masked = (t) => (anonymize?.enabled ? maskClient(String(t), { clientProfile: { clientName: name }, anonymize }) : String(t))
+  const trade = capital(masked(String(industry).trim()))
+  const who = anonymize?.enabled ? capital(alias || trade || DEFAULT_ALIAS) : name || trade
   // With Anonymize on, the name is masked in the problem's words too, so the saved title never holds it.
-  const text = anonymize?.enabled ? maskClient(String(problem), { clientProfile: { clientName: name }, anonymize }) : String(problem)
-  const words = text.trim().replace(/[.!?].*$/s, '').split(/\s+/).filter(Boolean)
-  const gist = words.slice(0, 7).join(' ') + (words.length > 7 ? '…' : '')
-  return who ? `${who}: ${gist}` : gist || 'Client project'
+  const text = masked(problem).trim().replace(STARTER, '').replace(LEAD_IN, '')
+  const words = text.replace(/[.!?](\s.*)?$/s, '').split(/\s+/).filter(Boolean)
+  const gist = capital(words.slice(0, 7).join(' ')) + (words.length > 7 ? '…' : '')
+  // "The client: The client has 15% no-shows" says it twice: the problem already names who.
+  if (who && gist.toLowerCase().startsWith(`${who.toLowerCase()} `)) return gist
+  return who && gist ? `${who}: ${gist}` : who || gist || 'Client project'
+}
+
+/**
+ * A proposed name made unique among `taken` names: a short date is added only
+ * when it clashes, then a number (fix plan, open question 4).
+ */
+export function uniqueName(name, taken = [], now = new Date()) {
+  const has = new Set(taken.map((t) => String(t ?? '').trim().toLowerCase()))
+  if (!has.has(name.trim().toLowerCase())) return name
+  const dated = `${name} (${now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})`
+  if (!has.has(dated.toLowerCase())) return dated
+  let n = 2
+  while (has.has(`${dated} ${n}`.toLowerCase())) n += 1
+  return `${dated} ${n}`
 }
 
 /**

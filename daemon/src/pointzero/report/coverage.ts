@@ -28,6 +28,8 @@ export const COVERAGE: Record<string, Coverage> = {
   id: both('Cover'),
   title: both('Cover'),
   conceptTitle: idea('Cover'),
+  titleSource: out('Whose the name is; the cover prints the name itself.'),
+  nameSuggestionDismissed: out('A concept name you chose not to use; the cover prints the concept name.'),
   shortSummary: idea('Cover'),
   status: both('Run details'),
   createdAt: both('Cover'),

@@ -72,9 +72,9 @@ export function registerSprintRoutes(
         bytes = await renderClientPdf(item as never, { attachments })
         file = clientFileName(item as never)
       } else {
-        const { renderSprintPdf } = await import('../report/sprintPdf.js')
+        const { renderSprintPdf, projectNameOf } = await import('../report/sprintPdf.js')
         bytes = await renderSprintPdf(item as never, { attachments })
-        const name = String(item.conceptTitle ?? item.title ?? 'sprint')
+        const name = projectNameOf(item as never)
           .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
         file = `${name}-sprint.pdf`
       }

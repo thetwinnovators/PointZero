@@ -4,9 +4,10 @@
 import { exportSprintPdf } from '../../core/api.js'
 import { maskClient, isClientProject } from '../../core/clientDiscovery.js'
 import { reportMarkdown } from '../../core/reportOutline.js'
+import { projectName } from '../../core/projectName.js'
 
 // Masked when Anonymize is on (CD-14), so the client's name never lands in a file name.
-export const fileName = (item) => (maskClient(item.conceptTitle || item.title || 'sprint', item)).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
+export const fileName = (item) => (maskClient(projectName(item, 'sprint'), item)).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
 
 /** "-sprint" for an idea project's files, "-discovery" for a client project's. */
 const suffix = (item) => (isClientProject(item) ? 'discovery' : 'sprint')

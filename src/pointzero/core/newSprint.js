@@ -38,7 +38,8 @@ const LEAD_INS = /^(?:i\s+(?:want|would like|need)\s+to\s+(?:solve|fix|address)\
  */
 export function proposeTitle(statement, maxWords = 8) {
   const first = String(statement ?? '').trim().split(/(?<=[.!?])\s+|\n/)[0] ?? ''
-  const words = first.replace(LEAD_INS, '').replace(/[.!?,;:]+$/, '').split(/\s+/).filter(Boolean)
+  // Skip a start chip's lead-in ("I want to validate an idea or a concept: …"), then the usual ones.
+  const words = first.replace(/^\s*(?:i|we)\b[^:\n]{0,90}:\s*/i, '').replace(LEAD_INS, '').replace(/[.!?,;:]+$/, '').split(/\s+/).filter(Boolean)
   if (!words.length) return ''
   const cut = words.slice(0, maxWords).join(' ').replace(/[,;:]$/, '')
   const title = cut.charAt(0).toUpperCase() + cut.slice(1)

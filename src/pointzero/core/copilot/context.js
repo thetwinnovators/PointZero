@@ -14,6 +14,7 @@ import { whyNotBuild } from '../decision.js'
 import { itemVerdict, stageStates, PHASE_LABELS } from '../sprintFlow.js'
 import { mapPillars } from '../pillars.js'
 import { provisional } from '../assumptions.js'
+import { projectName } from '../projectName.js'
 
 const clip = (s, n) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -25,7 +26,7 @@ export function sprintFacts(item, { phase, now = new Date() } = {}) {
   if (!item) return 'No project is open.'
   if (isClientProject(item)) return `${clientFacts(item, { phase })}\n${discoveryFacts(item)}\n${registerFacts(item)}`
   const lines = [
-    `Project: ${clip(item.conceptTitle || item.title, 120)}`,
+    `Project: ${clip(projectName(item), 120)}`,
     phase ? `Current phase: ${PHASE_LABELS[phase] ?? phase}` : null,
     `Run status: ${item.status ?? 'draft'}`,
     `Problem statement: ${clip(item.problemStatement, 600)}`,

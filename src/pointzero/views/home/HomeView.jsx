@@ -12,7 +12,8 @@
 //
 // P3: after the questions, Your path (views/path/PathScreen.jsx) shows the
 // outputs the answers point to as ordered steps, which you can change before
-// anything runs; "Start this path" saves the path with the project.
+// anything runs; the start button saves the path with the project and opens
+// its first step, which the path shows as step 1 (usability test, 2026-12-03).
 //
 // Layout from the user's reference (2026-12-01) in the PRD's light palette:
 // a headline, one large box on a frosted glass panel above the waves, a strip
@@ -30,7 +31,8 @@ import StepTimeline from './StepTimeline.jsx'
 import { TypeTag, Question } from './StartQuestions.jsx'
 import PathScreen from '../path/PathScreen.jsx'
 import { buildPath, pathPlanOf, timeBox, timeBoxFor } from '../../core/pathBuilder.js'
-import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle } from '../../core/clientDiscovery.js'
+import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle, uniqueName, maskClient } from '../../core/clientDiscovery.js'
+import { projectName } from '../../core/projectName.js'
 import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
@@ -93,6 +95,27 @@ function storedAnswers(asked, answers, at) {
   return out
 }
 
+/**
+ * What happens first when the project opens, shown as step 1 of the path and
+ * named on the start button, so the button says what it does next.
+ */
+const FIRST_STEP = {
+  idea: {
+    name: 'Answer the discovery questions',
+    short: 'the discovery questions',
+    when: 'You, a few minutes',
+    text: 'PointZero writes a few questions about the problem. Answer them from a real conversation, or let PointZero simulate the answers. The analysis reads them, then the outputs below are made.',
+    button: 'Start with step 1: answer the questions',
+  },
+  client: {
+    name: 'Frame what you know about the client',
+    short: 'framing the client',
+    when: 'You, a few minutes',
+    text: 'Record what you know about the client and the problem: what they told you, what is public, and what you are assuming. The outputs below draw on it.',
+    button: 'Start with step 1: frame the client',
+  },
+}
+
 /** What a screen reader hears on arriving at each step of the start. */
 const STEP_NAMES = {
   start: 'Step 1 of 3: your problem',
@@ -117,6 +140,7 @@ export default function HomeView() {
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [inProgress, setInProgress] = useState(null)
+  const [taken, setTaken] = useState([])          // names already in use, so a proposed name can be made unique
   // The panel's entrance plays once, on load (user, 2026-12-02).
   const [entering, setEntering] = useState(true)
   // The quick questions: what the text said, the first round asked, your answers, a type you chose.
@@ -151,12 +175,15 @@ export default function HomeView() {
   useEffect(() => {
     let live = true
     loadItems()
-      .then((items) => { if (live) setInProgress(items.filter((i) => IN_PROGRESS.includes(i.status)).length) })
+      .then((items) => { if (live) { setInProgress(items.filter((i) => IN_PROGRESS.includes(i.status)).length); setTaken(items.map((i) => projectName(i))) } })
       .catch(() => { if (live) setInProgress(null) })
     return () => { live = false }
   }, [])
 
-  const effectiveTitle = titleEdited ? title : proposeTitle(statement)
+  const anonNow = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
+  // One proposed name for either kind of project, from your own words (usability test, 2026-12-03).
+  const proposed = type === 'client' ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement)
+  const effectiveTitle = titleEdited ? title : proposed
   const research = all.research?.value === 'yes'
 
   // Copilot drafts into the start box (PRD CP-3); nothing is saved until the
@@ -192,7 +219,7 @@ export default function HomeView() {
 
   const check = useMemo(() => validateNewSprint({ title: 'Untitled', statement }), [statement])
   const statementError = (tried || touched) && check.errors.statement
-  const titleCheck = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
+  const titleCheck = validateNewSprint({ title: effectiveTitle, statement })
   const canStart = type === 'client' ? check.ok : titleCheck.ok
   const steps = type === 'client' ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
 
@@ -246,10 +273,13 @@ export default function HomeView() {
       const text = statement.trim()
       let item
       if (type === 'client') {
-        const anon = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
+        const anon = anonNow
         const name = clientName.trim()
+        // A name you typed is yours (masked if Anonymize is on); a proposed one gets a date if it clashes.
+        const typed = titleEdited && title.trim() ? maskClient(title.trim(), { clientProfile: { clientName: name }, anonymize: anon }) : null
         item = withOrigins({
-          ...createItem(clientProjectTitle({ clientName: name, problem: text }, anon), text, { mode: modeForType(type), type }),
+          ...createItem(typed ?? uniqueName(clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: modeForType(type), type }),
+          titleSource: typed ? 'user' : 'proposed',
           ...start,
           clientProfile: { problemYours: text, ...(name ? { clientName: name } : {}) },
           // What you typed about the problem and the client's name came from
@@ -261,7 +291,8 @@ export default function HomeView() {
         // researchSettings.enabled is what the server checks before any web
         // search; deepResearchEnabled is kept for older readers.
         item = withOrigins({
-          ...createItem(effectiveTitle.trim(), text, { mode: modeForType(type), type }),
+          ...createItem(titleEdited ? effectiveTitle.trim() : uniqueName(effectiveTitle.trim(), taken), text, { mode: modeForType(type), type }),
+          titleSource: titleEdited ? 'user' : 'proposed',
           ...start,
           deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null,
         }, origin)
@@ -424,18 +455,17 @@ export default function HomeView() {
           </p>
         )}
 
-        {type !== 'client' && (
-          <TextField
-            pzId="home.composer.title"
-            label="Project name"
-            required
-            value={effectiveTitle}
-            onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
-            hint={titleEdited ? undefined : 'Proposed from what you wrote. Edit it if you like.'}
-            error={tried && titleCheck.errors.title}
-            maxLength={160}
-          />
-        )}
+        {/* Both kinds of project get a name you can change here; a client's is optional (usability test, 2026-12-03). */}
+        <TextField
+          pzId="home.composer.title"
+          label="Project name"
+          required={type !== 'client'}
+          value={effectiveTitle}
+          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
+          hint={titleEdited ? undefined : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
+          error={tried && type !== 'client' && titleCheck.errors.title}
+          maxLength={160}
+        />
 
         <p className="text-caption text-ink">
           Your answers point to: {recommended.outputs.map((k) => outputOf(k).name).join(', ')}. You can change them on the next screen.
@@ -465,6 +495,7 @@ export default function HomeView() {
           recommended={recommended}
           item={{ uxSource: null }}
           key={pathFrom ?? 'path'}
+          first={FIRST_STEP[type === 'client' ? 'client' : 'idea']}
           box={box?.minutes ?? null} boxNote={box?.text ?? null}
           context={{ statement, answers: all, item: { anonymize: anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }, clientProfile: { clientName: clientName.trim() } } }}
           typeTag={<TypeTag brief inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
@@ -482,7 +513,7 @@ export default function HomeView() {
               </Button>
             )}
             <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={type === 'client' ? '' : 'ml-auto'} disabled={!canStart || !selection.length || busy} loading={busy}>
-              Start this path
+              {FIRST_STEP[type === 'client' ? 'client' : 'idea'].button}
             </Button>
           </>}
         />

@@ -8,7 +8,7 @@
       "appearsOn": [
         "page.home"
       ],
-      "help": "Check the steps, change what you like, then Start this path.",
+      "help": "Check the steps, change what you like, then start with step 1.",
       "explain": "Nothing runs until you start; the path is saved with the project."
     },
     {
@@ -31,6 +31,17 @@
       ],
       "help": "Change the path with Edit path, Also available, or the buttons on each step.",
       "explain": "The order, what each output needs, and the estimates are computed by PointZero from fixed rules, never by the model."
+    },
+    {
+      "id": "path.first",
+      "label": "Step 1 of your path",
+      "description": "What happens first when the project opens: the discovery questions for an idea, Frame for a client.",
+      "does": "Shows the first step before the outputs, so the start button does what the page says.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Press the start button below to open the project at this step.",
+      "explain": "An idea is analysed from the answers to its discovery questions; a client project starts from what you know about the client."
     },
     {
       "id": "path.steps",

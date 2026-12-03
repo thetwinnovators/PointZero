@@ -57,6 +57,48 @@
       ],
       "help": "Use the breadcrumb at the top of a project to go back to the Projects list.",
       "explain": "Shows where this project sits in PointZero; each link goes back one level."
+    },
+    {
+      "id": "sprint.name.suggestion",
+      "label": "Suggested name",
+      "description": "The concept name the analysis wrote, offered beside your project's name.",
+      "does": "Shows the name the analysis suggests; your own name stays until you choose.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Use this to take the suggested name, or Keep mine to hide it.",
+      "explain": "The analysis names the concept it would build. Your project keeps the name you gave it unless you choose otherwise."
+    },
+    {
+      "id": "sprint.name.use",
+      "label": "Use this",
+      "description": "Button beside a suggested name.",
+      "does": "Makes the suggested name the project's name, marked Suggested name.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Press Use this to rename the project to the suggested name.",
+      "explain": "Nothing is renamed without this button."
+    },
+    {
+      "id": "sprint.name.keep",
+      "label": "Keep mine",
+      "description": "Button beside a suggested name.",
+      "does": "Keeps your name and stops offering this suggestion.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Press Keep mine to keep your name; a later analysis may suggest another.",
+      "explain": "The suggestion you dismissed is remembered with the project."
     }
   ]
 }

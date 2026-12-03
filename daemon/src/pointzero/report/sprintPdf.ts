@@ -222,8 +222,18 @@ function pillarCoverageLine(it: SprintItem): string {
   return `${scored}/5 pillars${scored < 5 ? ', not comparable with other projects' : ''}`
 }
 
+/**
+ * The project's name: the title you gave; the model's concept name only when
+ * you gave none (usability test, 2026-12-03; src/pointzero/core/projectName.js).
+ */
+export function projectNameOf(it: { title?: unknown; conceptTitle?: unknown }): string {
+  const t = str(it.title).replace(/\s+/g, ' ').trim()
+  if (t && !/^untitled\b/i.test(t)) return t
+  return str(it.conceptTitle).trim() || t || 'Innovation project'
+}
+
 function coverPage(it: SprintItem, generatedAt: string): string {
-  const title = str(it.conceptTitle) || str(it.title) || 'Innovation project'
+  const title = projectNameOf(it)
   const verdict = str(it.verdict).toUpperCase()
   const score = typeof it.compositeScore === 'number' ? it.compositeScore
     : typeof it.ideaScore === 'number' ? it.ideaScore : null
@@ -238,6 +248,7 @@ function coverPage(it: SprintItem, generatedAt: string): string {
     ${anyAI(it) ? '<p class="standfirst">Sections marked (AI) were written by the AI; (AI, edited by you) were changed by you after. The score and the verdict are computed by PointZero.</p>' : ''}
     <h1>${esc(title)}</h1>
     ${str(it.title) && str(it.title) !== title ? `<p class="standfirst">Started as: ${esc(str(it.title))}</p>` : ''}
+    ${str(it.conceptTitle) && str(it.conceptTitle) !== title ? `<p class="standfirst">Concept from the analysis: ${esc(str(it.conceptTitle))}</p>` : ''}
     ${summary ? `<p class="standfirst">${esc(summary)}</p>` : ''}
     ${verdict ? `<div class="score-box">
       <div class="k">Verdict</div>
@@ -1277,7 +1288,7 @@ export function runningChrome(it: SprintItem, generatedAt: string): { header: st
   const bar = `font-family:${BODY_STACK};width:100%;`
     + 'padding:0 20mm;box-sizing:border-box;display:flex;justify-content:space-between;'
   const caps = 'font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#231F20;'
-  const name = str(it.conceptTitle) || str(it.title) || 'Innovation project'
+  const name = projectNameOf(it)
   // Chromium draws these apart from the page, without its @font-face rules, so
   // each carries the faces itself; otherwise it falls back to a system font
   // and embeds that too (typeface correction, 2026-12-02).
@@ -1310,7 +1321,7 @@ export async function renderSprintPdf(
   const stamp = o.stamp ?? new Date(str(it.updatedAt) || str(it.createdAt) || 0)
   const generatedAt = dateOf(stamp.toISOString())
   const html = renderSprintHtml(it, generatedAt, { attachments: o.attachments })
-  const name = str(it.conceptTitle) || str(it.title) || 'Innovation project'
+  const name = projectNameOf(it)
 
   return htmlToPdf(html, {
     stamp,

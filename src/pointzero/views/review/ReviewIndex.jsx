@@ -11,6 +11,7 @@ import Button from '../../design/components/Button.jsx'
 import { PendingReview } from '../../design/components/Badge.jsx'
 import { loadItems } from '../../core/storage.js'
 import { queue, GROUPS, signedOff } from '../../core/review.js'
+import { projectName } from '../../core/projectName.js'
 
 export default function ReviewIndex() {
   const [items, setItems] = useState(null)
@@ -36,7 +37,7 @@ export default function ReviewIndex() {
         {rows.map(({ it, q }) => (
           <li key={it.id} className="flex flex-wrap items-center gap-3 border-b border-line py-3 transition-colors duration-150 last:border-0">
             <span className="flex min-w-[14rem] flex-1 flex-col">
-              <span className="text-body font-medium text-ink">{projectTitle({ ...it, title: it.conceptTitle || it.title })}</span>
+              <span className="text-body font-medium text-ink">{projectTitle({ ...it, title: projectName(it) })}</span>
               <span className="text-caption font-normal text-ink">{GROUPS.map((g) => [g.label, q.filter((x) => x.group === g.id).length]).filter(([, n]) => n).map(([l, n]) => `${l}: ${n}`).join(' · ')}</span>
             </span>
             <DataChip label="project">{it.id.replace(/^vf_/, '').slice(0, 8)}</DataChip>
