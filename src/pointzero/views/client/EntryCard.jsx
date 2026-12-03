@@ -142,7 +142,8 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
               <Button pzId="discovery.entry.move-down" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowDown} aria-label="Move this step later" title="Later" disabled={lastOne} onClick={() => onMove(1)} />
             </>
           )}
-          {!noHypothesis(section, e) && (
+          {/* No register outside Understand a client (Define's personas pass no onToRegister). */}
+          {onToRegister && !noHypothesis(section, e) && (
             <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={added ? Check : ListPlus}
               aria-disabled={added || undefined} onClick={() => { if (!added) setMode('register') }}
               title={added ? 'Added to the register.' : 'Write it as a hypothesis to check with the client; it stays linked.'}>

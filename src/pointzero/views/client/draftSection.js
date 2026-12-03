@@ -16,6 +16,13 @@ import { retrieveAttachments } from '../../core/api.js'
 import { INTAKE_FIELDS, clientFacts, maskClient } from '../../core/clientDiscovery.js'
 import { addSectionDrafts, draftContext, existingText, parseSection, sectionMessages } from '../../core/discovery.js'
 
+/** Why a draft came back empty, from the stream's meta. */
+export function emptyAnswer(meta) {
+  return meta?.thinking
+    ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.'
+    : 'The model sent back nothing. Ollama may be offline, or the model failed to load.'
+}
+
 /**
  * Run one draft for `section` and save it. Returns { added, problem, stopped }.
  * `s` is the project hook; `personaId` picks the persona for a journey;
@@ -48,9 +55,7 @@ export async function draftSection(s, section, { signal, personaId = null, image
   const facts = messages[1].content
   const known = INTAKE_FIELDS.filter((f) => String(base.clientProfile?.[f.key] ?? '').trim()).map((f) => f.key)
   const parsed = raw ? parseSection(section, raw, { existing, source: facts, known, refs, personaId }) : { drafts: [], problem: null }
-  const problem = error ?? parsed.problem ?? (raw ? null : meta.thinking
-    ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.'
-    : 'The model sent back nothing. Ollama may be offline, or the model failed to load.')
+  const problem = error ?? parsed.problem ?? (raw ? null : emptyAnswer(meta))
   const { item, added } = addSectionDrafts(s.latest.current, section, parsed.drafts, { raw, model: vision ?? OLLAMA_CONFIG.model, problem: parsed.drafts.length ? null : problem })
   await s.save(item)
   return { added, problem: added.length ? null : problem, stopped: false }

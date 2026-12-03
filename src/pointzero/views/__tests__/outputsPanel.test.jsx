@@ -68,11 +68,11 @@ describe('Your outputs (CP-13)', () => {
   })
 
   it('says when this kind of project does not show an output yet', () => {
-    const item = withOutputStatus({ ...start(), pathPlan: pathPlanOf(buildPath(['concepts', 'personas']), { at: AT }) })
+    const item = withOutputStatus({ ...start(), pathPlan: pathPlanOf(buildPath(['concepts', 'stakeholders']), { at: AT }) })
     render(<Harness item={item} />)
     fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
-    expect(within(row('personas')).getByText('Idea projects do not show this output yet; client projects do.')).toBeTruthy()
-    expect(within(row('personas')).queryByRole('button', { name: /Show me/ })).toBeNull()
+    expect(within(row('stakeholders')).getByText('Idea projects do not show this output yet; client projects do.')).toBeTruthy()
+    expect(within(row('stakeholders')).queryByRole('button', { name: /Show me/ })).toBeNull()
   })
 })
 

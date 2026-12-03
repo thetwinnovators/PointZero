@@ -9,6 +9,7 @@ import { markEdited } from '../../core/provenance.js'
 import ReviewBadge from '../review/ReviewBadge.jsx'
 import AttachmentsPanel from './AttachmentsPanel.jsx'
 import InterviewAnswers from './InterviewAnswers.jsx'
+import SprintPersonas from './SprintPersonas.jsx'
 import { useState } from 'react'
 import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -306,6 +307,9 @@ export default function DefinePhase({ s }) {
 
       {/* Intent-driven discovery before Upload documents (user, 2026-12-03). */}
       <IntentDiscovery s={s} />
+
+      {/* Personas with their empathy maps (user, 2026-12-03). */}
+      <SprintPersonas s={s} />
 
       <AttachmentsPanel s={s} />
     </div>

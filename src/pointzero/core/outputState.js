@@ -202,6 +202,8 @@ export function homeOf(item, key) {
     if (kind === 'view') return 'users'
     return null
   }
+  // Personas and their empathy maps are in Define (user, 2026-12-03).
+  if (kind === 'view' || (kind === 'section' && ref === 'personas')) return 'define'
   if (kind === 'stage') return ref === 'stage5' ? 'decide' : 'analyse'
   if (kind === 'research') return 'decide'
   if (kind === 'generator') return { followUpQuestions: 'define', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null

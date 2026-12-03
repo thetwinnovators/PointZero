@@ -248,6 +248,53 @@
       "explain": "The question goes from the follow-up questions text, and the numbers after it move up. Nothing anyone said is deleted."
     },
     {
+      "id": "define.personas",
+      "label": "Personas and empathy maps",
+      "description": "Section in Define, below Intent-driven discovery.",
+      "does": "Shows the kinds of people who have the problem, each with an empathy map: what they say, think, do and feel.",
+      "affects": "The Personas and Empathy map outputs, and the report's people section.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Draft personas from the problem and the answers, or add one yourself, then accept, edit or reject each draft.",
+      "explain": "Each persona is a hypothesis until you check it with real users."
+    },
+    {
+      "id": "define.personas.draft",
+      "label": "Draft personas",
+      "description": "Button with the PointZero mark in the Personas section's title bar. Says Draft more once there are personas.",
+      "does": "Asks the model on this computer for 2 to 4 personas with empathy maps, from the problem, the interview answers and the discovery.",
+      "affects": "Adds drafts to review. They count for nothing until you accept them.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Write the problem statement first. Answers and the discovery make the personas more specific.",
+      "explain": "The model drafts kinds of people, never real or named ones. The answer stays on this computer."
+    },
+    {
+      "id": "define.personas.stop",
+      "label": "Stop",
+      "description": "Button in the Personas section's title bar while personas are being drafted.",
+      "does": "Stops the draft. Nothing is added.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select Stop if the draft takes too long or you started it by mistake.",
+      "explain": "Stopping discards what the model wrote so far."
+    },
+    {
+      "id": "define.personas.add",
+      "label": "Add persona",
+      "description": "Button in the Personas section's title bar.",
+      "does": "Opens a form for a persona of your own: who they are, goals, frustrations, what they do, and what they say, think and feel.",
+      "affects": "Adds a persona you wrote.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Describe a kind of person, not a real one.",
+      "explain": "A persona you add counts at once; it is still a hypothesis until checked with real users."
+    },
+    {
       "id": "define.answers.count",
       "label": "Answered",
       "description": "The count at the top of Answers (Live interview).",
