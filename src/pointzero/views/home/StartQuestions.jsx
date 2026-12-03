@@ -12,6 +12,7 @@
 import { useId, useState } from 'react'
 import { Lightbulb, Briefcase, Package, Compass, CalendarCheck, Scale, Users, User, TrendingUp, Timer, Clock, Hourglass, Globe, HardDrive } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Skeleton } from '../../design/components/Misc.jsx'
 import { ZERO } from '../../design/components/logoPaths.js'
 import { LogoMark } from '../../design/components/Logo.jsx'
 import { TextArea } from '../../design/components/Field.jsx'
@@ -27,7 +28,7 @@ export function TypeTag({ inferred, value, onChange, brief = false, glass = fals
         <span className="font-semibold">Looks like: {t.label}.</span>{' '}
         <button type="button" data-pz-id="home.questions.type-change" aria-expanded={open} onClick={() => setOpen((o) => !o)}
           className="text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-          {open ? 'Done' : 'Change'}
+          {open ? 'Done' : 'Change intent'}
         </button>
       </p>
       {/* why: the conclusion explained from your answers and your words (user, 2026-12-03). */}
@@ -55,8 +56,10 @@ export function TypeTag({ inferred, value, onChange, brief = false, glass = fals
  * Decorative; hidden on phones.
  */
 export function PeekPanel({ mark = null, children }) {
+  // Panels cascade in, one after another, in their order (user, 2026-12-03; base.css .pz-stagger).
+  const order = mark === 'zero' ? 0 : Number(mark) || 0
   return (
-    <div className="relative">
+    <div className="pz-stagger relative" style={{ '--pz-i': order }}>
       <span aria-hidden="true" className="pointer-events-none absolute -bottom-3 -left-3 hidden h-10 w-10 bg-focus md:block" />
       {mark === 'zero' ? (
         <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pointer-events-none absolute -right-5 -top-5 hidden h-[64px] w-[53px] fill-page md:block">
@@ -66,6 +69,30 @@ export function PeekPanel({ mark = null, children }) {
         <span aria-hidden="true" className="pointer-events-none absolute -right-4 -top-10 hidden select-none font-heading text-[72px] font-semibold leading-none text-page md:block">{mark}</span>
       )}
       <div className="relative">{children}</div>
+    </div>
+  )
+}
+
+/**
+ * The questions' placeholders while the step loads (user, 2026-12-03): the
+ * description panel and the first panels, as glass shapes with shimmering lines.
+ */
+export function QuestionsSkeleton({ count = 3 }) {
+  const lines = (widths) => widths.map((w, i) => <Skeleton key={i} className={`h-4 ${w}`} />)
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-10">
+      <span className="sr-only">Loading the questions</span>
+      <div aria-hidden="true" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+        {lines(['w-56', 'w-40', 'w-full', 'w-3/4'])}
+      </div>
+      {Array.from({ length: Math.min(Math.max(count, 1), 3) }, (_, n) => (
+        <div key={n} aria-hidden="true" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
+          {lines(['w-72', 'w-1/2'])}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {[0, 1, 2, 3].map((c) => <Skeleton key={c} className="h-14" />)}
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

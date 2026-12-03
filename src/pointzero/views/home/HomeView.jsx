@@ -29,7 +29,7 @@ import { startSample } from '../../core/startSample.js'
 import { GraduationCap, Pencil } from 'lucide-react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
-import { TypeTag, Question, PeekPanel } from './StartQuestions.jsx'
+import { TypeTag, Question, PeekPanel, QuestionsSkeleton } from './StartQuestions.jsx'
 import PathScreen from '../path/PathScreen.jsx'
 import { buildPath, pathPlanOf, timeBox, timeBoxFor } from '../../core/pathBuilder.js'
 import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle, uniqueName, maskClient } from '../../core/clientDiscovery.js'
@@ -101,6 +101,10 @@ function storedAnswers(asked, answers, at) {
  * What happens first when the project opens, shown as step 1 of the path and
  * named on the start button, so the button says what it does next.
  */
+// How long the questions' placeholders show before the panels cascade in.
+const SKELETON_MS = 450
+const skeletonPlays = () => import.meta.env.MODE !== 'test' && !(typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
 const FIRST_STEP = {
   idea: {
     name: 'Answer the discovery questions',
@@ -148,6 +152,20 @@ export default function HomeView() {
   const [taken, setTaken] = useState([])          // names already in use, so a proposed name can be made unique
   // The panel's entrance plays once, on load (user, 2026-12-02).
   const [entering, setEntering] = useState(!sample)
+  // The questions show placeholders for a moment, then cascade in (user,
+  // 2026-12-03). Not with reduced motion, and not in tests (no timers there).
+  const [qsReady, setQsReady] = useState(() => !skeletonPlays())
+  useEffect(() => {
+    if (step !== 'questions' || qsReady) return
+    // The timer starts once the splash has lifted, so the placeholders are seen.
+    let t = null
+    const root = document.documentElement
+    const start = () => { t = setTimeout(() => setQsReady(true), SKELETON_MS) }
+    if (!root.hasAttribute('data-pz-splash')) { start(); return () => clearTimeout(t) }
+    const watch = new MutationObserver(() => { if (!root.hasAttribute('data-pz-splash')) { watch.disconnect(); start() } })
+    watch.observe(root, { attributes: true, attributeFilter: ['data-pz-splash'] })
+    return () => { watch.disconnect(); clearTimeout(t) }
+  }, [step, qsReady])
   // The quick questions: what the text said, the first round asked, your answers, a type you chose.
   const [fromStart, setFromStart] = useState(sample?.fromStart ?? {})
   const [asked, setAsked] = useState(sample?.asked ?? [])
@@ -239,6 +257,7 @@ export default function HomeView() {
     setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([k]) => !said[k])))
     setTried(false)
     setEntering(false)
+    setQsReady(!skeletonPlays())
     setStep('questions')
   }
 
@@ -417,6 +436,8 @@ export default function HomeView() {
           </Button>
         </div>
       </form>
+      ) : step === 'questions' && !qsReady ? (
+        <QuestionsSkeleton count={asked.length} />
       ) : step === 'questions' ? (
       <form data-pz-id="home.questions" className="flex flex-col gap-10" onSubmit={(e) => { e.preventDefault(); goPath() }} noValidate>
         {/* Your words, with the landing page's marks behind the panel, and a way back to edit them (user, 2026-12-03). */}

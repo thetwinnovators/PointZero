@@ -142,13 +142,15 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
  */
 function FirstStep({ first }) {
   return (
-    <div data-pz-id="path.first" className="flex flex-col gap-1.5 rounded-md border border-primary bg-page px-4 py-2.5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="font-brand text-h3 font-semibold tabular-nums text-primary">1</span>
-        <h3 className="text-h3 font-semibold text-ink">{first.name}</h3>
-        <span className="text-caption text-ink">{first.when}</span>
+    <div data-pz-id="path.first" className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 rounded-md bg-page/35 px-5 py-4">
+      <span className="font-brand text-h3 font-semibold tabular-nums text-primary">1</span>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-h3 font-semibold text-heading">{first.name}</h3>
+          <span className="text-caption text-ink">{first.when}</span>
+        </div>
+        <p className="text-body text-ink">{first.text}</p>
       </div>
-      <p className="text-body text-ink">{first.text}</p>
     </div>
   )
 }
@@ -169,23 +171,37 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
     <div className="flex flex-col gap-3">
       {/* Said once, and only once you open a step's controls (P6; F10). */}
       {open.size > 0 && <p className="text-caption text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>}
-      <ol data-pz-id="path.steps" className="flex flex-col gap-2">
+      {/* Said plainly: these are what you get (user, 2026-12-03), as tiles. */}
+      <div className="flex flex-col gap-1">
+        <h3 className="text-h3 font-semibold text-heading">The outputs you will get</h3>
+        <p className="text-body text-ink">{path.steps.length === 1 ? 'One output, made' : `${path.steps.length} outputs, made in this order`} after step 1. Each opens in your project, where you check and edit it.</p>
+      </div>
+      <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s, i) => {
           const isOpen = open.has(s.key)
           const panel = `path-step-${s.key}`
           return (
-            <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`flex flex-col gap-1 rounded-md border px-4 py-2.5 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="font-brand text-h3 font-semibold tabular-nums text-primary">{s.n + offset}</span>
-                <h3 className="text-h3 font-semibold text-ink">{s.name}</h3>
-                <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
-                {s.labels.map((l) => <span key={l} className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL[l]}</span>)}
-                <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" icon={ChevronDown} className={`ml-auto ${isOpen ? '[&_svg]:rotate-180' : ''}`}
+            <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-2 rounded-md border px-5 py-4 ${isOpen ? 'col-span-full' : ''} ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
+              {/* Hierarchy (user, 2026-12-03): the number in its own column; the
+                  title, then its time and labels in a quieter line, then what it makes. */}
+              <span className="font-brand text-body font-semibold tabular-nums text-primary">{s.n + offset}</span>
+              <div className="flex min-w-0 flex-col gap-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h3 className="text-body font-semibold text-heading">{s.name}</h3>
+                  <div className="flex flex-wrap items-center gap-2 text-caption text-ink">
+                    <span>{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
+                    {/* AI is a magenta pill (user, 2026-12-03): the Copilot colour. */}
+                    {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot px-2 font-semibold text-page' : 'rounded-sm border border-line bg-subtle px-1.5'}>{LABEL[l]}</span>)}
+                  </div>
+                </div>
+                <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" icon={ChevronDown} className={`shrink-0 ${isOpen ? '[&_svg]:rotate-180' : ''}`}
                   aria-expanded={isOpen} aria-controls={panel} aria-label={`Change: ${s.name}`} onClick={() => flip(s.key)}>
                   {isOpen ? 'Done' : 'Change'}
                 </Button>
               </div>
-              <p className="text-body text-ink">{outputOf(s.key)?.description ?? s.why}</p>
+              {/* Tile sizes (user, 2026-12-03): title 16 px, what it makes 14 px. */}
+              <p className="text-caption font-normal text-ink">{outputOf(s.key)?.description ?? s.why}</p>
               {s.autoAdded && <p className="text-caption text-ink"><span className="font-semibold">Added for you:</span> {s.reason}</p>}
               {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
               {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
@@ -206,6 +222,7 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
                 </div>
               )}
               {moveError?.key === s.key && <p role="status" className="text-caption text-ink">{moveError.text}</p>}
+              </div>
             </li>
           )
         })}
@@ -221,38 +238,25 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
 
 /**
  * Everything not in your path, folded (F10: 18 items with Add buttons was too
- * much at once). Outputs not built yet are listed apart, without Add.
+ * much at once). Outputs not built yet can be added too, marked Coming later (user, 2026-12-03).
  */
 function AlsoAvailable({ keys, onAdd }) {
-  const [open, setOpen] = useState(false)
-  const ready = keys.filter((k) => outputOf(k).ready !== false)
-  const later = keys.filter((k) => outputOf(k).ready === false)
   return (
     <section aria-labelledby="also-h" data-pz-id="path.also" className="flex flex-col gap-2 border-t border-line pt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="also-h" className="text-h3 font-semibold text-ink">Also available</h3>
-        <Button pzId="path.also.toggle" size="sm" variant="tertiary" icon={ChevronDown} className={open ? '[&_svg]:rotate-180' : ''}
-          aria-expanded={open} aria-controls="path-also-list" onClick={() => setOpen((o) => !o)}>
-          {open ? 'Hide' : `Show ${ready.length} more you can add`}
-        </Button>
-      </div>
-      {open && (
-        <div id="path-also-list" className="flex flex-col gap-3">
+      {/* Always open (user, 2026-12-03): what you can add is never folded away. */}
+      <h3 id="also-h" className="text-h3 font-semibold text-heading">Also available</h3>
+      <div className="flex flex-col gap-3">
           <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-            {ready.map((k) => (
+            {keys.map((k) => (
               <li key={k} className="flex items-center justify-between gap-2 border-b border-line py-1">
-                <span className="text-body text-ink">{outputOf(k).name}</span>
+                <span className="flex flex-wrap items-center gap-2 text-body text-ink">{outputOf(k).name}
+                  {outputOf(k).ready === false && <span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">Coming later</span>}
+                </span>
                 <Button pzId="path.also.add" size="sm" variant="tertiary" onClick={() => onAdd(k)} aria-label={`Add ${outputOf(k).name}`}>Add</Button>
               </li>
             ))}
           </ul>
-          {later.length > 0 && (
-            <p data-pz-id="path.also.later" className="text-caption text-ink">
-              <span className="font-semibold">Coming later, not available yet:</span> {later.map((k) => outputOf(k).name).join(', ')}.
-            </p>
-          )}
-        </div>
-      )}
+      </div>
     </section>
   )
 }
@@ -469,7 +473,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
                 const state = chosen ? 'Selected' : step ? `In your path: ${step.reason}` : null
                 return (
                   <li key={o.key} data-pz-id="path.output" data-output={o.key}
-                    className={`flex flex-col gap-2 rounded-md border p-3 ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page'}`}>
+                    className={`flex flex-col gap-2 rounded-md border p-3 ${on ? 'border-2 border-primary bg-primary-tint' : 'border-transparent bg-page/35'}`}>
                     <label className="flex cursor-pointer items-start gap-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus">
                       <input type="checkbox" checked={on} onChange={() => onToggle(o.key)} data-pz-id="path.output.toggle" data-pz-entity-id={o.key} className="sr-only" />
                       <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={14} strokeWidth={2} />}</span>

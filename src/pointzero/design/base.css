@@ -126,8 +126,11 @@
   .pz-cascade > form > :nth-child(4) { animation-delay: 1020ms; }
   .pz-cascade > form > :nth-child(5) { animation-delay: 1100ms; }
   .pz-cascade > form > :nth-child(n+6) { animation-delay: 1180ms; }
+  /* The question panels cascade in, one after another (user, 2026-12-03);
+     --pz-i is the panel's place, set by PeekPanel. */
+  .pz-stagger { animation: pz-rise 420ms var(--ease-out-soft) both; animation-delay: calc(var(--pz-i, 0) * 90ms); }
   /* They wait while the splash is up (Splash.jsx), and play as it lifts. */
-  html[data-pz-splash] :is(.pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *) { animation-play-state: paused; }
+  html[data-pz-splash] :is(.pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *, .pz-stagger, .pz-skeleton) { animation-play-state: paused; }
 
   /* The Copilot button: the gradient is twice the button's width, so hover
      can slide it toward the darker magenta. */
@@ -274,7 +277,7 @@
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
-    .pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > * { animation: none; }
+    .pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *, .pz-stagger { animation: none; }
     .pz-splash-zero { stroke-dashoffset: 0; fill-opacity: 1; }
     .pz-splash-point { opacity: 1; }
     .pz-splash-gleam, .pz-splash-outline { display: none; }

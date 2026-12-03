@@ -303,35 +303,13 @@
         "page.client.validate"
       ],
       "help": "Add any output; what it needs is added too, and marked.",
-      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet are listed without Add.",
-      "demoRoute": "/?sample=path"
-    },
-    {
-      "id": "path.also.toggle",
-      "label": "Show more you can add",
-      "description": "Beside the Also available heading.",
-      "does": "Shows or hides the outputs not in your path.",
-      "appearsOn": [
-        "page.home",
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "Select it to see the outputs you can add.",
-      "explain": "Folded so the path itself is what you read first.",
+      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet are marked Coming later.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.also.add",
       "label": "Add",
-      "description": "Beside each output under Also available, once it is shown.",
+      "description": "Beside each output under Also available.",
       "does": "Adds the output, and anything it needs, to the path.",
       "appearsOn": [
         "page.home",
@@ -348,35 +326,7 @@
       ],
       "help": "Click Add; Undo takes it out again.",
       "explain": "What it needs is added and marked \"Added for you\".",
-      "demoRoute": "/?sample=path",
-      "reveal": {
-        "click": "path.also.toggle"
-      }
-    },
-    {
-      "id": "path.also.later",
-      "label": "Coming later",
-      "description": "Under the outputs in Also available, once it is shown.",
-      "does": "Names the outputs that are not built yet; they cannot be added.",
-      "appearsOn": [
-        "page.home",
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "These are listed so you know they are planned.",
-      "explain": "No Add button: they would not run yet.",
-      "demoRoute": "/?sample=path",
-      "reveal": {
-        "click": "path.also.toggle"
-      }
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.edit",

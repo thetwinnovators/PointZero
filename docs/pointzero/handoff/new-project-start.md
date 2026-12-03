@@ -120,13 +120,13 @@ If the description already answers a question, PointZero skips it. For example, 
 
 | Answers | Type |
 |---|---|
-| You chose one under **Change** | Your choice always wins |
+| You chose one under **Change intent** | Your choice always wins |
 | Situation is a client's problem | **Client discovery** (no verdict, client name can be masked) |
 | Situation is improving a product you have | **Idea and users** |
 | Your own idea, and a client will see the result | **Idea and users** |
 | Anything else | **Evaluating an idea** (can end in a Build / Validate / Park / Drop verdict) |
 
-The **Looks like** text (`explainProjectType`) names what you said you want and quotes the words in your description that point to a client, a product or something to build. It then says what that means. If your words point to a different type, it tells you which one to pick under **Change**.
+The **Looks like** text (`explainProjectType`) names what you said you want and quotes the words in your description that point to a client, a product or something to build. It then says what that means. If your words point to a different type, it tells you which one to pick under **Change intent**.
 
 ### Where each action goes
 

@@ -65,7 +65,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     fireEvent.click(screen.getByRole('radio', { name: /^I want to solve a client's problem/ }))
     expect(screen.getByText(/Looks like: Client discovery\./)).toBeTruthy()
     expect(screen.getByText('How client discovery runs')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Change intent' }))
     fireEvent.click(screen.getByRole('radio', { name: /^Idea and users/ }))
     expect(screen.getByText(/Looks like: Idea and users\./)).toBeTruthy()
     expect(screen.getByText(/You chose Idea and users\./)).toBeTruthy()

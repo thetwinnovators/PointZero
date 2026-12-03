@@ -34,7 +34,7 @@ export const QUESTIONS = [
   { key: 'audience', round: 1, title: 'Who will see the result?', why: 'It sets the tone, the report sections, and whether exports hide names.',
     options: [
       { value: 'me', label: 'Just me', text: 'Working notes are fine.' },
-      { value: 'team', label: 'My team', text: 'Shared inside your organisation.' },
+      { value: 'team', label: 'My team', text: 'Shared inside your organization using a team link.' },
       { value: 'client', label: 'A client', text: 'Share-safe: names can be masked.' },
       { value: 'investors', label: 'Investors', text: 'Short, with the evidence up front.' },
     ] },
@@ -184,7 +184,7 @@ export function explainProjectType(answers = {}, statement = '') {
   out.push(`So PointZero treats it as ${t.label.toLowerCase()}: ${t.text.charAt(0).toLowerCase()}${t.text.slice(1)}`)
   // Your words point elsewhere than the type: say so, and how to change it.
   const other = named.map((x) => TYPE_FOR[INTENT[x.kind]]).find((k) => k && k !== inferred.type)
-  if (other) out.push(`If it is really ${other === 'client' ? 'for a client' : other === 'mixed' ? 'about a product you have' : 'your own idea'}, choose ${PROJECT_TYPES[other].label} under Change.`)
+  if (other) out.push(`If it is really ${other === 'client' ? 'for a client' : other === 'mixed' ? 'about a product you have' : 'your own idea'}, choose ${PROJECT_TYPES[other].label} under Change intent.`)
   else if (s?.value === 'exploring' && !named.length) out.push('With no idea yet, you can score ideas as they come up; choose Idea and users to start from the people instead.')
   return out
 }

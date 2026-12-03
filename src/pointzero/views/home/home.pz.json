@@ -264,10 +264,10 @@
         "page.home"
       ],
       "id": "home.questions.type-change",
-      "label": "Change",
+      "label": "Change intent",
       "description": "Beside \"Looks like\".",
       "does": "Shows the three project types to choose from.",
-      "help": "Click Change, then choose the type.",
+      "help": "Click Change intent, then choose the type.",
       "explain": "Your choice replaces the inferred type and is recorded as yours.",
       "demoRoute": "/?sample=questions"
     },

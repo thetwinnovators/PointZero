@@ -44,15 +44,13 @@ describe('Your path', () => {
     render(<Harness start={['empathyMap']} />)
     expect(steps()).toEqual(['tracker', 'personas', 'empathyMap'])
     const also = document.querySelector('[data-pz-id="path.also"]')
-    expect(within(also).queryByText('Value proposition')).toBeNull()               // folded (F10)
-    fireEvent.click(within(also).getByRole('button', { name: /^Show \d+ more you can add/ }))
     expect(within(also).getByText('Value proposition')).toBeTruthy()
     const later = CATALOG.filter((o) => o.ready === false)
-    expect(within(also).getAllByRole('button', { name: /^Add / })).toHaveLength(CATALOG.length - 3 - later.length)
+    expect(within(also).getAllByRole('button', { name: /^Add / })).toHaveLength(CATALOG.length - 3)
     for (const o of later) {
-      expect(within(also).queryByRole('button', { name: `Add ${o.name}` })).toBeNull()   // not built yet: no Add
-      expect(also.querySelector('[data-pz-id="path.also.later"]').textContent).toContain(o.name)
+      expect(within(also).getByRole('button', { name: `Add ${o.name}` })).toBeTruthy()   // not built yet: can be added, marked (user, 2026-12-03)
     }
+    expect(within(also).getAllByText('Coming later')).toHaveLength(later.length)
   })
 
   it('asks before removing an output others need, shows the effect, and Undo puts it back (§7 test 5)', () => {
