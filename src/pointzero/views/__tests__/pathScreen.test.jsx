@@ -46,9 +46,9 @@ describe('Your path', () => {
     const also = document.querySelector('[data-pz-id="path.also"]')
     expect(within(also).getByText('Value proposition')).toBeTruthy()
     const later = CATALOG.filter((o) => o.ready === false)
-    expect(within(also).getAllByRole('button', { name: /^Add / })).toHaveLength(CATALOG.length - 3)
+    expect(within(also).getAllByRole('button', { name: /^Add / })).toHaveLength(CATALOG.length - 3 - later.length)
     for (const o of later) {
-      expect(within(also).getByRole('button', { name: `Add ${o.name}` })).toBeTruthy()   // not built yet: can be added, marked (user, 2026-12-03)
+      expect(within(also).queryByRole('button', { name: `Add ${o.name}` })).toBeNull()   // not built yet: Coming later instead of Add (user, 2026-12-03)
     }
     expect(within(also).getAllByText('Coming later')).toHaveLength(later.length)
   })

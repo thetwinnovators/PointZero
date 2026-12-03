@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import Button from '../../design/components/Button.jsx'
 import { outputOf } from '../../core/outputs.js'
+import { outputIcon } from './outputIcons.js'
 import { SAMPLE_PROJECT, sampleOf } from '../../core/outputSamples.js'
 
 const Tag = ({ children }) => (
@@ -20,12 +21,24 @@ export function SampleView({ outputKey, compact = false }) {
   const text = compact ? 'text-caption' : 'text-body'
   if (s.kind === 'text') return <div className={`flex flex-col gap-1 ${text} text-ink`}>{s.lines.slice(0, n).map((l) => <p key={l}>{l}</p>)}</div>
   if (s.kind === 'list' || s.kind === 'steps') {
-    const L = s.kind === 'steps' ? 'ol' : 'ul'
+    // Each entry on its own: the output's icon (or its number) as the bullet, the
+    // title on one line, the detail under it (user, 2026-12-03: "so merged together").
+    const steps = s.kind === 'steps'
+    const L = steps ? 'ol' : 'ul'
+    const Icon = outputIcon(outputKey)
     return (
       <div className="flex flex-col gap-2">
-        <L className={`flex flex-col gap-1 ${s.kind === 'steps' ? 'list-decimal pl-5' : ''} ${text} text-ink`}>
-          {s.items.slice(0, n).map((x) => (
-            <li key={x.title}><span className="font-semibold">{x.title}</span>{x.text ? ` ${x.text}` : ''}{x.tag && !compact && <Tag>{x.tag}</Tag>}</li>
+        <L className={`flex flex-col ${compact ? 'gap-1.5' : 'gap-3'} text-ink`}>
+          {s.items.slice(0, n).map((x, i) => (
+            <li key={x.title} className="flex items-start gap-2">
+              {steps
+                ? <span aria-hidden="true" className={`${text} w-4 shrink-0 font-semibold tabular-nums text-primary`}>{i + 1}</span>
+                : <Icon size={compact ? 14 : 16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-primary" />}
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className={`${text} font-semibold text-heading`}>{x.title}{x.tag && !compact && <Tag>{x.tag}</Tag>}</span>
+                {x.text && <span className="text-caption font-normal text-ink">{x.text}</span>}
+              </span>
+            </li>
           ))}
         </L>
         {s.note && !compact && <p className="text-caption text-ink">{s.note}</p>}

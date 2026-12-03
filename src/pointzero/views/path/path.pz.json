@@ -328,7 +328,7 @@
         "page.client.validate"
       ],
       "help": "Add any output; what it needs is added too, and marked.",
-      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet are marked Coming later.",
+      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet show Coming later instead of Add.",
       "demoRoute": "/?sample=path"
     },
     {

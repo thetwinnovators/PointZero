@@ -197,8 +197,8 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
                 </div>
                 {s.labels.length > 0 && (
                   <div className="flex shrink-0 flex-wrap justify-end gap-1 text-caption">
-                    {/* AI is a magenta pill (user, 2026-12-03): the Copilot colour. */}
-                    {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot px-2 font-semibold text-page' : 'rounded-sm border border-line bg-subtle px-1.5 text-ink'}>{LABEL[l]}</span>)}
+                    {/* AI is a light magenta pill (user, 2026-12-03): the Copilot colours. */}
+                    {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot-soft px-2 font-semibold text-copilot' : 'rounded-sm border border-line bg-subtle px-1.5 text-ink'}>{LABEL[l]}</span>)}
                   </div>
                 )}
               </div>
@@ -233,7 +233,6 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
             </div>
             <div className="flex flex-col gap-3">
               <DepthChoice name={`depth-${edit.key}`} output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
-              <p className="text-caption font-normal text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
               <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
@@ -249,7 +248,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
 
 /**
  * Everything not in your path, folded (F10: 18 items with Add buttons was too
- * much at once). Outputs not built yet can be added too, marked Coming later (user, 2026-12-03).
+ * much at once). Outputs not built yet are listed with Coming later in place of Add (user, 2026-12-03).
  */
 /**
  * Each section of Your path on its own glass panel (user, 2026-12-03), on the
@@ -268,10 +267,11 @@ function AlsoAvailable({ keys, onAdd, bare = false }) {
           <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
             {keys.map((k) => (
               <li key={k} className="flex items-center justify-between gap-2 border-b border-line py-1">
-                <span className="flex flex-wrap items-center gap-2 text-body text-ink">{outputOf(k).name}
-                  {outputOf(k).ready === false && <span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">Coming later</span>}
-                </span>
-                <Button pzId="path.also.add" size="sm" variant="tertiary" onClick={() => onAdd(k)} aria-label={`Add ${outputOf(k).name}`}>Add</Button>
+                <span className="text-body text-ink">{outputOf(k).name}</span>
+                {/* Not built yet: "Coming later" where Add would be (user, 2026-12-03). */}
+                {outputOf(k).ready === false
+                  ? <span className="px-3 text-caption text-ink">Coming later</span>
+                  : <Button pzId="path.also.add" size="sm" variant="tertiary" onClick={() => onAdd(k)} aria-label={`Add ${outputOf(k).name}`}>Add</Button>}
               </li>
             ))}
           </ul>
@@ -425,20 +425,31 @@ function TimeBoxChoice({ value, onChange, answered = false }) {
   )
 }
 
+/**
+ * Depth, one option a line with what it means (user, 2026-12-03): one choice
+ * of three, so round radio marks, as on the start questions.
+ */
 function DepthChoice({ name, output, value, onChange, disabled }) {
   return (
-    <div role="radiogroup" aria-label={`Depth: ${output}`} data-pz-id="path.step.depth" className="flex flex-wrap items-center gap-1.5">
-      <span aria-hidden="true" className="text-caption font-semibold text-ink">Depth</span>
-      {DEPTHS.map((d) => {
-        const on = value === d.key
-        return (
-          <label key={d.key} title={d.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
-            <input type="radio" name={name} value={d.key} checked={on} disabled={disabled} onChange={() => onChange(d.key)} data-pz-id="path.step.depth" data-pz-entity-id={d.key} className="sr-only" />
-            {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
-            <span className={on ? 'font-semibold' : ''}>{d.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
-          </label>
-        )
-      })}
+    <div className="flex flex-col gap-2">
+      <p aria-hidden="true" className="text-body font-semibold text-heading">Depth</p>
+      <div role="radiogroup" aria-label={`Depth: ${output}`} data-pz-id="path.step.depth" className="flex flex-col gap-2">
+        {DEPTHS.map((d) => {
+          const on = value === d.key
+          return (
+            <label key={d.key} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-out-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+              <input type="radio" name={name} value={d.key} checked={on} disabled={disabled} onChange={() => onChange(d.key)} data-pz-id="path.step.depth" data-pz-entity-id={d.key} className="sr-only" />
+              <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-pill border-2 bg-page ${on ? 'border-primary' : 'border-ink-muted'}`}>
+                {on && <span className="h-2.5 w-2.5 rounded-pill bg-primary" />}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="text-body font-semibold text-ink">{d.label}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
+                <span className="text-caption font-normal text-ink">{d.text}</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -502,7 +513,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
                         <span className="text-caption text-ink">{o.description}</span>
                       </span>
                     </label>
-                    <div aria-hidden="true" className="pointer-events-none max-h-[84px] overflow-hidden rounded-sm border border-line bg-canvas p-2">
+                    <div aria-hidden="true" className="pointer-events-none rounded-sm border border-line bg-canvas p-2">
                       <SampleView outputKey={o.key} compact />
                     </div>
                     <p className="text-caption text-ink"><span className="font-semibold">Good for:</span> {o.goodFor}</p>

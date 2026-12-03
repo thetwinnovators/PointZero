@@ -69,9 +69,9 @@ export const SAMPLES = {
     ['Week 9', 'Cancels', 'Relieved'],
   ], note: 'Each cell is labelled as a hypothesis in the real output.' },
   painMap: { kind: 'list', items: [
-    { title: 'No plan after induction', text: 'Severity: high. New members.' },
-    { title: 'Induction booked two weeks out', text: 'Severity: medium. New members.' },
-    { title: 'Nobody notices drop-off', text: 'Severity: high. Site managers.' },
+    { title: 'No plan after induction', text: 'Affects new members.', tag: 'High severity' },
+    { title: 'Induction booked two weeks out', text: 'Affects new members.', tag: 'Medium severity' },
+    { title: 'Nobody notices drop-off', text: 'Affects site managers.', tag: 'High severity' },
   ] },
   usability: { kind: 'list', items: [
     { title: 'Visibility of system status', text: 'The app does not show the next booked class on its home screen.', tag: 'Hypothesis' },
