@@ -77,7 +77,7 @@ const barButton = ({ isActive }) =>
   `inline-flex h-9 items-center rounded-md border text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus' : 'border-transparent hover:border-ink-muted'}`
 
 const navClass = ({ isActive }) =>
-  `inline-flex h-14 items-center border-b-4 px-1 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-medium' : 'border-transparent hover:border-ink-muted'}`
+  `inline-flex h-14 items-center border-b-4 px-1 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-semibold' : 'border-transparent hover:border-ink-muted'}`
 
 function Header() {
   const review = useReviewCount()
