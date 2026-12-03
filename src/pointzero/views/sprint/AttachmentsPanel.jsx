@@ -193,7 +193,7 @@ export default function AttachmentsPanel({ s }) {
   const summaryOf = (a) => (s.item.reviewItems ?? []).find((r) => r.id === `rv_file_${a.id}` && r.state !== 'rejected')
 
   return (
-    <Section id="define-files" title="Files" icon={Paperclip}
+    <Section id="define-files" title="Upload documents" icon={Paperclip}
       description="Attach notes, interviews or data. For each file you choose whether Copilot may read it; you can change that at any time.">
       {/* Drag and drop, or browse (user, 2026-12-03). */}
       {!pending && (

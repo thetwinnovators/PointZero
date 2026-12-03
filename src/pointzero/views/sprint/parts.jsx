@@ -51,7 +51,7 @@ export function SubBlock({ title, icon: Icon, actions, children, description, pz
           {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
+      {description && <p className="text-body text-ink">{description}</p>}
       {children}
     </div>
   )
@@ -74,37 +74,55 @@ export function SubBlock({ title, icon: Icon, actions, children, description, pz
 // list's own vertical spacing is swapped for the grid's gap so rows line up.
 const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 md:[&_ol]:gap-x-10 md:[&_ol]:gap-y-3 md:[&_ol]:space-y-0 md:[&_ol>li]:m-0'
 
+/**
+ * A GeneratedField's buttons: who wrote it, Edit (read-first only) and
+ * Generate/Regenerate. Exported so a card can put them in its own title bar
+ * (user, 2026-12-03) with the field `headless` and `editing` passed down.
+ */
+export function GeneratedActions({ pzId, value, origin, generating, disabled, onGenerate, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', readFirst = false, editing = false, onEditing, extraActions = null }) {
+  const has = typeof value === 'string' && value.trim().length > 0
+  return (
+    <>
+      {!generating && <OriginChip origin={origin} />}
+      {extraActions}
+      {readFirst && has && !generating && (
+        <Button pzId="sprint.generated.edit" data-pz-entity-id={pzId} variant="secondary" size="sm" icon={editing ? Check : Pencil} onClick={() => onEditing(!editing)} aria-expanded={editing}>
+          {editing ? 'Done editing' : editLabel}
+        </Button>
+      )}
+      {!generating && (
+        <Button pzId={pzId} variant="secondary" size="sm" icon={PointIcon} onClick={onGenerate} disabled={disabled}>
+          {has ? regenerateLabel : generateLabel}
+        </Button>
+      )}
+    </>
+  )
+}
+
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
   generating, busyText, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
+  headless = false, editing: editingProp, onEditing,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
-  const [editing, setEditing] = useState(false)
+  const [editingOwn, setEditingOwn] = useState(false)
+  // `editing` and `onEditing` from outside when the buttons sit in the card's title bar (headless).
+  const editing = editingProp ?? editingOwn
+  const setEditing = onEditing ?? setEditingOwn
   const has = typeof value === 'string' && value.trim().length > 0
   const reading = readFirst && has && !editing && !generating
   const blocks = reading ? questionBlocks(value) : []
   const Wrap = bare ? SubBlock : Section
   return (
     <Wrap
-      title={title}
+      title={headless ? null : title}
       icon={icon}
-      description={description}
-      actions={(
-        <>
-          {!generating && <OriginChip origin={origin} />}
-          {extraActions}
-          {readFirst && has && !generating && (
-            <Button pzId="sprint.generated.edit" data-pz-entity-id={pzId} variant="secondary" size="sm" icon={editing ? Check : Pencil} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-              {editing ? 'Done editing' : editLabel}
-            </Button>
-          )}
-          {!generating && (
-            <Button pzId={pzId} variant="secondary" size="sm" icon={PointIcon} onClick={onGenerate} disabled={disabled}>
-              {has ? regenerateLabel : generateLabel}
-            </Button>
-          )}
-        </>
+      description={headless ? null : description}
+      actions={headless ? null : (
+        <GeneratedActions pzId={pzId} value={value} origin={origin} generating={generating} disabled={disabled} onGenerate={onGenerate}
+          generateLabel={generateLabel} regenerateLabel={regenerateLabel} editLabel={editLabel} readFirst={readFirst}
+          editing={editing} onEditing={setEditing} extraActions={extraActions} />
       )}
     >
       <label htmlFor={id} className="sr-only">{title}</label>

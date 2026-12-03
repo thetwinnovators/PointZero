@@ -308,12 +308,56 @@
       "id": "ideas.card.add-photo",
       "label": "Add a photo",
       "description": "The small image button on a project card whose cover has no photo.",
-      "does": "Puts a photo on the cover. With an Unsplash key in Settings it searches Unsplash for the topic; without one, or when the search finds nothing, it uses a built-in photo that fits the title and no other card on the page shows. The choice is remembered in this browser. It never adds a photo that does not fit: without an Unsplash key it is unavailable when no free built-in photo fits.",
+      "does": "Puts a photo on the cover. With an Unsplash key in Settings it searches Unsplash for the topic; without one, or when the search finds nothing, it uses a built-in photo that fits the title and no other card on the page shows. The choice is remembered in this browser. It never adds a photo that does not fit: when none fits, Make a cover and Upload an image show instead.",
       "appearsOn": [
         "page.ideas"
       ],
       "help": "Select the image button at the top right of an empty cover.",
       "explain": "Every photo has to fit the card's title, and no two cards ever show the same one. There are only a few built-in photos, so some cards stay plain; an Unsplash key finds one for each card's topic."
+    },
+    {
+      "id": "ideas.card.make-cover",
+      "label": "Make a cover",
+      "description": "The shapes button on a project card when no photo fits its title.",
+      "does": "Draws a pattern in the brand's teals from the card's title and puts it on the cover. Select it again to draw another one.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select the shapes button at the top right of an empty cover.",
+      "explain": "The pattern is drawn on this computer from the title; no model and no website is used. It is remembered in this browser."
+    },
+    {
+      "id": "ideas.card.upload-photo",
+      "label": "Upload an image",
+      "description": "The upload button on a project card when no photo fits its title.",
+      "does": "Opens the file picker; the image you choose is cropped to the cover and put on the card.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select the upload button at the top right of an empty cover, then choose an image.",
+      "explain": "The image is shrunk and kept in this browser only. It is never sent anywhere."
+    },
+    {
+      "id": "ideas.card.upload-input",
+      "label": "Cover image file",
+      "description": "The hidden file picker behind Upload an image.",
+      "does": "Takes the image file you choose for the cover.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Opened by the upload button on an empty cover.",
+      "explain": "It accepts image files only."
+    },
+    {
+      "id": "ideas.card.remove-cover",
+      "label": "Remove this cover",
+      "description": "The X button on a card showing a cover you uploaded or made.",
+      "does": "Takes your cover off the card, so it is plain again and you can add another.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Select the X at the top right of the cover.",
+      "explain": "Only covers you added can be removed this way."
     },
     {
       "id": "ideas.card.change-photo",

@@ -11,6 +11,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { topicFor, assignBundled, matchesFor, COVERS, FALLBACK } from './covers.js'
 import * as api from './api.js'
+import { readOwn, writeOwn, patternCover } from './coverOwn.js'
 
 // Photos you asked for on a card that had none (user, 2026-12-02: a small
 // button on an empty cover): a bundled photo no other card on the page shows,
@@ -21,7 +22,7 @@ const PINS_KEY = 'pz_card_photo_pins'
 const readPins = () => { try { const v = JSON.parse(localStorage.getItem(PINS_KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
 const writePins = (pins) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(pins)) } catch { /* not remembered */ } }
 
-let state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins() }
+let state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins(), own: readOwn() }
 let initPromise = null
 const tried = new Set()
 let chain = Promise.resolve()
@@ -71,7 +72,7 @@ const ALL = [...COVERS, FALLBACK]
 const byKey = (k) => ALL.find((c) => c.key === k) ?? null
 function compute() {
   if (assignedFor === state && assigned) return assigned
-  const cards = [...onScreen.values()].filter((it) => !state.covers[it.id])
+  const cards = [...onScreen.values()].filter((it) => !state.covers[it.id] && !state.own[it.id])
   // Pinned photos first, in a fixed order; a second card pinned to the same
   // photo (from before the rule covered the button) loses it.
   const taken = new Set()
@@ -131,9 +132,12 @@ export function useCover(item) {
   }, [id, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
   const bundled = id ? bundledFor(id) : null
   const cover = id ? s.covers[id] ?? null : null
+  const o = id ? s.own[id] ?? null : null
+  // Your own cover (coverOwn.js): an upload, or a pattern drawn from the title.
+  const own = o ? { kind: o.kind, src: o.kind === 'pattern' ? patternCover(item.title ?? item.conceptTitle ?? id, o.salt ?? 0) : o.src } : null
   // Something to add: an Unsplash search, or a built-in photo that fits and no other card shows.
-  const canAdd = !cover && !bundled && !!id && (s.configured || freeFor(item).length > 0)
-  return { cover, bundled, configured: s.configured, busy: !!(id && s.busy[id]), canAdd }
+  const canAdd = !cover && !own && !bundled && !!id && (s.configured || freeFor(item).length > 0)
+  return { cover, bundled, own, configured: s.configured, busy: !!(id && s.busy[id]), canAdd }
 }
 
 /** Put a free bundled photo that fits on this card, the best fit first. False when none fits or each one that does is on another card. */
@@ -157,6 +161,19 @@ export async function fillCover(item) {
   return pinBundled(item)
 }
 
+/**
+ * When no photo fits (user, 2026-12-03): put your own cover on this card,
+ * `{ kind: 'upload', src }` or `{ kind: 'pattern', salt }`; null takes it off.
+ * False when the browser would not store it.
+ */
+export function setOwnCover(id, entry) {
+  const own = { ...state.own }
+  if (entry) own[id] = entry; else delete own[id]
+  if (!writeOwn(own)) return false
+  set({ own })
+  return true
+}
+
 /** Pick a different photo for this project. */
 export const changeCover = (item) => enqueue(item, true)
 
@@ -164,6 +181,6 @@ export const changeCover = (item) => enqueue(item, true)
 export function resetCovers() {
   initPromise = null
   tried.clear()
-  state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins() }
+  state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins(), own: readOwn() }
   for (const fn of listeners) fn()
 }

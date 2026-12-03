@@ -14,7 +14,7 @@ import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
-import { Section, GeneratedField, SubBlock } from './parts.jsx'
+import { Section, GeneratedField, GeneratedActions, SubBlock } from './parts.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { interviewView } from '../../core/interviewAnswers.js'
 import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
@@ -179,6 +179,9 @@ function QuestionsAndAnswers({ s }) {
   const live = interviewView(item)
   const [mode, setMode] = useState(() => (live.answered > 0 || !String(item.problemDiscovery ?? '').trim() ? 'live' : 'simulated'))
   const simulate = () => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))
+  const [editingQuestions, setEditingQuestions] = useState(false)
+  const generateQuestions = () => s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
+  const questionsDisabled = !item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')
   // Each question is shown once (user, 2026-12-03): when the answers below
   // already list them, the questions block is a line with Edit, not the list again.
   const count = live.rows.length || questions.split('\n').filter((l) => /^\s*\d+[.)]\s/.test(l)).length
@@ -205,7 +208,18 @@ function QuestionsAndAnswers({ s }) {
     <Section
       id="define-interview"
       title="Target user questionnaire"
-      actions={questions.trim() ? switcher : null}   // far right of the title (user, 2026-12-03)
+      // One title bar (user, 2026-12-03: "move this to the title bar"): the
+      // questions' own controls first (who wrote them, Add or edit, Regenerate),
+      // a divider, then whose answers and Answer as the target user.
+      actions={(
+        <>
+          <GeneratedActions pzId="define.questions.generate" value={questions} origin={originOf(item, 'followUpQuestions')}
+            generating={s.generating === 'followUpQuestions'} disabled={questionsDisabled} onGenerate={generateQuestions}
+            generateLabel="Generate questions" editLabel="Add or edit" readFirst editing={editingQuestions} onEditing={setEditingQuestions} />
+          {questions.trim() && <span aria-hidden="true" className="mx-1 h-6 w-px bg-line" />}
+          {questions.trim() && switcher}
+        </>
+      )}
       icon={HelpCircle}
       description="The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say."
     >
@@ -214,17 +228,18 @@ function QuestionsAndAnswers({ s }) {
         pzId="define.questions.generate"
         origin={originOf(item, 'followUpQuestions')}
         title="Follow-up questions"
-        icon={HelpCircle}
-        description="Who exactly has the problem, what they have tried, what it costs."
+        headless             // its buttons are in the card's title bar; no heading of its own (user, 2026-12-03)
+        editing={editingQuestions}
+        onEditing={setEditingQuestions}
         value={questions}
         onChange={(v) => s.editField('followUpQuestions', v)}
-        onGenerate={() => s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))}
+        onGenerate={generateQuestions}
         onStop={s.stopGenerating}
         generating={s.generating === 'followUpQuestions'}
         busyText={questions ? 'Writing…' : 'Loading the model; the first words can take about 30 seconds…'}
         generateLabel="Generate questions"
         placeholder="Write your own questions, or generate them."
-        disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
+        disabled={questionsDisabled}
         rows={6}
         reviewTarget="followUpQuestions"
         readFirst            // formatted, Edit opens the text (user, 2026-12-03)
@@ -284,9 +299,10 @@ export default function DefinePhase({ s }) {
 
       <QuestionsAndAnswers s={s} />
 
-      <AttachmentsPanel s={s} />
-
+      {/* Intent-driven discovery before Upload documents (user, 2026-12-03). */}
       <IntentDiscovery s={s} />
+
+      <AttachmentsPanel s={s} />
     </div>
   )
 }

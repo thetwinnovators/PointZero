@@ -86,10 +86,13 @@ describe('card photos', () => {
     const withPhoto = document.querySelector('article img[data-pz-cover]').closest('article')
     expect(within(withPhoto).queryByRole('button', { name: /Add a photo/ })).toBeNull()
     // The health photo, the only one that fits, is on the other pharmacy card: nothing unrelated is offered.
-    const add = within(empty).getByRole('button', { name: /Add a photo/ })
-    expect(add.disabled).toBe(true)
-    expect(add.getAttribute('title')).toMatch(/No free built-in photo fits this title/)
-    const covers = [...document.querySelectorAll('article img[data-pz-cover]')].map((el) => el.getAttribute('data-pz-cover'))
+    // Instead (user, 2026-12-03): make a cover from the title, or upload one.
+    expect(within(empty).queryByRole('button', { name: /Add a photo/ })).toBeNull()
+    expect(within(empty).getByRole('button', { name: /Upload an image/ })).toBeTruthy()
+    fireEvent.click(within(empty).getByRole('button', { name: /Make a cover/ }))
+    await waitFor(() => expect(empty.querySelector('img[data-pz-cover="own:pattern"]')).toBeTruthy())
+    expect(within(empty).getByRole('button', { name: /Remove the cover/ })).toBeTruthy()
+    const covers = [...document.querySelectorAll('article img[data-pz-cover]:not([data-pz-cover^="own:"])')].map((el) => el.getAttribute('data-pz-cover'))
     expect(new Set(covers).size).toBe(covers.length)
     expect(api.chooseCover).not.toHaveBeenCalled()
   })

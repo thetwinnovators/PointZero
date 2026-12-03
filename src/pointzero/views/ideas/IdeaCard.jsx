@@ -16,9 +16,11 @@ import { Card, Meter, Term } from '../../design/components/Misc.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
-import { useCover, changeCover, fillCover } from '../../core/coverStore.js'
+import { useCover, changeCover, fillCover, setOwnCover } from '../../core/coverStore.js'
+import { shrinkImage } from '../../core/coverOwn.js'
+import { useRef } from 'react'
 import { showToast } from '../../ui/toastStore.js'
-import { ImagePlus, ImageUp } from 'lucide-react'
+import { ImagePlus, ImageUp, Upload, Shapes, X } from 'lucide-react'
 
 export function ScoreBlock({ row, compact = false }) {
   if (row.score == null) {
@@ -62,6 +64,29 @@ function Metric({ label, children }) {
   )
 }
 
+function OwnCover({ id, title, own }) {
+  const input = useRef(null)
+  const keep = (entry) => { if (!setOwnCover(id, entry)) showToast({ severity: 'error', title: 'The cover was not saved', body: 'This browser would not store it (storage is full or blocked).' }) }
+  const upload = async (file) => {
+    try { keep({ kind: 'upload', src: await shrinkImage(file) }) }
+    catch (e) { showToast({ severity: 'error', title: 'That image could not be used', body: e.message }) }
+  }
+  return (
+    <span className="absolute right-1.5 top-1.5 z-10 flex gap-1.5">
+      <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" data-pz-id="ideas.card.upload-input"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f) }} />
+      {own?.kind === 'pattern' && <Button pzId="ideas.card.make-cover" variant="secondary" size="icon" icon={Shapes} aria-label={`Draw another pattern for ${title}`} title="Draw another pattern"
+        onClick={() => keep({ kind: 'pattern', salt: (own.salt ?? 0) + 1 })} />}
+      {!own && <Button pzId="ideas.card.make-cover" variant="secondary" size="icon" icon={Shapes} aria-label={`Make a cover for ${title}`} title="Make a cover from the title (a pattern drawn on this computer)"
+        onClick={() => keep({ kind: 'pattern', salt: 0 })} />}
+      {!own && <Button pzId="ideas.card.upload-photo" variant="secondary" size="icon" icon={Upload} aria-label={`Upload an image for ${title}`} title="Upload an image (kept in this browser)"
+        onClick={() => input.current?.click()} />}
+      {own && <Button pzId="ideas.card.remove-cover" variant="secondary" size="icon" icon={X} aria-label={`Remove the cover from ${title}`} title="Remove this cover"
+        onClick={() => keep(null)} />}
+    </span>
+  )
+}
+
 export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   const { item } = row
   const pc = row.coverage?.pillars
@@ -71,7 +96,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   // No image on two cards (user, 2026-12-02): the bundled photo is the one
   // shared out to this card, or none (a plain cover) when every one fitting
   // it is already on another card.
-  const src = photo.cover?.url ?? photo.bundled?.src ?? null
+  const src = photo.cover?.url ?? photo.own?.src ?? photo.bundled?.src ?? null
   return (
     <Card as="article" interactive className="group/card relative flex flex-col gap-3 p-4 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-offset-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-focus" data-pz-entity="sprint" data-pz-entity-id={row.id}>
       {/* The cover: an Unsplash photo found for the topic (core/coverStore.js),
@@ -80,16 +105,19 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       <div className="relative -mx-4 -mt-4 mb-1 h-32 w-[calc(100%+2rem)] max-w-none overflow-hidden rounded-t-md bg-subtle">
         {src
           ? <img src={src} alt="" aria-hidden="true" loading="lazy" decoding="async"
-              data-pz-cover={photo.cover ? `unsplash:${photo.cover.id}` : photo.bundled.key}
+              data-pz-cover={photo.cover ? `unsplash:${photo.cover.id}` : photo.own ? `own:${photo.own.kind}` : photo.bundled.key}
               className={`h-full w-full object-cover transition-opacity duration-200 ${photo.busy ? 'opacity-60' : ''}`} />
           : <div aria-hidden="true" data-pz-cover="none" className="h-full w-full bg-subtle" />}
         {/* No image shown (user, 2026-12-02): a small button to put one in. */}
-        {!src && (
+        {/* Nothing fits and no Unsplash key (user, 2026-12-03): upload your own, or
+            draw a pattern from the title. Yours can be redrawn or taken off. */}
+        {((!src && !photo.canAdd && !photo.busy) || photo.own) && <OwnCover id={row.id} title={row.title} own={photo.own} />}
+        {!src && photo.canAdd && (
           <span className="absolute right-1.5 top-1.5 z-10">
-            <Button pzId="ideas.card.add-photo" variant="secondary" size="icon" icon={ImagePlus} loading={photo.busy} disabled={photo.busy || !photo.canAdd}
+            <Button pzId="ideas.card.add-photo" variant="secondary" size="icon" icon={ImagePlus} loading={photo.busy} disabled={photo.busy}
               onClick={async () => { if (!await fillCover(item)) showToast({ severity: 'info', title: 'No photo fits this title', body: 'Nothing found that matches it and is not already on another card.', durationMs: 6000 }) }}
               aria-label={`Add a photo for ${row.title}`}
-              title={photo.configured ? 'Find a photo on Unsplash that fits this title' : photo.canAdd ? 'Add a built-in photo that fits this title' : 'No free built-in photo fits this title. Add an Unsplash key in Settings to search for one.'} />
+              title={photo.configured ? 'Find a photo on Unsplash that fits this title' : 'Add a built-in photo that fits this title'} />
           </span>
         )}
         {photo.cover && (
@@ -98,7 +126,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
             {' on '}<a href={photo.cover.photoUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-credit" data-pz-entity-id="unsplash" className="underline underline-offset-2 hover:text-primary">Unsplash</a>
           </p>
         )}
-        {photo.configured && src && (
+        {photo.configured && src && !photo.own && (
           <span className="absolute right-1.5 top-1.5 z-10">
             <Button pzId="ideas.card.change-photo" variant="secondary" size="icon" icon={ImageUp} loading={photo.busy} disabled={photo.busy}
               onClick={() => changeCover(item)} aria-label={`Change the photo for ${row.title}`}
