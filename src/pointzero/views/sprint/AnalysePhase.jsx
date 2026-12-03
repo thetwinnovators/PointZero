@@ -10,7 +10,7 @@ import { markEdited } from '../../core/provenance.js'
 import { useState } from 'react'
 import {
   Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle, CircleDashed,
-  ListChecks, Lightbulb, Scale, ScrollText, Swords, FileText, X,
+  ListChecks, Lightbulb, Scale, ScrollText, Swords, X,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
@@ -33,7 +33,8 @@ const STATE = {
 
 
 /** Which results tab shows each stage's output (the scorecard, stage 5, is read in Decide). */
-const STAGE_TAB = { stage1: 'problem', stage2: 'ideation', stage3: 'ideation', stage4: 'feasibility', stage6: 'report' }
+// The framing (stage 1) is read in Define (user, 2026-12-03), the scorecard (stage 5) in Decide.
+const STAGE_TAB = { stage2: 'ideation', stage3: 'ideation', stage4: 'feasibility', stage6: 'report' }
 
 /**
  * Run analysis (or Cancel) and the live progress sit above the results; the
@@ -112,7 +113,7 @@ function RunBar({ s, tab, onView, next }) {
                     ) : (
                       <span className="text-body font-medium text-ink">{num} {st.label}</span>
                     )}
-                    <span className="text-caption font-normal text-ink">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Your outputs' : target ? '' : ' · read it in Decide'}</span>
+                    <span className="text-caption font-normal text-ink">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Your outputs' : target ? '' : st.key === 'stage1' ? ' · read it in Define' : ' · read it in Decide'}</span>
                   </div>
                   {(st.state === 'done' && !isRunning) && (
                     <Button pzId="analyse.run.retry-stage" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={RotateCcw} aria-label={`Re-run ${st.label}`} title="Re-run this stage" onClick={() => s.run({ only: [st.key] })} disabled={!!s.generating} />
@@ -151,48 +152,6 @@ function Field({ label, children }) {
   return <div><h3 className="text-caption text-ink">{label}</h3><div className="text-body text-ink">{children}</div></div>
 }
 
-function ProblemBreakdown({ stage1 }) {
-  if (!stage1 || typeof stage1 !== 'object') return null
-  const who = stage1.who && typeof stage1.who === 'object' ? stage1.who : {}
-  const whyHow = stage1.whyHow && typeof stage1.whyHow === 'object' ? stage1.whyHow : {}
-  const whys = Array.isArray(whyHow.fiveWhys) ? whyHow.fiveWhys : (Array.isArray(stage1.fiveWhys) ? stage1.fiveWhys : [])
-  const root = whyHow.rootCause ?? stage1.rootCause ?? null
-  const evidence = Array.isArray(stage1.evidence) ? stage1.evidence.filter(Boolean) : []
-  return (
-    <div className="flex flex-col gap-8">
-      {stage1.what && <Field label="What is broken">{stage1.what}</Field>}
-      <div className="grid gap-4 md:grid-cols-3">
-        {who.primary && (
-          <Field label="Who (first users)">
-            {who.primary}
-            {Array.isArray(who.adjacent) && who.adjacent.length > 0 && <p className="text-caption font-normal">Also: {who.adjacent.map(String).join(', ')}</p>}
-          </Field>
-        )}
-        {stage1.when && <Field label="When">{stage1.when}</Field>}
-        {stage1.where && <Field label="Where">{stage1.where}</Field>}
-      </div>
-      {(whys.length > 0 || root) && (
-        <div className="rounded-md border border-line bg-subtle p-3">
-          {whys.length > 0 && (
-            <>
-              <h3 className="text-caption text-ink">Five whys</h3>
-              <ol className="mt-1 list-decimal pl-5 text-body text-ink">{whys.map((w, i) => <li key={i}>{String(w)}</li>)}</ol>
-            </>
-          )}
-          {root && <div className="mt-2 border-t border-line pt-2"><Field label="Root cause"><span className="font-medium">{root}</span></Field></div>}
-        </div>
-      )}
-      {evidence.length > 0 && (
-        <Field label="Evidence the model cites (its own claims, not confirmed sources)">
-          <ul className="list-disc pl-5">
-            {evidence.map((e, i) => <li key={i}>{typeof e === 'string' ? e : e.claim}{typeof e === 'object' && e.source ? <span className="text-caption font-normal"> ({e.source})</span> : null}</li>)}
-          </ul>
-        </Field>
-      )}
-    </div>
-  )
-}
-
 /** A stage's slot: its content, or why it is empty and a retry. */
 function StageSlot({ s, keys, children }) {
   const { item } = s
@@ -219,7 +178,6 @@ function StageSlot({ s, keys, children }) {
 }
 
 const TABS = [
-  { id: 'problem', label: 'Problem', icon: FileText },
   { id: 'ideation', label: 'Ideation', icon: Lightbulb },
   { id: 'feasibility', label: 'Feasibility', icon: Scale },
   { id: 'report', label: 'Report', icon: ScrollText },
@@ -228,7 +186,7 @@ const TABS = [
 
 export default function AnalysePhase({ s, next }) {
   const { item } = s
-  const [tab, setTab] = useState('problem')
+  const [tab, setTab] = useState('ideation')
   const s6 = item.stage6
   const assumptions = Array.isArray(s6?.assumptions) && s6.assumptions.length ? s6.assumptions : (item.assumptions || [])
 
@@ -274,12 +232,7 @@ export default function AnalysePhase({ s, next }) {
           })}
         </div>
 
-        <div role="tabpanel" data-pz-review-target={{ problem: 'stage1', ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
-          {tab === 'problem' && (
-            <StageSlot s={s} keys={['stage1']}>
-              <Section title="Problem statement and framing" icon={FileText}><ProblemBreakdown stage1={item.stage1} /></Section>
-            </StageSlot>
-          )}
+        <div role="tabpanel" data-pz-review-target={{ ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
           {tab === 'ideation' && (
             <StageSlot s={s} keys={['stage2', 'stage3']}>
               <Section title="Pain points and solutions" icon={Lightbulb}>

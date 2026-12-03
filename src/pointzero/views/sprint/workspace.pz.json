@@ -248,6 +248,41 @@
       "explain": "The question goes from the follow-up questions text, and the numbers after it move up. Nothing anyone said is deleted."
     },
     {
+      "id": "define.framing",
+      "label": "Problem statement and framing",
+      "description": "Section in Define, below the problem and above the questionnaire.",
+      "does": "Shows what is broken, for whom, when and where, the five whys and the root cause, as the model framed them.",
+      "affects": "The framing the rest of the analysis builds on, and the report's problem section.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Frame the problem now, or run the analysis, which frames it as its first stage.",
+      "explain": "The framing is the model's reading of your problem statement. Check it before the answers and the analysis lean on it."
+    },
+    {
+      "id": "define.framing.run",
+      "label": "Frame the problem",
+      "description": "Button in the framing section's title bar. Says Reframe once there is a framing.",
+      "does": "Runs the analysis's first stage alone, with the model on this computer.",
+      "affects": "Writes or replaces the problem framing. Later stages that read it become out of date.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Write the problem statement first. Reframe after you change it.",
+      "explain": "Framing first lets you check the model read the problem the way you meant it."
+    },
+    {
+      "id": "define.framing.stop",
+      "label": "Stop",
+      "description": "Button in the framing section's title bar while the problem is being framed.",
+      "does": "Stops the framing.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select Stop if the framing takes too long.",
+      "explain": "A framing that was there before stays."
+    },
+    {
       "id": "define.personas",
       "label": "Personas and empathy maps",
       "description": "Section in Define, below Intent-driven discovery.",

@@ -2,7 +2,7 @@
 // highlight; your edit turns it into "AI, edited by you"; your own writing
 // stays unmarked; the analysis stages say they are the AI's.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 const store = vi.hoisted(() => ({ items: [] }))
@@ -31,7 +31,8 @@ const sprint = () => ({
   provenance: { problemStatement: { by: 'you' }, problemDiscovery: { by: 'you' }, stage5: { by: 'ai', model: 'qwen2.5:7b', via: 'analysis' } },
 })
 const open = (path) => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/sprints/:id" element={<SprintWorkspace />} /></Routes></MemoryRouter>)
-const chips = () => [...document.querySelectorAll('[data-origin]')].filter((e) => e.tagName === 'SPAN').map((e) => e.dataset.origin)
+// Outside the problem framing, which the analysis wrote and Define shows (user, 2026-12-03).
+const chips = () => [...document.querySelectorAll('[data-origin]')].filter((e) => !e.closest('#define-framing')).filter((e) => e.tagName === 'SPAN').map((e) => e.dataset.origin)
 
 beforeEach(() => { store.items = [sprint()] })
 
@@ -42,7 +43,7 @@ describe('AI or you, on screen', () => {
     expect(chips()).toEqual([])                                                              // all yours so far
     fireEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     await waitFor(() => expect(store.items[0].provenance.followUpQuestions).toMatchObject({ by: 'ai', via: 'generate' }))
-    expect(await screen.findByText('AI')).toBeTruthy()
+    await waitFor(() => expect(chips()).toContain('ai'))
     expect(document.querySelector('div[data-origin="ai"]').className).toMatch(/pz-ai-wash/)          // the slight highlight: a light teal-to-magenta wash, never a left border
     expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/border-l/)
     // Read first (user, 2026-12-03): Edit opens the text box.
@@ -53,9 +54,10 @@ describe('AI or you, on screen', () => {
   })
 
   it('the analysis stages and the pillar scores say they are the AI\'s; the score says PointZero computes it', async () => {
-    open('/sprints/s1?phase=analyse')
+    // The first stage, the problem framing, is read in Define.
+    open('/sprints/s1?phase=define')
     await screen.findByText('Gym churn', { selector: 'h1' })
-    expect(screen.getByText('AI').closest('[title]').getAttribute('title')).toMatch(/inferred, from before PointZero recorded this/)
+    expect(within(document.querySelector('#define-framing')).getByText('AI').closest('[title]').getAttribute('title')).toMatch(/inferred, from before PointZero recorded this/)
     open('/sprints/s1?phase=decide')
     expect((await screen.findAllByText('Pillar scores: AI')).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/PointZero computes the score from them; the AI does not set it/).length).toBeGreaterThan(0)

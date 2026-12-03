@@ -543,6 +543,8 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
     }
 
     computeArrows()
+    // Some environments (tests, old browsers) have no ResizeObserver: the arrows are drawn once.
+    if (typeof ResizeObserver === 'undefined') return undefined
     const ro = new ResizeObserver(computeArrows)
     if (containerRef.current) ro.observe(containerRef.current)
     return () => ro.disconnect()
