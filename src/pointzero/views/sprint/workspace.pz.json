@@ -104,8 +104,8 @@
     {
       "id": "sprint.generated.edit",
       "label": "Edit",
-      "description": "Button next to Answer again on the Answers in Define, once there are answers.",
-      "does": "Opens the answers as text to change; Done editing shows them formatted again, one question per cell in two columns.",
+      "description": "Button on the Follow-up questions and the Answers in Define, once there is text.",
+      "does": "Opens the text to change; Done editing shows it formatted again (the answers one question per cell, in two columns).",
       "appearsOn": [
         "page.sprint.define"
       ],

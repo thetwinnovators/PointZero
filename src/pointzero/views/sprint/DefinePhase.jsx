@@ -158,6 +158,12 @@ function QuestionsAndAnswers({ s }) {
   const live = interviewView(item)
   const [mode, setMode] = useState(() => (live.answered > 0 || !String(item.problemDiscovery ?? '').trim() ? 'live' : 'simulated'))
   const simulate = () => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))
+  // Each question is shown once (user, 2026-12-03): when the answers below
+  // already list them, the questions block is a line with Edit, not the list again.
+  const count = live.rows.length || questions.split('\n').filter((l) => /^\s*\d+[.)]\s/.test(l)).length
+  const n = `${count} ${count === 1 ? 'question' : 'questions'}`
+  const questionsBelow = mode === 'live' ? (live.rows.length ? `${n}. Each is listed below with its answer box.` : null)
+    : String(item.problemDiscovery ?? '').trim() ? `${n}. Each is shown below with its answer. Edit to change the questions.` : null
   const switcher = (
     <>
       {/* In Live interview too (user, 2026-12-02): the simulated answers are one click away. */}
@@ -197,8 +203,9 @@ function QuestionsAndAnswers({ s }) {
         disabled={!item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')}
         rows={6}
         reviewTarget="followUpQuestions"
-        previewOpen={false}   // collapsed (user, 2026-12-02): the questions are listed again with their answer boxes below
-        previewColumns       // two columns when opened (user, 2026-12-02)
+        readFirst            // formatted, Edit opens the text (user, 2026-12-03)
+        summary={questionsBelow}
+        previewColumns       // two columns (user, 2026-12-02)
         badge={<ReviewBadge item={item} target="followUpQuestions" />}
       />
 

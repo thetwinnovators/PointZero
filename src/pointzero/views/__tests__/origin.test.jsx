@@ -45,7 +45,9 @@ describe('AI or you, on screen', () => {
     expect(await screen.findByText('AI')).toBeTruthy()
     expect(document.querySelector('div[data-origin="ai"]').className).toMatch(/pz-ai-wash/)          // the slight highlight: a light teal-to-magenta wash, never a left border
     expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/border-l/)
-    const box = document.querySelector('[data-pz-entity-id="define.questions.generate"][data-pz-id="sprint.generated.text"]')
+    // Read first (user, 2026-12-03): Edit opens the text box.
+    fireEvent.click(document.querySelector('[data-pz-id="sprint.generated.edit"][data-pz-entity-id="define.questions.generate"]'))
+    const box = document.querySelector('textarea[data-pz-entity-id="define.questions.generate"][data-pz-id="sprint.generated.text"]')
     fireEvent.change(box, { target: { value: 'Generated questions, sharpened by me.' } })
     expect(await screen.findByText('AI, edited by you')).toBeTruthy()
   })

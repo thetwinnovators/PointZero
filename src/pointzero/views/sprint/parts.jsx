@@ -66,6 +66,8 @@ export function SubBlock({ title, icon: Icon, actions, children, description, pz
  * `readFirst` (user, 2026-12-03): once there is text it is shown formatted,
  * one question per cell in two columns, with no text box; Edit opens the
  * text box and Done editing closes it. Empty, it is a text box to write in.
+ * `summary`: with readFirst, a line shown instead of the text, when the text
+ * is already shown elsewhere on the page (the questions, under their answers).
  */
 // Row by row (1 2 / 3 4), like the interview answers below the questions; the
 // list's own vertical spacing is swapped for the grid's gap so rows line up.
@@ -73,7 +75,7 @@ const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 m
 
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
@@ -106,10 +108,14 @@ export function GeneratedField({
     >
       <label htmlFor={id} className="sr-only">{title}</label>
       <AIContent origin={generating ? null : origin} className="flex flex-col gap-4">
-      {reading ? (
+      {reading && summary ? (
+        // Shown once (user, 2026-12-03): the text is already on the page below, so only a line about it here.
+        <p data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
+          className="rounded-md border border-line bg-subtle px-4 py-3 text-body text-ink">{summary}</p>
+      ) : reading ? (
         // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
-          className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2' : ''}`}>
+          className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2' : previewColumns ? TWO_COLUMNS : ''}`}>
           {blocks.map((b, i) => (
             <div key={i} className="min-w-0 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none">
               <ChatMessage content={b} />
