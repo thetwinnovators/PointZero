@@ -17,7 +17,17 @@
       "description": "The ordered steps PointZero proposes from your answers, with time and model runs.",
       "does": "Shows each step, why it is there, what was added for you, and what else is available.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Change the path with Edit path, Also available, or the buttons on each step.",
       "explain": "The order, what each output needs, and the estimates are computed by PointZero from fixed rules, never by the model."
@@ -28,7 +38,17 @@
       "description": "The numbered list of steps in Your path.",
       "does": "Lists the outputs in the order they will be made.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "The first eight steps are shown; Show all lists the rest.",
       "explain": "A step comes after everything it needs."
@@ -39,7 +59,17 @@
       "description": "One step of Your path.",
       "does": "Shows the output, its time, Why this?, and why it was added if you did not choose it.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use the buttons under it to change depth, skip, move or remove it.",
       "explain": "Labels such as AI and Hypothesis stay on the output whatever path you choose."
@@ -50,7 +80,17 @@
       "description": "Quick, Standard or Deep for one step, each with a one-line description.",
       "does": "Sets how much detail the output gets, and how long it takes.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Pick Quick for a first pass, Deep for more detail and checking.",
       "explain": "The time estimate changes with the depth; Standard is the default."
@@ -61,7 +101,17 @@
       "description": "Under each step.",
       "does": "Shows what this output looks like, from a made-up sample project.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use it to see what you are choosing.",
       "explain": "The example is sample content, never your project."
@@ -72,7 +122,17 @@
       "description": "Under each step.",
       "does": "Keeps the step in the path but leaves it out of the run and the estimate.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Skip a step you want later; Include again brings it back.",
       "explain": "Steps that need a skipped step say so, and use what exists."
@@ -83,7 +143,17 @@
       "description": "Under each step.",
       "does": "Moves the step one place earlier, if it does not need the step before it.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "If the move is not possible, the reason is shown.",
       "explain": "A step can never come before what it needs."
@@ -94,7 +164,17 @@
       "description": "Under each step.",
       "does": "Moves the step one place later, if the next step does not need it.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "If the move is not possible, the reason is shown.",
       "explain": "A step can never come before what it needs."
@@ -105,7 +185,17 @@
       "description": "Under each step.",
       "does": "Takes the output out of the path. If other outputs need it, PointZero first says which and asks.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Remove what you do not want; Undo puts it back.",
       "explain": "Nothing is removed silently."
@@ -116,7 +206,17 @@
       "description": "Under the step list when there are more than eight.",
       "does": "Shows every step, or the first eight again.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use it to see the whole path.",
       "explain": "Long paths show eight steps at first to stay readable."
@@ -127,7 +227,17 @@
       "description": "Under the steps.",
       "does": "Lists every output not in your path, each with Add.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Add any output; what it needs is added too, and marked.",
       "explain": "Nothing is hidden: every output PointZero can make is listed here or in the path."
@@ -138,7 +248,17 @@
       "description": "Beside each output under Also available.",
       "does": "Adds the output, and anything it needs, to the path.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Click Add; Undo takes it out again.",
       "explain": "What it needs is added and marked \"Added for you\"."
@@ -149,7 +269,17 @@
       "description": "Under Your path.",
       "does": "Opens the output picker, with presets, search and every output as a card; Done goes back.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use it to choose outputs by card, or start from a preset.",
       "explain": "The picker and Your path change the same choice."
@@ -160,7 +290,17 @@
       "description": "Under Your path.",
       "does": "Returns to the quick questions, keeping your path.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use it to change an answer.",
       "explain": "If your answers point to different outputs, the path starts again from what they now point to."
@@ -171,7 +311,17 @@
       "description": "Beside the message after a change.",
       "does": "Puts back the outputs you had before the last change.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Click Undo right after a change you did not mean.",
       "explain": "Only the last change can be undone this way."
@@ -182,7 +332,17 @@
       "description": "The output picker, opened by Edit path.",
       "does": "Shows presets, search, and every output as a card in five groups.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Tick the cards you want; a preset replaces the choice.",
       "explain": "A ticked card has a check, a border and the word Selected; one added for another output says \"In your path\" and why."
@@ -193,7 +353,17 @@
       "description": "One of the presets at the top of the picker, with Recommend for me first.",
       "does": "Replaces your choice with the preset's outputs.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Start from a preset, then change it.",
       "explain": "Recommend for me uses your answers, by fixed rules. The presets are fixed for now."
@@ -204,7 +374,17 @@
       "description": "Above the output cards.",
       "does": "Shows only outputs whose name, description or use matches.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Type a word such as empathy or verdict.",
       "explain": "Search covers every output in the catalog."
@@ -215,7 +395,17 @@
       "description": "One output in the picker.",
       "does": "Shows its name, a small preview, what it is good for, its time and what it needs; ticking it adds it to the path.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Tick to add, untick to remove.",
       "explain": "Removing an output others need asks first."
@@ -226,7 +416,17 @@
       "description": "On each output card.",
       "does": "Shows what this output looks like, from a made-up sample project.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use it before choosing.",
       "explain": "The example is sample content, never your project."
@@ -237,7 +437,17 @@
       "description": "A dialog with a sample output.",
       "does": "Shows the output for a made-up project, marked as a sample.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Close it with Close or Escape.",
       "explain": "Sample content is never mixed with your project."
@@ -248,7 +458,17 @@
       "description": "Top right of the example.",
       "does": "Closes the example.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Click Close or press Escape.",
       "explain": "Focus returns to where you were."
@@ -259,7 +479,17 @@
       "description": "A dialog when what you remove is needed by other outputs.",
       "does": "Says what else would be removed, and asks first.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Remove them, or keep them.",
       "explain": "Nothing is removed silently (CP-7)."
@@ -270,7 +500,17 @@
       "description": "In the remove dialog.",
       "does": "Removes the output and the outputs that need it.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Undo puts them back.",
       "explain": "You can add any of them again from Also available."
@@ -281,7 +521,17 @@
       "description": "In the remove dialog.",
       "does": "Keeps everything as it was.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Use it if you changed your mind.",
       "explain": "Nothing changes."
@@ -292,7 +542,17 @@
       "description": "Top right of the remove dialog.",
       "does": "Closes the dialog without removing anything.",
       "appearsOn": [
-        "page.home"
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
       ],
       "help": "Click Close or press Escape.",
       "explain": "Nothing changes."
@@ -307,6 +567,206 @@
       ],
       "help": "Continue once what you wrote and the project name are ready.",
       "explain": "Nothing is saved or run until you start the path."
+    },
+    {
+      "id": "sprint.outputs",
+      "label": "Your outputs",
+      "description": "The Your outputs button in the project header, with how many outputs are done.",
+      "does": "Opens the Your outputs panel.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "See what your path makes and where each output stands.",
+      "explain": "The counts are worked out by PointZero from the project."
+    },
+    {
+      "id": "outputs.panel",
+      "label": "Your outputs panel",
+      "description": "The outputs your path makes, each with its status: not started, in progress, done, needs review or stale.",
+      "does": "Lists the outputs in path order, with Show me, Regenerate, Keep it as it is and Edit path.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Stale means something it was made from changed after it was made.",
+      "explain": "Statuses come from the project as it is now, computed by PointZero; nothing is changed by opening it."
+    },
+    {
+      "id": "outputs.row",
+      "label": "Output",
+      "description": "One output on your path, with its status and what to do next.",
+      "does": "Shows the status as an icon and a word, and why when it needs you.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use Show me to open where the output is.",
+      "explain": "Added for you means another output on the path needs it."
+    },
+    {
+      "id": "outputs.show",
+      "label": "Show me",
+      "description": "Show me: the phase where this output is.",
+      "does": "Closes the panel and opens that phase.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Go to the output to read, edit or make it.",
+      "explain": "Opens the phase; it does not change anything."
+    },
+    {
+      "id": "outputs.regenerate",
+      "label": "Regenerate",
+      "description": "Regenerate an analysis output, for one that is done or stale.",
+      "does": "Runs that one analysis stage again; the other stages stay as they are.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it when an output is stale.",
+      "explain": "Runs the model for that stage only, as Retry this stage does."
+    },
+    {
+      "id": "outputs.keep",
+      "label": "Keep it as it is",
+      "description": "Keep a stale output without making it again.",
+      "does": "Clears the stale mark: the inputs as they are now count as what it was made from.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it when the change does not affect this output.",
+      "explain": "The output itself is not changed."
+    },
+    {
+      "id": "outputs.edit",
+      "label": "Edit path",
+      "description": "Edit path: add or remove outputs mid-project.",
+      "does": "Opens Your path with the current outputs, to change them.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Add an output to make it next, or remove one you no longer need.",
+      "explain": "What is already made stays on the project."
+    },
+    {
+      "id": "outputs.edit.save",
+      "label": "Save the path",
+      "description": "Saves the changed path as a new version.",
+      "does": "Saves the path; new steps start as not started, done outputs stay done.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Removed outputs keep what they made.",
+      "explain": "The path is worked out by PointZero; the history keeps each version."
+    },
+    {
+      "id": "outputs.edit.cancel",
+      "label": "Cancel",
+      "description": "Leaves the path as it was.",
+      "does": "Closes the editor without saving.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Nothing changes.",
+      "explain": "Nothing is saved."
+    },
+    {
+      "id": "outputs.close",
+      "label": "Close",
+      "description": "Closes the Your outputs panel.",
+      "does": "Closes the panel.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Nothing changes.",
+      "explain": "Nothing is saved."
     }
   ]
 }

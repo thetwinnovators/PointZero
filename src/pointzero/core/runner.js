@@ -14,6 +14,7 @@ import { buildStageMessages }  from './prompts.js'
 import { contextPressure }     from '../lib/llm/context.js'
 import { recompute }           from './evidenceOps.js'
 import { markAI }              from './provenance.js'
+import { pathStagesOf }        from './stageMeta.js'
 
 // Stage problems are recorded on the item (stageErrors) for the UI; this is
 // the developer-facing trace of the same event.
@@ -106,7 +107,8 @@ export function carryEvidence(next, prev) {
 /**
  * Run a PointZero analysis for `item`.
  *
- * Makes 6 sequential focused Ollama calls — one per stage.  Each call
+ * Makes one focused Ollama call per stage the project's path needs (all six
+ * for a project without a path; CP-8), in order.  Each call
  * receives only the schema for that stage plus a compact summary of prior
  * stage outputs, keeping prompts small enough for 3B-class models.
  *
@@ -126,10 +128,15 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
     )
   }
 
-  const selected = Array.isArray(only) && only.length
+  const retry = Array.isArray(only) && only.length
+  // The stages this project's path needs (CP-8): a full run runs only those;
+  // the others keep what they have. A project without a path needs all six.
+  const needed = pathStagesOf(item)
+  if (!retry && needed.length === 0) throw new Error('Your path has no analysis stages to run. Add one with Edit path.')
+  const selected = retry
     ? new Set(STAGES.map((s) => s.key).filter((k) => only.includes(k)))
-    : null
-  if (selected && selected.size === 0) throw new Error(`Unknown stage: ${only.join(', ')}`)
+    : needed.length < STAGES.length ? new Set(needed) : null
+  if (retry && selected.size === 0) throw new Error(`Unknown stage: ${only.join(', ')}`)
   const statusBefore = item.status
 
   // ── Initial save — mark as running ────────────────────────────────────────
@@ -224,7 +231,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       // §4.3 — Normalize stageErrors to be exhaustive so the UI never sees
       // undefined and falls through to the empty-state branch.
       const normalizedStageErrors = Object.fromEntries(
-        STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null ? 'not-run' : null)])
+        STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null && needed.includes(k) ? 'not-run' : null)])
       )
       await saveItem({
         ...item,
@@ -248,8 +255,10 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       )
     }
 
-    // §4.2 — Reflect completeness honestly: partial run if any stages failed.
-    const finalStatus = successCount === STAGES.length ? 'complete' : 'partial'
+    // §4.2 — Reflect completeness honestly: partial run if any stage the
+    // path needs failed. Stages outside the path do not count (CP-8).
+    const neededDone = needed.filter((k) => stageData[k] != null).length
+    const finalStatus = neededDone === needed.length ? 'complete' : 'partial'
 
     // ── Extract top-level convenience fields ──────────────────────────────
     onProgress?.('Finalising report…')
@@ -287,11 +296,11 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
     // ── Final save ───────────────────────────────────────────────────────
     // §4.3 — Normalize stageErrors exhaustively for the final save too.
     const finalStageErrors = Object.fromEntries(
-      STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null ? 'not-run' : null)])
+      STAGES.map(({ key: k }) => [k, stageErrors[k] ?? (stageData[k] == null && needed.includes(k) ? 'not-run' : null)])
     )
     const finalRunLog = finalStatus === 'complete'
       ? 'Analysis complete'
-      : `Partial run: ${successCount}/6 stages completed. Re-run to retry.`
+      : `Partial run: ${neededDone}/${needed.length} stages completed. Re-run to retry.`
 
     await saveItem({
       ...item,
@@ -327,12 +336,12 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
 
     // A retry of some stages never fails the sprint: what it had stays.
     const hadOutput = STAGES.some(({ key }) => item[key] != null)
-    const status = selected && hadOutput
+    const status = retry && hadOutput
       ? (statusBefore === 'running' ? 'partial' : statusBefore)
       : (isAbort ? 'draft' : 'failed')
     await saveItem({
       ...item,
-      ...(selected ? { stageErrors: { ...(item.stageErrors ?? {}) } } : {}),
+      ...(retry ? { stageErrors: { ...(item.stageErrors ?? {}) } } : {}),
       status,
       error:     msg,
       updatedAt: new Date().toISOString(),

@@ -27,7 +27,7 @@ import { showToast } from '../../ui/toastStore.js'
 import { planAction, applyAction, undoAction, COPILOT_FIELDS } from '../../core/copilot/actions.js'
 import { getCopilotHost, setPanelOpen, postToCopilot } from '../../core/copilot/host.js'
 import { explainVerdict } from '../../core/copilot/engine.js'
-import { stageStates } from '../../core/sprintFlow.js'
+import { stageStates, needsWork } from '../../core/sprintFlow.js'
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { PILLAR_NAMES } from '../../core/pillars.js'
 import { validateNewSprint } from '../../core/newSprint.js'
@@ -579,8 +579,8 @@ export const EXECUTORS = {
   },
   'run-analysis': async (s, step) => {
     let h = await goPhase('analyse')
-    const failedNow = stageStates(h.latest()).filter((x) => x.state !== 'done').map((x) => x.key)
-    if (step.retry && failedNow.length && failedNow.length < STAGE_KEYS.length) {
+    const failedNow = stageStates(h.latest()).filter(needsWork).map((x) => x.key)
+    if (step.retry && failedNow.length && failedNow.length < stageStates(h.latest()).filter((x) => x.state !== 'skipped').length) {
       await clickAt('analyse.stages.open', null, `Retrying ${failedNow.length === 1 ? 'the failed stage' : 'the failed stages'}`)
       for (const k of failedNow) { const r = planAction(h.latest(), { action: 'retryStage', args: { stage: k } }, h.env); if (!r.ok) throw new StepError(r.error) }
       auditCopilot({ sprintId: s.sprintId, action: 'retryStage', outcome: 'applied', args: { stages: failedNow }, detail: 'Do it for me' })
@@ -589,14 +589,14 @@ export const EXECUTORS = {
       await clickAt('analyse.run.start', null, 'Starting the analysis')
       await act('runAnalysis')
     }
-    narrate('Waiting for the six stages. Esc ends Copilot\'s control; Cancel run stops the analysis.')
+    narrate('Waiting for the analysis stages. Esc ends Copilot\'s control; Cancel run stops the analysis.')
     await waitFor(() => sprintHost()?.env?.running, 5000)
     const w = await watch(() => sprintHost() && !sprintHost().env.running, 45 * 60 * 1000)
     if (w === 'released') return { result: 'Copilot stopped watching. The analysis carries on.' }
     if (w === 'timeout') throw new StepError('The analysis is taking longer than 45 minutes.', { fix: 'It may still finish. Retry waits again; Cancel run stops it.' })
     h = sprintHost()
     await h.refresh?.()
-    const broken = stageStates(sprintHost().latest()).filter((x) => x.state !== 'done')
+    const broken = stageStates(sprintHost().latest()).filter(needsWork)
     if (broken.length) {
       const which = broken.map((x) => `stage ${STAGE_KEYS.indexOf(x.key) + 1} (${x.label})`).join(', ')
       throw new StepError(`The analysis finished, but ${which} did not produce output.`, { fix: 'Retry runs only those stages. Skip carries on with what there is; the verdict uses the stages that worked.' })

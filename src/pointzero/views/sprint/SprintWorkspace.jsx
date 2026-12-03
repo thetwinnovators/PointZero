@@ -27,7 +27,7 @@ import AnalysePhase from './AnalysePhase.jsx'
 import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
 import { whyNotBuild } from '../../core/decision.js'
-import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates } from '../../core/sprintFlow.js'
+import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates, needsWork } from '../../core/sprintFlow.js'
 import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
 import { applyOrigin } from '../../core/provenance.js'
@@ -37,6 +37,7 @@ import { setCopilotHost } from '../../core/copilot/host.js'
 import { startResearch as apiStartResearch } from '../../core/api.js'
 import { downloadSprintPdf } from './downloads.js'
 import ReportButton from './ReportButton.jsx'
+import OutputsPanel from '../path/OutputsPanel.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import ClientWorkspace from '../client/ClientWorkspace.jsx'
@@ -178,7 +179,7 @@ export default function SprintWorkspace() {
     else if (a.id === 'answer-questions') scrollTo('define-problem')
     else if (a.id === 'run') s.run()
     else if (a.id === 'retry-failed') {
-      const broken = stageStates(item).filter((x) => x.state !== 'done').map((x) => x.key)
+      const broken = stageStates(item).filter(needsWork).map((x) => x.key)
       s.run({ only: broken })
     } else if (a.id === 'gather-evidence') scrollTo('decide-research')
     else if (a.id === 'generate-prd') s.generate('prdNotes', buildGeneratePRDPayload(item))
@@ -207,6 +208,7 @@ export default function SprintWorkspace() {
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pendingCount(item)})</Button>
             )}
             {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
+            <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
             <ReportButton item={item} latest={s.latest} />
             <div className="flex items-center gap-2">
               <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>

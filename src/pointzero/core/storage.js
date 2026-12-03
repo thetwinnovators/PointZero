@@ -2,6 +2,7 @@
 import * as api from './api.js'
 import { rescueLocalKits } from './buildKitStore.js'
 import { showToast } from '../ui/toastStore.js'
+import { withOutputStatus } from './outputState.js'
 
 const STORAGE_KEY    = 'pz_sprints'
 const MIGRATED_KEY   = 'pz_sprints_imported'
@@ -9,7 +10,7 @@ const MIGRATED_KEY   = 'pz_sprints_imported'
 const REJECTED_KEY   = 'pz_sprints_rejected'
 const MAX_ITEMS      = 100
 // Matches the server (daemon/src/pointzero/sprints/fields.ts).
-export const SCHEMA_VERSION = 16
+export const SCHEMA_VERSION = 17
 
 // ── localStorage helpers (fallback) ───────────────────────────────────────────
 
@@ -241,7 +242,9 @@ export async function loadItem(id) {
  * go to this browser, to be sent when it answers again (loadItems). A refusal
  * (a 400 for a missing field, say) is thrown, so the person sees it.
  */
-export async function saveItem(item) {
+export async function saveItem(given) {
+  // What each output was made from, for stale outputs (outputState.js, CP-14).
+  const item = withOutputStatus(given)
   try {
     await api.upsertItem(item)
   } catch (e) {
@@ -258,7 +261,7 @@ export async function saveItem(item) {
  * does land removes it again.
  */
 export function stashItem(item) {
-  lsUpsert(item)
+  lsUpsert(withOutputStatus(item))
 }
 
 export async function deleteItem(id) {

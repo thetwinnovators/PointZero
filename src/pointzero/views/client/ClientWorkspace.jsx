@@ -32,6 +32,7 @@ import UsersPhase from './UsersPhase.jsx'
 import ResearchPhase from './ResearchPhase.jsx'
 import { focusIntake } from './focusIntake.js'
 import ReportButton from '../sprint/ReportButton.jsx'
+import OutputsPanel from '../path/OutputsPanel.jsx'
 import { downloadSprintPdf } from '../sprint/downloads.js'
 import { showToast } from '../../ui/toastStore.js'
 
@@ -116,6 +117,7 @@ export default function ClientWorkspace({ s, headRef }) {
             {pending > 0 && !reviewing && (
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
+            <OutputsPanel s={s} onShow={goTo} />
             <ReportButton item={item} latest={s.latest} />
             {nba && (
               <div className="flex items-center gap-2">

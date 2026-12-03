@@ -18,7 +18,7 @@
 // research API), so Copilot writes exactly as the person's own clicks do.
 
 import { PILLAR_NAMES } from '../pillars.js'
-import { STAGE_KEYS, STAGE_LABELS } from '../stageMeta.js'
+import { STAGE_KEYS, STAGE_LABELS, pathStagesOf } from '../stageMeta.js'
 import { PHASES, discoveryDone } from '../sprintFlow.js'
 import { validateNewSprint } from '../newSprint.js'
 import { IMAGE_TOOL, checkImageArgs, normalizeImageArgs } from './imageTool.js'
@@ -92,7 +92,11 @@ export const ACTIONS = {
       if (!discoveryDone(item) && !STAGE_KEYS.some((k) => item[k] != null)) return 'Answer the discovery questions first; the analysis reads them.'
       return null
     },
-    preview: (_a, item) => ({ kind: 'run', text: STAGE_KEYS.some((k) => item?.[k] != null) ? 'Runs all six stages again. Each stage\'s output is replaced as it finishes; your evidence stays.' : 'Runs the six stages. Takes a few minutes with a local model.' }),
+    preview: (_a, item) => {
+      const n = pathStagesOf(item).length
+      const which = n === STAGE_KEYS.length ? 'all six stages' : `the ${n} ${n === 1 ? 'stage' : 'stages'} your path needs`
+      return { kind: 'run', text: STAGE_KEYS.some((k) => item?.[k] != null) ? `Runs ${which} again. Each stage's output is replaced as it finishes; your evidence stays.` : `Runs ${which === 'all six stages' ? 'the six stages' : which}. Takes a few minutes with a local model.` }
+    },
   },
   retryStage: {
     label: 'Retry a stage',

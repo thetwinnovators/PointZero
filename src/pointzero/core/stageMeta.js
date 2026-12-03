@@ -4,6 +4,17 @@
 
 export const STAGE_KEYS = ['stage1', 'stage2', 'stage3', 'stage4', 'stage5', 'stage6']
 
+/**
+ * The stages this project's path needs (curated path CP-8): those in its
+ * saved `pathPlan`, in stage order. A project without a saved path (made
+ * before paths, or a draft) needs all six, as it always did.
+ */
+export function pathStagesOf(item) {
+  const planned = item?.pathPlan?.stages
+  if (!Array.isArray(planned)) return STAGE_KEYS
+  return STAGE_KEYS.filter((k) => planned.includes(k))
+}
+
 export const STAGE_LABELS = {
   stage1: 'Problem deconstruction',
   stage2: 'Pain point map',

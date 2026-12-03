@@ -16,7 +16,7 @@ import { planAction, COPILOT_FIELDS } from './actions.js'
 import { buildCopilotMessages, searchManifest, sprintFacts } from './context.js'
 import { coverageSummary } from '../coverage.js'
 import { whyNotBuild, overallFreshness } from '../decision.js'
-import { itemVerdict, stageStates } from '../sprintFlow.js'
+import { itemVerdict, stageStates, needsWork } from '../sprintFlow.js'
 import { STAGE_KEYS, STAGE_ERROR_TEXT, STAGE_EXPECTED } from '../stageMeta.js'
 import { PILLAR_NAMES, canonicalPillar } from '../pillars.js'
 import { buildGeneratePRDPayload } from '../sprintChatBridge.js'
@@ -148,10 +148,10 @@ export async function respond(o) {
         const n = Number(cmd.arg.match(/stage\s*(\d)/i)?.[1])
         return n ? explainStage(item, n) : explainVerdict(item, now)
       }
-      case 'run': return propose(reply('This runs the six-stage analysis. Review and apply:', 'none'), item, { action: 'runAnalysis', args: {} }, env)
+      case 'run': return propose(reply('This runs the analysis stages your path needs. Review and apply:', 'none'), item, { action: 'runAnalysis', args: {} }, env)
       case 'retry': {
         const n = Number(cmd.arg.match(/\d/)?.[0])
-        const keys = n ? [STAGE_KEYS[n - 1]] : stageStates(item).filter((s) => s.state !== 'done').map((s) => s.key)
+        const keys = n ? [STAGE_KEYS[n - 1]] : stageStates(item).filter(needsWork).map((s) => s.key)
         if (!keys.length || !keys[0]) return reply(item ? 'Every stage has output. Name one to re-run, for example /retry 4.' : 'Open a project first.', 'code')
         const out = reply(`Retry ${keys.length === 1 ? 'this stage' : 'these stages'}, one at a time:`, 'code')
         for (const k of keys) propose(out, item, { action: 'retryStage', args: { stage: k } }, env)

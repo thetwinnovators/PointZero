@@ -30,6 +30,7 @@ import { DISCOVERY_STAGES } from '../../core/intentDiscovery.js'
 import { buildCompetitiveResearchPayload } from '../../core/sprintDocs.js'
 import { syncDerived } from '../../core/evidenceOps.js'
 import { markAI, markEdited } from '../../core/provenance.js'
+import { withOutputStatus } from '../../core/outputState.js'
 
 export const TEXT_FIELDS = [
   'followUpQuestions', 'problemDiscovery', 'competitiveResearch', 'intentDiscovery',
@@ -70,7 +71,9 @@ export function useSprint(id) {
   const genAbort = useRef(null)
   const latest = useRef(null)
 
-  const setItem = useCallback((next) => { latest.current = next; setItemState(next) }, [])
+  // The item shown carries what each output was made from (outputState.js),
+  // so a save from it never loses a stale mark the server has.
+  const setItem = useCallback((given) => { const next = withOutputStatus(given); latest.current = next; setItemState(next) }, [])
 
   const fetchItem = useCallback(async () => {
     const all = await loadItems()

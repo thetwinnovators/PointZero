@@ -106,6 +106,7 @@ export const COVERAGE: Record<string, Coverage> = {
   copilotHistory: out('The Copilot conversation: private working notes, off by default (review §6.2).'),
   copilotSessions: out('Do it for me session logs: what Copilot did is in the ledger and the review queue.'),
   schemaVersion: out('A storage version number with no meaning for the reader.'),
+  outputStatus: out('Fingerprints of what each output was made from, used to mark outputs stale; the outputs themselves are printed.'),
 }
 
 /** Stored fields the matrix does not account for (should be none). */

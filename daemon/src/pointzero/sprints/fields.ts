@@ -42,8 +42,9 @@ export interface FieldSpec {
 // 14: valueProposition, personas, journeys, uxFindings, researchPlan, uxSource (D4).
 // 15: projectType, intakeAnswers, desiredOutputs (One Start, P2).
 // 16: pathPlan (One Start, P3).
+// 17: outputStatus (One Start, P4).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 16
+export const SCHEMA_VERSION = 17
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -189,6 +190,10 @@ export const FIELDS: readonly FieldSpec[] = [
   // reason, why, ready }], order, settings, totals, stages, verdict,
   // approvedAt, approvedBy, history }. Computed by code, never the model.
   { key: 'pathPlan',            column: 'path_plan_json',        kind: 'json', empty: null },
+  // ── Schema 17 (P4) ── What each output was made from, for stale outputs
+  // (src/pointzero/core/outputState.js): { [outputKey]: { hash, inputs:
+  // { [inputKey]: hash | null }, at, keptAt? } }. Fingerprints, computed by code.
+  { key: 'outputStatus',        column: 'output_status_json',    kind: 'json', empty: {}, sqlDefault: "'{}'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

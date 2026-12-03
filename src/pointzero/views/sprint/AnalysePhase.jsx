@@ -9,7 +9,7 @@ import { combinedOrigin, originOf } from '../../core/provenance.js'
 import { markEdited } from '../../core/provenance.js'
 import { useState } from 'react'
 import {
-  Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle,
+  Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle, CircleDashed,
   ListChecks, Lightbulb, Scale, ScrollText, Swords, FileText, X,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -27,6 +27,7 @@ const STATE = {
   failed: { icon: AlertTriangle, word: 'Failed', cls: 'text-drop-accent' },
   empty: { icon: CircleSlash, word: 'Empty response', cls: 'text-drop-accent' },
   'not-started': { icon: Circle, word: 'Not started', cls: 'text-ink' },
+  skipped: { icon: CircleDashed, word: 'Not in your path', cls: 'text-ink' },
 }
 
 
@@ -46,7 +47,8 @@ function RunBar({ s, tab, onView, next }) {
   const stages = stageStates(item, { running: isRunning })
   const ready = discoveryDone(item) || hasOutput(item)
   const lastLog = s.progress || (Array.isArray(item.runLogs) ? item.runLogs.at(-1) : '')
-  const done = stages.filter((st) => st.state === 'done').length
+  const inPath = stages.filter((st) => st.state !== 'skipped')
+  const done = inPath.filter((st) => st.state === 'done').length
   const failed = stages.filter((st) => st.state === 'failed' || st.state === 'empty').length
 
   return (
@@ -55,12 +57,12 @@ function RunBar({ s, tab, onView, next }) {
         {isRunning ? (
           <Button pzId="analyse.run.cancel" variant="destructive" icon={Square} onClick={s.cancelRun} disabled={!s.running}>Cancel</Button>
         ) : (
-          <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating}>
-            {hasOutput(item) ? 'Re-run all stages' : 'Run analysis'}
+          <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
+            {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
           </Button>
         )}
-        <Button pzId="analyse.stages.open" variant="secondary" icon={ListChecks} aria-haspopup="dialog" onClick={() => setOpen(true)} title="The six stages and how each went">
-          Stages: {done} of {stages.length} done{failed ? `, ${failed} failed` : ''}
+        <Button pzId="analyse.stages.open" variant="secondary" icon={ListChecks} aria-haspopup="dialog" onClick={() => setOpen(true)} title="The analysis stages and how each went">
+          Stages: {done} of {inPath.length} done{failed ? `, ${failed} failed` : ''}
         </Button>
       </div>
       {!ready && <p className="text-body text-ink">Answer the discovery questions in Define first; the analysis reads them.</p>}
@@ -72,22 +74,22 @@ function RunBar({ s, tab, onView, next }) {
       )}
 
       <Dialog open={open} onClose={() => setOpen(false)} pzId="analyse.stages.dialog" width="max-w-[560px]" title="Analysis stages"
-        description="PointZero runs six stages, in order. Select a stage's name to read what it produced."
+        description={`PointZero runs ${inPath.length === stages.length ? 'six stages' : `the ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'} your path needs`}, in order. Select a stage's name to read what it produced.`}
         close={<Button pzId="analyse.stages.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}>
         <div className="flex flex-col gap-1.5">
           <p className="flex items-baseline justify-between gap-2 text-caption font-normal text-ink">
             <span>{isRunning ? 'Running now.' : ready ? 'Re-run one stage, or retry one that failed.' : 'Answer the discovery questions in Define first.'}</span>
-            <span className="font-data">{done}/{stages.length} done</span>
+            <span className="font-data">{done}/{inPath.length} done</span>
           </p>
           <div className="h-1.5 overflow-hidden rounded-xs bg-line" aria-hidden="true">
-            <div className="h-full bg-primary transition-[width] duration-500 ease-out-soft" style={{ width: `${(done / Math.max(1, stages.length)) * 100}%` }} />
+            <div className="h-full bg-primary transition-[width] duration-500 ease-out-soft" style={{ width: `${(done / Math.max(1, inPath.length)) * 100}%` }} />
           </div>
         </div>
         <ol className="-mx-6 flex flex-col">
           {stages.map((st) => {
             const m = STATE[st.state]
             const Icon = m.icon
-            const retryable = !isRunning && ready && st.state !== 'done' && st.state !== 'running'
+            const retryable = !isRunning && ready && st.state !== 'done' && st.state !== 'running' && st.state !== 'skipped'
             const raw = item.stageRaw?.[st.key]
             const ctx = item.contextWarnings?.[st.key]
             const target = STAGE_TAB[st.key]
@@ -106,7 +108,7 @@ function RunBar({ s, tab, onView, next }) {
                     ) : (
                       <span className="text-body font-medium text-ink">{num} {st.label}</span>
                     )}
-                    <span className="text-caption font-normal text-ink">{m.word}{target ? '' : ' · read it in Decide'}</span>
+                    <span className="text-caption font-normal text-ink">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Your outputs' : target ? '' : ' · read it in Decide'}</span>
                   </div>
                   {(st.state === 'done' && !isRunning) && (
                     <Button pzId="analyse.run.retry-stage" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={RotateCcw} aria-label={`Re-run ${st.label}`} title="Re-run this stage" onClick={() => s.run({ only: [st.key] })} disabled={!!s.generating} />
@@ -205,7 +207,7 @@ function StageSlot({ s, keys, children }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-muted p-4">
       <p className="text-body text-ink">
-        {isRunning ? 'This stage is being generated…' : st.state === 'not-started' ? 'Not generated yet.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
+        {isRunning ? 'This stage is being generated…' : st.state === 'not-started' ? 'Not generated yet.' : st.state === 'skipped' ? 'Not in your path. Add it with Edit path under Your outputs.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
       </p>
       <p className="text-caption font-normal text-ink">Expected: {STAGE_EXPECTED[keys.at(-1)]}</p>
     </div>
@@ -236,7 +238,7 @@ export default function AnalysePhase({ s, next }) {
     <div className="flex min-w-0 flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h2 className="text-h2 text-ink">Analysis results</h2>
-        <p className="max-w-[80ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each of the six stages went.</p>
+        <p className="max-w-[80ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each stage went.</p>
       </div>
       <RunBar s={s} tab={tab} onView={setTab} next={next} />
 
