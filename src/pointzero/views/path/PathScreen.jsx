@@ -21,10 +21,11 @@
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
 import { useMemo, useRef, useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, MessageCircleQuestion, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import StickyActionBar from '../../ui/StickyActionBar.jsx'
+import { outputIcon } from './outputIcons.js'
 import { TextField } from '../../design/components/Field.jsx'
 import { CATALOG, DEPTHS, GROUPS, PRESETS, outputOf, searchCatalog } from '../../core/outputs.js'
 import { addOutput, buildPath, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
@@ -152,11 +153,11 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
  */
 function FirstStep({ first }) {
   return (
-    <div data-pz-id="path.first" className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 rounded-md bg-page/35 px-5 py-4">
-      <span className="font-brand text-h3 font-semibold tabular-nums text-primary">1</span>
+    <div data-pz-id="path.first" className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md bg-page/35 px-5 py-4">
+      <MessageCircleQuestion size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 text-primary" />
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-h3 font-semibold text-heading">{first.name}</h3>
+          <h3 className="text-h3 font-semibold text-heading"><span className="sr-only">Step 1: </span>{first.name}</h3>
           <span className="text-caption text-ink">{first.when}</span>
         </div>
         <p className="text-body text-ink">{first.text}</p>
@@ -172,7 +173,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
   const shown = all ? path.steps : path.steps.slice(0, VISIBLE)
   const edit = path.steps.find((s) => s.key === editing) ?? null
   const done = () => setEditing(null)
-  if (!path.steps.length) return <p className="text-body text-ink">Your path is empty. Use Edit path or Also available to add outputs.</p>
+  if (!path.steps.length) return <p className="text-body text-ink">Your path is empty. Use Edit path or Select additional outputs to add some.</p>
   return (
     <div className="flex flex-col gap-3">
       {/* Said plainly: these are what you get (user, 2026-12-03), as tiles. */}
@@ -183,24 +184,23 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
       <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s) => (
           // Tiles at 35% white without an outline (user, 2026-12-03); a skipped step keeps its dashed edge.
-          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-2 rounded-md border px-5 py-4 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-transparent bg-page/35'}`}>
-            {/* Hierarchy (user, 2026-12-03): the number in its own column; the
-                title, then its time and labels in a quieter line, then what it makes. */}
-            <span className="font-brand text-body font-semibold tabular-nums text-primary">{s.n + offset}</span>
+          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 rounded-md border px-5 py-4 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-transparent bg-page/35'}`}>
+            {/* Hierarchy (user, 2026-12-03): the output's icon in its own column (in place
+                of the number); the title with its labels at the right, the time, what it
+                makes, and Change at the bottom of the card. */}
+            {(() => { const Icon = outputIcon(s.key); return <Icon size={20} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 text-primary" /> })()}
             <div className="flex min-w-0 flex-col gap-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <h3 className="text-body font-semibold text-heading">{s.name}</h3>
-                  <div className="flex flex-wrap items-center gap-2 text-caption text-ink">
-                    <span>{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
-                    {/* AI is a magenta pill (user, 2026-12-03): the Copilot colour. */}
-                    {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot px-2 font-semibold text-page' : 'rounded-sm border border-line bg-subtle px-1.5'}>{LABEL[l]}</span>)}
-                  </div>
+                  <h3 className="text-body font-semibold text-heading"><span className="sr-only">Step {s.n + offset}: </span>{s.name}</h3>
+                  <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
                 </div>
-                <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" className="shrink-0"
-                  aria-haspopup="dialog" aria-label={`Change: ${s.name}`} onClick={() => setEditing(s.key)}>
-                  Change
-                </Button>
+                {s.labels.length > 0 && (
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1 text-caption">
+                    {/* AI is a magenta pill (user, 2026-12-03): the Copilot colour. */}
+                    {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot px-2 font-semibold text-page' : 'rounded-sm border border-line bg-subtle px-1.5 text-ink'}>{LABEL[l]}</span>)}
+                  </div>
+                )}
               </div>
               {/* Tile sizes (user, 2026-12-03): title 16 px, what it makes 14 px. */}
               <p className="text-caption font-normal text-ink">{outputOf(s.key)?.description ?? s.why}</p>
@@ -208,6 +208,10 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
               {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
               {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
               {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">Not built yet. It is listed so you can plan; it will not run yet.</p>}
+              <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" className="-ml-3 mt-auto self-start"
+                aria-haspopup="dialog" aria-label={`Change: ${s.name}`} onClick={() => setEditing(s.key)}>
+                Change
+              </Button>
             </div>
           </li>
         ))}
@@ -218,18 +222,24 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
         </Button>
       )}
       {edit && (
-        <Dialog open pzId="path.step.edit" title={`Change: ${edit.name}`} description={edit.skip ? 'Skipped for now' : `About ${edit.minutes} min`} onClose={done}
+        <Dialog open pzId="path.step.edit" title={edit.name} description={edit.skip ? 'Skipped for now' : `About ${edit.minutes} min`} onClose={done}
           close={<Button pzId="path.step.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={done} />}>
-          <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink"><span><span className="font-semibold">Why this?</span> {edit.why}</span>
-            <button type="button" data-pz-id="path.step.example" onClick={() => { done(); onExample(edit.key) }} aria-label={`See an example: ${edit.name}`} className="text-caption text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button></p>
-          <div className="flex flex-col gap-2">
-            <DepthChoice name={`depth-${edit.key}`} output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
-            <p className="text-caption font-normal text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-            <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
-            <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
-            <Button pzId="path.step.edit.done" variant="primary" className="ml-auto" onClick={done}>Done</Button>
+          {/* The output's name as the title, and room between the parts (user, 2026-12-03). */}
+          <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-2">
+              <p className="text-body font-semibold text-heading">Why this?</p>
+              <p className="text-body text-ink">{edit.why}</p>
+              <button type="button" data-pz-id="path.step.example" onClick={() => onExample(edit.key)} aria-label={`See an example: ${edit.name}`} className="self-start pz-link underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button>
+            </div>
+            <div className="flex flex-col gap-3">
+              <DepthChoice name={`depth-${edit.key}`} output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
+              <p className="text-caption font-normal text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-6">
+              <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
+              <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
+              <Button pzId="path.step.edit.done" variant="primary" className="ml-auto" onClick={done}>Done</Button>
+            </div>
           </div>
         </Dialog>
       )}
@@ -253,7 +263,7 @@ function AlsoAvailable({ keys, onAdd, bare = false }) {
   return (
     <section aria-labelledby="also-h" data-pz-id="path.also" className={`flex flex-col gap-2 ${bare ? '' : 'border-t border-line pt-4'}`}>
       {/* Always open (user, 2026-12-03): what you can add is never folded away. */}
-      <h3 id="also-h" className="text-h3 font-semibold text-heading">Also available</h3>
+      <h3 id="also-h" className="text-h3 font-semibold text-heading">Select additional outputs<span className="ml-2 text-body font-normal text-ink">(Optional)</span></h3>
       <div className="flex flex-col gap-3">
           <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
             {keys.map((k) => (

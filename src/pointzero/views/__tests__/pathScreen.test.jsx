@@ -33,7 +33,7 @@ describe('Your path', () => {
     expect(within(step('journey')).queryByText('Why this?')).toBeNull()             // folded until Change (F10)
     expect(within(step('journey')).getByText(/^A persona's/)).toBeTruthy()   // what you get, in plain words
     change('Journey map')
-    expect(within(screen.getByRole('dialog', { name: 'Change: Journey map' })).getByText('Why this?')).toBeTruthy()   // in a modal (user, 2026-12-03)
+    expect(within(screen.getByRole('dialog', { name: 'Journey map' })).getByText('Why this?')).toBeTruthy()   // in a modal (user, 2026-12-03)
     expect(within(step('journey')).getByText('Hypothesis')).toBeTruthy()          // integrity labels stay (CP-12)
     expect(screen.getByText(/5 steps, about \d+ minutes\./)).toBeTruthy()
     expect(screen.queryByText(/model runs?/)).toBeNull()
@@ -166,7 +166,8 @@ describe('See an example (CP-9)', () => {
     expect(d.textContent).toMatch(/made-up project/)
     expect(within(d).getByText('Feels')).toBeTruthy()
     fireEvent.click(within(d).getByRole('button', { name: 'Close the example' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Example: Empathy map' })).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Empathy map' })).toBeTruthy()   // back where you were (user, 2026-12-03)
   })
 })
 

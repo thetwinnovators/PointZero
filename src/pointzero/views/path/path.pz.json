@@ -30,7 +30,7 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Change the path with Edit path, Also available, or the buttons on each step.",
+      "help": "Change the path with Edit path, Select additional outputs, or the buttons on each step.",
       "explain": "The order, what each output needs, and the estimates are computed by PointZero from fixed rules, never by the model.",
       "demoRoute": "/?sample=path"
     },
@@ -311,7 +311,7 @@
     },
     {
       "id": "path.also",
-      "label": "Also available",
+      "label": "Select additional outputs",
       "description": "Under the steps.",
       "does": "Lists every output not in your path, folded until you show it; each one that is built has Add.",
       "appearsOn": [
@@ -334,7 +334,7 @@
     {
       "id": "path.also.add",
       "label": "Add",
-      "description": "Beside each output under Also available.",
+      "description": "Beside each output under Select additional outputs.",
       "does": "Adds the output, and anything it needs, to the path.",
       "appearsOn": [
         "page.home",
@@ -676,7 +676,7 @@
         "page.client.validate"
       ],
       "help": "Undo puts them back.",
-      "explain": "You can add any of them again from Also available.",
+      "explain": "You can add any of them again from Select additional outputs.",
       "instead": {
         "anchor": "path.step.remove",
         "when": "in the dialog that opens when you remove an output that others need."
