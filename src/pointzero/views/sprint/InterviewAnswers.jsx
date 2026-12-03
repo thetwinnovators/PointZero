@@ -36,7 +36,8 @@ export default function InterviewAnswers({ s, actions = null }) {
     >
       <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
         {v.rows.map((r) => (
-          <li key={r.n} data-pz-id="define.answers.question" data-pz-entity-id={String(r.n)} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4">
+          <li key={r.n} data-pz-id="define.answers.question" data-pz-entity-id={String(r.n)} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised focus-within:border-primary-soft">
+            {/* The card lifts on hover and keeps a teal edge while you type in it (user, 2026-12-03). */}
             {/* The number and topic on one line ("01 Who:"), the question under it in
                 semibold; no capitals (user, 2026-12-03). */}
             {(() => {
