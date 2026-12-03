@@ -4,6 +4,7 @@
 // source that still holds, and the person's own discovery evidence (FR-6).
 // Only these buttons promote a draft; nothing confirms on the person's behalf.
 
+import { useFocusOnOpen } from '../../ui/arrival.js'
 import { useState } from 'react'
 import { Check, X, Undo2, Plus, User, FileSearch, Ban } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -114,8 +115,15 @@ function AddDiscovery({ s, pillar }) {
   const [open, setOpen] = useState(false)
   const [f, setF] = useState({ kind: 'interview', claim: '', date: '', detail: '' })
   if (!open) return <Button pzId="decide.evidence.add" variant="secondary" size="sm" icon={Plus} onClick={() => setOpen(true)}>Add your own evidence</Button>
+  return <DiscoveryForm s={s} pillar={pillar} f={f} setF={setF} setOpen={setOpen} />
+}
+
+/** The open form; focus lands in it (usability test, 2026-12-03). */
+function DiscoveryForm({ s, pillar, f, setF, setOpen }) {
+  const opened = useFocusOnOpen()
   return (
     <form
+      ref={opened}
       className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3"
       onSubmit={async (ev) => { ev.preventDefault(); if (!f.claim.trim()) return; await s.apply(addDiscoveryEvidence(s.latest.current, pillar, f)); setF({ kind: 'interview', claim: '', date: '', detail: '' }); setOpen(false) }}
     >

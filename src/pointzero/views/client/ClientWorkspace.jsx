@@ -10,7 +10,8 @@
 // actions here (its host kind is 'client'). Drafted hypotheses also wait in
 // Review, the same queue an idea project uses (CD-20).
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { useArrival } from '../../ui/arrival.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -71,6 +72,9 @@ export default function ClientWorkspace({ s, headRef }) {
   const phase = PHASE_KEYS.includes(requested) ? requested : 'frame'
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('view'); return n })
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
+  // Another phase starts at the top of the page (usability test, 2026-12-03); see SprintWorkspace.
+  const phaseRegion = useRef(null)
+  useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${CD_PHASES.find((p) => p.key === phase)?.label} phase`) })
   const nba = nextClientAction(item)
   const alias = aliasOf(item)
   const pending = pendingCount(item)
@@ -134,7 +138,7 @@ export default function ClientWorkspace({ s, headRef }) {
         </div>
       </div>
 
-      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
+      <div ref={phaseRegion} role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8 outline-none" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}

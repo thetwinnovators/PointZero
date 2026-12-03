@@ -101,13 +101,12 @@ export function trackerSummary(item) {
   return { counts, completeness: Math.round((100 * known) / total), worthFindingOut: open.slice(0, 3), fields: INTAKE_FIELDS.length }
 }
 
-/** Rules for starting a client project (FR-3's pattern): only the problem is needed. */
+/** Rules for starting a client project (FR-3's pattern): only the problem is needed, and a short one is fine (usability test, 2026-12-03). */
 export function validateClientStart({ problem = '' }) {
   const s = String(problem).trim()
   const errors = {}
   if (!s) errors.problem = 'Describe the problem to start.'
-  else if (s.length < PROBLEM_MIN) errors.problem = `Add a little more detail: at least ${PROBLEM_MIN} characters (${s.length} so far).`
-  return { ok: !errors.problem, errors, reason: errors.problem ?? null }
+  return { ok: !errors.problem, errors, reason: errors.problem ?? null, ...(s && s.length < PROBLEM_MIN ? { hint: "Good start. We'll ask a few questions to fill in the rest." } : {}) }
 }
 
 // ── Anonymize (CD-14) ─────────────────────────────────────────────────────────

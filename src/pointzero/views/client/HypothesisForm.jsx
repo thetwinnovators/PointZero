@@ -4,6 +4,7 @@
 // where it came from; confidence and priority are computed, never typed.
 
 import { useState } from 'react'
+import { useFocusOnOpen } from '../../ui/arrival.js'
 import { Check } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField, SelectField } from '../../design/components/Field.jsx'
@@ -26,6 +27,8 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
     changeIf: initial?.changeIf ?? '',
   }))
   const [tried, setTried] = useState(false)
+  // Focus lands in the form when it opens (usability test, 2026-12-03).
+  const opened = useFocusOnOpen()
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const keepsBasis = initial && ['model', 'attachment'].includes(initial.basis?.kind)
   const short = f.statement.trim().length < MIN
@@ -46,7 +49,7 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={initial ? 'Edit hypothesis' : 'Add a hypothesis'}>
+    <form ref={opened} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={initial ? 'Edit hypothesis' : 'Add a hypothesis'}>
       <TextArea
         pzId="validate.form.statement"
         label="Statement"

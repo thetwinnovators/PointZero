@@ -30,7 +30,7 @@ import { explainVerdict } from '../../core/copilot/engine.js'
 import { stageStates, needsWork } from '../../core/sprintFlow.js'
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { PILLAR_NAMES } from '../../core/pillars.js'
-import { validateNewSprint } from '../../core/newSprint.js'
+import { isDetailed, STATEMENT_MIN } from '../../core/newSprint.js'
 import { addAssumptions } from '../../core/assumptions.js'
 import { loadItems } from '../../core/storage.js'
 import { auditCopilot } from '../../core/api.js'
@@ -98,7 +98,7 @@ export async function startDoIt({ request, research } = {}) {
   const typed = host?.kind === 'composer' ? String(host.composer?.()?.problemStatement ?? '').trim() : ''
   if (!String(request ?? '').trim() && typed) request = typed
   // A request ("Start a research about…") is not a statement: that one Copilot still writes.
-  const ownStatement = !!typed && !DOIT_RE.test(typed) && !validateNewSprint({ title: 'x', statement: typed }).errors?.statement
+  const ownStatement = !!typed && !DOIT_RE.test(typed) && isDetailed(typed)
   let known = fillFromRequest(t, request, { research, context })
   if (JUST_START_RE.test(String(request ?? ''))) known = assumeTheRest(t, known, request)
   set({ session: { ...newSession({ request, task: t, known }), ownStatement }, questions: [], health: null, exclude: [], showSummary: false, notice: null })
@@ -576,8 +576,8 @@ export const EXECUTORS = {
     }
     narrate('Writing a title and a problem statement')
     const { title, statement } = parseStatement(await model(statementMessages(s.request, s.known)))
-    const v = validateNewSprint({ title: title || 'Untitled', statement })
-    if (!statement || v.errors.statement) throw new StepError(`The model's statement is not usable: ${v.errors.statement ?? 'it is empty'}.`, { fix: 'Retry, or Skip and write the statement yourself.' })
+    // A statement the model wrote must say enough on its own; a person's may be short (usability test, 2026-12-03).
+    if (!isDetailed(statement)) throw new StepError(`The model's statement is not usable: ${statement ? `it is under ${STATEMENT_MIN} characters` : 'it is empty'}.`, { fix: 'Retry, or Skip and write the statement yourself.' })
     await typeInto('home.composer.statement', null, 'problemStatement', statement, 'Entering the problem statement')
     if (title) await typeInto('home.composer.title', null, 'title', title, 'Entering the title')
     return { result: 'Drafted.', entered: { title, statement } }

@@ -259,7 +259,7 @@ describe('the Provisional verdict (UA-4, unattended update test 3)', () => {
 
 describe('the Do it for me actions in the registry', () => {
   it('create-sprint validates the title and statement, then creates the project through the composer', async () => {
-    expect(planAction(null, { action: 'createSprint', args: { title: 'Gym', problemStatement: 'too short' } }).error).toMatch(/at least 40 characters/)
+    expect(planAction(null, { action: 'createSprint', args: { title: 'Gym', problemStatement: '' } }).error).toMatch(/Describe the problem/)
     expect(planAction({ id: 'open' }, { action: 'createSprint', args: { title: 'Gym churn', problemStatement: 'x'.repeat(60) } }).error).toMatch(/A project is open/)
     const ok = planAction(null, { action: 'createSprint', args: { title: 'Gym churn', problemStatement: 'Gym owners lose members in the first ninety days and cannot see it coming.' } })
     expect(ok.ok).toBe(true)

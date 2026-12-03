@@ -7,6 +7,10 @@ import { cleanup, configure } from '@testing-library/react'
 // waitFor honest without failing on a busy machine.
 configure({ asyncUtilTimeout: 3000 })
 
+// jsdom has no layout, so window.scrollTo only logs "Not implemented". Pages
+// scroll to the top on arrival (PointZero, 2026-12-03); tests spy on it.
+if (typeof window !== 'undefined') window.scrollTo = () => {}
+
 afterEach(() => {
   cleanup()
 })

@@ -13,8 +13,9 @@
 //   anything else              NotFound (the server also answers it with 404)
 
 import { WhatsNewBanner } from './views/help/WhatsNew.jsx'
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Routes, Route, NavLink, Link, useLocation } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Routes, Route, NavLink, Link, useLocation, useNavigationType } from 'react-router-dom'
+import { toTop, focusQuietly, announce } from './ui/arrival.js'
 import { loadItems } from './core/storage.js'
 import { pendingCount } from './core/review.js'
 import { subscribeDoIt } from './views/copilot/doitStore.js'
@@ -122,9 +123,32 @@ function Header() {
   )
 }
 
-/** Each page settles in when you arrive on it (base.css .pz-page); a phase change inside a sprint does not replay it. */
+/** Each page settles in when you arrive on it (base.css .pz-page); a phase change inside a sprint does not replay it.
+ *  Arriving on a new page starts at its top, with focus on its heading (usability test, 2026-12-03);
+ *  Back keeps the browser's own scroll position. */
 function PageMotion({ children }) {
   const { pathname } = useLocation()
+  const how = useNavigationType()
+  const howRef = useRef(how)
+  useEffect(() => { howRef.current = how })
+  const seen = useRef(pathname)
+  // Only a new path is an arrival: a page that then rewrites its own query
+  // (a project adds ?phase=) must not cancel the wait for its heading.
+  useEffect(() => {
+    if (seen.current === pathname) return undefined
+    seen.current = pathname
+    if (howRef.current === 'POP') return undefined
+    toTop()
+    // The page may still be loading (lazy views, the project from the server): wait for its heading.
+    let tries = 0
+    const wait = setInterval(() => {
+      const h = document.querySelector('#main h1')
+      if (!h && ++tries < 60) return
+      clearInterval(wait)
+      if (h) { focusQuietly(h); announce(h.textContent) }
+    }, 50)
+    return () => clearInterval(wait)
+  }, [pathname])
   return <div key={pathname} className="pz-page">{children}</div>
 }
 

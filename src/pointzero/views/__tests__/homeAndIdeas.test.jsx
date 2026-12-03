@@ -40,8 +40,11 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(go.disabled).toBe(true)
     expect(screen.getByText('Describe the problem to start.')).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()                                  // no mode to choose (CP-1)
-    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Too short.' } })
-    expect(screen.getByText(/at least 40 characters/)).toBeTruthy()
+    // A short idea is let through, with a hint, never an error (usability test, 2026-12-03).
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Gym members quit after a month' } })
+    expect(screen.getByText(/Good start. We'll ask a few questions/)).toBeTruthy()
+    expect(screen.getByLabelText(/In your own words/).getAttribute('aria-invalid')).toBeNull()
+    expect(go.disabled).toBe(false)
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
     expect(go.disabled).toBe(false)
   })

@@ -22,7 +22,8 @@ import { TechFrame } from '../../design/components/Frame.jsx'
 import { SLOGAN } from '../../ui/AppFooter.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useArrival } from '../../ui/arrival.js'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
@@ -35,7 +36,7 @@ import Button from '../../design/components/Button.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
-import { validateNewSprint, proposeTitle, STATEMENT_MIN } from '../../core/newSprint.js'
+import { validateNewSprint, proposeTitle } from '../../core/newSprint.js'
 import { readStart, questionsToAsk, questionOf, inferProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
 import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
@@ -92,9 +93,19 @@ function storedAnswers(asked, answers, at) {
   return out
 }
 
+/** What a screen reader hears on arriving at each step of the start. */
+const STEP_NAMES = {
+  start: 'Step 1 of 3: your problem',
+  questions: 'Step 2 of 3: a few quick questions',
+  path: 'Step 3 of 3: your path',
+}
+
 export default function HomeView() {
   const navigate = useNavigate()
   const [step, setStep] = useState('start')
+  // Each step starts at the top with focus on the heading, and says which step it is (usability test, 2026-12-03).
+  const heading = useRef(null)
+  useArrival(step, { target: heading, message: () => STEP_NAMES[step] })
   const [statement, setStatement] = useState('')
   const [title, setTitle] = useState('')
   const [titleEdited, setTitleEdited] = useState(false)
@@ -285,7 +296,7 @@ export default function HomeView() {
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
         </div>
-        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem are you working on<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
+        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem are you working on<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
         <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
           {step === 'start'
             ? 'An idea, a client, or your users: say it in your own words. PointZero asks a few quick questions and proposes what to make.'
@@ -315,7 +326,9 @@ export default function HomeView() {
           onBlur={() => setTouched(true)}
           placeholder="Example: Independent gym owners lose members in the first 90 days because they cannot see who has stopped coming until the membership lapses."
           error={statementError}
-          counter={statement.trim().length < STATEMENT_MIN ? `${statement.trim().length} / ${STATEMENT_MIN}` : null}
+          // A short idea is fine (usability test, 2026-12-03): the hint line is always there, so
+          // nothing below it moves while you type, and it is advice, never an error.
+          hint={!statement.trim() ? 'One sentence is enough. We\'ll ask a few questions to fill in the rest.' : (check.hint ?? 'Continue when you\'re ready. You can change it later.')}
           className="resize-y text-body"
           // Speak instead of typing (user, 2026-12-02): turned into text on this computer.
           action={<DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />}
@@ -349,7 +362,8 @@ export default function HomeView() {
             Continue
           </Button>
         </div>
-        {!check.ok && (
+        {/* Said once: here until the box shows it as its own error. */}
+        {!check.ok && !statementError && (
           <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{check.reason}</p>
         )}
       </form>

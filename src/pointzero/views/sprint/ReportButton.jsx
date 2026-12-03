@@ -24,6 +24,9 @@ export default function ReportButton({ item, latest }) {
   const wrap = useRef(null)
   const current = () => latest?.current ?? item
 
+  // Focus moves into the panel when it opens (usability test, 2026-12-03).
+  useEffect(() => { if (open) wrap.current?.querySelector('#report-panel')?.focus() }, [open])
+
   useEffect(() => {
     if (!open) return undefined
     const onDown = (e) => { if (wrap.current && !wrap.current.contains(e.target)) setOpen(false) }
@@ -65,8 +68,8 @@ export default function ReportButton({ item, latest }) {
       <Button pzId="report.menu" variant="secondary" size="icon" icon={ChevronDown} aria-label={`Report options. ${c.text}`}
         aria-expanded={open} aria-controls="report-panel" onClick={() => setOpen((o) => !o)} className="-ml-px rounded-l-none" />
       {open && (
-        <div id="report-panel" role="dialog" aria-label="Project report" data-pz-id="report.panel"
-          className="absolute right-0 top-full z-30 mt-2 flex w-80 flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
+        <div id="report-panel" role="dialog" aria-label="Project report" data-pz-id="report.panel" tabIndex={-1}
+          className="outline-none absolute right-0 top-full z-30 mt-2 flex w-80 flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
           <div>
             <p className="text-h3 text-ink">Project report</p>
             <p className="text-caption text-ink">{c.text}. Sections the project has not reached print as Not completed.</p>

@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { PILLAR_NAMES, pillarCoverage, evidenceCoverage, scoredPillars, coverageSummary } from '../coverage.js'
 import { PILLAR_WEIGHTS, computeVerdict } from '../shared.js'
-import { validateNewSprint, proposeTitle, STATEMENT_MIN } from '../newSprint.js'
+import { validateNewSprint, proposeTitle, STATEMENT_MIN, SHORT_HINT, isDetailed } from '../newSprint.js'
 import { ideaRow, filterRows, sortRows, IN_PROGRESS } from '../ideaRows.js'
 
 const NOW = new Date('2026-12-01T12:00:00Z')
@@ -62,9 +62,15 @@ describe('coverage', () => {
 
 describe('new project rules (FR-3)', () => {
   const long = 'Independent gym owners lose members in the first 90 days.'
-  it('needs a statement of the minimum length and a title, and gives the reason', () => {
+  // Only an empty statement blocks; a short one gets a hint (usability test, 2026-12-03).
+  it('needs a statement and a title, gives the reason, and lets a short statement through with a hint', () => {
     expect(validateNewSprint({ title: '', statement: '' })).toMatchObject({ ok: false, reason: 'Describe the problem to start.' })
-    expect(validateNewSprint({ title: 'Gyms', statement: 'too short' }).reason).toMatch(new RegExp(`at least ${STATEMENT_MIN}`))
+    expect(validateNewSprint({ title: 'Gyms', statement: '   ' })).toMatchObject({ ok: false, reason: 'Describe the problem to start.' })
+    expect(validateNewSprint({ title: 'Gyms', statement: 'Churn' })).toMatchObject({ ok: true, reason: null, hint: SHORT_HINT })
+    expect(validateNewSprint({ title: 'Gyms', statement: 'Gym members quit after a month' })).toMatchObject({ ok: true, hint: SHORT_HINT })
+    expect('Gym members quit after a month'.length).toBeLessThan(STATEMENT_MIN)
+    expect(isDetailed(long)).toBe(true)
+    expect(isDetailed('Gym members quit after a month')).toBe(false)
     expect(validateNewSprint({ title: '', statement: long }).reason).toBe('Add a title to start.')
     expect(validateNewSprint({ title: 'Go', statement: long }).errors.title).toMatch(/at least 3/)
     expect(validateNewSprint({ title: 'Gym churn', statement: long })).toEqual({ ok: true, errors: {}, reason: null })

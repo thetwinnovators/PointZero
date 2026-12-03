@@ -9,6 +9,7 @@
 import { GraduationCap } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
 import { useEffect, useRef } from 'react'
+import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -85,6 +86,10 @@ export default function SprintWorkspace() {
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
   const reviewing = params.get('view') === 'review'
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
+  // Another phase starts at the top of the page (usability test, 2026-12-03). Focus on a
+  // phase tab or header button stays there; focus that was in the old phase moves to the new one.
+  const phaseRegion = useRef(null)
+  useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`) })
 
   // From the home page's Start: write the discovery questions once.
   useEffect(() => {
@@ -231,7 +236,7 @@ export default function SprintWorkspace() {
           </p>
         </div>
       )}
-      <div role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
+      <div ref={phaseRegion} role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
         {s.generateError && (
           <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
             <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />

@@ -5,6 +5,7 @@
 // also say which intents it serves and which hypotheses test it.
 
 import { useState } from 'react'
+import { useFocusOnOpen } from '../../ui/arrival.js'
 import { Check } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField, SelectField, Checkbox } from '../../design/components/Field.jsx'
@@ -27,6 +28,8 @@ export default function EntryForm({ item, section, initial = null, editing = fal
   const fields = fieldsOf(section, fieldKind)
   const [f, setF] = useState(() => Object.fromEntries(fieldsOf(section, section === 'intents' ? (initial?.kind && INTENT_KINDS[initial.kind] ? initial.kind : 'business') : fieldKind).map((x) => [x.key, initial?.[x.key] ?? ''])))
   const [intentIds, setIntentIds] = useState(() => new Set(initial?.intentIds ?? []))
+  // Focus lands in the form when it opens (usability test, 2026-12-03).
+  const opened = useFocusOnOpen()
   const [basis, setBasis] = useState(() => ({
     kind: ['you', 'client', 'public'].includes(initial?.basis?.kind) ? initial.basis.kind : 'you',
     note: initial?.basis?.note ?? '', sourceName: initial?.basis?.source?.name ?? '', sourceDate: initial?.basis?.source?.date ?? '',
@@ -59,7 +62,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
   const toggle = (set, setter, id) => setter(() => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={editing ? 'Edit entry' : 'Add an entry'}>
+    <form ref={opened} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={editing ? 'Edit entry' : 'Add an entry'}>
       {section === 'intents' && !editing && (
         <SelectField pzId="discovery.form.kind" label="Kind of intent" value={kind} options={KIND_OPTIONS}
           onChange={(e) => { setKind(e.target.value); setServes(new Set()) }}

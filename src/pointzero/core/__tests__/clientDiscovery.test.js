@@ -57,7 +57,7 @@ describe('the known/unknown tracker (computed by code)', () => {
 describe('starting a client project', () => {
   it('needs only the problem, with a reason', () => {
     expect(validateClientStart({ problem: '' }).reason).toBe('Describe the problem to start.')
-    expect(validateClientStart({ problem: 'short' }).reason).toMatch(/at least 40 characters/)
+    expect(validateClientStart({ problem: 'short' })).toMatchObject({ ok: true, hint: expect.stringMatching(/a few questions/) })
     expect(validateClientStart({ problem: 'Patients call the pharmacy many times to ask about repeat prescriptions.' }).ok).toBe(true)
   })
 
