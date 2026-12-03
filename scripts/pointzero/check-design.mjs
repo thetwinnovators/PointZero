@@ -8,7 +8,8 @@
 //              palette classes (text-white, bg-slate-100 …) outside tokens.css;
 //   radius     only 0, 2, 3 or 4 px (user rule), in classes, inline styles,
 //              CSS, and every --radius-* token; the one exception is the
-//              named token --radius-pill (rounded-pill), for chips and badges;
+//              named token --radius-pill (rounded-pill), for chips, badges and
+//              radio marks (user, 2026-12-03);
 //   weight     only 300, 400, 500 or 600 (user rule), likewise;
 //   left rule  no thick or coloured left border on a box (user rule,
 //              2026-12-02): border-l-2/4/8 and border-l-<colour>;

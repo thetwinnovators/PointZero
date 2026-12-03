@@ -115,8 +115,9 @@
   --radius-2xl: 4px;
   --radius-3xl: 4px;
   --radius-4xl: 4px;
-  /* The one exception to the 0–4 px rule (user, 2026-12-02): chips and
-     badges are fully round pills. Use rounded-pill for them only. */
+  /* The one exception to the 0–4 px rule (user, 2026-12-02): chips,
+     badges and (user, 2026-12-03) radio marks are fully round. Use
+     rounded-pill for them only. */
   --radius-pill: 9999px;
 
   /* The dropdown chevron (user rule, 2026-12-02): drawn by PointZero so it can

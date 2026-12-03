@@ -87,9 +87,9 @@ export function ChoiceGroup({ pzId, legend, options, value, onChange, describedB
           <label key={o.value} data-pz-id={pzId} data-value={o.value}
             className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-out-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
             <input type="radio" name={name} value={o.value} checked={on} onChange={() => onChange(o.value)} data-pz-id={pzId} data-pz-entity-id={o.value} className="sr-only" />
-            {/* One choice of several: a filled dot, not a check mark, so it does not read as a checkbox (usability test, 2026-12-03). Corners stay 0–4 px (design rule). */}
-            <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 ${on ? 'border-primary bg-page' : 'border-ink-muted bg-page'}`}>
-              {on && <span className="h-2.5 w-2.5 rounded-xs bg-primary" />}
+            {/* One choice of several: a round mark with a dot, as a radio button (usability test, 2026-12-03). Round via the pill token: the user allowed it for radio marks (2026-12-03). */}
+            <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-pill border-2 ${on ? 'border-primary bg-page' : 'border-ink-muted bg-page'}`}>
+              {on && <span className="h-2.5 w-2.5 rounded-pill bg-primary" />}
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="text-body font-semibold text-ink">{o.label}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
