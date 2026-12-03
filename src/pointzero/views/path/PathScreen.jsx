@@ -151,27 +151,31 @@ function Steps({ path, onRemove, onSet, onOrder, onExample }) {
   if (!path.steps.length) return <p className="text-body text-ink">Your path is empty. Use Edit path or Also available to add outputs.</p>
   return (
     <div className="flex flex-col gap-3">
-      <ol data-pz-id="path.steps" className="flex flex-col gap-3">
+      {/* Said once for every step (P6, user 2026-12-03: repeated content is what tires people). */}
+      <p className="text-caption text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}. Choose a depth per step.</p>
+      <ol data-pz-id="path.steps" className="flex flex-col gap-2">
         {shown.map((s, i) => (
-          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`flex flex-col gap-2 rounded-md border px-4 py-3 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
+          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`flex flex-col gap-1.5 rounded-md border px-4 py-2.5 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-brand text-h3 font-semibold tabular-nums text-primary">{s.n}</span>
               <h3 className="text-h3 font-semibold text-ink">{s.name}</h3>
               <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min, ${s.runs} model ${s.runs === 1 ? 'run' : 'runs'}`}</span>
               {s.labels.map((l) => <span key={l} className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL[l]}</span>)}
             </div>
-            <p className="text-body text-ink"><span className="font-semibold">Why this?</span> {s.why}</p>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink"><span><span className="font-semibold">Why this?</span> {s.why}</span>
+              <button type="button" data-pz-id="path.step.example" onClick={() => onExample(s.key)} aria-label={`See an example: ${s.name}`} className="text-caption text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button></p>
             {s.autoAdded && <p className="text-caption text-ink"><span className="font-semibold">Added for you:</span> {s.reason}</p>}
             {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
             {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
             {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">Not built yet. It is listed so you can plan; it will not run yet.</p>}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <DepthChoice name={`depth-${s.key}`} output={s.name} value={s.depth} onChange={(d) => onSet(s.key, { depth: d })} disabled={s.skip} />
-            <div className="flex flex-wrap items-center gap-2">
-              <Button pzId="path.step.example" size="sm" variant="tertiary" onClick={() => onExample(s.key)} aria-label={`See an example: ${s.name}`}>See an example</Button>
+            <div className="ml-auto flex flex-wrap items-center gap-1">
               <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={s.skip} onClick={() => onSet(s.key, { skip: !s.skip })} aria-label={`${s.skip ? 'Include' : 'Skip for now'}: ${s.name}`}>{s.skip ? 'Include again' : 'Skip for now'}</Button>
               <Button pzId="path.step.up" size="sm" variant="tertiary" icon={ArrowUp} disabled={i === 0} onClick={() => move(s.key, -1)} aria-label={`Move up: ${s.name}`}>Move up</Button>
               <Button pzId="path.step.down" size="sm" variant="tertiary" icon={ArrowDown} disabled={i === path.steps.length - 1} onClick={() => move(s.key, 1)} aria-label={`Move down: ${s.name}`}>Move down</Button>
               <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => onRemove(s.key)} aria-label={`Remove: ${s.name}`}>Remove</Button>
+            </div>
             </div>
             {moveError?.key === s.key && <p role="status" className="text-caption text-ink">{moveError.text}</p>}
           </li>
@@ -186,7 +190,6 @@ function Steps({ path, onRemove, onSet, onOrder, onExample }) {
   )
 }
 
-/** Quick, Standard, Deep: radio cards with a check and a one-line description (UX §5). */
 /**
  * "Ask Copilot to recommend" (CP-4): Copilot reads what you wrote and your
  * answers and proposes outputs; code checks them against the catalog and the
@@ -309,19 +312,17 @@ function Templates({ selection, order, settings, onUse }) {
 /** "How much time do you have?" A box picks the shortest useful path that fits (CP-20). */
 function TimeBoxChoice({ value, onChange }) {
   return (
-    <fieldset data-pz-id="path.timebox" className="flex flex-col gap-2">
-      <legend className="mb-1 text-body font-medium text-ink">How much time do you have?</legend>
-      <div className="grid gap-2 sm:grid-cols-4">
+    <fieldset data-pz-id="path.timebox" className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <legend className="sr-only">How much time do you have?</legend>
+      <span aria-hidden="true" className="text-body font-medium text-ink">How much time do you have?</span>
+      <div className="flex flex-wrap gap-1.5">
         {TIME_BOXES.map((t) => {
           const on = value === t.value
           return (
-            <label key={t.label} className={`flex cursor-pointer items-start gap-2 rounded-sm border px-2.5 py-1.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
+            <label key={t.label} title={t.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
               <input type="radio" name="path-timebox" value={t.value ?? 'none'} checked={on} onChange={() => onChange(t.value)} className="sr-only" />
-              <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={12} strokeWidth={2} />}</span>
-              <span className="flex flex-col">
-                <span className="text-caption font-semibold text-ink">{t.label}{on && <span className="ml-1 text-primary">Selected</span>}</span>
-                <span className="text-caption text-ink">{t.text}</span>
-              </span>
+              {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
+              <span className={on ? 'font-semibold' : ''}>{t.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
             </label>
           )
         })}
@@ -332,17 +333,15 @@ function TimeBoxChoice({ value, onChange }) {
 
 function DepthChoice({ name, output, value, onChange, disabled }) {
   return (
-    <div role="radiogroup" aria-label={`Depth: ${output}`} data-pz-id="path.step.depth" className="grid gap-2 sm:grid-cols-3">
+    <div role="radiogroup" aria-label={`Depth: ${output}`} data-pz-id="path.step.depth" className="flex flex-wrap items-center gap-1.5">
+      <span aria-hidden="true" className="text-caption font-semibold text-ink">Depth</span>
       {DEPTHS.map((d) => {
         const on = value === d.key
         return (
-          <label key={d.key} className={`flex cursor-pointer items-start gap-2 rounded-sm border px-2.5 py-1.5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+          <label key={d.key} title={d.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'} ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
             <input type="radio" name={name} value={d.key} checked={on} disabled={disabled} onChange={() => onChange(d.key)} className="sr-only" />
-            <span aria-hidden="true" className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={12} strokeWidth={2} />}</span>
-            <span className="flex flex-col">
-              <span className="text-caption font-semibold text-ink">{d.label}{on && <span className="ml-1 text-primary">Selected</span>}</span>
-              <span className="text-caption text-ink">{d.text}</span>
-            </span>
+            {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
+            <span className={on ? 'font-semibold' : ''}>{d.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
           </label>
         )
       })}

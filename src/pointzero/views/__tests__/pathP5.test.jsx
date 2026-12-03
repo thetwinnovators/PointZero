@@ -86,3 +86,12 @@ describe('Your templates (CP-18)', () => {
     expect(screen.queryByRole('button', { name: /^My client prep path/ })).toBeNull()
   })
 })
+
+describe('Your path says each thing once (P6, PZ-UX-020)', () => {
+  it('explains the depths once, not on every step', () => {
+    render(<Harness />)
+    expect(document.querySelectorAll('[data-pz-id="path.step"]').length).toBe(7)
+    expect(screen.getAllByText(/A first pass to react to|a first pass to react to/)).toHaveLength(1)
+    expect(screen.getAllByRole('radiogroup', { name: /^Depth: / })).toHaveLength(7)
+  })
+})

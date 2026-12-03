@@ -453,7 +453,7 @@ export default function HomeView() {
           key={pathFrom ?? 'path'}
           box={box?.minutes ?? null} boxNote={box?.text ?? null}
           context={{ statement, answers: all, item: { anonymize: anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }, clientProfile: { clientName: clientName.trim() } } }}
-          typeTag={<TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
+          typeTag={<TypeTag brief inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
           actions={<>
             <Button pzId="path.back" variant="tertiary" icon={ArrowLeft} onClick={() => setStep('questions')} disabled={busy}>
               Back to questions

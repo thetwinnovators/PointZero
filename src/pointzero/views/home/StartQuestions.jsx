@@ -15,8 +15,8 @@ import Button from '../../design/components/Button.jsx'
 import { TextArea } from '../../design/components/Field.jsx'
 import { PROJECT_TYPES, decideFor, optionLabel } from '../../core/questionnaire.js'
 
-/** "Looks like: Evaluating an idea. Change" (CP-10). */
-export function TypeTag({ inferred, value, onChange }) {
+/** "Looks like: Evaluating an idea. Change" (CP-10). `brief`: the explanation only when you open Change (it was on the screen before). */
+export function TypeTag({ inferred, value, onChange, brief = false }) {
   const [open, setOpen] = useState(false)
   const t = PROJECT_TYPES[value]
   return (
@@ -28,7 +28,7 @@ export function TypeTag({ inferred, value, onChange }) {
           {open ? 'Done' : 'Change'}
         </button>
       </p>
-      <p className="text-caption text-ink">{t.text} {inferred.overridden ? 'You chose it.' : inferred.why}</p>
+      {(!brief || open) && <p className="text-caption text-ink">{t.text} {inferred.overridden ? 'You chose it.' : inferred.why}</p>}
       {open && (
         <ChoiceGroup
           pzId="home.questions.type-option"
