@@ -80,7 +80,7 @@ describe('workspace', () => {
   it('Define keeps questions, live answers and simulated answers in one card, with a switch between the answers', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?', problemDiscovery: 'Q1: Mostly carers of older patients.' })]
     open('/sprints/s1?phase=define')
-    const card = (await screen.findByRole('heading', { name: 'Questions and answers' })).closest('section')
+    const card = (await screen.findByRole('heading', { name: 'Target user questionnaire' })).closest('section')
     expect(within(card).getByRole('heading', { name: 'Follow-up questions' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Interview answers' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Discovery interview' })).toBeNull()

@@ -2,9 +2,9 @@
 // follow-up question, for writing down what the person says during a live
 // interview (user, 2026-12-02). Two columns on a wide screen; saved as you
 // type. Answers whose question was changed or removed are kept and listed.
-// It sits inside Define's "Questions and answers" card (user, 2026-12-02).
+// It sits inside Define's "Target user questionnaire" card (user, 2026-12-02).
 
-import { NotebookPen } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
 import { SubBlock } from './parts.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
@@ -19,7 +19,7 @@ export default function InterviewAnswers({ s, actions = null }) {
   return (
     <SubBlock
       title="Answers"
-      icon={NotebookPen}
+      icon={MessageSquare}   // the same icon as Simulated (user, 2026-12-03)
       description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can. One answer is enough to unlock the analysis, which reads them all."
       actions={<>{actions}<span className="font-data text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
     >

@@ -104,7 +104,7 @@
     {
       "id": "sprint.generated.edit",
       "label": "Edit",
-      "description": "Button on the Follow-up questions and the Answers in Define, once there is text.",
+      "description": "Button on the Follow-up questions (named Add or edit there) and the Answers in Define, once there is text.",
       "does": "Opens the text to change; Done editing shows it formatted again (the answers one question per cell, in two columns).",
       "appearsOn": [
         "page.sprint.define"
@@ -182,7 +182,7 @@
     {
       "id": "define.questions.generate",
       "label": "Generate questions",
-      "description": "Button on Follow-up questions, in Questions and answers.",
+      "description": "Button on Follow-up questions, in Target user questionnaire.",
       "does": "Asks the model for 6 to 8 research questions about the problem.",
       "appearsOn": [
         "page.sprint.define"
@@ -250,7 +250,7 @@
     {
       "id": "define.answers.mode",
       "label": "Whose answers",
-      "description": "Switch above the answers in Questions and answers: Live interview or Simulated.",
+      "description": "Switch above the answers in Target user questionnaire: Live interview or Simulated.",
       "does": "Shows either the answer boxes for a live interview or the answers PointZero writes as the target user.",
       "appearsOn": [
         "page.sprint.define"
@@ -273,7 +273,7 @@
     {
       "id": "define.interview.generate",
       "label": "Answer as the target user",
-      "description": "Button on Answers (Simulated), in Questions and answers.",
+      "description": "Button on Answers (Simulated), in Target user questionnaire.",
       "does": "Has the model answer the questions in the voice of the target user.",
       "appearsOn": [
         "page.sprint.define"

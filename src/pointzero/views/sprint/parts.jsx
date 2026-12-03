@@ -75,7 +75,7 @@ const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 m
 
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
@@ -95,7 +95,7 @@ export function GeneratedField({
           {extraActions}
           {readFirst && has && !generating && (
             <Button pzId="sprint.generated.edit" data-pz-entity-id={pzId} variant="secondary" size="sm" icon={editing ? Check : Pencil} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-              {editing ? 'Done editing' : 'Edit'}
+              {editing ? 'Done editing' : editLabel}
             </Button>
           )}
           {!generating && (
@@ -109,9 +109,10 @@ export function GeneratedField({
       <label htmlFor={id} className="sr-only">{title}</label>
       <AIContent origin={generating ? null : origin} className="flex flex-col gap-4">
       {reading && summary ? (
-        // Shown once (user, 2026-12-03): the text is already on the page below, so only a line about it here.
+        // Shown once (user, 2026-12-03): the text is already on the page below, so only a line about it here,
+        // plain, with no box around it (user, 2026-12-03).
         <p data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
-          className="rounded-md border border-line bg-subtle px-4 py-3 text-body text-ink">{summary}</p>
+          className="text-body text-ink">{summary}</p>
       ) : reading ? (
         // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}

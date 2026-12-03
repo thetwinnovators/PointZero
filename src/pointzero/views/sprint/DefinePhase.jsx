@@ -163,9 +163,13 @@ function QuestionsAndAnswers({ s }) {
   const count = live.rows.length || questions.split('\n').filter((l) => /^\s*\d+[.)]\s/.test(l)).length
   const n = `${count} ${count === 1 ? 'question' : 'questions'}`
   const questionsBelow = mode === 'live' ? (live.rows.length ? `${n}. Each is listed below with its answer box.` : null)
-    : String(item.problemDiscovery ?? '').trim() ? `${n}. Each is shown below with its answer. Edit to change the questions.` : null
+    : String(item.problemDiscovery ?? '').trim() ? `${n}. Each is shown below with its answer. Add or edit to change the questions.` : null
+  // One order in both modes (user, 2026-12-03: "Why is the layout changing?"):
+  // the Live interview / Simulated switch first, then the action, then the status.
   const switcher = (
     <>
+      <Segmented pzId="define.answers.mode" label="Whose answers" value={mode} onChange={setMode}
+        options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
       {/* In Live interview too (user, 2026-12-02): the simulated answers are one click away. */}
       {mode === 'live' && (
         <Button pzId="define.answers.simulate" variant="secondary" size="sm" icon={Sparkles}
@@ -174,14 +178,12 @@ function QuestionsAndAnswers({ s }) {
           Answer as the target user
         </Button>
       )}
-      <Segmented pzId="define.answers.mode" label="Whose answers" value={mode} onChange={setMode}
-        options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
     </>
   )
   return (
     <Section
       id="define-interview"
-      title="Questions and answers"
+      title="Target user questionnaire"
       icon={HelpCircle}
       description="The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say."
     >
@@ -204,6 +206,7 @@ function QuestionsAndAnswers({ s }) {
         rows={6}
         reviewTarget="followUpQuestions"
         readFirst            // formatted, Edit opens the text (user, 2026-12-03)
+        editLabel="Add or edit"   // the questions can be added to as well (user, 2026-12-03)
         summary={questionsBelow}
         previewColumns       // two columns (user, 2026-12-02)
         badge={<ReviewBadge item={item} target="followUpQuestions" />}
