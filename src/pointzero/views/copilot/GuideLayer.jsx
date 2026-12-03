@@ -252,7 +252,8 @@ export default function GuideLayer() {
       const { id, pendingG: next } = matchShortcut(e, { pendingG: pendingG.current })
       pendingG.current = next
       if (next) setTimeout(() => { pendingG.current = false }, 1500)
-      if (!id || studyBlocks(id)) return
+      // The header search listens for its own key, in every study mode.
+      if (!id || id === 'shortcut.search' || studyBlocks(id)) return
       e.preventDefault()
       const focusEl = document.activeElement?.closest?.('[data-pz-id]')
       const el = focusEl && focusEl !== document.body ? focusEl : hovered.current

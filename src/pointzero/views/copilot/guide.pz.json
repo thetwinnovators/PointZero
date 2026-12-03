@@ -189,6 +189,12 @@
       "does": "Shows or hides the Copilot panel."
     },
     {
+      "id": "shortcut.search",
+      "keys": "/",
+      "label": "Search",
+      "does": "Moves to the search in the header, to find a project, a page or a help topic. Ctrl+/ (Cmd+/ on a Mac) works even while typing in a field."
+    },
+    {
       "id": "shortcut.explain",
       "keys": "Mod+Shift+E",
       "label": "Explain this",

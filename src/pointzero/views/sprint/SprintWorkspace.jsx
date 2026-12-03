@@ -191,7 +191,7 @@ export default function SprintWorkspace() {
 
   return (
     <div className="flex flex-col">
-      <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
+      <div ref={headRef} className="sticky top-[var(--pz-header-h)] z-20 border-b border-line bg-page">
         {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">

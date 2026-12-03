@@ -306,7 +306,7 @@ export default function CopilotPanel() {
       data-pz-id="copilot.panel"
       data-state={open ? 'open' : 'closed'}
       inert={!open || undefined}
-      className="pz-panel fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-copilot bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
+      className="pz-panel fixed bottom-0 right-0 top-[var(--pz-header-h)] z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-copilot bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
       onKeyDown={(e) => { if (e.key === 'Escape' && !busy && !inControl) setPanelOpen(false) }}
     >
       {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}

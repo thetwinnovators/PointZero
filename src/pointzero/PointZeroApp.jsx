@@ -28,6 +28,7 @@ import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel, toggleHelp } from './core/copilot/host.js'
 import { Sparkles, CircleHelp, Settings as SettingsIcon } from 'lucide-react'
 import NotFound from './NotFound.jsx'
+import GlobalSearch from './views/search/GlobalSearch.jsx'
 import { initStudy, copilotHidden, helpHidden } from './core/study.js'
 
 // Study mode for usability sessions (?study=copilot-off | unassisted | off), read once at start.
@@ -82,22 +83,27 @@ function Header() {
   const review = useReviewCount()
   return (
     <header className="sticky top-0 z-30 bg-ink">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-4 md:gap-8 md:px-6">
+      <div className="mx-auto flex min-h-14 max-w-[1280px] flex-wrap items-center gap-x-4 px-4 md:gap-x-8 lg:flex-nowrap md:px-6">
         <Link to="/" data-pz-id="shell.home" className="flex flex-shrink-0 items-center" aria-label="PointZero home">
           <LogoLockup height={32} tone="light" className="hidden sm:block" />
           <LogoMark size={28} tone="light" className="sm:hidden" />
         </Link>
         {/* On a narrow screen the links scroll sideways instead of wrapping. */}
-        <nav aria-label="Primary" className="flex min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
+        <nav aria-label="Primary" className="flex min-w-0 items-center max-lg:flex-1 gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New project</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Projects</NavLink>
           <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} onMouseEnter={preload('review')} onFocus={preload('review')} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
             Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill border border-copilot bg-copilot-tint px-1.5 text-caption tabular-nums text-ink">{review}</span>}
           </NavLink>
         </nav>
+        {/* Search projects, pages and Help from anywhere (/ or Ctrl+/). On a
+            narrow screen it takes a second row (--pz-header-h in app.css). */}
+        <div className="order-last flex min-w-0 basis-full pb-2 lg:order-none lg:basis-auto lg:flex-1 lg:justify-end lg:pb-0">
+          <GlobalSearch />
+        </div>
         {/* Help and Settings sit beside Copilot (user, 2026-12-02): Help opens
             the Copilot window on its Help tab; Settings is an icon. */}
-        <div className="ml-auto flex flex-shrink-0 items-center gap-1">
+        <div className="ml-auto flex flex-shrink-0 items-center gap-1 lg:ml-0">
           <button type="button" data-pz-id="shell.help" onClick={toggleHelp} title="Help: search, and Show me on any control"
             className={`${barButton({ isActive: false })} gap-1.5 px-2.5`}>
             <CircleHelp size={18} strokeWidth={1.5} aria-hidden="true" /><span className="hidden sm:inline">Help</span>

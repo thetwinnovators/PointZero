@@ -11,6 +11,7 @@ export const BINDINGS = [
   { id: 'shortcut.explain', keys: 'Mod+Shift+E' },
   { id: 'shortcut.show-me', keys: 'Mod+Shift+S' },
   { id: 'shortcut.menu', keys: 'Shift+F10' },
+  { id: 'shortcut.search', keys: '/' },
   { id: 'shortcut.cheat-sheet', keys: '?' },
   { id: 'shortcut.go-define', keys: 'G D' },
   { id: 'shortcut.go-analyse', keys: 'G A' },
@@ -40,6 +41,7 @@ const typingIn = (target) => {
 export function matchShortcut(e, { pendingG = false } = {}) {
   const mod = e.ctrlKey || e.metaKey
   const key = String(e.key ?? '').toLowerCase()
+  if (isSearchShortcut(e)) return { id: 'shortcut.search', pendingG: false }
   if (mod && !e.altKey) {
     if (key === 'k' && !e.shiftKey) return { id: 'shortcut.copilot', pendingG: false }
     if (key === 'e' && e.shiftKey) return { id: 'shortcut.explain', pendingG: false }
@@ -55,4 +57,11 @@ export function matchShortcut(e, { pendingG = false } = {}) {
   if (e.key === '?') return { id: 'shortcut.cheat-sheet', pendingG: false }
   if (key === 'g' && !e.shiftKey) return { id: null, pendingG: true }
   return { id: null, pendingG: false }
+}
+
+/** The header search: / when not typing in a field, or Ctrl+/ (Cmd+/) anywhere. Ctrl+K stays Copilot's. */
+export function isSearchShortcut(e) {
+  if (e?.key !== '/' || e.altKey) return false
+  if (e.ctrlKey || e.metaKey) return true
+  return !e.shiftKey && !typingIn(e.target)
 }

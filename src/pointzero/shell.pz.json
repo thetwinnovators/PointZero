@@ -37,6 +37,24 @@
       "explain": "Projects lists every project with its status, score, coverage and verdict."
     },
     {
+      "id": "shell.search",
+      "label": "Search",
+      "description": "The search field in the header, on every page.",
+      "does": "Finds your projects (by title, problem statement and the other text on them), the pages of the app, and Help topics: controls, terms and rules.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
+      "help": "Press / (or Ctrl+/ while typing) to move to the search, type a few letters, use the arrow keys to pick a result and Enter to open it. Esc closes the list.",
+      "explain": "Search runs in your browser over the projects already on this computer and the app guide. Nothing you type is sent anywhere. A project opens at the phase where the text was found; a control opens with Show me."
+    },
+    {
+      "id": "shell.search.result",
+      "label": "Search result",
+      "description": "One result in the header search list: a project, a page, a control, a term or a rule.",
+      "does": "Opens the project or page, points at the control with Show me, or opens the term or rule in Help.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
+      "help": "Select a result, or move to it with the arrow keys and press Enter.",
+      "explain": "Results come in groups: Projects, Pages and Help. With nothing typed, the list shows your most recent projects."
+    },
+    {
       "id": "shell.skip",
       "label": "Skip to content",
       "description": "A keyboard link that appears when you press Tab on a new page.",

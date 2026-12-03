@@ -7,3 +7,8 @@
 @source not "./**/__tests__";
 @import "./design/tokens.css";
 @import "./design/base.css";
+
+/* The header's height: one row of 56 px, and a second row for the search on
+   a narrow screen. Sticky bars below the header sit at this offset. */
+:root { --pz-header-h: 3.5rem; }
+@media (max-width: 1023.98px) { :root { --pz-header-h: 6.25rem; } }
