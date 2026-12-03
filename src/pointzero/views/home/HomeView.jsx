@@ -350,6 +350,17 @@ export default function HomeView() {
 
       {step === 'start' ? (
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); goQuestions() }} noValidate>
+        {/* The name comes first on the start (user, 2026-12-03); a client's is optional. */}
+        <TextField
+          pzId="home.composer.title"
+          label="Project name"
+          required={type !== 'client'}
+          value={effectiveTitle}
+          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
+          hint={titleEdited || !statement.trim() ? undefined : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
+          error={tried && type !== 'client' && titleCheck.errors.title}
+          maxLength={160}
+        />
         <TextArea
           pzId="home.composer.statement"
           label="In your own words"
@@ -393,17 +404,6 @@ export default function HomeView() {
           </div>
         </div>
 
-        {/* The name sits with your words on the start (user, 2026-12-03); a client's is optional. */}
-        <TextField
-          pzId="home.composer.title"
-          label="Project name"
-          required={type !== 'client'}
-          value={effectiveTitle}
-          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
-          hint={titleEdited || !statement.trim() ? undefined : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
-          error={tried && type !== 'client' && titleCheck.errors.title}
-          maxLength={160}
-        />
 
         <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Do it for me sits beside Continue (user, 2026-12-02). */}
