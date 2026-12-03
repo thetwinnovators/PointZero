@@ -280,7 +280,7 @@ export function buildPlan(task, known, opts = {}) {
     model: opts.model ?? null,
     estimateSeconds: steps.reduce((n, s) => n + s.seconds, 0),
     creates: steps.filter((s) => s.id === 'create-sprint').length ? ['A new project'] : [],
-    changes: steps.filter((s) => s.action === 'action.update-field' || s.action === 'action.write-questions' || s.action === 'action.draft-discovery').map((s) => s.label),
+    changes: steps.filter((s) => s.action === 'action.update-field' || s.action === 'action.write-questions' || s.action === 'action.draft-discovery' || s.action === 'action.run-intent-discovery').map((s) => s.label),
     irreversible: steps.filter((s) => s.action && !s.reversible).map((s) => s.label),
     assumptions: assumptionsFrom(task, known),
   }

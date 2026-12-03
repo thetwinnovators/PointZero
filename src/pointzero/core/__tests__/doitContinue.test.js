@@ -45,7 +45,7 @@ describe('the plan has only what is still to do (worked out by code)', () => {
 
   it('a project with only its statement: questions, drafted answers, the analysis on its path, the verdict explained, the report', () => {
     const p = plan(project())
-    expect(ids(p)).toEqual(['write-questions', 'draft-discovery', 'approve-discovery', 'run-analysis', 'explain-scorecard', 'export-report'])
+    expect(ids(p)).toEqual(['write-questions', 'draft-discovery', 'approve-discovery', 'intent-discovery', 'run-analysis', 'explain-scorecard', 'export-report'])
     expect(p.steps.find((s) => s.id === 'run-analysis').label).toBe('Run the analysis (6 stages)')
     expect(p.creates).toEqual([])
     expect(p.path).toMatchObject({ saved: true, verdict: true })
@@ -58,13 +58,13 @@ describe('the plan has only what is still to do (worked out by code)', () => {
     expect(work.toRun).toEqual(['stage1', 'stage2'])
     expect(work.verdict).toBe(false)
     const p = plan(item)
-    expect(ids(p)).toEqual(['write-questions', 'draft-discovery', 'approve-discovery', 'run-analysis', 'export-report'])  // no verdict, so nothing to explain
+    expect(ids(p)).toEqual(['write-questions', 'draft-discovery', 'approve-discovery', 'intent-discovery', 'run-analysis', 'export-report'])  // no verdict, so nothing to explain
     expect(p.steps.find((s) => s.id === 'run-analysis').label).toBe('Run the analysis (2 stages)')
   })
 
   it('questions already written are not written again; answers already given are not drafted again', () => {
     expect(ids(plan(project({ followUpQuestions: '1. What do you track?' })))[0]).toBe('draft-discovery')
-    const p = plan(project({ followUpQuestions: '1. What do you track?', problemDiscovery: '1. Sets.' }))
+    const p = plan(project({ followUpQuestions: '1. What do you track?', problemDiscovery: '1. Sets.', intentDiscovery: '# Intent-Driven Discovery' }))
     expect(ids(p)[0]).toBe('run-analysis')
     expect(p.steps[0].gate).toMatchObject({ id: 'start-run', class: 'hard' })       // the model run still always asks
   })
@@ -76,7 +76,21 @@ describe('the plan has only what is still to do (worked out by code)', () => {
     const run = plan(item).steps.find((s) => s.id === 'run-analysis')
     expect(run.label).toBe('Run the 3 stages still to do')
     expect(run.does).toMatch(/Feasibility matrix, Idea scorecard, Project report.*stages already done are kept/)
-    expect(ids(plan(item))).toEqual(['run-analysis', 'explain-scorecard', 'export-report'])
+    expect(ids(plan(item))).toEqual(['intent-discovery', 'run-analysis', 'explain-scorecard', 'export-report'])
+  })
+
+  // User, 2026-12-03: Copilot also runs Intent-driven discovery in Do it for me.
+  it('Intent-driven discovery runs before the stages that read it, once, and can be left out', () => {
+    const p = plan(project({ followUpQuestions: '1. What do you track?', problemDiscovery: '1. Sets.' }))
+    expect(ids(p).slice(0, 2)).toEqual(['intent-discovery', 'run-analysis'])
+    const step = p.steps[0]
+    expect(step).toMatchObject({ label: 'Run Intent-driven discovery', action: 'action.run-intent-discovery', model: true, optional: true, reversible: true, modelCalls: 10 })
+    expect(p.optional.map((o) => o.id)).toContain('intent-discovery')
+    expect(p.changes).toContain('Run Intent-driven discovery')
+    expect(ids(plan(project({ followUpQuestions: '1. Q', problemDiscovery: '1. A', intentDiscovery: '# Intent-Driven Discovery: x' })))).not.toContain('intent-discovery')
+    expect(ids(plan(analysed()))).not.toContain('intent-discovery')            // nothing left to read it
+    const without = buildPlan(task, { webResearch: { value: 'No', origin: 'user' } }, { trust: 'gates', ...continuePlanOpts(task, remainingWork(project())), exclude: ['intent-discovery'] })
+    expect(ids(without)).toContain('run-analysis')                               // leaving it out drops nothing else
   })
 
   it('an analysed project: the verdict is explained, web research offered when you allow it, the report made', () => {
@@ -131,7 +145,7 @@ describe('the same gates as a new project', () => {
 
   it('no step sets the score, the verdict, the evidence or the path', () => {
     const actions = task.steps.map((s) => s.action).filter(Boolean)
-    expect(actions).toEqual(['action.write-questions', 'action.draft-discovery', 'action.run-analysis', 'action.start-research', 'action.export-pdf'])
+    expect(actions).toEqual(['action.write-questions', 'action.draft-discovery', 'action.run-intent-discovery', 'action.run-analysis', 'action.start-research', 'action.export-pdf'])
   })
 
   it('drafting the answers uses what you told Copilot when the project was made', () => {

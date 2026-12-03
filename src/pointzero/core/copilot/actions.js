@@ -205,6 +205,19 @@ export const ACTIONS = {
     },
     preview: (_a, item) => ({ kind: 'text', field: 'problemDiscovery', label: COPILOT_FIELDS.problemDiscovery, before: str(item?.problemDiscovery), after: '', overwrites: str(item?.problemDiscovery).trim().length > 0, text: 'Answers the questions in the target user’s voice. The answers are assumptions until you review them.' }),
   },
+  runIntentDiscovery: {
+    label: 'Run Intent-driven discovery',
+    risk: 'low',
+    gates: ['apply'],
+    reversible: true,
+    check: (_a, item, env) => {
+      if (!item) return 'Open a project first.'
+      if (!str(item.problemStatement).trim()) return 'The project needs a problem statement first.'
+      if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
+      return null
+    },
+    preview: (_a, item) => ({ kind: 'text', field: 'intentDiscovery', label: COPILOT_FIELDS.intentDiscovery, before: str(item?.intentDiscovery), after: '', overwrites: str(item?.intentDiscovery).trim().length > 0, text: 'Runs the discovery exercises in Define: the intent beneath the idea, the boundaries that must hold, and what it sets in motion. The analysis reads its reframed request and guardrails.' }),
+  },
   // Copilot's generate_image tool (imageTool.js). It changes nothing in the
   // project: the images go to the chat and the viewer, and into Media only
   // when the person saves them. Generate is its own approval, because free
@@ -324,6 +337,14 @@ export async function applyAction(host, plan) {
       if (!r?.ok) return { ok: false, message: r?.message ?? 'The model returned nothing.' }
       const origin = item?.provenance?.[field] ?? null
       return { ok: true, message: `${COPILOT_FIELDS[field]} written.`, undo: before.trim() ? { action: 'updateField', args: { field, value: before, origin } } : { action: 'restoreEmpty', args: { field } } }
+    }
+    case 'runIntentDiscovery': {
+      const before = str(item?.intentDiscovery)
+      const origin = item?.provenance?.intentDiscovery ?? null
+      const r = await host.generateIntentDiscovery()
+      const undo = before.trim() ? { action: 'updateField', args: { field: 'intentDiscovery', value: before, origin } } : { action: 'restoreEmpty', args: { field: 'intentDiscovery' } }
+      if (!r?.ok) return { ok: false, message: r?.message ?? `Discovery finished ${r?.steps ?? 0} of ${r?.of ?? 'its'} steps.`, steps: r?.steps ?? 0, of: r?.of ?? null, undo: r?.steps ? undo : null }
+      return { ok: true, message: `${COPILOT_FIELDS.intentDiscovery} written.`, steps: r.steps, of: r.of, undo }
     }
     default: return { ok: false, message: 'Unknown action.' }
   }

@@ -206,6 +206,22 @@
           "seconds": 5
         },
         {
+          "id": "intent-discovery",
+          "label": "Run Intent-driven discovery",
+          "does": "Runs the discovery exercises in Define: the intent beneath the idea, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months.",
+          "why": "The analysis reads its reframed request and guardrails, so it judges the need, not only the idea as first written.",
+          "anchor": "define.intent.generate",
+          "action": "action.run-intent-discovery",
+          "model": true,
+          "optional": true,
+          "reversible": true,
+          "seconds": 400,
+          "modelCalls": 10,
+          "dependsOn": [
+            "create-sprint"
+          ]
+        },
+        {
           "id": "run-analysis",
           "label": "Run the analysis",
           "does": "Runs the stages your path needs and waits for them; a failed stage can be retried.",
@@ -351,6 +367,19 @@
           "seconds": 5
         },
         {
+          "id": "intent-discovery",
+          "label": "Run Intent-driven discovery",
+          "does": "Runs the discovery exercises in Define: the intent beneath the idea, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months.",
+          "why": "The analysis reads its reframed request and guardrails, so it judges the need, not only the idea as first written.",
+          "anchor": "define.intent.generate",
+          "action": "action.run-intent-discovery",
+          "model": true,
+          "optional": true,
+          "reversible": true,
+          "seconds": 400,
+          "modelCalls": 10
+        },
+        {
           "id": "run-analysis",
           "label": "Run the analysis",
           "does": "Runs the stages your path still needs and waits for them; a failed stage can be retried.",
@@ -472,6 +501,19 @@
       "reversible": true,
       "tests": [
         "write-questions and draft-discovery run through the page and undo to the previous text"
+      ]
+    },
+    {
+      "id": "action.run-intent-discovery",
+      "name": "Run Intent-driven discovery",
+      "description": "Runs Intent-driven discovery in Define through the page's own Run discovery; the text is marked as written by the AI.",
+      "risk": "low",
+      "gates": [
+        "apply"
+      ],
+      "reversible": true,
+      "tests": [
+        "intent-discovery runs through the page, keeps finished exercises when stopped, and undoes to the previous text"
       ]
     }
   ]

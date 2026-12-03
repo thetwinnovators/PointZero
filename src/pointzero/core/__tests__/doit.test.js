@@ -288,6 +288,26 @@ describe('the Do it for me actions in the registry', () => {
     expect(await applyAction(failing, planAction(item, { action: 'writeQuestions' }).plan)).toMatchObject({ ok: false, message: 'The model sent back nothing.' })
   })
 
+  it('intent-discovery runs through the page, keeps finished exercises when stopped, and undoes to the previous text', async () => {
+    let item = { id: 's', problemStatement: 'p', intentDiscovery: '' }
+    const host = {
+      latest: () => item, env: {},
+      generateIntentDiscovery: vi.fn(async () => { item = { ...item, intentDiscovery: '# Intent-Driven Discovery: s\n\n## Ladder' }; return { ok: true, steps: 10, of: 10 } }),
+      updateField: vi.fn(async (f, v) => { item = { ...item, [f]: v } }),
+    }
+    const r = await applyAction(host, planAction(item, { action: 'runIntentDiscovery' }).plan)
+    expect(r).toMatchObject({ ok: true, steps: 10, of: 10, undo: { action: 'restoreEmpty', args: { field: 'intentDiscovery' } } })
+    await undoAction(host, r.undo)
+    expect(item.intentDiscovery).toBe('')
+    // Stopped part-way: a failed step (Retry or Skip), the finished exercises kept on the page, still undoable.
+    const stopped = { ...host, generateIntentDiscovery: async () => { item = { ...item, intentDiscovery: '# Intent-Driven Discovery: s\n\n## Ladder' }; return { ok: false, stopped: true, steps: 3, of: 10, message: 'Discovery was stopped.' } } }
+    const s = await applyAction(stopped, planAction(item, { action: 'runIntentDiscovery' }).plan)
+    expect(s).toMatchObject({ ok: false, message: 'Discovery was stopped.', steps: 3, undo: { action: 'restoreEmpty' } })
+    expect(item.intentDiscovery).toMatch(/Ladder/)
+    expect(planAction({ id: 's', problemStatement: '' }, { action: 'runIntentDiscovery' }).error).toMatch(/problem statement first/)
+    expect(planAction(item, { action: 'runIntentDiscovery' }, { generating: 'followUpQuestions' }).error).toMatch(/already being written/)
+  })
+
   it('turning web research on stays refused when Copilot proposes it (only the gate click does it)', () => {
     expect(planAction({ id: 's' }, { action: 'enableResearch', args: {} })).toEqual({ ok: false, error: NEVER.enableResearch })
   })

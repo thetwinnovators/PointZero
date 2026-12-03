@@ -135,6 +135,7 @@ export default function SprintWorkspace() {
         if (r.ok) await s.save({ ...s.latest.current, problemDiscovery: `> ${DISCOVERY_NOTE}\n\n${s.latest.current.problemDiscovery}`, updatedAt: new Date().toISOString() })
         return r
       },
+      generateIntentDiscovery: () => s.generateIntentDiscovery(),
       // Only after the person approved the web research decision point; the
       // same save the Decide checkbox makes. Copilot cannot propose this itself.
       enableResearchApproved: () => s.save({ ...s.latest.current, researchSettings: { ...(s.latest.current.researchSettings ?? {}), enabled: true, timeRange: s.latest.current.researchSettings?.timeRange ?? 'year' }, updatedAt: new Date().toISOString() }),

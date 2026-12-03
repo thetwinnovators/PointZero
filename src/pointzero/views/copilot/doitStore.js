@@ -313,6 +313,7 @@ const WRITES = {
   'draft-statement': ['title', 'problemStatement'],
   'write-questions': ['followUpQuestions'],
   'draft-discovery': ['problemDiscovery'],
+  'intent-discovery': ['intentDiscovery'],
 }
 
 /**
@@ -631,6 +632,13 @@ export const EXECUTORS = {
       text: 'Discovery answers: drafted by Copilot from your answers, not from interviews (Copilot drafted this)',
     }]))
     return { result: step.provisional ? 'The drafted answers are used provisionally. They are listed as an assumption until you review them in Decide.' : 'You approved the drafted answers. They are listed as an assumption until you review them in Decide.' }
+  },
+  'intent-discovery': async () => {
+    await goPhase('define')
+    await clickAt('define.intent.generate', null, 'Running Intent-driven discovery')
+    narrate('Running Intent-driven discovery, one exercise at a time. It takes a few minutes.')
+    const out = await act('runIntentDiscovery')
+    return { result: `Intent-driven discovery written (${out.steps} of ${out.of} exercises).`, undo: out.undo }
   },
   'run-analysis': async (s) => {
     let h = await goPhase('analyse')

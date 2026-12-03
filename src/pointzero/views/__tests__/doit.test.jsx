@@ -248,7 +248,7 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     expect(banner()).toBeNull()
     expect(store.saved.filter((x) => x.id !== 'old')).toEqual([])
     expect(inPanel().getByText('Done (2)')).toBeTruthy()
-    expect(inPanel().getByText('Not done (9)')).toBeTruthy()
+    expect(inPanel().getByText('Not done (10)')).toBeTruthy()
   }, 20_000)
 
   it('using the page while Copilot works pauses it, and the keystroke never reaches the page (DF-7, DF-8)', async () => {

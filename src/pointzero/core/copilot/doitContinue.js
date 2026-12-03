@@ -54,6 +54,8 @@ export function remainingWork(item, { running = false } = {}) {
   const todo = []
   if (!text(item.followUpQuestions) && (discovery || keys.has('interviewGuide'))) todo.push('write-questions')
   if (discovery) todo.push('draft-discovery', 'approve-discovery')
+  // Before the stages that still run: they read its reframed request and guardrails.
+  if (toRun.length && !text(item.intentDiscovery)) todo.push('intent-discovery')
   if (toRun.length) todo.push('run-analysis')
   if (verdict) todo.push('explain-scorecard')
   if (research) todo.push('research', 'confirm-sources')

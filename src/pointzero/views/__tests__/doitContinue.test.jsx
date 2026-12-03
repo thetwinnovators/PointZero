@@ -107,8 +107,8 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     fireEvent.click(await inPanel().findByRole('button', { name: 'Continue' }))
 
     const plan = await inPanel().findByRole('region', { name: 'Plan: finish this project' }, T)
-    expect(plan.querySelectorAll('ol > li')).toHaveLength(6)
-    expect(plan.textContent).toMatch(/1\. Write the discovery questions.*2\. Draft answers to the questions.*3\. Approve the drafted answers.*4\. Run the analysis \(6 stages\).*5\. Explain the score and the verdict.*6\. Make the PDF report/)
+    expect(plan.querySelectorAll('ol > li')).toHaveLength(7)
+    expect(plan.textContent).toMatch(/1\. Write the discovery questions.*2\. Draft answers to the questions.*3\. Approve the drafted answers.*4\. Run Intent-driven discovery.*5\. Run the analysis \(6 stages\).*6\. Explain the score and the verdict.*7\. Make the PDF report/)
     expect(plan.textContent).not.toMatch(/Create the project|Approve the path|Draft the title|Approve the problem statement/)
     expect(plan.textContent).toMatch(/on your saved path\. Copilot follows it and does not change it/)
     await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
@@ -122,6 +122,7 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
     await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
+    expect(item().intentDiscovery).toMatch(/^# Intent-Driven Discovery/)             // run before the analysis, which reads it
     expect(runSprint).not.toHaveBeenCalled()                                      // the model run always asks
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
@@ -138,7 +139,7 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     expect(p.copilotSessions.at(-1)).toMatchObject({ task: 'task.continue-project', state: 'completed', sprintId: 'p1' })
     expect(p.copilotAssumptions.map((a) => a.id)).toEqual(expect.arrayContaining(['as_discovery']))
     const actions = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
-    expect(actions).toEqual(expect.arrayContaining(['doit.start requested', 'writeQuestions applied', 'draftDiscovery applied', 'doit.approve-discovery approved', 'runAnalysis applied', 'doit.export-report skipped']))
+    expect(actions).toEqual(expect.arrayContaining(['doit.start requested', 'writeQuestions applied', 'draftDiscovery applied', 'doit.approve-discovery approved', 'runIntentDiscovery applied', 'runAnalysis applied', 'doit.export-report skipped']))
     expect(actions).not.toContain('createSprint applied')
   }, 40_000)
 
@@ -153,8 +154,8 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     await say('Can you take over?')
     const plan = await inPanel().findByRole('region', { name: 'Plan: finish this project' }, T)
     expect(inPanel().queryByText('May I search the web for recent sources?')).toBeNull()   // already known
-    expect(plan.textContent).toMatch(/1\. Run the 3 stages still to do.*2\. Explain the score and the verdict.*3\. Make the PDF report/)
-    expect(plan.textContent).not.toMatch(/discovery/i)
+    expect(plan.textContent).toMatch(/1\. Run Intent-driven discovery.*2\. Run the 3 stages still to do.*3\. Explain the score and the verdict.*4\. Make the PDF report/)
+    expect(plan.textContent).not.toMatch(/discovery questions|Draft answers|Approve the drafted answers/)
     await waitFor(() => expect(inPanel().getByRole('button', { name: 'Start' }).disabled).toBe(false))
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
     await inPanel().findByText('Start the analysis (3 stages)?', {}, T)

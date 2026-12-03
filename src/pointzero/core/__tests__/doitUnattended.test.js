@@ -62,6 +62,7 @@ describe('the unattended run (UA-3, UA-7, UA-8)', () => {
     s = run(s)
     for (let i = 0; i < 3; i++) s = run(reduce(s, { type: 'preauth' }))       // create, questions, answers
     s = run(reduce(s, { type: 'provisional' }))                               // approve-discovery
+    s = run(reduce(s, { type: 'preauth' }))                                   // intent-discovery
     s = run(reduce(s, { type: 'preauth' }), 'ok')                             // run-analysis (pre-authorized)
     expect(s.steps.find((x) => x.id === 'run-analysis')).toMatchObject({ status: 'done', approvedBy: 'pre-authorized' })
     s = run(reduce(s, { type: 'preauth' }))                                   // explain-scorecard

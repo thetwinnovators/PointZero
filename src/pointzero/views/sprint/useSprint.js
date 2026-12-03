@@ -243,10 +243,13 @@ export function useSprint(id) {
     return generate('competitiveResearch', buildCompetitiveResearchPayload(base, results))
   }, [generate])
 
-  /** Intent-driven discovery: one call per exercise, each reading the previous ones. */
+  /**
+   * Intent-driven discovery: one call per exercise, each reading the previous ones.
+   * Resolves to { ok, stopped, steps, of, message } (Do it for me reads it).
+   */
   const generateIntentDiscovery = useCallback(async () => {
     const base = latest.current
-    if (!base) return
+    if (!base) return { ok: false, message: 'Open a project first.' }
     genAbort.current?.abort()
     const ctrl = new AbortController()
     genAbort.current = ctrl
@@ -254,6 +257,8 @@ export function useSprint(id) {
     setGenerateError(null)
     const head = `# Intent-Driven Discovery: ${base.conceptTitle || base.title || 'Request'}\n\n`
     let doc = head
+    let steps = 0
+    let failure = null
     setItem({ ...base, intentDiscovery: doc })
     try {
       for (const [i, stage] of DISCOVERY_STAGES.entries()) {
@@ -268,9 +273,10 @@ export function useSprint(id) {
         }
         if (!part.trim() && !ctrl.signal.aborted) throw new Error(`The model sent back nothing on the "${stage.label}" step. Ollama may be offline, or the model failed to load.`)
         doc += `${part.trim()}\n\n`
+        if (!ctrl.signal.aborted) steps++
       }
     } catch (err) {
-      if (!ctrl.signal.aborted) setGenerateError({ field: 'intentDiscovery', message: String(err?.message ?? err) })
+      if (!ctrl.signal.aborted) { failure = String(err?.message ?? err); setGenerateError({ field: 'intentDiscovery', message: failure }) }
     } finally {
       setGenerating(null)
       setDiscoveryStep(null)
@@ -280,6 +286,9 @@ export function useSprint(id) {
       const written = done ? markAI(latest.current, 'intentDiscovery', { model: OLLAMA_CONFIG.model, via: 'generate' }) : latest.current
       await save({ ...written, intentDiscovery: done ? doc.trim() : (base.intentDiscovery ?? ''), updatedAt: now() })
     }
+    const of = DISCOVERY_STAGES.length
+    const stopped = ctrl.signal.aborted
+    return { ok: steps === of, stopped, steps, of, message: failure ?? (stopped ? 'Discovery was stopped.' : null) }
   }, [save, setItem])
 
   return {
