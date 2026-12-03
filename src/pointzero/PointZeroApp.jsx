@@ -181,17 +181,18 @@ export default function PointZeroApp() {
   useEffect(() => { initModelSelection().finally(() => refreshHealth()) }, [])
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+    <div className="flex min-h-screen items-start bg-canvas text-ink">
+      {/* Copilot is a panel beside the page (PRD §9.2): opening it narrows
+          the page instead of covering it, and it runs the full height of the
+          screen, beside the navigation too (user, 2026-12-03). Below 1024 px
+          it becomes a drawer over the page (PRD §7.8). */}
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
       <a href="#main" data-pz-id="shell.skip" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-page focus:px-3 focus:py-2 focus:text-primary">
         Skip to content
       </a>
       <Header />
       <HealthBanner />
       {!helpHidden() && <WhatsNewBanner />}
-      {/* Copilot is a panel beside the page (PRD §9.2): opening it narrows
-          the page instead of covering it. Below 1024 px it becomes a drawer
-          over the page (PRD §7.8). */}
-      <div className="flex min-w-0 flex-1 items-start">
       <main id="main" className="flex min-h-[calc(100dvh-3rem)] min-w-0 flex-1 flex-col">
         <div className="flex-1">
         <PageMotion>
@@ -214,8 +215,8 @@ export default function PointZeroApp() {
         </div>
         <AppFooter />
       </main>
-      {!copilotHidden() && <CopilotPanel />}
       </div>
+      {!copilotHidden() && <CopilotPanel />}
       {!helpHidden() && <GuideLayer />}
       <ControlLayer />
       <ToastContainer />

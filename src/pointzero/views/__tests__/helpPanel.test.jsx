@@ -36,7 +36,7 @@ describe('HelpBrowser', () => {
 
   it('lists the controls on this page first, each with Show me, and not the parts every page shares', () => {
     at('/')
-    const here = screen.getByRole('region', { name: /On this page/ })
+    const here = screen.getByRole('tabpanel', { name: 'On this page' })   // its own tab (user, 2026-12-03)
     const ids = [...here.querySelectorAll('[data-pz-entity="help"]')].map((li) => li.dataset.pzEntityId)
     expect(ids).toContain('home.composer.statement')
     expect(ids.every((id) => !id.startsWith('shell.'))).toBe(true)
@@ -46,6 +46,7 @@ describe('HelpBrowser', () => {
   it('opens a topic as its own list, with Back; nothing expands in place', () => {
     const { container } = at('/')
     expect(container.querySelector('details')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Topics' }))
     fireEvent.click(screen.getByRole('button', { name: /Every page and control/ }))
     expect(screen.getByRole('heading', { name: 'Every page and control' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Projects/ }))
@@ -54,7 +55,7 @@ describe('HelpBrowser', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Every page and control' }))     // Back, named for where it goes
     expect(screen.getByRole('heading', { name: 'Every page and control' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Help' }))
-    expect(screen.getByRole('region', { name: /On this page/ })).toBeTruthy()
+    expect(screen.getByRole('tabpanel', { name: 'Topics' })).toBeTruthy()   // back to the tab you were on
     expect(container.querySelector('details')).toBeNull()
   })
 

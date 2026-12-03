@@ -78,6 +78,17 @@
       "explain": "Searches the app guide."
     },
     {
+      "id": "help.tab",
+      "label": "Help tabs",
+      "description": "The two tabs under the search box in Help: Topics, and On this page.",
+      "does": "Switches between the help topics and the controls on the page you are on.",
+      "appearsOn": [
+        "page.help"
+      ],
+      "help": "On this page lists each control here with Show me.",
+      "explain": "Help opens on the page you are on when it has help of its own."
+    },
+    {
       "id": "help.ask-copilot",
       "label": "Ask Copilot",
       "description": "Link shown when a search finds nothing.",

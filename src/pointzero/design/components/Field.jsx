@@ -63,18 +63,21 @@ function Frame({ id, label, hint, error, counter, required, action, lead = false
   )
 }
 
-export function TextField({ pzId, label, hint, error, counter, required, aiFilled = false, className = '', ...rest }) {
+// `icon` (optional) sits inside the box at the left, e.g. a search glass; with
+// no visible `label`, pass `aria-label` (user, 2026-12-03).
+export function TextField({ pzId, label, hint, error, counter, required, aiFilled = false, icon: Icon = null, className = '', ...rest }) {
   const id = useId()
   return (
     <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
       <div className="relative">
+        {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink" />}
         <input
           id={id}
           data-pz-id={pzId}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${id}-msg` : undefined}
           aria-required={required || undefined}
-          className={`${CONTROL} h-9 ${showAi(aiFilled, rest.value) ? 'pr-14' : ''} ${tone({ error, value: rest.value, aiFilled })} ${className}`}
+          className={`${CONTROL} h-9 ${Icon ? 'pl-9' : ''} ${showAi(aiFilled, rest.value) ? 'pr-14' : ''} ${tone({ error, value: rest.value, aiFilled })} ${className}`}
           {...rest}
         />
         {showAi(aiFilled, rest.value) && <FieldAiPill className="right-2 top-1/2 -translate-y-1/2" />}

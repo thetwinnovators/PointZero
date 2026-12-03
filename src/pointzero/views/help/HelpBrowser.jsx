@@ -106,6 +106,8 @@ export default function HelpBrowser({ initialQuery = '' }) {
   const results = useMemo(() => (q.trim().length > 1 ? searchManifest(manifest, q, 12) : []), [q])
   const here = pageId ? controlsOn(pageId) : []
   const herePage = manifest.pages.find((p) => p.id === pageId)
+  // Opens on the page you are on when it has help of its own, else on Topics.
+  const [tab, setTab] = useState(() => (here.length ? 'here' : 'topics'))
   const open = (topic) => setStack((s) => [...s, topic])
   const back = () => setStack((s) => s.slice(0, -1))
   const top = stack.at(-1)
@@ -159,7 +161,8 @@ export default function HelpBrowser({ initialQuery = '' }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <TextField pzId="help.search" label="Search help" type="search" value={q} onChange={(e) => { setQ(e.target.value); setStack([]) }} placeholder="For example: confirm a source, verdict" />
+      {/* No visible label; a search glass in the box instead (user, 2026-12-03). */}
+      <TextField pzId="help.search" aria-label="Search help" icon={Search} type="search" value={q} onChange={(e) => { setQ(e.target.value); setStack([]) }} placeholder="Search help, for example: verdict" />
 
       {q.trim().length > 1 ? (
         results.length ? (
@@ -181,18 +184,29 @@ export default function HelpBrowser({ initialQuery = '' }) {
           {body(top)}
         </section>
       ) : (
-        <div className="pz-page flex flex-col gap-4">
-          {here.length > 0 && (
-            <section aria-labelledby="help-here" className="flex flex-col gap-1">
-              <h3 id="help-here" className="flex items-center gap-1.5 text-caption text-ink"><Search size={12} strokeWidth={1.5} aria-hidden="true" />On this page{herePage ? `: ${herePage.title}` : ''}</h3>
-              <ul>{here.slice(0, 8).map((c) => <Row key={c.id} id={c.id} title={c.label} showable>{c.help}</Row>)}</ul>
-              {here.length > 8 && <button type="button" data-pz-id="help.topic" data-pz-entity-id={pageId} onClick={() => open({ id: 'page', page: pageId })} className="self-start text-caption text-primary hover:underline">All {here.length} on this page</button>}
+        // Two tabs (user, 2026-12-03): Topics, and the controls on this page.
+        <div className="flex flex-col gap-3">
+          <div role="tablist" aria-label="Help" className="flex border-b border-line">
+            {[['topics', 'Topics'], ['here', 'On this page']].map(([k, label]) => (
+              <button key={k} type="button" role="tab" id={`help-tab-${k}`} aria-selected={tab === k} aria-controls={`help-panel-${k}`}
+                data-pz-id="help.tab" data-pz-entity-id={k} onClick={() => setTab(k)}
+                className={`-mb-px inline-flex h-10 items-center border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === k ? 'border-primary font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'here' ? (
+            <section role="tabpanel" id="help-panel-here" aria-labelledby="help-tab-here" className="pz-page flex flex-col gap-1">
+              {herePage && <p className="text-caption text-ink">{herePage.title}</p>}
+              {here.length
+                ? <ul>{here.map((c) => <Row key={c.id} id={c.id} title={c.label} showable>{c.help}</Row>)}</ul>
+                : <p className="text-body text-ink">Nothing on this page has its own help yet. Try Topics, or search.</p>}
+            </section>
+          ) : (
+            <section role="tabpanel" id="help-panel-topics" aria-labelledby="help-tab-topics" className="pz-page flex flex-col gap-1">
+              <ul>{TOPICS.map((t) => <TopicRow key={t.id} id={t.id} icon={t.icon} title={t.title} note={t.note} onOpen={() => open({ id: t.id })} />)}</ul>
             </section>
           )}
-          <section aria-labelledby="help-topics" className="flex flex-col gap-1">
-            <h3 id="help-topics" className="text-caption text-ink">Topics</h3>
-            <ul>{TOPICS.map((t) => <TopicRow key={t.id} id={t.id} icon={t.icon} title={t.title} note={t.note} onOpen={() => open({ id: t.id })} />)}</ul>
-          </section>
         </div>
       )}
     </div>
