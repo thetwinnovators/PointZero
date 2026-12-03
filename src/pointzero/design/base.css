@@ -196,14 +196,7 @@
   }
   .pz-splash-letter { transform-box: fill-box; animation: pz-splash-letter 380ms var(--ease-out-soft) both; }
   .pz-splash-leave { animation: pz-splash-leave 360ms var(--ease-in-out-strong) forwards; }
-  /* Once the logo has finished building, it glows: a teal halo swells, then
-     settles to a soft one while the splash holds (user, 2026-12-02). */
-  @keyframes pz-splash-glow {
-    from { filter: drop-shadow(0 0 0 color-mix(in srgb, var(--color-primary) 0%, transparent)); }
-    45%  { filter: drop-shadow(0 0 22px color-mix(in srgb, var(--color-primary) 55%, transparent)); }
-    to   { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--color-primary) 35%, transparent)); }
-  }
-  .pz-splash-logo { animation: pz-splash-glow 900ms 2900ms var(--ease-out-soft) both; }
+  /* No glow around the finished logo (user, 2026-12-03: the teal halo was removed). */
   /* The gleam (user, 2026-12-02): a thin light outline of every shape, shown
      only inside a soft slanted band that wipes once across the logo, left to
      right (the band is a mask; the outline is what shines). */

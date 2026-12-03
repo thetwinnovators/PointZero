@@ -6,7 +6,7 @@
 //   1.25 s  the zero draws its outline, then fills
 //   1.95 s  the wordmark rises in, letter by letter
 //   2.70 s  a thin light outline wipes across the finished logo, left to
-//           right, and the logo settles into a soft teal glow (user, 2026-12-02)
+//           right (user, 2026-12-02); no glow around it (user, 2026-12-03)
 //   3.60 s  the splash fades and lifts away (360 ms)
 //
 // Every time the landing page (/) is loaded or refreshed (user, 2026-12-02);
@@ -54,7 +54,7 @@ export default function Splash() {
     <div className={`pz-splash fixed inset-0 z-[100] flex items-center justify-center bg-canvas ${phase === 'leave' ? 'pz-splash-leave pointer-events-none' : ''}`}
       role="status" aria-label="Loading PointZero">
       {/* Bigger (user, 2026-12-02): 560 px wide, at most 80% of a narrow screen. */}
-      <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} width="560" height={Math.round((560 * 64) / LOCKUP_WIDTH)} aria-hidden="true" focusable="false" className="pz-splash-logo h-auto max-w-[80vw] overflow-visible">
+      <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} width="560" height={Math.round((560 * 64) / LOCKUP_WIDTH)} aria-hidden="true" focusable="false" className="h-auto max-w-[80vw] overflow-visible">
         <rect x="2" y="42" width="14" height="14" rx="1.5" className="pz-splash-point fill-primary" />
         <path d={ZERO} fillRule="evenodd" pathLength="1" className="pz-splash-zero fill-ink stroke-ink" />
         <g className="fill-ink">
