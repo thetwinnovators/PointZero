@@ -68,7 +68,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
     fireEvent.click(screen.getByRole('radio', { name: /^Idea and users/ }))
     expect(screen.getByText(/Looks like: Idea and users\./)).toBeTruthy()
-    expect(screen.getByText(/You chose it\./)).toBeTruthy()
+    expect(screen.getByText(/You chose Idea and users\./)).toBeTruthy()
   })
 
   it('starting a client project saves its kind, intake and Anonymize, and opens Frame', async () => {

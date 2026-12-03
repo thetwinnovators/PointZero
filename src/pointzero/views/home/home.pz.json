@@ -299,6 +299,18 @@
       "demoRoute": "/?sample=client-questions"
     },
     {
+      "id": "home.questions.edit-description",
+      "label": "Edit (project description)",
+      "description": "Beside your project description, above the quick questions.",
+      "does": "Returns to the start box so you can change what you wrote, keeping your answers.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use Edit to change your project description.",
+      "explain": "Your answers are kept; questions that your new words answer are dropped.",
+      "demoRoute": "/?sample=questions"
+    },
+    {
       "appearsOn": [
         "page.home"
       ],

@@ -63,7 +63,7 @@ let nav = { navigate: () => {} }
 export function configureDoIt(n) { nav = { ...nav, ...n } }
 
 /** Test hook: start from a clean slate. */
-export function _resetDoIt() { tailorAbort?.abort(); state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
+export function _resetDoIt() { tailorAbort?.abort(); epoch += 1; state = { session: null, questions: [], tailoring: false, health: null, exclude: [], cursor: blankCursor, speed: 'normal', showSummary: false, notice: null, preauth: null }; looping = false; reviewBuffer = []; emit() }
 
 /** The task of the session in progress: a new project, or finishing the open one. */
 const task = () => taskFor(manifest, session()?.task ?? 'task.new-sprint')
@@ -738,9 +738,14 @@ async function dryStep(step) {
 // ── The loop ─────────────────────────────────────────────────────────────────
 
 let looping = false
+// Bumped by a reset: a loop still waiting on a step from before it stops
+// there, instead of acting on the new session (a step that outlived its run).
+let epoch = 0
 async function runLoop() {
   if (looping) return
   looping = true
+  const mine = epoch
+  const stale = () => mine !== epoch
   try {
     for (;;) {
       const s = session()
@@ -774,6 +779,7 @@ async function runLoop() {
       if (step.approval && !step.approved && s.mode !== 'dry') {
         dispatch({ type: 'gate' })
         await presentGate(step)
+        if (stale()) return
         persist()
         // Approved (or skipped) while the cursor was still on its way: carry on.
         if (session()?.state === 'running') continue
@@ -783,7 +789,9 @@ async function runLoop() {
       let out
       try {
         out = s.mode === 'dry' ? await dryStep(step) : await EXECUTORS[step.id](session(), session().steps[session().cursor])
+        if (stale()) return
       } catch (e) {
+        if (stale()) return
         dispatch({ type: 'step-failed', message: e?.message ?? String(e), fix: e?.fix ?? null, canRetry: e?.canRetry !== false })
         audit(step.id, 'failed', null, e?.message ?? String(e))
         narrate('')
@@ -809,11 +817,13 @@ async function runLoop() {
       if (pendingSave) await persist()
     }
   } finally {
+    if (!stale()) {
     looping = false
     const s = session()
     if (s && TERMINAL.has(s.state) && !state.showSummary) finish()
     // A resume or an approval that arrived while this loop was finishing.
     else if (s?.state === 'running') setTimeout(runLoop, 0)
+    }
   }
 }
 

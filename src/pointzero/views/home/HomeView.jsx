@@ -26,21 +26,22 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { startSample } from '../../core/startSample.js'
-import { GraduationCap } from 'lucide-react'
+import { GraduationCap, Pencil } from 'lucide-react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
-import { TypeTag, Question } from './StartQuestions.jsx'
+import { TypeTag, Question, PeekPanel } from './StartQuestions.jsx'
 import PathScreen from '../path/PathScreen.jsx'
 import { buildPath, pathPlanOf, timeBox, timeBoxFor } from '../../core/pathBuilder.js'
 import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle, uniqueName, maskClient } from '../../core/clientDiscovery.js'
 import { projectName } from '../../core/projectName.js'
 import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
+import StickyActionBar from '../../ui/StickyActionBar.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle } from '../../core/newSprint.js'
-import { answered, readStart, questionsToAsk, questionOf, inferProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
+import { answered, readStart, questionsToAsk, questionOf, inferProjectType, explainProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
 import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -165,6 +166,7 @@ export default function HomeView() {
 
   const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
   const inferred = inferProjectType(all)
+  const typeWhy = useMemo(() => explainProjectType(all, statement), [all, statement])
   const type = step !== 'start' ? inferred.type : inferProjectType(readStart(statement)).type
   const round2 = step !== 'start' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
   const clientName = String(answers.clientName?.value ?? '')
@@ -416,27 +418,40 @@ export default function HomeView() {
         </div>
       </form>
       ) : step === 'questions' ? (
-      <form data-pz-id="home.questions" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); goPath() }} noValidate>
+      <form data-pz-id="home.questions" className="flex flex-col gap-10" onSubmit={(e) => { e.preventDefault(); goPath() }} noValidate>
+        {/* Your words, with the landing page's marks behind the panel, and a way back to edit them (user, 2026-12-03). */}
+        <PeekPanel mark="zero">
         <div className="flex flex-col gap-1 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
-          <p className="text-caption text-ink">You wrote</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-h3 font-semibold text-primary">Your project description</p>
+            <Button pzId="home.questions.edit-description" size="sm" variant="tertiary" icon={Pencil} onClick={() => { setStep('start'); setTried(false) }} disabled={busy}>Edit</Button>
+          </div>
+          {/* The project's name above its words (user, 2026-12-03). */}
+          {title.trim() && <p className="text-lead font-semibold text-heading">{title.trim()}</p>}
           <p className="line-clamp-3 text-body text-ink">{statement.trim()}</p>
         </div>
+        </PeekPanel>
 
         {/* Until the situation is answered, "Looks like" would only be a default, then asked again (usability test, 2026-12-03). */}
-        {(!asked.includes('situation') || answered(all.situation) || typeChoice) && (
-          <TypeTag glass inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
+        {/* Asked: it sits in the situation's panel, above Skip (user, 2026-12-03); not asked: on its own. */}
+        {!asked.includes('situation') && (
+          <TypeTag glass why={typeWhy} inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
         )}
 
-        <div className="flex flex-col gap-4">
-          {asked.map((k) => (
-            <Question key={k} q={questionOf(k)} answer={answers[k]} answers={all} onAnswer={setAnswer} />
+        <div className="flex flex-col gap-10">
+          {asked.map((k, i) => (
+            <Question key={k} number={i + 1} q={questionOf(k)} answer={answers[k]} answers={all} onAnswer={setAnswer}
+              extra={k === 'situation' && (answered(all.situation) || typeChoice)
+                ? <TypeTag why={typeWhy} inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
+                : null} />
           ))}
         </div>
 
         {type === 'client' && (
+          <PeekPanel mark={asked.length + 1}>
           <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
             <legend className="sr-only">One more, about the client</legend>
-            <p aria-hidden="true" className="text-h3 font-semibold text-ink">One more, about the client</p>
+            <p aria-hidden="true" className="text-h3 font-semibold text-primary">One more, about the client</p>
             <p className="-mt-2 text-caption text-ink">Why we ask: {questionOf('clientName').why}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
@@ -468,6 +483,7 @@ export default function HomeView() {
               onChange={(e) => setAnonymize((a) => ({ ...a, enabled: e.target.checked }))}
             />
           </fieldset>
+          </PeekPanel>
         )}
         {type === 'client' && remote && (
           <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink">
@@ -476,7 +492,7 @@ export default function HomeView() {
         )}
 
         {/* The actions stay in a bar at the bottom of the screen, just above the footer (user, 2026-12-03). */}
-        <div className="pz-glass sticky bottom-[var(--pz-footer-h,45px)] z-10 flex flex-col gap-1 rounded-none px-5 py-2 md:px-7">
+        <StickyActionBar>
         <p className="pt-1 text-caption text-ink">
           Your answers point to: {recommended.outputs.map((k) => outputOf(k).name).join(', ')}. You can change them on the next screen.
         </p>
@@ -494,7 +510,7 @@ export default function HomeView() {
         {!canStart && (
           <p className="text-right text-caption font-normal text-ink" aria-live="polite">{titleCheck.reason}</p>
         )}
-        </div>
+        </StickyActionBar>
       </form>
       ) : (
       <form data-pz-id="home.path" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); finish() }} noValidate>

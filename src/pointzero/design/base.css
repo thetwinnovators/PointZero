@@ -163,7 +163,10 @@
   }
 
   /* A page settles in when you arrive on it. */
-  .pz-page { animation: pz-rise 320ms var(--ease-out-soft) both; }
+  /* backwards, not both: once it has settled the page keeps no transform, so
+     the home page's waves (position: fixed) stay the size of the window on a
+     long page too, instead of stretching over it (user, 2026-12-03). */
+  .pz-page { animation: pz-rise 320ms var(--ease-out-soft) backwards; }
 
   /* Loading placeholders: a slow sweep of the page colour across a line-grey block. */
   @keyframes pz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }

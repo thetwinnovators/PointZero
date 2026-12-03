@@ -128,6 +128,67 @@ export function inferProjectType(answers = {}) {
   return { type: 'idea', why: s === 'idea' ? 'You said it is your own idea.' : 'Nothing points to a client or an existing product.', overridden: false }
 }
 
+// ── Why that type (user, 2026-12-03: "explain its conclusion") ───────────────
+
+// What a description says that bears on the type. Read by rule, on this
+// computer; each finding quotes the words it came from.
+const SIGNALS = [
+  { kind: 'client', says: 'a client', re: /\b(?:our|my|a|the) client\b|\bclients? (?:asked|hired|wants?|needs?)\b|\basked (?:us|me)\b|\bfor (?:a|our|my) client\b/i },
+  { kind: 'product', says: 'a product you already have', re: /\b(?:our|my) (?:app|product|platform|service|tool|site|website|customers)\b|\bexisting (?:app|product|customers|users)\b/i },
+  { kind: 'idea', says: 'something to build', re: /\bthe idea is\b|\bI (?:want|plan) to build\b|\b(?:an?|new) (?:app|tool|service|platform|product|device|sensor|marketplace|subscription)\b/i },
+  { kind: 'people', says: 'the people it is for', re: /\b(?:users?|customers?|members?|owners?|freelancers?|patients|students|parents|shoppers|employees)\b/i },
+]
+
+/** A few words around a match, for a quote. */
+function around(text, index, length) {
+  const before = text.slice(0, index).match(/(?:\S+\s+){0,4}$/)?.[0] ?? ''
+  const after = text.slice(index + length).match(/^\S*(?:\s+\S+){0,5}/)?.[0] ?? ''
+  const start = index - before.length, end = index + length + after.length
+  const quote = text.slice(start, end).replace(/\s+/g, ' ').replace(/[.,;:]+$/, '').trim()
+  return `${start > 0 ? '…' : ''}${quote}${end < text.length ? '…' : ''}`
+}
+
+/** What a description says about the kind of project: [{ kind, says, quote }]. */
+export function readSignals(text = '') {
+  const t = String(text)
+  return SIGNALS.flatMap(({ kind, says, re }) => {
+    const m = t.match(re)
+    return m ? [{ kind, says, quote: around(t, m.index, m[0].length) }] : []
+  })
+}
+
+const INTENT = { idea: 'idea', client: 'client', product: 'product' }
+const TYPE_FOR = { idea: 'idea', client: 'client', product: 'mixed' }
+
+/**
+ * Why the project looks like its type, from your answers and your own words:
+ * what you said you want, what your description says, and what that means.
+ * @returns {string[]} sentences, in order
+ */
+export function explainProjectType(answers = {}, statement = '') {
+  const inferred = inferProjectType(answers)
+  const t = PROJECT_TYPES[inferred.type]
+  const s = answers.situation
+  const signals = readSignals(statement)
+  const out = []
+  if (inferred.overridden) out.push(`You chose ${t.label}.`)
+  else if (answered(s)) {
+    const said = optionLabel('situation', s.value).replace(/^I want to /, '').replace(/\bmy\b/g, 'your')
+    out.push(s.by === 'copilot' ? `Copilot assumed you want to ${said}.` : `You want to ${said}.`)
+  }
+  const named = signals.filter((x) => x.kind !== 'people').slice(0, 2)
+  if (named.length) out.push(`Your description points to ${named.map((x) => `${x.says} (“${x.quote}”)`).join(' and ')}.`)
+  else out.push('Your description does not mention a client, a product you have, or something to build.')
+  const people = signals.find((x) => x.kind === 'people')
+  if (people && inferred.type !== 'client') out.push(`It also names the people it is for (“${people.quote}”), so their needs are part of the path.`)
+  out.push(`So PointZero treats it as ${t.label.toLowerCase()}: ${t.text.charAt(0).toLowerCase()}${t.text.slice(1)}`)
+  // Your words point elsewhere than the type: say so, and how to change it.
+  const other = named.map((x) => TYPE_FOR[INTENT[x.kind]]).find((k) => k && k !== inferred.type)
+  if (other) out.push(`If it is really ${other === 'client' ? 'for a client' : other === 'mixed' ? 'about a product you have' : 'your own idea'}, choose ${PROJECT_TYPES[other].label} under Change.`)
+  else if (s?.value === 'exploring' && !named.length) out.push('With no idea yet, you can score ideas as they come up; choose Idea and users to start from the people instead.')
+  return out
+}
+
 /** The existing workspace a type opens in, until the path-driven workspace (P4). */
 export const modeForType = (type) => (type === 'client' ? 'client_discovery' : 'idea')
 
