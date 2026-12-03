@@ -21,6 +21,7 @@ import { STAGE_KEYS, STAGE_ERROR_TEXT, STAGE_EXPECTED } from '../stageMeta.js'
 import { PILLAR_NAMES, canonicalPillar } from '../pillars.js'
 import { buildGeneratePRDPayload } from '../sprintChatBridge.js'
 import { DOIT_RE } from './doit.js'
+import { CONTINUE_RE, remainingWork, nothingLeftText } from './doitContinue.js'
 import { isClientProject } from '../clientDiscovery.js'
 import { parseImageCommand, improvePromptMessages, finalPrompt, IMAGE_TOOL } from './imageTool.js'
 
@@ -51,6 +52,17 @@ export const COMMANDS = [
   { cmd: '/compare', hint: 'compare this project with others' },
   { cmd: '/whatif', hint: 'the verdict with other pillar scores, e.g. /whatif Viability 7 Desirability 8' },
 ]
+
+/**
+ * Do it for me on the open project: what is left is worked out by code
+ * (doitContinue.js); the panel then asks what it needs and shows the plan.
+ */
+function takeOver(item, request, env = {}) {
+  const work = remainingWork(item, { running: env.running })
+  if (!work.ok) return reply(work.reason, 'none')
+  if (!work.todo.length) return reply(nothingLeftText(work), 'project')
+  return reply('I can take over the rest of this project while you watch. The plan below has only what is still to do on your path; nothing starts until you approve it.', 'project', { doit: { request, continue: true }, refs: ['concept.do-it-for-me'] })
+}
 
 /** "/retry 3" → { command: 'retry', arg: '3' } or null. */
 export function parseCommand(text) {
@@ -139,6 +151,8 @@ export async function respond(o) {
     switch (cmd.command) {
       case 'do': {
         if (isClientProject(item)) return reply('Do it for me works on idea projects. In a client project you fill in Frame yourself; I can explain any field or suggest what to ask the client.', 'manifest')
+        // /do on its own in an open project: take over the rest of it.
+        if (item && !cmd.arg) return takeOver(item, '/do', env)
         // Do it for me (Copilot update §4). The panel starts it: questions,
         // then a plan you approve. Nothing changes here.
         const request = cmd.arg || String(env.composer?.problemStatement ?? '')
@@ -287,6 +301,10 @@ ${sprintFacts(item).slice(0, 1500)}
         return reply(`I don't know /${cmd.command}. Commands: ${COMMANDS.map((c) => c.cmd).join(', ')}.`, 'none')
     }
   }
+
+  // "Do it for me", "take over", "finish this project" in an open project:
+  // Copilot takes over what is still to do on its path. Never the model's own plan.
+  if (item && CONTINUE_RE.test(text)) return takeOver(item, text, env)
 
   // "Start a research on …" outside a sprint: offer Do it for me.
   if (!item && DOIT_RE.test(text)) return reply('I can do this for you while you watch. First a few questions, then a plan for you to approve.', 'manifest', { doit: { request: text }, refs: ['concept.do-it-for-me'] })

@@ -411,6 +411,27 @@
       "explain": "Removing an output others need asks first."
     },
     {
+      "id": "path.output.toggle",
+      "label": "Add to the path",
+      "description": "The tick box at the top of an output card in the picker.",
+      "does": "Adds the output to the path, or takes it off.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Tick to add, untick to remove.",
+      "explain": "Outputs another output needs are added with it; removing one others need asks first."
+    },
+    {
       "id": "path.output.example",
       "label": "See an example",
       "description": "On each output card.",

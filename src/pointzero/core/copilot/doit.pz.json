@@ -287,6 +287,151 @@
           "seconds": 10
         }
       ]
+    },
+    {
+      "id": "task.continue-project",
+      "title": "Finish this project",
+      "intro": "Takes over the open project and works through what is still to do on its path. Only the steps still to do are in the plan, worked out from the project as it is now.",
+      "inputs": [
+        {
+          "id": "webResearch",
+          "label": "Web research",
+          "required": true,
+          "question": "May I search the web for recent sources?",
+          "why": "Your path includes the evidence panel. Web sources are the evidence that can lift a verdict to Build. Your queries leave this computer.",
+          "options": [
+            "Yes",
+            "No"
+          ],
+          "assume": "No",
+          "freeText": false
+        }
+      ],
+      "steps": [
+        {
+          "id": "write-questions",
+          "label": "Write the discovery questions",
+          "does": "Generates the follow-up questions in Define.",
+          "why": "The analysis reads the answers to them.",
+          "anchor": "define.questions.generate",
+          "action": "action.write-questions",
+          "model": true,
+          "reversible": true,
+          "seconds": 40
+        },
+        {
+          "id": "draft-discovery",
+          "label": "Draft answers to the questions",
+          "does": "Answers the questions in the target user's voice, using what the project already says.",
+          "why": "The analysis cannot run without answers. They are assumptions until you review them.",
+          "anchor": "sprint.generated.text",
+          "entity": "define.interview.generate",
+          "action": "action.draft-discovery",
+          "model": true,
+          "reversible": true,
+          "dependsOn": [
+            "write-questions"
+          ],
+          "seconds": 60
+        },
+        {
+          "id": "approve-discovery",
+          "label": "Approve the drafted answers",
+          "does": "Shows the drafted answers for you to edit and approve.",
+          "why": "They feed every stage. They stay listed as assumptions, and the verdict stays Provisional, until you review them in Decide.",
+          "anchor": "sprint.generated.text",
+          "entity": "define.interview.generate",
+          "gate": {
+            "id": "discovery-answers",
+            "class": "soft"
+          },
+          "dependsOn": [
+            "draft-discovery"
+          ],
+          "seconds": 5
+        },
+        {
+          "id": "run-analysis",
+          "label": "Run the analysis",
+          "does": "Runs the stages your path still needs and waits for them; a failed stage can be retried.",
+          "why": "The stages produce the scorecard the verdict is computed from.",
+          "anchor": "analyse.run.start",
+          "action": "action.run-analysis",
+          "gate": {
+            "id": "start-run",
+            "class": "hard"
+          },
+          "dependsOn": [
+            "approve-discovery"
+          ],
+          "seconds": 300,
+          "modelCalls": 6
+        },
+        {
+          "id": "explain-scorecard",
+          "label": "Explain the score and the verdict",
+          "does": "Opens Decide, highlights the verdict and explains it from PointZero's own calculation.",
+          "why": "So you can see why it is what it is, and what would change it.",
+          "anchor": "decide.verdict",
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 6,
+          "reversible": true
+        },
+        {
+          "id": "research",
+          "label": "Search the web for recent sources",
+          "does": "Turns on web research for this project and searches for the pillars without backed evidence.",
+          "why": "Confirmed web sources are what can lift a verdict to Build.",
+          "anchor": "decide.research.enable",
+          "action": "action.start-research",
+          "gate": {
+            "id": "send-queries-off-machine",
+            "class": "hard"
+          },
+          "when": "webResearch",
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 120,
+          "modelCalls": 3
+        },
+        {
+          "id": "confirm-sources",
+          "label": "Your turn: confirm the sources you trust",
+          "does": "Opens the pillars so you can confirm or reject each source. Copilot waits.",
+          "why": "Only you can confirm evidence. Copilot never does.",
+          "anchor": "decide.pillar.toggle",
+          "gate": {
+            "id": "confirm-evidence",
+            "class": "human"
+          },
+          "dependsOn": [
+            "research"
+          ],
+          "seconds": 60
+        },
+        {
+          "id": "export-report",
+          "label": "Make the PDF report",
+          "does": "Makes the project report as a PDF and downloads it.",
+          "why": "A report you can share. You choose whether to make it.",
+          "anchor": "build.export.pdf",
+          "action": "action.export-pdf",
+          "gate": {
+            "id": "generate-report",
+            "class": "hard"
+          },
+          "optional": true,
+          "dependsOn": [
+            "run-analysis"
+          ],
+          "seconds": 10
+        }
+      ]
     }
   ],
   "actions": [

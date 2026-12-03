@@ -48,7 +48,7 @@ export default function IntentMap({ item, map, selected, onSelect }) {
     const ro = new ResizeObserver(draw)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [map, selected]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, selected])
 
   const describe = (e) => {
     const k = INTENT_KINDS[e.kind]

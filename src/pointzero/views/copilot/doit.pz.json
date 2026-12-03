@@ -865,6 +865,21 @@
       "explain": "The path comes from PointZero's rules, not from Copilot. Change it after under Your outputs."
     },
     {
+      "id": "doit.plan.left",
+      "label": "Left for you",
+      "description": "In the Do it for me plan for an open project, below Approvals.",
+      "does": "Names what Copilot leaves for you on the project's path: outputs it does not make yet, outputs that are out of date, and drafts that wait for your review.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Make, regenerate or keep these from Your outputs, and review drafts in Review.",
+      "explain": "Copilot follows the saved path and never changes it, and it does not remake an out-of-date output without you."
+    },
+    {
       "id": "doit.preauth.allow",
       "label": "Pre-authorize",
       "description": "A step an unattended run may do without asking.",

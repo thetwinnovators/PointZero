@@ -10,6 +10,15 @@
   ],
   "components": [
     {
+      "id": "dialog.backdrop",
+      "label": "Outside the dialog",
+      "description": "The dimmed page around an open dialog.",
+      "does": "Closes the dialog without saving, like Cancel or Esc.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build", "page.settings", "page.help"],
+      "help": "Select outside a dialog, or press Esc, to close it.",
+      "explain": "Closing a dialog this way changes nothing: only its own buttons save."
+    },
+    {
       "id": "shell.home",
       "label": "PointZero",
       "description": "The PointZero name at the top left of every page.",
