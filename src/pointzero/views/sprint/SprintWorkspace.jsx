@@ -15,6 +15,7 @@ import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
+import StickyActionBar from '../../ui/StickyActionBar.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { pendingCount } from '../../core/review.js'
 import ReviewView from '../review/ReviewView.jsx'
@@ -53,7 +54,8 @@ const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecideP
  * primary and the header gives only the reason. Build's own job (the launch
  * kit) keeps the primary, so the header's step is secondary there.
  */
-const ON_SCREEN = { analyse: ['run'], decide: ['gather-evidence'] }
+// Define's questions and answers are their own controls on the page (user, 2026-12-03).
+const ON_SCREEN = { define: ['generate-questions', 'answer-questions'], analyse: ['run'], decide: ['gather-evidence'] }
 function headerAction(nba, phase, item) {
   if (!nba) return 'none'
   if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
@@ -201,14 +203,16 @@ export default function SprintWorkspace() {
     <div className="flex flex-col">
       <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
         {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
-            <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
-            <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
-            <span aria-current="page" className="truncate">{projectName(item)}</span>
-          </nav>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={projectName(item)}>{projectName(item)}</h1>
+        {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
+            name, its status, then Outputs and the PDF. The next step is not up
+            here; it sits at the end of the phase, by the work it follows. */}
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-6 pt-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
+              <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
+              <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
+            </nav>
+            <h1 className="min-w-[12rem] max-w-full flex-1 truncate text-h3 font-semibold text-heading" title={projectName(item)}>{projectName(item)}</h1>
             {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
             {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
             <StatusChip status={s.running ? 'running' : item.status} />
@@ -220,14 +224,6 @@ export default function SprintWorkspace() {
             {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
             <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
             <ReportButton item={item} latest={s.latest} />
-            <div className="flex items-center gap-2">
-              <span className="hidden text-caption font-normal text-ink lg:inline" id="nba-reason">{nba.reason}</span>
-              {headerKind !== 'none' && (
-                <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
-                  {nba.label}
-                </Button>
-              )}
-            </div>
           </div>
           {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
           {nameSuggestion(item) && (
@@ -254,6 +250,21 @@ export default function SprintWorkspace() {
           </div>
         )}
         {reviewing ? <ReviewView s={s} /> : <View s={s} next={headerKind === 'none' ? nba.id : null} />}
+        {/* The next step, at the end of the phase's work (user, 2026-12-03: it was in
+            the header, away from where it applies). Not shown when the phase already
+            has that action on screen. */}
+        {headerKind !== 'none' && (
+          <div className="mt-8">
+            <StickyActionBar>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <span className="text-caption font-normal text-ink" id="nba-reason">{nba.reason}</span>
+                <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
+                  {nba.label}
+                </Button>
+              </div>
+            </StickyActionBar>
+          </div>
+        )}
         <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
       </div>
     </div>

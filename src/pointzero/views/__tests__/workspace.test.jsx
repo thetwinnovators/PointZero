@@ -55,7 +55,7 @@ describe('workspace', () => {
     expect(screen.getByRole('tab', { name: /Decide/, selected: true })).toBeTruthy()
     // The screen has the next step's button, so it is the primary and the header gives only the reason (PZ-UX-011).
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]')).toBeNull()
-    expect(document.getElementById('nba-reason').textContent).toMatch(/BUILD needs it on 60%/)
+    expect(document.getElementById('nba-reason')).toBeNull()   // the header no longer carries the next step (user, 2026-12-03)
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
     expect(gather[0].className).toMatch(/\bbg-primary\b/)

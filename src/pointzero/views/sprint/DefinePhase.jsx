@@ -42,19 +42,39 @@ function ProblemCard({ s }) {
     if (andRun) s.run()
   }
 
+  // Compact (user, 2026-12-03): by now the problem is set, so it is a short
+  // strip: the label, the statement, its marks, and Improve and Edit beside it.
+  if (!editing) {
+    return (
+      <section id="define-problem" aria-labelledby="define-problem-h"
+        className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-md border border-line bg-page px-5 py-3 shadow-card">
+        <h2 id="define-problem-h" className="flex shrink-0 items-center gap-2 pt-0.5 text-body font-semibold text-heading">
+          <FileText size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Problem
+        </h2>
+        <p className="min-w-[16rem] flex-1 whitespace-pre-wrap text-body text-ink" data-pz-review-target="problemStatement">
+          {item.problemStatement || 'No problem statement yet. Select Edit to add one.'}
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ReviewBadge item={item} target="problemStatement" />
+          <OriginChip origin={originOf(item, 'problemStatement')} />
+          {!s.running && (
+            <>
+              <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={Sparkles} onClick={() => askCopilot('/improve')}>Improve with Copilot</Button>
+              <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
+                Edit
+              </Button>
+            </>
+          )}
+        </div>
+      </section>
+    )
+  }
+
   return (
     <Section
       id="define-problem"
       title="Problem"
       icon={FileText}
-      actions={!editing && !s.running && (
-        <>
-        <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={Sparkles} onClick={() => askCopilot('/improve')}>Improve with Copilot</Button>
-        <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
-          Edit
-        </Button>
-        </>
-      )}
     >
       {editing ? (
         <div className="flex flex-col gap-3">
