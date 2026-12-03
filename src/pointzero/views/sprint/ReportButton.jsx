@@ -11,7 +11,7 @@
 // reason and the Markdown instead, which is made in the browser.
 
 import { useEffect, useRef, useState } from 'react'
-import { FileText, ChevronDown, Download, FileDown, Lock } from 'lucide-react'
+import { FileText, ChevronDown, Download, FileDown, Lock, Check } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { reportSections, reportCompleteness, ALWAYS } from '../../core/reportOutline.js'
@@ -80,10 +80,10 @@ export default function ReportButton({ item, latest }) {
         aria-expanded={open} aria-controls="report-panel" onClick={() => setOpen((o) => !o)} className="-ml-px rounded-l-none" />
       {open && (
         <div id="report-panel" role="dialog" aria-label="Project report" data-pz-id="report.panel" tabIndex={-1}
-          className="outline-none absolute right-0 top-full z-30 mt-2 flex w-80 flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
+          className="outline-none absolute right-0 top-full z-30 mt-2 flex w-[28rem] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
           <div>
             <p className="text-h3 text-ink">Project report</p>
-            <p className="text-caption text-ink">{c.text}. Untick a section to leave it out of the PDF; one not reached yet prints as Not completed.</p>
+            <p className="text-caption text-ink">{c.text}. Untick a section to leave it out of the PDF. A section without a Completed mark prints as Not completed.</p>
           </div>
           {error && (
             <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">
@@ -94,14 +94,14 @@ export default function ReportButton({ item, latest }) {
             <div key={g.label ?? 'all'} className="flex flex-col gap-1">
               {g.label && <p className="text-caption font-medium text-ink">{g.label}</p>}
               {/* Both anchors are written out so the manifest check finds them: data-pz-id="report.sections.path" and data-pz-id="report.sections.other". */}
-              <ul className="flex flex-col gap-1" aria-label={g.label ?? 'Sections'} data-pz-id={g.id}>
+              <ul className="flex flex-col divide-y divide-line border-y border-line" aria-label={g.label ?? 'Sections'} data-pz-id={g.id}>
                 {g.list.map((s) => (
-                  <li key={s.key} className="flex items-center gap-2 text-body text-ink">
+                  <li key={s.key} className="flex items-center gap-2 py-2 text-body text-ink">
                     <span className="flex-1">
                       <Checkbox pzId="report.section" data-pz-entity-id={s.key} checked={!skip.includes(s.key)}
                         onChange={(e) => toggle(s.key, e.target.checked)} label={s.title} />
                     </span>
-                    {!s.done && <span className="text-caption text-ink">Not completed</span>}
+                    {s.done && <span className="flex items-center gap-1 text-caption font-medium text-build"><Check size={16} aria-hidden="true" />Completed</span>}
                   </li>
                 ))}
               </ul>

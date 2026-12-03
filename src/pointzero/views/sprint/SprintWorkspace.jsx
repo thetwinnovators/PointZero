@@ -210,7 +210,7 @@ export default function SprintWorkspace() {
             here; it sits at the end of the phase, by the work it follows. */}
         {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
         <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-6">
-          <div className="mb-4 mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="my-10 flex flex-wrap items-center gap-x-3 gap-y-2">
             <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
               <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
               <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />

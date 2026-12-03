@@ -1,6 +1,6 @@
 // src/pointzero/views/components/StickyNote.jsx
 import { useState, useEffect } from 'react'
-import { DollarSign, Heart, Clock, ShieldAlert, Users, Zap, X, OctagonAlert, TriangleAlert, Info } from 'lucide-react'
+import { DollarSign, Heart, Clock, ShieldAlert, Users, Zap, X, OctagonAlert, TriangleAlert, Info, Pencil } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 
 // ── Category icon map ──────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ const SEVERITY_LABEL = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function StickyNote({ painPoint, isHighlighted = false, isDimmed = false, onClick = () => {} }) {
+export default function StickyNote({ painPoint, isHighlighted = false, isDimmed = false, onClick = () => {}, onEdit = null }) {
   const [expanded, setExpanded] = useState(false)
 
   // Close on Escape key — hook must run before any early return (rules-of-hooks)
@@ -114,7 +114,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
       {/* ── Expanded overlay ───────────────────────────────────────────────────── */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-subtle p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-6"
           data-pz-id="analyse.ideation.note-backdrop"
           onClick={(e) => { if (e.target === e.currentTarget) handleClose(e) }}
         >
@@ -151,6 +151,14 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             )}
 
             <div className="mt-3 text-caption font-normal text-ink"><span className="pz-code">{id}</span></div>
+
+            {/* Edit what the AI wrote (user, 2026-12-03). */}
+            {onEdit && (
+              <div className="mt-5">
+                <Button pzId="analyse.ideation.note-edit" data-pz-entity-id={id} variant="secondary" size="sm" icon={Pencil}
+                  onClick={(e) => { handleClose(e); onEdit(painPoint) }}>Edit pain point</Button>
+              </div>
+            )}
 
             <div className="mt-4 text-center text-caption font-normal text-ink">
               Press <kbd className="rounded-xs border border-line bg-page px-1 py-0.5 text-caption">Esc</kbd> or click outside to close

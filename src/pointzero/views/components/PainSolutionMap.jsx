@@ -1,6 +1,6 @@
 // src/pointzero/views/components/PainSolutionMap.jsx
 import { useState, useRef, useEffect } from 'react'
-import { Plus, X, Lightbulb, MapPin, Target, Check } from 'lucide-react'
+import { Plus, X, Lightbulb, MapPin, Target, Check, Pencil } from 'lucide-react'
 import StickyNote from './StickyNote.jsx'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea } from '../../design/components/Field.jsx'
@@ -77,16 +77,17 @@ function ArrowOverlay({ paths }) {
 const SEVERITY_OPTIONS = ['critical', 'significant', 'minor']
 const CATEGORY_OPTIONS = ['emotional', 'financial', 'time', 'risk', 'social', 'productivity']
 
-// Note colour choices — design tokens only. `value` is what gets saved as
-// noteColor (undefined = tinted by severity, as before).
+// Note colour choices — the sticky-note pastels (user, 2026-12-03). `value` is
+// what gets saved as noteColor (undefined = the colour the note is given).
+// A new id for something the user adds; outside the components so render stays pure.
+function freshId(prefix) { return `${prefix}${Date.now()}` }
+
 const NOTE_PALETTE = [
-  { id: 'auto',    value: undefined,                   label: 'By severity', cls: 'bg-page' },
-  { id: 'subtle',  value: 'var(--color-subtle)',       label: 'Grey',        cls: 'bg-subtle' },
-  { id: 'primary', value: 'var(--color-primary-tint)', label: 'Teal',        cls: 'bg-primary-tint' },
-  { id: 'copilot', value: 'var(--color-copilot-tint)', label: 'Purple',      cls: 'bg-copilot-tint' },
-  { id: 'build',   value: 'var(--color-build-tint)',   label: 'Green',       cls: 'bg-build-tint' },
-  { id: 'park',    value: 'var(--color-park-tint)',    label: 'Sand',        cls: 'bg-park-tint' },
-  { id: 'drop',    value: 'var(--color-drop-tint)',    label: 'Rose',        cls: 'bg-drop-tint' },
+  { id: 'auto',    value: undefined,                     label: 'Automatic', cls: 'bg-page' },
+  { id: 'yellow',  value: 'var(--color-note-yellow)',    label: 'Yellow',    cls: 'bg-note-yellow' },
+  { id: 'teal',    value: 'var(--color-note-teal)',      label: 'Teal',      cls: 'bg-note-teal' },
+  { id: 'magenta', value: 'var(--color-note-magenta)',   label: 'Magenta',   cls: 'bg-note-magenta' },
+  { id: 'blush',   value: 'var(--color-note-blush)',     label: 'Blush',     cls: 'bg-note-blush' },
 ]
 
 // Dialog panel; the backdrop (with its own anchor) is written by each caller.
@@ -107,34 +108,31 @@ function backdropClose(onClose) {
   return (e) => { if (e.target === e.currentTarget) onClose() }
 }
 
-function AddPainCard({ onAdd }) {
-  const [open,        setOpen]        = useState(false)
-  const [title,       setTitle]       = useState('')
-  const [description, setDescription] = useState('')
-  const [severity,    setSeverity]    = useState('significant')
-  const [category,    setCategory]    = useState('emotional')
-  const [persona,     setPersona]     = useState('')
-  const [noteColor,   setNoteColor]   = useState(NOTE_PALETTE[0].value)  // default: by severity
-
-  function reset() {
-    setTitle(''); setDescription(''); setSeverity('significant')
-    setCategory('emotional'); setPersona(''); setNoteColor(NOTE_PALETTE[0].value)
-  }
-  function handleClose() { setOpen(false); reset() }
+/**
+ * The pain-point form in a dialog: a new one, or (`initial`) one to edit,
+ * the AI's included (user, 2026-12-03). `onSave` gets the whole pain point.
+ */
+function PainDialog({ initial = null, onSave, onClose }) {
+  const editing = !!initial
+  const [title,       setTitle]       = useState(initial?.title ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
+  const [severity,    setSeverity]    = useState(initial?.severity ?? 'significant')
+  const [category,    setCategory]    = useState(initial?.category ?? 'emotional')
+  const [persona,     setPersona]     = useState(initial?.affectedPersona ?? '')
+  const [noteColor,   setNoteColor]   = useState(initial?.noteColor ?? NOTE_PALETTE[0].value)
 
   useEffect(() => {
-    if (!open) return
-    function onKey(e) { if (e.key === 'Escape') handleClose() }
+    function onKey(e) { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [onClose])
 
   function handleSubmit(e) {
     e.preventDefault()
     if (!title.trim()) return
-    onAdd({
-      id:              `pp_u${Date.now()}`,
+    onSave({
+      ...(initial ?? {}),
+      id:              initial?.id ?? freshId('pp_u'),
       title:           title.trim(),
       description:     description.trim() || null,
       severity,
@@ -142,9 +140,123 @@ function AddPainCard({ onAdd }) {
       affectedPersona: persona.trim() || null,
       noteColor:       noteColor !== NOTE_PALETTE[0].value ? noteColor : undefined,
     })
-    handleClose()
+    onClose()
   }
 
+  const heading = editing ? 'Edit pain point' : 'New pain point'
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-6"
+      data-pz-id="analyse.ideation.pain-backdrop"
+      onClick={backdropClose(onClose)}
+    >
+    <ModalPanel label={heading}>
+      <div className="absolute right-3 top-3">
+        <Button pzId="analyse.ideation.pain-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
+      </div>
+
+      <div className="mb-4 text-h3 text-ink">{heading}</div>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <TextField
+          pzId="analyse.ideation.pain-title"
+          label="Title"
+          required
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g. Too much manual work"
+          autoFocus
+        />
+
+        <TextArea
+          pzId="analyse.ideation.pain-description"
+          label="Description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Optional detail…"
+          rows={3}
+        />
+
+        <div className="flex gap-3">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <label htmlFor="pz-pain-severity" className="text-caption text-ink">Severity</label>
+            <select
+              id="pz-pain-severity"
+              data-pz-id="analyse.ideation.pain-severity"
+              value={severity}
+              onChange={(e) => setSeverity(e.target.value)}
+              className={SELECT_CLASS}
+            >
+              {SEVERITY_OPTIONS.map((o) => (
+                <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex flex-1 flex-col gap-1.5">
+            <label htmlFor="pz-pain-category" className="text-caption text-ink">Category</label>
+            <select
+              id="pz-pain-category"
+              data-pz-id="analyse.ideation.pain-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={SELECT_CLASS}
+            >
+              {CATEGORY_OPTIONS.map((o) => (
+                <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <TextField
+          pzId="analyse.ideation.pain-persona"
+          label="Affected persona"
+          value={persona}
+          onChange={(e) => setPersona(e.target.value)}
+          placeholder="e.g. Freelance designer"
+        />
+
+        {/* Colour picker */}
+        <div>
+          <div className="mb-1.5 text-caption text-ink">Note colour</div>
+          <div className="flex flex-wrap gap-2">
+            {NOTE_PALETTE.map((c) => {
+              const selected = noteColor === c.value
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  data-pz-id="analyse.ideation.pain-color"
+                  data-pz-entity-id={c.id}
+                  title={c.label}
+                  aria-label={c.label}
+                  aria-pressed={selected}
+                  onClick={() => setNoteColor(c.value)}
+                  className={`flex h-8 w-8 items-center justify-center rounded-sm border text-ink ${c.cls} ${selected ? 'border-2 border-primary' : 'border-ink-muted'}`}
+                >
+                  {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="mt-1 flex gap-2">
+          <Button pzId="analyse.ideation.pain-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
+            {editing ? 'Save changes' : 'Add pain point'}
+          </Button>
+          <Button pzId="analyse.ideation.pain-cancel" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </ModalPanel>
+    </div>
+  )
+}
+
+function AddPainCard({ onAdd }) {
+  const [open, setOpen] = useState(false)
   return (
     <>
       {/* Placeholder card — same min-height as a sticky note */}
@@ -152,128 +264,19 @@ function AddPainCard({ onAdd }) {
         type="button"
         data-pz-id="analyse.ideation.add-pain"
         onClick={() => setOpen(true)}
-        className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:bg-primary-tint"
+        className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:border-primary hover:bg-primary-tint"
       >
         <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         <span className="text-caption font-medium">Add pain point</span>
       </button>
-
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-subtle p-6"
-          data-pz-id="analyse.ideation.pain-backdrop"
-          onClick={backdropClose(handleClose)}
-        >
-        <ModalPanel label="New pain point">
-          <div className="absolute right-3 top-3">
-            <Button pzId="analyse.ideation.pain-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={handleClose} />
-          </div>
-
-          <div className="mb-4 text-h3 text-ink">New pain point</div>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-            <TextField
-              pzId="analyse.ideation.pain-title"
-              label="Title"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Too much manual work"
-              autoFocus
-            />
-
-            <TextArea
-              pzId="analyse.ideation.pain-description"
-              label="Description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional detail…"
-              rows={2}
-            />
-
-            <div className="flex gap-3">
-              <div className="flex flex-1 flex-col gap-1.5">
-                <label htmlFor="pz-pain-severity" className="text-caption text-ink">Severity</label>
-                <select
-                  id="pz-pain-severity"
-                  data-pz-id="analyse.ideation.pain-severity"
-                  value={severity}
-                  onChange={(e) => setSeverity(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  {SEVERITY_OPTIONS.map((o) => (
-                    <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-1 flex-col gap-1.5">
-                <label htmlFor="pz-pain-category" className="text-caption text-ink">Category</label>
-                <select
-                  id="pz-pain-category"
-                  data-pz-id="analyse.ideation.pain-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className={SELECT_CLASS}
-                >
-                  {CATEGORY_OPTIONS.map((o) => (
-                    <option key={o} value={o}>{o.charAt(0).toUpperCase() + o.slice(1)}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <TextField
-              pzId="analyse.ideation.pain-persona"
-              label="Affected persona"
-              value={persona}
-              onChange={(e) => setPersona(e.target.value)}
-              placeholder="e.g. Freelance designer"
-            />
-
-            {/* Colour picker */}
-            <div>
-              <div className="mb-1.5 text-caption text-ink">Note colour</div>
-              <div className="flex flex-wrap gap-2">
-                {NOTE_PALETTE.map((c) => {
-                  const selected = noteColor === c.value
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      data-pz-id="analyse.ideation.pain-color"
-                      data-pz-entity-id={c.id}
-                      title={c.label}
-                      aria-label={c.label}
-                      aria-pressed={selected}
-                      onClick={() => setNoteColor(c.value)}
-                      className={`flex h-8 w-8 items-center justify-center rounded-sm border text-ink ${c.cls} ${selected ? 'border-2 border-primary' : 'border-ink-muted'}`}
-                    >
-                      {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="mt-1 flex gap-2">
-              <Button pzId="analyse.ideation.pain-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
-                Add pain point
-              </Button>
-              <Button pzId="analyse.ideation.pain-cancel" variant="secondary" onClick={handleClose}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </ModalPanel>
-        </div>
-      )}
+      {open && <PainDialog onSave={onAdd} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
 // ── Solution card ─────────────────────────────────────────────────────────────
 
-function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
+function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
   if (!solution) return null
 
   const { id, title, pitch, mechanism, v1Scope, successSignal, addressesPainIds = [] } = solution
@@ -281,11 +284,18 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
   return (
     <div
       data-solution-id={id}
-      className="mb-3 cursor-default rounded-md border border-line bg-page p-4"
+      // Hover state (user, 2026-12-03): a teal edge and a lift.
+      className="group/sol relative mb-3 cursor-default rounded-md border border-line bg-page p-4 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised"
       onMouseEnter={() => onMouseEnter && onMouseEnter(id)}
       onMouseLeave={() => onMouseLeave && onMouseLeave()}
     >
-      <div className="mb-1 text-body font-semibold text-ink">{title}</div>
+      {onEdit && (
+        <div className="absolute right-2 top-2">
+          <Button pzId="analyse.ideation.solution-edit" data-pz-entity-id={id} variant="tertiary" size="icon" icon={Pencil}
+            aria-label={`Edit ${title}`} title="Edit this solution" onClick={() => onEdit(solution)} />
+        </div>
+      )}
+      <div className={`mb-1 text-body font-semibold text-ink ${onEdit ? 'pr-10' : ''}`}>{title}</div>
       {pitch && (
         <div className="mb-2 text-body font-normal text-ink">{pitch}</div>
       )}
@@ -295,7 +305,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
       {v1Scope && (
         <div className="flex items-start gap-1.5 text-caption font-medium text-ink">
           <Check size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-build" aria-hidden="true" />
-          <span>v1 scope: {v1Scope}</span>
+          <span>v1 scope: {Array.isArray(v1Scope) ? v1Scope.join(', ') : v1Scope}</span>
         </div>
       )}
       {successSignal && (
@@ -322,57 +332,156 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave }) {
   )
 }
 
-// ── Add solution card ─────────────────────────────────────────────────────────
+// ── Solution dialog: add or edit ──────────────────────────────────────────────
 
-function AddSolutionCard({ onAdd, existingPainIds = [] }) {
-  const [open,        setOpen]        = useState(false)
-  const [title,       setTitle]       = useState('')
-  const [pitch,       setPitch]       = useState('')
-  const [mechanism,   setMechanism]   = useState('')
-  const [v1Scope,     setV1Scope]     = useState('')
-  const [painRefs,    setPainRefs]    = useState('')
+const scopeText = (v) => (Array.isArray(v) ? v.join(', ') : v ?? '')
 
-  function reset() {
-    setTitle(''); setPitch(''); setMechanism(''); setV1Scope(''); setPainRefs('')
-  }
-  function handleClose() { setOpen(false); reset() }
+function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] }) {
+  const editing = !!initial
+  const [title,         setTitle]         = useState(initial?.title ?? '')
+  const [pitch,         setPitch]         = useState(initial?.pitch ?? '')
+  const [mechanism,     setMechanism]     = useState(initial?.mechanism ?? '')
+  const [v1Scope,       setV1Scope]       = useState(scopeText(initial?.v1Scope))
+  const [successSignal, setSuccessSignal] = useState(initial?.successSignal ?? '')
+  const [painRefs,      setPainRefs]      = useState((initial?.addressesPainIds ?? []).join(', '))
 
   useEffect(() => {
-    if (!open) return
-    function onKey(e) { if (e.key === 'Escape') handleClose() }
+    function onKey(e) { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  }, [onClose])
+
+  const selectedRefs = painRefs.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean)
 
   function handleSubmit(e) {
     e.preventDefault()
     if (!title.trim()) return
-    // Parse pain ID references (comma or space separated)
-    const addressesPainIds = painRefs
-      .split(/[\s,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-    onAdd({
-      id:    `sc_u${Date.now()}`,
-      title: title.trim(),
-      pitch: pitch.trim() || null,
-      mechanism:         mechanism.trim() || null,
-      v1Scope:           v1Scope.trim() || null,
-      addressesPainIds,
+    // A list stays a list: the scope was a list when the AI wrote it.
+    const scope = Array.isArray(initial?.v1Scope)
+      ? v1Scope.split(',').map((x) => x.trim()).filter(Boolean)
+      : v1Scope.trim() || null
+    onSave({
+      ...(initial ?? {}),
+      id:               initial?.id ?? freshId('sc_u'),
+      title:            title.trim(),
+      pitch:            pitch.trim() || null,
+      mechanism:        mechanism.trim() || null,
+      v1Scope:          scope,
+      successSignal:    successSignal.trim() || null,
+      addressesPainIds: selectedRefs,
     })
-    handleClose()
+    onClose()
   }
 
-  const selectedRefs = painRefs.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean)
+  const heading = editing ? 'Edit solution' : 'New solution concept'
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-6"
+      data-pz-id="analyse.ideation.solution-backdrop"
+      onClick={backdropClose(onClose)}
+    >
+    <ModalPanel label={heading}>
+      <div className="absolute right-3 top-3">
+        <Button pzId="analyse.ideation.solution-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
+      </div>
 
+      <div className="mb-5 flex items-center gap-2">
+        <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" />
+        <div className="text-h3 text-ink">{heading}</div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        <TextField
+          pzId="analyse.ideation.solution-title"
+          label="Name"
+          required
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g. SmartBudget AI"
+          autoFocus
+        />
+
+        <TextField
+          pzId="analyse.ideation.solution-pitch"
+          label="One-line pitch"
+          value={pitch}
+          onChange={(e) => setPitch(e.target.value)}
+          placeholder="e.g. Personalised debt payoff plan in 60 seconds"
+        />
+
+        <TextArea
+          pzId="analyse.ideation.solution-mechanism"
+          label="How it works"
+          value={mechanism}
+          onChange={(e) => setMechanism(e.target.value)}
+          placeholder="Brief description of the core mechanism…"
+          rows={3}
+        />
+
+        <TextField
+          pzId="analyse.ideation.solution-scope"
+          label="v1 scope"
+          value={v1Scope}
+          onChange={(e) => setV1Scope(e.target.value)}
+          placeholder="e.g. Expense tracking and goal-setting"
+        />
+
+        <TextField
+          pzId="analyse.ideation.solution-signal"
+          label="Success signal"
+          value={successSignal}
+          onChange={(e) => setSuccessSignal(e.target.value)}
+          placeholder="e.g. 20% fewer members lost in the first 90 days"
+        />
+
+        {existingPainIds.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-caption text-ink">Pain points it addresses</div>
+            <div className="flex flex-wrap gap-1">
+              {existingPainIds.map((pid) => {
+                const selected = selectedRefs.includes(pid)
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    data-pz-id="analyse.ideation.solution-pain-toggle"
+                    data-pz-entity-id={pid}
+                    aria-pressed={selected}
+                    onClick={() => setPainRefs((selected ? selectedRefs.filter((x) => x !== pid) : [...selectedRefs, pid]).join(', '))}
+                    className={`inline-flex h-8 items-center gap-1 rounded-xs border px-2 text-caption font-normal text-ink ${selected ? 'border-primary bg-primary-tint' : 'border-ink-muted bg-page'}`}
+                  >
+                    {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
+                    {pid}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="mt-1 flex gap-2">
+          <Button pzId="analyse.ideation.solution-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
+            {editing ? 'Save changes' : 'Add solution'}
+          </Button>
+          <Button pzId="analyse.ideation.solution-cancel" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </ModalPanel>
+    </div>
+  )
+}
+
+function AddSolutionCard({ onAdd, existingPainIds = [] }) {
+  const [open, setOpen] = useState(false)
   return (
     <>
       <button
         type="button"
         data-pz-id="analyse.ideation.add-solution"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-md border border-dashed border-ink-muted bg-page p-4 text-left text-ink transition-colors hover:bg-primary-tint"
+        className="flex w-full items-center gap-3 rounded-md border border-dashed border-ink-muted bg-page p-4 text-left text-ink transition-colors hover:border-primary hover:bg-primary-tint"
       >
         <Plus size={16} strokeWidth={1.5} className="flex-shrink-0" aria-hidden="true" />
         <span>
@@ -380,116 +489,18 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
           <span className="block text-caption font-normal">Describe a concept that addresses one or more pain points</span>
         </span>
       </button>
-
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-subtle p-6"
-          data-pz-id="analyse.ideation.solution-backdrop"
-          onClick={backdropClose(handleClose)}
-        >
-        <ModalPanel label="New solution concept">
-          <div className="absolute right-3 top-3">
-            <Button pzId="analyse.ideation.solution-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={handleClose} />
-          </div>
-
-          <div className="mb-5 flex items-center gap-2">
-            <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" />
-            <div className="text-h3 text-ink">New solution concept</div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-            <TextField
-              pzId="analyse.ideation.solution-title"
-              label="Name"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. SmartBudget AI"
-              autoFocus
-            />
-
-            <TextField
-              pzId="analyse.ideation.solution-pitch"
-              label="One-line pitch"
-              value={pitch}
-              onChange={(e) => setPitch(e.target.value)}
-              placeholder="e.g. Personalised debt payoff plan in 60 seconds"
-            />
-
-            <TextArea
-              pzId="analyse.ideation.solution-mechanism"
-              label="How it works"
-              value={mechanism}
-              onChange={(e) => setMechanism(e.target.value)}
-              placeholder="Brief description of the core mechanism…"
-              rows={2}
-            />
-
-            <TextField
-              pzId="analyse.ideation.solution-scope"
-              label="v1 scope"
-              value={v1Scope}
-              onChange={(e) => setV1Scope(e.target.value)}
-              placeholder="e.g. Expense tracking and goal-setting"
-            />
-
-            {existingPainIds.length > 0 && (
-              <div>
-                <TextField
-                  pzId="analyse.ideation.solution-pain-refs"
-                  label="Addresses pain IDs"
-                  value={painRefs}
-                  onChange={(e) => setPainRefs(e.target.value)}
-                  placeholder={existingPainIds.slice(0, 4).join(', ') + '…'}
-                  className="font-data"
-                />
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {existingPainIds.map((pid) => {
-                    const selected = painRefs.includes(pid)
-                    return (
-                      <button
-                        key={pid}
-                        type="button"
-                        data-pz-id="analyse.ideation.solution-pain-toggle"
-                        data-pz-entity-id={pid}
-                        aria-pressed={selected}
-                        onClick={() => {
-                          if (selectedRefs.includes(pid)) {
-                            setPainRefs(selectedRefs.filter((p) => p !== pid).join(', '))
-                          } else {
-                            setPainRefs([...selectedRefs, pid].join(', '))
-                          }
-                        }}
-                        className={`inline-flex h-8 items-center gap-1 rounded-xs border px-2 text-caption font-normal text-ink ${selected ? 'border-primary bg-primary-tint' : 'border-ink-muted bg-page'}`}
-                      >
-                        {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
-                        {pid}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="mt-1 flex gap-2">
-              <Button pzId="analyse.ideation.solution-submit" variant="primary" type="submit" disabled={!title.trim()} className="flex-1">
-                Add solution
-              </Button>
-              <Button pzId="analyse.ideation.solution-cancel" variant="secondary" onClick={handleClose}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        </ModalPanel>
-        </div>
-      )}
+      {open && <SolutionDialog onSave={onAdd} onClose={() => setOpen(false)} existingPainIds={existingPainIds} />}
     </>
   )
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution }) {
+export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution }) {
+  // Editing in a dialog (user, 2026-12-03): the AI's pain points and solutions can be changed.
+  const [editPain, setEditPain]         = useState(null)
+  const [editSolution, setEditSolution] = useState(null)
+  const painIds = (Array.isArray(stage2) ? stage2 : []).map((p) => p.id)
   const containerRef      = useRef(null)
   const [arrowPaths, setArrowPaths]           = useState([])
   const [hoveredSolutionId, setHoveredSolutionId] = useState(null)
@@ -576,6 +587,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
                   isHighlighted={highlightedPainIds.has(painPoint.id)}
                   isDimmed={hoveredSolutionId !== null && !highlightedPainIds.has(painPoint.id)}
                   onClick={onPainClick || (() => {})}
+                  onEdit={onEditPain ? (p) => setEditPain(p) : null}
                 />
               ))}
               {onAddPain && <AddPainCard onAdd={onAddPain} />}
@@ -593,6 +605,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
                 solution={solution}
                 onMouseEnter={(sid) => setHoveredSolutionId(sid)}
                 onMouseLeave={() => setHoveredSolutionId(null)}
+                onEdit={onEditSolution ? (x) => setEditSolution(x) : null}
               />
             ))
           ) : (
@@ -605,9 +618,11 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
           {onAddSolution && (
             <AddSolutionCard
               onAdd={onAddSolution}
-              existingPainIds={(Array.isArray(stage2) ? stage2 : []).map((p) => p.id)}
+              existingPainIds={painIds}
             />
           )}
+          {editPain && <PainDialog initial={editPain} onSave={onEditPain} onClose={() => setEditPain(null)} />}
+          {editSolution && <SolutionDialog initial={editSolution} onSave={onEditSolution} onClose={() => setEditSolution(null)} existingPainIds={painIds} />}
         </div>
       </div>
 

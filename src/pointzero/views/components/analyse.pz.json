@@ -320,16 +320,48 @@
       }
     },
     {
-      "id": "analyse.ideation.solution-pain-refs",
-      "label": "Addresses pain IDs",
-      "description": "Optional text box in the new solution form, shown when pain points exist.",
-      "does": "Holds the identifiers of the pain points this solution addresses, separated by commas or spaces.",
-      "affects": "Decides which notes the solution is linked to by arrows.",
+      "id": "analyse.ideation.solution-signal",
+      "label": "Success signal",
+      "description": "Text box in the solution form.",
+      "does": "Holds the measurable sign that the solution is working.",
+      "affects": "The success signal shown on the solution card and in the report.",
       "appearsOn": [
         "page.sprint.analyse"
       ],
-      "help": "Type pain point identifiers, or select them from the list below the box.",
-      "explain": "Links the solution to the pain points it answers. The map draws an arrow for each link.",
+      "help": "Write one result you could measure, for example a drop in members lost.",
+      "explain": "A solution without a success signal cannot be judged later.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
+    },
+    {
+      "id": "analyse.ideation.solution-edit",
+      "label": "Edit this solution",
+      "description": "Pencil button at the top right of each solution card.",
+      "does": "Opens the solution in a dialog to change its name, pitch, how it works, scope, success signal and the pain points it addresses.",
+      "affects": "That solution, marked as edited by you.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select the pencil on a solution, change what you need, then Save changes.",
+      "explain": "The AI's solutions are a starting point; your edits replace them and are kept.",
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "ideation"
+      }
+    },
+    {
+      "id": "analyse.ideation.note-edit",
+      "label": "Edit pain point",
+      "description": "Button in a pain point's detail dialog.",
+      "does": "Opens the pain point in a form to change its title, description, severity, category, persona and colour.",
+      "affects": "That pain point, marked as edited by you.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select a note to see its details, then Edit pain point.",
+      "explain": "The AI's pain points are a starting point; your edits replace them and are kept.",
       "reveal": {
         "click": "analyse.results.tab",
         "entity": "ideation"

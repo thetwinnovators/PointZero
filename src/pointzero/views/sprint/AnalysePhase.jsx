@@ -59,7 +59,7 @@ function RunBar({ s, tab, onView, next }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         {isRunning ? (
-          <Button pzId="analyse.run.cancel" variant="destructive" icon={Square} onClick={s.cancelRun} disabled={!s.running}>Cancel</Button>
+          <Button pzId="analyse.run.cancel" variant="destructive" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
         ) : (
           <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
             {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
@@ -236,6 +236,12 @@ export default function AnalysePhase({ s, next }) {
     const base = s.latest.current
     await s.save({ ...markEdited(base, key), [key]: [...(Array.isArray(base[key]) ? base[key] : []), entry], updatedAt: new Date().toISOString() })
   }
+  // An edited pain point or solution replaces the one with its id (user, 2026-12-03).
+  async function replaceIn(key, entry) {
+    const base = s.latest.current
+    const list = Array.isArray(base[key]) ? base[key] : []
+    await s.save({ ...markEdited(base, key), [key]: list.map((x) => (x?.id === entry.id ? entry : x)), updatedAt: new Date().toISOString() })
+  }
 
   return (
     // One column: Run analysis and the progress above the results; the stages open in a dialog.
@@ -277,7 +283,8 @@ export default function AnalysePhase({ s, next }) {
           {tab === 'ideation' && (
             <StageSlot s={s} keys={['stage2', 'stage3']}>
               <Section title="Pain points and solutions" icon={Lightbulb}>
-                <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onAddSolution={(x) => addTo('stage3', x)} />
+                <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onAddSolution={(x) => addTo('stage3', x)}
+                  onEditPain={(p) => replaceIn('stage2', p)} onEditSolution={(x) => replaceIn('stage3', x)} />
               </Section>
             </StageSlot>
           )}

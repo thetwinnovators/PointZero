@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadItem, loadItems, saveItem, stashItem } from '../../core/storage.js'
-import { runSprint } from '../../core/runner.js'
+import { runSprint, STAGES } from '../../core/runner.js'
 import { researchSearch } from '../../core/api.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
@@ -38,6 +38,22 @@ export const TEXT_FIELDS = [
 ]
 
 const now = () => new Date().toISOString()
+
+// A run lives in the tab that started it. A project still marked running with
+// no save for this long lost its tab (reloaded or closed), so it is released.
+const STALE_RUN_MS = 10 * 60 * 1000
+
+/** The project as it is once an interrupted run is released: what the run finished stays. */
+export function releaseRun(item) {
+  const done = STAGES.filter(({ key }) => item?.[key] != null).length
+  return {
+    ...item,
+    status: done ? 'partial' : 'failed',
+    error: 'The analysis stopped before it finished (the page was reloaded or closed). Run it again to finish the remaining stages.',
+    runLogs: [...(Array.isArray(item?.runLogs) ? item.runLogs : []), 'Run interrupted'],
+    updatedAt: now(),
+  }
+}
 
 function reportSaveError(e) {
   showToast({ severity: 'error', title: 'Could not save', body: `${e?.message ?? e}. Your change is shown here but not stored.` })
@@ -92,9 +108,10 @@ export function useSprint(id) {
         // A sprint scored by older rules gets its stored score, verdict and
         // coverage brought in line with the code (recorded in its history),
         // so exports and lists show what this page shows.
-        const synced = syncDerived(found)
+        const stale = found.status === 'running' && Date.now() - new Date(found.updatedAt).getTime() > STALE_RUN_MS
+        const synced = syncDerived(stale ? releaseRun(found) : found)
         setItem(synced.item)
-        if (synced.changed && found.status !== 'running') store(synced.item).catch(() => {})
+        if (stale || (synced.changed && found.status !== 'running')) store(synced.item).catch(() => {})
       })
       .catch(() => { if (live) setMissing(true) })
     return () => { live = false; runAbort.current?.abort(); genAbort.current?.abort() }
@@ -106,6 +123,14 @@ export function useSprint(id) {
     if (found) setItem({ ...found })
     return found
   }, [fetchItem, setItem])
+
+  // A run driven from another tab or page: follow it by re-reading the project.
+  const watching = item?.status === 'running' && !running
+  useEffect(() => {
+    if (!watching) return
+    const t = setInterval(() => { refresh() }, 5000)
+    return () => clearInterval(t)
+  }, [watching, refresh])
 
   const save = useCallback(async (next) => {
     // `next` is built from the latest item, typed text included: the waiting
@@ -178,7 +203,15 @@ export function useSprint(id) {
     }
   }, [running, refresh, setItem, store, debouncedSave])
 
-  const cancelRun = useCallback(() => runAbort.current?.abort(), [])
+  // With no run live in this tab, Cancel releases a project left marked running.
+  const cancelRun = useCallback(() => {
+    if (running && runAbort.current) { runAbort.current.abort(); return }
+    const base = latest.current
+    if (!base || base.status !== 'running') return
+    const next = releaseRun(base)
+    setItem(next)
+    store(next).catch(reportSaveError)
+  }, [running, setItem, store])
 
   // ── Generated text ──
   const generate = useCallback(async (field, payload) => {
