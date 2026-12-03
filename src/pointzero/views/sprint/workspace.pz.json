@@ -1278,6 +1278,36 @@
       "explain": "It works without the PointZero server. A client project is masked when Anonymize is on."
     },
     {
+      "id": "report.section",
+      "label": "Include this section",
+      "description": "The checkbox beside each section in the Project report panel.",
+      "does": "Puts the section in the PDF, or leaves it out when unticked. Your choice is kept for this project in this browser.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Untick the sections you do not want, then select Download PDF.",
+      "explain": "The contents, assumptions, review status, attached files and run details are always printed. The Markdown always holds everything."
+    },
+    {
+      "id": "report.sections.all",
+      "label": "Include all",
+      "description": "Link under the section list in the Project report panel, shown when a section is unticked.",
+      "does": "Ticks every section again, so the PDF holds the full report.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Select it to go back to the full report.",
+      "explain": "Only your choice for this project changes."
+    },
+    {
       "id": "report.sections.path",
       "label": "From your path, in path order",
       "description": "The first list in the Project report panel, on a project with a path.",

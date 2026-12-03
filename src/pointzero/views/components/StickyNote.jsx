@@ -14,20 +14,15 @@ const CATEGORY_ICONS = {
   productivity: Zap,
 }
 
-// ── Severity → tint, icon and label (never colour alone) ───────────────────────
-// Significant: white with a sand border; the sand tint read too dark on the
-// neutral page (user, 2026-12-02). No coloured left stripes (user rule).
+// ── Sticky-note look (user, 2026-12-03) ────────────────────────────────────────
+// Pastel paper with no outline, in four colours shared out by the note's id so
+// a note keeps its colour. Severity is the icon and the word, never the colour.
 
-const SEVERITY_BG = {
-  critical:    'bg-drop-tint',
-  significant: 'bg-page',
-  minor:       'bg-build-tint',
-}
-
-const SEVERITY_BORDER = {
-  critical:    'border-drop-accent',
-  significant: 'border-park-accent',
-  minor:       'border-build-accent',
+const NOTE_BG = ['bg-note-yellow', 'bg-note-teal', 'bg-note-magenta', 'bg-note-blush']
+function noteBg(id) {
+  let h = 0
+  for (const ch of String(id ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return NOTE_BG[h % NOTE_BG.length]
 }
 
 const SEVERITY_ICON = {
@@ -59,18 +54,18 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
 
   const { id, title, description, severity = 'minor', category, affectedPersona, noteColor } = painPoint
 
-  const sev        = SEVERITY_BG[severity] ? severity : 'minor'
-  const bg         = SEVERITY_BG[sev]
+  const sev        = SEVERITY_LABEL[severity] ? severity : 'minor'
+  const bg         = noteBg(id)
   const SevIcon    = SEVERITY_ICON[sev]
   const sevLabel   = SEVERITY_LABEL[sev]
   const Icon       = CATEGORY_ICONS[category] || null
   const noteStyle  = noteColor ? { backgroundColor: noteColor } : undefined
 
   const stateClasses = isHighlighted
-    ? 'border-primary ring-2 ring-primary z-10'
+    ? 'ring-2 ring-primary z-10'
     : isDimmed
-      ? 'border-line'
-      : SEVERITY_BORDER[sev]
+      ? 'opacity-60'
+      : ''
 
   function handleClick() {
     onClick(id)
@@ -92,7 +87,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
         data-pain-id={id}
         onClick={handleClick}
         className={[
-          'relative flex min-h-[100px] flex-col items-start gap-1 rounded-sm border p-3 text-left text-ink shadow-pop transition-colors',
+          'relative flex min-h-[100px] flex-col items-start gap-1 rounded-sm p-3 text-left text-ink shadow-raised transition-[box-shadow,opacity,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-pop',
           noteColor ? '' : bg,
           stateClasses,
         ].join(' ')}
@@ -127,7 +122,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={['relative w-full max-w-lg rounded-md border p-7 text-ink shadow-pop', noteColor ? '' : bg, SEVERITY_BORDER[sev]].join(' ')}
+            className={['relative w-full max-w-lg rounded-md p-7 text-ink shadow-pop', noteColor ? '' : bg].join(' ')}
             style={noteStyle}
           >
             <div className="absolute right-3 top-3">

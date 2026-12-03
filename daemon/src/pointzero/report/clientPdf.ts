@@ -240,7 +240,7 @@ export function renderClientHtml(raw: SprintItem, generatedAt = new Date().toISO
   ]
   const byKey = new Map(content)
   return reportDocument(cover(it, generatedAt), [
-    ...pathOrder(it, content.map(([k]) => k)).map((k) => byKey.get(k)!()),
+    ...pathOrder(it, content.map(([k]) => k)).filter((k) => !extras.skip?.has(k)).map((k) => byKey.get(k)!()),
     assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
   ])
 }

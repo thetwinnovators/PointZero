@@ -150,15 +150,17 @@ export const scoutIdeas   = ()        => call('/sprints/scout',      { method: '
  * The sprint as a PDF, rendered by the server (Playwright). Not through
  * `call`, which parses JSON and would throw the bytes away.
  */
-export async function exportSprintPdf(id) {
+export async function exportSprintPdf(id, { skip = [] } = {}) {
   const token = await getToken()
   const headers = {}
   if (token) headers['authorization'] = `Bearer ${token}`
-  let res = await fetch(`${BASE}/sprints/${id}/export-pdf`, { headers })
+  // Sections left out in the report panel (user, 2026-12-03).
+  const q = skip.length ? `?skip=${encodeURIComponent(skip.join(','))}` : ''
+  let res = await fetch(`${BASE}/sprints/${id}/export-pdf${q}`, { headers })
   if (res.status === 401) {
     _tokenCache = null
     const fresh = await getToken()
-    res = await fetch(`${BASE}/sprints/${id}/export-pdf`, {
+    res = await fetch(`${BASE}/sprints/${id}/export-pdf${q}`, {
       headers: fresh ? { authorization: `Bearer ${fresh}` } : {},
     })
   }

@@ -114,6 +114,12 @@
   --color-drop-tint: #FFF2F0;
   --color-drop-accent: #F92C1F;  /* also errors and the destructive action */
 
+  /* ── Colour: sticky notes (user, 2026-12-03: pastel teal, yellow, magenta, blush) ── */
+  --color-note-teal: #D4EFEF;
+  --color-note-yellow: #FFF3BF;
+  --color-note-magenta: #F6DCF1;
+  --color-note-blush: #FCE5E0;
+
   /* ── Colour: review states (unattended update §2.7) ──────────────────── */
   --color-provisional-tint: #EDE9DF;
 

@@ -66,14 +66,17 @@ export function registerSprintRoutes(
     try {
       let attachments
       try { attachments = opts.attachments?.(item.id as string) } catch { attachments = undefined }
+      // The sections you left out in the report panel (user, 2026-12-03): ?skip=key,key.
+      const skipRaw = String((req.query as any)?.skip ?? '')
+      const skip = new Set(skipRaw.split(',').map((k) => k.trim()).filter((k) => /^[a-z]{2,20}$/.test(k)))
       let bytes: Buffer, file: string
       if (item['projectMode'] === 'client_discovery') {
         const { renderClientPdf, clientFileName } = await import('../report/clientPdf.js')
-        bytes = await renderClientPdf(item as never, { attachments })
+        bytes = await renderClientPdf(item as never, { attachments, skip })
         file = clientFileName(item as never)
       } else {
         const { renderSprintPdf, projectNameOf } = await import('../report/sprintPdf.js')
-        bytes = await renderSprintPdf(item as never, { attachments })
+        bytes = await renderSprintPdf(item as never, { attachments, skip })
         const name = projectNameOf(item as never)
           .replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'sprint'
         file = `${name}-sprint.pdf`

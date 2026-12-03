@@ -11,14 +11,24 @@
 // reason and the Markdown instead, which is made in the browser.
 
 import { useEffect, useRef, useState } from 'react'
-import { FileText, ChevronDown, Download, FileDown, CheckCircle2, Circle, Lock } from 'lucide-react'
+import { FileText, ChevronDown, Download, FileDown, Lock } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { Checkbox } from '../../design/components/Field.jsx'
 import { reportSections, reportCompleteness, ALWAYS } from '../../core/reportOutline.js'
 import { downloadSprintPdf, downloadReportMarkdown } from './downloads.js'
 import { showToast } from '../../ui/toastStore.js'
 
+// The sections you left out, per project, kept in this browser (user, 2026-12-03:
+// "Can the user decide what they would like to have in the report?").
+const SKIP_KEY = 'pz_report_skip'
+const readSkip = (id) => { try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}')[id]; return Array.isArray(v) ? v : [] } catch { return [] } }
+const writeSkip = (id, list) => { try { const all = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}'); all[id] = list; localStorage.setItem(SKIP_KEY, JSON.stringify(all)) } catch { /* this visit only */ } }
+
 export default function ReportButton({ item, latest }) {
   const [open, setOpen] = useState(false)
+  const [skip, setSkipState] = useState(() => readSkip(item?.id))
+  const setSkip = (list) => { setSkipState(list); writeSkip(item?.id, list) }
+  const toggle = (key, on) => setSkip(on ? skip.filter((k) => k !== key) : [...new Set([...skip, key])])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const wrap = useRef(null)
@@ -39,7 +49,7 @@ export default function ReportButton({ item, latest }) {
   async function pdf() {
     setBusy(true); setError(null)
     try {
-      showToast({ severity: 'success', title: 'Report saved', body: await downloadSprintPdf(current()) })
+      showToast({ severity: 'success', title: 'Report saved', body: await downloadSprintPdf(current(), { skip }) })
       setOpen(false)
     } catch (e) {
       setError(`${e?.message ?? e}`)
@@ -53,6 +63,7 @@ export default function ReportButton({ item, latest }) {
 
   const sections = reportSections(item)
   const c = reportCompleteness(item)
+  const chosen = sections.filter((x) => !skip.includes(x.key)).length
   // A project with a path: its sections first, in path order (CP-16); the rest stay in the report.
   const mine = sections.filter((s) => s.fromPath)
   const groups = mine.length
@@ -62,7 +73,7 @@ export default function ReportButton({ item, latest }) {
   return (
     <div ref={wrap} className="relative flex">
       <Button pzId="report.download" variant="secondary" size="sm" icon={FileText} loading={busy} onClick={pdf}
-        className="rounded-r-none" title={`The full report, as a PDF. ${c.text}.`}>
+        className="rounded-r-none" title={skip.length ? `The report, as a PDF, with the ${chosen} sections you chose.` : `The full report, as a PDF. ${c.text}.`}>
         Download PDF
       </Button>
       <Button pzId="report.menu" variant="secondary" size="icon" icon={ChevronDown} aria-label={`Report: sections and Markdown. ${c.text}`}
@@ -72,7 +83,7 @@ export default function ReportButton({ item, latest }) {
           className="outline-none absolute right-0 top-full z-30 mt-2 flex w-80 flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
           <div>
             <p className="text-h3 text-ink">Project report</p>
-            <p className="text-caption text-ink">{c.text}. Sections the project has not reached print as Not completed.</p>
+            <p className="text-caption text-ink">{c.text}. Untick a section to leave it out of the PDF; one not reached yet prints as Not completed.</p>
           </div>
           {error && (
             <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">
@@ -86,16 +97,23 @@ export default function ReportButton({ item, latest }) {
               <ul className="flex flex-col gap-1" aria-label={g.label ?? 'Sections'} data-pz-id={g.id}>
                 {g.list.map((s) => (
                   <li key={s.key} className="flex items-center gap-2 text-body text-ink">
-                    {s.done
-                      ? <CheckCircle2 size={16} strokeWidth={1.5} className="flex-shrink-0 text-build-accent" aria-hidden="true" />
-                      : <Circle size={16} strokeWidth={1.5} className="flex-shrink-0 text-ink" aria-hidden="true" />}
-                    <span className="flex-1">{s.title}</span>
+                    <span className="flex-1">
+                      <Checkbox pzId="report.section" data-pz-entity-id={s.key} checked={!skip.includes(s.key)}
+                        onChange={(e) => toggle(s.key, e.target.checked)} label={s.title} />
+                    </span>
                     {!s.done && <span className="text-caption text-ink">Not completed</span>}
                   </li>
                 ))}
               </ul>
             </div>
           ))}
+          {skip.length > 0 && (
+            <p className="text-caption text-ink">
+              {chosen} of {sections.length} sections chosen.{' '}
+              <button type="button" data-pz-id="report.sections.all" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setSkip([])}>Include all</button>
+              {' '}The Markdown always has everything.
+            </p>
+          )}
           <p className="flex items-start gap-2 text-caption text-ink">
             <Lock size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>Always included: {ALWAYS.join(', ')}. The unreviewed-content label on the cover cannot be turned off.</span>

@@ -24,9 +24,9 @@ export function saveBlob(blob, name) {
 }
 
 /** Ask the server for the PDF and save it. Throws with the server's reason. */
-export async function downloadSprintPdf(item) {
+export async function downloadSprintPdf(item, { skip = [] } = {}) {
   const name = `${fileName(item)}-${suffix(item)}.pdf`
-  saveBlob(await exportSprintPdf(item.id), name)
+  saveBlob(await exportSprintPdf(item.id, { skip }), name)
   return name
 }
 

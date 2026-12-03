@@ -1041,6 +1041,8 @@ export function runSection(it: SprintItem): string {
 export interface ReportExtras {
   /** The files attached to the project; undefined when the list could not be read. */
   attachments?: AttachmentInfo[]
+  /** Content sections left out by choice (report panel, user 2026-12-03); record pages always print. */
+  skip?: Set<string>
 }
 
 export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOString().slice(0, 10), extras: ReportExtras = {}): string {
@@ -1054,7 +1056,7 @@ export function renderSprintHtml(it: SprintItem, generatedAt = new Date().toISOS
   ]
   const byKey = new Map(content)
   const sections = [
-    ...pathOrder(it, content.map(([k]) => k)).map((k) => byKey.get(k)!()),
+    ...pathOrder(it, content.map(([k]) => k)).filter((k) => !extras.skip?.has(k)).map((k) => byKey.get(k)!()),
     assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
   ].filter(Boolean)
   return reportDocument(coverPage(it, generatedAt), sections)
@@ -1320,7 +1322,7 @@ export async function renderSprintPdf(
 ): Promise<Buffer> {
   const stamp = o.stamp ?? new Date(str(it.updatedAt) || str(it.createdAt) || 0)
   const generatedAt = dateOf(stamp.toISOString())
-  const html = renderSprintHtml(it, generatedAt, { attachments: o.attachments })
+  const html = renderSprintHtml(it, generatedAt, { attachments: o.attachments, skip: o.skip })
   const name = projectNameOf(it)
 
   return htmlToPdf(html, {
