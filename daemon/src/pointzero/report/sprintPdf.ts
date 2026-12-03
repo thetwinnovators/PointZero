@@ -1089,8 +1089,9 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
 .score-box .v { font-family: ${HEADING_STACK}; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 26pt;
   line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
 .score-box .v.words { font-size: 17pt; }
-.cover .meta { position: absolute; left: 22mm; right: 22mm; bottom: 16mm;
-  display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 5mm; }
+/* The cover footer (user, 2026-12-02): a full-width band in the dark grey (#231F20). */
+.cover .meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 7mm 22mm 9mm;
+  background: ${INK}; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 5mm; }
 .cover .meta > div:nth-child(4n+1) { border-left: 0; padding-left: 0; }
 .toc-l { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 12mm; max-width: 240mm; }
 .toc-l li { break-inside: avoid; border-bottom: 1px solid ${BORDER_LIGHT}; }
