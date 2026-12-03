@@ -22,8 +22,12 @@ export function measure(str, f, spacing = 0) {
   return String(str).length * size * (bold ? 0.56 : 0.52) + extra
 }
 
+/** The app's two families as the browser knows them (self-hosted, design/tokens.css). */
+export const BODY_FAMILY = '"Hanken Grotesk Variable", sans-serif'
+export const HEADING_FAMILY = '"Public Sans Variable", sans-serif'
+
 /** CSS font shorthand, the form `measure` expects. */
-export const fontOf = ({ size = 12, weight = 400, italic = false, family = 'Arial, sans-serif' } = {}) =>
+export const fontOf = ({ size = 12, weight = 400, italic = false, family = BODY_FAMILY } = {}) =>
   `${italic ? 'italic ' : ''}${weight} ${size}px ${family}`
 
 /**

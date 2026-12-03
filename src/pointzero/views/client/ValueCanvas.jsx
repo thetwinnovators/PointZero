@@ -57,7 +57,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
         <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
           <dl className="grid grid-cols-3 gap-3 text-center">
             {[['Cards', sum.cards], ['Product', sum.product], ['Customer', sum.customer]].map(([k, v]) => (
-              <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+              <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-data text-h3 text-ink">{v}</dd></div>
             ))}
           </dl>
           <div className="flex flex-col gap-1.5">

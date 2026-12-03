@@ -20,7 +20,7 @@ export default function KnownTracker({ item, onFind }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between">
           <span className="text-body font-medium text-ink">Known</span>
-          <span className="font-mono text-h3 font-normal tabular-nums text-ink">{t.completeness}%</span>
+          <span className="font-data text-h3 font-normal tabular-nums text-ink">{t.completeness}%</span>
         </div>
         <div role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.completeness} aria-valuetext={`${t.completeness}% known`} className="h-2 overflow-hidden rounded-xs bg-line">
           <div className="h-full bg-primary transition-[width] duration-200 ease-out-soft" style={{ width: `${t.completeness}%` }} />
@@ -33,7 +33,7 @@ export default function KnownTracker({ item, onFind }) {
         {BASIS_ORDER.map((s) => (
           <li key={s} className="flex items-center justify-between gap-2">
             <BasisBadge state={s} />
-            <span className="font-mono text-body font-normal tabular-nums text-ink" aria-label={`${t.counts[s]} ${BASIS[s].label}`}>{t.counts[s]}</span>
+            <span className="font-data text-body font-normal tabular-nums text-ink" aria-label={`${t.counts[s]} ${BASIS[s].label}`}>{t.counts[s]}</span>
           </li>
         ))}
       </ul>

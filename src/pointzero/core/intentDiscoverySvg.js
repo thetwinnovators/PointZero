@@ -40,8 +40,12 @@ const C = {
 const ACCENT = { ladder: C.ladder, antigoals: C.anti, futures: C.fut, verdict: C.verd }
 const TINT   = { ladder: C.tintLadder, antigoals: C.tintRose, futures: C.tintFut, verdict: C.tintVerd }
 
-const SANS = "Inter, system-ui, -apple-system, Segoe UI, sans-serif"
+// Hanken Grotesk for all of it, numbers and IDs included (typeface correction,
+// 2026-12-02); the generic sans-serif where it is not installed.
+const SANS = "'Hanken Grotesk Variable', 'Hanken Grotesk', sans-serif"
 const MONO = SANS
+// Public Sans for the title and section headings.
+const HEAD = "'Public Sans Variable', 'Public Sans', sans-serif"
 
 // ── text primitives ────────────────────────────────────────────────────────
 
@@ -56,8 +60,8 @@ const plain = (s) => String(s ?? '')
   .replace(/\s+/g, ' ')
   .trim()
 
-const font = ({ size = 12, weight = 400, italic = false, mono = false } = {}) =>
-  fontOf({ size, weight, italic, family: mono ? MONO : SANS })
+const font = ({ size = 12, weight = 400, italic = false, mono = false, heading = false } = {}) =>
+  fontOf({ size, weight, italic, family: heading ? HEAD : mono ? MONO : SANS })
 
 // ── buffers ────────────────────────────────────────────────────────────────
 // Content is drawn into a buffer in local coordinates starting at y=0. The
@@ -98,14 +102,14 @@ function warnTri(x, y, s, fill) {
  */
 function text(b, str, o = {}) {
   const {
-    x = 0, w = CW, size = 12, weight = 400, fill = C.ink2, italic = false, mono = false,
+    x = 0, w = CW, size = 12, weight = 400, fill = C.ink2, italic = false, mono = false, heading = false,
     lh = 1.5, spacing = 0, gap = 0, anchor, bold, boldFill = C.ink,
   } = o
   const s = String(str ?? '')
   if (!s.trim() && !bold) return 0
-  const f = font({ size, weight, italic, mono })
+  const f = font({ size, weight, italic, mono, heading })
   const lineH = size * lh
-  const attrs = `font-family="${mono ? MONO : SANS}" font-size="${size}"`
+  const attrs = `font-family="${heading ? HEAD : mono ? MONO : SANS}" font-size="${size}"`
     + (weight !== 400 ? ` font-weight="${weight}"` : '')
     + (italic ? ' font-style="italic"' : '')
     + (spacing ? ` letter-spacing="${spacing}"` : '')
@@ -599,7 +603,7 @@ export function buildDiscoverySvg(item, markdown, generatedAt = new Date()) {
   // Header
   const hb = mk()
   text(hb, 'INTENT-DRIVEN DISCOVERY', { size: 10, weight: 600, fill: C.ladder, spacing: 1.3, lh: 1.3, gap: 7, w: CW })
-  text(hb, title, { size: 25, weight: 600, fill: C.ink, lh: 1.25, gap: 9, w: CW })
+  text(hb, title, { size: 25, weight: 600, fill: C.ink, lh: 1.25, gap: 9, w: CW, heading: true })
   text(hb, 'The request pressure-tested before scoping: the intent beneath it, the boundaries that must hold, '
     + 'what it sets in motion, and the position that follows. Where this conflicts with the original problem '
     + 'statement, this supersedes it.', { size: 12.5, fill: C.ink3, lh: 1.55, gap: 9, w: CW * 0.78 })
@@ -641,7 +645,7 @@ export function buildDiscoverySvg(item, markdown, generatedAt = new Date()) {
     put(inner, `<text font-family="${MONO}" font-size="11" font-weight="600" fill="${accent}"`
       + ` x="${r(nw / 2)}" y="14" text-anchor="middle">${num}</text>`)
     const th = mk()
-    text(th, s.title, { size: 16.5, weight: 600, fill: C.ink, lh: 1.3, w: CW - pad * 2 - nw - 10 })
+    text(th, s.title, { size: 16.5, weight: 600, fill: C.ink, lh: 1.3, w: CW - pad * 2 - nw - 10, heading: true })
     place(inner, th, nw + 10, 0)
     inner.y = Math.max(20, th.y) + 5
     text(inner, s.caption, { size: 11, italic: true, fill: C.muted, lh: 1.45, gap: 15, w: CW - pad * 2 })

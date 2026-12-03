@@ -123,7 +123,7 @@ export default function BusinessPhase({ s, next }) {
                 <section key={b.key} role="listitem" aria-labelledby={`blk-${b.key}`} data-pz-id="business.canvas.block" data-pz-entity-id={b.key}
                   className={`flex min-h-[10rem] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card ${AREA[b.key]}`}>
                   <div className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-sm border border-primary bg-primary-tint px-1 font-mono text-caption text-ink"
+                    <span className="mt-0.5 flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-sm border border-primary bg-primary-tint px-1 font-data text-caption text-ink"
                       title={`Fill in step ${b.n} of ${CANVAS.blocks.length}`}><span className="sr-only">Step </span>{b.n}</span>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <h3 id={`blk-${b.key}`} className="text-body font-semibold text-ink">{b.label}</h3>
@@ -158,7 +158,7 @@ export default function BusinessPhase({ s, next }) {
                 {list.map((e, i) => (
                   <li key={e.id} className="flex flex-col items-stretch gap-1">
                     <div className="flex items-start gap-3">
-                      <span className="mt-3 w-7 flex-shrink-0 text-right font-mono text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="mt-3 w-7 flex-shrink-0 text-right font-data text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                       <div className="min-w-0 flex-1">{card(e, { onMove: (by) => save((it) => moveEntry(it, 'operations', e.id, by)), first: i === 0, lastOne: i === list.length - 1 })}</div>
                     </div>
                     {i < list.length - 1 && <ArrowDown size={16} strokeWidth={1.5} className="ml-12 text-ink-muted" aria-hidden="true" />}
@@ -178,7 +178,7 @@ export default function BusinessPhase({ s, next }) {
               const row = list.filter((e) => (e.influence || 'medium') === lvl.value)
               return (
                 <section key={lvl.value} aria-labelledby={`inf-${lvl.value}`} className="flex flex-col gap-2">
-                  <h3 id={`inf-${lvl.value}`} className="text-body font-semibold text-ink">{lvl.label} influence <span className="font-mono font-normal">({row.length})</span></h3>
+                  <h3 id={`inf-${lvl.value}`} className="text-body font-semibold text-ink">{lvl.label} influence <span className="font-data font-normal">({row.length})</span></h3>
                   {row.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink">None.</p>}
                 </section>
               )

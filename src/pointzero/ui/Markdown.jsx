@@ -178,7 +178,7 @@ function renderInlineText(text) {
       )
     } else if (m[5] != null) {
       parts.push(
-        <code key={key++} className="rounded-xs border border-line bg-subtle px-1.5 py-0.5 font-mono text-caption font-normal text-ink">{m[5]}</code>
+        <code key={key++} className="rounded-xs border border-line bg-subtle px-1.5 py-0.5 text-caption font-normal text-ink [overflow-wrap:anywhere]">{m[5]}</code>
       )
     } else if (m[6] != null) {
       parts.push(<strong key={key++} className="font-semibold text-ink">{m[6]}</strong>)
@@ -234,7 +234,7 @@ function CodeBlock({ lang, code }) {
       '<!DOCTYPE html><html><head>',
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width,initial-scale=1">',
-      '<style>body{margin:0;font-family:system-ui,sans-serif}</style>',
+      '<style>body{margin:0;font-family:"Hanken Grotesk Variable","Hanken Grotesk",sans-serif}</style>',
       `</head><body>${code}</body></html>`,
     ].join('')
     const blob = new Blob([html], { type: 'text/html' })
@@ -247,7 +247,7 @@ function CodeBlock({ lang, code }) {
     <div className="mb-4 overflow-hidden rounded-md border border-line bg-subtle">
       {/* Toolbar */}
       <div className="flex items-center justify-between border-b border-line bg-page px-4 py-2">
-        <span className="font-mono text-caption font-normal text-ink">{lang || 'code'}</span>
+        <span className="font-data text-caption font-normal text-ink">{lang || 'code'}</span>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -279,7 +279,7 @@ function CodeBlock({ lang, code }) {
       >
         {({ tokens, getLineProps, getTokenProps }) => (
           <pre
-            className="m-0 max-h-[640px] overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 font-mono text-body font-normal"
+            className="m-0 max-h-[640px] overflow-y-auto whitespace-pre-wrap break-words px-4 py-3 font-data text-body font-normal"
             style={{ background: 'transparent' }}
           >
             {tokens.map((line, i) => (

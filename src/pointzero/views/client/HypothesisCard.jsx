@@ -50,7 +50,7 @@ export default function HypothesisCard({ h, editing, onEdit, onSave, onStatus, o
         <Chip>{typeLabel(h.type)}</Chip>
         {pending && <PendingReview title="A model draft: it adds no confidence until you accept it." />}
         {origin && <OriginChip origin={origin} />}
-        {!pending && <span className="ml-auto text-caption font-normal text-ink">Priority <span className="font-mono text-ink">{pri.level}</span></span>}
+        {!pending && <span className="ml-auto text-caption font-normal text-ink">Priority <span className="font-data text-ink">{pri.level}</span></span>}
       </div>
 
       {editing ? (
@@ -59,7 +59,7 @@ export default function HypothesisCard({ h, editing, onEdit, onSave, onStatus, o
         <>
           <p className="text-body font-medium text-ink">{h.statement}</p>
           <dl className="grid gap-3 sm:grid-cols-2">
-            <Fact label="Confidence (computed by PointZero)"><span className="font-mono">{conf.level}</span>: {conf.reason}</Fact>
+            <Fact label="Confidence (computed by PointZero)"><span className="font-data">{conf.level}</span>: {conf.reason}</Fact>
             <Fact label="Based on">{basisText(h)}</Fact>
             {h.method && <Fact label="How to check it">{h.method}</Fact>}
             {h.changeIf && <Fact label="What would show it is wrong">{h.changeIf}</Fact>}

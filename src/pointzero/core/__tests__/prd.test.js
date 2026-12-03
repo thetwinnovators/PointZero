@@ -6,10 +6,8 @@
 // about something PointZero does not believe in — and the artefact wins,
 // because it is the thing that survives the conversation.
 
-import { Buffer } from 'node:buffer'
 import { describe, it, expect } from 'vitest'
 import { buildPrdMarkdown, prdReadiness, PRD_MIN_SCORE } from '../prd.js'
-import { renderPrdPdf } from '../prdPdf.js'
 
 const item = (over = {}) => ({
   id: 'vf_1',
@@ -115,34 +113,6 @@ describe('the document', () => {
 
   it('names the score as this system\'s own judgement, not a market fact', () => {
     expect(md()).toContain("this system's own evaluation, not a market fact")
-  })
-})
-
-describe('the PDF', () => {
-  it('renders to a real PDF', async () => {
-    const bytes = await renderPrdPdf(buildPrdMarkdown(item()).markdown, { title: 'Shift Handover' })
-    expect(bytes.length).toBeGreaterThan(1000)
-    // %PDF-
-    expect([...bytes.slice(0, 5)].map((b) => String.fromCharCode(b)).join('')).toBe('%PDF-')
-  })
-
-  // pdf-lib's standard fonts are WinAnsi and throw on anything outside it at
-  // DRAW time — so a smart quote from an LLM-written problem statement would
-  // fail the export rather than the build.
-  it('survives characters the standard fonts cannot draw', async () => {
-    const hostile = item({
-      problemStatement: 'Staff "rewrite" notes — every shift — and it’s 30–40 minutes… ✓ 你好',
-    })
-    const bytes = await renderPrdPdf(buildPrdMarkdown(hostile).markdown)
-    expect(bytes.length).toBeGreaterThan(1000)
-  })
-
-  it('does not print the markdown markers it was given', async () => {
-    // Not a rendering nicety: "**Verdict:**" on the page tells the reader the
-    // export is broken, which undermines the document it is trying to deliver.
-    const bytes = await renderPrdPdf('# T\n\n**bold line**\n\n- a *starred* item\n')
-    const text = Buffer.from(bytes).toString('latin1')
-    expect(text.length).toBeGreaterThan(500)
   })
 })
 

@@ -161,7 +161,7 @@ export function Stepper({ phases, states, current, onSelect }) {
                 className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
               >
                 <span className={`flex items-center gap-2 text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
-                  <span className={`font-mono text-caption font-normal ${on ? 'text-primary' : 'text-ink'}`}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className={`font-data text-caption font-normal ${on ? 'text-primary' : 'text-ink'}`}>{String(i + 1).padStart(2, '0')}</span>
                   {p.label}
                   <Icon size={14} strokeWidth={1.5} className={`ml-auto ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
                   <span className="sr-only">({STEP_WORD[s.state]})</span>
@@ -236,7 +236,7 @@ export function ScoreGauge({ score }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline gap-1" data-numeric>
-        <span className="text-display text-ink">{Math.round(s)}</span>
+        <span className="font-heading text-display text-ink" data-pz-role="score">{Math.round(s)}</span>
         <span className="text-body text-ink">/ 100</span>
       </div>
       <div className="relative" role="img" aria-label={`Score ${Math.round(s)} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
@@ -245,7 +245,7 @@ export function ScoreGauge({ score }) {
         </div>
         <div className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
         {/* The band edges as numbers (they fit at any width; band names did not). */}
-        <div className="relative mt-1 h-4 font-mono text-caption font-normal text-ink" aria-hidden="true">
+        <div className="relative mt-1 h-4 font-data text-caption font-normal text-ink" aria-hidden="true">
           {BANDS.slice(1).map((b) => <span key={b.label} className="absolute -translate-x-1/2" style={{ left: `${b.from}%` }}>{b.from}</span>)}
         </div>
       </div>

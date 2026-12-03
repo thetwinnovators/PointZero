@@ -2,5 +2,8 @@
  * Tailwind scans src/pointzero only, so no other product's class names reach
  * the bundle. */
 @import "tailwindcss" source(".");
+/* Tests are not the app: a class name in a test string (the design check's
+   own font-['Inter'] case, say) must not become CSS. */
+@source not "./**/__tests__";
 @import "./design/tokens.css";
 @import "./design/base.css";

@@ -282,9 +282,9 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     if (!built) {
       return reply.code(503).type('text/html').send(
         '<!doctype html><meta charset="utf-8"><title>PointZero is not built</title>'
-        + '<body style="font-family:system-ui;max-width:40rem;margin:4rem auto;line-height:1.6">'
+        + '<body style="font-family:sans-serif;max-width:40rem;margin:4rem auto;line-height:1.6">'
         + '<h1>PointZero is not built yet</h1><p>From the project root, run:</p>'
-        + '<pre style="background:#f4f4f4;padding:1rem">npm run build:pointzero</pre><p>Then reload this page.</p>',
+        + '<pre style="font-family:sans-serif;background:#F3F2F4;padding:1rem">npm run build:pointzero</pre><p>Then reload this page.</p>',
       )
     }
     // Every path gets the app, so the client can render its own not-found

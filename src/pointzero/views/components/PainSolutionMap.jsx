@@ -441,7 +441,7 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
                   value={painRefs}
                   onChange={(e) => setPainRefs(e.target.value)}
                   placeholder={existingPainIds.slice(0, 4).join(', ') + '…'}
-                  className="font-mono"
+                  className="font-data"
                 />
                 <div className="mt-2 flex flex-wrap gap-1">
                   {existingPainIds.map((pid) => {

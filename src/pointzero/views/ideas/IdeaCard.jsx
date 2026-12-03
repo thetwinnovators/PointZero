@@ -30,7 +30,7 @@ export function ScoreBlock({ row, compact = false }) {
   return (
     <div className={`flex ${compact ? 'items-center gap-4' : 'flex-col gap-2'}`}>
       <div className="flex items-baseline gap-1" data-numeric>
-        <span className={compact ? 'text-h3 text-ink' : 'text-h1 text-ink'}>{row.score}</span>
+        <span className={`font-heading ${compact ? 'text-h3' : 'text-h1'} text-ink`} data-pz-role="score">{row.score}</span>
         <span className="text-caption font-normal text-ink">/ 100</span>
       </div>
       {pc && (
@@ -114,7 +114,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
             {row.title}
           </Link>
         </h3>
-        <span className="flex-shrink-0 pt-1 font-mono text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
+        <span className="flex-shrink-0 pt-1 font-data text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -143,7 +143,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       {/* The three numbers, in a row. The help buttons sit above the card's link. */}
       {row.client ? (
         <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
-          <span className="flex items-baseline justify-between text-caption font-normal text-ink">What you know<span className="font-mono text-body text-ink">{row.known}%</span></span>
+          <span className="flex items-baseline justify-between text-caption font-normal text-ink">What you know<span className="font-data text-body text-ink">{row.known}%</span></span>
           <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
             <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />
           </span>
@@ -161,7 +161,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         <Metric label={<span className="relative z-10"><Term concept="concept.pillar-coverage">Pillars</Term></span>}>
           {pc ? (
             <span className="flex flex-col" aria-label={`${pc.scored} of ${pc.total} pillars scored${incomplete ? ', not comparable with other projects' : ''}`}>
-              <span className="inline-flex items-center gap-1 font-mono text-body text-ink">
+              <span className="inline-flex items-center gap-1 font-data text-body text-ink">
                 {incomplete && <AlertTriangle size={12} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
                 {pc.scored}/{pc.total}
               </span>
@@ -172,7 +172,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         <Metric label={<span className="relative z-10"><Term concept="concept.evidence-coverage">Evidence</Term></span>}>
           {ev ? (
             <span className="flex flex-col gap-1.5">
-              <span className="font-mono text-body text-ink">{ev.backed}/{ev.total}</span>
+              <span className="font-data text-body text-ink">{ev.backed}/{ev.total}</span>
               <span role="meter" aria-label="Evidence coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((ev.fraction ?? 0) * 100)} aria-valuetext={`${ev.backed} of ${ev.total} pillars backed`}
                 className="block h-1 w-full overflow-hidden rounded-xs bg-line">
                 <span className="block h-full bg-primary" style={{ width: `${Math.round((ev.fraction ?? 0) * 100)}%` }} />

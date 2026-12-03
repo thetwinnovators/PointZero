@@ -14,7 +14,7 @@ import HypothesisBadge from './HypothesisBadge.jsx'
 function Figure({ label, value }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="font-mono text-h2 font-normal tabular-nums text-ink">{value}</span>
+      <span className="font-data text-h2 font-normal tabular-nums text-ink">{value}</span>
       <span className="text-caption font-normal text-ink">{label}</span>
     </div>
   )
@@ -43,7 +43,7 @@ export function ReadinessDetails({ item }) {
         {STATUS_ORDER.map((s) => (
           <li key={s} className="flex items-center justify-between gap-2">
             <HypothesisBadge status={s} />
-            <span className="font-mono text-body font-normal tabular-nums text-ink" aria-label={`${r.byStatus[s]} ${STATUS[s].label}`}>{r.byStatus[s]}</span>
+            <span className="font-data text-body font-normal tabular-nums text-ink" aria-label={`${r.byStatus[s]} ${STATUS[s].label}`}>{r.byStatus[s]}</span>
           </li>
         ))}
       </ul>

@@ -41,7 +41,7 @@ function Prompts({ item }) {
   return (
     <div className="flex flex-col gap-5">
       <p className="max-w-[80ch] text-body text-ink">
-        Paste these into {r.tool.label} one at a time, in order, and check each result before the next. The first saves a brief as <code className="font-mono">{r.tool.file}</code>, which the tool reads before every task.
+        Paste these into {r.tool.label} one at a time, in order, and check each result before the next. The first saves a brief as <code>{r.tool.file}</code>, which the tool reads before every task.
         Each build prompt asks for tests first and waits for your yes.
       </p>
       <div className="flex flex-wrap items-end gap-3">
@@ -53,7 +53,7 @@ function Prompts({ item }) {
         {r.prompts.map((p, i) => (
           <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col gap-3 rounded-md border border-line px-4 py-4">
             <div className="flex items-start gap-3">
-              <span className="pt-0.5 font-mono text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="pt-0.5 font-data text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <h3 className="text-body font-semibold text-ink">{p.title}</h3>
                 <p className="text-caption font-normal text-ink">{p.purpose}</p>
@@ -61,7 +61,7 @@ function Prompts({ item }) {
               <Button pzId="build.handoff.copy" data-pz-entity-id={p.id} variant="tertiary" size="sm" icon={copied === p.id ? Check : Clipboard}
                 aria-label={`Copy prompt ${i + 1}: ${p.title}`} onClick={() => copy(p.id, p.text)}>{copied === p.id ? 'Copied' : 'Copy'}</Button>
             </div>
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-canvas px-3 py-2 font-mono text-caption font-normal text-ink">{p.text}</pre>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-canvas px-3 py-2 font-data text-caption font-normal text-ink">{p.text}</pre>
           </li>
         ))}
       </ol>
@@ -90,7 +90,7 @@ function CompletePrd({ item }) {
         <Button pzId="build.handoff.prd-download" variant="secondary" size="sm" icon={FileDown} onClick={download}>Download PRD</Button>
         <Button pzId="build.handoff.prd-copy" variant="tertiary" size="sm" icon={copied === 'prd' ? Check : Clipboard} onClick={() => copy('prd', r.markdown)}>{copied === 'prd' ? 'Copied' : 'Copy PRD'}</Button>
       </div>
-      <pre data-pz-id="build.handoff.prd-preview" className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-canvas px-4 py-3 font-mono text-caption font-normal text-ink">{r.markdown}</pre>
+      <pre data-pz-id="build.handoff.prd-preview" className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-canvas px-4 py-3 font-data text-caption font-normal text-ink">{r.markdown}</pre>
     </div>
   )
 }

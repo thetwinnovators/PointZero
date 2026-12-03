@@ -36,6 +36,19 @@ describe('generated files', () => {
     expect(await zip.file('docProps/app.xml').async('string')).toContain('PointZero')
   })
 
+  // Typeface correction (2026-12-02): the deck names Public Sans and Hanken Grotesk only.
+  it('the PPTX deck sets only Public Sans and Hanken Grotesk', async () => {
+    const fence = '`'.repeat(3)
+    const notes = `${md}\n\n## Notes\n\n### A heading\n\nText.\n\n${fence}\nnpm run build\n${fence}\n`
+    const blob = await buildSprintPptx({ ...item, intentDiscovery: undefined }, notes, new Date('2026-11-01'))
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+    const faces = new Set()
+    for (const f of Object.values(zip.files).filter((x) => !x.dir)) {
+      for (const m of (await f.async('string')).matchAll(/typeface="([^"]*)"/g)) if (m[1]) faces.add(m[1])
+    }
+    expect([...faces].sort()).toEqual(['Hanken Grotesk', 'Public Sans'])
+  })
+
   it('the discovery HTML and SVG', () => {
     clean(buildDiscoveryHtml(item, item.intentDiscovery, new Date('2026-11-01')))
     clean(buildDiscoverySvg(item, item.intentDiscovery, new Date('2026-11-01')))

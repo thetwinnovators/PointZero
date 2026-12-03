@@ -41,7 +41,7 @@ function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retr
     <section aria-labelledby={`${id}-h`} data-pz-id="ideas.group" data-pz-entity-id={group.key} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-ink">
-          {group.title}<span className="font-mono text-body font-normal text-ink">{rows.length}</span>
+          {group.title}<span className="font-data text-body font-normal text-ink">{rows.length}</span>
         </h2>
         <p className="max-w-[80ch] text-body text-ink">{group.description}</p>
       </div>

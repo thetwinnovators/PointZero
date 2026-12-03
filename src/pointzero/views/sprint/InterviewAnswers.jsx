@@ -21,13 +21,13 @@ export default function InterviewAnswers({ s, actions = null }) {
       title="Answers"
       icon={NotebookPen}
       description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can. One answer is enough to unlock the analysis, which reads them all."
-      actions={<>{actions}<span className="font-mono text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
+      actions={<>{actions}<span className="font-data text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
     >
       <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
         {v.rows.map((r) => (
           <li key={r.n} data-pz-id="define.answers.question" data-pz-entity-id={String(r.n)} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4">
             <p className="flex gap-2 text-body font-medium text-ink">
-              <span className="font-mono font-normal" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
+              <span className="font-data font-normal" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
               <span>{r.text}</span>
             </p>
             <TextArea pzId="define.answers.answer" data-pz-entity-id={String(r.n)} label="Their answer" aria-label={`Answer to question ${r.n}: ${r.text}`}

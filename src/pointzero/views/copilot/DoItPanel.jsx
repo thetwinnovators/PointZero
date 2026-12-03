@@ -82,7 +82,7 @@ function Questions({ s, questions }) {
     <Card roomy title={s.round > 1 ? 'A few more details' : 'A few questions before I plan this'}>
       <div className="flex flex-col gap-2">
         <p className="text-caption font-normal text-ink">{questions.some((x) => x.tailored || x.probe) ? 'Fitted to your request. I only ask what it does not already say.' : 'I only ask what your request does not already say.'}</p>
-        <p className="font-mono text-caption font-normal text-ink">Question {i + 1} of {questions.length}</p>
+        <p className="font-data text-caption font-normal text-ink">Question {i + 1} of {questions.length}</p>
         <div className="flex gap-1" aria-hidden="true">
           {questions.map((x, n) => (
             <span key={x.id} className={`h-1 flex-1 rounded-xs transition-colors duration-300 ease-out-soft ${n < i || answers[x.id] ? 'bg-copilot' : n === i ? 'bg-copilot-tint' : 'bg-line'}`} />

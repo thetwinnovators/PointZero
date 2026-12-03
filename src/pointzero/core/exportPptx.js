@@ -9,19 +9,19 @@
 //
 // Slides follow the PointZero brand: white canvas, a white content card with a
 // hairline border, a teal spine (red, green or blue-teal for the few sections
-// that carry a signal), all text 231F20 in Inter, emphasis from size, weight
+// that carry a signal), all text 231F20 in Hanken Grotesk (headings and the score in Public Sans), emphasis from size, weight
 // and teal only. The cover alone is 002F35 with white text.
 
 import {
   SLIDE_W, SLIDE_H, shape, textBox, table, para, slideXml, packPptx, ptToPx,
 } from './pptx/ooxml.js'
-import { wrapLines, fontOf } from './textMeasure.js'
+import { wrapLines, fontOf, HEADING_FAMILY } from './textMeasure.js'
 import { computeVerdict, wedgeLabel } from './shared.js'
 import { provisional } from './assumptions.js'
 import { unreviewedLabel } from './review.js'
 
 const C = {
-  ink: '#231F20', line: '#EBEBEB', bg: '#FFFFFF', card: '#FFFFFF', panel: '#E8F6F7',
+  ink: '#231F20', line: '#EBEBEB', bg: '#FFFFFF', card: '#FFFFFF', panel: '#E8F6F7', chip: '#F3F2F4',
   teal: '#006E74', cover: '#002F35', coverRule: '#4D9A9E', white: '#FFFFFF',
   anti: '#F92C1F', fut: '#0097AC', verd: '#007C3C', research: '#005974',
 }
@@ -177,7 +177,7 @@ function blockHeight(b, w) {
   // before/after are emitted as points; everything here is px, so convert.
   const gaps = ptToPx(st.after) + ptToPx(st.before)
   if (b.t === 'code') return b.lines.length * ptToPx(st.size) * st.lh + gaps
-  const f = fontOf({ size: ptToPx(st.size), weight: st.head ? 600 : 400 })
+  const f = fontOf({ size: ptToPx(st.size), weight: st.head ? 600 : 400, ...(st.head ? { family: HEADING_FAMILY } : {}) })
   const src = b.t === 'rung' ? `${b.lead}   ${b.text}` : stripMd(b.text)
   const lines = wrapLines(src, w - indentPx(b), f).length
   return lines * ptToPx(st.size) * st.lh + gaps
@@ -219,7 +219,7 @@ function chrome(id, { eyebrow, title, accent, footL, footR, cardH = CARD.h }) {
   }
   s.push(textBox(id(), {
     x: PAD_X + 4, y: 62, w: SLIDE_W - PAD_X * 2 - 90, h: 46,
-    paras: [para([{ t: title, color: C.ink }], { size: 22, after: 0, lh: 1.15 })],
+    paras: [para([{ t: title, color: C.ink }], { size: 22, after: 0, lh: 1.15, heading: true })],
   }))
   s.push(textBox(id(), {
     x: PAD_X + 4, y: SLIDE_H - 46, w: SLIDE_W - PAD_X * 2 - 60, h: 20,
@@ -275,13 +275,15 @@ function renderBlocks(id, blocks, accent) {
     }
 
     const st = styleOf(b)
+    // Code sits on a block background, in Hanken Grotesk like all data (typeface correction §2).
+    if (b.t === 'code') shapes.push(shape(id(), { x: BODY.x - 6, y: y + ptToPx(st.before) - 4, w: BODY.w + 12, h: h - ptToPx(st.after) - ptToPx(st.before) + 8, fill: C.chip, stroke: C.chip }))
     const p = b.t === 'code'
       ? b.lines.map((ln) => para([{ t: ln, color: C.ink }], { size: st.size, lh: st.lh, after: 0 }))
       : b.t === 'rung'
         ? [para([{ t: b.lead, color: C.teal }, { t: `   ${b.text}`, color: st.color }],
           { size: st.size, lh: st.lh, after: st.after })]
         : [para(runsOf(b.text, { color: st.color }), {
-        size: st.size, color: st.color, lh: st.lh,
+        size: st.size, color: st.color, lh: st.lh, heading: st.head,
         after: st.after, before: st.before,
         bullet: b.t === 'li' ? (b.depth ? 'sub' : true) : b.t === 'num' ? 'num' : undefined,
         indent: b.t === 'li' || b.t === 'num' ? (b.depth ?? 0) : 0,
@@ -309,7 +311,7 @@ function coverSlide(id, item, stamp) {
   }))
   s.push(textBox(id(), {
     x: 80, y: 186, w: SLIDE_W - 240, h: 130,
-    paras: [para([{ t: title, color: C.white }], { size: 40, lh: 1.1, after: 0 })],
+    paras: [para([{ t: title, color: C.white }], { size: 40, lh: 1.1, after: 0, heading: true })],
   }))
   if (item.problemStatement) {
     s.push(textBox(id(), {
@@ -332,7 +334,7 @@ function coverSlide(id, item, stamp) {
       x: x + 14, y: 478, w: w - 24, h: 48,
       paras: [
         para([{ t: cch.label.toUpperCase(), color: C.ink }], { size: 9, lh: 1.2, after: 3 }),
-        para([{ t: cch.value, color: cch.tone }], { size: 15, lh: 1.2, after: 0 }),
+        para([{ t: cch.value, color: cch.tone }], { size: 15, lh: 1.2, after: 0, heading: cch.label === 'Score' }),
       ],
     }))
     x += w + 14

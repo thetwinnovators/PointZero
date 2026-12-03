@@ -44,7 +44,7 @@ import {
   TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY,
   INK, INK_SECONDARY, INK_TERTIARY,
   BORDER_DARK, BORDER_LIGHT, WASH,
-  HEADING_STACK, BODY_STACK,
+  HEADING_STACK, BODY_STACK, DATA_STACK,
 } from './brand.js'
 import { icon } from './icons.js'
 
@@ -796,7 +796,7 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
   border: 1px solid ${BORDER_DARK}; background: rgba(255,255,255,.04); padding: 6mm; }
 .score-box .k { font-size: 7.1pt; letter-spacing: .2em; text-transform: uppercase;
   color: ${TEXT_TERTIARY}; font-weight: 600; }
-.score-box .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
+.score-box .v { font-family: ${HEADING_STACK}; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 26pt;
   line-height: 1.1; margin-top: 2mm; color: #fff; letter-spacing: -.02em; }
 .score-box .v.words { font-size: 17pt; }
 .cover .meta { position: absolute; left: 22mm; right: 22mm; bottom: 16mm;
@@ -810,7 +810,7 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
 
 section { break-before: page; }
 .sec-head { display: flex; align-items: baseline; gap: 4mm; break-after: avoid; }
-.sec-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11pt;
+.sec-n { font-family: ${DATA_STACK}; font-weight: 600; font-size: 11pt;
   color: ${INK_TERTIARY}; letter-spacing: .04em; }
 h1.page-title { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 26pt;
   letter-spacing: -.025em; margin: 0 0 2mm; break-after: avoid; }
@@ -827,7 +827,7 @@ h2 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt; margin: 8
 .rec-badge { border: 1px solid; padding: 5mm; }
 .rec-badge .k { font-size: 7.1pt; letter-spacing: .2em; text-transform: uppercase;
   color: ${INK_TERTIARY}; font-weight: 600; }
-.rec-badge .v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 20pt;
+.rec-badge .v { font-family: ${HEADING_STACK}; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 20pt;
   margin-top: 2mm; letter-spacing: -.02em; }
 .rec-badge .s { font-size: 9pt; color: ${INK_SECONDARY}; margin-top: 2mm; }
 .rec-body p { margin: 0 0 4mm; font-size: 10.6pt; line-height: 1.7; }
@@ -864,14 +864,14 @@ table.grid.compact td, table.grid.compact th { padding-top: 1.6mm; padding-botto
 .chip:first-child { border-left: 0; padding-left: 0; }
 .chip .dot { width: 2.1mm; height: 2.1mm; border-radius: 0; display: inline-block;
   align-self: center; }
-.chip .n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 14pt; }
+.chip .n { font-family: ${DATA_STACK}; font-weight: 600; font-size: 14pt; }
 .chip .l { font-size: 7.6pt; letter-spacing: .14em; text-transform: uppercase;
   color: ${INK_TERTIARY}; }
 
 ol.steps { list-style: none; margin: 0; padding: 0; }
 ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding: 3.5mm 0;
   border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
-.step-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 15pt;
+.step-n { font-family: ${DATA_STACK}; font-weight: 600; font-size: 15pt;
   color: ${BORDER_LIGHT}; line-height: 1; }
 .step-t { font-size: 10.4pt; line-height: 1.6; }
 .step-c { display: flex; gap: 2mm; align-items: flex-start; margin-top: 2mm;
@@ -885,7 +885,7 @@ ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding:
 .bar-w { display: block; font-size: 7.6pt; color: ${INK_TERTIARY}; }
 .bar-t { height: 3.4mm; background: ${WASH}; }
 .bar-f { height: 100%; }
-.bar-v { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt; text-align: right; }
+.bar-v { font-family: ${HEADING_STACK}; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13pt; text-align: right; }
 .bar-v span { font-size: 8pt; color: ${INK_TERTIARY}; }
 
 .diagram { margin: 0 0 8mm; break-inside: avoid; }
@@ -910,12 +910,17 @@ ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding:
   color: ${INK_SECONDARY}; }
 .doc-b pre { background: ${WASH}; padding: 3mm; font-size: 8.4pt; white-space: pre-wrap;
   overflow-wrap: anywhere; }
+/* Code in Hanken Grotesk, never the browser's monospace (typeface correction §2):
+   a chip inline, the block background above for a block. */
+pre, code, kbd, samp { font-family: ${DATA_STACK}; }
+.doc-b code { background: #F3F2F4; padding: 0 1mm; overflow-wrap: anywhere; }
+.doc-b pre code { background: none; padding: 0; }
 /* Question and answer. A question stays with the start of its answer, but the
    block as a whole is allowed to break: some answers run half a page, and
    refusing to split them would leave the page before mostly empty. */
 .qa { border-top: 1px solid ${BORDER_LIGHT}; padding: 4.5mm 0; max-width: 205mm; }
 .qa-h { display: flex; align-items: baseline; gap: 3mm; break-after: avoid; }
-.qa-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11.5pt;
+.qa-n { font-family: ${DATA_STACK}; font-weight: 600; font-size: 11.5pt;
   color: ${INK_TERTIARY}; }
 .qa-k { font-size: 7.4pt; letter-spacing: .16em; text-transform: uppercase;
   color: ${ACCENT_ON_LIGHT}; font-weight: 600; }
@@ -927,7 +932,7 @@ ol.steps li { display: grid; grid-template-columns: 12mm 1fr; gap: 3mm; padding:
 .concept { border-top: 1px solid ${BORDER_LIGHT}; padding: 4mm 0; break-inside: avoid; }
 .concept.lead { border-top: 2px solid ${INK}; }
 .concept-h { display: flex; align-items: baseline; gap: 3mm; font-size: 11.5pt; }
-.concept-n { font-family: ${HEADING_STACK}; font-weight: 600; color: ${INK_TERTIARY}; }
+.concept-n { font-family: ${DATA_STACK}; font-weight: 600; color: ${INK_TERTIARY}; }
 .tag { font-size: 7.4pt; letter-spacing: .14em; text-transform: uppercase;
   color: ${BRAND}; border: 1px solid ${BRAND}; padding: .6mm 2mm; margin-left: auto; }
 .pitch { margin: 2mm 0 0; font-size: 10.2pt; color: ${INK_SECONDARY}; }
@@ -951,17 +956,21 @@ ${sections.map((s) => `<section>${s}</section>`).join('\n')}
  * somebody attributes to the wrong idea.
  */
 export function runningChrome(it: SprintItem, generatedAt: string): { header: string; footer: string } {
-  const bar = 'font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;width:100%;'
+  const bar = `font-family:${BODY_STACK};width:100%;`
     + 'padding:0 20mm;box-sizing:border-box;display:flex;justify-content:space-between;'
   const caps = 'font-size:6.2pt;letter-spacing:.16em;text-transform:uppercase;color:#231F20;'
   const name = str(it.conceptTitle) || str(it.title) || 'Innovation project'
+  // Chromium draws these apart from the page, without its @font-face rules, so
+  // each carries the faces itself; otherwise it falls back to a system font
+  // and embeds that too (typeface correction, 2026-12-02).
+  const faces = `<style>${fontFace().css}</style>`
 
   return {
-    header: `<div style="${bar}align-items:flex-end;height:11mm;">
+    header: `${faces}<div style="${bar}align-items:flex-end;height:11mm;">
       <span style="${caps}">${esc(name)} / PointZero innovation project</span>
       <span style="${caps}">Internal · a project's own output, not a measurement</span>
     </div>`,
-    footer: `<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#231F20;">
+    footer: `${faces}<div style="${bar}align-items:flex-start;height:9mm;font-size:6.6pt;color:#231F20;">
       <span>Prepared with PointZero · ${esc(generatedAt)}</span>
       <span>internal · page <span class="pageNumber"></span>
         of <span class="totalPages"></span></span>

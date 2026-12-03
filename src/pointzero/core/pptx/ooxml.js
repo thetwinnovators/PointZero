@@ -48,20 +48,26 @@ export function shape(id, { x, y, w, h, fill, stroke, strokeW = 1, radius = 0, r
     + '<p:txBody><a:bodyPr/><a:lstStyle/><a:p/></p:txBody></p:sp>'
 }
 
+/** The deck's two typefaces (typeface correction, 2026-12-02): Public Sans for
+ *  headings and the score, Hanken Grotesk for everything else. */
+export const FACE = { heading: 'Public Sans', body: 'Hanken Grotesk' }
+
 /**
  * One paragraph inside a text box.
  * `runs` is [{ t, b, i, color, size }] so a bold lead-in can share a line.
+ * `heading: true` sets it in Public Sans.
  */
 export function para(runs, o = {}) {
   const {
     size = 12, color = '#231F20', align = 'l', bullet, indent = 0,
-    lh = 1.35, after = 4, before = 0, bold = false, italic = false,
+    lh = 1.35, after = 4, before = 0, bold = false, italic = false, heading = false,
   } = o
+  const face = heading ? FACE.heading : FACE.body
   const marL = bullet ? 200000 + indent * 200000 : indent * 200000
   const buXml = bullet === 'num'
-    ? '<a:buFont typeface="Inter"/><a:buAutoNum type="arabicPeriod"/>'
+    ? `<a:buFont typeface="${face}"/><a:buAutoNum type="arabicPeriod"/>`
     : bullet
-      ? `<a:buSzPct val="85000"/><a:buFont typeface="Inter"/><a:buChar char="${bullet === 'sub' ? '–' : '•'}"/>`
+      ? `<a:buSzPct val="85000"/><a:buFont typeface="${face}"/><a:buChar char="${bullet === 'sub' ? '–' : '•'}"/>`
       : '<a:buNone/>'
   // Exact point spacing, not spcPct: a percentage multiplies the font's own
   // line height (~1.2x the point size), so a caller asking for 1.35 would get
@@ -72,7 +78,6 @@ export function para(runs, o = {}) {
     + `<a:spcAft><a:spcPts val="${Math.round(after * 100)}"/></a:spcAft>${buXml}</a:pPr>`
 
   const body = (runs.length ? runs : [{ t: '' }]).map((rn) => {
-    const face = 'Inter'   // PowerPoint substitutes if Inter is not installed
     const rPr = `<a:rPr lang="en-GB" sz="${pt(rn.size ?? size)}"`
       + `${(rn.b ?? bold) ? ' b="1"' : ''}${(rn.i ?? italic) ? ' i="1"' : ''} dirty="0">`
       + `<a:solidFill><a:srgbClr val="${String(rn.color ?? color).replace('#', '')}"/></a:solidFill>`
@@ -158,8 +163,8 @@ const THEME = XML
   + '<a:accent5><a:srgbClr val="F59E0B"/></a:accent5><a:accent6><a:srgbClr val="7C3AED"/></a:accent6>'
   + '<a:hlink><a:srgbClr val="0284C7"/></a:hlink><a:folHlink><a:srgbClr val="6B7280"/></a:folHlink>'
   + '</a:clrScheme><a:fontScheme name="PointZero">'
-  + '<a:majorFont><a:latin typeface="Inter"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
-  + '<a:minorFont><a:latin typeface="Inter"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>'
+  + '<a:majorFont><a:latin typeface="' + FACE.heading + '"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
+  + '<a:minorFont><a:latin typeface="' + FACE.body + '"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>'
   + '</a:fontScheme><a:fmtScheme name="PointZero"><a:fillStyleLst>'
   + '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'.repeat(3)
   + '</a:fillStyleLst><a:lnStyleLst>'

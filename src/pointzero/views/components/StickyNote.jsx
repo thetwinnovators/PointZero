@@ -155,7 +155,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
               </div>
             )}
 
-            <div className="mt-3 font-mono text-caption font-normal text-ink">{id}</div>
+            <div className="mt-3 text-caption font-normal text-ink"><span className="pz-code">{id}</span></div>
 
             <div className="mt-4 text-center text-caption font-normal text-ink">
               Press <kbd className="rounded-xs border border-line bg-page px-1 py-0.5 text-caption">Esc</kbd> or click outside to close

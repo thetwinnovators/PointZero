@@ -329,7 +329,7 @@ function PainMap({ item, personaId, save }) {
         </div>
         <dl className="grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
           {[['All', m.total], ...SEVERITIES.slice().reverse().map((o) => [o.label, m.counts[o.value]]), ['Not rated', m.unrated]].map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-mono text-h3 text-ink">{v}</dd></div>
+            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-data text-h3 text-ink">{v}</dd></div>
           ))}
         </dl>
         <p className="text-body text-ink">{m.hottest ? `Worst stage: ${m.hottest.stage} (${sevLabel(m.hottest.worst)}).` : m.total ? 'Rate the pain points to see the worst stage.' : 'No accepted pain points yet. Add them in the Pain points lane of the journey map.'}</p>
@@ -380,8 +380,8 @@ function PlanTable({ item, plan }) {
                 {plan.rows.map((r) => (
                   <tr key={r.method} className="align-top [&>td]:border-b [&>td]:border-line [&>td]:px-3 [&>td]:py-2">
                     <th scope="row" className="border-b border-line px-3 py-2 font-medium">{r.label}</th>
-                    <td className="font-mono">{r.startWeek}–{r.endWeek}</td>
-                    <td className="font-mono">{r.effortDays} d</td>
+                    <td className="font-data">{r.startWeek}–{r.endWeek}</td>
+                    <td className="font-data">{r.effortDays} d</td>
                     <td>{r.sample}<span className="block text-caption font-normal">{r.sampleFrom === 'you' ? 'Yours' : 'Guidance'}</span></td>
                     <td className="text-caption font-normal">{r.recruitment}</td>
                     <td><ul className="flex list-disc flex-col gap-1 pl-4">{r.questions.map((q) => <li key={q.id}>{q.text}</li>)}</ul></td>

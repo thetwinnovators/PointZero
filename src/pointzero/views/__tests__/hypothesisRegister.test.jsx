@@ -114,7 +114,7 @@ describe('the register (CD-4)', () => {
     const c = await waitFor(() => card('We believe that pharmacists lose an hour a day to calls because there is no status page.'))
     expect(within(c).getByText('Client-reported', { selector: 'span' })).toBeTruthy()
     expect(within(c).getByText(/The client said so; not yet checked/)).toBeTruthy()
-    expect(within(c).getByText('High', { selector: 'span.font-mono' })).toBeTruthy()   // priority: high risk × medium confidence = 6
+    expect(within(c).getByText('High', { selector: 'span.font-data' })).toBeTruthy()   // priority: high risk × medium confidence = 6
   })
 })
 
@@ -194,7 +194,7 @@ describe('only you settle a hypothesis (invariant 2)', () => {
     fireEvent.change(learned, { target: { value: 'Three store managers confirmed it.' } })
     fireEvent.blur(learned)
     await waitFor(() => expect(store.items[0].hypotheses[0].outcome).toBe('Three store managers confirmed it.'))
-    expect(within(card(hyp().statement)).getByText('Done', { selector: 'span.font-mono' })).toBeTruthy()
+    expect(within(card(hyp().statement)).getByText('Done', { selector: 'span.font-data' })).toBeTruthy()
   })
 
   it('delete asks first', async () => {

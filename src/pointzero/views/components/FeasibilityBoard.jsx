@@ -76,7 +76,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
             ['easy', 'left-3 top-2'], ['strength', 'right-3 top-2 text-right'],
             ['watch', 'bottom-2 left-3'], ['risk', 'bottom-2 right-3 text-right'],
           ].map(([q, pos]) => (
-            <span key={q} className={`pointer-events-none absolute font-mono text-caption font-normal uppercase tracking-[0.06em] text-ink ${pos}`} title={QUADRANTS[q].hint}>
+            <span key={q} className={`pointer-events-none absolute font-data text-caption font-normal uppercase tracking-[0.06em] text-ink ${pos}`} title={QUADRANTS[q].hint}>
               {QUADRANTS[q].label}
             </span>
           ))}
@@ -129,7 +129,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
                   {f.aiReevaluated && <Sparkles size={12} strokeWidth={1.5} className="mr-1 inline text-copilot" aria-hidden="true" />}
                   {f.name}
                 </span>
-                <span className="mt-auto flex items-center justify-between font-mono text-caption font-normal text-ink">
+                <span className="mt-auto flex items-center justify-between font-data text-caption font-normal text-ink">
                   <span>{score}/10</span>
                   <span>{f.weightPct}%</span>
                 </span>

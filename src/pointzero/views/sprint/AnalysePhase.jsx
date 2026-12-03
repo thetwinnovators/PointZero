@@ -77,7 +77,7 @@ function RunBar({ s, tab, onView, next }) {
         <div className="flex flex-col gap-1.5">
           <p className="flex items-baseline justify-between gap-2 text-caption font-normal text-ink">
             <span>{isRunning ? 'Running now.' : ready ? 'Re-run one stage, or retry one that failed.' : 'Answer the discovery questions in Define first.'}</span>
-            <span className="font-mono">{done}/{stages.length} done</span>
+            <span className="font-data">{done}/{stages.length} done</span>
           </p>
           <div className="h-1.5 overflow-hidden rounded-xs bg-line" aria-hidden="true">
             <div className="h-full bg-primary transition-[width] duration-500 ease-out-soft" style={{ width: `${(done / Math.max(1, stages.length)) * 100}%` }} />
@@ -92,7 +92,7 @@ function RunBar({ s, tab, onView, next }) {
             const ctx = item.contextWarnings?.[st.key]
             const target = STAGE_TAB[st.key]
             const shown = !!target && target === tab
-            const num = <span className="font-mono text-caption font-normal">{String(st.n).padStart(2, '0')}</span>
+            const num = <span className="font-data text-caption font-normal">{String(st.n).padStart(2, '0')}</span>
             return (
               <li key={st.key} className={`flex flex-col gap-1.5 px-6 py-3 transition-colors duration-200 ${shown ? 'bg-primary-tint' : ''}`} data-pz-entity="stage" data-pz-entity-id={st.key} aria-current={shown ? 'true' : undefined}>
                 <div className="flex items-start gap-2">
@@ -129,7 +129,7 @@ function RunBar({ s, tab, onView, next }) {
                 {raw && (
                   <details className="pl-6 text-caption">
                     <summary data-pz-id="analyse.run.raw" data-pz-entity-id={st.key} className="cursor-pointer text-primary">Show the model&apos;s raw output</summary>
-                    <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-subtle p-2 font-mono text-caption font-normal text-ink">{raw}</pre>
+                    <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-subtle p-2 font-data text-caption font-normal text-ink">{raw}</pre>
                   </details>
                 )}
               </li>

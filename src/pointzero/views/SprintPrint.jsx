@@ -30,7 +30,7 @@ const PRINT_CSS = `
     color: #231F20;
     min-height: 100vh;
     padding: 48px 56px;
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--font-sans);
     font-weight: 400;
     max-width: 860px;
     margin: 0 auto;

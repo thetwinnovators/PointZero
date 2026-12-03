@@ -15,7 +15,13 @@
 //   dark mode  none at all: no prefers-color-scheme, no dark: variant, no
 //              data-theme, no color-scheme other than light (PRD §7.1);
 //   contrast   every text/background pair the components use, computed from
-//              the tokens: 4.5:1 for text, 3:1 for large text and UI parts.
+//              the tokens: 4.5:1 for text, 3:1 for large text and UI parts;
+//   font       Public Sans and Hanken Grotesk only, falling back to the generic
+//              sans-serif (typeface correction, 2026-12-02): any other family,
+//              generic monospace and system-ui included, fails, in the UI
+//              files, the exports and the built bundle (dist-pointzero); and
+//              each role keeps its face (headings, brand and score in Public
+//              Sans; body, data and code in Hanken Grotesk).
 //
 // Files in legacyFiles.mjs are skipped for colour, radius and weight (they are
 // redesigned in Phase 4b), but a listed file that no longer breaks a rule
@@ -53,6 +59,13 @@ export const EXPORT_FILES = [
   'src/pointzero/core/intentDiscoverySvg.js',
   'src/pointzero/views/SprintPrint.jsx',
 ]
+/** Other files that set fonts outside the app's stylesheet (font rule only). */
+export const FONT_FILES = [
+  'src/pointzero/core/pptx/ooxml.js',
+  'src/pointzero/core/textMeasure.js',
+  'src/pointzero/core/buildKit.js',
+  'daemon/src/pointzero/server.ts',
+]
 export const PRD_PALETTE = new Set([
   '#FFFFFF',
   '#002F35', '#006E74', '#4D9A9E', '#BFDBDC',   // teal
@@ -65,6 +78,106 @@ export const PRD_PALETTE = new Set([
   '#BCAF8C', '#DBD3BD', '#EDE9DF', '#FCFBF9',   // sand
   '#3A3540', '#7A7480', '#BEBBC1', '#F3F2F4',   // slate
 ])
+
+// ── Typefaces (typeface correction, 2026-12-02) ────────────────────────────
+/** The only families a font list may name. */
+const ALLOWED_FAMILY = /^(?:public sans(?: variable)?|hanken grotesk(?: variable)?|sans-serif|inherit|initial|unset)$/i
+
+/** Drop comments so prose about fonts is not read as a font list. */
+function stripComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+}
+
+/** Each comma-separated family in a font list, unquoted; parts built at run time are skipped. */
+function families(list) {
+  return list.split(',').map((f) => f.trim().replace(/^['"`]+|['"`]+$/g, '').trim())
+    .filter((f) => f && !/\$\{|var\(|\+|^[A-Z_]+(?:\.\w+)?$|^\w+\.\w+$/.test(f))
+}
+
+/**
+ * Font findings in a source, export or built file: every font list it sets
+ * (font-family, the font shorthand, --font-* tokens, fontFamily, @font-face,
+ * OOXML typeface, and constants named *STACK, *FAMILY, SANS, MONO or HEAD)
+ * may name only Public Sans, Hanken Grotesk and sans-serif; and no Tailwind
+ * font-mono, font-serif or arbitrary font-[family] class.
+ */
+export function checkFonts(file, text) {
+  const out = []
+  const lines = stripComments(text).split('\n')
+  const lists = [
+    /font-family\s*[:=]\s*(\\?"[^"]*\\?"|'[^']*'|[^;}\n"]+)/gi,
+    /(?<![\w-])font\s*:\s*(?:[\w-]+\s+)*?[\d.]+(?:px|pt|em|rem|%)(?:\s*\/\s*[\d.]+\w*)?\s+([^;}\n]+)/gi,
+    /--(?:font-[\w-]+|default-(?:mono-)?font-family)\s*:\s*([^;\n]+)/g,
+    /\bfontFamily\s*:\s*(['"`])(.*?)\1/g,
+    /\btypeface="([^"]*)"/g,
+    /\b(?:[A-Z_]*(?:STACK|FAMILY)|SANS|MONO|HEAD)\s*=\s*(['"`])(.*?)\1/g,
+    /\bfamily\s*=\s*(['"`])(.*?)\1/g,
+    /\b(?:heading|body)\s*:\s*'([^']+)'/g,
+  ]
+  lines.forEach((line, i) => {
+    for (const re of lists) {
+      for (const m of line.matchAll(re)) {
+        const list = m[m.length - 1]
+        if (re.source.startsWith('\\b(?:heading|body)') && !/FACE\s*=/.test(line)) continue
+        if (/^--font-\*/.test(m[0]) && /initial/.test(list)) continue
+        for (const f of families(list.replace(/\\"/g, '"'))) {
+          if (/^\d|^normal$|^bold$|^italic$/i.test(f)) continue
+          if (!ALLOWED_FAMILY.test(f)) out.push({ file, line: i + 1, rule: 'font', msg: `"${f}": only Public Sans and Hanken Grotesk, falling back to sans-serif` })
+        }
+      }
+    }
+    for (const m of line.matchAll(/(?<![\w-])font-(mono|serif)(?![\w-])/g)) out.push({ file, line: i + 1, rule: 'font', msg: `${m[0]}: there is no ${m[1]} face; use font-data (Hanken Grotesk)` })
+    for (const m of line.matchAll(/(?<![\w-])font-\[(?!\d)[^\]]+\]/g)) out.push({ file, line: i + 1, rule: 'font', msg: `${m[0]}: use font-sans, font-heading, font-brand or font-data` })
+  })
+  return out
+}
+
+/** Each role in its face: the tokens, the heading rule, the score display and the export faces. */
+export function checkFontRoles(read) {
+  const out = []
+  const want = (file, ok, msg) => { if (!ok) out.push({ file, line: 0, rule: 'font-role', msg }) }
+  const first = (css, token) => (css.match(new RegExp(`--font-${token}\\s*:\\s*["']?([^"',;]+)`)) ?? [])[1]
+  const tokens = read(TOKENS)
+  want(TOKENS, first(tokens, 'sans') === 'Hanken Grotesk Variable', '--font-sans (body, UI, labels) is Hanken Grotesk')
+  want(TOKENS, first(tokens, 'data') === 'Hanken Grotesk Variable', '--font-data (numbers, IDs, code) is Hanken Grotesk')
+  want(TOKENS, first(tokens, 'heading') === 'Public Sans Variable', '--font-heading is Public Sans')
+  want(TOKENS, first(tokens, 'brand') === 'Public Sans Variable', '--font-brand (brand lines) is Public Sans')
+  want(TOKENS, /--default-mono-font-family\s*:\s*var\(--font-data\)/.test(tokens), 'code, kbd, samp and pre take --font-data, not a monospace face')
+  want(TOKENS, /--font-\*\s*:\s*initial/.test(tokens), "Tailwind's own mono and serif families are cleared (--font-*: initial)")
+  const imports = [...tokens.matchAll(/@import\s+"@fontsource[^/]*\/([\w-]+)/g)].map((m) => m[1]).sort().join(',')
+  want(TOKENS, imports === 'hanken-grotesk,public-sans', `self-hosts exactly Public Sans and Hanken Grotesk (imports: ${imports || 'none'})`)
+  const base = read('src/pointzero/design/base.css')
+  want('src/pointzero/design/base.css', /h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6\s*\{\s*font-family:\s*var\(--font-heading\)/.test(base), 'headings h1–h6 use --font-heading (Public Sans)')
+  want('src/pointzero/design/base.css', /html\s*\{[^}]*font-family:\s*var\(--font-sans\)/.test(base), 'the page body uses --font-sans (Hanken Grotesk)')
+  for (const f of ['src/pointzero/views/sprint/parts.jsx', 'src/pointzero/views/ideas/IdeaCard.jsx']) {
+    const scores = [...read(f).matchAll(/<[^>]*data-pz-role="score"[^>]*>/g)].map((m) => m[0])
+    want(f, scores.length > 0 && scores.every((t) => /font-heading/.test(t)), 'the score display is set in Public Sans (font-heading)')
+  }
+  const brand = read('daemon/src/pointzero/report/brand.ts')
+  want('daemon/src/pointzero/report/brand.ts', /HEADING_FAMILY = 'Public Sans'/.test(brand) && /BODY_FAMILY = 'Hanken Grotesk'/.test(brand), 'the PDF sets headings in Public Sans and body in Hanken Grotesk')
+  const ooxml = read('src/pointzero/core/pptx/ooxml.js')
+  want('src/pointzero/core/pptx/ooxml.js', /FACE = \{ heading: 'Public Sans', body: 'Hanken Grotesk' \}/.test(ooxml), 'the PPTX sets headings in Public Sans and body in Hanken Grotesk')
+  return out
+}
+
+/** Font findings in the built app: every font list in its CSS and JS, and no font files but the two. */
+export function checkBundleFonts(dist) {
+  const out = []
+  const assets = join(dist, 'assets')
+  if (!existsSync(assets)) return out
+  for (const name of readdirSync(assets)) {
+    if (/\.(woff2?|ttf|otf|eot)$/i.test(name) && !/^(public-sans|hanken-grotesk)-/i.test(name)) {
+      out.push({ file: `${rel(dist)}/assets/${name}`, line: 0, rule: 'font', msg: 'a font file other than Public Sans or Hanken Grotesk' })
+    }
+    if (/\.(css|js)$/.test(name)) {
+      const text = readFileSync(join(assets, name), 'utf8')
+      // Built files are one long line: report the family, not the line.
+      for (const f of checkFonts(`${rel(dist)}/assets/${name}`, text.replace(/([;{}])/g, '$1\n'))) out.push({ ...f, line: 0 })
+    }
+  }
+  return out
+}
 
 /** Findings for an export file: palette colours only, radius and weight rules, no bold. */
 export function checkExport(file, text) {
@@ -92,9 +205,6 @@ export function checkExport(file, text) {
       if (Number(m[2]) > 4) hit('radius', `${m[0]}: radius is 0, 2, 3 or 4 px`)
     }
     if (/<circle\b/.test(line)) hit('radius', '<circle>: shapes have corners of 0–4 px')
-    for (const m of line.matchAll(/font-family\s*:\s*([^;"'`]+)/gi)) {
-      if (!/Inter|STACK|\$\{/.test(m[1])) hit('font', `${m[0].trim()}: exports use Inter`)
-    }
   })
   return out
 }
@@ -257,6 +367,14 @@ function main() {
     if (existsSync(join(ROOT, f))) findings.push(...checkExport(f, readFileSync(join(ROOT, f), 'utf8')))
   }
 
+  // Typefaces: the UI files, the exports and the daemon's server pages, then each role, then the built app.
+  for (const r of [...new Set([...files.map(rel), ...EXPORT_FILES, ...FONT_FILES])]) {
+    if (existsSync(join(ROOT, r))) findings.push(...checkFonts(r, readFileSync(join(ROOT, r), 'utf8')))
+  }
+  findings.push(...checkFontRoles((r) => readFileSync(join(ROOT, r), 'utf8')))
+  const dist = join(ROOT, 'dist-pointzero')
+  findings.push(...checkBundleFonts(dist))
+
   const colours = tokenColours(readFileSync(join(ROOT, TOKENS), 'utf8'))
   findings.push(...checkContrast(colours))
 
@@ -269,7 +387,7 @@ function main() {
     console.error(`\nFAIL — ${findings.length} finding(s).`)
     process.exit(1)
   }
-  console.log('PASS — tokens only, radius 0–4 px, weight 300–600, light only, contrast met.')
+  console.log(`PASS — tokens only, radius 0–4 px, weight 300–600, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

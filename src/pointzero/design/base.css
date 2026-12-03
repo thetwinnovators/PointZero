@@ -47,10 +47,31 @@
     color: var(--color-ink);
   }
 
-  /* Scores, tables and metrics line up (PRD §7.2). */
+  /* Scores, tables and metrics line up (PRD §7.2). Hanken Grotesk's digits
+     are one width already; this is for Public Sans (the score). */
   table,
   [data-numeric] {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Code-like values (IDs, model tags, URLs, file names; typeface correction
+     §2): Hanken Grotesk on a subtle chip, wrapping anywhere so a long string
+     never overflows. Code blocks keep their own block background. */
+  code,
+  .pz-code {
+    font-family: var(--font-data);
+    background: var(--color-subtle);
+    border-radius: var(--radius-xs);
+    padding: 0 4px;
+    overflow-wrap: anywhere;
+  }
+  pre {
+    font-family: var(--font-data);
+    overflow-wrap: anywhere;
+  }
+  pre code {
+    background: none;
+    padding: 0;
   }
 
   /* Show me: the outline pulses between Copilot purple and its tint; with

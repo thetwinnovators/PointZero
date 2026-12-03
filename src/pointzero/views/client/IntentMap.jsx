@@ -116,7 +116,7 @@ export default function IntentMap({ item, map, selected, onSelect }) {
             const list = c.key === 'hypotheses' ? map.hypotheses.filter((h) => !isPending(h)) : map[c.key]
             return (
               <section key={c.key} aria-labelledby={`col-${c.key}`} className="flex flex-col gap-3">
-                <h3 id={`col-${c.key}`} className="text-caption text-ink">{c.title} <span className="font-mono font-normal">({list.length})</span></h3>
+                <h3 id={`col-${c.key}`} className="text-caption text-ink">{c.title} <span className="font-data font-normal">({list.length})</span></h3>
                 {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : <p className="rounded-md border border-dashed border-ink-muted px-2 py-3 text-caption font-normal text-ink">None yet.</p>}
               </section>
             )

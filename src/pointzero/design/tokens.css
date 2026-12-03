@@ -14,24 +14,29 @@
  * Light mode only: there is no dark variant of anything here.
  */
 
-/* Headings in Public Sans, body text in Hanken Grotesk (user, 2026-12-02),
-   both self-hosted. Inter stays as the fallback and for exports. */
+/* Two typefaces only (typeface correction, 2026-12-02), both self-hosted
+   under the SIL Open Font License 1.1, which allows embedding in PDF and PPTX:
+   - Public Sans: headings, brand lines and the score display;
+   - Hanken Grotesk: body, UI, labels, tables, captions, data, numbers, IDs and
+     code-like values. There is no monospace font: Hanken Grotesk's digits are
+     all one width, so numbers in a column line up as they are. Public Sans
+     takes tabular-nums where it shows a number (the score).
+   Each falls back to the generic sans-serif only. scripts/pointzero/
+   check-design.mjs fails on any other family. */
 @import "@fontsource-variable/public-sans/wght.css";
 @import "@fontsource-variable/hanken-grotesk/wght.css";
-@import "@fontsource-variable/inter/wght.css";
-/* Data values only (model names, IDs, versions, counts in chips): the user's
-   Supernova reference, 2026-12-01. */
-@import "@fontsource-variable/jetbrains-mono/wght.css";
-/* The brand face, Oxanium (the wordmark's), for brand lines such as the
-   slogan (user, 2026-12-02). Self-hosted; SIL Open Font License 1.1. */
-@import "@fontsource-variable/oxanium/wght.css";
 
 @theme {
   /* ── Type ─────────────────────────────────────────────────────────────── */
-  --font-sans: "Hanken Grotesk Variable", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-heading: "Public Sans Variable", "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-brand: "Oxanium Variable", "Hanken Grotesk Variable", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  /* Clear Tailwind's own families (its mono and serif stacks) so only these exist. */
+  --font-*: initial;
+  --font-sans: "Hanken Grotesk Variable", sans-serif;
+  --font-heading: "Public Sans Variable", sans-serif;
+  --font-brand: "Public Sans Variable", sans-serif;
+  --font-data: "Hanken Grotesk Variable", sans-serif;
+  /* What Tailwind's base styles give html and code, kbd, samp and pre. */
+  --default-font-family: var(--font-sans);
+  --default-mono-font-family: var(--font-data);
 
   --font-weight-thin: 300;
   --font-weight-extralight: 300;

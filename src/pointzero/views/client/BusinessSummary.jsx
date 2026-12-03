@@ -37,7 +37,7 @@ export default function BusinessSummary({ sum }) {
             <span className="flex items-center gap-2">
               {counts.map(([k, v]) => (
                 <span key={k} className="flex items-baseline gap-1.5 rounded-pill bg-subtle px-3 py-1">
-                  <span className="font-mono text-body font-semibold text-ink">{v}</span>
+                  <span className="font-data text-body font-semibold text-ink">{v}</span>
                   <span className="text-caption font-normal text-ink">{k}</span>
                 </span>
               ))}
@@ -78,7 +78,7 @@ function Column({ title, n, children }) {
     <div className="flex flex-col gap-2">
       <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
         {title}
-        <span className="rounded-pill bg-subtle px-2 font-mono text-caption font-normal text-ink">{n}</span>
+        <span className="rounded-pill bg-subtle px-2 font-data text-caption font-normal text-ink">{n}</span>
       </h4>
       {children}
     </div>

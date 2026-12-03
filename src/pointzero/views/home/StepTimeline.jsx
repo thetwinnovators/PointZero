@@ -26,7 +26,7 @@ export default function StepTimeline({ steps, label }) {
           <li key={s.n} className="relative flex flex-col items-center gap-2 text-center">
             <span
               aria-hidden="true"
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-pill border font-mono text-body font-semibold ${tone(s.who)} ${s.off ? 'border-dashed' : ''}`}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-pill border font-data text-body font-semibold ${tone(s.who)} ${s.off ? 'border-dashed' : ''}`}
             >
               {s.n}
             </span>

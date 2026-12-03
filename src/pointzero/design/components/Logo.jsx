@@ -3,8 +3,8 @@
 //
 // The point (a teal square on the baseline) and the zero (a squared counter
 // with the PRD's 4 px maximum corner, its lower-left corner cut toward the
-// point). The wordmark is Oxanium 400 (Google Fonts, SIL Open Font License
-// 1.1), outlined into paths so the app loads no font and calls no one.
+// point). The wordmark is artwork drawn from Oxanium 400 (SIL Open Font License
+// 1.1) and outlined into paths: the app loads no Oxanium and calls no one.
 // Colours come from the tokens. Source artwork: docs/pointzero/brand/.
 
 import { ZERO, WORDMARK, LOCKUP_WIDTH } from './logoPaths.js'

@@ -16,6 +16,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { relative, resolve, sep } from 'node:path'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { dropFontFallbacks } from './scripts/pointzero/fontFallbacks.mjs'
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url))
 const OUT_DIR = 'dist-pointzero'
@@ -31,6 +32,20 @@ function moduleManifest() {
       const dir = resolve(ROOT, OUT_DIR, '.meta')
       mkdirSync(dir, { recursive: true })
       writeFileSync(resolve(dir, 'modules.json'), JSON.stringify({ generatedAt: new Date().toISOString(), modules: ids }, null, 2))
+    },
+  }
+}
+
+/** Two typefaces only: the built CSS names no other font (scripts/pointzero/fontFallbacks.mjs). */
+function twoTypefacesOnly() {
+  return {
+    name: 'pointzero-two-typefaces',
+    enforce: 'post',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type === 'asset' && file.fileName.endsWith('.css')) file.source = dropFontFallbacks(String(file.source))
+      }
     },
   }
 }
@@ -54,7 +69,7 @@ function pointzeroHtmlFallback() {
 }
 
 export default defineConfig({
-  plugins: [pointzeroHtmlFallback(), react(), tailwindcss(), moduleManifest()],
+  plugins: [pointzeroHtmlFallback(), react(), tailwindcss(), twoTypefacesOnly(), moduleManifest()],
   server: {
     port: 5181,
     strictPort: true,

@@ -41,12 +41,12 @@ export function TechFrame({ children, className = '', backdrop = null }) {
   )
 }
 
-/** A value in the monospace face, with an optional plain label before it. */
+/** A data value (Hanken Grotesk, like all data), with an optional plain label before it. */
 export function DataChip({ label, children, title }) {
   return (
     <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-pill border border-line bg-page px-2 text-caption font-normal text-ink" title={title}>
       {label && <span>{label}</span>}
-      <span className="font-mono">{children}</span>
+      <span className="font-data">{children}</span>
     </span>
   )
 }

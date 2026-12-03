@@ -309,7 +309,7 @@ function waitlistSnippet(item) {
 }
 
 const FALLBACK_WAITLIST_SECTION = `
-<section id="waitlist" style="max-width:640px;margin:48px auto;padding:32px;border:1px solid rgba(255,255,255,0.1);border-radius:16px;text-align:center;font-family:system-ui,sans-serif;">
+<section id="waitlist" style="max-width:640px;margin:48px auto;padding:32px;border:1px solid rgba(255,255,255,0.1);border-radius:16px;text-align:center;font-family:'Hanken Grotesk',sans-serif;">
   <h2 style="margin:0 0 12px;">Join the waitlist</h2>
   <form id="pz-waitlist-form" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
     <input id="pz-waitlist-email" type="email" required placeholder="you@work-email.com" style="padding:10px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:inherit;min-width:220px;">

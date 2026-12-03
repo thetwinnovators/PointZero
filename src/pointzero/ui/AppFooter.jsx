@@ -26,7 +26,7 @@ export default function AppFooter() {
         </span>
         <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
           <span>Your projects and settings stay on this computer.</span>
-          <span>App guide <span className="font-mono">{version}</span></span>
+          <span>App guide <span className="pz-code">{version}</span></span>
         </span>
       </div>
     </footer>
