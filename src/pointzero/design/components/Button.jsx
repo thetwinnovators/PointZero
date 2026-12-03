@@ -10,7 +10,8 @@ import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 
 // Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
-const BASE = 'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-soft active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none disabled:active:translate-y-0 aria-disabled:cursor-not-allowed'
+// Button text is semibold (user, 2026-12-03).
+const BASE = 'inline-flex items-center justify-center gap-2 rounded-md font-semibold whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-soft active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none disabled:active:translate-y-0 aria-disabled:cursor-not-allowed'
 
 const VARIANTS = {
   // Not ready yet: an outline, no grey fill (user, 2026-12-02).
@@ -21,8 +22,10 @@ const VARIANTS = {
 }
 
 const SIZES = {
-  lg: 'h-14 px-6 text-body',     // 56 px: the start page's main buttons (user, 2026-12-03)
-  md: 'h-9 px-4 text-body',
+  // Every call to action in a content area is 56 px tall (user, 2026-12-03);
+  // sm and icon stay compact for inline controls, Copilot and the top bar.
+  lg: 'h-14 px-6 text-body',
+  md: 'h-14 px-6 text-body',
   sm: 'h-8 px-3 text-caption',
   icon: 'h-8 w-8 text-body',
 }

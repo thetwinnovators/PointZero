@@ -56,8 +56,8 @@ export default function Splash() {
       {/* Bigger (user, 2026-12-02): 560 px wide, at most 80% of a narrow screen. */}
       <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} width="560" height={Math.round((560 * 64) / LOCKUP_WIDTH)} aria-hidden="true" focusable="false" className="h-auto max-w-[80vw] overflow-visible">
         <rect x="2" y="42" width="14" height="14" rx="1.5" className="pz-splash-point fill-primary" />
-        <path d={ZERO} fillRule="evenodd" pathLength="1" className="pz-splash-zero fill-ink stroke-ink" />
-        <g className="fill-ink">
+        <path d={ZERO} fillRule="evenodd" pathLength="1" className="pz-splash-zero fill-heading stroke-heading" />
+        <g className="fill-heading">
           {WORDMARK.map((d, i) => <path key={d} d={d} className="pz-splash-letter" style={{ animationDelay: `${LETTERS_AT + i * 45}ms` }} />)}
         </g>
         {/* The gleam (user, 2026-12-02): a thin bright outline of every shape,

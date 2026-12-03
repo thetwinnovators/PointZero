@@ -15,7 +15,7 @@ function Mark({ tone = 'dark', brightDot = false }) {
   return (
     <>
       <rect x="2" y="42" width="14" height="14" rx="1.5" className={tone === 'light' || brightDot ? 'fill-focus' : 'fill-primary'} />
-      <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-ink'} />
+      <path d={ZERO} fillRule="evenodd" className={tone === 'light' ? 'fill-page' : 'fill-heading'} />
     </>
   )
 }
@@ -33,7 +33,7 @@ export function LogoLockup({ height = 24, className = '', tone = 'dark', brightD
   return (
     <svg viewBox={`0 0 ${LOCKUP_WIDTH} 64`} height={height} width={Math.round((height * LOCKUP_WIDTH) / 64)} aria-hidden="true" focusable="false" className={className}>
       <Mark tone={tone} brightDot={brightDot} />
-      <g className={tone === 'light' ? 'fill-page' : 'fill-ink'}>
+      <g className={tone === 'light' ? 'fill-page' : 'fill-heading'}>
         {WORDMARK.map((d) => <path key={d} d={d} />)}
       </g>
     </svg>

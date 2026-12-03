@@ -9,7 +9,7 @@ import { outputOf } from '../../core/outputs.js'
 import { SAMPLE_PROJECT, sampleOf } from '../../core/outputSamples.js'
 
 const Tag = ({ children }) => (
-  <span className="ml-2 inline-block rounded-sm border border-line bg-subtle px-1.5 text-[11px] font-medium leading-4 text-ink">{children}</span>
+  <span className="ml-2 inline-block rounded-sm border border-line bg-subtle px-1.5 text-caption font-medium text-ink">{children}</span>
 )
 
 /** The sample content; `compact` shows the first few entries only, as a thumbnail. */
@@ -17,7 +17,7 @@ export function SampleView({ outputKey, compact = false }) {
   const s = sampleOf(outputKey)
   if (!s) return null
   const n = compact ? 3 : Infinity
-  const text = compact ? 'text-[11px] leading-[15px]' : 'text-body'
+  const text = compact ? 'text-caption' : 'text-body'
   if (s.kind === 'text') return <div className={`flex flex-col gap-1 ${text} text-ink`}>{s.lines.slice(0, n).map((l) => <p key={l}>{l}</p>)}</div>
   if (s.kind === 'list' || s.kind === 'steps') {
     const L = s.kind === 'steps' ? 'ol' : 'ul'

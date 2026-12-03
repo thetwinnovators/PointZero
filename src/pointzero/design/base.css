@@ -290,6 +290,25 @@
 /* Dropdowns (user rule, 2026-12-02): the chevron sits 8 px from the right
    edge, with room for it before the text. Outside the base layer on purpose,
    so a select's own padding classes cannot pull the text under it. */
+/* Headings are darker than body text (user, 2026-12-03). Outside the base
+   layer, so it wins over a heading's own text-ink class. */
+:is(h1, h2, h3, h4, h5, h6):is(.text-ink, :not([class*="text-"])) {
+  color: var(--color-heading);
+}
+
+/* Text links (user, 2026-12-03): 16 px, teal, semibold, whatever size class
+   the surrounding text uses. A link is anything styled as one: teal and
+   underlined, or marked .pz-link. Buttons and navigation are not links. */
+:is(a, button).text-primary:is(.underline, .hover\:underline), .pz-link {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+:is(a, button).text-primary:is(.underline, .hover\:underline):hover, .pz-link:hover {
+  color: var(--color-primary-hover);
+}
+
 select:not([multiple]):not([size]) {
   appearance: none;
   background-image: var(--select-chevron);

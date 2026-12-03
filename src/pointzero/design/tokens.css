@@ -48,28 +48,31 @@
   --font-weight-extrabold: 600;
   --font-weight-black: 600;
 
-  /* PRD §7.2 scale; Display and H1 at 600 instead of 700 (weight rule). */
+  /* Type scale (user, 2026-12-03: clearer hierarchy; nothing below 14 px).
+     Body 16, small text 14 (the floor), headings stepped well apart.
+     Display and H1 at 600 instead of 700 (weight rule). */
   --text-display: 40px;
   --text-display--line-height: 48px;
   --text-display--font-weight: 600;
-  --text-h1: 28px;
-  --text-h1--line-height: 36px;
+  --text-h1: 32px;
+  --text-h1--line-height: 40px;
   --text-h1--font-weight: 600;
-  --text-h2: 22px;
-  --text-h2--line-height: 30px;
+  --text-h2: 24px;
+  --text-h2--line-height: 32px;
   --text-h2--font-weight: 600;
-  --text-h3: 18px;
-  --text-h3--line-height: 26px;
+  --text-h3: 20px;
+  --text-h3--line-height: 28px;
   --text-h3--font-weight: 600;
-  --text-body: 14px;
-  --text-body--line-height: 22px;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-caption: 14px;
+  --text-caption--line-height: 20px;
   --text-caption--font-weight: 500;
 
   /* ── Colour: brand and neutrals (PRD §7.3–7.4) ────────────────────────── */
   --color-page: #FFFFFF;
-  --color-ink: #231F20;          /* all text and icons */
+  --color-ink: #333E48;          /* body text and icons (user, 2026-12-03) */
+  --color-heading: #231F20;      /* headings: darker than body, for hierarchy */
   --color-ink-muted: #939192;    /* placeholder and disabled only, never essential text */
   --color-line: #EBEBEB;         /* borders and dividers */
   --color-subtle: #F3F2F4;       /* subtle panels, table stripes */

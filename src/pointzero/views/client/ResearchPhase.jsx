@@ -79,16 +79,16 @@ function EmotionLine({ curve }) {
           {[5, 3, 1].map((v) => (
             <g key={v}>
               <line x1={left} x2={w} y1={y(v)} y2={y(v)} className="stroke-line" strokeWidth="1" />
-              <text x={left - 8} y={y(v) + 4} textAnchor="end" className="fill-ink text-[11px]">{v === 5 ? 'Very positive' : v === 3 ? 'Neutral' : 'Very negative'}</text>
+              <text x={left - 8} y={y(v) + 4} textAnchor="end" className="fill-ink text-caption">{v === 5 ? 'Very positive' : v === 3 ? 'Neutral' : 'Very negative'}</text>
             </g>
           ))}
           {segs.map(([a, b]) => <line key={a} x1={x(a)} y1={y(curve[a].score)} x2={x(b)} y2={y(curve[b].score)} className="stroke-primary" strokeWidth="2" />)}
           {curve.map((p, i) => (
             <g key={p.stageId}>
               {p.score
-                ? <><circle cx={x(i)} cy={y(p.score)} r="5" className="fill-primary" /><text x={x(i)} y={y(p.score) - 10} textAnchor="middle" className="fill-ink text-[11px]">{p.feeling}</text></>
-                : <text x={x(i)} y={y(3) - 10} textAnchor="middle" className="fill-ink text-[11px]">Not rated</text>}
-              <text x={x(i)} y={top + row * 4 + 30} textAnchor="middle" className="fill-ink text-[12px] font-medium">{p.stage.length > 24 ? `${p.stage.slice(0, 23)}…` : p.stage}</text>
+                ? <><circle cx={x(i)} cy={y(p.score)} r="5" className="fill-primary" /><text x={x(i)} y={y(p.score) - 10} textAnchor="middle" className="fill-ink text-caption">{p.feeling}</text></>
+                : <text x={x(i)} y={y(3) - 10} textAnchor="middle" className="fill-ink text-caption">Not rated</text>}
+              <text x={x(i)} y={top + row * 4 + 30} textAnchor="middle" className="fill-ink text-caption font-medium">{p.stage.length > 24 ? `${p.stage.slice(0, 23)}…` : p.stage}</text>
             </g>
           ))}
         </svg>

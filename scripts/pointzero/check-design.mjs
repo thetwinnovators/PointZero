@@ -11,6 +11,9 @@
 //              named token --radius-pill (rounded-pill), for chips, badges and
 //              radio marks (user, 2026-12-03);
 //   weight     only 300, 400, 500 or 600 (user rule), likewise;
+//   text size  nothing below 14 px (user rule, 2026-12-03): no text-xs, no
+//              text-[Npx] under 14, no CSS font-size under 14 px, and the
+//              --text-* tokens at 14 px or more;
 //   left rule  no thick or coloured left border on a box (user rule,
 //              2026-12-02): border-l-2/4/8 and border-l-<colour>;
 //   dark mode  none at all: no prefers-color-scheme, no dark: variant, no
@@ -72,6 +75,7 @@ export const PRD_PALETTE = new Set([
   '#002F35', '#006E74', '#4D9A9E', '#BFDBDC',   // teal
   '#005974', '#0097AC', '#82CCD6', '#E8F6F7',   // blue-teal
   '#050404', '#231F20', '#939192', '#EBEBEB',   // neutral
+  '#333E48',                                     // body text (user, 2026-12-03)
   '#490447', '#881E87', '#C591C4', '#F4EBF4',   // purple
   '#007C3C', '#01B27C', '#82D9BF', '#E8F8F3',   // green
   '#000E1A', '#003C51', '#82A0AA', '#E8EEEF',   // navy
@@ -234,6 +238,17 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
       for (const m of line.matchAll(new RegExp(`\\b(?:${UTIL})-(?:${PALETTE})(?:-\\d{2,3})?(?:\\/[\\d.\\[\\]]+)?\\b`, 'g'))) {
         hit('colour', i, `Tailwind palette class ${m[0]}; use a token class`)
       }
+    }
+
+    // Text size: nothing below 14 px (user rule, 2026-12-03).
+    for (const m of line.matchAll(/(?<![\w-])(?:[a-z]+:)*text-(xs|\[(\d+(?:\.\d+)?)px\])(?![\w-])/g)) {
+      if (m[1] === 'xs' || Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more; use text-caption (14 px) or text-body`)
+    }
+    for (const m of line.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/g)) {
+      if (Number(m[1]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
+    }
+    for (const m of line.matchAll(/--text-[a-z0-9]+\s*:\s*(\d+(?:\.\d+)?)px/g)) {
+      if (Number(m[1]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
 
     // No thick or coloured left border (user rule, 2026-12-02: "AI slop").

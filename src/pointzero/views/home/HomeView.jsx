@@ -20,7 +20,6 @@
 // showing who does each step, and a way to the Projects list.
 
 import { TechFrame } from '../../design/components/Frame.jsx'
-import { SLOGAN } from '../../ui/AppFooter.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -44,7 +43,7 @@ import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
-import { Sparkles, Wand2 } from 'lucide-react'
+import { Sparkles, MousePointerClick } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
 import { ZERO } from '../../design/components/logoPaths.js'
 
@@ -315,22 +314,14 @@ export default function HomeView() {
 
   return (
     <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-5 md:pt-6">
+    <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-[68px] md:pt-[72px]">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">
-        {/* The page's name, and one way to your projects with how many are under way. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 self-stretch">
-        <p className="font-brand text-caption font-medium uppercase tracking-[0.12em] text-primary">{SLOGAN}</p>
-        <Link to="/ideas" data-pz-id="home.view-all" className="group inline-flex items-center gap-1.5 text-body text-primary underline-offset-2 hover:underline">
-          Your projects
-          {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
-          <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
-        </Link>
-        </div>
+        {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem are you working on<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
-        <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
+        <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-ink">
           {step === 'start'
-            ? 'An idea, a client, or your users: say it in your own words. PointZero asks a few quick questions and proposes what to make.'
+            ? 'Describe it in your own words, and PointZero asks a few questions and proposes what to make.'
             : 'A few quick questions. Answer, skip, or let Copilot decide; you can change everything later.'}
         </p>
       </div>
@@ -357,12 +348,20 @@ export default function HomeView() {
           onBlur={() => setTouched(true)}
           placeholder="Example: Independent gym owners lose members in the first 90 days because they cannot see who has stopped coming until the membership lapses."
           error={statementError}
-          // A short idea is fine (usability test, 2026-12-03): the hint line is always there, so
-          // nothing below it moves while you type, and it is advice, never an error.
-          hint={!statement.trim() ? 'One sentence is enough. We\'ll ask a few questions to fill in the rest.' : (check.hint ?? 'Continue when you\'re ready. You can change it later.')}
+          // A short idea is fine (usability test, 2026-12-03): the hint is advice, never an error.
+          // No hint while the box is empty (user, 2026-12-03).
+          hint={statement.trim() ? (check.hint ?? 'Continue when you\'re ready. You can change it later.') : undefined}
           className="resize-y text-body"
           // Speak instead of typing (user, 2026-12-02): turned into text on this computer.
-          action={<DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />}
+          // Improve with Copilot sits in the box beside Dictate (user, 2026-12-03).
+          action={(
+            <span className="flex items-center gap-1">
+              <Button pzId="home.composer.improve" size="sm" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
+                Improve with Copilot
+              </Button>
+              <DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />
+            </span>
+          )}
         />
 
         <div className="flex flex-col gap-2">
@@ -381,12 +380,9 @@ export default function HomeView() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button pzId="home.composer.improve" size="lg" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
-            Improve with Copilot
-          </Button>
+        <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Do it for me sits beside Continue (user, 2026-12-02). */}
-          <Button pzId="home.composer.do-it" className="ml-auto" size="lg" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
+          <Button pzId="home.composer.do-it" size="lg" variant="secondary" icon={MousePointerClick} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
             Do it for me
           </Button>
           <Button pzId="home.start.continue" type="submit" size="lg" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy}>
@@ -511,7 +507,7 @@ export default function HomeView() {
             </Button>
             {type === 'client' && (
               // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
-              <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => finish({ guess: true })} disabled={!canStart || !selection.length || busy}>
+              <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={MousePointerClick} onClick={() => finish({ guess: true })} disabled={!canStart || !selection.length || busy}>
                 Do it for me
               </Button>
             )}
@@ -524,6 +520,16 @@ export default function HomeView() {
       </form>
       )}
       </div>
+      </div>
+
+      {/* One way to your projects, with how many are under way: below the
+          panel, flush right (user, 2026-12-03). */}
+      <div className="flex justify-end">
+        <Link to="/ideas" data-pz-id="home.view-all" className="pz-link group inline-flex items-center gap-1.5 underline-offset-2 hover:underline">
+          Your projects
+          {inProgress > 0 && <span className="tabular-nums text-ink">{` (${inProgress} in progress)`}</span>}
+          <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
+        </Link>
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
