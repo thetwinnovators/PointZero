@@ -167,7 +167,7 @@ export function checkBundleFonts(dist) {
   const assets = join(dist, 'assets')
   if (!existsSync(assets)) return out
   for (const name of readdirSync(assets)) {
-    if (/\.(woff2?|ttf|otf|eot)$/i.test(name) && !/^(public-sans|hanken-grotesk)-/i.test(name)) {
+    if (/\.(woff2?|ttf|otf|eot|fntdata)$/i.test(name) &&!/^(public-sans|hanken-grotesk)-/i.test(name)) {
       out.push({ file: `${rel(dist)}/assets/${name}`, line: 0, rule: 'font', msg: 'a font file other than Public Sans or Hanken Grotesk' })
     }
     if (/\.(css|js)$/.test(name)) {

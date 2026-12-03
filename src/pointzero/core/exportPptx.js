@@ -13,9 +13,11 @@
 // and teal only. The cover alone is 002F35 with white text.
 
 import {
-  SLIDE_W, SLIDE_H, shape, textBox, table, para, slideXml, packPptx, ptToPx,
+  SLIDE_W, SLIDE_H, shape, textBox, table, para, slideXml, packPptx, ptToPx, FACE,
 } from './pptx/ooxml.js'
 import { wrapLines, fontOf, HEADING_FAMILY } from './textMeasure.js'
+import publicSansUrl from '../brand/fonts/public-sans-regular.fntdata?url'
+import hankenGroteskUrl from '../brand/fonts/hanken-grotesk-regular.fntdata?url'
 import { computeVerdict, wedgeLabel } from './shared.js'
 import { provisional } from './assumptions.js'
 import { unreviewedLabel } from './review.js'
@@ -430,7 +432,23 @@ function sectionsOf(md) {
  * @param {object} item — the PointZero item.
  * @param {string} markdown — report markdown (the PDF export's own source).
  */
-export async function buildSprintPptx(item, markdown, generatedAt = new Date()) {
+/**
+ * The deck's two faces, to embed (typeface correction, 2026-12-02): static
+ * Regular, Latin, built by scripts/pointzero/build-pptx-fonts.mjs. Fetched when
+ * a deck is made, so the page itself does not carry them.
+ */
+export async function loadDeckFonts() {
+  const get = async (url) => {
+    const r = await fetch(url)
+    if (!r.ok) throw new Error(`Could not load a deck font (${r.status})`)
+    return new Uint8Array(await r.arrayBuffer())
+  }
+  const [ps, hg] = await Promise.all([get(publicSansUrl), get(hankenGroteskUrl)])
+  return [{ typeface: FACE.heading, bytes: ps }, { typeface: FACE.body, bytes: hg }]
+}
+
+/** `fonts` defaults to loadDeckFonts(); tests pass the bytes. */
+export async function buildSprintPptx(item, markdown, generatedAt = new Date(), { fonts } = {}) {
   const title = item?.conceptTitle || item?.title || 'Untitled idea'
   const stamp = generatedAt.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })
   const sections = sectionsOf(markdown)
@@ -458,7 +476,7 @@ export async function buildSprintPptx(item, markdown, generatedAt = new Date()) 
     })
   }
 
-  return packPptx(slides, { title: `${title} — PointZero`, author: 'PointZero' })
+  return packPptx(slides, { title: `${title} — PointZero`, author: 'PointZero', fonts: fonts ?? await loadDeckFonts() })
 }
 
 export async function downloadSprintPptx(item, markdown) {

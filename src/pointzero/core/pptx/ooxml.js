@@ -150,6 +150,7 @@ const R = {
   layout: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout',
   slide: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide',
   theme: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme',
+  font: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/font',
 }
 
 const THEME = XML
@@ -197,8 +198,12 @@ const LAYOUT = XML
 /**
  * Zip the parts into a .pptx Blob.
  * @param {string[]} slides — slide XML documents, in order.
+ * @param {{ typeface: string, bytes: Uint8Array }[]} [o.fonts] — Regular faces to embed
+ *   (Embedded OpenType, the .fntdata PowerPoint writes), so the deck shows its
+ *   own typefaces on a computer that does not have them (typeface correction,
+ *   2026-12-02).
  */
-export async function packPptx(slides, { title = 'Presentation', author = 'PointZero' } = {}) {
+export async function packPptx(slides, { title = 'Presentation', author = 'PointZero', fonts = [] } = {}) {
   const { default: JSZip } = await import('jszip')
   const zip = new JSZip()
   const n = slides.length
@@ -214,6 +219,7 @@ export async function packPptx(slides, { title = 'Presentation', author = 'Point
     + slides.map((_, i) => `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')
     + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
     + '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
+    + (fonts.length ? '<Default Extension="fntdata" ContentType="application/x-fontdata"/>' : '')
     + '</Types>')
 
   zip.file('_rels/.rels', rels([
@@ -234,17 +240,22 @@ export async function packPptx(slides, { title = 'Presentation', author = 'Point
     + `<Application>PointZero</Application><Slides>${n}</Slides></Properties>`)
 
   zip.file('ppt/presentation.xml', XML
-    + `<p:presentation ${NS_P} saveSubsetFonts="1">`
+    + `<p:presentation ${NS_P} saveSubsetFonts="1"${fonts.length ? ' embedTrueTypeFonts="1"' : ''}>`
     + '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
     + `<p:sldIdLst>${slides.map((_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('')}</p:sldIdLst>`
     + `<p:sldSz cx="${emu(SLIDE_W)}" cy="${emu(SLIDE_H)}"/>`
-    + '<p:notesSz cx="6858000" cy="9144000"/></p:presentation>')
+    + '<p:notesSz cx="6858000" cy="9144000"/>'
+    // After the master, the slides and the theme, so the font relationships are rId n+3 on.
+    + (fonts.length ? `<p:embeddedFontLst>${fonts.map((f, i) => `<p:embeddedFont><p:font typeface="${escXml(f.typeface)}" pitchFamily="2" charset="0"/><p:regular r:id="rId${n + 3 + i}"/></p:embeddedFont>`).join('')}</p:embeddedFontLst>` : '')
+    + '</p:presentation>')
 
   zip.file('ppt/_rels/presentation.xml.rels', rels([
     { type: R.master, target: 'slideMasters/slideMaster1.xml' },
     ...slides.map((_, i) => ({ type: R.slide, target: `slides/slide${i + 1}.xml` })),
     { type: R.theme, target: 'theme/theme1.xml' },
+    ...fonts.map((_, i) => ({ type: R.font, target: `fonts/font${i + 1}.fntdata` })),
   ]))
+  fonts.forEach((f, i) => zip.file(`ppt/fonts/font${i + 1}.fntdata`, f.bytes))
 
   zip.file('ppt/theme/theme1.xml', THEME)
   zip.file('ppt/slideMasters/slideMaster1.xml', MASTER)
