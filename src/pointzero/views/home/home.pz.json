@@ -4,7 +4,7 @@
       "id": "page.home",
       "title": "New project",
       "route": "/",
-      "purpose": "Start a project: say what you are trying to figure out, answer a few quick questions, and start. There is no mode to choose; the kind of project is inferred and can be changed.",
+      "purpose": "Start a project: say what problem you are working on, answer a few quick questions, and start. There is no mode to choose; the kind of project is inferred and can be changed.",
       "phase": "Define"
     }
   ],
@@ -12,7 +12,7 @@
     {
       "id": "home.composer.statement",
       "label": "In your own words",
-      "description": "The one box on the start screen, under \"What are you trying to figure out?\".",
+      "description": "The one box on the start screen, under \"What problem are you working on?\".",
       "does": "Holds what the whole project is about: an idea, a client's problem, or your users. The project name is proposed from its first sentence, and the quick questions skip what it already says.",
       "affects": "Every stage of the analysis reads it.",
       "appearsOn": [
@@ -21,7 +21,7 @@
       "terms": [
         "problem statement"
       ],
-      "help": "Say what you are trying to figure out: who it is about, what happens, and why it matters. At least 40 characters.",
+      "help": "Say what problem you are working on: who it is about, what happens, and why it matters. At least 40 characters.",
       "explain": "This is the basis of the project. Specific text (who, when, what it costs) gives sharper analysis, and lets PointZero skip questions it already answers."
     },
     {

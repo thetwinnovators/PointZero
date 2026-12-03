@@ -57,7 +57,7 @@ beforeEach(() => { store.items = []; store.saved = [] })
 describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 §7 test 2)', () => {
   it('has no mode to choose; the type follows the answers and can be changed', async () => {
     at('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'What are you trying to figure out?' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'What problem are you working on?' })).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))

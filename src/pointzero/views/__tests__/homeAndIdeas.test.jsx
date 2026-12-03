@@ -49,7 +49,7 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     at('/', <HomeView />)
     fireEvent.click(screen.getByRole('button', { name: 'I have an idea I want to test' }))
     expect(screen.getByLabelText(/In your own words/).value).toBe('I have an idea I want to test: ')
-    expect(screen.getByRole('heading', { level: 1, name: 'What are you trying to figure out?' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'What problem are you working on?' })).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
   })
 

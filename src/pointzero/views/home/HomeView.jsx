@@ -1,7 +1,7 @@
 // src/pointzero/views/home/HomeView.jsx — the start, PointZero's home page.
 //
 // One Start (Curated Path update §3.1, CP-1; phase P2): one question, "What
-// are you trying to figure out?", one text box, and three examples that only
+// problem are you working on?" (the user's wording, 2026-12-03; the spec had "What are you trying to figure out?"), one text box, and three examples that only
 // fill the box. There is no choice of mode. Continue opens a few quick
 // questions (StartQuestions.jsx; the rules are in core/questionnaire.js),
 // which never ask what the text already says; the project type is inferred
@@ -243,7 +243,7 @@ export default function HomeView() {
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
         </div>
-        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What are you trying to figure out<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
+        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem are you working on<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
         <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
           {step === 'start'
             ? 'An idea, a client, or your users: say it in your own words. PointZero asks a few quick questions and proposes what to make.'

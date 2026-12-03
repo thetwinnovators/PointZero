@@ -260,11 +260,11 @@
       "id": "tour.start-sprint",
       "title": "Start a project",
       "page": "page.home",
-      "intro": "From what you are figuring out to a running project, in three steps.",
+      "intro": "From your problem to a running project, in three steps.",
       "steps": [
         {
           "anchor": "home.composer.statement",
-          "text": "Say what you are trying to figure out: an idea, a client's problem, or your users. Who it is about, what happens, what it costs. At least 40 characters."
+          "text": "Say what problem you are working on: your idea, a client's problem, or your users'. Who it is about, what happens, what it costs. At least 40 characters."
         },
         {
           "anchor": "home.start.example",
