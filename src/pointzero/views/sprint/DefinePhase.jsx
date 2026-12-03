@@ -228,6 +228,7 @@ function QuestionsAndAnswers({ s }) {
             placeholder="Write the answers here, question by question."
             disabled={!questions.trim() || (!!s.generating && s.generating !== 'problemDiscovery')}
             rows={10}
+            readFirst            // two columns, Edit opens the text box (user, 2026-12-03)
             reviewTarget="problemDiscovery"
             badge={<ReviewBadge item={item} target="problemDiscovery" />}
           />

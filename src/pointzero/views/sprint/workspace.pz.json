@@ -102,6 +102,17 @@
       "explain": "The same text, rendered for reading."
     },
     {
+      "id": "sprint.generated.edit",
+      "label": "Edit",
+      "description": "Button next to Answer again on the Answers in Define, once there are answers.",
+      "does": "Opens the answers as text to change; Done editing shows them formatted again, one question per cell in two columns.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select Edit, change the text, then Done editing.",
+      "explain": "Your changes are saved as you type, and marked as edited by you."
+    },
+    {
       "id": "define.problem.edit",
       "label": "Edit problem",
       "description": "Edit button on the Problem section.",

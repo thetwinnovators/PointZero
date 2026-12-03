@@ -5,10 +5,11 @@ import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { useId, useState } from 'react'
 import {
   Sparkles, Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
-  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight,
+  Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
+import { questionBlocks } from '../../core/answerBlocks.js'
 import { classifyFreshness } from '../../core/freshness.js'
 import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 
@@ -62,6 +63,9 @@ export function SubBlock({ title, icon: Icon, actions, children, description, pz
  * `previewOpen` sets whether the formatted view starts open (default open);
  * `previewColumns` lays a numbered list in it out in two columns on wide screens.
  * `bare` renders it as a SubBlock inside another Section instead of its own card.
+ * `readFirst` (user, 2026-12-03): once there is text it is shown formatted,
+ * one question per cell in two columns, with no text box; Edit opens the
+ * text box and Done editing closes it. Empty, it is a text box to write in.
  */
 // Row by row (1 2 / 3 4), like the interview answers below the questions; the
 // list's own vertical spacing is swapped for the grid's gap so rows line up.
@@ -69,11 +73,14 @@ const TWO_COLUMNS = 'md:[&_ol]:grid md:[&_ol]:max-w-none md:[&_ol]:grid-cols-2 m
 
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
-  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false,
+  generating, busyText, generateLabel, regenerateLabel = 'Regenerate', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
+  const [editing, setEditing] = useState(false)
   const has = typeof value === 'string' && value.trim().length > 0
+  const reading = readFirst && has && !editing && !generating
+  const blocks = reading ? questionBlocks(value) : []
   const Wrap = bare ? SubBlock : Section
   return (
     <Wrap
@@ -84,6 +91,11 @@ export function GeneratedField({
         <>
           {!generating && <OriginChip origin={origin} />}
           {extraActions}
+          {readFirst && has && !generating && (
+            <Button pzId="sprint.generated.edit" data-pz-entity-id={pzId} variant="secondary" size="sm" icon={editing ? Check : Pencil} onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+              {editing ? 'Done editing' : 'Edit'}
+            </Button>
+          )}
           {!generating && (
             <Button pzId={pzId} variant="secondary" size="sm" icon={Sparkles} onClick={onGenerate} disabled={disabled}>
               {has ? regenerateLabel : generateLabel}
@@ -94,6 +106,17 @@ export function GeneratedField({
     >
       <label htmlFor={id} className="sr-only">{title}</label>
       <AIContent origin={generating ? null : origin} className="flex flex-col gap-4">
+      {reading ? (
+        // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
+        <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
+          className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2' : ''}`}>
+          {blocks.map((b, i) => (
+            <div key={i} className="min-w-0 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none">
+              <ChatMessage content={b} />
+            </div>
+          ))}
+        </div>
+      ) : (
       <textarea
         id={id}
         data-pz-id="sprint.generated.text"
@@ -105,13 +128,14 @@ export function GeneratedField({
         placeholder={placeholder}
         className="w-full resize-y rounded-md border border-ink-muted bg-page px-4 py-3 text-body text-ink disabled:bg-subtle"
       />
+      )}
       {badge}
       {/* While the model writes: progress where the text arrives, kept in view (user, 2026-12-02). */}
       {generating && (
         <Generating label={busyText} follow={value} lines={has ? 0 : 3}
           action={<Button pzId="sprint.generated.stop" data-pz-entity-id={pzId} variant="destructive" size="sm" icon={Square} onClick={onStop}>Stop</Button>} />
       )}
-      {has && !generating && (
+      {has && !generating && !readFirst && (
         <div className="flex flex-col gap-3">
           <button
             type="button"
