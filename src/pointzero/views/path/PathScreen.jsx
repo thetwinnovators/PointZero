@@ -3,11 +3,14 @@
 // CP-11, CP-21; phase P3).
 //
 // Your path: the ordered steps the path builder computed (pathBuilder.js;
-// code decides dependencies, order and estimates, never the model), each
-// with its time, "Why this?", why it was added, depth (Quick, Standard,
-// Deep), Skip for now, Move up / Move down where nothing depends on the
-// other, and Remove. Removing an output others need says what else goes and
-// asks first. Everything not in the path is under "Also available".
+// code decides dependencies, order and estimates, never the model). Each
+// step is one row: its name, time and what you get, in plain words. Change
+// unfolds the rest: "Why this?", an example, depth (Quick, Standard, Deep),
+// Skip for now, Move up / Move down where nothing depends on the other, and
+// Remove (usability test 2026-12-03, F10: the page asked too much at once).
+// Removing an output others need says what else goes and asks first.
+// Everything not in the path is under "Also available", folded; outputs not
+// built yet are listed there without an Add button.
 //
 // Edit path opens the picker: presets and "Recommend for me" at the top,
 // search, and every catalog output as a card with a preview, its time, what
@@ -18,17 +21,19 @@
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
 import { useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronDown, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { CATALOG, DEPTHS, GROUPS, PRESETS, outputOf, searchCatalog } from '../../core/outputs.js'
-import { addOutput, buildPath, estimateText, moveStep, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
+import { addOutput, buildPath, moveStep, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
 import { ExampleDialog, SampleView } from './OutputSample.jsx'
 import { loadTemplates, saveTemplate, deleteTemplate, exportTemplates, importTemplates } from '../../core/pathTemplates.js'
 import { askRecommend } from './askRecommend.js'
 
 const VISIBLE = 8
+// Time only: model runs are a cost for the person who runs the model, not something to decide on here (F10).
+const minutesText = (t) => `about ${t.minutes} ${t.minutes === 1 ? 'minute' : 'minutes'}`
 const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
 const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
 const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
@@ -80,7 +85,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       <div className="flex flex-col gap-1">
         <h2 className="text-h2 tracking-[-0.01em] text-ink">{view === 'path' ? 'Your path' : 'Choose your outputs'}</h2>
         <p className="text-body text-ink" aria-live="polite">
-          {path.totals.steps + (first ? 1 : 0)} {path.totals.steps + (first ? 1 : 0) === 1 ? 'step' : 'steps'}{first ? `: ${first.short} first, then the outputs (${estimateText(path.totals)})` : `, ${estimateText(path.totals)}`}.{' '}
+          {path.totals.steps + (first ? 1 : 0)} {path.totals.steps + (first ? 1 : 0) === 1 ? 'step' : 'steps'}{first ? `: ${first.short} first, then the outputs (${minutesText(path.totals)})` : `, ${minutesText(path.totals)}`}.{' '}
           {path.verdict ? 'Ends in a verdict computed by PointZero.' : 'No verdict: add the Idea scorecard and verdict if you want one.'}
         </p>
       </div>
@@ -105,20 +110,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
             copilot={context ? <CopilotRecommend context={context} ask={ask} onApply={apply} /> : null}
             templates={<Templates selection={selection} order={order} settings={settings} onUse={useTemplate} />} />}
 
-      {view === 'path' && path.alsoAvailable.length > 0 && (
-        <section aria-labelledby="also-h" data-pz-id="path.also" className="flex flex-col gap-2 border-t border-line pt-4">
-          <h3 id="also-h" className="text-h3 font-semibold text-ink">Also available</h3>
-          <p className="text-caption text-ink">Everything else PointZero can make. Nothing is hidden; add any of them.</p>
-          <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
-            {path.alsoAvailable.map((k) => (
-              <li key={k} className="flex items-center justify-between gap-2 border-b border-line py-1">
-                <span className="text-body text-ink">{outputOf(k).name}{outputOf(k).ready === false && <span className="text-caption"> (coming later)</span>}</span>
-                <Button pzId="path.also.add" size="sm" variant="tertiary" onClick={() => toggle(k)} aria-label={`Add ${outputOf(k).name}`}>Add</Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {view === 'path' && path.alsoAvailable.length > 0 && <AlsoAvailable keys={path.alsoAvailable} onAdd={toggle} />}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <Button pzId="path.edit" variant="secondary" onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
@@ -163,6 +155,7 @@ function FirstStep({ first }) {
 
 function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
   const [all, setAll] = useState(false)
+  const [open, setOpen] = useState(() => new Set())   // steps whose controls are unfolded
   const [moveError, setMoveError] = useState(null)   // { key, text }
   const shown = all ? path.steps : path.steps.slice(0, VISIBLE)
   const move = (key, by) => {
@@ -170,38 +163,52 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
     if (m.error) setMoveError({ key, text: m.error })
     else { setMoveError(null); onOrder(m.order) }
   }
+  const flip = (key) => setOpen((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return n })
   if (!path.steps.length) return <p className="text-body text-ink">Your path is empty. Use Edit path or Also available to add outputs.</p>
   return (
     <div className="flex flex-col gap-3">
-      {/* Said once for every step (P6, user 2026-12-03: repeated content is what tires people). */}
-      <p className="text-caption text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}. Choose a depth per step.</p>
+      {/* Said once, and only once you open a step's controls (P6; F10). */}
+      {open.size > 0 && <p className="text-caption text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>}
       <ol data-pz-id="path.steps" className="flex flex-col gap-2">
-        {shown.map((s, i) => (
-          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`flex flex-col gap-1.5 rounded-md border px-4 py-2.5 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-brand text-h3 font-semibold tabular-nums text-primary">{s.n + offset}</span>
-              <h3 className="text-h3 font-semibold text-ink">{s.name}</h3>
-              <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min, ${s.runs} model ${s.runs === 1 ? 'run' : 'runs'}`}</span>
-              {s.labels.map((l) => <span key={l} className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL[l]}</span>)}
-            </div>
-            <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink"><span><span className="font-semibold">Why this?</span> {s.why}</span>
-              <button type="button" data-pz-id="path.step.example" onClick={() => onExample(s.key)} aria-label={`See an example: ${s.name}`} className="text-caption text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button></p>
-            {s.autoAdded && <p className="text-caption text-ink"><span className="font-semibold">Added for you:</span> {s.reason}</p>}
-            {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
-            {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
-            {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">Not built yet. It is listed so you can plan; it will not run yet.</p>}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <DepthChoice name={`depth-${s.key}`} output={s.name} value={s.depth} onChange={(d) => onSet(s.key, { depth: d })} disabled={s.skip} />
-            <div className="ml-auto flex flex-wrap items-center gap-1">
-              <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={s.skip} onClick={() => onSet(s.key, { skip: !s.skip })} aria-label={`${s.skip ? 'Include' : 'Skip for now'}: ${s.name}`}>{s.skip ? 'Include again' : 'Skip for now'}</Button>
-              <Button pzId="path.step.up" size="sm" variant="tertiary" icon={ArrowUp} disabled={i === 0} onClick={() => move(s.key, -1)} aria-label={`Move up: ${s.name}`}>Move up</Button>
-              <Button pzId="path.step.down" size="sm" variant="tertiary" icon={ArrowDown} disabled={i === path.steps.length - 1} onClick={() => move(s.key, 1)} aria-label={`Move down: ${s.name}`}>Move down</Button>
-              <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => onRemove(s.key)} aria-label={`Remove: ${s.name}`}>Remove</Button>
-            </div>
-            </div>
-            {moveError?.key === s.key && <p role="status" className="text-caption text-ink">{moveError.text}</p>}
-          </li>
-        ))}
+        {shown.map((s, i) => {
+          const isOpen = open.has(s.key)
+          const panel = `path-step-${s.key}`
+          return (
+            <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`flex flex-col gap-1 rounded-md border px-4 py-2.5 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="font-brand text-h3 font-semibold tabular-nums text-primary">{s.n + offset}</span>
+                <h3 className="text-h3 font-semibold text-ink">{s.name}</h3>
+                <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
+                {s.labels.map((l) => <span key={l} className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL[l]}</span>)}
+                <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" icon={ChevronDown} className={`ml-auto ${isOpen ? '[&_svg]:rotate-180' : ''}`}
+                  aria-expanded={isOpen} aria-controls={panel} aria-label={`Change: ${s.name}`} onClick={() => flip(s.key)}>
+                  {isOpen ? 'Done' : 'Change'}
+                </Button>
+              </div>
+              <p className="text-body text-ink">{outputOf(s.key)?.description ?? s.why}</p>
+              {s.autoAdded && <p className="text-caption text-ink"><span className="font-semibold">Added for you:</span> {s.reason}</p>}
+              {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
+              {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
+              {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">Not built yet. It is listed so you can plan; it will not run yet.</p>}
+              {isOpen && (
+                <div id={panel} className="mt-1 flex flex-col gap-2 border-t border-line pt-2">
+                  <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink"><span><span className="font-semibold">Why this?</span> {s.why}</span>
+                    <button type="button" data-pz-id="path.step.example" onClick={() => onExample(s.key)} aria-label={`See an example: ${s.name}`} className="text-caption text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button></p>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <DepthChoice name={`depth-${s.key}`} output={s.name} value={s.depth} onChange={(d) => onSet(s.key, { depth: d })} disabled={s.skip} />
+                    <div className="ml-auto flex flex-wrap items-center gap-1">
+                      <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={s.skip} onClick={() => onSet(s.key, { skip: !s.skip })} aria-label={`${s.skip ? 'Include' : 'Skip for now'}: ${s.name}`}>{s.skip ? 'Include again' : 'Skip for now'}</Button>
+                      <Button pzId="path.step.up" size="sm" variant="tertiary" icon={ArrowUp} disabled={i === 0} onClick={() => move(s.key, -1)} aria-label={`Move up: ${s.name}`}>Move up</Button>
+                      <Button pzId="path.step.down" size="sm" variant="tertiary" icon={ArrowDown} disabled={i === path.steps.length - 1} onClick={() => move(s.key, 1)} aria-label={`Move down: ${s.name}`}>Move down</Button>
+                      <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => onRemove(s.key)} aria-label={`Remove: ${s.name}`}>Remove</Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {moveError?.key === s.key && <p role="status" className="text-caption text-ink">{moveError.text}</p>}
+            </li>
+          )
+        })}
       </ol>
       {path.steps.length > VISIBLE && (
         <Button pzId="path.steps.all" variant="tertiary" onClick={() => setAll((a) => !a)}>
@@ -209,6 +216,44 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
         </Button>
       )}
     </div>
+  )
+}
+
+/**
+ * Everything not in your path, folded (F10: 18 items with Add buttons was too
+ * much at once). Outputs not built yet are listed apart, without Add.
+ */
+function AlsoAvailable({ keys, onAdd }) {
+  const [open, setOpen] = useState(false)
+  const ready = keys.filter((k) => outputOf(k).ready !== false)
+  const later = keys.filter((k) => outputOf(k).ready === false)
+  return (
+    <section aria-labelledby="also-h" data-pz-id="path.also" className="flex flex-col gap-2 border-t border-line pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 id="also-h" className="text-h3 font-semibold text-ink">Also available</h3>
+        <Button pzId="path.also.toggle" size="sm" variant="tertiary" icon={ChevronDown} className={open ? '[&_svg]:rotate-180' : ''}
+          aria-expanded={open} aria-controls="path-also-list" onClick={() => setOpen((o) => !o)}>
+          {open ? 'Hide' : `Show ${ready.length} more you can add`}
+        </Button>
+      </div>
+      {open && (
+        <div id="path-also-list" className="flex flex-col gap-3">
+          <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
+            {ready.map((k) => (
+              <li key={k} className="flex items-center justify-between gap-2 border-b border-line py-1">
+                <span className="text-body text-ink">{outputOf(k).name}</span>
+                <Button pzId="path.also.add" size="sm" variant="tertiary" onClick={() => onAdd(k)} aria-label={`Add ${outputOf(k).name}`}>Add</Button>
+              </li>
+            ))}
+          </ul>
+          {later.length > 0 && (
+            <p data-pz-id="path.also.later" className="text-caption text-ink">
+              <span className="font-semibold">Coming later, not available yet:</span> {later.map((k) => outputOf(k).name).join(', ')}.
+            </p>
+          )}
+        </div>
+      )}
+    </section>
   )
 }
 

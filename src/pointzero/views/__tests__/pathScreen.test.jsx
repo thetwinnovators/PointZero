@@ -22,15 +22,21 @@ function Harness({ start = ['personas', 'empathyMap', 'journey', 'interviewGuide
 const steps = () => [...document.querySelectorAll('[data-pz-id="path.step"]')].map((li) => li.dataset.step)
 const step = (key) => document.querySelector(`[data-pz-id="path.step"][data-step="${key}"]`)
 
+const change = (name) => fireEvent.click(screen.getByRole('button', { name: `Change: ${name}` }))
+
 describe('Your path', () => {
   it('shows ordered steps with time, Why this?, what was added and the totals; no verdict without the scorecard', () => {
     render(<Harness />)
     expect(screen.getByRole('heading', { level: 2, name: 'Your path' })).toBeTruthy()
     expect(steps()).toEqual(['tracker', 'personas', 'empathyMap', 'journey', 'interviewGuide'])
     expect(within(step('tracker')).getByText(/Added for you:/).parentElement.textContent).toMatch(/Personas \(hypothesis\), Empathy map and Journey map need Known vs unknown tracker/)
+    expect(within(step('journey')).queryByText('Why this?')).toBeNull()             // folded until Change (F10)
+    expect(within(step('journey')).getByText(/^A persona's/)).toBeTruthy()   // what you get, in plain words
+    change('Journey map')
     expect(within(step('journey')).getByText('Why this?')).toBeTruthy()
     expect(within(step('journey')).getByText('Hypothesis')).toBeTruthy()          // integrity labels stay (CP-12)
-    expect(screen.getByText(/5 steps, about \d+ minutes, \d+ model runs\./)).toBeTruthy()
+    expect(screen.getByText(/5 steps, about \d+ minutes\./)).toBeTruthy()
+    expect(screen.queryByText(/model runs?/)).toBeNull()
     expect(screen.getByText(/No verdict: add the Idea scorecard/)).toBeTruthy()
   })
 
@@ -38,12 +44,20 @@ describe('Your path', () => {
     render(<Harness start={['empathyMap']} />)
     expect(steps()).toEqual(['tracker', 'personas', 'empathyMap'])
     const also = document.querySelector('[data-pz-id="path.also"]')
+    expect(within(also).queryByText('Value proposition')).toBeNull()               // folded (F10)
+    fireEvent.click(within(also).getByRole('button', { name: /^Show \d+ more you can add/ }))
     expect(within(also).getByText('Value proposition')).toBeTruthy()
-    expect(within(also).getAllByRole('button', { name: /^Add / })).toHaveLength(CATALOG.length - 3)
+    const later = CATALOG.filter((o) => o.ready === false)
+    expect(within(also).getAllByRole('button', { name: /^Add / })).toHaveLength(CATALOG.length - 3 - later.length)
+    for (const o of later) {
+      expect(within(also).queryByRole('button', { name: `Add ${o.name}` })).toBeNull()   // not built yet: no Add
+      expect(also.querySelector('[data-pz-id="path.also.later"]').textContent).toContain(o.name)
+    }
   })
 
   it('asks before removing an output others need, shows the effect, and Undo puts it back (§7 test 5)', () => {
     render(<Harness />)
+    change('Personas (hypothesis)')
     fireEvent.click(screen.getByRole('button', { name: 'Remove: Personas (hypothesis)' }))
     const dialog = screen.getByRole('dialog', { name: 'Remove Personas (hypothesis)?' })
     expect(dialog.textContent).toMatch(/also removes Empathy map and Journey map, which need it/)
@@ -59,6 +73,7 @@ describe('Your path', () => {
 
   it('removes an output nothing needs without asking', () => {
     render(<Harness />)
+    change('Interview guide')
     fireEvent.click(screen.getByRole('button', { name: 'Remove: Interview guide' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(steps()).not.toContain('interviewGuide')
@@ -67,6 +82,7 @@ describe('Your path', () => {
   it('sets depth per step, with the choice marked by a check and a word, and the estimate follows', () => {
     render(<Harness start={['framing']} />)
     expect(screen.getByText(/1 step, about 3 minutes/)).toBeTruthy()
+    change('Problem statement and framing')
     const deep = screen.getByRole('radio', { name: /^Deep/ })
     fireEvent.click(deep)
     expect(deep.checked).toBe(true)
@@ -76,6 +92,7 @@ describe('Your path', () => {
 
   it('skips a step for now, also one added for another, and says what that affects', () => {
     render(<Harness start={['journey']} />)
+    change('Personas (hypothesis)')
     fireEvent.click(screen.getByRole('button', { name: 'Skip for now: Personas (hypothesis)' }))
     expect(within(step('personas')).getByText('Skipped for now')).toBeTruthy()
     expect(within(step('personas')).getByText(/Added for you:/)).toBeTruthy()      // still marked as added
@@ -87,12 +104,14 @@ describe('Your path', () => {
   it('reorders steps that do not depend on each other, and says why not otherwise', () => {
     render(<Harness start={['framing', 'interviewGuide']} />)
     expect(steps()).toEqual(['framing', 'interviewGuide'])
+    change('Interview guide')
     fireEvent.click(screen.getByRole('button', { name: 'Move up: Interview guide' }))
     expect(steps()).toEqual(['interviewGuide', 'framing'])
   })
 
   it('refuses a move that would put a step before what it needs', () => {
     render(<Harness start={['painMap']} />)
+    change('Pain point map')
     fireEvent.click(screen.getByRole('button', { name: 'Move up: Pain point map' }))
     expect(screen.getByText('Pain point map needs Problem statement and framing, so it has to come after it.')).toBeTruthy()
     expect(steps()).toEqual(['framing', 'painMap'])
@@ -157,6 +176,7 @@ describe('See an example (CP-9)', () => {
 
   it('shows the example in a dialog, clearly marked as a sample', () => {
     render(<Harness />)
+    change('Empathy map')
     fireEvent.click(screen.getByRole('button', { name: 'See an example: Empathy map' }))
     const d = screen.getByRole('dialog', { name: 'Example: Empathy map' })
     expect(d.textContent).toMatch(/Sample content\./)

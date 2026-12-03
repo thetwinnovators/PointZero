@@ -86,9 +86,30 @@
       "explain": "Labels such as AI and Hypothesis stay on the output whatever path you choose."
     },
     {
+      "id": "path.step.change",
+      "label": "Change",
+      "description": "On each step of Your path, at the right of its name.",
+      "does": "Shows or hides the step's controls: Why this?, an example, depth, Skip for now, Move up, Move down and Remove.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select Change to adjust one step; Done folds it again.",
+      "explain": "Each step shows its name, time and what you get; the controls stay folded until you need them."
+    },
+    {
       "id": "path.step.depth",
       "label": "Depth",
-      "description": "Quick, Standard or Deep for one step, each with a one-line description.",
+      "description": "Quick, Standard or Deep for one step, each with a one-line description, once you select Change on the step.",
       "does": "Sets how much detail the output gets, and how long it takes.",
       "appearsOn": [
         "page.home",
@@ -109,7 +130,7 @@
     {
       "id": "path.step.example",
       "label": "See an example",
-      "description": "Under each step.",
+      "description": "Under each step, once you select Change on the step.",
       "does": "Shows what this output looks like, from a made-up sample project.",
       "appearsOn": [
         "page.home",
@@ -130,7 +151,7 @@
     {
       "id": "path.step.skip",
       "label": "Skip for now",
-      "description": "Under each step.",
+      "description": "Under each step, once you select Change on the step.",
       "does": "Keeps the step in the path but leaves it out of the run and the estimate.",
       "appearsOn": [
         "page.home",
@@ -151,7 +172,7 @@
     {
       "id": "path.step.up",
       "label": "Move up",
-      "description": "Under each step.",
+      "description": "Under each step, once you select Change on the step.",
       "does": "Moves the step one place earlier, if it does not need the step before it.",
       "appearsOn": [
         "page.home",
@@ -172,7 +193,7 @@
     {
       "id": "path.step.down",
       "label": "Move down",
-      "description": "Under each step.",
+      "description": "Under each step, once you select Change on the step.",
       "does": "Moves the step one place later, if the next step does not need it.",
       "appearsOn": [
         "page.home",
@@ -193,7 +214,7 @@
     {
       "id": "path.step.remove",
       "label": "Remove",
-      "description": "Under each step.",
+      "description": "Under each step, once you select Change on the step.",
       "does": "Takes the output out of the path. If other outputs need it, PointZero first says which and asks.",
       "appearsOn": [
         "page.home",
@@ -236,7 +257,7 @@
       "id": "path.also",
       "label": "Also available",
       "description": "Under the steps.",
-      "does": "Lists every output not in your path, each with Add.",
+      "does": "Lists every output not in your path, folded until you show it; each one that is built has Add.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -251,12 +272,33 @@
         "page.client.validate"
       ],
       "help": "Add any output; what it needs is added too, and marked.",
-      "explain": "Nothing is hidden: every output PointZero can make is listed here or in the path."
+      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet are listed without Add."
+    },
+    {
+      "id": "path.also.toggle",
+      "label": "Show more you can add",
+      "description": "Beside the Also available heading.",
+      "does": "Shows or hides the outputs not in your path.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it to see the outputs you can add.",
+      "explain": "Folded so the path itself is what you read first."
     },
     {
       "id": "path.also.add",
       "label": "Add",
-      "description": "Beside each output under Also available.",
+      "description": "Beside each output under Also available, once it is shown.",
       "does": "Adds the output, and anything it needs, to the path.",
       "appearsOn": [
         "page.home",
@@ -273,6 +315,27 @@
       ],
       "help": "Click Add; Undo takes it out again.",
       "explain": "What it needs is added and marked \"Added for you\"."
+    },
+    {
+      "id": "path.also.later",
+      "label": "Coming later",
+      "description": "Under the outputs in Also available, once it is shown.",
+      "does": "Names the outputs that are not built yet; they cannot be added.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "These are listed so you know they are planned.",
+      "explain": "No Add button: they would not run yet."
     },
     {
       "id": "path.edit",
