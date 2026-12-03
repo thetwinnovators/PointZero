@@ -6,7 +6,7 @@
 // code decides dependencies, order and estimates, never the model). Each
 // step is one row: its name, time and what you get, in plain words. Change
 // unfolds the rest: "Why this?", an example, depth (Quick, Standard, Deep),
-// Skip for now, Move up / Move down where nothing depends on the other, and
+// Skip for now, in a modal from each step's Change (user, 2026-12-03), and
 // Remove (usability test 2026-12-03, F10: the page asked too much at once).
 // Removing an output others need says what else goes and asks first.
 // Everything not in the path is under "Also available", folded; outputs not
@@ -21,12 +21,13 @@
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
 import { useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, ChevronDown, X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
+import StickyActionBar from '../../ui/StickyActionBar.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { CATALOG, DEPTHS, GROUPS, PRESETS, outputOf, searchCatalog } from '../../core/outputs.js'
-import { addOutput, buildPath, moveStep, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
+import { addOutput, buildPath, removalEffect, removeOutput, timeBox, TIME_BOXES } from '../../core/pathBuilder.js'
 import { ExampleDialog, SampleView } from './OutputSample.jsx'
 import { loadTemplates, saveTemplate, deleteTemplate, exportTemplates, importTemplates } from '../../core/pathTemplates.js'
 import { askRecommend } from './askRecommend.js'
@@ -38,7 +39,7 @@ const LABEL = { ai: 'AI', hypothesis: 'Hypothesis' }
 const keysOf = (list) => list.map((s) => (typeof s === 'string' ? s : s?.key))
 const same = (a, b) => a.length === b.length && keysOf(a).sort().join() === keysOf(b).sort().join()
 
-export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null }) {
+export default function PathScreen({ selection, onSelection, order, onOrder, settings, onSettings, recommended, typeTag = null, actions = null, item = null, box: initialBox = null, boxNote = null, timeAnswered = false, extra = null, context = null, ask = askRecommend, first = null, panels = false }) {
   const [view, setView] = useState('path')
   const [box, setBox] = useState(initialBox)
   const [example, setExample] = useState(null)
@@ -81,7 +82,8 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
   }
 
   return (
-    <div data-pz-id="path.screen" className="flex flex-col gap-5">
+    <div data-pz-id="path.screen" className={`flex flex-col ${panels ? 'gap-10' : 'gap-5'}`}>
+      <Section on={panels}>
       <div className="flex flex-col gap-1">
         <h2 className="text-h2 tracking-[-0.01em] text-ink">{view === 'path' ? 'Your path' : 'Choose your outputs'}</h2>
         <p className="text-body text-ink" aria-live="polite">
@@ -101,23 +103,31 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
         </p>
       )}
 
+      </Section>
+
       {view === 'path'
-        ? <>
+        ? <Section on={panels}>
             {first && <FirstStep first={first} />}
-            <Steps path={path} onRemove={remove} onSet={setFor} order={order} onOrder={onOrder} onExample={setExample} offset={first ? 1 : 0} />
-          </>
-        : <Picker path={path} selection={selection} recommended={recommended} onToggle={toggle} onApply={apply} onExample={setExample}
+            <Steps path={path} onRemove={remove} onSet={setFor} onExample={setExample} offset={first ? 1 : 0} />
+          </Section>
+        : <Section on={panels}><Picker path={path} selection={selection} recommended={recommended} onToggle={toggle} onApply={apply} onExample={setExample}
             copilot={context ? <CopilotRecommend context={context} ask={ask} onApply={apply} /> : null}
-            templates={<Templates selection={selection} order={order} settings={settings} onUse={useTemplate} />} />}
+            templates={<Templates selection={selection} order={order} settings={settings} onUse={useTemplate} />} /></Section>}
 
-      {view === 'path' && path.alsoAvailable.length > 0 && <AlsoAvailable keys={path.alsoAvailable} onAdd={toggle} />}
+      {view === 'path' && path.alsoAvailable.length > 0 && <Section on={panels}><AlsoAvailable keys={path.alsoAvailable} onAdd={toggle} bare={panels} /></Section>}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
-        <Button pzId="path.edit" variant="secondary" onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
-          {view === 'path' ? 'Edit path' : 'Done: back to your path'}
-        </Button>
-        {actions}
-      </div>
+      {/* On the start page the actions sit in the fixed bottom bar, as on the questions (user, 2026-12-03). */}
+      {(() => {
+        const row = (
+          <div className={`flex flex-wrap items-center gap-3 ${panels ? '' : 'border-t border-line pt-4'}`}>
+            <Button pzId="path.edit" variant="secondary" onClick={() => setView(view === 'path' ? 'picker' : 'path')}>
+              {view === 'path' ? 'Edit path' : 'Done: back to your path'}
+            </Button>
+            {actions}
+          </div>
+        )
+        return panels ? <StickyActionBar>{row}</StickyActionBar> : row
+      })()}
       {extra}
 
       {example && <ExampleDialog outputKey={example} onClose={() => setExample(null)} />}
@@ -155,37 +165,29 @@ function FirstStep({ first }) {
   )
 }
 
-function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
+function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
   const [all, setAll] = useState(false)
-  const [open, setOpen] = useState(() => new Set())   // steps whose controls are unfolded
-  const [moveError, setMoveError] = useState(null)   // { key, text }
+  // The step being changed, in a modal (user, 2026-12-03: no inline panel, no Move up or down).
+  const [editing, setEditing] = useState(null)
   const shown = all ? path.steps : path.steps.slice(0, VISIBLE)
-  const move = (key, by) => {
-    const m = moveStep(path, key, by)
-    if (m.error) setMoveError({ key, text: m.error })
-    else { setMoveError(null); onOrder(m.order) }
-  }
-  const flip = (key) => setOpen((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return n })
+  const edit = path.steps.find((s) => s.key === editing) ?? null
+  const done = () => setEditing(null)
   if (!path.steps.length) return <p className="text-body text-ink">Your path is empty. Use Edit path or Also available to add outputs.</p>
   return (
     <div className="flex flex-col gap-3">
-      {/* Said once, and only once you open a step's controls (P6; F10). */}
-      {open.size > 0 && <p className="text-caption text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>}
       {/* Said plainly: these are what you get (user, 2026-12-03), as tiles. */}
       <div className="flex flex-col gap-1">
         <h3 className="text-h3 font-semibold text-heading">The outputs you will get</h3>
         <p className="text-body text-ink">{path.steps.length === 1 ? 'One output, made' : `${path.steps.length} outputs, made in this order`} after step 1. Each opens in your project, where you check and edit it.</p>
       </div>
       <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((s, i) => {
-          const isOpen = open.has(s.key)
-          const panel = `path-step-${s.key}`
-          return (
-            <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-2 rounded-md border px-5 py-4 ${isOpen ? 'col-span-full' : ''} ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-line bg-page'}`}>
-              {/* Hierarchy (user, 2026-12-03): the number in its own column; the
-                  title, then its time and labels in a quieter line, then what it makes. */}
-              <span className="font-brand text-body font-semibold tabular-nums text-primary">{s.n + offset}</span>
-              <div className="flex min-w-0 flex-col gap-2">
+        {shown.map((s) => (
+          // Tiles at 35% white without an outline (user, 2026-12-03); a skipped step keeps its dashed edge.
+          <li key={s.key} data-pz-id="path.step" data-step={s.key} className={`grid grid-cols-[1.5rem_minmax(0,1fr)] content-start gap-x-2 rounded-md border px-5 py-4 ${s.skip ? 'border-dashed border-ink-muted bg-subtle' : 'border-transparent bg-page/35'}`}>
+            {/* Hierarchy (user, 2026-12-03): the number in its own column; the
+                title, then its time and labels in a quieter line, then what it makes. */}
+            <span className="font-brand text-body font-semibold tabular-nums text-primary">{s.n + offset}</span>
+            <div className="flex min-w-0 flex-col gap-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <h3 className="text-body font-semibold text-heading">{s.name}</h3>
@@ -195,9 +197,9 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
                     {s.labels.map((l) => <span key={l} className={l === 'ai' ? 'rounded-pill bg-copilot px-2 font-semibold text-page' : 'rounded-sm border border-line bg-subtle px-1.5'}>{LABEL[l]}</span>)}
                   </div>
                 </div>
-                <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" icon={ChevronDown} className={`shrink-0 ${isOpen ? '[&_svg]:rotate-180' : ''}`}
-                  aria-expanded={isOpen} aria-controls={panel} aria-label={`Change: ${s.name}`} onClick={() => flip(s.key)}>
-                  {isOpen ? 'Done' : 'Change'}
+                <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" className="shrink-0"
+                  aria-haspopup="dialog" aria-label={`Change: ${s.name}`} onClick={() => setEditing(s.key)}>
+                  Change
                 </Button>
               </div>
               {/* Tile sizes (user, 2026-12-03): title 16 px, what it makes 14 px. */}
@@ -206,31 +208,30 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
               {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
               {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
               {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">Not built yet. It is listed so you can plan; it will not run yet.</p>}
-              {isOpen && (
-                <div id={panel} className="mt-1 flex flex-col gap-2 border-t border-line pt-2">
-                  <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink"><span><span className="font-semibold">Why this?</span> {s.why}</span>
-                    <button type="button" data-pz-id="path.step.example" onClick={() => onExample(s.key)} aria-label={`See an example: ${s.name}`} className="text-caption text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button></p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <DepthChoice name={`depth-${s.key}`} output={s.name} value={s.depth} onChange={(d) => onSet(s.key, { depth: d })} disabled={s.skip} />
-                    <div className="ml-auto flex flex-wrap items-center gap-1">
-                      <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={s.skip} onClick={() => onSet(s.key, { skip: !s.skip })} aria-label={`${s.skip ? 'Include' : 'Skip for now'}: ${s.name}`}>{s.skip ? 'Include again' : 'Skip for now'}</Button>
-                      <Button pzId="path.step.up" size="sm" variant="tertiary" icon={ArrowUp} disabled={i === 0} onClick={() => move(s.key, -1)} aria-label={`Move up: ${s.name}`}>Move up</Button>
-                      <Button pzId="path.step.down" size="sm" variant="tertiary" icon={ArrowDown} disabled={i === path.steps.length - 1} onClick={() => move(s.key, 1)} aria-label={`Move down: ${s.name}`}>Move down</Button>
-                      <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => onRemove(s.key)} aria-label={`Remove: ${s.name}`}>Remove</Button>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {moveError?.key === s.key && <p role="status" className="text-caption text-ink">{moveError.text}</p>}
-              </div>
-            </li>
-          )
-        })}
+            </div>
+          </li>
+        ))}
       </ol>
       {path.steps.length > VISIBLE && (
         <Button pzId="path.steps.all" variant="tertiary" onClick={() => setAll((a) => !a)}>
           {all ? `Show the first ${VISIBLE} steps` : `Show all ${path.steps.length} steps`}
         </Button>
+      )}
+      {edit && (
+        <Dialog open pzId="path.step.edit" title={`Change: ${edit.name}`} description={edit.skip ? 'Skipped for now' : `About ${edit.minutes} min`} onClose={done}
+          close={<Button pzId="path.step.edit.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={done} />}>
+          <p className="flex flex-wrap items-baseline gap-x-2 text-body text-ink"><span><span className="font-semibold">Why this?</span> {edit.why}</span>
+            <button type="button" data-pz-id="path.step.example" onClick={() => { done(); onExample(edit.key) }} aria-label={`See an example: ${edit.name}`} className="text-caption text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">See an example</button></p>
+          <div className="flex flex-col gap-2">
+            <DepthChoice name={`depth-${edit.key}`} output={edit.name} value={edit.depth} onChange={(d) => onSet(edit.key, { depth: d })} disabled={edit.skip} />
+            <p className="text-caption font-normal text-ink">{DEPTHS.map((d) => `${d.label}: ${d.text.replace(/\.$/, '').toLowerCase()}`).join('. ')}.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            <Button pzId="path.step.skip" size="sm" variant="tertiary" aria-pressed={edit.skip} onClick={() => onSet(edit.key, { skip: !edit.skip })} aria-label={`${edit.skip ? 'Include' : 'Skip for now'}: ${edit.name}`}>{edit.skip ? 'Include again' : 'Skip for now'}</Button>
+            <Button pzId="path.step.remove" size="sm" variant="tertiary" onClick={() => { done(); onRemove(edit.key) }} aria-label={`Remove: ${edit.name}`}>Remove</Button>
+            <Button pzId="path.step.edit.done" variant="primary" className="ml-auto" onClick={done}>Done</Button>
+          </div>
+        </Dialog>
       )}
     </div>
   )
@@ -240,9 +241,17 @@ function Steps({ path, onRemove, onSet, onOrder, onExample, offset = 0 }) {
  * Everything not in your path, folded (F10: 18 items with Add buttons was too
  * much at once). Outputs not built yet can be added too, marked Coming later (user, 2026-12-03).
  */
-function AlsoAvailable({ keys, onAdd }) {
+/**
+ * Each section of Your path on its own glass panel (user, 2026-12-03), on the
+ * start page; elsewhere (the Edit path dialog) the sections just stack.
+ */
+function Section({ on, children }) {
+  return on ? <section className="flex flex-col gap-5 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">{children}</section> : children
+}
+
+function AlsoAvailable({ keys, onAdd, bare = false }) {
   return (
-    <section aria-labelledby="also-h" data-pz-id="path.also" className="flex flex-col gap-2 border-t border-line pt-4">
+    <section aria-labelledby="also-h" data-pz-id="path.also" className={`flex flex-col gap-2 ${bare ? '' : 'border-t border-line pt-4'}`}>
       {/* Always open (user, 2026-12-03): what you can add is never folded away. */}
       <h3 id="also-h" className="text-h3 font-semibold text-heading">Also available</h3>
       <div className="flex flex-col gap-3">

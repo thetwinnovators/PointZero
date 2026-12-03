@@ -94,7 +94,7 @@
       "id": "path.step.change",
       "label": "Change",
       "description": "On each step of Your path, at the right of its name.",
-      "does": "Shows or hides the step's controls: Why this?, an example, depth, Skip for now, Move up, Move down and Remove.",
+      "does": "Opens a dialog with the step's controls: Why this?, an example, depth, Skip for now and Remove.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -108,9 +108,84 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Select Change to adjust one step; Done folds it again.",
-      "explain": "Each step shows its name, time and what you get; the controls stay folded until you need them.",
+      "help": "Select Change to adjust one step; Done or Close returns to the path.",
+      "explain": "Each step shows its name, time and what you get; its controls open in a dialog when you need them.",
       "demoRoute": "/?sample=path"
+    },
+    {
+      "id": "path.step.edit",
+      "label": "Change a step",
+      "description": "A dialog that opens from a step's Change.",
+      "does": "Holds the step's controls: Why this?, an example, depth, Skip for now and Remove.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Change what you need, then Done.",
+      "explain": "Changes apply at once; Done closes the dialog.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
+    },
+    {
+      "id": "path.step.edit.close",
+      "label": "Close",
+      "description": "Top right of the Change a step dialog.",
+      "does": "Closes the dialog; what you changed stays.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Click Close or press Escape.",
+      "explain": "Changes apply as you make them.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
+    },
+    {
+      "id": "path.step.edit.done",
+      "label": "Done",
+      "description": "Bottom right of the Change a step dialog.",
+      "does": "Closes the dialog and returns to your path.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Click Done when the step is as you want it.",
+      "explain": "Changes apply as you make them.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.step.depth",
@@ -182,56 +257,6 @@
       ],
       "help": "Skip a step you want later; Include again brings it back.",
       "explain": "Steps that need a skipped step say so, and use what exists.",
-      "demoRoute": "/?sample=path",
-      "reveal": {
-        "click": "path.step.change"
-      }
-    },
-    {
-      "id": "path.step.up",
-      "label": "Move up",
-      "description": "Under each step, once you select Change on the step.",
-      "does": "Moves the step one place earlier, if it does not need the step before it.",
-      "appearsOn": [
-        "page.home",
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "If the move is not possible, the reason is shown.",
-      "explain": "A step can never come before what it needs.",
-      "demoRoute": "/?sample=path",
-      "reveal": {
-        "click": "path.step.change"
-      }
-    },
-    {
-      "id": "path.step.down",
-      "label": "Move down",
-      "description": "Under each step, once you select Change on the step.",
-      "does": "Moves the step one place later, if the next step does not need it.",
-      "appearsOn": [
-        "page.home",
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "If the move is not possible, the reason is shown.",
-      "explain": "A step can never come before what it needs.",
       "demoRoute": "/?sample=path",
       "reveal": {
         "click": "path.step.change"

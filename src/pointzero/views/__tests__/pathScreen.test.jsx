@@ -33,7 +33,7 @@ describe('Your path', () => {
     expect(within(step('journey')).queryByText('Why this?')).toBeNull()             // folded until Change (F10)
     expect(within(step('journey')).getByText(/^A persona's/)).toBeTruthy()   // what you get, in plain words
     change('Journey map')
-    expect(within(step('journey')).getByText('Why this?')).toBeTruthy()
+    expect(within(screen.getByRole('dialog', { name: 'Change: Journey map' })).getByText('Why this?')).toBeTruthy()   // in a modal (user, 2026-12-03)
     expect(within(step('journey')).getByText('Hypothesis')).toBeTruthy()          // integrity labels stay (CP-12)
     expect(screen.getByText(/5 steps, about \d+ minutes\./)).toBeTruthy()
     expect(screen.queryByText(/model runs?/)).toBeNull()
@@ -62,6 +62,7 @@ describe('Your path', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep them' }))
     expect(steps()).toContain('personas')
 
+    change('Personas (hypothesis)')
     fireEvent.click(screen.getByRole('button', { name: 'Remove: Personas (hypothesis)' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove them' }))
     expect(screen.getByTestId('sel').textContent).toBe('interviewGuide')
@@ -97,22 +98,6 @@ describe('Your path', () => {
     expect(within(step('journey')).getByText(/Needs Personas \(hypothesis\), which you skipped/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Include: Personas (hypothesis)' }))
     expect(within(step('personas')).queryByText('Skipped for now')).toBeNull()
-  })
-
-  it('reorders steps that do not depend on each other, and says why not otherwise', () => {
-    render(<Harness start={['framing', 'interviewGuide']} />)
-    expect(steps()).toEqual(['framing', 'interviewGuide'])
-    change('Interview guide')
-    fireEvent.click(screen.getByRole('button', { name: 'Move up: Interview guide' }))
-    expect(steps()).toEqual(['interviewGuide', 'framing'])
-  })
-
-  it('refuses a move that would put a step before what it needs', () => {
-    render(<Harness start={['painMap']} />)
-    change('Pain point map')
-    fireEvent.click(screen.getByRole('button', { name: 'Move up: Pain point map' }))
-    expect(screen.getByText('Pain point map needs Problem statement and framing, so it has to come after it.')).toBeTruthy()
-    expect(steps()).toEqual(['framing', 'painMap'])
   })
 
   it('shows eight steps at first and the rest on request', () => {

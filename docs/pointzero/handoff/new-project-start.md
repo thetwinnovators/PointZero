@@ -24,7 +24,7 @@ flowchart TB
     U6[Optional: Change the type<br/>under Looks like]
     U7[Optional: Edit the description]
     U8[Continue to your path]
-    U9[Adjust the path:<br/>add, remove, reorder outputs]
+    U9[Adjust the path:<br/>add or remove outputs,<br/>change a step in its dialog]
     U10{Start, Do it for me,<br/>or Save as draft?}
   end
 
@@ -100,7 +100,7 @@ sequenceDiagram
 |---|---|---|---|
 | **Start** | A **Project name** field, then **In your own words**, the starter chips and the intro line | Name the project, describe the problem, then **Continue** | Checks the name and the description. If either is missing, the reason shows under **Continue**. |
 | **Questions** | A **Your project description** panel (name, text and **Edit**), then numbered glass panels, one per question. A sticky bottom bar holds **Back**, **Save as draft** and **Continue to your path**. | Answer, **Skip**, or **Let Copilot decide**. **Change** the type if it is wrong. | Asks only what the description did not answer. Explains the type from your intent and your words. The bar's caption shows the outputs the answers point to. |
-| **Your path** | The recommended outputs in order, with the time box note | Add, remove or reorder outputs, then start | Builds the path by rule and saves the project with the answers and the plan. |
+| **Your path** | The recommended outputs in order, with the time box note | Add or remove outputs; **Change** opens a step in a dialog (depth, Skip for now, Remove); then start from the fixed bottom bar | Builds the path by rule and saves the project with the answers and the plan. |
 
 ### Questions (round 1, at most 7 across rounds)
 

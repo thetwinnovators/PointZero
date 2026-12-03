@@ -356,12 +356,12 @@ export default function HomeView() {
           the waves (user, 2026-12-02). The logo's point and zero peek out
           behind its corners (base.css, pz-peek, pz-cascade); hidden on phones. */}
       <div className="relative">
-      {/* The questions are separate panels (user, 2026-12-03): no single panel for the logo to peek behind. */}
-      {step !== 'questions' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />}
-      {step !== 'questions' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
+      {/* The questions and the path are separate panels (user, 2026-12-03): no single panel for the logo to peek behind. */}
+      {step === 'start' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />}
+      {step === 'start' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
         <path d={ZERO} fillRule="evenodd" />
       </svg>}
-      <div data-pz-id="home.composer" className={`relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 ${step === 'questions' ? '' : 'pz-glass rounded-none px-5 py-4 md:px-7 md:py-5'}`}>
+      <div data-pz-id="home.composer" className={`relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 ${step === 'start' ? 'pz-glass rounded-none px-5 py-4 md:px-7 md:py-5' : ''}`}>
       {sample && (
         <p role="note" className="flex items-start gap-2 border border-line bg-subtle px-3 py-2 text-body text-ink">
           <GraduationCap size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 flex-shrink-0" />
@@ -535,7 +535,7 @@ export default function HomeView() {
       </form>
       ) : (
       <form data-pz-id="home.path" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); finish() }} noValidate>
-        <PathScreen
+        <PathScreen panels
           selection={selection} onSelection={setSelection}
           order={order} onOrder={setOrder}
           settings={settings} onSettings={setSettings}
