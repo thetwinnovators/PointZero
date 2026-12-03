@@ -179,7 +179,7 @@ export default function HomeView() {
     },
   }), [effectiveTitle, statement, research, origin])
 
-  const check = useMemo(() => validateNewSprint({ title: 'Untitled', statement }), [effectiveTitle, statement])
+  const check = useMemo(() => validateNewSprint({ title: 'Untitled', statement }), [statement])
   const statementError = (tried || touched) && check.errors.statement
   const titleCheck = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
   const canStart = type === 'client' ? check.ok : titleCheck.ok
