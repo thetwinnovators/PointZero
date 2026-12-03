@@ -236,6 +236,18 @@
       "explain": "Speech is turned into text on this computer by a local whisper-base model. The audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
     },
     {
+      "id": "define.answers.remove",
+      "label": "Remove this question",
+      "description": "Trash button at the top right of each question card under Answers.",
+      "does": "Removes that question from the follow-up questions. Undo in the message that appears puts it back.",
+      "affects": "The follow-up questions. An answer already written is kept, under Answers to questions that changed.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select the trash button on a question you will not ask. Select Undo if you removed the wrong one.",
+      "explain": "The question goes from the follow-up questions text, and the numbers after it move up. Nothing anyone said is deleted."
+    },
+    {
       "id": "define.answers.count",
       "label": "Answered",
       "description": "The count at the top of Answers (Live interview).",

@@ -4,17 +4,28 @@
 // type. Answers whose question was changed or removed are kept and listed.
 // It sits inside Define's "Target user questionnaire" card (user, 2026-12-02).
 
-import { MessageSquare } from 'lucide-react'
+import { MessageSquare, Trash2 } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
+import Button from '../../design/components/Button.jsx'
 import { SubBlock } from './parts.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
-import { interviewView, answerList, setAnswer, splitTopic } from '../../core/interviewAnswers.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
+import { interviewView, answerList, setAnswer, splitTopic, removeQuestion } from '../../core/interviewAnswers.js'
 
 export default function InterviewAnswers({ s, actions = null }) {
   const { item } = s
   const v = interviewView(item)
   if (!v.rows.length) return null
   const write = (question, answer) => s.editField('interviewAnswers', setAnswer(answerList(s.latest.current), question, answer))
+  const remove = (n) => {
+    const before = s.latest.current.followUpQuestions ?? ''
+    s.editField('followUpQuestions', removeQuestion(before, n))
+    showToast({
+      severity: 'info', title: `Question ${n} removed`, durationMs: 8_000,
+      body: v.rows.find((x) => x.n === n)?.answer?.trim() ? 'Its answer is kept below, under the questions that changed.' : undefined,
+      actions: [{ label: 'Undo', onClick: (id) => { s.editField('followUpQuestions', before); dismissToast(id) } }],
+    })
+  }
 
   return (
     <SubBlock
@@ -32,10 +43,15 @@ export default function InterviewAnswers({ s, actions = null }) {
               const { topic, question } = splitTopic(r.text)
               return (
                 <div className="flex flex-col gap-1">
-                  <p className="flex gap-2 text-body font-normal text-ink">
-                    <span className="font-data" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
-                    {topic && <span>{topic}:</span>}
-                  </p>
+                  <div className="flex items-start gap-2">
+                    <p className="flex flex-1 gap-2 text-body font-normal text-ink">
+                      <span className="font-data" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
+                      {topic && <span>{topic}:</span>}
+                    </p>
+                    {/* Remove this question (user, 2026-12-03); Undo puts it back. */}
+                    <Button pzId="define.answers.remove" data-pz-entity-id={String(r.n)} variant="tertiary" size="icon" icon={Trash2}
+                      aria-label={`Remove question ${r.n}`} title="Remove this question" className="-mr-2 -mt-1.5" onClick={() => remove(r.n)} />
+                  </div>
                   <p className="text-body font-semibold text-heading">{question}</p>
                 </div>
               )

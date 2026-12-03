@@ -1,7 +1,7 @@
 // Interview answers (user, 2026-12-02): questions read from the Follow-up
 // questions text, one answer per question, kept when questions move or change.
 import { describe, it, expect } from 'vitest'
-import { parseQuestions, interviewView, setAnswer, hasLiveAnswers, liveAnswersText } from '../interviewAnswers.js'
+import { parseQuestions, interviewView, setAnswer, hasLiveAnswers, liveAnswersText, removeQuestion } from '../interviewAnswers.js'
 import { discoveryDone } from '../sprintFlow.js'
 import { buildStageMessages } from '../prompts.js'
 import { ACTIONS } from '../copilot/actions.js'
@@ -51,5 +51,11 @@ describe('interview answers', () => {
     const item = { followUpQuestions: '1. Who?', interviewAnswers: setAnswer([], 'An old question', 'Something they said') }
     expect(interviewView(item).answered).toBe(0)
     expect(hasLiveAnswers(item)).toBe(true)
+  })
+
+  it('removes one question with its wrapped lines and renumbers the rest', () => {
+    const out = removeQuestion(Q, 2)
+    expect(out).toBe('1. WHO: Who has the problem?\n2) TRIED: What have they tried?')
+    expect(parseQuestions(removeQuestion(Q, 1))[0].text).toBe('COST: What does it cost them, in time and money?')
   })
 })

@@ -63,6 +63,34 @@ export function setAnswer(list, question, answer, { at = new Date().toISOString(
 }
 
 /**
+ * The Follow-up questions text without question `n` (1-based, as parseQuestions
+ * counts), for the trash button on each card (user, 2026-12-03). The lines it
+ * spans go; numbered lines are renumbered. Its answer, if any, stays in the
+ * answer list and shows under "Answers to questions that changed".
+ */
+export function removeQuestion(text, n) {
+  const lines = String(text ?? '').split(/\r?\n/)
+  const start = /^\s*(?:\d+[.)]|[-*•])\s+/
+  const listed = lines.some((l) => start.test(l))
+  const owner = []   // which question (1-based) each line belongs to; 0 for none
+  let q = 0
+  for (const l of lines) {
+    const t = l.trim()
+    if (!t) { owner.push(0); continue }
+    if (!listed || start.test(l)) {
+      const body = clean(t.replace(start, ''))
+      if (body.length > 2 && !/^#+\s/.test(body)) { q += 1; owner.push(q) } else owner.push(0)
+      continue
+    }
+    owner.push(q)
+  }
+  let num = 0
+  return lines.filter((_, i) => owner[i] !== n)
+    .map((l) => l.replace(/^(\s*)\d+([.)])(\s+)/, (_, a, p, b) => `${a}${++num}${p}${b}`))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+/**
  * "WHO: What …" → { topic: 'Who', question: 'What …' }, so the topic sits
  * above the question in sentence case, not capitals (user, 2026-12-03). A
  * question with no capitalised topic comes back whole.

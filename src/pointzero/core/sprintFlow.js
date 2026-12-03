@@ -84,7 +84,9 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
   else { const d = inPath.filter((s) => s.state === 'done').length; analyse = { state: 'open', note: d ? `${d} of ${inPath.length} stages` : 'Not run yet' } }
 
   let decide
-  if (!item?.stage5?.pillars) decide = { state: 'locked', note: 'Needs the scorecard (stage 5)' }
+  // Decide opens once the questions are answered (user, 2026-12-03); Build once there is a verdict.
+  if (!discoveryDone(item) && !out) decide = { state: 'locked', note: 'Answer the discovery questions first' }
+  else if (!item?.stage5?.pillars) decide = { state: 'open', note: 'No scorecard yet (stage 5)' }
   else if (item?.disposition?.value) decide = { state: 'done', note: `Marked ${item.disposition.value}` }
   else decide = { state: 'open', note: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'Review the score' }
 

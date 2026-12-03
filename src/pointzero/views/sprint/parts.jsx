@@ -5,7 +5,7 @@ import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { useId, useState } from 'react'
 import {
-  Square, CheckCircle2, CircleDot, AlertTriangle, CircleDashed, Circle, ExternalLink,
+  Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
   Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -164,11 +164,11 @@ export function GeneratedField({
   )
 }
 
-// A phase still waiting on an earlier one can be opened and read, so it is a
-// dashed circle, "Not ready yet", not a lock (user, 2026-12-03: "the lock has no
-// meaning"); the line under its name says what it waits for.
-const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTriangle, open: Circle, locked: CircleDashed }
-const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Not ready yet' }
+// A locked phase cannot be opened until what it waits for is done (user,
+// 2026-12-03: Decide after the answers, Build after a verdict), so the lock
+// means what it shows; the line under its name says what it waits for.
+const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTriangle, open: Circle, locked: Lock }
+const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Locked' }
 
 /**
  * The four-phase stepper (PRD §6.1, FR-1). Each step is a tab: a connected
@@ -183,6 +183,7 @@ export function Stepper({ phases, states, current, onSelect }) {
           const s = states[p.id]
           const Icon = STEP_ICON[s.state]
           const on = current === p.id
+          const shut = s.state === 'locked' && !on
           return (
             <li key={p.id} className="flex min-w-[11rem] flex-1">
               <button
@@ -192,8 +193,9 @@ export function Stepper({ phases, states, current, onSelect }) {
                 aria-current={on ? 'step' : undefined}
                 data-pz-id="sprint.stepper.phase"
                 data-pz-entity-id={p.id}
-                onClick={() => onSelect(p.id)}
-                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
+                aria-disabled={shut || undefined}
+                onClick={() => { if (!shut) onSelect(p.id) }}
+                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : shut ? 'cursor-not-allowed border-transparent border-b-line before:bg-transparent' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
               >
                 <span className={`flex items-center gap-2 text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
                   <span className={`font-data text-caption font-normal ${on ? 'text-primary' : 'text-ink'}`}>{String(i + 1).padStart(2, '0')}</span>

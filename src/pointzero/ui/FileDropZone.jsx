@@ -25,7 +25,7 @@ export default function FileDropZone({ onFiles, onBrowse, pzId, hint = null, dis
       onDragLeave={() => { depth.current = Math.max(0, depth.current - 1); if (!depth.current) setOver(false) }}
       onDrop={(e) => { e.preventDefault(); depth.current = 0; setOver(false); take(e.dataTransfer.files) }}
       className={`flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed px-6 py-8 text-center transition-[background-color,border-color] duration-200 ease-out-soft ${
-        over ? 'border-primary bg-primary-tint' : 'border-ink-muted bg-page/35'} ${disabled ? 'opacity-60' : ''}`}
+        over ? 'border-primary bg-primary-soft/60' : 'border-primary-soft bg-primary-tint'} ${disabled ? 'opacity-60' : ''}`}
     >
       <Upload size={24} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
       <p className="text-body font-semibold text-heading">{over ? 'Drop to add' : 'Drag files here'}</p>

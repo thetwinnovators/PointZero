@@ -86,7 +86,9 @@ export default function SprintWorkspace() {
 
   const requested = params.get('phase')
   const nba = item ? nextBestAction(item, { running: s.running }) : null
-  const phase = PHASES.includes(requested) ? requested : (nba?.phase ?? 'define')
+  // A locked phase cannot be opened, even from a link: it falls back to the next step.
+  const lockedNow = item && PHASES.includes(requested) && phaseStates(item, { running: s.running })[requested]?.state === 'locked'
+  const phase = PHASES.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'define')
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
   const reviewing = params.get('view') === 'review'
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
