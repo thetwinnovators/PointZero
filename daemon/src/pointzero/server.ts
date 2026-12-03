@@ -27,6 +27,8 @@
 //   OLLAMA_BASE_URL       default http://127.0.0.1:11434
 //   SEARXNG_URL           first-run default for the research settings (then ~/.pointzero/research.json)
 //   IDEA_SCOUT=off        disables the weekly scout (on-demand still works)
+//   POINTZERO_TAILNET_HOST  opt-in: this computer's Tailscale address; the server then listens
+//                         only there, answers only Tailscale peers, and pairs devices by code (tailnet.ts)
 //   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, COMFYUI_URL
 //                         image generation credentials, server-side only; values saved
 //                         in Settings win (images/settings.ts)
@@ -35,9 +37,10 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { timingSafeEqual } from 'node:crypto'
+import { timingSafeEqual, createHmac } from 'node:crypto'
 import tls from 'node:tls'
 import { existsSync, readFileSync } from 'node:fs'
+import { isLoopbackAddress, isTailnetAddress, tailnetHostFrom, loadOrCreatePairingCode, PairingGuard } from './tailnet.js'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadOrCreateConfig, DEFAULT_HOME } from './config.js'
@@ -95,6 +98,8 @@ export interface PointZeroOptions {
   ideaScoutSchedule?: boolean
   /** Bind address. Loopback only: this server hands out its token. */
   host?: string
+  /** Opt-in: this computer's Tailscale address (tailnet.ts). Default: POINTZERO_TAILNET_HOST, else off. */
+  tailnetHost?: string | null
 }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -105,7 +110,7 @@ const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
  * does not consume it). Idle timeout matches the Vite proxy: 60 s of silence
  * ends a stalled call without touching an active token stream.
  */
-function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: string, allowedOrigins: Set<string>): void {
+function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: string, allowedOrigins: Set<string>, allowed: (req: any) => boolean = () => true): void {
   const base = new URL(targetBase)
   const basePath = base.pathname.replace(/\/+$/, '')
   app.register(async (scope) => {
@@ -119,6 +124,8 @@ function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: s
       if (origin && !allowedOrigins.has(origin)) {
         return reply.code(403).send({ error: 'cross-origin requests to this proxy are not allowed' })
       }
+      // A paired device only (Tailscale access); this computer as before.
+      if (!allowed(req)) return reply.code(401).send({ error: 'This device is not paired. Open the pairing link shown where PointZero runs.' })
       // The target is pinned. Resolving the path against the base would let
       // `${prefix}//other.host/x` (protocol-relative) or a full URL reach any
       // host, so the path is appended to the base instead, and the result
@@ -156,6 +163,7 @@ function registerPassthrough(app: FastifyInstance, prefix: string, targetBase: s
 
 export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   app: FastifyInstance; port: number; token: string; legacyImport: ImportReport | null; research: ResearchService
+  tailnet: string | null; pairingCode: string | null
 }> {
   const port = o.port ?? Number(process.env['POINTZERO_PORT'] ?? 5180)
   const home = o.home ?? process.env['POINTZERO_HOME'] ?? DEFAULT_HOME
@@ -167,6 +175,17 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   const searxngUrl = o.searxngUrl ?? process.env['SEARXNG_URL'] ?? 'http://127.0.0.1:8888'
 
   const { token } = loadOrCreateConfig(home)
+  // Tailscale access is off unless asked for; then devices pair by code before they get the token.
+  const tailnet = o.tailnetHost !== undefined ? tailnetHostFrom(o.tailnetHost) : tailnetHostFrom(process.env['POINTZERO_TAILNET_HOST'])
+  const pairingCode = tailnet ? loadOrCreatePairingCode(home) : null
+  const pairing = pairingCode ? new PairingGuard(pairingCode) : null
+  // A paired device's browser carries this (HttpOnly) for the model proxy, which takes no token.
+  const deviceKey = createHmac('sha256', token).update('pointzero-paired-device').digest('hex')
+  const fromThisComputer = (req: any) => isLoopbackAddress(req.socket?.remoteAddress ?? req.ip)
+  const pairedDevice = (req: any) => {
+    const m = /(?:^|;\s*)pz_device=([0-9a-f]{64})(?:;|$)/.exec(String(req.headers.cookie ?? ''))
+    return !!m && timingSafeEqual(Buffer.from(m[1]!), Buffer.from(deviceKey))
+  }
   const app = Fastify({ logger: false, bodyLimit: 50 * 1024 * 1024 })
 
   // DNS-rebinding guard: a page on another site that resolves its own name to
@@ -174,8 +193,13 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   // the token. Only loopback host names are answered.
   app.addHook('onRequest', async (req, reply) => {
     const hostname = String(req.headers.host ?? '').replace(/:\d+$/, '')
-    if (!LOOPBACK_HOSTS.has(hostname)) {
+    if (!LOOPBACK_HOSTS.has(hostname) && hostname !== tailnet) {
       return reply.code(421).send({ error: 'PointZero only answers on localhost' })
+    }
+    // With Tailscale on: only this computer and Tailscale peers, whatever the Host says.
+    if (tailnet) {
+      const from = req.socket?.remoteAddress ?? req.ip
+      if (!isLoopbackAddress(from) && !isTailnetAddress(from)) return reply.code(403).send({ error: 'PointZero answers only your Tailscale devices' })
     }
   })
 
@@ -191,7 +215,20 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   // ── API ───────────────────────────────────────────────────────────────────
   app.get('/api/health', async () => ({ ok: true, app: 'pointzero' }))
-  app.get('/api/info', async () => ({ port, token, app: 'pointzero' }))
+  app.get('/api/info', async (req, reply) => {
+    // This computer gets the token as before; another device only with the pairing code.
+    if (!tailnet || fromThisComputer(req)) return { port, token, app: 'pointzero' }
+    if (pairing!.check((req.query as Record<string, unknown> | undefined)?.['pair'])) {
+      reply.header('set-cookie', `pz_device=${deviceKey}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`)
+      return { port, token, app: 'pointzero' }
+    }
+    return reply.code(403).send({
+      error: pairing!.locked
+        ? 'Pairing is locked after too many wrong codes. Restart PointZero, then open the pairing link again.'
+        : 'This device is not paired. Open the pairing link shown where PointZero runs.',
+      pairing: true,
+    })
+  })
 
   const svc = new SprintService(dbPath)
   const copilotAudit = new CopilotAudit(svc.db)
@@ -256,9 +293,10 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   // PointZero's own origins: this server, and the Vite dev server (:5181)
   // whose proxy forwards the browser's Origin unchanged.
   const allowedOrigins = new Set(
-    [port, 5181].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`, `http://[::1]:${p}`]),
+    [port, 5181].flatMap((p) => [`http://localhost:${p}`, `http://127.0.0.1:${p}`, `http://[::1]:${p}`])
+      .concat(tailnet ? [`http://${tailnet}:${port}`] : []),
   )
-  registerPassthrough(app, '/api/ollama', ollamaUrl, allowedOrigins)
+  registerPassthrough(app, '/api/ollama', ollamaUrl, allowedOrigins, (req) => !tailnet || fromThisComputer(req) || pairedDevice(req))
 
   // ── The app ───────────────────────────────────────────────────────────────
   const indexFile = join(dist, 'pointzero.html')
@@ -294,23 +332,29 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   app.addHook('onClose', async () => { ideaScout.stop(); svc.close() })
 
-  return { app, port, token, legacyImport, research }
+  return { app, port, token, legacyImport, research, tailnet, pairingCode }
 }
 
 // Run directly: `tsx src/pointzero/server.ts`
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { app, port, legacyImport, research } = await createPointZeroServer()
+  const { app, port, legacyImport, research, tailnet, pairingCode } = await createPointZeroServer()
   if (legacyImport?.state === 'imported') {
     console.info(`[PointZero] imported ${legacyImport.imported} project(s) from ${legacyImport.source}; backup at ${legacyImport.backup}`)
   }
   if (legacyImport?.kitsPickedUp) {
     console.info(`[PointZero] picked up ${legacyImport.kitsPickedUp} Launch Kit(s) saved since the import`)
   }
-  await app.listen({ port, host: '127.0.0.1' })
+  // Loopback only, unless Tailscale access was asked for: then only the Tailscale address.
+  await app.listen({ port, host: tailnet ?? '127.0.0.1' })
   // Startup health check (RS-4): logged, and kept for /api/research/health. Not awaited:
   // the app works without web research.
   research.checkHealth().then((h) => console.info(`[PointZero] web research: ${h.ok ? 'ready' : 'unavailable'}${h.message ? ` — ${h.message}` : ''}`))
-  console.info(`[PointZero] http://localhost:${port}`)
+  if (tailnet) {
+    console.info(`[PointZero] Tailscale only: http://${tailnet}:${port}`)
+    console.info(`[PointZero] pair a device by opening, once: http://${tailnet}:${port}/?pair=${pairingCode}`)
+  } else {
+    console.info(`[PointZero] http://localhost:${port}`)
+  }
   const stop = () => { app.close().finally(() => process.exit(0)) }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)

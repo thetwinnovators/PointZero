@@ -4,9 +4,37 @@
 const BASE = '/api'
 
 let _tokenCache = null
+const PAIR_KEY = 'pointzero.pairing'
+
+/**
+ * Another device on Tailscale (daemon tailnet.ts) pairs once by opening the
+ * link PointZero prints, …/?pair=CODE: the code is kept on that device and
+ * taken out of the address bar. This computer never needs it.
+ */
+function pairingCode() {
+  if (typeof window === 'undefined') return ''
+  try {
+    const url = new URL(window.location.href)
+    const fromLink = url.searchParams.get('pair')
+    if (fromLink) {
+      window.localStorage?.setItem(PAIR_KEY, fromLink)
+      url.searchParams.delete('pair')
+      window.history?.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+      return fromLink
+    }
+    return window.localStorage?.getItem(PAIR_KEY) ?? ''
+  } catch { return '' }
+}
+
 export async function getToken() {
   if (_tokenCache) return _tokenCache
-  const r = await fetch('/api/info')
+  const pair = pairingCode()
+  const r = await fetch(pair ? `/api/info?pair=${encodeURIComponent(pair)}` : '/api/info')
+  if (r.status === 403) {
+    let detail = ''
+    try { detail = (await r.json())?.error ?? '' } catch { /* no JSON body */ }
+    throw Object.assign(new Error(detail || 'This device is not paired. Open the pairing link shown where PointZero runs.'), { status: 403 })
+  }
   if (!r.ok) return ''
   const info = await r.json()
   _tokenCache = info.token ?? ''
@@ -37,7 +65,7 @@ async function call(path, opts = {}) {
     res = await attempt()
     if (res.status === 401) { _tokenCache = null; res = await attempt() }
   } catch (err) {
-    if (err?.name === 'AbortError') throw err
+    if (err?.name === 'AbortError' || err?.status === 403) throw err   // 403: this device is not paired (getToken)
     throw Object.assign(new Error(`The PointZero server could not be reached (${err?.message ?? err}).`), { unreachable: true, cause: err })
   }
   if (!res.ok) {
