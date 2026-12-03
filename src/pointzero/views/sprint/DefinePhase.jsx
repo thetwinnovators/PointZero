@@ -122,6 +122,11 @@ function IntentDiscovery({ s }) {
         placeholder="Run discovery, or paste your own analysis."
         disabled={!!s.generating && !busy}
         rows={14}
+        // Once it is written the raw text is hidden (user, 2026-12-03): the
+        // formatted result shows, with an edit icon that opens the text box.
+        readFirst
+        readAsDocument
+        summary="Discovery is done. The results are laid out below."
         extraActions={item.intentDiscovery?.trim() && !busy && (
           <>
             <Button pzId="define.intent.download-html" variant="tertiary" size="sm" icon={Download} onClick={() => downloadDiscoveryHtml(item, item.intentDiscovery)}>HTML</Button>
@@ -143,7 +148,7 @@ function IntentDiscovery({ s }) {
               <h3 className="text-caption text-ink">Anti-goals and their guardrails ({parsed.antiGoalPairs.length})</h3>
               {parsed.antiGoalPairs.map((a, i) => (
                 <div key={i} className="grid overflow-hidden rounded-md border border-line md:grid-cols-2">
-                  <div className="border-b border-line bg-drop-tint px-3 py-2 md:border-b-0 md:border-r">
+                  <div className="border-b border-line bg-drop-tint/35 px-3 py-2 md:border-b-0 md:border-r">
                     <div className="text-caption text-ink">{a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`}: must not happen</div>
                     <p className="text-body text-ink">{mdText(a.antiGoal)}</p>
                   </div>

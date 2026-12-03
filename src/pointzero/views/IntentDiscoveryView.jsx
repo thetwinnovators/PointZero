@@ -285,7 +285,7 @@ function AntiGoalCards({ body }) {
         {rows.map((r, i) => (
           <article key={i} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
             <div className="grid md:grid-cols-2">
-              <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" tint="bg-drop-tint">
+              <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" tint="bg-drop-tint/35">
                 <p className="text-caption font-normal text-ink">{plain(r.antiGoal)}</p>
               </PairHalf>
               <PairHalf id={`G-${r.n || i + 1}`} label="Guardrail" tint="bg-build-tint">
@@ -321,7 +321,7 @@ function AntiGoalCards({ body }) {
           <article key={c.agId} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
             <div className="grid md:grid-cols-2">
               {/* Left — what must not happen */}
-              <PairHalf id={c.agId} label="Must not happen" tint="bg-drop-tint">
+              <PairHalf id={c.agId} label="Must not happen" tint="bg-drop-tint/35">
                 {c.antiTitle && <h5 className="mb-1 text-body font-semibold text-ink">{plain(c.antiTitle)}</h5>}
                 <p className="text-caption font-normal text-ink">{plain(c.antiGoal)}</p>
               </PairHalf>

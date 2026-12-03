@@ -102,7 +102,7 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
   generating, busyText, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
-  headless = false, editing: editingProp, onEditing,
+  headless = false, editing: editingProp, onEditing, readAsDocument = false,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
@@ -121,13 +121,24 @@ export function GeneratedField({
       description={headless ? null : description}
       actions={headless ? null : (
         <GeneratedActions pzId={pzId} value={value} origin={origin} generating={generating} disabled={disabled} onGenerate={onGenerate}
-          generateLabel={generateLabel} regenerateLabel={regenerateLabel} editLabel={editLabel} readFirst={readFirst}
+          generateLabel={generateLabel} regenerateLabel={regenerateLabel} editLabel={editLabel}
+          // A document's edit icon is on the document; the header keeps Done editing while the text box is open.
+          readFirst={readFirst && (!readAsDocument || editing)}
           editing={editing} onEditing={setEditing} extraActions={extraActions} />
       )}
     >
       <label htmlFor={id} className="sr-only">{title}</label>
       <AIContent origin={generating ? null : origin} className="flex flex-col gap-4">
-      {reading && summary ? (
+      {reading && readAsDocument ? (
+        // Shown once (user, 2026-12-03: "the result appears in 3 different formats"):
+        // the page lays the result out below, so here only a line, with an edit
+        // icon that opens the text box.
+        <div className="flex items-center gap-2" data-pz-review-target={reviewTarget ?? undefined}>
+          <p data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} className="flex-1 text-body text-ink">{summary ?? 'Done. The result is laid out below.'}</p>
+          <Button pzId="sprint.generated.edit" data-pz-entity-id={pzId} variant="tertiary" size="icon" icon={Pencil}
+            aria-label={`Edit the text of ${title}`} title="Edit the text" onClick={() => setEditing(true)} />
+        </div>
+      ) : reading && summary ? (
         // Shown once (user, 2026-12-03): the text is already on the page below, so only a line about it here,
         // plain, with no box around it (user, 2026-12-03).
         <p data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
