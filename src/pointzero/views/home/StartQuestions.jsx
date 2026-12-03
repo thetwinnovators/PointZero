@@ -15,11 +15,11 @@ import { TextArea } from '../../design/components/Field.jsx'
 import { PROJECT_TYPES, decideFor, optionLabel } from '../../core/questionnaire.js'
 
 /** "Looks like: Evaluating an idea. Change" (CP-10). `brief`: the explanation only when you open Change (it was on the screen before). */
-export function TypeTag({ inferred, value, onChange, brief = false }) {
+export function TypeTag({ inferred, value, onChange, brief = false, glass = false }) {
   const [open, setOpen] = useState(false)
   const t = PROJECT_TYPES[value]
   return (
-    <div data-pz-id="home.questions.type" className="flex flex-col gap-2 rounded-md border border-line bg-page/70 px-4 py-3">
+    <div data-pz-id="home.questions.type" className={`flex flex-col gap-2 ${glass ? 'pz-glass rounded-none px-5 py-4 md:px-7 md:py-5' : 'rounded-md border border-line bg-page/70 px-4 py-3'}`}>
       <p className="text-body text-ink">
         <span className="font-semibold">Looks like: {t.label}.</span>{' '}
         <button type="button" data-pz-id="home.questions.type-change" aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -49,7 +49,7 @@ export function Question({ q, answer, answers, onAnswer }) {
     : answer?.by === 'copilot' ? `Assumed by Copilot: ${q.options ? optionLabel(q.key, answer.value) : answer.value || q.none}. Pick an answer to replace it.`
       : null
   return (
-    <fieldset data-pz-id="home.questions.question" data-question={q.key} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
+    <fieldset data-pz-id="home.questions.question" data-question={q.key} className="flex flex-col gap-2 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
       <legend className="sr-only">{q.title}</legend>
       <p aria-hidden="true" className="text-h3 font-semibold text-ink">{q.title}</p>
       <p id={`${id}-why`} className="-mt-1 text-caption text-ink">Why we ask: {q.why}</p>

@@ -21,6 +21,7 @@
     "check:pointzero-design": "node scripts/pointzero/check-design.mjs",
     "check:pointzero-terms": "node scripts/pointzero/check-terms.mjs",
     "check:pointzero-words": "node scripts/pointzero/check-words.mjs",
+    "audit:pointzero-show-me": "node scripts/pointzero/audit-show-me.mjs",
     "check:pointzero-manifest": "node scripts/pointzero/check-manifest.mjs",
     "pointzero": "npm run build:pointzero && cd daemon && npm run pointzero",
     "test:pointzero": "vitest run src/pointzero && cd daemon && npx vitest run src/pointzero",

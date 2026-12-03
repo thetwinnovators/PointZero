@@ -13,7 +13,7 @@
 //
 // File shape (every key optional):
 //   { "pages":      [{ id, title, route, purpose, phase, prerequisites? }],
-//     "components": [{ id, label, description, does, affects?, appearsOn, terms?, help, explain, aliases? }],
+//     "components": [{ id, label, description, does, affects?, appearsOn, terms?, help, explain, aliases?, reveal?, demoRoute? }],
 //     "concepts":   [{ id, term, definition, examples? }],
 //     "rules":      [{ id, title, explanation }],
 //     "actions":    [{ id, name, risk, gates, tests, ... }],     (Phase 5)
@@ -75,7 +75,12 @@ export function mergeManifest(files) {
   }
   const componentIds = new Set(manifest.components.flatMap((c) => [c.id, ...(c.aliases ?? [])]))
   for (const c of manifest.components) {
-    if (c.reveal && (typeof c.reveal !== 'object' || !componentIds.has(c.reveal.click))) errors.push(`${c.source}: components ${c.id}: reveal.click must name a described control`)
+    // reveal: one click, or a list of clicks in order, that brings the control on screen.
+    if (c.reveal && [].concat(c.reveal).some((r) => typeof r !== 'object' || !componentIds.has(r?.click))) errors.push(`${c.source}: components ${c.id}: reveal.click must name a described control`)
+    // instead: where a passing or data-dependent control appears ({ anchor, when }).
+    if (c.instead != null && (typeof c.instead !== 'object' || !componentIds.has(c.instead.anchor) || typeof c.instead.when !== 'string' || !c.instead.when.trim())) errors.push(`${c.source}: components ${c.id}: instead needs a described anchor and when`)
+    // demoRoute: a sample that shows the control (Show me opens it when it is not on screen).
+    if (c.demoRoute != null && (typeof c.demoRoute !== 'string' || !c.demoRoute.startsWith('/'))) errors.push(`${c.source}: components ${c.id}: demoRoute must be an app path such as /?sample=path`)
   }
   for (const t of manifest.tours) {
     if (!pageIds.has(t.page)) errors.push(`${t.source}: tours ${t.id}: unknown page ${t.page}`)

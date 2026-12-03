@@ -9,7 +9,8 @@
         "page.home"
       ],
       "help": "Check the steps, change what you like, then start with step 1.",
-      "explain": "Nothing runs until you start; the path is saved with the project."
+      "explain": "Nothing runs until you start; the path is saved with the project.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.screen",
@@ -30,7 +31,8 @@
         "page.client.validate"
       ],
       "help": "Change the path with Edit path, Also available, or the buttons on each step.",
-      "explain": "The order, what each output needs, and the estimates are computed by PointZero from fixed rules, never by the model."
+      "explain": "The order, what each output needs, and the estimates are computed by PointZero from fixed rules, never by the model.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.first",
@@ -41,7 +43,8 @@
         "page.home"
       ],
       "help": "Press the start button below to open the project at this step.",
-      "explain": "An idea is analysed from the answers to its discovery questions; a client project starts from what you know about the client."
+      "explain": "An idea is analysed from the answers to its discovery questions; a client project starts from what you know about the client.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.steps",
@@ -62,7 +65,8 @@
         "page.client.validate"
       ],
       "help": "The first eight steps are shown; Show all lists the rest.",
-      "explain": "A step comes after everything it needs."
+      "explain": "A step comes after everything it needs.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.step",
@@ -83,7 +87,8 @@
         "page.client.validate"
       ],
       "help": "Use the buttons under it to change depth, skip, move or remove it.",
-      "explain": "Labels such as AI and Hypothesis stay on the output whatever path you choose."
+      "explain": "Labels such as AI and Hypothesis stay on the output whatever path you choose.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.step.change",
@@ -104,7 +109,8 @@
         "page.client.validate"
       ],
       "help": "Select Change to adjust one step; Done folds it again.",
-      "explain": "Each step shows its name, time and what you get; the controls stay folded until you need them."
+      "explain": "Each step shows its name, time and what you get; the controls stay folded until you need them.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.step.depth",
@@ -125,7 +131,11 @@
         "page.client.validate"
       ],
       "help": "Pick Quick for a first pass, Deep for more detail and checking.",
-      "explain": "The time estimate changes with the depth; Standard is the default."
+      "explain": "The time estimate changes with the depth; Standard is the default.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.step.example",
@@ -146,7 +156,11 @@
         "page.client.validate"
       ],
       "help": "Use it to see what you are choosing.",
-      "explain": "The example is sample content, never your project."
+      "explain": "The example is sample content, never your project.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.step.skip",
@@ -167,7 +181,11 @@
         "page.client.validate"
       ],
       "help": "Skip a step you want later; Include again brings it back.",
-      "explain": "Steps that need a skipped step say so, and use what exists."
+      "explain": "Steps that need a skipped step say so, and use what exists.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.step.up",
@@ -188,7 +206,11 @@
         "page.client.validate"
       ],
       "help": "If the move is not possible, the reason is shown.",
-      "explain": "A step can never come before what it needs."
+      "explain": "A step can never come before what it needs.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.step.down",
@@ -209,7 +231,11 @@
         "page.client.validate"
       ],
       "help": "If the move is not possible, the reason is shown.",
-      "explain": "A step can never come before what it needs."
+      "explain": "A step can never come before what it needs.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.step.remove",
@@ -230,7 +256,11 @@
         "page.client.validate"
       ],
       "help": "Remove what you do not want; Undo puts it back.",
-      "explain": "Nothing is removed silently."
+      "explain": "Nothing is removed silently.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.step.change"
+      }
     },
     {
       "id": "path.steps.all",
@@ -251,7 +281,8 @@
         "page.client.validate"
       ],
       "help": "Use it to see the whole path.",
-      "explain": "Long paths show eight steps at first to stay readable."
+      "explain": "Long paths show eight steps at first to stay readable.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.also",
@@ -272,7 +303,8 @@
         "page.client.validate"
       ],
       "help": "Add any output; what it needs is added too, and marked.",
-      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet are listed without Add."
+      "explain": "Nothing is hidden: every output PointZero can make is in the path or here. Outputs not built yet are listed without Add.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.also.toggle",
@@ -293,7 +325,8 @@
         "page.client.validate"
       ],
       "help": "Select it to see the outputs you can add.",
-      "explain": "Folded so the path itself is what you read first."
+      "explain": "Folded so the path itself is what you read first.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.also.add",
@@ -314,7 +347,11 @@
         "page.client.validate"
       ],
       "help": "Click Add; Undo takes it out again.",
-      "explain": "What it needs is added and marked \"Added for you\"."
+      "explain": "What it needs is added and marked \"Added for you\".",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.also.toggle"
+      }
     },
     {
       "id": "path.also.later",
@@ -335,7 +372,11 @@
         "page.client.validate"
       ],
       "help": "These are listed so you know they are planned.",
-      "explain": "No Add button: they would not run yet."
+      "explain": "No Add button: they would not run yet.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.also.toggle"
+      }
     },
     {
       "id": "path.edit",
@@ -356,7 +397,8 @@
         "page.client.validate"
       ],
       "help": "Use it to choose outputs by card, or start from a preset.",
-      "explain": "The picker and Your path change the same choice."
+      "explain": "The picker and Your path change the same choice.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.back",
@@ -377,7 +419,8 @@
         "page.client.validate"
       ],
       "help": "Use it to change an answer.",
-      "explain": "If your answers point to different outputs, the path starts again from what they now point to."
+      "explain": "If your answers point to different outputs, the path starts again from what they now point to.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.undo",
@@ -398,7 +441,11 @@
         "page.client.validate"
       ],
       "help": "Click Undo right after a change you did not mean.",
-      "explain": "Only the last change can be undone this way."
+      "explain": "Only the last change can be undone this way.",
+      "instead": {
+        "anchor": "path.steps",
+        "when": "above your steps for a moment after you change your outputs, with a note saying what changed."
+      }
     },
     {
       "id": "path.picker",
@@ -419,7 +466,11 @@
         "page.client.validate"
       ],
       "help": "Tick the cards you want; a preset replaces the choice.",
-      "explain": "A ticked card has a check, a border and the word Selected; one added for another output says \"In your path\" and why."
+      "explain": "A ticked card has a check, a border and the word Selected; one added for another output says \"In your path\" and why.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.preset",
@@ -440,7 +491,11 @@
         "page.client.validate"
       ],
       "help": "Start from a preset, then change it.",
-      "explain": "Recommend for me uses your answers, by fixed rules. The presets are fixed for now."
+      "explain": "Recommend for me uses your answers, by fixed rules. The presets are fixed for now.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.picker.search",
@@ -461,7 +516,11 @@
         "page.client.validate"
       ],
       "help": "Type a word such as empathy or verdict.",
-      "explain": "Search covers every output in the catalog."
+      "explain": "Search covers every output in the catalog.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.output",
@@ -482,7 +541,11 @@
         "page.client.validate"
       ],
       "help": "Tick to add, untick to remove.",
-      "explain": "Removing an output others need asks first."
+      "explain": "Removing an output others need asks first.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.output.toggle",
@@ -503,7 +566,11 @@
         "page.client.validate"
       ],
       "help": "Tick to add, untick to remove.",
-      "explain": "Outputs another output needs are added with it; removing one others need asks first."
+      "explain": "Outputs another output needs are added with it; removing one others need asks first.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.output.example",
@@ -524,7 +591,11 @@
         "page.client.validate"
       ],
       "help": "Use it before choosing.",
-      "explain": "The example is sample content, never your project."
+      "explain": "The example is sample content, never your project.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.example",
@@ -545,7 +616,16 @@
         "page.client.validate"
       ],
       "help": "Close it with Close or Escape.",
-      "explain": "Sample content is never mixed with your project."
+      "explain": "Sample content is never mixed with your project.",
+      "demoRoute": "/?sample=path",
+      "reveal": [
+        {
+          "click": "path.step.change"
+        },
+        {
+          "click": "path.step.example"
+        }
+      ]
     },
     {
       "id": "path.example.close",
@@ -566,7 +646,16 @@
         "page.client.validate"
       ],
       "help": "Click Close or press Escape.",
-      "explain": "Focus returns to where you were."
+      "explain": "Focus returns to where you were.",
+      "demoRoute": "/?sample=path",
+      "reveal": [
+        {
+          "click": "path.step.change"
+        },
+        {
+          "click": "path.step.example"
+        }
+      ]
     },
     {
       "id": "path.remove",
@@ -587,7 +676,11 @@
         "page.client.validate"
       ],
       "help": "Remove them, or keep them.",
-      "explain": "Nothing is removed silently (CP-7)."
+      "explain": "Nothing is removed silently (CP-7).",
+      "instead": {
+        "anchor": "path.step.remove",
+        "when": "when you remove an output that others need: it asks before removing them too."
+      }
     },
     {
       "id": "path.remove.confirm",
@@ -608,7 +701,11 @@
         "page.client.validate"
       ],
       "help": "Undo puts them back.",
-      "explain": "You can add any of them again from Also available."
+      "explain": "You can add any of them again from Also available.",
+      "instead": {
+        "anchor": "path.step.remove",
+        "when": "in the dialog that opens when you remove an output that others need."
+      }
     },
     {
       "id": "path.remove.cancel",
@@ -629,7 +726,11 @@
         "page.client.validate"
       ],
       "help": "Use it if you changed your mind.",
-      "explain": "Nothing changes."
+      "explain": "Nothing changes.",
+      "instead": {
+        "anchor": "path.step.remove",
+        "when": "in the dialog that opens when you remove an output that others need."
+      }
     },
     {
       "id": "path.remove.close",
@@ -650,7 +751,11 @@
         "page.client.validate"
       ],
       "help": "Click Close or press Escape.",
-      "explain": "Nothing changes."
+      "explain": "Nothing changes.",
+      "instead": {
+        "anchor": "path.step.remove",
+        "when": "in the dialog that opens when you remove an output that others need."
+      }
     },
     {
       "id": "home.questions.continue",
@@ -661,7 +766,8 @@
         "page.home"
       ],
       "help": "Continue once what you wrote and the project name are ready.",
-      "explain": "Nothing is saved or run until you start the path."
+      "explain": "Nothing is saved or run until you start the path.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "id": "sprint.outputs",
@@ -882,7 +988,8 @@
         "page.client.validate"
       ],
       "help": "Pick the time you have.",
-      "explain": "PointZero works out what fits from each step's estimate, by fixed rules. The model does not choose."
+      "explain": "PointZero works out what fits from each step's estimate, by fixed rules. The model does not choose.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot",
@@ -903,7 +1010,8 @@
         "page.client.validate"
       ],
       "help": "Ask Copilot, then change what it fills in.",
-      "explain": "Copilot reads what you wrote and your answers on this computer. Anonymize masks the client's name first."
+      "explain": "Copilot reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.recommend",
@@ -924,7 +1032,8 @@
         "page.client.validate"
       ],
       "help": "Select it, then check the outputs it chose.",
-      "explain": "Copilot only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so."
+      "explain": "Copilot only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.stop",
@@ -945,7 +1054,11 @@
         "page.client.validate"
       ],
       "help": "Select it to stop.",
-      "explain": "Nothing is changed."
+      "explain": "Nothing is changed.",
+      "instead": {
+        "anchor": "path.copilot.recommend",
+        "when": "beside this button while Copilot is reading."
+      }
     },
     {
       "id": "path.templates",
@@ -966,7 +1079,11 @@
         "page.client.validate"
       ],
       "help": "Use one as a preset, or save the path you have.",
-      "explain": "Templates hold outputs, order and depth, never project text, and stay in this browser."
+      "explain": "Templates hold outputs, order and depth, never project text, and stay in this browser.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.template.use",
@@ -987,7 +1104,11 @@
         "page.client.validate"
       ],
       "help": "Select it to use it.",
-      "explain": "Shows Selected when your outputs match it."
+      "explain": "Shows Selected when your outputs match it.",
+      "instead": {
+        "anchor": "path.templates",
+        "when": "once you have saved a path as a template."
+      }
     },
     {
       "id": "path.template.delete",
@@ -1008,7 +1129,11 @@
         "page.client.validate"
       ],
       "help": "Select it to delete the template.",
-      "explain": "Projects that used it keep their path."
+      "explain": "Projects that used it keep their path.",
+      "instead": {
+        "anchor": "path.templates",
+        "when": "beside each template you have saved."
+      }
     },
     {
       "id": "path.template.save",
@@ -1029,7 +1154,11 @@
         "page.client.validate"
       ],
       "help": "Select it, name the template, then Save template.",
-      "explain": "A template with the same name is replaced."
+      "explain": "A template with the same name is replaced.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.template.name",
@@ -1050,7 +1179,16 @@
         "page.client.validate"
       ],
       "help": "Up to 60 characters.",
-      "explain": "Names are not case sensitive: My path and my path are the same template."
+      "explain": "Names are not case sensitive: My path and my path are the same template.",
+      "demoRoute": "/?sample=path",
+      "reveal": [
+        {
+          "click": "path.edit"
+        },
+        {
+          "click": "path.template.save"
+        }
+      ]
     },
     {
       "id": "path.template.save-confirm",
@@ -1071,7 +1209,16 @@
         "page.client.validate"
       ],
       "help": "Select it to save.",
-      "explain": "You can keep up to 30 templates."
+      "explain": "You can keep up to 30 templates.",
+      "demoRoute": "/?sample=path",
+      "reveal": [
+        {
+          "click": "path.edit"
+        },
+        {
+          "click": "path.template.save"
+        }
+      ]
     },
     {
       "id": "path.template.cancel",
@@ -1092,7 +1239,16 @@
         "page.client.validate"
       ],
       "help": "Select it to cancel.",
-      "explain": "Nothing is saved."
+      "explain": "Nothing is saved.",
+      "demoRoute": "/?sample=path",
+      "reveal": [
+        {
+          "click": "path.edit"
+        },
+        {
+          "click": "path.template.save"
+        }
+      ]
     },
     {
       "id": "path.template.export",
@@ -1113,7 +1269,11 @@
         "page.client.validate"
       ],
       "help": "Select it, then send the file.",
-      "explain": "The file holds output names, order and depth only."
+      "explain": "The file holds output names, order and depth only.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     },
     {
       "id": "path.template.import",
@@ -1134,7 +1294,11 @@
         "page.client.validate"
       ],
       "help": "Select it and choose the file.",
-      "explain": "A template whose name you already use is skipped, not replaced."
+      "explain": "A template whose name you already use is skipped, not replaced.",
+      "demoRoute": "/?sample=path",
+      "reveal": {
+        "click": "path.edit"
+      }
     }
   ]
 }

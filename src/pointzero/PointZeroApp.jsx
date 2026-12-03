@@ -14,7 +14,7 @@
 
 import { WhatsNewBanner } from './views/help/WhatsNew.jsx'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Routes, Route, NavLink, Link, useLocation, useNavigationType } from 'react-router-dom'
+import { Routes, Route, NavLink, Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { toTop, focusQuietly, announce } from './ui/arrival.js'
 import { loadItems } from './core/storage.js'
 import { pendingCount } from './core/review.js'
@@ -128,6 +128,12 @@ function Header() {
   )
 }
 
+/** The start page; a sample (?sample=…, for Show me) starts it afresh. */
+function HomeRoute() {
+  const [params] = useSearchParams()
+  return <HomeView key={params.get('sample') ?? 'new'} />
+}
+
 /** Each page settles in when you arrive on it (base.css .pz-page); a phase change inside a sprint does not replay it.
  *  Arriving on a new page starts at its top, with focus on its heading (usability test, 2026-12-03);
  *  Back keeps the browser's own scroll position. */
@@ -191,7 +197,7 @@ export default function PointZeroApp() {
         <PageMotion>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path="/" element={<HomeView />} />
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/ideas" element={<IdeasView />} />
             <Route path="/sprints/:id" element={<SprintWorkspace />} />
             <Route path="/sprints/:id/print/sprint" element={<SprintPrint type="sprint" />} />

@@ -34,11 +34,11 @@ beforeEach(() => { store.items = []; store.saved = []; store.deleted = []; reset
 afterEach(() => { vi.useRealTimers() })
 
 describe('HomeView: one start (Curated Path update P2)', () => {
-  it('keeps Continue disabled with the reason until the text is long enough', async () => {
+  it('keeps Continue disabled until there is text, with no line under it', async () => {
     at('/', <HomeView />)
     const go = screen.getByRole('button', { name: 'Continue' })
     expect(go.disabled).toBe(true)
-    expect(screen.getByText('Describe the problem to start.')).toBeTruthy()
+    expect(screen.queryByText('Describe the problem to start.')).toBeNull()        // removed (user, 2026-12-03)
     expect(screen.queryByRole('radio')).toBeNull()                                  // no mode to choose (CP-1)
     // A short idea is let through, with a hint, never an error (usability test, 2026-12-03).
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Gym members quit after a month' } })
@@ -69,15 +69,17 @@ describe('HomeView: one start (Curated Path update P2)', () => {
   it('asks the quick questions, proposes a name, and saves the answers, type and outputs', async () => {
     at('/', <HomeView />)
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
+    // The name sits with your words on the start (user, 2026-12-03).
+    expect(screen.getByLabelText(/^Project name/).value).toBe('Independent gym owners lose members in the first…')
+    fireEvent.change(screen.getByLabelText(/^Project name/), { target: { value: 'Gym churn' } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.queryByText(/Looks like:/)).toBeNull()                       // asked, so not shown as a guess first
     for (const t of ["What's the situation?", 'What do you want to walk away with?', 'Who will see the result?', 'How much time do you have now?']) expect(screen.getByRole('group', { name: t })).toBeTruthy()
     expect(screen.getAllByText(/^Why we ask:/).length).toBeGreaterThanOrEqual(3)
 
-    expect(screen.getByLabelText(/^Project name/).value).toBe('Independent gym owners lose members in the first…')
-    fireEvent.change(screen.getByLabelText(/^Project name/), { target: { value: 'Gym churn' } })
-    fireEvent.click(screen.getByRole('radio', { name: /^My own idea/ }))
-    expect(screen.getByRole('radio', { name: /^My own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
+    expect(screen.queryByLabelText(/^Project name/)).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: /^I want to validate my own idea/ }))
+    expect(screen.getByRole('radio', { name: /^I want to validate my own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
     expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Let Copilot decide: How much time/ }))
@@ -94,7 +96,7 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
     const saved = store.saved[0]
     expect(saved).toMatchObject({ title: 'Gym churn', projectType: 'idea', deepResearchEnabled: true, researchSettings: { enabled: true } })
-    expect(saved.intakeAnswers.situation).toMatchObject({ value: 'idea', label: 'My own idea', by: 'you' })
+    expect(saved.intakeAnswers.situation).toMatchObject({ value: 'idea', label: 'I want to validate my own idea', by: 'you' })
     expect(saved.intakeAnswers.time).toMatchObject({ value: '1h', by: 'copilot' })
     expect(saved.intakeAnswers.audience).toMatchObject({ value: null, by: 'skipped' })
     expect(saved.desiredOutputs.map((o) => o.key)).toEqual(['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary'])

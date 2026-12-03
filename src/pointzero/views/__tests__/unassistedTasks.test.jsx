@@ -124,7 +124,7 @@ describe('core tasks with no Copilot and no help', () => {
     app('/')
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Patients keep phoning the pharmacy chain to ask whether repeat prescriptions are ready.' } })
     use(screen.getByRole('button', { name: 'Continue' }))
-    use(screen.getByRole('radio', { name: /^A client's problem/ }))
+    use(screen.getByRole('radio', { name: /^I want to solve a client's problem/ }))
     fireEvent.change(screen.getByLabelText(/Client name/), { target: { value: 'Northwind' } })
     use(screen.getByLabelText(/Anonymize client/))
     use(screen.getByRole('button', { name: 'Continue to your path' }))

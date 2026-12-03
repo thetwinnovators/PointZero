@@ -24,7 +24,9 @@ import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useArrival } from '../../ui/arrival.js'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { startSample } from '../../core/startSample.js'
+import { GraduationCap } from 'lucide-react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
 import { TypeTag, Question } from './StartQuestions.jsx'
@@ -124,11 +126,14 @@ const STEP_NAMES = {
 
 export default function HomeView() {
   const navigate = useNavigate()
-  const [step, setStep] = useState('start')
+  // ?sample=… opens the start filled in at a later step, for Show me (core/startSample.js).
+  const [params] = useSearchParams()
+  const [sample] = useState(() => startSample(params.get('sample')))
+  const [step, setStep] = useState(sample?.step ?? 'start')
   // Each step starts at the top with focus on the heading, and says which step it is (usability test, 2026-12-03).
   const heading = useRef(null)
   useArrival(step, { target: heading, message: () => STEP_NAMES[step] })
-  const [statement, setStatement] = useState('')
+  const [statement, setStatement] = useState(sample?.statement ?? '')
   const [title, setTitle] = useState('')
   const [titleEdited, setTitleEdited] = useState(false)
   // Who wrote the statement and the title (provenance.js): Copilot's drafts
@@ -141,22 +146,22 @@ export default function HomeView() {
   const [inProgress, setInProgress] = useState(null)
   const [taken, setTaken] = useState([])          // names already in use, so a proposed name can be made unique
   // The panel's entrance plays once, on load (user, 2026-12-02).
-  const [entering, setEntering] = useState(true)
+  const [entering, setEntering] = useState(!sample)
   // The quick questions: what the text said, the first round asked, your answers, a type you chose.
-  const [fromStart, setFromStart] = useState({})
-  const [asked, setAsked] = useState([])
-  const [answers, setAnswers] = useState({})
-  const [typeChoice, setTypeChoice] = useState(null)
+  const [fromStart, setFromStart] = useState(sample?.fromStart ?? {})
+  const [asked, setAsked] = useState(sample?.asked ?? [])
+  const [answers, setAnswers] = useState(sample?.answers ?? {})
+  const [typeChoice, setTypeChoice] = useState(sample?.typeChoice ?? null)
   const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
   // Whether the model server is on another computer (CD-14's warning).
   const [remote, setRemote] = useState(false)
   // Your path: the outputs you chose, your preferred order, depth and skip per
   // output, and which recommendation they started from.
-  const [selection, setSelection] = useState([])
+  const [selection, setSelection] = useState(sample?.selection ?? [])
   const [order, setOrder] = useState([])
-  const [settings, setSettings] = useState({})
-  const [pathFrom, setPathFrom] = useState(null)
-  const [box, setBox] = useState(null)              // { minutes, text }: from "How much time do you have now?" (CP-20)
+  const [settings, setSettings] = useState(sample?.settings ?? {})
+  const [pathFrom, setPathFrom] = useState(sample?.pathFrom ?? null)
+  const [box, setBox] = useState(sample?.box ?? null)              // { minutes, text }: from "How much time do you have now?" (CP-20)
 
   const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
   const inferred = inferProjectType(all)
@@ -321,7 +326,7 @@ export default function HomeView() {
         <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What problem are you working on<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
         <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-ink">
           {step === 'start'
-            ? 'Describe it in your own words, and PointZero asks a few questions and proposes what to make.'
+            ? 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.'
             : 'A few quick questions. Answer, skip, or let Copilot decide; you can change everything later.'}
         </p>
       </div>
@@ -330,17 +335,25 @@ export default function HomeView() {
           the waves (user, 2026-12-02). The logo's point and zero peek out
           behind its corners (base.css, pz-peek, pz-cascade); hidden on phones. */}
       <div className="relative">
-      <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />
-      <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
+      {/* The questions are separate panels (user, 2026-12-03): no single panel for the logo to peek behind. */}
+      {step !== 'questions' && <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />}
+      {step !== 'questions' && <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
         <path d={ZERO} fillRule="evenodd" />
-      </svg>
-      <div data-pz-id="home.composer" className={`pz-glass relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 rounded-none px-5 py-4 md:px-7 md:py-5`}>
+      </svg>}
+      <div data-pz-id="home.composer" className={`relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 ${step === 'questions' ? '' : 'pz-glass rounded-none px-5 py-4 md:px-7 md:py-5'}`}>
+      {sample && (
+        <p role="note" className="flex items-start gap-2 border border-line bg-subtle px-3 py-2 text-body text-ink">
+          <GraduationCap size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 flex-shrink-0" />
+          Sample answers about a made-up gym chain, to show you this step. Change anything; nothing is saved unless you choose to.
+        </p>
+      )}
 
       {step === 'start' ? (
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); goQuestions() }} noValidate>
         <TextArea
           pzId="home.composer.statement"
           label="In your own words"
+          lead
           required
           rows={3}
           value={statement}
@@ -365,7 +378,7 @@ export default function HomeView() {
         />
 
         <div className="flex flex-col gap-2">
-          <p id="home-examples" className="text-caption text-ink">Or pick how to start. It only starts the sentence in the box; you finish it.</p>
+          <p id="home-examples" className="text-lead font-semibold text-ink">Or pick how to start. It only starts the sentence in the box; you finish it.</p>
           <div role="group" aria-labelledby="home-examples" className="flex flex-wrap gap-2">
             {EXAMPLES.map((x) => (
               <button key={x.label} type="button" data-pz-id="home.start.example"
@@ -373,12 +386,24 @@ export default function HomeView() {
                   if (x.text) { setStatement((p) => (p.trim() ? p : x.text)); youEdit('problemStatement') }
                   document.querySelector('textarea[data-pz-id="home.composer.statement"]')?.focus()
                 }}
-                className="rounded-sm border border-line bg-page/80 px-3 py-1.5 text-caption font-medium text-ink transition-colors duration-200 ease-out-soft hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                className="rounded-sm border border-line bg-page/80 px-3 py-1.5 text-chip font-medium text-ink transition-colors duration-200 ease-out-soft hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
                 {x.label}
               </button>
             ))}
           </div>
         </div>
+
+        {/* The name sits with your words on the start (user, 2026-12-03); a client's is optional. */}
+        <TextField
+          pzId="home.composer.title"
+          label="Project name"
+          required={type !== 'client'}
+          value={effectiveTitle}
+          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
+          hint={titleEdited || !statement.trim() ? undefined : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
+          error={tried && type !== 'client' && titleCheck.errors.title}
+          maxLength={160}
+        />
 
         <div className="flex flex-wrap items-center justify-end gap-3">
           {/* Do it for me sits beside Continue (user, 2026-12-02). */}
@@ -389,21 +414,17 @@ export default function HomeView() {
             Continue
           </Button>
         </div>
-        {/* Said once: here until the box shows it as its own error. */}
-        {!check.ok && !statementError && (
-          <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{check.reason}</p>
-        )}
       </form>
       ) : step === 'questions' ? (
       <form data-pz-id="home.questions" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); goPath() }} noValidate>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
           <p className="text-caption text-ink">You wrote</p>
           <p className="line-clamp-3 text-body text-ink">{statement.trim()}</p>
         </div>
 
         {/* Until the situation is answered, "Looks like" would only be a default, then asked again (usability test, 2026-12-03). */}
         {(!asked.includes('situation') || answered(all.situation) || typeChoice) && (
-          <TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
+          <TypeTag glass inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
         )}
 
         <div className="flex flex-col gap-4">
@@ -413,7 +434,7 @@ export default function HomeView() {
         </div>
 
         {type === 'client' && (
-          <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 border-t border-line pt-4">
+          <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
             <legend className="sr-only">One more, about the client</legend>
             <p aria-hidden="true" className="text-h3 font-semibold text-ink">One more, about the client</p>
             <p className="-mt-2 text-caption text-ink">Why we ask: {questionOf('clientName').why}</p>
@@ -454,22 +475,11 @@ export default function HomeView() {
           </p>
         )}
 
-        {/* Both kinds of project get a name you can change here; a client's is optional (usability test, 2026-12-03). */}
-        <TextField
-          pzId="home.composer.title"
-          label="Project name"
-          required={type !== 'client'}
-          value={effectiveTitle}
-          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
-          hint={titleEdited ? undefined : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
-          error={tried && type !== 'client' && titleCheck.errors.title}
-          maxLength={160}
-        />
-
-        <p className="text-caption text-ink">
+        {/* The actions stay in a bar at the bottom of the screen, just above the footer (user, 2026-12-03). */}
+        <div className="pz-glass sticky bottom-[var(--pz-footer-h,45px)] z-10 flex flex-col gap-1 rounded-none px-5 py-2 md:px-7">
+        <p className="pt-1 text-caption text-ink">
           Your answers point to: {recommended.outputs.map((k) => outputOf(k).name).join(', ')}. You can change them on the next screen.
         </p>
-
         <div className="flex flex-wrap items-center gap-3">
           <Button pzId="home.questions.back" variant="tertiary" icon={ArrowLeft} onClick={() => { setStep('start'); setTried(false) }} disabled={busy}>
             Back
@@ -482,8 +492,9 @@ export default function HomeView() {
           </Button>
         </div>
         {!canStart && (
-          <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{titleCheck.reason}</p>
+          <p className="text-right text-caption font-normal text-ink" aria-live="polite">{titleCheck.reason}</p>
         )}
+        </div>
       </form>
       ) : (
       <form data-pz-id="home.path" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); finish() }} noValidate>

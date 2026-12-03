@@ -63,11 +63,19 @@
   --text-h3: 20px;
   --text-h3--line-height: 28px;
   --text-h3--font-weight: 600;
+  /* Lead: an 18 px semibold prompt, such as the start's "In your own words" (user, 2026-12-03). */
+  --text-lead: 18px;
+  --text-lead--line-height: 26px;
+  --text-lead--font-weight: 600;
   --text-body: 16px;
   --text-body--line-height: 24px;
   --text-caption: 14px;
   --text-caption--line-height: 20px;
   --text-caption--font-weight: 500;
+  /* The one exception to the 14 px floor: the start page's starter chips (user, 2026-12-03). */
+  --text-chip: 13px;
+  --text-chip--line-height: 18px;
+  --text-chip--font-weight: 500;
 
   /* ── Colour: brand and neutrals (PRD §7.3–7.4) ────────────────────────── */
   --color-page: #FFFFFF;

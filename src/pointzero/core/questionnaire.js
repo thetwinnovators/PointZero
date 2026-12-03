@@ -19,10 +19,10 @@ export const answered = (a) => !!a && a.by !== 'skipped' && a.value != null && a
 export const QUESTIONS = [
   { key: 'situation', round: 1, title: "What's the situation?", why: 'It decides what kind of outputs make sense: a verdict for an idea, hypotheses for a client.',
     options: [
-      { value: 'idea', label: 'My own idea', text: 'Something I might build.' },
-      { value: 'client', label: "A client's problem", text: 'I am working for, or preparing to meet, a client.' },
-      { value: 'product', label: 'A product I already have', text: 'I want to understand or improve it.' },
-      { value: 'exploring', label: 'Just exploring a problem space', text: 'No idea or client yet.' },
+      { value: 'idea', label: 'I want to validate my own idea', text: 'Find out whether something I might build is worth building.' },
+      { value: 'client', label: "I want to solve a client's problem", text: 'I am working for, or preparing to meet, a client.' },
+      { value: 'product', label: 'I want to improve a product I already have', text: 'Understand how it is used and where it falls short.' },
+      { value: 'exploring', label: 'I want to explore a problem in a specific domain', text: 'No idea or client yet: find what is worth solving.' },
     ] },
   { key: 'known', round: 1, kind: 'text', optional: true, title: 'What do you already know, and what is fixed?', why: 'PointZero researches what you do not know, and keeps its suggestions inside your limits.',
     placeholder: 'Example: Five interviews say people hate waiting. Fixed: UK only, no new hires.', none: 'Very little' },

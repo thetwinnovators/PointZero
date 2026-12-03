@@ -45,7 +45,8 @@
         "page.home"
       ],
       "help": "Start is available once there is at least one output in the path. Questions you did not answer count as skipped.",
-      "explain": "Start saves the project, your answers (marked as yours, assumed by Copilot, or skipped) and the path you approved, then opens it."
+      "explain": "Start saves the project, your answers (marked as yours, assumed by Copilot, or skipped) and the path you approved, then opens it.",
+      "demoRoute": "/?sample=path"
     },
     {
       "id": "home.composer.save-draft",
@@ -57,7 +58,8 @@
         "page.home"
       ],
       "help": "Use Save as draft to keep the project for later, with your answers and the outputs you chose.",
-      "explain": "Saves the problem as a draft project; you can open and start it later from the Projects list."
+      "explain": "Saves the problem as a draft project; you can open and start it later from the Projects list.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "id": "home.view-all",
@@ -83,7 +85,8 @@
         "page.home"
       ],
       "help": "Type the client's name, or leave it empty.",
-      "explain": "The name stays on this computer. With Anonymize on, it is replaced in prompts, reports and file names."
+      "explain": "The name stays on this computer. With Anonymize on, it is replaced in prompts, reports and file names.",
+      "demoRoute": "/?sample=client-questions"
     },
     {
       "id": "home.client.anonymize",
@@ -95,7 +98,8 @@
         "page.home"
       ],
       "help": "Tick Anonymize client to keep the name out of everything PointZero sends to the model or exports.",
-      "explain": "Client data stays local either way. Anonymize matters most when your model server is on another computer."
+      "explain": "Client data stays local either way. Anonymize matters most when your model server is on another computer.",
+      "demoRoute": "/?sample=client-questions"
     },
     {
       "id": "home.client.alias",
@@ -107,7 +111,11 @@
         "page.home"
       ],
       "help": "Type an alias such as Retailer A, or leave it empty.",
-      "explain": "The alias replaces the name wherever it appears, in any case, keeping possessives."
+      "explain": "The alias replaces the name wherever it appears, in any case, keeping possessives.",
+      "demoRoute": "/?sample=client-questions",
+      "reveal": {
+        "click": "home.client.anonymize"
+      }
     },
     {
       "id": "home.composer.dictate",
@@ -131,7 +139,8 @@
         "page.home"
       ],
       "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Frame and say where it came from once the client confirms it.",
-      "explain": "It is Start followed by Guess the rest. Guesses never count as known: the tracker keeps them as things to find out."
+      "explain": "It is Start followed by Guess the rest. Guesses never count as known: the tracker keeps them as things to find out.",
+      "demoRoute": "/?sample=client-path"
     },
     {
       "id": "home.composer",
@@ -175,7 +184,8 @@
       "description": "The questions after the start box: the situation, what you know, what you want to walk away with, who will see it, your time, and web research.",
       "does": "Records your answers, which decide the project type and the outputs PointZero proposes.",
       "help": "Answer, Skip, or Let Copilot decide. Each question says why it is asked.",
-      "explain": "Answers are stored with who gave them: you, Copilot (assumed), or skipped. Nothing is asked that what you wrote already says."
+      "explain": "Answers are stored with who gave them: you, Copilot (assumed), or skipped. Nothing is asked that what you wrote already says.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -186,7 +196,8 @@
       "description": "One quick question, with why it is asked.",
       "does": "Takes one answer.",
       "help": "Pick an answer, or use Skip or Let Copilot decide.",
-      "explain": "Every question can be skipped; a skipped question is recorded as skipped, not guessed."
+      "explain": "Every question can be skipped; a skipped question is recorded as skipped, not guessed.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -197,7 +208,8 @@
       "description": "One answer to a quick question, as a card. The chosen one has a border, a check and the word Selected.",
       "does": "Chooses this answer.",
       "help": "Click an answer, or use the arrow keys inside the question.",
-      "explain": "The chosen answer is shown by a border, a check and the word Selected, not by colour alone."
+      "explain": "The chosen answer is shown by a border, a check and the word Selected, not by colour alone.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -208,7 +220,8 @@
       "description": "A text answer to a quick question.",
       "does": "Records what you type as your answer.",
       "help": "Optional. Type what you know.",
-      "explain": "What you type is kept as your answer and shown in the report."
+      "explain": "What you type is kept as your answer and shown in the report.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -219,7 +232,8 @@
       "description": "Under each quick question.",
       "does": "Leaves the question unanswered, recorded as skipped.",
       "help": "Skip a question you cannot or do not want to answer now.",
-      "explain": "Skipped questions are not guessed; PointZero uses its defaults and says so."
+      "explain": "Skipped questions are not guessed; PointZero uses its defaults and says so.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -230,7 +244,8 @@
       "description": "Under each quick question.",
       "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by Copilot\".",
       "help": "Let Copilot decide when you are not sure; pick an answer later to replace it.",
-      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with Copilot turned off. It is always marked as assumed."
+      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with Copilot turned off. It is always marked as assumed.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -241,7 +256,8 @@
       "description": "The project type PointZero inferred from your answers: evaluating an idea, client discovery, or idea and users.",
       "does": "Shows the type and why; Change lets you choose another.",
       "help": "Use Change if the type is wrong.",
-      "explain": "The type decides what is on offer: a verdict for an idea, hypotheses for a client, masking of the client's name."
+      "explain": "The type decides what is on offer: a verdict for an idea, hypotheses for a client, masking of the client's name.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -252,7 +268,8 @@
       "description": "Beside \"Looks like\".",
       "does": "Shows the three project types to choose from.",
       "help": "Click Change, then choose the type.",
-      "explain": "Your choice replaces the inferred type and is recorded as yours."
+      "explain": "Your choice replaces the inferred type and is recorded as yours.",
+      "demoRoute": "/?sample=questions"
     },
     {
       "appearsOn": [
@@ -263,7 +280,11 @@
       "description": "One of the three project types.",
       "does": "Chooses this type for the project.",
       "help": "Click a type to choose it.",
-      "explain": "Evaluating an idea can end in a verdict; client discovery has hypotheses and no verdict; idea and users has both."
+      "explain": "Evaluating an idea can end in a verdict; client discovery has hypotheses and no verdict; idea and users has both.",
+      "demoRoute": "/?sample=questions",
+      "reveal": {
+        "click": "home.questions.type-change"
+      }
     },
     {
       "appearsOn": [
@@ -274,7 +295,8 @@
       "description": "Appears when the project is client discovery: the client's name and Anonymize.",
       "does": "Records the client's name and whether it is masked.",
       "help": "The name is optional; turn on Anonymize to keep it out of prompts and reports.",
-      "explain": "The name stays on this computer either way."
+      "explain": "The name stays on this computer either way.",
+      "demoRoute": "/?sample=client-questions"
     },
     {
       "appearsOn": [
@@ -285,7 +307,8 @@
       "description": "Under the quick questions.",
       "does": "Returns to the start box, keeping your answers.",
       "help": "Use Back to change what you wrote.",
-      "explain": "Your answers are kept; questions that what you wrote now answers are dropped."
+      "explain": "Your answers are kept; questions that what you wrote now answers are dropped.",
+      "demoRoute": "/?sample=questions"
     }
   ]
 }

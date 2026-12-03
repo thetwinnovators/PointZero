@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, waitFor, reducedMotion } from './guideStore.js'
+import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, locateNear, waitFor, reducedMotion } from './guideStore.js'
 import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../core/copilot/host.js'
 import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
 import { matchShortcut, keyLabel } from '../../core/copilot/shortcuts.js'
@@ -88,6 +88,13 @@ export default function GuideLayer() {
   const sheetRef = useRef(null)
 
   useEffect(() => subscribeGuide(setG), [])
+  // Show me from outside React: the guide audit (scripts/pointzero/audit-show-me.mjs)
+  // and any page that only knows a control's id dispatch this event.
+  useEffect(() => {
+    const on = (e) => { if (e.detail?.anchor) showMe(e.detail.anchor, { entity: e.detail.entity ?? null }) }
+    window.addEventListener('pointzero:show-me', on)
+    return () => window.removeEventListener('pointzero:show-me', on)
+  }, [])
 
   const ctx = useCallback(() => {
     const h = getCopilotHost()
@@ -126,6 +133,17 @@ export default function GuideLayer() {
         if (click && !cancelled) { setGuide((g) => ({ ...g, ripple: (g?.ripple ?? 0) + 1 })); await sleep(380) }
       }
       const c = manifest.components.find((x) => x.id === spot.anchor || (x.aliases ?? []).includes(spot.anchor))
+      // Open what hides the control (manifest reveal: one click, or several in
+      // order, such as opening the outputs list and then a dialog), then find it.
+      const reveal = async (entity) => {
+        for (const r of [].concat(c?.reveal ?? [])) {
+          if (cancelled || locate(spot.anchor, entity)) break
+          const opener = await waitFor(() => locate(r.click, r.entity ?? null), 2000)
+          opener?.click()
+          await sleep(120)
+        }
+        return waitFor(() => locate(spot.anchor, entity), 2000)
+      }
       // A replay step names its page (a sprint's phase, or home): open it first.
       if (spot.route) {
         const [path, query = ''] = spot.route.split('?')
@@ -139,6 +157,7 @@ export default function GuideLayer() {
         }
       }
       let el = locate(spot.anchor, spot.entity)
+      let sample = false   // shown in a sample or the practice project
       if (!el) {
         const where = whereIs(manifest, spot.anchor, ctx())
         if (where.target) {
@@ -151,9 +170,15 @@ export default function GuideLayer() {
           el = await waitFor(() => locate(spot.anchor, spot.entity), 3000)
         }
       }
-      if (!el && c?.reveal) {
-        locate(c.reveal.click, c.reveal.entity ?? null)?.click()
-        el = await waitFor(() => locate(spot.anchor, spot.entity), 2000)
+      if (!el && c?.reveal) el = await reveal(spot.entity)
+      // A control that only appears at a later step (the start's questions or
+      // path) names a sample that opens there (manifest demoRoute).
+      if (!el && c?.demoRoute && !cancelled && `${window.location.pathname}${window.location.search}` !== c.demoRoute) {
+        setNotice(`Opening a sample to show you “${c.label}”.`)
+        sample = true
+        navigate(c.demoRoute)
+        el = await waitFor(() => locate(spot.anchor, null), 5000)
+        if (!el && c.reveal && !cancelled) el = await reveal(null)
       }
       // Still not here and it lives inside a project: show it in the practice
       // project, on its page, so you see it in context (user, 2026-12-03).
@@ -167,17 +192,54 @@ export default function GuideLayer() {
           const onIt = pathRef.current === `/sprints/${pid}` && here?.phase === demo.phase
           if (!cancelled && !onIt) {
             setNotice(`Opening the practice project at ${pageTitle(demo.page)} to show you “${c?.label ?? 'it'}” with sample data.`)
+            sample = true
             navigate(`/sprints/${pid}?phase=${demo.phase}`)
             el = await waitFor(() => locate(spot.anchor, null), 5000)
-            if (!el && c?.reveal && !cancelled) {
-              locate(c.reveal.click, c.reveal.entity ?? null)?.click()
-              el = await waitFor(() => locate(spot.anchor, null), 2000)
-            }
+            if (!el && c?.reveal && !cancelled) el = await reveal(null)
             if (!el) why = unavailableReason(spot.anchor, ctx())
           }
         } catch (e) { console.warn('[PointZero] practice project:', e) }
       }
+      // A control that exists only for a moment (Stop while Copilot works,
+      // Undo after a change) or only with your own data (saved templates):
+      // show where it appears, and say when (manifest instead).
+      if (!el && c?.instead && !cancelled) {
+        const spotOf = manifest.components.find((x) => x.id === c.instead.anchor)
+        let near = locate(c.instead.anchor, null)
+        if (!near && spotOf?.demoRoute && `${window.location.pathname}${window.location.search}` !== spotOf.demoRoute) {
+          navigate(spotOf.demoRoute)
+          near = await waitFor(() => locate(c.instead.anchor, null), 5000)
+        }
+        for (const r of [].concat(spotOf?.reveal ?? [])) {
+          if (near || cancelled) break
+          ;(await waitFor(() => locate(r.click, r.entity ?? null), 2000))?.click()
+          await sleep(120)
+          near = await waitFor(() => locate(c.instead.anchor, null), 1500)
+        }
+        if (near && !cancelled) {
+          near.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+          await glide(near, `${c.label} appears here`)
+          if (cancelled) return
+          setFound({ key: spotKey, el: near, note: `“${c.label}” appears here ${c.instead.when}` })
+          setNotice(`Showing where “${c.label}” appears: ${c.instead.when}`)
+          return
+        }
+      }
       if (cancelled) return
+      // Still not on screen (it needs an open form, an error, a draft in
+      // progress, or your own data): never leave you without the visual
+      // context. Point at the part of this page where it appears.
+      if (!el && c) {
+        const near = locateNear(c.id)
+        if (near) {
+          near.scrollIntoView?.({ block: 'center', behavior: 'auto' })
+          await glide(near, `${c.label} appears here`)
+          if (cancelled) return
+          setFound({ key: spotKey, el: near, note: [`“${c.label}” is not on screen right now; it appears in this part of the page.`, why, c.does].filter(Boolean).join(' ') })
+          setNotice(`Showing where “${c.label}” appears. ${why ?? c.does}`)
+          return
+        }
+      }
       if (!el) {
         if (why) setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
         else if (c) {
@@ -193,7 +255,7 @@ export default function GuideLayer() {
       el.scrollIntoView?.({ block: 'center', behavior: 'auto' })
       await glide(el, `Here: ${spot.label ?? c?.label ?? 'this'}`)
       if (cancelled) return
-      setFound({ key: spotKey, el })
+      setFound({ key: spotKey, el, note: sample ? 'Shown with sample data, so you can see it in context. Your own projects are not changed.' : null })
       setNotice(`Showing ${spot.label ?? c?.label ?? 'it'}.`)
       if (typeof el.focus === 'function') el.focus({ preventScroll: true })
     })()
@@ -334,6 +396,7 @@ export default function GuideLayer() {
       {spot && target && rect && (
         <Spotlight rect={rect} target={target} label={spot.label ?? manifest.components.find((c) => c.id === spot.anchor)?.label ?? 'Here'}>
           {step && <p className="text-body text-ink">{step.text}</p>}
+          {!step && found?.note && <p className="text-body text-ink">{found.note}</p>}
           <div className="flex items-center gap-2">
             {tour && <Button pzId="guide.tour.back" variant="tertiary" size="sm" icon={ChevronLeft} disabled={g.tour.step === 0} onClick={() => tourStep(g.tour.step - 1)}>Back</Button>}
             {tour && g.tour.step < tour.steps.length - 1 && <Button pzId="guide.tour.next" variant="secondary" size="sm" iconRight={ChevronRight} onClick={() => tourStep(g.tour.step + 1)}>Next</Button>}

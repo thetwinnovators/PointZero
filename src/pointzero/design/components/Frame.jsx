@@ -25,8 +25,10 @@ function CornerMark({ corner }) {
 
 /** backdrop: what fills the window behind the page (the landing page's waves, full width and height, user 2026-12-02); the faint grid otherwise. */
 export function TechFrame({ children, className = '', backdrop = null }) {
+  // overflow-clip, not hidden: it still clips the waves, and sticky bars
+  // inside keep working (user, 2026-12-03).
   return (
-    <div className="relative isolate overflow-hidden">
+    <div className="relative isolate overflow-clip">
       <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'absolute inset-x-0 top-0 -z-10 h-[640px]'}>
         {backdrop ?? <div className="pz-grid absolute inset-0" />}
       </div>

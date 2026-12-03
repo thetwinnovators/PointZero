@@ -36,10 +36,11 @@ function tone({ error, value }) {
 // `action` (optional) sits at the right end of the label row. A text area
 // puts its action (dictation's microphone) inside the box instead, at the
 // bottom right, so it is noticed (user, 2026-12-02). Labels are body size,
-// semibold (user, 2026-12-02).
-function Frame({ id, label, hint, error, counter, required, action, children }) {
+// semibold (user, 2026-12-02); `lead` makes the label 18 px, for the one
+// prompt that leads a page (user, 2026-12-03).
+function Frame({ id, label, hint, error, counter, required, action, lead = false, children }) {
   const labelEl = label && (
-    <label htmlFor={id} className="text-body font-semibold text-ink">
+    <label htmlFor={id} className={`${lead ? 'text-lead' : 'text-body'} font-semibold text-ink`}>
       {label}{required && <span aria-hidden="true"> *</span>}
     </label>
   )
@@ -84,10 +85,10 @@ export function TextField({ pzId, label, hint, error, counter, required, aiFille
   )
 }
 
-export function TextArea({ pzId, label, hint, error, counter, required, action, aiFilled = false, className = '', ...rest }) {
+export function TextArea({ pzId, label, hint, error, counter, required, action, lead = false, aiFilled = false, className = '', ...rest }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} lead={lead}>
       <div className="relative">
         <textarea
           id={id}

@@ -49,6 +49,27 @@ export function locate(anchor, entity = null) {
   return pick.find((e) => e.getClientRects().length > 0) ?? pick[0] ?? null
 }
 
+/**
+ * The nearest visible part of the page that holds `anchor`, for a control
+ * that is not on screen right now: its parent area (validate.form.type →
+ * validate.form), else the shallowest visible control of that area, else
+ * the page's main region. Show me then points there instead of leaving you
+ * without the visual context (user, 2026-12-03).
+ */
+export function locateNear(anchor) {
+  if (!anchor || typeof document === 'undefined') return null
+  const seen = (e) => !e.closest('[data-pz-guide]') && e.getClientRects().length > 0
+  const parts = anchor.split('.')
+  for (let i = parts.length - 1; i >= 1; i--) {
+    const pre = css(parts.slice(0, i).join('.'))
+    const exact = [...document.querySelectorAll(`[data-pz-id="${pre}"]`)].find(seen)
+    if (exact) return exact
+    const kin = [...document.querySelectorAll(`[data-pz-id^="${pre}."]`)].filter(seen)
+    if (kin.length) return kin.sort((a, b) => a.dataset.pzId.split('.').length - b.dataset.pzId.split('.').length)[0]
+  }
+  return [...document.querySelectorAll('main')].find(seen) ?? null
+}
+
 export const waitFor = (fn, ms) => new Promise((resolve) => {
   const start = Date.now()
   const tick = () => { const v = fn(); if (v || Date.now() - start > ms) resolve(v ?? null); else setTimeout(tick, 80) }
