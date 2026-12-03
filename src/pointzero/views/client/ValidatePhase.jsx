@@ -9,6 +9,8 @@
 // only you mark a hypothesis Validated or Invalidated.
 
 import { useEffect, useRef, useState } from 'react'
+import { useShownHypothesis } from './registerAdd.js'
+import { useRequestedDraft } from './requestedDraft.js'
 import { Lightbulb, Plus, Sparkles, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -28,6 +30,7 @@ export default function ValidatePhase({ s, next }) {
   const [editing, setEditing] = useState(null)
   const [drafting, setDrafting] = useState(false)
   const abort = useRef(null)
+  const lit = useShownHypothesis()
   useEffect(() => () => abort.current?.abort(), [])
 
   const list = sortedRegister(item)
@@ -37,6 +40,9 @@ export default function ValidatePhase({ s, next }) {
   const formOpen = adding || editing
 
   const save = (fn) => s.save(fn(s.latest.current))
+
+  // From the header's "Draft hypotheses".
+  useRequestedDraft({ draft: () => { if (hasProblem && !drafting) draft() } })
 
   async function draft() {
     const ctrl = new AbortController()
@@ -57,6 +63,7 @@ export default function ValidatePhase({ s, next }) {
     <HypothesisCard
       key={h.id}
       h={h}
+      lit={lit === h.id}
       editing={editing === h.id}
       onEdit={(open) => { setEditing(open ? h.id : null); setAdding(false) }}
       onSave={async (fields) => {

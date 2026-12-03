@@ -9,6 +9,8 @@
 // code, never from the model.
 
 import { useState } from 'react'
+import { addToRegister, useShowInRegister } from './registerAdd.js'
+import { useRequestedDraft } from './requestedDraft.js'
 import { ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Sparkles, Square, UserRound, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
@@ -17,7 +19,7 @@ import { Chip } from '../../design/components/Badge.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending, register, OPEN_STATUSES } from '../../core/hypotheses.js'
 import {
-  entries, accepted, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry, sendToRegister,
+  entries, accepted, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry,
   SEVERITIES, HEURISTICS_CREDIT, COVER_NOTE,
 } from '../../core/discovery.js'
 import { journeyFor, emotionCurve, painMap } from '../../core/journeys.js'
@@ -108,6 +110,7 @@ export default function ResearchPhase({ s, next }) {
   const [ux, setUx] = useState(item.uxSource?.text ?? '')
   const [shots, setShots] = useState([])
   const draft = useSectionDraft(s)
+  const showInRegister = useShowInRegister()
   const save = (fn) => s.save(fn(s.latest.current))
   const section = SECTION_OF[tab]
   const vision = OLLAMA_CONFIG.visionModel
@@ -118,7 +121,7 @@ export default function ResearchPhase({ s, next }) {
       onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
       onReject={() => save((it) => discardEntry(it, sec, e.id))}
       onDelete={() => save((it) => removeEntry(it, sec, e.id))}
-      onToRegister={(fields) => save((it) => sendToRegister(it, sec, e.id, fields).item)} />
+      onToRegister={(fields) => addToRegister(s, sec, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
   )
   const form = (sec, { initial = null, fixed = null, label } = {}) => (
     <div className="rounded-md border border-line bg-page p-4 shadow-card">
@@ -141,6 +144,11 @@ export default function ResearchPhase({ s, next }) {
   const drafts = section === 'journeys' ? [] : entries(item, section).filter(isPending)
   const list = section === 'journeys' ? [] : accepted(item, section)
   const canDraft = tab === 'journeys' ? !!personaId : tab === 'heuristics' ? !!(ux.trim() || shots.length) : tab === 'plan' ? register(item).some((h) => !isPending(h) && OPEN_STATUSES.includes(h.status)) : false
+  // From the header's "Draft a journey map" and "Draft research questions".
+  useRequestedDraft({
+    'draft-journey': () => { if (!personaId || draft.drafting) return; setTab('journeys'); setAdding(null); draft.start(SECTION_OF.journeys, { personaId }) },
+    'draft-questions': () => { if (draft.drafting || !register(item).some((h) => !isPending(h) && OPEN_STATUSES.includes(h.status))) return; setTab('plan'); setAdding(null); draft.start(SECTION_OF.plan, {}) },
+  })
   const why = tab === 'journeys' ? 'Accept a persona first, in Understand users and intents.' : tab === 'heuristics' ? 'Describe the interface first.' : 'Add hypotheses to the register first.'
   const primaryDraft = (tab === 'journeys' && next === 'draft-journey') || (tab === 'plan' && next === 'draft-questions')
 

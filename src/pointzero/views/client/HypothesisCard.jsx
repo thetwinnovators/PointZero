@@ -30,7 +30,7 @@ function Fact({ label, children }) {
  * onEdit(open), onSave(fields), onStatus(status), onOutcome(text), onRisk(risk),
  * onAccept(text?), onReject(), onDelete().
  */
-export default function HypothesisCard({ h, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
+export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
   const [confirm, setConfirm] = useState(false)
   const [outcome, setOutcome] = useState(h.outcome ?? '')
   const pending = isPending(h)
@@ -43,7 +43,8 @@ export default function HypothesisCard({ h, editing, onEdit, onSave, onStatus, o
       data-pz-id="validate.hypothesis"
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
-      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot bg-copilot-tint' : 'border-line bg-page'}`}
+      data-pz-lit={lit || undefined}
+      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <HypothesisBadge status={h.status} />

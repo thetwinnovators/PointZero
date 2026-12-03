@@ -6,6 +6,8 @@
 // built from the UI intents.
 
 import { useState } from 'react'
+import { addToRegister, useShowInRegister } from './registerAdd.js'
+import { useRequestedDraft } from './requestedDraft.js'
 import { AlertTriangle, LayoutList, Network, Plus, Sparkles, Square, Target, UserRound, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
@@ -13,7 +15,7 @@ import { SelectField, TextField } from '../../design/components/Field.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
 import {
-  SECTIONS, entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, sendToRegister, markConflict, conflicts,
+  SECTIONS, entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, markConflict, conflicts,
 } from '../../core/discovery.js'
 import EntryCard from './EntryCard.jsx'
 import EntryForm from './EntryForm.jsx'
@@ -52,7 +54,11 @@ export default function UsersPhase({ s, next }) {
   const [selected, setSelected] = useState(null)
   const [marking, setMarking] = useState(false)
   const draft = useSectionDraft(s)
+  const showInRegister = useShowInRegister()
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
+  // From the header's "Draft intents" and "Draft personas".
+  const fromHeader = (v, sec) => () => { if (!hasProblem || draft.drafting) return; setView(v); setAdding(false); draft.start(sec) }
+  useRequestedDraft({ 'draft-intents': fromHeader('intents', 'intents'), 'draft-personas': fromHeader('personas', 'personas') })
   const save = (fn) => s.save(fn(s.latest.current))
   const map = intentMap(item)
   const section = view === 'value' ? 'valueProp' : view === 'personas' ? 'personas' : 'intents'
@@ -69,7 +75,7 @@ export default function UsersPhase({ s, next }) {
         onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
         onReject={() => save((it) => discardEntry(it, sec, e.id))}
         onDelete={() => { if (selected === e.id) setSelected(null); return save((it) => removeEntry(it, sec, e.id)) }}
-        onToRegister={(fields) => save((it) => sendToRegister(it, sec, e.id, fields).item)} />
+        onToRegister={(fields) => addToRegister(s, sec, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
     )
   }
   const valueForm = (initial) => (

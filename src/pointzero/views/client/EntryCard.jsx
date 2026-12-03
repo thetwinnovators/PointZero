@@ -4,7 +4,7 @@
 // into), what it says, and its details. A model draft waits for Accept or
 // Reject; an accepted entry can be edited, deleted or sent to the register.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, ListPlus, Pencil, Trash2, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
@@ -19,11 +19,24 @@ import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
 
 /**
- * Handlers: onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields),
- * onMove(by) for ordered sections. `compact` hides the details (Canvas blocks).
+ * Handlers: onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
+ * (resolves to the new hypothesis), onShowHypothesis(id), onMove(by) for ordered sections. `compact` hides the details (Canvas blocks).
  */
-export default function EntryCard({ item, section, e, compact = false, onSave, onAccept, onReject, onDelete, onToRegister, onMove, first, lastOne }) {
+export default function EntryCard({ item, section, e, compact = false, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne }) {
   const [mode, setMode] = useState(null)        // 'edit' | 'register' | 'delete'
+  // Just added to the register: "Added" for a moment, so a second press does not add it twice.
+  const [added, setAdded] = useState(false)
+  const adding = useRef(false)
+  useEffect(() => { if (!added) return undefined; const t = setTimeout(() => setAdded(false), 2500); return () => clearTimeout(t) }, [added])
+  async function toRegister(fields) {
+    if (adding.current) return
+    adding.current = true
+    try {
+      const h = await onToRegister(fields)
+      setMode(null)
+      if (h) setAdded(true)
+    } finally { adding.current = false }
+  }
   const pending = isPending(e)
   const label = labelOf(item, e)
   const origin = e.origin === 'model' ? { by: e.editedByYou ? 'ai-edited' : 'ai', model: e.model } : null
@@ -74,6 +87,13 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
           {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
           {!compact && intents.length > 0 && <p className="text-caption font-normal text-ink">User intents: {intents.map((t) => entryTitle(item, t)).join('; ')}</p>}
           {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
+          {linked.length > 0 && onShowHypothesis && section !== 'questions' && (
+            <p className="text-caption font-normal text-ink">
+              {compact ? `${linked.length === 1 ? 'A hypothesis' : `${linked.length} hypotheses`} in the register. ` : ''}
+              <button type="button" data-pz-id="discovery.entry.show-hypothesis" data-pz-entity-id={e.id} onClick={() => onShowHypothesis(linked[linked.length - 1].id)}
+                className="text-primary underline underline-offset-2">Show in the register</button>
+            </p>
+          )}
           {persona && !compact && <EmpathyMap e={e} />}
           {persona && label.status !== 'validated' && <p className="text-caption font-normal text-ink">Hypothesis: not based on research.</p>}
         </>
@@ -82,7 +102,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
       {mode === 'register' && (
         <div className="rounded-md border border-line bg-subtle p-3">
           <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
-            saveLabel="Add to the register" onCancel={() => setMode(null)} onSave={async (fields) => { await onToRegister(fields); setMode(null) }} />
+            saveLabel="Add to the register" onCancel={() => setMode(null)} onSave={toRegister} />
         </div>
       )}
 
@@ -101,9 +121,10 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
             </>
           )}
           {!noHypothesis(section, e) && (
-            <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={ListPlus} onClick={() => setMode('register')}
-              title="Write it as a hypothesis to check with the client; it stays linked.">
-              Make a hypothesis
+            <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={added ? Check : ListPlus}
+              aria-disabled={added || undefined} onClick={() => { if (!added) setMode('register') }}
+              title={added ? 'Added to the register.' : 'Write it as a hypothesis to check with the client; it stays linked.'}>
+              {added ? 'Added' : linked.length > 0 ? 'Make another hypothesis' : 'Make a hypothesis'}
             </Button>
           )}
           {!conflict && (compact

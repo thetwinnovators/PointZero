@@ -11,6 +11,7 @@
 // Review, the same queue an idea project uses (CD-20).
 
 import { useEffect, useRef } from 'react'
+import { requestDraft } from './requestedDraft.js'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from 'lucide-react'
@@ -97,6 +98,8 @@ export default function ClientWorkspace({ s, headRef }) {
   }), [item, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function doNext() {
+    // A draft step starts drafting in its phase, not only opens it (usability test, 2026-12-03).
+    if (nba.id?.startsWith('draft')) requestDraft(nba.id)
     goTo(nba.phase)
     if (nba.field) setTimeout(() => focusIntake(nba.field), 60)
   }

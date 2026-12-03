@@ -7,13 +7,15 @@
 // stakeholders you have not heard from, the likely bottlenecks.
 
 import { useState } from 'react'
+import { addToRegister, useShowInRegister } from './registerAdd.js'
+import { useRequestedDraft } from './requestedDraft.js'
 import { ArrowDown, Building, Plus, Sparkles, Square, Users, Workflow } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
 import {
-  CANVAS, INFLUENCE, SECTIONS, entries, accepted, businessSummary, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry, sendToRegister,
+  CANVAS, INFLUENCE, SECTIONS, entries, accepted, businessSummary, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry,
 } from '../../core/discovery.js'
 import EntryCard from './EntryCard.jsx'
 import BusinessSummary from './BusinessSummary.jsx'
@@ -51,7 +53,10 @@ export default function BusinessPhase({ s, next }) {
   const [section, setSection] = useState('canvas')
   const [adding, setAdding] = useState(null)        // 'operations' | 'stakeholders' | a Canvas block key
   const draft = useSectionDraft(s)
+  const showInRegister = useShowInRegister()
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
+  // From the header's "Draft the business model".
+  useRequestedDraft({ 'draft-business': () => { if (!hasProblem || draft.drafting) return; setSection('canvas'); setAdding(null); draft.start('canvas') } })
   const sum = businessSummary(item)
   const save = (fn) => s.save(fn(s.latest.current))
   const drafts = entries(item, section).filter(isPending)
@@ -64,7 +69,7 @@ export default function BusinessPhase({ s, next }) {
       onAccept={() => save((it) => acceptEntry(it, section, e.id))}
       onReject={() => save((it) => discardEntry(it, section, e.id))}
       onDelete={() => save((it) => removeEntry(it, section, e.id))}
-      onToRegister={(fields) => save((it) => sendToRegister(it, section, e.id, fields).item)} />
+      onToRegister={(fields) => addToRegister(s, section, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
   )
   const form = (initial) => (
     <div className="rounded-md border border-line bg-page p-3 shadow-card">

@@ -209,8 +209,21 @@
         "page.client.business",
         "page.client.users"
       ],
-      "help": "Edit the wording so the client can say yes or no, set the risk, and add it.",
+      "help": "Edit the wording so the client can say yes or no, set the risk, and add it. A message then says it was added, with Show me to see it in the register; the button reads Added for a moment so it is not added twice.",
       "explain": "The register is where confidence and priority are computed; the entry then carries the hypothesis's label."
+    },
+    {
+      "id": "discovery.entry.show-hypothesis",
+      "label": "Show in the register",
+      "description": "The link on an entry that has a hypothesis in the register.",
+      "does": "Opens Hypotheses and validation plan with the entry's latest hypothesis in view, focused and highlighted for two seconds.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users",
+        "page.client.research"
+      ],
+      "help": "Use it to find the hypothesis you made from this entry.",
+      "explain": "The entry and its hypothesis stay linked; the register is where its status and priority live."
     },
     {
       "id": "discovery.entry.delete",

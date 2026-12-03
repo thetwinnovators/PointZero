@@ -96,6 +96,67 @@ describe('Understand the business (phase 2)', () => {
   })
 })
 
+// Usability test, 2026-12-03 (F6): "I pressed Draft the business model and it
+// only changed tabs." The header's draft step opens the phase and drafts.
+describe("the header's draft step drafts, not only opens the phase", () => {
+  it('"Draft the business model" from Frame opens Business and starts the draft', async () => {
+    store.items = [client()]
+    llm.answer = JSON.stringify({ cards: [{ block: 'Revenue streams', text: 'Most revenue comes from NHS prescription fees.', basedOn: ['industry'] }] })
+    open('/sprints/c1?phase=frame')
+    const next = await waitFor(() => { const b = document.querySelector('[data-pz-id="client.next-step"]'); expect(b).toBeTruthy(); return b })
+    expect(next.textContent).toMatch(/Draft the business model/)
+    fireEvent.click(next)
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/phase=business/))
+    expect(await screen.findByRole('heading', { name: 'Drafts to review (1)' })).toBeTruthy()
+    expect(llm.calls).toHaveLength(1)                                      // drafted once, not twice
+    expect(store.items[0].businessModel[0]).toMatchObject({ origin: 'model', review: 'pending' })   // still yours to accept
+  })
+
+  it('opening Business by its tab does not draft', async () => {
+    store.items = [client()]
+    open('/sprints/c1?phase=business')
+    await screen.findByRole('heading', { level: 2, name: 'Understand the business' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(llm.calls).toHaveLength(0)
+  })
+})
+
+// Usability test, 2026-12-03 (F7): "It made the hypothesis, but where did it go?"
+describe('making a hypothesis from an entry shows where it went', () => {
+  it('a toast with the count and Show me; the button reads Added; Show me focuses and lights the row', async () => {
+    const { default: ToastContainer } = await import('../../ui/ToastContainer.jsx')
+    const { _reset } = await import('../../ui/toastStore.js')
+    _reset()
+    store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'revenue', text: 'Mostly NHS prescription fees.' })] })]
+    render(
+      <MemoryRouter initialEntries={['/sprints/c1?phase=business']}>
+        <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /><ToastContainer /></>} /></Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Make a hypothesis' }))
+    const statement = screen.getByLabelText(/^Statement/)
+    expect(statement.value).toBe("We believe that this is true of the client's revenue streams: Mostly NHS prescription fees.")
+    const add = screen.getByRole('button', { name: 'Add to the register' })
+    fireEvent.click(add)
+    fireEvent.click(add)                                                     // a double press adds it once
+    const toast = await screen.findByText('Hypothesis added to the register')
+    expect(toast.closest('[role="status"]')).toBeTruthy()                  // announced
+    expect(screen.getByText(/The register now has 1 hypothesis\./)).toBeTruthy()
+    expect(store.items[0].hypotheses).toHaveLength(1)
+    const h = store.items[0].hypotheses[0]
+    expect(store.items[0].businessModel[0].hypothesisIds).toEqual([h.id])
+    const btn = document.querySelector('[data-pz-id="discovery.entry.to-register"]')
+    expect(btn.textContent).toBe('Added')
+    expect(btn.getAttribute('aria-disabled')).toBe('true')
+    expect(document.querySelector('[data-pz-id="discovery.entry.show-hypothesis"]')).toBeTruthy()   // lasting, after the toast goes
+    fireEvent.click(screen.getByRole('button', { name: 'Show me' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/phase=validate/))
+    await waitFor(() => expect(document.activeElement?.dataset?.pzEntityId).toBe(h.id))
+    expect(document.activeElement.dataset.pzLit).toBe('true')
+    expect(screen.getByRole('heading', { name: 'Register (1)' })).toBeTruthy()
+  })
+})
+
 describe('Understand users and intents (phase 3, test 14)', () => {
   it('the Value Proposition Canvas: product and customer sides, a card you add lands in its block and the summary', async () => {
     store.items = [client()]

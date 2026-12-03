@@ -5,12 +5,14 @@
 // Results arrive as drafts on the pillars and count only once confirmed.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Globe, Search, Square, RotateCcw, CheckCircle2, AlertTriangle, Loader2, Circle, ShieldAlert, Plus, Trash2 } from 'lucide-react'
+import { Globe, Search, Square, RotateCcw, CheckCircle2, AlertTriangle, Loader2, Circle, ShieldAlert, Plus, Trash2, PlugZap, Settings as SettingsIcon, FilePlus2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { Section } from './parts.jsx'
 import { PILLAR_NAMES } from '../../core/coverage.js'
-import { planResearch, startResearch, getResearchRun, cancelResearch, researchHealth } from '../../core/api.js'
+import { researchDownEffect } from '../../core/decision.js'
+import { planResearch, startResearch, getResearchRun, cancelResearch, researchHealth, testResearch } from '../../core/api.js'
+import { focusQuietly } from '../../ui/arrival.js'
 import { showToast } from '../../ui/toastStore.js'
 
 const PRIVACY_NOTICE = 'Web research sends your search queries to the search engines your SearXNG instance uses. Your project content is not sent unless it appears in a query.'
@@ -87,6 +89,37 @@ function RunView({ run, onRetryQuery, busy }) {
   )
 }
 
+/**
+ * Usability test, 2026-12-03 (F8): the search service reached no engines and
+ * nothing said so where the research would appear. What failed, what it means
+ * for the verdict, and what to do: test again, change the service, or add your
+ * own evidence (the project stays usable without web research).
+ */
+function ResearchDown({ item, problem, testing, onTest }) {
+  const toEvidence = () => {
+    const el = document.getElementById('decide-pillars')
+    el?.scrollIntoView?.({ block: 'start' })
+    focusQuietly(el?.querySelector('h2') ?? el)
+  }
+  return (
+    <div data-pz-id="decide.research.down" role="status" className="flex flex-col gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
+      <p className="flex items-start gap-2 text-body font-medium text-ink">
+        <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
+        Web research is not working right now
+      </p>
+      <dl className="flex flex-col gap-2 text-body text-ink">
+        <div><dt className="text-caption text-ink">What failed</dt><dd>{problem}</dd></div>
+        <div><dt className="text-caption text-ink">What it means for the verdict</dt><dd>{researchDownEffect(item)}</dd></div>
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        <Button pzId="decide.research.test" variant="secondary" size="sm" icon={PlugZap} loading={testing} onClick={onTest}>Test the connection</Button>
+        <Button pzId="decide.research.add-evidence" variant="secondary" size="sm" icon={FilePlus2} onClick={toEvidence}>Add your own evidence</Button>
+        <Button pzId="decide.research.settings" variant="tertiary" size="sm" icon={SettingsIcon} to="/settings">Change the search service in Settings</Button>
+      </div>
+    </div>
+  )
+}
+
 export default function ResearchPanel({ s, suggestPillars = [] }) {
   const { item } = s
   const enabled = !!item.researchSettings?.enabled
@@ -95,6 +128,7 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
   const [planning, setPlanning] = useState(false)
   const [runId, setRunId] = useState(null)
   const [health, setHealth] = useState(null)
+  const [testing, setTesting] = useState(false)
   const poll = useRef(null)
   const runs = Array.isArray(item.researchRuns) ? item.researchRuns : []
   const run = (runId && runs.find((r) => r.id === runId)) || runs.at(-1) || null
@@ -104,6 +138,22 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
     if (!enabled) return
     researchHealth().then((r) => setHealth(r.health ?? null)).catch(() => setHealth({ ok: false, message: 'The PointZero server did not answer.' }))
   }, [enabled])
+
+  async function test() {
+    setTesting(true)
+    try {
+      const r = await testResearch()
+      setHealth(r.health ?? null)
+      showToast(r.health?.ok
+        ? { severity: 'success', title: 'Web research is working', body: r.health.message ?? 'The search service answered with results.', durationMs: 6000 }
+        : { severity: 'warning', title: 'Web research is still not working', body: r.health?.message ?? 'The search service did not answer.', durationMs: 8000 })
+    } catch {
+      setHealth({ ok: false, message: 'The PointZero server did not answer.' })
+    } finally { setTesting(false) }
+  }
+  // A failed health check, or a finished run that found nothing because the service failed.
+  const lastFailed = run && !active && ['failed', 'partial'].includes(run.status) && run.health && !run.health.ok
+  const problem = health && !health.ok ? (health.message ?? 'The search service did not answer.') : !health && lastFailed ? (run.health.message ?? run.message) : null
 
   const watch = useCallback((id) => {
     clearInterval(poll.current)
@@ -169,10 +219,10 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
       />
       {enabled && (
         <>
-          {health && (
+          {problem ? <ResearchDown item={item} problem={problem} testing={testing} onTest={test} /> : health?.ok && (
             <p className="flex items-center gap-1.5 text-caption font-normal text-ink">
-              {health.ok ? <CheckCircle2 size={14} strokeWidth={1.5} className="text-build" aria-hidden="true" /> : <AlertTriangle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
-              Search service: {health.ok ? 'reachable' : (health.message ?? 'not checked yet')}
+              <CheckCircle2 size={14} strokeWidth={1.5} className="text-build" aria-hidden="true" />
+              Search service: working{health.message ? `. ${health.message}` : ''}
             </p>
           )}
           <fieldset className="flex flex-col gap-2" disabled={active}>

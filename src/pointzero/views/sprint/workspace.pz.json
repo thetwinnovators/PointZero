@@ -760,6 +760,50 @@
       "explain": "Results come back as drafts; none count until you confirm them."
     },
     {
+      "id": "decide.research.down",
+      "label": "Web research is not working right now",
+      "description": "The status in Web research when the search service fails.",
+      "does": "Says what failed, what that means for the verdict, and what you can do.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Test the connection again, change the search service in Settings, or add your own evidence to the pillars.",
+      "explain": "BUILD needs evidence that is not the model's own on 60% of the pillars, so without web research only your own evidence can lift that limit."
+    },
+    {
+      "id": "decide.research.test",
+      "label": "Test the connection",
+      "description": "A button in the Web research status.",
+      "does": "Asks the search service for one small search now and shows the result.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Use it after you fix the search service.",
+      "explain": "It sends one generic query, not your project's text."
+    },
+    {
+      "id": "decide.research.add-evidence",
+      "label": "Add your own evidence",
+      "description": "A button in the Web research status.",
+      "does": "Takes you to Pillars and evidence, where you add evidence from interviews or other sources.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Open a pillar and add what you found.",
+      "explain": "Your own evidence counts toward BUILD the same as confirmed web sources."
+    },
+    {
+      "id": "decide.research.settings",
+      "label": "Change the search service in Settings",
+      "description": "A link in the Web research status.",
+      "does": "Opens Settings, where Web research holds the search service's address.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Check the address and that the service is running.",
+      "explain": "The search service runs on your machine or network; PointZero never searches from the browser."
+    },
+    {
       "id": "decide.research.pillar",
       "label": "Pillar to research",
       "description": "Checkboxes in Web research.",

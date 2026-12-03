@@ -475,13 +475,14 @@ export function linkHypothesis(item, section, id, hypothesisId, on = true) {
   return updateEntry(item, section, id, { hypothesisIds: [...ids] })
 }
 
-const lower = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s)
+// Lower-case the first letter, but not of an acronym or a name in capitals ("NHS", "GP").
+const lower = (s) => (s && !/^[A-Z]{2}/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
 const bare = (s) => String(s ?? '').trim().replace(/[.!?]+$/, '')
 
 /** A first wording of the hypothesis an entry becomes; you edit it before adding. */
 export function hypothesisWording(section, e) {
   switch (e.kind) {
-    case 'canvas': return `We believe that ${lower(bare(e.text))} (${blockLabel(e.block).toLowerCase()}).`
+    case 'canvas': return `We believe that this is true of the client's ${blockLabel(e.block).toLowerCase()}: ${bare(e.text)}.`
     case 'operations': return `We believe that "${bare(e.text)}" is a step in how the work gets done${e.bottleneck ? `, and that it is slowed by ${lower(bare(e.bottleneck))}` : ''}.`
     case 'stakeholders': return `We believe that ${lower(bare(e.text))}${e.goals ? ` want ${lower(bare(e.goals))}` : ' matter to this work'}${e.concerns ? ` and worry about ${lower(bare(e.concerns))}` : ''}.`
     case 'business': return `We believe that the client wants to ${lower(bare(e.text)).replace(/^to /, '')}${e.why ? ` because ${lower(bare(e.why))}` : ''}.`

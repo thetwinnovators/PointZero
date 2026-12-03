@@ -80,3 +80,19 @@ export function whyNotBuild(item, now = new Date()) {
   }
   return out
 }
+
+/**
+ * What web research being down means for this project's verdict, worked out
+ * from the pillars by the same rule the verdict uses (BUILD needs evidence that
+ * is not the model's own on 60% of the scored pillars).
+ */
+export function researchDownEffect(item, now = new Date()) {
+  const entries = scoredPillars(item?.stage5?.pillars)
+  if (!entries.length) return "Until it works, evidence comes only from the model and from what you add yourself. BUILD needs evidence that is not the model's own on 60% of the pillars."
+  const cov = evidenceCoverage(entries, now, item?.researchSettings ?? DEFAULT_FRESHNESS)
+  if (cov.fraction >= 0.6) return `Your own evidence already backs ${cov.backed} of ${cov.total} pillars, so the verdict does not depend on web research.`
+  const need = Math.ceil(0.6 * cov.total) - cov.backed
+  return cov.backed === 0
+    ? `Evidence is the model's own on every pillar, so the verdict cannot be BUILD. Adding your own evidence to ${need} ${need === 1 ? 'pillar' : 'pillars'} would lift that limit.`
+    : `Only ${cov.backed} of ${cov.total} pillars have evidence that is not the model's own, so the verdict cannot be BUILD. Adding your own evidence to ${need} more would lift that limit.`
+}
