@@ -1,0 +1,104 @@
+// src/pointzero/views/home/StartQuestions.jsx — the quick questions after the
+// start box (One Start, Curated Path update §3.2, CP-2, CP-10; phase P2).
+//
+// Each question says why it is asked, in one line, and has Skip and "Let
+// Copilot decide". A decided answer is marked "Assumed", never as yours.
+// The chosen option of a question shows a border, a check and the word
+// "Selected", so it never depends on colour alone. Options are native radio
+// buttons, so arrow keys, focus and screen readers work as for any radio
+// group. Above the questions, "Looks like: … Change" shows the project type
+// PointZero inferred, and lets you choose another.
+
+import { useId, useState } from 'react'
+import { Check } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { TextArea } from '../../design/components/Field.jsx'
+import { PROJECT_TYPES, decideFor, optionLabel } from '../../core/questionnaire.js'
+
+/** "Looks like: Evaluating an idea. Change" (CP-10). */
+export function TypeTag({ inferred, value, onChange }) {
+  const [open, setOpen] = useState(false)
+  const t = PROJECT_TYPES[value]
+  return (
+    <div data-pz-id="home.questions.type" className="flex flex-col gap-2 rounded-md border border-line bg-page/70 px-4 py-3">
+      <p className="text-body text-ink">
+        <span className="font-semibold">Looks like: {t.label}.</span>{' '}
+        <button type="button" data-pz-id="home.questions.type-change" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+          className="text-primary underline underline-offset-2 hover:text-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          {open ? 'Done' : 'Change'}
+        </button>
+      </p>
+      <p className="text-caption text-ink">{t.text} {inferred.overridden ? 'You chose it.' : inferred.why}</p>
+      {open && (
+        <ChoiceGroup
+          pzId="home.questions.type-option"
+          legend="What kind of project is it?"
+          options={Object.values(PROJECT_TYPES).map((p) => ({ value: p.key, label: p.label, text: p.text }))}
+          value={value}
+          onChange={(v) => onChange(v)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** One question: its title, why, the options or a text box, and Skip / Let Copilot decide. */
+export function Question({ q, answer, answers, onAnswer }) {
+  const id = useId()
+  const set = (value, by = 'you') => onAnswer(q.key, { value, by })
+  const state = answer?.by === 'skipped' ? 'Skipped. You can answer it later.'
+    : answer?.by === 'copilot' ? `Assumed by Copilot: ${q.options ? optionLabel(q.key, answer.value) : answer.value || q.none}. Pick an answer to replace it.`
+      : null
+  return (
+    <fieldset data-pz-id="home.questions.question" data-question={q.key} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
+      <legend className="sr-only">{q.title}</legend>
+      <p aria-hidden="true" className="text-h3 font-semibold text-ink">{q.title}</p>
+      <p id={`${id}-why`} className="-mt-1 text-caption text-ink">Why we ask: {q.why}</p>
+      {q.options ? (
+        <ChoiceGroup pzId="home.questions.option" legend={q.title} describedBy={`${id}-why`} options={q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare />
+      ) : (
+        <TextArea
+          pzId="home.questions.text"
+          label="Your answer"
+          rows={2}
+          value={answer?.by === 'you' ? answer.value : ''}
+          onChange={(e) => set(e.target.value)}
+          placeholder={q.placeholder}
+          hint="Optional."
+          className="resize-y text-body"
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button pzId="home.questions.skip" size="sm" variant="tertiary" onClick={() => onAnswer(q.key, { value: null, by: 'skipped' })} aria-label={`Skip: ${q.title}`}>Skip</Button>
+        <Button pzId="home.questions.decide" size="sm" variant="tertiary" onClick={() => set(decideFor(q.key, answers), 'copilot')} aria-label={`Let Copilot decide: ${q.title}`}>Let Copilot decide</Button>
+        {state && <span role="status" className="text-caption text-ink">{state}</span>}
+      </div>
+    </fieldset>
+  )
+}
+
+/** Radio cards: border, check and "Selected" on the chosen one. */
+export function ChoiceGroup({ pzId, legend, options, value, onChange, describedBy, bare = false }) {
+  const name = useId()
+  const list = (
+    <div role="radiogroup" aria-label={legend} aria-describedby={describedBy} className="grid gap-2 sm:grid-cols-2">
+      {options.map((o) => {
+        const on = value === o.value
+        return (
+          <label key={o.value} data-pz-id={pzId} data-value={o.value}
+            className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-[background-color,border-color] duration-200 ease-out-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-2 border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
+            <input type="radio" name={name} value={o.value} checked={on} onChange={() => onChange(o.value)} className="sr-only" />
+            <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>
+              {on && <Check size={14} strokeWidth={2} />}
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-body font-semibold text-ink">{o.label}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
+              {o.text && <span className="text-caption text-ink">{o.text}</span>}
+            </span>
+          </label>
+        )
+      })}
+    </div>
+  )
+  return bare ? list : <div className="flex flex-col gap-2"><p className="text-caption font-semibold text-ink">{legend}</p>{list}</div>
+}

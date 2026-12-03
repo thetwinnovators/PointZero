@@ -4,16 +4,16 @@
       "id": "page.home",
       "title": "New project",
       "route": "/",
-      "purpose": "Start a project. Choose its kind (Evaluate an idea, or Understand a client), describe the problem, and start.",
+      "purpose": "Start a project: say what you are trying to figure out, answer a few quick questions, and start. There is no mode to choose; the kind of project is inferred and can be changed.",
       "phase": "Define"
     }
   ],
   "components": [
     {
       "id": "home.composer.statement",
-      "label": "Problem statement",
-      "description": "The large box where you describe the problem.",
-      "does": "Holds the problem the whole project analyses. The title is proposed from its first sentence.",
+      "label": "In your own words",
+      "description": "The one box on the start screen, under \"What are you trying to figure out?\".",
+      "does": "Holds what the whole project is about: an idea, a client's problem, or your users. The project name is proposed from its first sentence, and the quick questions skip what it already says.",
       "affects": "Every stage of the analysis reads it.",
       "appearsOn": [
         "page.home"
@@ -21,54 +21,42 @@
       "terms": [
         "problem statement"
       ],
-      "help": "Say what is broken, who it hurts, when it happens and why it matters. At least 40 characters.",
-      "explain": "The problem statement is the basis of the project. Specific statements (who, when, what it costs) give sharper analysis."
+      "help": "Say what you are trying to figure out: who it is about, what happens, and why it matters. At least 40 characters.",
+      "explain": "This is the basis of the project. Specific text (who, when, what it costs) gives sharper analysis, and lets PointZero skip questions it already answers."
     },
     {
       "id": "home.composer.title",
-      "label": "Title",
-      "description": "The project's name, proposed from the problem statement.",
+      "label": "Project name",
+      "description": "The project's name, on the quick questions, proposed from what you wrote.",
       "does": "Names the project in the Projects list and in exports. Once you edit it, PointZero stops proposing.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Keep the proposed title or type your own. A title is required to start.",
+      "help": "Keep the proposed name or type your own. A name is required to start. Client projects are named from the client and the problem instead.",
       "explain": "PointZero proposes a short title from the first sentence of your statement; you can change it."
-    },
-    {
-      "id": "home.composer.research",
-      "label": "Research thoroughly",
-      "description": "Checkbox that turns on web research for this project.",
-      "does": "Lets the project search the web for recent sources, which you confirm before they count as evidence.",
-      "affects": "Whether queries leave this computer; which sources can back the pillars.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Tick Research thoroughly to add recent web sources. Your queries go to your search service.",
-      "explain": "Web research is off unless you turn it on, because your search queries leave this computer. Sources it finds count only after you confirm them."
     },
     {
       "id": "home.composer.start",
       "label": "Start new project",
-      "description": "The primary button under the composer.",
-      "does": "Creates the project and opens it with its first discovery questions.",
+      "description": "The primary button under the quick questions.",
+      "does": "Creates the project with your answers, its type and the outputs they point to, and opens it: Frame for client discovery, the discovery questions otherwise.",
       "affects": "Creates a new project.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Start is available once the statement has at least 40 characters and there is a title. The reason is shown beside it until then.",
-      "explain": "Start saves the project and begins with discovery questions; the six-stage analysis follows once you have answered them."
+      "help": "Start is available once what you wrote has at least 40 characters and there is a project name. Questions you did not answer count as skipped.",
+      "explain": "Start saves the project, the answers you gave (marked as yours, assumed by Copilot, or skipped) and the proposed outputs, then opens it."
     },
     {
       "id": "home.composer.save-draft",
       "label": "Save as draft",
-      "description": "Secondary action under the composer.",
+      "description": "Secondary action under the quick questions.",
       "does": "Saves the project without starting it and opens the Projects list.",
       "affects": "Creates a new project with Draft status.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Use Save as draft to keep an idea for later. It needs a title.",
+      "help": "Use Save as draft to keep the project for later, with the answers so far.",
       "explain": "Saves the problem as a draft project; you can open and start it later from the Projects list."
     },
     {
@@ -86,48 +74,9 @@
       ]
     },
     {
-      "id": "home.mode.idea",
-      "label": "Evaluate an idea",
-      "description": "The first of the two cards at the top of New project.",
-      "does": "Chooses a project that tests whether an idea is worth building: Define, Analyse, Decide, Build, to a scored verdict.",
-      "affects": "Which form and which steps are shown below.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Choose Evaluate an idea when you have an idea and want to know whether to build it.",
-      "explain": "Evaluate an idea is PointZero's original flow: it scores the idea on five pillars and gives a verdict."
-    },
-    {
-      "id": "home.mode.client",
-      "label": "Understand a client",
-      "description": "The second of the two cards at the top of New project.",
-      "does": "Chooses a project that helps you learn about a client's business and users, then form hypotheses to validate with them.",
-      "affects": "Which form and which steps are shown below.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "terms": [
-        "hypothesis"
-      ],
-      "help": "Choose Understand a client when you have a client with a problem and little knowledge of their business.",
-      "explain": "Everything this kind of project produces is a hypothesis until you check it with the client or another real source. It has no verdict."
-    },
-    {
-      "id": "home.client.problem",
-      "label": "The problem, in your words",
-      "description": "The large box in the Understand a client form.",
-      "does": "Holds the client's problem as you understand it; every hypothesis starts from it.",
-      "affects": "The project's title and every later phase.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Describe the problem in at least 40 characters. You add the rest of what you know on the next screen.",
-      "explain": "This is the one thing a client project needs to start. It is marked as known from you."
-    },
-    {
       "id": "home.client.name",
       "label": "Client name",
-      "description": "An optional field in the Understand a client form.",
+      "description": "An optional field in the quick questions, when the project is client discovery.",
       "does": "Names the client in the project's title and intake.",
       "affects": "What Anonymize replaces.",
       "appearsOn": [
@@ -139,7 +88,7 @@
     {
       "id": "home.client.anonymize",
       "label": "Anonymize client",
-      "description": "A checkbox in the Understand a client form.",
+      "description": "A checkbox in the quick questions, when the project is client discovery.",
       "does": "Replaces the client's name with an alias in prompts, the title, reports and file names.",
       "affects": "Everything PointZero writes or sends about this project.",
       "appearsOn": [
@@ -173,33 +122,9 @@
       "explain": "Speech is turned into text on this computer by a local whisper-base model. Your audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
     },
     {
-      "id": "home.client.dictate",
-      "label": "Dictate",
-      "description": "Microphone button beside The problem, in your words.",
-      "does": "Records what you say and adds it to the problem as text. Select it again (Stop) to finish.",
-      "affects": "Adds text to the problem field; nothing is saved until you start or save the project.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Select Dictate, speak, then select Stop. The first time, PointZero downloads its speech model (about 80 MB) once.",
-      "explain": "Speech is turned into text on this computer by a local whisper-base model. Your audio is never sent anywhere; only the model itself is downloaded once, from huggingface.co."
-    },
-    {
-      "id": "home.client.start",
-      "label": "Start new project",
-      "description": "The primary button of the Understand a client form.",
-      "does": "Creates the client project and opens its first phase, Frame, for the rest of the intake.",
-      "affects": "Creates a new project.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Start is available once the problem has at least 40 characters; the reason is shown beside it until then.",
-      "explain": "Start saves what you typed, marked as known from you, and opens Frame."
-    },
-    {
       "id": "home.client.do-it",
       "label": "Do it for me",
-      "description": "Secondary button beside Start on the Understand a client form.",
+      "description": "Secondary button beside Start on the quick questions, for client discovery.",
       "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked Assumed by AI.",
       "affects": "Creates a new project and fills its intake with guesses for you to check.",
       "appearsOn": [
@@ -207,29 +132,6 @@
       ],
       "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Frame and say where it came from once the client confirms it.",
       "explain": "It is Start followed by Guess the rest. Guesses never count as known: the tracker keeps them as things to find out."
-    },
-    {
-      "id": "home.client.improve",
-      "label": "Improve with Copilot",
-      "description": "Button under the Understand a client form.",
-      "does": "Asks Copilot for a sharper version of the client problem, as a draft to apply.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Write a first version of the problem, then select Improve with Copilot.",
-      "explain": "Copilot keeps your facts and adds none; you choose whether to apply its version."
-    },
-    {
-      "id": "home.client.save-draft",
-      "label": "Save as draft",
-      "description": "Secondary action under the Understand a client form.",
-      "does": "Saves the client project without opening it and shows the Projects list.",
-      "affects": "Creates a new project.",
-      "appearsOn": [
-        "page.home"
-      ],
-      "help": "Use Save as draft to keep a client problem for later. It needs some problem text.",
-      "explain": "Saves what you typed, marked as known from you; open it later from the Projects list to continue with Frame."
     },
     {
       "id": "home.composer",
@@ -241,6 +143,149 @@
       ],
       "help": "Pick the kind of project, describe the problem, then select Start new project.",
       "explain": "Only the look sets it apart: everything in it works as before."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.start.example",
+      "label": "Examples",
+      "description": "Three example starts under the box: an idea to test, a client meeting, understanding your users.",
+      "does": "Fills the empty box with the start of a sentence. It chooses nothing; you finish the sentence.",
+      "help": "Click an example to start the sentence, then finish it in your own words.",
+      "explain": "The examples only fill the box. What kind of project it is comes from what you write and the quick questions."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.start.continue",
+      "label": "Continue",
+      "description": "The primary button under the start box.",
+      "does": "Opens the quick questions, skipping any that what you wrote already answers.",
+      "help": "Continue is available once what you wrote has at least 40 characters.",
+      "explain": "PointZero asks three to seven quick questions, in at most two rounds, then proposes what to make."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions",
+      "label": "Quick questions",
+      "description": "The questions after the start box: the situation, what you know, what you want to walk away with, who will see it, your time, and web research.",
+      "does": "Records your answers, which decide the project type and the outputs PointZero proposes.",
+      "help": "Answer, Skip, or Let Copilot decide. Each question says why it is asked.",
+      "explain": "Answers are stored with who gave them: you, Copilot (assumed), or skipped. Nothing is asked that what you wrote already says."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.question",
+      "label": "Question",
+      "description": "One quick question, with why it is asked.",
+      "does": "Takes one answer.",
+      "help": "Pick an answer, or use Skip or Let Copilot decide.",
+      "explain": "Every question can be skipped; a skipped question is recorded as skipped, not guessed."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.option",
+      "label": "Answer",
+      "description": "One answer to a quick question, as a card. The chosen one has a border, a check and the word Selected.",
+      "does": "Chooses this answer.",
+      "help": "Click an answer, or use the arrow keys inside the question.",
+      "explain": "The chosen answer is shown by a border, a check and the word Selected, not by colour alone."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.text",
+      "label": "Your answer",
+      "description": "A text answer to a quick question.",
+      "does": "Records what you type as your answer.",
+      "help": "Optional. Type what you know.",
+      "explain": "What you type is kept as your answer and shown in the report."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.skip",
+      "label": "Skip",
+      "description": "Under each quick question.",
+      "does": "Leaves the question unanswered, recorded as skipped.",
+      "help": "Skip a question you cannot or do not want to answer now.",
+      "explain": "Skipped questions are not guessed; PointZero uses its defaults and says so."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.decide",
+      "label": "Let Copilot decide",
+      "description": "Under each quick question.",
+      "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by Copilot\".",
+      "help": "Let Copilot decide when you are not sure; pick an answer later to replace it.",
+      "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with Copilot turned off. It is always marked as assumed."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.type",
+      "label": "Looks like",
+      "description": "The project type PointZero inferred from your answers: evaluating an idea, client discovery, or idea and users.",
+      "does": "Shows the type and why; Change lets you choose another.",
+      "help": "Use Change if the type is wrong.",
+      "explain": "The type decides what is on offer: a verdict for an idea, hypotheses for a client, masking of the client's name."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.type-change",
+      "label": "Change",
+      "description": "Beside \"Looks like\".",
+      "does": "Shows the three project types to choose from.",
+      "help": "Click Change, then choose the type.",
+      "explain": "Your choice replaces the inferred type and is recorded as yours."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.type-option",
+      "label": "Project type",
+      "description": "One of the three project types.",
+      "does": "Chooses this type for the project.",
+      "help": "Click a type to choose it.",
+      "explain": "Evaluating an idea can end in a verdict; client discovery has hypotheses and no verdict; idea and users has both."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.client",
+      "label": "About the client",
+      "description": "Appears when the project is client discovery: the client's name and Anonymize.",
+      "does": "Records the client's name and whether it is masked.",
+      "help": "The name is optional; turn on Anonymize to keep it out of prompts and reports.",
+      "explain": "The name stays on this computer either way."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.questions.back",
+      "label": "Back",
+      "description": "Under the quick questions.",
+      "does": "Returns to the start box, keeping your answers.",
+      "help": "Use Back to change what you wrote.",
+      "explain": "Your answers are kept; questions that what you wrote now answers are dropped."
     }
   ]
 }

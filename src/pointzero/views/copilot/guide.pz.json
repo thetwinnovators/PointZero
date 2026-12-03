@@ -260,23 +260,19 @@
       "id": "tour.start-sprint",
       "title": "Start a project",
       "page": "page.home",
-      "intro": "From a problem to a running project, in four steps.",
+      "intro": "From what you are figuring out to a running project, in three steps.",
       "steps": [
         {
           "anchor": "home.composer.statement",
-          "text": "Describe the problem: who has it, when it happens, what it costs them. At least 40 characters."
+          "text": "Say what you are trying to figure out: an idea, a client's problem, or your users. Who it is about, what happens, what it costs. At least 40 characters."
         },
         {
-          "anchor": "home.composer.title",
-          "text": "PointZero proposes a title from your statement. Change it if you like."
+          "anchor": "home.start.example",
+          "text": "Or start from an example. It only fills the box; nothing is chosen for you."
         },
         {
-          "anchor": "home.composer.research",
-          "text": "Tick this to let the project search the web for recent sources. Queries leave this computer, so it is off by default."
-        },
-        {
-          "anchor": "home.composer.start",
-          "text": "Start creates the project and writes the first discovery questions. It stays disabled, with the reason beside it, until the statement and title are ready."
+          "anchor": "home.start.continue",
+          "text": "Continue opens a few quick questions, then Start new project creates the project. It stays disabled, with the reason beside it, until what you wrote is ready."
         }
       ]
     },

@@ -72,7 +72,8 @@ describe('core tasks with no Copilot and no help', () => {
 
   it('1. start a project from a problem statement', async () => {
     app('/')
-    fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
+    use(screen.getByRole('button', { name: 'Continue' }))
     use(screen.getByRole('button', { name: 'Start new project' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?run=questions$/))
     expect(store.saved[0].title).toBeTruthy()
@@ -120,11 +121,12 @@ describe('core tasks with no Copilot and no help', () => {
 
   it('7. start a project to understand a client, keeping their name out', async () => {
     app('/')
-    use(screen.getByRole('radio', { name: /Understand a client/ }))
-    fireEvent.change(screen.getByLabelText(/The problem, in your words/), { target: { value: 'Patients keep phoning the pharmacy chain to ask whether repeat prescriptions are ready.' } })
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Patients keep phoning the pharmacy chain to ask whether repeat prescriptions are ready.' } })
+    use(screen.getByRole('button', { name: 'Continue' }))
+    use(screen.getByRole('radio', { name: /^A client's problem/ }))
     fireEvent.change(screen.getByLabelText(/Client name/), { target: { value: 'Northwind' } })
     use(screen.getByLabelText(/Anonymize client/))
-    use(document.querySelector('[data-pz-id="home.client.start"]'))
+    use(document.querySelector('[data-pz-id="home.composer.start"]'))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?phase=frame$/))
     expect(store.saved[0]).toMatchObject({ projectMode: 'client_discovery', anonymize: { enabled: true } })
     expect(await screen.findByRole('heading', { level: 2, name: 'Frame' })).toBeTruthy()

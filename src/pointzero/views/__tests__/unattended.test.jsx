@@ -70,7 +70,7 @@ const inPanel = () => within(panel())
 const T = { timeout: 8000 }
 
 async function askDoIt(statement = HEALTH) {
-  fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: statement } })
+  fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: statement } })
   fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
   await screen.findByRole('complementary', { name: 'Copilot' })
 }

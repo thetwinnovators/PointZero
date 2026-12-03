@@ -63,6 +63,9 @@ const IDEA: Record<string, [unknown, string?]> = {
   toolsUsed: [[m('toolsUsed')]],
   deepResearchEnabled: [true, 'Deep research</th><td>On'],
   source: [m('source')],
+  projectType: ['mixed', 'Idea and users'],
+  intakeAnswers: [{ audience: { value: 'team', label: m('intakeAnswers'), question: 'Who will see the result?', by: 'copilot' } }, `${m('intakeAnswers')} (assumed by Copilot)`],
+  desiredOutputs: [[{ key: 'personas', name: m('desiredOutputs') }], m('desiredOutputs')],
 }
 
 const CLIENT: Record<string, [unknown, string?]> = {
@@ -101,6 +104,9 @@ const CLIENT: Record<string, [unknown, string?]> = {
   toolsUsed: IDEA['toolsUsed']!,
   deepResearchEnabled: IDEA['deepResearchEnabled']!,
   source: IDEA['source']!,
+  projectType: ['client', 'Client discovery'],
+  intakeAnswers: [{ ...(IDEA['intakeAnswers']![0] as object), clientName: { value: 'Northwind', label: 'Northwind', question: "What is the client's name?", by: 'you' } }, IDEA['intakeAnswers']![1]],
+  desiredOutputs: IDEA['desiredOutputs']!,
 }
 
 const build = (samples: Record<string, [unknown, string?]>): SprintItem =>

@@ -214,7 +214,7 @@ describe('loadItem (one project by id)', () => {
   })
 
   it('reads it from the server', async () => {
-    api.getItem.mockResolvedValue({ id: 'p', title: 'P', schemaVersion: 14 })
+    api.getItem.mockResolvedValue({ id: 'p', title: 'P', schemaVersion: 15 })
     await expect(storage.loadItem('p')).resolves.toMatchObject({ id: 'p', title: 'P' })
   })
 
@@ -225,7 +225,7 @@ describe('loadItem (one project by id)', () => {
 
   it('falls back to the browser copy when the server is not answering', async () => {
     api.getItem.mockImplementation(down)
-    localStorage.setItem(KEY, JSON.stringify([{ id: 'p', title: 'Local', schemaVersion: 14 }]))
+    localStorage.setItem(KEY, JSON.stringify([{ id: 'p', title: 'Local', schemaVersion: 15 }]))
     await expect(storage.loadItem('p')).resolves.toMatchObject({ title: 'Local' })
   })
 })

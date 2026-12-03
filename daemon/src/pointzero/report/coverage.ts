@@ -33,6 +33,9 @@ export const COVERAGE: Record<string, Coverage> = {
   createdAt: both('Cover'),
   updatedAt: both('Run details'),
   projectMode: both('Cover'),
+  projectType: both('Run details'),
+  intakeAnswers: both('Run details: answers at the start'),
+  desiredOutputs: both('Run details: outputs chosen at the start'),
   provenance: both('Cover (model) and the (AI) labels'),
   // Brief and framing
   problemStatement: { idea: 'The problem', client: 'Client brief and known facts' },

@@ -70,7 +70,7 @@ const banner = () => screen.queryByText('Copilot is in control. Press Esc to sto
 const T = { timeout: 8000 }
 
 async function askDoIt(statement = HEALTH) {
-  fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: statement } })
+  fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: statement } })
   fireEvent.click(screen.getByRole('button', { name: /Do it for me/ }))
   await screen.findByRole('complementary', { name: 'Copilot' })
 }
@@ -136,7 +136,7 @@ describe('Do it for me with a statement already written (user, 2026-12-02)', () 
     const plan = await inPanel().findByRole('region', { name: 'Plan: start a research project' })
     expect(plan.textContent).toMatch(/Use your problem statement/)
     expect(plan.textContent).not.toMatch(/Approve the problem statement/)
-    expect(screen.getByLabelText(/Problem statement/).value).toBe(mine)
+    expect(screen.getByLabelText(/In your own words/).value).toBe(mine)
   })
 })
 
@@ -153,7 +153,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
 
     // Gate 1: the problem statement, typed into the composer, waits for you.
     await inPanel().findByText('Approve this problem statement?', {}, T)
-    expect(screen.getByLabelText(/Problem statement/).value).toMatch(/^Gym members who lift track workouts/)
+    expect(screen.getByLabelText(/In your own words/).value).toMatch(/^Gym members who lift track workouts/)
     expect(store.saved.some((x) => x.id !== 'old')).toBe(false)                  // nothing created before approval
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
@@ -248,7 +248,7 @@ describe('stopping, pausing, errors (tests 7, 8, 11)', () => {
     await answerHealthQuestions()
     fireEvent.click(inPanel().getByRole('button', { name: 'Start' }))
     await waitFor(() => expect(getDoIt().session.steps[1].status).toBe('running'), T)     // drafting the statement
-    const field = screen.getByLabelText(/^Title/)
+    const field = screen.getByLabelText(/In your own words/)
     const delivered = fireEvent.keyDown(field, { key: 'x' })
     expect(delivered).toBe(false)                                                           // prevented
     await inPanel().findByText('Copilot paused')
@@ -284,7 +284,7 @@ describe('walk-through and trust', () => {
     expect(screen.getByText(/Copilot is showing you how; nothing will change/)).toBeTruthy()
     await inPanel().findByText('Walk-through finished', {}, { timeout: 30000 })
     expect(store.saved).toEqual([])
-    expect(screen.getByLabelText(/Problem statement/).value).toBe(HEALTH)
+    expect(screen.getByLabelText(/In your own words/).value).toBe(HEALTH)
     expect(runSprint).not.toHaveBeenCalled()
   }, 40_000)
 

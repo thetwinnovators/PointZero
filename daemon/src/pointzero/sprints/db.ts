@@ -23,6 +23,11 @@ export function initPointZeroDb(db: Database.Database): void {
 
   // Rows from an earlier schema: the new columns above arrived with their
   // empty defaults, which is all a 3 → 4 upgrade needs.
+  // 14 → 15: three new columns. project_type is filled from project_mode
+  // (client_discovery → client, anything else → idea); the start answers
+  // and chosen outputs stay empty, since older projects had none.
+  db.prepare(`UPDATE sprints SET project_type = CASE WHEN project_mode = 'client_discovery' THEN 'client' ELSE 'idea' END
+    WHERE project_type IS NULL AND (schema_version IS NULL OR schema_version < 15)`).run()
   // 11 → 12: two new columns with empty lists; no data changes.
   // 12 → 13: five new columns with empty lists (D3); no data changes.
   // 13 → 14: new columns with empty lists (the Value Proposition Canvas, and

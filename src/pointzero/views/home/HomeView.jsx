@@ -1,18 +1,18 @@
-// src/pointzero/views/home/HomeView.jsx — the composer, PointZero's home page.
+// src/pointzero/views/home/HomeView.jsx — the start, PointZero's home page.
 //
-// D1 (Client Discovery update §2.4): two cards choose the kind of project.
-// Evaluate an idea (chosen first) shows the problem box below; Understand a
-// client swaps in a short start (the problem, the client's name, Anonymize)
-// and Start opens the full intake in its Frame phase. The timeline under the
-// form shows the chosen kind's steps.
+// One Start (Curated Path update §3.1, CP-1; phase P2): one question, "What
+// are you trying to figure out?", one text box, and three examples that only
+// fill the box. There is no choice of mode. Continue opens a few quick
+// questions (StartQuestions.jsx; the rules are in core/questionnaire.js),
+// which never ask what the text already says; the project type is inferred
+// from the answers and shown as "Looks like: … Change". Start new project
+// saves the answers, the type and the outputs they point to, and opens the
+// workspace for that type: Frame for client discovery, the discovery
+// questions for an idea. The path screen comes in P3.
 //
 // Layout from the user's reference (2026-12-01) in the PRD's light palette:
-// a headline, one large problem box, "Research thoroughly", Start, a strip
-// showing who does each step, and a way to the Projects list ("View all", and an
-// "N in progress" pill). The PRD's required title is proposed from the
-// statement and stays editable; once edited it is never overwritten.
-// Start is disabled until the rules in core/newSprint.js pass, with the first
-// failing rule shown beside it (FR-3).
+// a headline, one large box on a frosted glass panel above the waves, a strip
+// showing who does each step, and a way to the Projects list.
 
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { SLOGAN } from '../../ui/AppFooter.jsx'
@@ -20,16 +20,18 @@ import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
-import ModeCards from './ModeCards.jsx'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
-import { CD_PHASES, DEFAULT_ALIAS, PROBLEM_MIN, validateClientStart, clientProjectTitle } from '../../core/clientDiscovery.js'
+import { TypeTag, Question } from './StartQuestions.jsx'
+import { CD_PHASES, DEFAULT_ALIAS, clientProjectTitle } from '../../core/clientDiscovery.js'
 import { attachmentInfo } from '../../core/api.js'
 import Button from '../../design/components/Button.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { loadItems, saveItem, createItem } from '../../core/storage.js'
 import { validateNewSprint, proposeTitle, STATEMENT_MIN } from '../../core/newSprint.js'
+import { readStart, questionsToAsk, questionOf, inferProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
+import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
@@ -41,13 +43,20 @@ import { ZERO } from '../../design/components/logoPaths.js'
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
 
 const IDEA_STEPS = [
-  { n: 1, phase: 'Define', who: 'You', text: 'State the problem and answer a few discovery questions.' },
-  { n: 2, phase: 'Analyse', who: 'PointZero', text: 'Six stages: the problem, pain points, solutions, feasibility, a scorecard and a report.' },
-  { n: 3, phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Turned on by "Research thoroughly".' },
+  { n: 1, phase: 'Define', who: 'You', text: 'Say what you are figuring out and answer a few quick questions.' },
+  { n: 2, phase: 'Analyse', who: 'PointZero', text: 'The problem, pain points, solutions, feasibility, a scorecard and a report.' },
+  { n: 3, phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Only if you allow web research.' },
   { n: 4, phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
   { n: 5, phase: 'Build', who: 'PointZero', text: 'A PRD, a technical specification and exports.' },
 ]
 const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
+
+// Examples that only fill the box (CP-1): they choose nothing.
+const EXAMPLES = [
+  { label: 'I have an idea I want to test', text: 'I have an idea I want to test: ' },
+  { label: "I'm preparing for a client", text: "I'm preparing for a meeting with my client about " },
+  { label: 'I want to understand my users', text: 'I want to understand my users: ' },
+]
 
 /** Who wrote the statement and the title. A proposed title comes from your own statement, by rule, not by the AI: it is yours. */
 function withOrigins(it, origin) {
@@ -61,35 +70,56 @@ function withOrigins(it, origin) {
   return out
 }
 
+/** The answers as stored (intakeAnswers): every question asked, unanswered ones as skipped, with its wording. */
+function storedAnswers(asked, answers, at) {
+  const out = {}
+  for (const key of new Set([...asked, ...Object.keys(answers)])) {
+    const q = questionOf(key)
+    if (!q) continue
+    const a = answers[key] ?? { value: null, by: 'skipped' }
+    const label = a.value == null || a.value === '' ? null : q.options ? optionLabel(key, a.value) : a.value
+    out[key] = { value: a.value ?? null, label, question: q.title, by: a.by, at }
+  }
+  return out
+}
+
 export default function HomeView() {
   const navigate = useNavigate()
+  const [step, setStep] = useState('start')
   const [statement, setStatement] = useState('')
   const [title, setTitle] = useState('')
   const [titleEdited, setTitleEdited] = useState(false)
-  const [research, setResearch] = useState(false)
   // Who wrote the statement and the title (provenance.js): Copilot's drafts
   // are AI; your typing after that makes them "AI, edited by you".
   const [origin, setOrigin] = useState({})
   const youEdit = (field) => setOrigin((o) => ({ ...o, [field]: o[field] === 'ai' || o[field] === 'ai-edited' ? 'ai-edited' : 'you' }))
-  const [touched, setTouched] = useState({ statement: false, title: false, problem: false })
+  const [touched, setTouched] = useState(false)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const [inProgress, setInProgress] = useState(null)
-  // Which kind of project (D1), and the client start's fields.
-  const [mode, setMode] = useState('idea')
-  // The panel's entrance plays once, on load; switching tabs does not replay it (user, 2026-12-02).
+  // The panel's entrance plays once, on load (user, 2026-12-02).
   const [entering, setEntering] = useState(true)
-  const [problem, setProblem] = useState('')
-  const [clientName, setClientName] = useState('')
+  // The quick questions: what the text said, the first round asked, your answers, a type you chose.
+  const [fromStart, setFromStart] = useState({})
+  const [asked, setAsked] = useState([])
+  const [answers, setAnswers] = useState({})
+  const [typeChoice, setTypeChoice] = useState(null)
   const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
   // Whether the model server is on another computer (CD-14's warning).
   const [remote, setRemote] = useState(false)
+
+  const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
+  const inferred = inferProjectType(all)
+  const type = step === 'questions' ? inferred.type : inferProjectType(readStart(statement)).type
+  const round2 = step === 'questions' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
+  const clientName = String(answers.clientName?.value ?? '')
+
   useEffect(() => {
-    if (mode !== 'client_discovery') return
+    if (type !== 'client') return
     let live = true
     attachmentInfo().then((i) => { if (live) setRemote(!!i?.ollamaRemote) }).catch(() => {})
     return () => { live = false }
-  }, [mode])
+  }, [type])
 
   useEffect(() => {
     let live = true
@@ -100,89 +130,97 @@ export default function HomeView() {
   }, [])
 
   const effectiveTitle = titleEdited ? title : proposeTitle(statement)
+  const research = all.research?.value === 'yes'
 
-  // Copilot drafts into the composer's fields (PRD CP-3); nothing is saved
-  // until the person starts or saves the sprint.
+  // Copilot drafts into the start box (PRD CP-3); nothing is saved until the
+  // person starts or saves the project.
   useEffect(() => setCopilotHost({
     kind: 'composer',
     item: null,
     latest: () => null,
     env: {},
-    // In client mode, Copilot's /improve works on the client problem (user, 2026-12-02).
-    composer: () => (mode === 'client_discovery'
-      ? { title: '', problemStatement: problem, research: false }
-      : { title: effectiveTitle, problemStatement: statement, research }),
+    composer: () => ({ title: effectiveTitle, problemStatement: statement, research }),
     updateField: (field, value, meta = {}) => {
-      if (field === 'problemStatement' && mode === 'client_discovery') { setProblem(value); return }
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
       setOrigin((o) => ({ ...o, [field]: 'restore' in meta ? meta.restore?.by : meta.by ?? 'you' }))
     },
     navigate: () => {},
     typeField: (field, value) => {
-      if (field === 'problemStatement' && mode === 'client_discovery') { setProblem(value); return }
       if (field === 'problemStatement') setStatement(value)
       if (field === 'title') { setTitle(value); setTitleEdited(true) }
     },
-    // Do it for me's "Create the project": the composer's own save, then open it.
+    // Do it for me's "Create the project": the start's own save, then open it.
     createSprint: async ({ title: t, problemStatement }) => {
       const created = withOrigins({ ...createItem(t, problemStatement), deepResearchEnabled: false, researchSettings: null }, origin)
       await saveItem(created)
       return created.id
     },
-  }), [effectiveTitle, statement, research, origin, mode, problem])
-  const check = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
-  const show = (field) => (tried || touched[field]) && check.errors[field]
+  }), [effectiveTitle, statement, research, origin])
 
-  const clientCheck = useMemo(() => validateClientStart({ problem }), [problem])
-  const steps = mode === 'idea' ? IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research })) : CLIENT_STEPS
+  const check = useMemo(() => validateNewSprint({ title: 'Untitled', statement }), [effectiveTitle, statement])
+  const statementError = (tried || touched) && check.errors.statement
+  const titleCheck = useMemo(() => validateNewSprint({ title: effectiveTitle, statement }), [effectiveTitle, statement])
+  const canStart = type === 'client' ? check.ok : titleCheck.ok
+  const steps = type === 'client' ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
 
-  /** Start a client project: save what was typed, and open its Frame phase
-   *  for the rest of the intake. As a draft (user, 2026-12-02): save it and
-   *  open the Projects list instead; any problem text is enough. */
-  async function createClient(draft = false, { guess = false } = {}) {
+  function goQuestions() {
     setTried(true)
-    if (draft ? !problem.trim() : !clientCheck.ok) return
-    setBusy(true)
-    try {
-      const anon = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
-      const p = problem.trim()
-      const name = clientName.trim()
-      const item = markYou(markYou({
-        ...createItem(clientProjectTitle({ clientName: name, problem: p }, anon), p, { mode: 'client_discovery' }),
-        clientProfile: { problemYours: p, ...(name ? { clientName: name } : {}) },
-        // What you typed about the problem and the client's name came from
-        // you; the rest of the intake waits on the next screen.
-        knownUnknown: { problemYours: { state: 'known-client' }, ...(name ? { clientName: { state: 'known-client' } } : {}) },
-        anonymize: anon,
-      }, 'title'), 'problemStatement')
-      await saveItem(item)
-      if (!draft) navigate(`/sprints/${item.id}?phase=frame`, guess ? { state: { guessIntake: true } } : undefined)
-      else {
-        showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
-        navigate('/ideas')
-      }
-    } catch (e) {
-      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
-    } finally {
-      setBusy(false)
-    }
+    if (!check.ok) return
+    const said = readStart(statement)
+    setFromStart(said)
+    // Ask only what is not known; answers already given are kept when you come back.
+    setAsked(questionsToAsk(said, 1).map((q) => q.key))
+    setAnswers((a) => Object.fromEntries(Object.entries(a).filter(([k]) => !said[k])))
+    setTried(false)
+    setEntering(false)
+    setStep('questions')
   }
 
-  async function create(run) {
+  const setAnswer = (key, a) => setAnswers((prev) => ({ ...prev, [key]: a }))
+
+  /** Save the project from the start text and the answers; open it, or the Projects list for a draft. */
+  async function finish({ draft = false, guess = false } = {}) {
     setTried(true)
-    if (run && !check.ok) return
-    if (!run && !effectiveTitle.trim()) return
+    if (draft ? !statement.trim() : !canStart) return
     setBusy(true)
     try {
-      // researchSettings.enabled is what the server checks before any web search;
-      // deepResearchEnabled is kept for older readers.
-      const item = withOrigins({ ...createItem(effectiveTitle.trim(), statement.trim()), deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null }, origin)
+      const at = new Date().toISOString()
+      const keys = [...asked, ...round2.map((q) => q.key), ...(type === 'client' ? ['clientName'] : []), ...Object.keys(fromStart)]
+      const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
+      const desiredOutputs = recommend(all).outputs.map((key) => ({ key, name: outputOf(key).name }))
+      const start = { projectType: type, intakeAnswers, desiredOutputs }
+      const text = statement.trim()
+      let item
+      if (type === 'client') {
+        const anon = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
+        const name = clientName.trim()
+        item = withOrigins({
+          ...createItem(clientProjectTitle({ clientName: name, problem: text }, anon), text, { mode: modeForType(type), type }),
+          ...start,
+          clientProfile: { problemYours: text, ...(name ? { clientName: name } : {}) },
+          // What you typed about the problem and the client's name came from
+          // you; the rest of the intake waits on the next screen.
+          knownUnknown: { problemYours: { state: 'known-client' }, ...(name ? { clientName: { state: 'known-client' } } : {}) },
+          anonymize: anon,
+        }, { ...origin, title: 'you' })
+      } else {
+        // researchSettings.enabled is what the server checks before any web
+        // search; deepResearchEnabled is kept for older readers.
+        item = withOrigins({
+          ...createItem(effectiveTitle.trim(), text, { mode: modeForType(type), type }),
+          ...start,
+          deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null,
+        }, origin)
+      }
       await saveItem(item)
-      if (run) navigate(`/sprints/${item.id}?run=questions`)
-      else {
+      if (draft) {
         showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
         navigate('/ideas')
+      } else if (type === 'client') {
+        navigate(`/sprints/${item.id}?phase=frame`, guess ? { state: { guessIntake: true } } : undefined)
+      } else {
+        navigate(`/sprints/${item.id}?run=questions`)
       }
     } catch (e) {
       showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
@@ -205,84 +243,65 @@ export default function HomeView() {
           <ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
         </Link>
         </div>
-        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px] lg:whitespace-nowrap">{mode === 'idea' ? 'What problem do you want to solve' : 'What is your client trying to solve'}<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
+        <h1 className="text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">What are you trying to figure out<span className="pz-teal-dot">?<span aria-hidden="true">?</span></span></h1>
         <p className="mx-auto max-w-[600px] text-h3 font-normal text-ink">
-          {mode === 'idea'
-            ? 'Say what is broken, who it hurts, when it happens and why it matters. PointZero turns it into a scored, evidence-aware verdict.'
-            : 'Say what you know about the client and their problem. PointZero helps you form hypotheses to check with them.'}
+          {step === 'start'
+            ? 'An idea, a client, or your users: say it in your own words. PointZero asks a few quick questions and proposes what to make.'
+            : 'A few quick questions. Answer, skip, or let Copilot decide; you can change everything later.'}
         </p>
       </div>
 
-      {/* The kind of project and its form sit on one frosted glass panel, so they
-          read as a unit above the waves (user, 2026-12-02). */}
-      {/* The logo's point and zero behind the panel's corners: the teal point
-          bottom left, the white zero top right (user, 2026-12-02). On load they
-          start hidden behind the panel and slide out with a little overshoot,
-          and the panel's content cascades in (base.css, pz-peek, pz-cascade).
-          Hidden on phones, where the panel meets the screen edge. */}
+      {/* The start sits on one frosted glass panel, so it reads as a unit above
+          the waves (user, 2026-12-02). The logo's point and zero peek out
+          behind its corners (base.css, pz-peek, pz-cascade); hidden on phones. */}
       <div className="relative">
       <span aria-hidden="true" className="pz-peek-point pointer-events-none absolute -bottom-4 -left-4 hidden h-12 w-12 bg-focus md:block" />
       <svg aria-hidden="true" focusable="false" viewBox="20 8 40 48" className="pz-peek-zero pointer-events-none absolute -right-6 -top-6 hidden h-[77px] w-16 fill-page md:block">
         <path d={ZERO} fillRule="evenodd" />
       </svg>
       <div data-pz-id="home.composer" className={`pz-glass relative ${entering ? 'pz-cascade ' : ''}flex flex-col gap-5 rounded-none px-5 py-4 md:px-7 md:py-5`}>
-      <ModeCards value={mode} onChange={(m) => { setMode(m); setTried(false); setEntering(false) }} />
 
-      {mode === 'idea' ? (
-      <form
-        className="flex flex-col gap-5"
-        onSubmit={(e) => { e.preventDefault(); create(true) }}
-        noValidate
-      >
+      {step === 'start' ? (
+      <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); goQuestions() }} noValidate>
         <TextArea
           pzId="home.composer.statement"
-          label="Problem statement"
+          label="In your own words"
           required
           rows={3}
           value={statement}
           onChange={(e) => { setStatement(e.target.value); youEdit('problemStatement') }}
-          onBlur={() => setTouched((t) => ({ ...t, statement: true }))}
+          onBlur={() => setTouched(true)}
           placeholder="Example: Independent gym owners lose members in the first 90 days because they cannot see who has stopped coming until the membership lapses."
-          error={show('statement')}
+          error={statementError}
           counter={statement.trim().length < STATEMENT_MIN ? `${statement.trim().length} / ${STATEMENT_MIN}` : null}
           className="resize-y text-body"
-          // Speak the problem instead of typing it, as on the client form (user, 2026-12-02).
+          // Speak instead of typing (user, 2026-12-02): turned into text on this computer.
           action={<DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />}
         />
 
-        <TextField
-          pzId="home.composer.title"
-          label="Title"
-          required
-          value={effectiveTitle}
-          onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
-          onBlur={() => setTouched((t) => ({ ...t, title: true }))}
-          hint={titleEdited ? undefined : 'Proposed from your statement. Edit it if you like.'}
-          error={show('title')}
-          maxLength={160}
-        />
-
-        <Checkbox
-          pzId="home.composer.research"
-          label="Research thoroughly"
-          description="Also search the web for recent sources. Your queries leave this computer and go to your search service."
-          checked={research}
-          onChange={(e) => setResearch(e.target.checked)}
-        />
+        <div className="flex flex-col gap-2">
+          <p id="home-examples" className="text-caption text-ink">Or start from an example. It only fills the box; nothing is chosen for you.</p>
+          <div role="group" aria-labelledby="home-examples" className="flex flex-wrap gap-2">
+            {EXAMPLES.map((x) => (
+              <button key={x.label} type="button" data-pz-id="home.start.example"
+                onClick={() => { setStatement((p) => (p.trim() ? p : x.text)); youEdit('problemStatement') }}
+                className="rounded-sm border border-line bg-page/80 px-3 py-1.5 text-caption font-medium text-ink transition-colors duration-200 ease-out-soft hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <Button pzId="home.composer.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
             Improve with Copilot
           </Button>
-          <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => create(false)} disabled={!effectiveTitle.trim() || busy}>
-            Save as draft
-          </Button>
-          {/* Do it for me sits beside Start (user, 2026-12-02). */}
-          <Button pzId="home.composer.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research })} disabled={busy}>
+          {/* Do it for me sits beside Continue (user, 2026-12-02). */}
+          <Button pzId="home.composer.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
             Do it for me
           </Button>
-          <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy} loading={busy}>
-            Start new project
+          <Button pzId="home.start.continue" type="submit" variant="primary" iconRight={ArrowRight} disabled={!check.ok || busy}>
+            Continue
           </Button>
         </div>
         {!check.ok && (
@@ -290,81 +309,98 @@ export default function HomeView() {
         )}
       </form>
       ) : (
-      <form
-        className="flex flex-col gap-5"
-        onSubmit={(e) => { e.preventDefault(); createClient() }}
-        noValidate
-      >
-        <TextArea
-          pzId="home.client.problem"
-          label="The problem, in your words"
-          required
-          // Speak instead of typing (user, 2026-12-02): turned into text on this computer.
-          action={<DictateButton pzId="home.client.dictate" disabled={busy} onText={(t) => setProblem((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t))} />}
-          rows={3}
-          value={problem}
-          onChange={(e) => setProblem(e.target.value)}
-          onBlur={() => setTouched((t) => ({ ...t, problem: true }))}
-          hint="PointZero builds every hypothesis from this. You add what else you know on the next screen."
-          placeholder="Example: Patients call the pharmacy several times to ask whether a repeat prescription is ready, and staff lose hours a day answering."
-          error={(tried || touched.problem) && clientCheck.errors.problem}
-          counter={problem.trim().length < PROBLEM_MIN ? `${problem.trim().length} / ${PROBLEM_MIN}` : null}
-          className="resize-y text-body"
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            pzId="home.client.name"
-            label="Client name"
-            value={clientName}
-            onChange={(e) => setClientName(e.target.value)}
-            hint="Optional."
-            placeholder="Example: Northwind Pharmacies"
-            maxLength={120}
-          />
-          {anonymize.enabled && (
-            <TextField
-              pzId="home.client.alias"
-              label="Call them"
-              value={anonymize.alias}
-              onChange={(e) => setAnonymize((a) => ({ ...a, alias: e.target.value }))}
-              hint={`Used instead of the name. Empty means "${DEFAULT_ALIAS}".`}
-              placeholder={DEFAULT_ALIAS}
-              maxLength={60}
-            />
-          )}
+      <form data-pz-id="home.questions" className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); finish() }} noValidate>
+        <div className="flex flex-col gap-1">
+          <p className="text-caption text-ink">You wrote</p>
+          <p className="line-clamp-3 text-body text-ink">{statement.trim()}</p>
         </div>
 
-        <Checkbox
-          pzId="home.client.anonymize"
-          label="Anonymize client"
-          description="Replace the client's name in prompts, reports and file names. It stays on this computer either way."
-          checked={anonymize.enabled}
-          onChange={(e) => setAnonymize((a) => ({ ...a, enabled: e.target.checked }))}
-        />
-        {remote && (
+        <TypeTag inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
+
+        <div className="flex flex-col gap-4">
+          {asked.map((k) => (
+            <Question key={k} q={questionOf(k)} answer={answers[k]} answers={all} onAnswer={setAnswer} />
+          ))}
+        </div>
+
+        {type === 'client' && (
+          <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 border-t border-line pt-4">
+            <legend className="sr-only">One more, about the client</legend>
+            <p aria-hidden="true" className="text-h3 font-semibold text-ink">One more, about the client</p>
+            <p className="-mt-2 text-caption text-ink">Why we ask: {questionOf('clientName').why}</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                pzId="home.client.name"
+                label="Client name"
+                value={clientName}
+                onChange={(e) => setAnswer('clientName', { value: e.target.value, by: 'you' })}
+                hint="Optional."
+                placeholder={questionOf('clientName').placeholder}
+                maxLength={120}
+              />
+              {anonymize.enabled && (
+                <TextField
+                  pzId="home.client.alias"
+                  label="Call them"
+                  value={anonymize.alias}
+                  onChange={(e) => setAnonymize((a) => ({ ...a, alias: e.target.value }))}
+                  hint={`Used instead of the name. Empty means "${DEFAULT_ALIAS}".`}
+                  placeholder={DEFAULT_ALIAS}
+                  maxLength={60}
+                />
+              )}
+            </div>
+            <Checkbox
+              pzId="home.client.anonymize"
+              label="Anonymize client"
+              description="Replace the client's name in prompts, reports and file names. It stays on this computer either way."
+              checked={anonymize.enabled}
+              onChange={(e) => setAnonymize((a) => ({ ...a, enabled: e.target.checked }))}
+            />
+          </fieldset>
+        )}
+        {type === 'client' && remote && (
           <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink">
             Your model server is on another computer, so what you type here is sent there to be analysed. Turn on Anonymize to keep the client&apos;s name out of it.
           </p>
         )}
 
+        {type !== 'client' && (
+          <TextField
+            pzId="home.composer.title"
+            label="Project name"
+            required
+            value={effectiveTitle}
+            onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
+            hint={titleEdited ? undefined : 'Proposed from what you wrote. Edit it if you like.'}
+            error={tried && titleCheck.errors.title}
+            maxLength={160}
+          />
+        )}
+
+        <p className="text-caption text-ink">
+          Your answers point to these outputs: {recommend(all).outputs.map((k) => outputOf(k).name).join(', ')}. They are saved with the project.
+        </p>
+
         <div className="flex flex-wrap items-center gap-3">
-          <Button pzId="home.client.improve" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={problem.trim().length < 10 || busy}>
-            Improve with Copilot
+          <Button pzId="home.questions.back" variant="tertiary" icon={ArrowLeft} onClick={() => { setStep('start'); setTried(false) }} disabled={busy}>
+            Back
           </Button>
-          <Button pzId="home.client.save-draft" variant="tertiary" onClick={() => createClient(true)} disabled={!problem.trim() || busy}>
+          <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => finish({ draft: true })} disabled={!statement.trim() || busy}>
             Save as draft
           </Button>
-          {/* Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check. */}
-          <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => createClient(false, { guess: true })} disabled={!clientCheck.ok || busy}>
-            Do it for me
-          </Button>
-          <Button pzId="home.client.start" type="submit" variant="primary" iconRight={ArrowRight} disabled={!clientCheck.ok || busy} loading={busy}>
+          {type === 'client' && (
+            // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
+            <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={Wand2} onClick={() => finish({ guess: true })} disabled={!canStart || busy}>
+              Do it for me
+            </Button>
+          )}
+          <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={type === 'client' ? '' : 'ml-auto'} disabled={!canStart || busy} loading={busy}>
             Start new project
           </Button>
         </div>
-        {!clientCheck.ok && (
-          <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{clientCheck.reason}</p>
+        {!canStart && (
+          <p className="-mt-3 text-right text-caption font-normal text-ink" aria-live="polite">{titleCheck.reason}</p>
         )}
       </form>
       )}
@@ -372,8 +408,8 @@ export default function HomeView() {
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
-        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-ink">{mode === 'idea' ? 'How evaluating an idea runs' : 'How understanding a client runs'}</h2>
-        <StepTimeline steps={steps} label={mode === 'idea' ? 'The steps of evaluating an idea' : 'The phases of understanding a client'} />
+        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-ink">{type === 'client' ? 'How client discovery runs' : 'How it runs'}</h2>
+        <StepTimeline steps={steps} label={type === 'client' ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
       </section>
     </div>
     </TechFrame>

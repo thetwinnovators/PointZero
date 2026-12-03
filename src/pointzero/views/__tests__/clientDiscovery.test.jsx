@@ -14,7 +14,7 @@ vi.mock('../../core/storage.js', () => ({
     store.items = store.items.some((x) => x.id === it.id) ? store.items.map((x) => (x.id === it.id ? structuredClone(it) : x)) : [...store.items, structuredClone(it)]
   }),
   deleteItem: vi.fn(),
-  createItem: (title, problemStatement, { mode = 'idea' } = {}) => ({ id: 'vf_new', title, problemStatement, projectMode: mode, status: 'draft', createdAt: 'x', updatedAt: 'x' }),
+  createItem: (title, problemStatement, { mode = 'idea', type = null } = {}) => ({ id: 'vf_new', title, problemStatement, projectMode: mode, projectType: type, status: 'draft', createdAt: 'x', updatedAt: 'x' }),
 }))
 vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn() }))
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield '' }) }))
@@ -54,34 +54,39 @@ const client = (extra = {}) => ({
 
 beforeEach(() => { store.items = []; store.saved = [] })
 
-describe('New project: the two kinds (CD test 1)', () => {
-  it('Evaluate an idea is chosen by default; Understand a client swaps in its short start', async () => {
+describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 §7 test 2)', () => {
+  it('has no mode to choose; the type follows the answers and can be changed', async () => {
     at('/')
-    const idea = screen.getByRole('radio', { name: /Evaluate an idea/ })
-    expect(idea.checked).toBe(true)
-    expect(screen.getByLabelText(/Problem statement/)).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1, name: 'What problem do you want to solve?' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: /Understand a client/ }))
-    expect(screen.getByRole('heading', { level: 1, name: 'What is your client trying to solve?' })).toBeTruthy()
-    expect(screen.queryByLabelText(/Problem statement/)).toBeNull()
-    expect(screen.getByLabelText(/The problem, in your words/)).toBeTruthy()
-    expect(screen.getByText('How understanding a client runs')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'What are you trying to figure out?' })).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: /^A client's problem/ }))
+    expect(screen.getByText(/Looks like: Client discovery\./)).toBeTruthy()
+    expect(screen.getByText('How client discovery runs')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^Idea and users/ }))
+    expect(screen.getByText(/Looks like: Idea and users\./)).toBeTruthy()
+    expect(screen.getByText(/You chose it\./)).toBeTruthy()
   })
 
   it('starting a client project saves its kind, intake and Anonymize, and opens Frame', async () => {
     at('/')
-    fireEvent.click(screen.getByRole('radio', { name: /Understand a client/ }))
-    const start = document.querySelector('[data-pz-id="home.client.start"]')
-    expect(start.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText(/The problem, in your words/), { target: { value: PROBLEM } })
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('radio', { name: /^A client's problem/ }))
+    const start = document.querySelector('[data-pz-id="home.composer.start"]')
     fireEvent.change(screen.getByLabelText(/Client name/), { target: { value: 'Northwind' } })
     fireEvent.click(screen.getByLabelText(/Anonymize client/))
     expect(await screen.findByText(/model server is on another computer/)).toBeTruthy()
     expect(start.disabled).toBe(false)
     fireEvent.click(start)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?phase=frame'))
+    expect(store.saved[0].intakeAnswers.clientName).toMatchObject({ value: 'Northwind', by: 'you' })
     expect(store.saved[0]).toMatchObject({
       projectMode: 'client_discovery',
+      projectType: 'client',
       clientProfile: { problemYours: PROBLEM, clientName: 'Northwind' },
       knownUnknown: { problemYours: { state: 'known-client' }, clientName: { state: 'known-client' } },
       anonymize: { enabled: true, alias: '' },

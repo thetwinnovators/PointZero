@@ -32,47 +32,72 @@ const pillars = (s) => Object.fromEntries(['Desirability', 'Feasibility', 'Viabi
 beforeEach(() => { store.items = []; store.saved = []; store.deleted = []; resetToasts() })
 afterEach(() => { vi.useRealTimers() })
 
-describe('HomeView', () => {
-  it('keeps Start disabled with the reason until the statement and title are valid', async () => {
+describe('HomeView: one start (Curated Path update P2)', () => {
+  it('keeps Continue disabled with the reason until the text is long enough', async () => {
     at('/', <HomeView />)
-    const start = screen.getByRole('button', { name: 'Start new project' })
-    expect(start.disabled).toBe(true)
+    const go = screen.getByRole('button', { name: 'Continue' })
+    expect(go.disabled).toBe(true)
     expect(screen.getByText('Describe the problem to start.')).toBeTruthy()
-
-    fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Too short.' } })
+    expect(screen.queryByRole('radio')).toBeNull()                                  // no mode to choose (CP-1)
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Too short.' } })
     expect(screen.getByText(/at least 40 characters/)).toBeTruthy()
-
-    fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
-    expect(screen.getByLabelText(/^Title/).value).toBe('Independent gym owners lose members in the first…')
-    expect(start.disabled).toBe(false)
-
-    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'Gym churn' } })
-    fireEvent.change(screen.getByLabelText(/Problem statement/), { target: { value: 'Independent gym owners lose members in the first 90 days, silently.' } })
-    expect(screen.getByLabelText(/^Title/).value).toBe('Gym churn')   // an edited title is never overwritten
-
-    fireEvent.click(screen.getByLabelText(/Research thoroughly/))
-    fireEvent.click(start)
-    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
-    expect(store.saved[0]).toMatchObject({ title: 'Gym churn', deepResearchEnabled: true, researchSettings: { enabled: true } })
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
+    expect(go.disabled).toBe(false)
   })
 
-  it('client form: Improve with Copilot works on the client problem, and Save as draft keeps it for later', async () => {
+  it('examples only fill the box', () => {
     at('/', <HomeView />)
-    fireEvent.click(screen.getByLabelText(/Understand a client/))
+    fireEvent.click(screen.getByRole('button', { name: 'I have an idea I want to test' }))
+    expect(screen.getByLabelText(/In your own words/).value).toBe('I have an idea I want to test: ')
+    expect(screen.getByRole('heading', { level: 1, name: 'What are you trying to figure out?' })).toBeTruthy()
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('asks the quick questions, proposes a name, and saves the answers, type and outputs', async () => {
+    at('/', <HomeView />)
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'Independent gym owners lose members in the first 90 days.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
+    for (const t of ["What's the situation?", 'What do you want to walk away with?', 'Who will see the result?', 'How much time do you have now?']) expect(screen.getByRole('group', { name: t })).toBeTruthy()
+    expect(screen.getAllByText(/^Why we ask:/).length).toBeGreaterThanOrEqual(3)
+
+    expect(screen.getByLabelText(/^Project name/).value).toBe('Independent gym owners lose members in the first…')
+    fireEvent.change(screen.getByLabelText(/^Project name/), { target: { value: 'Gym churn' } })
+    fireEvent.click(screen.getByRole('radio', { name: /^My own idea/ }))
+    expect(screen.getByRole('radio', { name: /^My own idea.*Selected/ }).checked).toBe(true)   // selected: check and word, not colour alone
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Let Copilot decide: How much time/ }))
+    expect(screen.getByText(/Assumed by Copilot: About an hour/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Skip: Who will see/ }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start new project' }))
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/sprints/vf_new?run=questions'))
+    const saved = store.saved[0]
+    expect(saved).toMatchObject({ title: 'Gym churn', projectType: 'idea', deepResearchEnabled: true, researchSettings: { enabled: true } })
+    expect(saved.intakeAnswers.situation).toMatchObject({ value: 'idea', label: 'My own idea', by: 'you' })
+    expect(saved.intakeAnswers.time).toMatchObject({ value: '1h', by: 'copilot' })
+    expect(saved.intakeAnswers.audience).toMatchObject({ value: null, by: 'skipped' })
+    expect(saved.desiredOutputs.map((o) => o.key)).toEqual(['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary'])
+  })
+
+  it('a client start: the situation is not asked again, Improve with Copilot fills the box, Save as draft keeps it', async () => {
+    at('/', <HomeView />)
     const improve = screen.getByRole('button', { name: 'Improve with Copilot' })
-    const draft = screen.getByRole('button', { name: 'Save as draft' })
     expect(improve.disabled).toBe(true)
-    expect(draft.disabled).toBe(true)
-
-    fireEvent.change(screen.getByLabelText(/The problem, in your words/), { target: { value: 'Patients ring the pharmacy' } })
+    fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'My client: patients ring the pharmacy' } })
     expect(improve.disabled).toBe(false)
-    expect(getCopilotHost().composer().problemStatement).toBe('Patients ring the pharmacy')
-    act(() => getCopilotHost().updateField('problemStatement', 'Patients ring the pharmacy repeatedly.', { by: 'copilot' }))
-    expect(screen.getByLabelText(/The problem, in your words/).value).toBe('Patients ring the pharmacy repeatedly.')
+    expect(getCopilotHost().composer().problemStatement).toBe('My client: patients ring the pharmacy')
+    act(() => getCopilotHost().updateField('problemStatement', 'My client: patients ring the pharmacy repeatedly to ask about repeat prescriptions.', { by: 'copilot' }))
+    expect(screen.getByLabelText(/In your own words/).value).toMatch(/repeatedly/)
 
-    fireEvent.click(draft)
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.queryByRole('group', { name: "What's the situation?" })).toBeNull()
+    expect(screen.getByText(/Looks like: Client discovery\./)).toBeTruthy()
+    expect(screen.getByLabelText(/Client name/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/ideas'))
-    expect(store.saved[0]).toMatchObject({ problemStatement: 'Patients ring the pharmacy repeatedly.' })
+    expect(store.saved[0]).toMatchObject({ projectType: 'client', problemStatement: 'My client: patients ring the pharmacy repeatedly to ask about repeat prescriptions.' })
+    expect(store.saved[0].intakeAnswers.situation).toMatchObject({ value: 'client', by: 'start' })
   })
 
   it('one link to your projects, with how many are in progress', async () => {

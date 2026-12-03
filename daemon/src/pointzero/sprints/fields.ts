@@ -39,8 +39,10 @@ export interface FieldSpec {
 // 11: projectMode, clientProfile, knownUnknown, anonymize (Client Discovery D1).
 // 12: hypotheses, hypothesisRuns (the hypothesis register, D2).
 // 13: businessModel, operationsMap, stakeholders, intents, discoveryRuns (D3).
+// 14: valueProposition, personas, journeys, uxFindings, researchPlan, uxSource (D4).
+// 15: projectType, intakeAnswers, desiredOutputs (One Start, P2).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 14
+export const SCHEMA_VERSION = 15
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -170,6 +172,17 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'uxFindings',          column: 'ux_findings_json',      kind: 'json', empty: [], sqlDefault: "'[]'" },
   { key: 'researchPlan',        column: 'research_plan_json',    kind: 'json', empty: [], sqlDefault: "'[]'" },
   { key: 'uxSource',            column: 'ux_source_json',        kind: 'json', empty: null },
+  // ── Schema 15 (One Start, Curated Path update §6, phase P2) ──
+  // What the project looks like: 'idea', 'client' or 'mixed', inferred from
+  // the start questions and changeable (src/pointzero/core/questionnaire.js).
+  // project_mode still picks the workspace until the path-driven one (P4).
+  { key: 'projectType',         column: 'project_type',          kind: 'text', empty: null },
+  // The start questions: { [question]: { value, label, question, by:
+  // 'you' | 'copilot' | 'start' | 'skipped', at } }.
+  { key: 'intakeAnswers',       column: 'intake_answers_json',   kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  // The outputs chosen at the start: [{ key, name, depth?, skip? }]
+  // (src/pointzero/core/outputs.js keys).
+  { key: 'desiredOutputs',      column: 'desired_outputs_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))
