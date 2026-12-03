@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Paperclip, FileText, Eye, Lock, Download, Trash2, X, AlertTriangle } from 'lucide-react'
 import FileDropZone from '../../ui/FileDropZone.jsx'
+import UploadGuide from './UploadGuide.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { PendingReview } from '../../design/components/Badge.jsx'
@@ -194,7 +195,8 @@ export default function AttachmentsPanel({ s }) {
 
   return (
     <Section id="define-files" title="Upload documents" icon={Paperclip}
-      description="Attach notes, interviews or data. For each file you choose whether Copilot may read it; you can change that at any time.">
+      actions={<UploadGuide maxSize={info ? mb(info.maxBytes) : '20 MB'} />}
+      description="Interview notes, survey results, support tickets, figures or competitor research: anything that shows the problem through the people who have it. For each file you choose whether Copilot may read it.">
       {/* Drag and drop, or browse (user, 2026-12-03). */}
       {!pending && (
         <FileDropZone pzId="define.files.attach" onFiles={choose} onBrowse={() => input.current?.click()} disabled={busy}

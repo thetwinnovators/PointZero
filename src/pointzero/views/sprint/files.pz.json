@@ -12,6 +12,39 @@
       "explain": "For every file you choose whether Copilot may read it."
     },
     {
+      "id": "define.files.guide",
+      "label": "What to upload",
+      "description": "Button in the Upload documents title bar.",
+      "does": "Opens a list of the kinds of document that help, and what each should hold.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select What to upload before you attach files to see what is useful.",
+      "explain": "Interview notes, survey results, support tickets, figures, competitor research and your own notes all help."
+    },
+    {
+      "id": "define.files.guide-dialog",
+      "label": "What to upload dialog",
+      "description": "The dialog opened by What to upload.",
+      "does": "Lists the useful document types with what each should contain, and a few tips.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Read it, then close it with Escape or the X.",
+      "explain": "Documents that show the problem through the people who have it make the analysis sharper."
+    },
+    {
+      "id": "define.files.guide-close",
+      "label": "Close",
+      "description": "The X at the top right of the What to upload dialog.",
+      "does": "Closes the dialog.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select it, or press Escape.",
+      "explain": "Nothing changes when you close it."
+    },
+    {
       "id": "define.files.input",
       "label": "File picker",
       "description": "The hidden file picker behind Attach files.",
