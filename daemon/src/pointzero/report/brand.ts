@@ -18,7 +18,11 @@ import { dirname, join } from 'node:path'
 export const BRAND = '#006E74'            // teal 100% — brand primary
 export const ACCENT_ON_LIGHT = '#006E74'  // kickers, icons, rules on white
 export const TEAL_ON_LIGHT = '#005974'    // blue-teal XX — the secondary accent on white
-export const CANVAS = '#002F35'           // teal XX — cover background
+export const CANVAS = '#002F35'           // teal XX — dark surface
+export const MAGENTA = '#881E87'          // purple 100% — the app's Copilot magenta
+// The cover (user, 2026-12-02): teal to magenta, the same two palette colours
+// as the app's Copilot button. White text holds at least 6:1 across it.
+export const COVER_GRADIENT = `linear-gradient(120deg, ${BRAND} 0%, ${MAGENTA} 100%)`
 
 export const TEXT_PRIMARY = '#FFFFFF'                  // on the cover
 export const TEXT_SECONDARY = 'rgba(255,255,255,0.82)' // on the cover

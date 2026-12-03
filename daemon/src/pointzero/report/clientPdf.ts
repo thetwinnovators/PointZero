@@ -12,7 +12,7 @@
 // src/pointzero/core/clientDiscovery.js maskClient.
 
 import { htmlToPdf } from './htmlPdf.js'
-import { wordmark, ACCENT_ON_LIGHT, TEXT_TERTIARY } from './brand.js'
+import { wordmark, TEXT_TERTIARY } from './brand.js'
 import {
   esc, rich, arr, str, pageHead, absent, dateOf, rec, plain, modelLine, CLIENT_LISTS,
   assumptionsSection, reviewSection, attachmentsSection, runSection, reportDocument,
@@ -210,7 +210,7 @@ function cover(it: SprintItem, generatedAt: string): string {
     <div class="brandline">${wordmark(26)}<span class="name">PointZero</span><span class="sub">Client project</span></div>
     <div class="hr-dark"></div>
     <div class="kicker">Understand a client: discovery report</div>
-    ${label ? `<div class="kicker" style="color:${ACCENT_ON_LIGHT}">${esc(label)}</div>` : ''}
+    ${label ? `<div class="kicker flag">${esc(label)}</div>` : ''}
     <h1>${esc(title)}</h1>
     <p class="standfirst">This document contains hypotheses to validate. Each one says where it came from; none is a finding until the client or real users confirm it.${aliasOf(it) ? ` The client's name is replaced by "${esc(aliasOf(it))}".` : ''}</p>
     <div class="score-box">

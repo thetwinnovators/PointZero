@@ -40,7 +40,7 @@ import { htmlToPdf } from './htmlPdf.js'
 import { markdownToHtml } from './markdown.js'
 import {
   fontFace, wordmark,
-  ACCENT_ON_LIGHT, TEAL_ON_LIGHT, BRAND, CANVAS,
+  ACCENT_ON_LIGHT, TEAL_ON_LIGHT, BRAND, CANVAS, COVER_GRADIENT,
   TEXT_PRIMARY, TEXT_SECONDARY, TEXT_TERTIARY,
   INK, INK_SECONDARY, INK_TERTIARY,
   BORDER_DARK, BORDER_LIGHT, WASH,
@@ -233,14 +233,14 @@ function coverPage(it: SprintItem, generatedAt: string): string {
       <span class="sub">Innovation project</span></div>
     <div class="hr-dark"></div>
     <div class="kicker">Innovation project report</div>
-    ${unreviewedLabel(it) ? `<div class="kicker" style="color:${ACCENT_ON_LIGHT}">${esc(unreviewedLabel(it))}</div>` : ''}
+    ${unreviewedLabel(it) ? `<div class="kicker flag">${esc(unreviewedLabel(it))}</div>` : ''}
     ${anyAI(it) ? '<p class="standfirst">Sections marked (AI) were written by the AI; (AI, edited by you) were changed by you after. The score and the verdict are computed by PointZero.</p>' : ''}
     <h1>${esc(title)}</h1>
     ${str(it.title) && str(it.title) !== title ? `<p class="standfirst">Started as: ${esc(str(it.title))}</p>` : ''}
     ${summary ? `<p class="standfirst">${esc(summary)}</p>` : ''}
     ${verdict ? `<div class="score-box">
       <div class="k">Verdict</div>
-      <div class="v words" style="color:${verdictColour(verdict)}">${esc(verdict)}</div>
+      <div class="v words">${esc(verdict)}</div>
       ${provisionalReason(it) ? `<div class="k" style="margin-top:2mm">${esc(provisionalReason(it))}</div>` : ''}
       ${score !== null ? `<div class="k" style="margin-top:4mm">Score</div>
         <div class="v">${score}<span style="font-size:11pt;color:${TEXT_TERTIARY}"> / 100</span></div>
@@ -1065,7 +1065,7 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
   background: #fff; }
 
 .cover { page: cover; break-after: page; width: 297mm; height: 210mm;
-  background: ${CANVAS}; color: ${TEXT_PRIMARY}; padding: 18mm 22mm;
+  background: ${CANVAS}; background-image: ${COVER_GRADIENT}; color: ${TEXT_PRIMARY}; padding: 18mm 22mm;
   position: relative; overflow: hidden; }
 .cover > * { position: relative; }
 .brandline { display: flex; align-items: center; gap: 3.5mm; }
@@ -1073,6 +1073,8 @@ body { font-family: ${BODY_STACK}; color: ${INK}; font-size: 9.9pt; line-height:
   letter-spacing: -.01em; color: #fff; }
 .brandline .sub { font-size: 8pt; color: ${TEXT_TERTIARY}; margin-left: auto;
   letter-spacing: .16em; text-transform: uppercase; }
+/* On the gradient every cover mark is white; the unreviewed label is outlined so it still stands out (RV-8). */
+.kicker.flag { display: inline-block; color: #fff; border: 1px solid rgba(255,255,255,.7); padding: 1.6mm 3mm; margin: 0 0 5mm; }
 .hr-dark { height: 1px; background: ${BORDER_DARK}; margin: 5mm 0 0; }
 .kicker { font-size: 7.5pt; letter-spacing: .26em; text-transform: uppercase;
   color: ${TEXT_SECONDARY}; font-weight: 600; margin: 24mm 0 5mm; }
