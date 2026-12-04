@@ -6,6 +6,7 @@
 // stopped container doesn't spam the console.
 
 import { OLLAMA_CONFIG, addTokenUsage } from './ollamaConfig.js'
+import { thinkOption } from './thinking.js'
 
 let lastErrorAt = 0
 const ERROR_LOG_INTERVAL_MS = 30_000
@@ -108,6 +109,7 @@ export async function generateSummary(text, opts = {}) {
 
   const json = await postJson('/api/generate', {
     model: OLLAMA_CONFIG.model,
+    ...thinkOption(OLLAMA_CONFIG.model),
     prompt,
     stream: false,
     keep_alive: -1,   // keep model resident — eviction adds ~10s cold-start per call
@@ -129,6 +131,7 @@ export async function generateResponse(prompt, opts = {}) {
 
   const json = await postJson('/api/generate', {
     model: OLLAMA_CONFIG.model,
+    ...thinkOption(OLLAMA_CONFIG.model),
     prompt: trimmed,
     stream: false,
     keep_alive: -1,  // keep model loaded indefinitely — used by Telegram bot, cold-start adds ~15s delay
@@ -184,6 +187,8 @@ export async function* streamChat(messages, opts = {}) {
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson' },
       body: JSON.stringify({
         model: opts.model ?? OLLAMA_CONFIG.model,
+        // Thinking off for qwen3 and deepseek-r1, so the answer is not spent on it (user, 2026-12-04).
+        ...thinkOption(opts.model ?? OLLAMA_CONFIG.model),
         messages,
         stream: true,
         keep_alive: -1,   // keep model resident indefinitely — eviction would add ~10s cold-start per reply
@@ -265,6 +270,7 @@ export function warmupOllama() {
   if (!OLLAMA_CONFIG.enabled) return
   postJson('/api/generate', {
     model: OLLAMA_CONFIG.model,
+    ...thinkOption(OLLAMA_CONFIG.model),
     prompt: ' ',
     stream: false,
     keep_alive: -1,
@@ -304,6 +310,7 @@ export async function chatJson(messages, opts = {}) {
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/x-ndjson' },
       body: JSON.stringify({
         model,
+        ...thinkOption(model),
         messages,
         stream:     true,   // ← stream so Ollama stops when connection drops
         format:     'json',

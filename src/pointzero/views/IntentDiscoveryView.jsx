@@ -12,8 +12,9 @@
 // Every renderer falls back to plain markdown when parsing fails, so a
 // hand-edited document is never hidden.
 
-import { AlertTriangle, Check, Circle } from 'lucide-react'
+import { AlertTriangle, Check, Circle, Quote, Lightbulb, HelpCircle } from 'lucide-react'
 import ChatMessage from '../ui/Markdown.jsx'
+import CopyButton from '../ui/CopyButton.jsx'
 import {
   parseLadder, parseAntiGoalCards, parseAntiGoalExercise, parseFuturesExercise, parseVerdict,
   ladderIssues, descentIssues, breachedAntiGoals,
@@ -559,22 +560,30 @@ export function DiscoveryExercise({ section }) {
 /** Framing cards: the request restated, what was inferred, what is unknown. */
 export function DiscoveryFraming({ sections }) {
   if (!sections.length) return null
+  // An icon on each card says what it holds (user, 2026-12-04).
   const TONE = {
-    request:     { accent: 'border-t-ink-muted',       label: 'As stated' },
-    assumptions: { accent: 'border-t-park-accent',     label: 'Inferred, not verified' },
-    questions:   { accent: 'border-t-validate-accent', label: 'Still unknown' },
+    request:     { accent: 'border-t-ink-muted',       label: 'As stated',              icon: Quote,      ink: 'text-ink-soft' },
+    assumptions: { accent: 'border-t-park-accent',     label: 'Inferred, not verified', icon: Lightbulb,  ink: 'text-ink-soft' },
+    questions:   { accent: 'border-t-validate-accent', label: 'Still unknown',          icon: HelpCircle, ink: 'text-validate' },
   }
   return (
     <div className="grid gap-3 lg:grid-cols-3">
-      {sections.map((s) => (
-        <div key={s.id} className={`rounded-md border border-t-2 border-line bg-page p-4 ${TONE[s.id]?.accent ?? ''}`}>
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h4 className="text-body font-semibold text-ink">{s.title}</h4>
-            <span className="text-caption font-normal text-ink-soft">{TONE[s.id]?.label}</span>
+      {sections.map((s) => {
+        const Icon = TONE[s.id]?.icon
+        return (
+        <div key={s.id} data-pz-copy className={`rounded-md border border-t-2 border-line bg-page p-4 ${TONE[s.id]?.accent ?? ''}`}>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
+              {Icon && <Icon size={18} strokeWidth={1.5} className={`shrink-0 self-center ${TONE[s.id].ink}`} aria-hidden="true" />}
+              {s.title}
+            </h4>
+            <span className="ml-auto text-caption font-normal text-ink-soft">{TONE[s.id]?.label}</span>
+            <CopyButton pzId="define.intent.copy" label={`Copy ${s.title}`} text={`${s.title}\n\n${s.body}`} />
           </div>
           <Prose content={s.body} className="text-caption" />
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

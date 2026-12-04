@@ -5,7 +5,8 @@
 // it is approved.
 
 import { useState } from 'react'
-import { Telescope, Check, Pencil, X, Clock } from 'lucide-react'
+import { Check, Pencil, X, Clock } from 'lucide-react'
+import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea } from '../../design/components/Field.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
@@ -129,8 +130,9 @@ export default function Suggested({ proposals, busy, onApprove, onReject, onDefe
     <section aria-labelledby="suggested-heading" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 id="suggested-heading" className="flex items-center gap-2 text-h3 text-heading">
-          <Telescope size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
-          Suggested by Scout ({proposals.length})
+          {/* Agent .0, not "Scout" (user, 2026-12-04). */}
+          <PointIcon size={18} className="text-primary" />
+          Suggested by Agent .0 ({proposals.length})
         </h2>
         <p className="text-body text-ink">Ideas Agent .0 drafted from your interests, not from evidence: each is a hypothesis until real people confirm it. None is in your list or scored until you approve it; Dismiss removes it.</p>
       </div>

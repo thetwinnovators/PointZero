@@ -2,6 +2,7 @@
 // model not installed, a thinking model answering with nothing, or no text.
 import { describe, it, expect } from 'vitest'
 import { checkModelHealth, isThinkingModel } from '../health.js'
+import { thinkOption, thinksUnlessTold } from '../thinking.js'
 import { OLLAMA_CONFIG } from '../ollamaConfig.js'
 
 const tags = (names) => async () => ({ ok: true, json: async () => ({ models: names.map((name) => ({ name, size: 4.7e9 })) }) })
@@ -34,9 +35,19 @@ describe('checkModelHealth', () => {
     OLLAMA_CONFIG.model = 'qwen2.5:7b'
     expect((await checkModelHealth({ fetchImpl: tags(['qwen2.5:7b']), chat: reply('') })).state).toBe('empty')
   })
-  it('flags thinking families by name', () => {
-    expect(['qwen3:14b', 'deepseek-r1:7b', 'gpt-oss:20b'].every(isThinkingModel)).toBe(true)
+  it('flags thinking families that cannot be told not to think', () => {
+    expect(['gpt-oss:20b', 'qwq:32b', 'phi4-reasoning:14b'].every(isThinkingModel)).toBe(true)
+    // qwen3 and deepseek-r1 have their thinking turned off on every request (user, 2026-12-04).
+    expect(['qwen3:8b', 'qwen3:14b', 'deepseek-r1:7b'].some(isThinkingModel)).toBe(false)
     expect(isThinkingModel('qwen2.5:7b')).toBe(false)
     expect(isThinkingModel('qwen3-coder:30b')).toBe(false)
+  })
+  it('asks qwen3 and deepseek-r1 not to think, and leaves other models alone', () => {
+    expect(thinkOption('qwen3:8b')).toEqual({ think: false })
+    expect(thinkOption('registry.ollama.ai/library/deepseek-r1:7b')).toEqual({ think: false })
+    expect(thinkOption('qwen3-coder:30b')).toEqual({})
+    expect(thinkOption('qwen2.5:7b')).toEqual({})
+    expect(thinkOption('gpt-oss:20b')).toEqual({})
+    expect(thinksUnlessTold('qwen3:8b')).toBe(true)
   })
 })

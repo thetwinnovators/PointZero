@@ -75,7 +75,7 @@
       "label": "Installed model",
       "description": "One of the models installed in Ollama.",
       "does": "Makes it the model PointZero uses, and tests it.",
-      "affects": "Every analysis, generation and Scout run.",
+      "affects": "Every analysis, generation and idea suggestion by Agent .0.",
       "appearsOn": [
         "page.settings"
       ],
@@ -444,6 +444,17 @@
       ],
       "help": "Each service is changed in its own card; this list only shows where things stand.",
       "explain": "The list reads the same settings the services use, so it shows their state now."
+    },
+    {
+      "id": "settings.nav.link",
+      "label": "Settings section link",
+      "description": "A link in the list of sections at the left of Settings.",
+      "does": "Scrolls to that section and moves focus to its heading.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "The section you are reading is highlighted as you scroll.",
+      "explain": "The list stays in place while the page scrolls. It shows on wider windows; narrower ones keep one column."
     }
   ]
 }

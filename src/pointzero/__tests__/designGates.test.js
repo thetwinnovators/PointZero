@@ -33,10 +33,10 @@ describe('check-design', () => {
     expect(rules(`--radius-xl: 12px;`, { tokens: true })).toEqual(['radius'])
   })
 
-  it('allows weights 300 to 600 only', () => {
-    expect(rules(`className="font-bold"`)).toEqual(['weight'])
-    expect(rules(`style={{ fontWeight: 700 }}`)).toEqual(['weight'])
-    expect(rules(`font-weight: bold;`)).toEqual(['weight'])
+  it('allows weights 300 to 700 only', () => {
+    expect(rules(`className="font-bold" font-weight: bold; font-weight: 700;`)).toEqual([])
+    expect(rules(`className="font-black"`)).toEqual(['weight'])
+    expect(rules(`font-weight: 800;`)).toEqual(['weight'])
     expect(rules(`className="font-[800]"`)).toEqual(['weight'])
     expect(rules(`className="font-semibold font-light" font-weight: 500;`)).toEqual([])
   })
@@ -65,12 +65,12 @@ RuleTester.it = it
 RuleTester.itOnly = it.only
 describe('export rules', () => {
   const rules = (t) => checkExport('x.js', t).map((f) => f.rule)
-  it('palette colours only, weight 300–600, radius 0–4, no circles', () => {
+  it('palette colours only, weight 300–700, radius 0–4, no circles', () => {
     expect(rules(`color: #231F20; background:#e8f6f7; fill: '006E74'`)).toEqual([])
     expect(rules(`color: #6366f1`)).toEqual(['export-colour'])
     expect(rules(`{ color: '4f46e5' }`)).toEqual(['export-colour'])
-    expect(rules(`{ bold: true }`)).toEqual(['weight'])
-    expect(rules(`font-weight: 700`)).toEqual(['weight'])
+    expect(rules(`{ bold: true } font-weight: 700`)).toEqual([])
+    expect(rules(`font-weight: 800`)).toEqual(['weight'])
     expect(rules(`border-radius: 8px; rx="6"`)).toEqual(['radius', 'radius'])
     expect(rules(`<circle r="3"/>`)).toEqual(['radius'])
   })

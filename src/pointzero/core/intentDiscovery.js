@@ -399,7 +399,116 @@ export const DISCOVERY_STAGES = [
         'named role or function and asks for a concrete fact or decision. Format: "1. [question] — [role]".',
     }),
   },
+  // The intents, one by one (user, 2026-12-04: an Intents tab with the business
+  // problem, the target users, and per intent its statement, what the system
+  // should do and the expected outcome). Last, so it reads the whole analysis.
+  {
+    id: 'intents', label: 'Intents — what each user needs the system to do',
+    payload: (item, prior) => ({
+      systemOverride: `You write the intents section of an intent-driven discovery. ${SHARED_RULES}`,
+      message:
+        `${briefContext(item)}\n\n${briefResearch(item)}\n\n=== THE ANALYSIS SO FAR ===\n${clip(prior, 2200)}\n\n` +
+        'Write one ## section with exactly these ### sub-headings, and nothing else.\n\n' +
+        `## ${INTENTS_HEADING}\n\n` +
+        '### Business Problem\n' +
+        'Two or three sentences: the business problem these intents serve, in plain words, drawn from the core ' +
+        'intent and the verdict above.\n\n' +
+        '### Target Users\n' +
+        'A bulleted list of the user groups, each a bold name followed by one sentence on their situation.\n\n' +
+        '### Intent 1: [a short name]\n' +
+        'Exactly six bullets, each on one line, labelled exactly like this:\n' +
+        '- **Intent statement:** "When [situation], I want to [goal], so I can [result]." In the user\'s terms, solution-neutral.\n' +
+        '- **Context:** two or three sentences on why this intent matters, citing what the analysis above found ' +
+        '(an assumption, an anti-goal, a consequence on the futures wheel, or an open question).\n' +
+        '- **Who it serves:** the target user groups above that hold this intent, and how it differs between them.\n' +
+        '- **What the system should do:** two or three concrete behaviours, separated by semicolons.\n' +
+        '- **Expected outcome:** what changes for the user and for the business, and the signal that shows it ' +
+        'happened. No invented numbers.\n' +
+        '- **Guardrail:** what must not get worse while serving this intent, taken from the anti-goals.\n\n' +
+        'Write three to five intents in this form, numbered Intent 1, Intent 2 and so on.',
+    }),
+  },
 ]
+
+/** The heading of the intents section in the discovery document. */
+export const INTENTS_HEADING = 'Intents'
+
+/** The intents step alone, for a discovery written before it existed. */
+export const INTENTS_STAGE = DISCOVERY_STAGES.find((s) => s.id === 'intents')
+
+/**
+ * The intents section, structured: { problem, users: [{ name, text }],
+ * intents: [{ n, name, statement, context, who, does, outcome, guardrail }] }.
+ * Fields the model left out are ''. Null when there is no intents section.
+ */
+export function parseIntents(md) {
+  const body = sectionBody(md, INTENTS_HEADING)
+  if (!body) return null
+  const subs = {}
+  const intents = []
+  for (const part of body.split(/^###\s+/m).slice(1)) {
+    const nl = part.indexOf('\n')
+    const head = (nl === -1 ? part : part.slice(0, nl)).trim()
+    const text = (nl === -1 ? '' : part.slice(nl + 1)).trim()
+    const m = /^intent\s*(\d+)\s*[:.—–-]?\s*(.*)$/i.exec(head)
+    if (m) {
+      const field = (label) => {
+        const line = text.split(/\r?\n/).find((l) => new RegExp(`^\\s*[-*]?\\s*\\**${label}\\**\\s*:?\\**`, 'i').test(l))
+        return line ? line.replace(new RegExp(`^\\s*[-*]?\\s*\\**${label}\\**\\s*:?\\s*\\**\\s*`, 'i'), '').replace(/\*\*/g, '').trim() : ''
+      }
+      intents.push({
+        n: Number(m[1]), name: m[2].replace(/\*\*/g, '').trim(),
+        statement: field('intent statement').replace(/^"(.*)"$/, '$1'),
+        context: field('context'), who: field('who it serves'),
+        does: field('what the system should do'), outcome: field('expected outcome'), guardrail: field('guardrail'),
+      })
+    } else subs[head.toLowerCase()] = text
+  }
+  const users = (subs['target users'] ?? '').split(/\r?\n/)
+    .map((l) => l.trim()).filter((l) => /^[-*]\s+/.test(l))
+    .map((l) => {
+      const t = l.replace(/^[-*]\s+/, '')
+      const b = /^\*\*(.+?)\*\*\s*[:—–-]?\s*(.*)$/.exec(t)
+      return b ? { name: b[1].trim().replace(/[:—–-]\s*$/, '').trim(), text: b[2].trim() } : { name: '', text: t.replace(/\*\*/g, '') }
+    })
+  const problem = (subs['business problem'] ?? '').replace(/\*\*/g, '').trim()
+  if (!problem && !users.length && !intents.length) return null
+  return { problem, users, intents }
+}
+
+/** The labels each intent's parts are written under, in order. */
+export const INTENT_LABELS = [
+  ['statement', 'Intent statement'], ['context', 'Context'], ['who', 'Who it serves'],
+  ['does', 'What the system should do'], ['outcome', 'Expected outcome'], ['guardrail', 'Guardrail'],
+]
+
+/** One line of markdown: no line breaks inside a bullet. */
+const oneLine = (t) => String(t ?? '').replace(/\s*\r?\n\s*/g, ' ').trim()
+
+/** parseIntents' shape back to the "## Intents" markdown (for edits made on the page). */
+export function formatIntents({ problem = '', users = [], intents = [] } = {}) {
+  const out = [`## ${INTENTS_HEADING}`, '']
+  if (problem.trim()) out.push('### Business Problem', problem.trim(), '')
+  if (users.length) {
+    out.push('### Target Users')
+    for (const u of users) out.push(u.name ? `- **${oneLine(u.name)}:** ${oneLine(u.text)}` : `- ${oneLine(u.text)}`)
+    out.push('')
+  }
+  intents.forEach((it, i) => {
+    out.push(`### Intent ${i + 1}: ${oneLine(it.name)}`.trimEnd())
+    for (const [key, label] of INTENT_LABELS) if (oneLine(it[key])) out.push(`- **${label}:** ${oneLine(it[key])}`)
+    out.push('')
+  })
+  return out.join('\n').trim()
+}
+
+/** The document with its intents section replaced by `section` (or added at the end). */
+export function withIntents(md, section) {
+  const doc = String(md ?? '')
+  const clean = String(section ?? '').trim()
+  const re = new RegExp(`^##\\s+${INTENTS_HEADING}\\s*$[\\s\\S]*?(?=^##\\s+|(?![\\s\\S]))`, 'im')
+  return re.test(doc) ? doc.replace(re, `${clean}\n\n`).trim() : `${doc.trim()}\n\n${clean}`.trim()
+}
 
 /** Legacy single-call payload — kept for the parser tests and any caller that
  *  still wants one shot. The tab uses DISCOVERY_STAGES. */

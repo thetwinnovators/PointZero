@@ -8,9 +8,9 @@
  * Sources: PRD §7 (palette, colour usage, type scale) and the Copilot update
  * §7. Two user rules override the PRD:
  *   - corner radius is only ever 0, 2, 3 or 4 px (PRD said 6/8 px and pills);
- *   - font weight is only ever 300, 400, 500 or 600 (PRD said 700 for H1 and
- *     the score). The larger Tailwind names are pinned to the cap, so a stray
- *     rounded-xl or font-bold still renders inside the rules.
+ *   - font weight is only ever 300, 400, 500, 600 or 700 (Bold added by the
+ *     user, 2026-12-04). The larger Tailwind names are pinned to the cap, so a
+ *     stray rounded-xl or font-black still renders inside the rules.
  * Light mode only: there is no dark variant of anything here.
  */
 
@@ -44,9 +44,9 @@
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-bold: 600;
-  --font-weight-extrabold: 600;
-  --font-weight-black: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 700;
+  --font-weight-black: 700;
 
   /* Type scale (user, 2026-12-03: clearer hierarchy; nothing below 14 px).
      Body 16, small text 14 (the floor), headings stepped well apart.

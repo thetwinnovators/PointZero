@@ -6,16 +6,18 @@
 // freshness thresholds, a connection test, and the privacy notice
 // (research update §3.7).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon } from 'lucide-react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
+import { TechFrame } from '../../design/components/Frame.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, isVisionModel, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
+import { thinksUnlessTold } from '../../lib/llm/thinking.js'
 import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettings, saveCoverSettings } from '../../core/api.js'
 import { resetCovers } from '../../core/coverStore.js'
 import { shareModelChoice } from '../../core/modelSetting.js'
@@ -58,7 +60,7 @@ function ModelSettings() {
   }
 
   return (
-    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Scout's idea suggestions all use the model you choose here.">
+    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Agent .0's idea suggestions all use the model you choose here.">
       <HealthLine health={h.health} checking={h.checking} />
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 
@@ -80,6 +82,8 @@ function ModelSettings() {
                   <AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />Thinking model: stages may come back empty
                 </span>
               )}
+              {/* qwen3 and deepseek-r1: PointZero asks them not to think (user, 2026-12-04). */}
+              {thinksUnlessTold(m.name) && <span className="text-caption font-normal text-ink-soft">Thinking turned off</span>}
             </label>
           ))}
         </fieldset>
@@ -257,20 +261,94 @@ function CopilotSettings() {
   )
 }
 
+/** The sections, in page order, for the side navigation. */
+const SETTINGS_NAV = [
+  { id: 'settings-outside', label: 'Leaves this computer', icon: ShieldCheck },
+  { id: 'settings-model', label: 'Model', icon: Cpu },
+  { id: 'settings-research', label: 'Web research', icon: Globe },
+  { id: 'settings-covers', label: 'Card photos', icon: ImageIcon },
+  { id: 'settings-images', label: 'Image generation', icon: Wand2 },
+  { id: 'settings-copilot', label: 'Agent .0', icon: PointIcon },
+  { id: 'settings-backups', label: 'Backups', icon: Archive },
+]
+
+/**
+ * A fixed list of the sections at the left (user, 2026-12-04: "a fixed left
+ * side navigation to quickly anchor the user to the sections on this page").
+ * The section in view is marked; selecting one scrolls to it and moves focus
+ * to its heading.
+ */
+function SettingsNav() {
+  const [current, setCurrent] = useState(SETTINGS_NAV[0].id)
+  // After a click the chosen section stays marked while the page scrolls to it.
+  const chosenUntil = useRef(0)
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined
+    const seen = new Map()
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null)
+      if (performance.now() < chosenUntil.current) return
+      // At the very bottom the last section is the one in view, even if it is short.
+      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+      const first = end ? SETTINGS_NAV.at(-1) : SETTINGS_NAV.find((s) => seen.get(s.id) != null)
+      if (first) setCurrent(first.id)
+    }, { rootMargin: '-15% 0px -55% 0px' })
+    for (const s of SETTINGS_NAV) { const el = document.getElementById(s.id); if (el) io.observe(el) }
+    return () => io.disconnect()
+  }, [])
+  const go = (e, id) => {
+    e.preventDefault()
+    chosenUntil.current = e.timeStamp + 1200 // same clock as performance.now()
+    const el = document.getElementById(id)
+    if (!el) return
+    el.scrollIntoView({ block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    const h = document.getElementById(`${id}-h`)
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
+    setCurrent(id)
+  }
+  return (
+    <nav aria-label="Settings sections" className="sticky top-24 hidden w-60 shrink-0 self-start lg:block">
+      <p className="px-3 pb-2 text-caption text-ink-soft">On this page</p>
+      {/* The current section is a tint and a teal icon, not a left rule (design rule). */}
+      <ul className="flex flex-col gap-1">
+        {SETTINGS_NAV.map(({ id, label, icon: Icon }) => {
+          const on = id === current
+          return (
+            <li key={id}>
+              <a href={`#${id}`} data-pz-id="settings.nav.link" data-pz-entity-id={id} aria-current={on ? 'location' : undefined}
+                onClick={(e) => go(e, id)}
+                className={`flex items-center gap-2 rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
+                <Icon size={16} strokeWidth={1.5} className={on ? 'text-primary' : 'text-ink-soft'} aria-hidden="true" />
+                {label}
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
 export default function SettingsView() {
   return (
-    <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-h1 text-heading">Settings</h1>
-        <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
+    <TechFrame wide>
+      {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
+      <div className="mx-auto flex max-w-[1200px] items-start gap-10 px-6 py-8">
+        <SettingsNav />
+        <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-5">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-h1 text-heading">Settings</h1>
+            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
+          </div>
+          <OutsideServices />
+          <ModelSettings />
+          <ResearchSettings />
+          <CoverSettings />
+          <ImageGenerationSettings />
+          <CopilotSettings />
+          <BackupSettings />
+        </div>
       </div>
-      <OutsideServices />
-      <ModelSettings />
-      <ResearchSettings />
-      <CoverSettings />
-      <ImageGenerationSettings />
-      <CopilotSettings />
-      <BackupSettings />
-    </div>
+    </TechFrame>
   )
 }

@@ -75,6 +75,9 @@ export default function ReportButton({ item, latest }) {
       <Button pzId="report.download" variant="secondary" size="sm" icon={FileText} loading={busy} onClick={pdf}
         className="rounded-r-none" title={skip.length ? `The report, as a PDF, with the ${chosen} sections you chose.` : `The full report, as a PDF. ${c.text}.`}>
         Download PDF
+        {/* How many sections are completed (user, 2026-12-04: "a number badge that shows the number of completed items"). */}
+        <span aria-hidden="true" className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-primary px-1.5 text-caption leading-none font-semibold text-page tabular-nums">{c.done}</span>
+        <span className="sr-only">({c.done} of {c.total} sections completed)</span>
       </Button>
       <Button pzId="report.menu" variant="secondary" size="icon" icon={ChevronDown} aria-label={`Report: sections and Markdown. ${c.text}`}
         aria-expanded={open} aria-controls="report-panel" onClick={() => setOpen((o) => !o)} className="-ml-px rounded-l-none" />

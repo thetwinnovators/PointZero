@@ -173,9 +173,18 @@ const GO = [
  * text, Go to. Items that do not apply are left out; items that apply but
  * cannot run now carry `disabledReason` (shown on hover).
  */
-export function menuGroups({ manifest, anchorId = null, entityId = null, selection = '', item = null, inSprint = false, toursFor = [], flagTarget = null }) {
+export function menuGroups({ manifest, anchorId = null, entityId = null, selection = '', item = null, inSprint = false, toursFor = [], flagTarget = null, copy = null }) {
   const c = anchorId ? manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId)) : null
   const groups = []
+  // Quick copy (user, 2026-12-04: "right click on any content to do a quick
+  // copy"): the text under the pointer, and the card or section around it.
+  // `copy` is { text, card } with whichever the click landed in.
+  // A selection is copied from its own group below.
+  const copyItems = [
+    !selection.trim() && copy?.text && { id: 'copy-block', label: 'Copy this text' },
+    copy?.card && { id: 'copy-card', label: 'Copy this whole card' },
+  ].filter(Boolean)
+  if (copyItems.length) groups.push({ group: 'Copy', items: copyItems })
   if (anchorId) {
     groups.push({ group: 'Agent .0', items: [
       { id: 'explain', label: c ? `Explain this: ${c.label}` : 'Explain this', shortcut: 'Mod+Shift+E' },
@@ -187,6 +196,7 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
   }
   if (selection.trim()) {
     groups.push({ group: 'Selected text', items: [
+      { id: 'copy-plain', label: 'Copy' },
       { id: 'explain-selection', label: 'Explain this passage' },
       { id: 'copy-selection', label: 'Copy with source' },
       // RV-4: only inside generated content the review queue knows about.

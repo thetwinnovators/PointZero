@@ -1480,12 +1480,159 @@
       "id": "define.intent.tab",
       "label": "Discovery results tab",
       "description": "A tab above the intent-driven discovery results.",
-      "does": "Shows one part of the results: what the analysis reads, the request and assumptions, or one of the four exercises.",
+      "does": "Shows one part of the results: the intents, what the analysis reads, the request and assumptions, or one of the four exercises.",
       "appearsOn": [
         "page.sprint.define"
       ],
       "help": "Pick a tab to read that part of the discovery. The left and right arrow keys move between tabs.",
       "explain": "Only one part is open at a time, so the results stay short. Nothing is hidden from the analysis; it reads them all."
+    },
+    {
+      "id": "define.intent.draft-intents",
+      "label": "Draft intents",
+      "description": "Button on the Intents tab of the discovery results.",
+      "does": "Has Agent .0 write the business problem, the target users, and each intent with its statement, what the system should do and the expected outcome.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use it when the Intents tab is empty, or to write the intents again after you change the discovery.",
+      "explain": "It runs one step on the local model and reads the discovery already written. The other parts of the discovery stay as they are."
+    },
+    {
+      "id": "sprint.section.copy",
+      "label": "Copy section",
+      "description": "Copy icon at the top right of each section of a project.",
+      "does": "Copies the section's text to the clipboard, as it reads on the page, without its buttons.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings"
+      ],
+      "help": "Select it, then paste wherever you need the text. The icon turns to a tick when the copy worked.",
+      "explain": "Right-clicking any text also offers Copy this text and Copy this whole card."
+    },
+    {
+      "id": "define.intent.copy",
+      "label": "Copy card",
+      "description": "Copy icon on a discovery card or an intent card.",
+      "does": "Copies that one card's text to the clipboard.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use it to paste one card into a document or a message.",
+      "explain": "Only that card is copied. The section's own copy icon takes everything in the section."
+    },
+    {
+      "id": "define.intent.problem.edit",
+      "label": "Edit business problem",
+      "description": "Pencil beside the business problem on the Intents tab.",
+      "does": "Opens the business problem for editing.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Double-clicking the text opens it too. Save keeps the change; Cancel or Esc leaves it as it was.",
+      "explain": "Your edit replaces that part of the intents and is marked as yours."
+    },
+    {
+      "id": "define.intent.user.edit",
+      "label": "Edit target user",
+      "description": "Pencil on a target user card.",
+      "does": "Opens that user group for editing, with a way to remove it.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Double-clicking the card opens it too.",
+      "explain": "Edits are saved into the discovery and marked as yours."
+    },
+    {
+      "id": "define.intent.user.add",
+      "label": "Add target user",
+      "description": "Dashed tile after the target user cards.",
+      "does": "Opens a blank card for a new user group and their situation.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Name the group, describe their situation, then select Save.",
+      "explain": "Added users are kept with the intents and are marked as yours."
+    },
+    {
+      "id": "define.intent.card.edit",
+      "label": "Edit intent",
+      "description": "Pencil on an intent card.",
+      "does": "Opens every part of that intent for editing, with a way to remove it.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Double-clicking the card opens it too. Empty parts are left off the card.",
+      "explain": "Edits are saved into the discovery and marked as yours."
+    },
+    {
+      "id": "define.intent.card.add",
+      "label": "Add intent",
+      "description": "Dashed tile after the intent cards.",
+      "does": "Opens a blank intent to fill in: its name, statement, context, who it serves, behaviours, outcome and guardrail.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Fill in what you know; only the parts you write appear on the card.",
+      "explain": "New intents are numbered after the others and are marked as yours."
+    },
+    {
+      "id": "define.intent.edit.name",
+      "label": "Name field",
+      "description": "One-line field in an intent or target user editor.",
+      "does": "Holds the short name of the intent or the user group.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Keep it to a few words.",
+      "explain": "It becomes the card heading."
+    },
+    {
+      "id": "define.intent.edit.text",
+      "label": "Text field",
+      "description": "Text box in an intent, business problem or target user editor.",
+      "does": "Holds one part of what you are editing.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "In What the system should do, separate behaviours with semicolons to list them one a line.",
+      "explain": "Line breaks are joined into one line when saved."
+    },
+    {
+      "id": "define.intent.edit.save",
+      "label": "Save edit",
+      "description": "Save button in an Intents tab editor.",
+      "does": "Saves what you typed into the discovery.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "It is off while every field is empty.",
+      "explain": "The discovery is marked as edited by you."
+    },
+    {
+      "id": "define.intent.edit.cancel",
+      "label": "Cancel edit",
+      "description": "Cancel button in an Intents tab editor.",
+      "does": "Closes the editor without saving.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Esc does the same.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "define.intent.edit.remove",
+      "label": "Remove",
+      "description": "Remove button in an intent or target user editor.",
+      "does": "Takes that intent or user group out of the list.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use it for an item that does not apply.",
+      "explain": "The others are renumbered. Run Redraft intents to start the list again."
     }
   ]
 }

@@ -7,8 +7,9 @@
 // that first; if it cannot be shown it says why (SM-7); if the guide and the
 // page disagree it says so, describes the control in words, and logs the
 // drift (AW-5). Focus moves to the target, the label is announced, Esc ends
-// it (SM-8). The right-click menu appears on described controls and on
-// selected text; Shift+right-click and text fields keep the browser's menu.
+// it (SM-8). The right-click menu appears on described controls, on
+// selected text and on any text (to copy it, user 2026-12-04);
+// Shift+right-click and text fields keep the browser's menu.
 
 import { openFlag } from '../review/flagStore.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -20,6 +21,10 @@ import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../co
 import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
 import { matchShortcut, keyLabel, isMac } from '../../core/copilot/shortcuts.js'
 import { Segmented } from '../../design/components/Misc.jsx'
+import { copyText, textOf } from '../../ui/copyText.js'
+
+/** What "Copy this text" takes: the paragraph, list item, heading or cell under the pointer. */
+const COPY_BLOCK = 'p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, pre, figcaption'
 
 // The keys as Mac and Windows name them.
 const KEY_NAMES = {
@@ -323,6 +328,9 @@ export default function GuideLayer() {
     else if (id === 'draft-evidence') askCopilot(`/evidence ${m.entity}`)
     else if (id === 'research-pillar') askCopilot(`/research ${m.entity}`)
     else if (id === 'copy-text') navigator.clipboard?.writeText(m.text ?? '').then(() => showToast({ severity: 'success', title: 'Copied', durationMs: 2000 }), () => showToast({ severity: 'info', title: 'The browser blocked copying' }))
+    else if (id === 'copy-plain') copyText(m.selection)
+    else if (id === 'copy-block') copyText(m.copy?.text)
+    else if (id === 'copy-card') copyText(m.copy?.card)
     else if (id === 'explain-selection') askCopilot(`/passage ${m.selection}`)
     else if (id === 'flag-selection') openFlag({ target: m.flagTarget, quote: m.selection.trim() })
     else if (id === 'copy-selection') {
@@ -336,12 +344,12 @@ export default function GuideLayer() {
   // ── Global listeners: hover, right-click, shortcuts ──
   useEffect(() => {
     const onOver = (e) => { const el = e.target?.closest?.('[data-pz-id]'); if (el && !el.closest('[data-pz-guide]')) hovered.current = el }
-    const menuFor = (el, x, y, selection, flagTarget = null) => {
+    const menuFor = (el, x, y, selection, flagTarget = null, copy = null) => {
       const item = getCopilotHost()?.latest?.() ?? null
       const anchor = el?.dataset.pzId ?? null
       const entity = el?.dataset.pzEntityId ?? null
-      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)), flagTarget })
-      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', returnFocus: document.activeElement })
+      const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)), flagTarget, copy: copy && { text: !!copy.text, card: !!copy.card } })
+      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', copy, returnFocus: document.activeElement })
     }
     const onContext = (e) => {
       if (e.shiftKey) return                                  // Shift+right-click: the browser's own menu
@@ -349,11 +357,16 @@ export default function GuideLayer() {
       if (e.target?.closest?.('[data-pz-guide]')) return
       const el = e.target?.closest?.('[data-pz-id]')
       const selection = window.getSelection?.()?.toString() ?? ''
-      if (!el && !selection.trim()) return
+      // Any text on the page can be copied (user, 2026-12-04): the block under
+      // the pointer, and the card (or section) it sits in.
+      const blockEl = e.target?.closest?.(COPY_BLOCK)
+      const cardEl = e.target?.closest?.('[data-pz-copy]') ?? e.target?.closest?.('section')
+      const copy = { text: blockEl ? textOf(blockEl) : '', card: cardEl ? textOf(cardEl) : '' }
+      if (!el && !selection.trim() && !copy.text && !copy.card) return
       e.preventDefault()
       const node = window.getSelection?.()?.anchorNode
       const flagTarget = selection.trim() ? ((node?.nodeType === 1 ? node : node?.parentElement)?.closest?.('[data-pz-review-target]')?.dataset.pzReviewTarget ?? null) : null
-      menuFor(el, e.clientX, e.clientY, selection, flagTarget)
+      menuFor(el, e.clientX, e.clientY, selection, flagTarget, copy)
     }
     const onKey = (e) => {
       if (e.key === 'Escape') {

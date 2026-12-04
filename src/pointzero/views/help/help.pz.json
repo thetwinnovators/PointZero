@@ -64,7 +64,7 @@
         "page.help"
       ],
       "help": "Select a project to open it, or Search Help to look the words up in Help.",
-      "explain": "Projects are listed best match first: a word in the name counts more than one in the text. Proposals from Idea Scout are not listed until you keep them."
+      "explain": "Projects are listed best match first: a word in the name counts more than one in the text. Ideas Agent .0 suggests are not listed until you keep them."
     },
     {
       "id": "help.search",

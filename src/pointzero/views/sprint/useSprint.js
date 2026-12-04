@@ -26,7 +26,7 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { contextPressure } from '../../lib/llm/context.js'
 import { debounce } from '../../lib/debounce.js'
 import { showToast } from '../../ui/toastStore.js'
-import { DISCOVERY_STAGES } from '../../core/intentDiscovery.js'
+import { DISCOVERY_STAGES, INTENTS_STAGE, withIntents } from '../../core/intentDiscovery.js'
 import { buildCompetitiveResearchPayload, buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
 import { syncDerived } from '../../core/evidenceOps.js'
 import { markAI, markEdited } from '../../core/provenance.js'
@@ -337,11 +337,48 @@ export function useSprint(id) {
     return { ok: steps === of, stopped, steps, of, message: failure ?? (stopped ? 'Discovery was stopped.' : null) }
   }, [save, setItem])
 
+  /**
+   * The intents step alone, on a discovery that already exists: writes (or
+   * rewrites) its "## Intents" section and leaves the rest as it was.
+   */
+  const generateDiscoveryIntents = useCallback(async () => {
+    const base = latest.current
+    const prior = String(base?.intentDiscovery ?? '')
+    if (!base || !prior.trim()) return { ok: false, message: 'Run the discovery first.' }
+    genAbort.current?.abort()
+    const ctrl = new AbortController()
+    genAbort.current = ctrl
+    setGenerating('intentDiscovery')
+    setGenerateError(null)
+    setDiscoveryStep({ n: 1, of: 1, label: INTENTS_STAGE.label })
+    let part = ''
+    let failure = null
+    try {
+      const { systemOverride, message } = INTENTS_STAGE.payload(base, prior)
+      for await (const chunk of streamChat([{ role: 'system', content: systemOverride }, { role: 'user', content: message }], { signal: ctrl.signal })) {
+        if (ctrl.signal.aborted) break
+        part += chunk
+      }
+      if (!part.trim() && !ctrl.signal.aborted) throw new Error('The model sent back nothing on the intents step. Ollama may be offline, or the model failed to load.')
+    } catch (err) {
+      if (!ctrl.signal.aborted) { failure = String(err?.message ?? err); setGenerateError({ field: 'intentDiscovery', message: failure }) }
+    } finally {
+      setGenerating(null)
+      setDiscoveryStep(null)
+      genAbort.current = null
+    }
+    const stopped = ctrl.signal.aborted
+    if (failure || stopped || !part.trim()) return { ok: false, stopped, message: failure ?? 'Stopped.' }
+    const written = markAI(latest.current, 'intentDiscovery', { model: OLLAMA_CONFIG.model, via: 'generate' })
+    await save({ ...written, intentDiscovery: withIntents(prior, part), updatedAt: now() })
+    return { ok: true, stopped: false, message: null }
+  }, [save])
+
   return {
     item, missing, latest,
     save, editField, apply, refresh,
     run, cancelRun, running, runningStage, progress, runStartedAt,
-    generate, generateQuestions, generateCompetitors, generateIntentDiscovery, stopGenerating,
+    generate, generateQuestions, generateCompetitors, generateIntentDiscovery, generateDiscoveryIntents, stopGenerating,
     generating, discoveryStep, generateError, clearGenerateError: () => setGenerateError(null),
     reportError: (field, message) => setGenerateError({ field, message }),
   }

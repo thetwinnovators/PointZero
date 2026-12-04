@@ -13,6 +13,7 @@ import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TechFrame } from '../../design/components/Frame.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
 import StickyActionBar from '../../ui/StickyActionBar.jsx'
@@ -204,94 +205,97 @@ export default function SprintWorkspace() {
   const nbaBusy = (nba.id === 'run' || nba.id === 'retry-failed') ? s.running : (nba.id === 'generate-questions' || nba.id === 'generate-prd') && !!s.generating
 
   return (
-    <div className="flex flex-col">
-      <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
-        {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
-        {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
-            name, its status, then Outputs and the PDF. The next step is not up
-            here; it sits at the end of the phase, by the work it follows. */}
-        {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
-        <div className="flex w-full flex-col gap-2 px-10">
-          <div className="my-10 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
-              <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
-              <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
-            </nav>
-            <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
-              className="min-w-[12rem] max-w-full flex-1 truncate text-h3 font-semibold text-heading" />
-            {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
-            {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
-            <StatusChip status={s.running ? 'running' : item.status} />
-            {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
-            {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
-            {pendingCount(item) > 0 && !reviewing && (
-              <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pendingCount(item)})</Button>
+    <TechFrame wide>
+      {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
+      <div className="flex flex-col">
+        <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
+          {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
+          {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
+              name, its status, then Outputs and the PDF. The next step is not up
+              here; it sits at the end of the phase, by the work it follows. */}
+          {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
+          <div className="flex w-full flex-col gap-2 px-10">
+            <div className="my-10 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
+                <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
+                <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
+              </nav>
+              <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
+                className="min-w-[12rem] max-w-full flex-1 truncate text-h3 font-semibold text-heading" />
+              {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
+              {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
+              <StatusChip status={s.running ? 'running' : item.status} />
+              {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
+              {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
+              {pendingCount(item) > 0 && !reviewing && (
+                <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pendingCount(item)})</Button>
+              )}
+              {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
+              <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
+              <ReportButton item={item} latest={s.latest} />
+            </div>
+            {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
+            {nameSuggestion(item) && (
+              <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft">
+                <span>Suggested name from the analysis: <span className="font-semibold">{nameSuggestion(item)}</span></span>
+                <Button pzId="sprint.name.use" variant="tertiary" size="sm" onClick={() => s.save(applySuggestedName(s.latest.current))}>Use this</Button>
+                <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
+              </div>
             )}
-            {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
-            <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
-            <ReportButton item={item} latest={s.latest} />
+            <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} />
           </div>
-          {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
-          {nameSuggestion(item) && (
-            <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft">
-              <span>Suggested name from the analysis: <span className="font-semibold">{nameSuggestion(item)}</span></span>
-              <Button pzId="sprint.name.use" variant="tertiary" size="sm" onClick={() => s.save(applySuggestedName(s.latest.current))}>Use this</Button>
-              <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
+        </div>
+
+        {isPractice(item) && <PracticeBanner />}
+        <div ref={phaseRegion} role="region" className="w-full px-10 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
+          {s.generateError && (
+            <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
+              <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
+              <div className="flex-1 text-body text-ink">
+                <p className="font-medium">Generation failed</p>
+                <p>{s.generateError.message} Check that Ollama is running and a model is installed, then try again.</p>
+              </div>
+              <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
             </div>
           )}
-          <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} />
+          {reviewing ? <ReviewView s={s} /> : <View s={s} next={headerKind === 'none' ? nba.id : null} />}
+          {/* The next step, at the end of the phase's work (user, 2026-12-03: it was in
+              the header, away from where it applies). Not shown when the phase already
+              has that action on screen. */}
+          {/* Define always ends on the way forward (user, 2026-12-03: "How would the user
+              know when to move to the next screen?"): Continue to Analyse, locked with the
+              reason until there are answers. */}
+          {!reviewing && phase === 'define' ? (
+            <>
+              <div aria-hidden="true" className="h-8" />
+              <StickyActionBar>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <span className="text-caption font-normal text-ink-soft" id="define-next-reason">
+                    {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
+                  </span>
+                  <Button pzId="define.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('analyse')}
+                    disabled={states.analyse?.state === 'locked'} aria-describedby="define-next-reason">
+                    Continue to Analyse
+                  </Button>
+                </div>
+              </StickyActionBar>
+            </>
+          ) : headerKind !== 'none' && (
+            <>
+              <div aria-hidden="true" className="h-8" />
+              <StickyActionBar>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <span className="text-caption font-normal text-ink-soft" id="nba-reason">{nba.reason}</span>
+                  <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
+                    {nba.label}
+                  </Button>
+                </div>
+              </StickyActionBar>
+            </>
+          )}
+          <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
         </div>
       </div>
-
-      {isPractice(item) && <PracticeBanner />}
-      <div ref={phaseRegion} role="region" className="w-full px-10 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
-        {s.generateError && (
-          <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
-            <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
-            <div className="flex-1 text-body text-ink">
-              <p className="font-medium">Generation failed</p>
-              <p>{s.generateError.message} Check that Ollama is running and a model is installed, then try again.</p>
-            </div>
-            <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
-          </div>
-        )}
-        {reviewing ? <ReviewView s={s} /> : <View s={s} next={headerKind === 'none' ? nba.id : null} />}
-        {/* The next step, at the end of the phase's work (user, 2026-12-03: it was in
-            the header, away from where it applies). Not shown when the phase already
-            has that action on screen. */}
-        {/* Define always ends on the way forward (user, 2026-12-03: "How would the user
-            know when to move to the next screen?"): Continue to Analyse, locked with the
-            reason until there are answers. */}
-        {!reviewing && phase === 'define' ? (
-          <>
-            <div aria-hidden="true" className="h-8" />
-            <StickyActionBar>
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <span className="text-caption font-normal text-ink-soft" id="define-next-reason">
-                  {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
-                </span>
-                <Button pzId="define.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('analyse')}
-                  disabled={states.analyse?.state === 'locked'} aria-describedby="define-next-reason">
-                  Continue to Analyse
-                </Button>
-              </div>
-            </StickyActionBar>
-          </>
-        ) : headerKind !== 'none' && (
-          <>
-            <div aria-hidden="true" className="h-8" />
-            <StickyActionBar>
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <span className="text-caption font-normal text-ink-soft" id="nba-reason">{nba.reason}</span>
-                <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
-                  {nba.label}
-                </Button>
-              </div>
-            </StickyActionBar>
-          </>
-        )}
-        <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
-      </div>
-    </div>
+    </TechFrame>
   )
 }

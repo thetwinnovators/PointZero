@@ -10,7 +10,7 @@
 //              CSS, and every --radius-* token; the one exception is the
 //              named token --radius-pill (rounded-pill), for chips, badges and
 //              radio marks (user, 2026-12-03);
-//   weight     only 300, 400, 500 or 600 (user rule), likewise;
+//   weight     only 300, 400, 500, 600 or 700 (user rule; Bold added 2026-12-04), likewise;
 //   text size  nothing below 14 px (user rule, 2026-12-03): no text-xs, no
 //              text-[Npx] under 14, no CSS font-size under 14 px, and the
 //              --text-* tokens at 14 px or more; the one exception is the
@@ -186,7 +186,7 @@ export function checkBundleFonts(dist) {
   return out
 }
 
-/** Findings for an export file: palette colours only, radius and weight rules, no bold. */
+/** Findings for an export file: palette colours only, radius and weight rules (300–700). */
 export function checkExport(file, text) {
   const out = []
   text.split(/\r?\n/).forEach((line, i) => {
@@ -199,10 +199,9 @@ export function checkExport(file, text) {
     for (const m of line.matchAll(/\b(?:color|fill|lineColor|fontColor|bgColor)\s*:\s*['"]([0-9a-fA-F]{6})['"]/g)) {
       if (!PRD_PALETTE.has(`#${m[1].toUpperCase()}`)) hit('export-colour', `${m[1]} is not a PointZero palette colour`)
     }
-    if (/\bbold\s*:\s*true\b|\bb="1"/.test(line)) hit('weight', 'bold (700) in an export; use semibold (600)')
     for (const m of line.matchAll(/font-?weight\s*:\s*['"]?(\d{3}|bold(?:er)?)/gi)) {
       const n = /^bold/i.test(m[1]) ? 700 : Number(m[1])
-      if (n > 600 || n < 300) hit('weight', `${m[0]}: weight is 300–600`)
+      if (n > 700 || n < 300) hit('weight', `${m[0]}: weight is 300–700`)
     }
     for (const m of line.matchAll(/border-radius\s*:\s*([\d.]+)(px|%)?/gi)) {
       const v = Number(m[1])
@@ -216,7 +215,8 @@ export function checkExport(file, text) {
   return out
 }
 
-const ALLOWED_WEIGHTS = new Set([300, 400, 500, 600])
+// Bold (700) joined the options (user, 2026-12-04: "increase the font weight options to Bold").
+const ALLOWED_WEIGHTS = new Set([300, 400, 500, 600, 700])
 
 /** Rule findings for one file's text. Pure; exported for tests. */
 export function checkSource(file, text, { legacy = false, tokens = false } = {}) {
@@ -280,15 +280,13 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
     }
 
     // Weight
-    for (const m of line.matchAll(/\bfont-\[(\d+)\]/g)) if (!ALLOWED_WEIGHTS.has(Number(m[1]))) hit('weight', i, `${m[0]}: weight is 300–600`)
-    if (!tokens) for (const m of line.matchAll(/\bfont-(bold|extrabold|black|thin|extralight)\b/g)) hit('weight', i, `${m[0]}: weight is light, normal, medium or semibold`)
+    for (const m of line.matchAll(/\bfont-\[(\d+)\]/g)) if (!ALLOWED_WEIGHTS.has(Number(m[1]))) hit('weight', i, `${m[0]}: weight is 300–700`)
+    if (!tokens) for (const m of line.matchAll(/\bfont-(extrabold|black|thin|extralight)\b/g)) hit('weight', i, `${m[0]}: weight is light, normal, medium, semibold or bold`)
     for (const m of line.matchAll(/font-?weight[\w-]*\s*:\s*['"]?([\w-]+)/gi)) {
       const w = m[1].toLowerCase()
       const n = w === 'bold' || w === 'bolder' ? 700 : w === 'normal' ? 400 : w === 'lighter' ? 100 : Number(w)
       if (/^var/.test(w) || w === 'inherit') continue
-      // The one exception (user, 2026-12-04): glass-panel headings are bold, 700.
-      if (n === 700 && /\.pz-panel-heading\s*\{\s*$/.test(line.slice(Math.max(0, m.index - 40), m.index))) continue
-      if (!ALLOWED_WEIGHTS.has(n)) hit('weight', i, `${m[0]}: weight is 300–600`)
+      if (!ALLOWED_WEIGHTS.has(n)) hit('weight', i, `${m[0]}: weight is 300–700`)
     }
   })
   return out
@@ -412,7 +410,7 @@ function main() {
     console.error(`\nFAIL — ${findings.length} finding(s).`)
     process.exit(1)
   }
-  console.log(`PASS — tokens only, radius 0–4 px, weight 300–600, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
+  console.log(`PASS — tokens only, radius 0–4 px, weight 300–700, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

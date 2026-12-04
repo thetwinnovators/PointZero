@@ -12,11 +12,9 @@
 import { OLLAMA_CONFIG } from './ollamaConfig.js'
 import { streamChat } from './ollama.js'
 
-/** Model families that think before answering; flagged in the picker. */
-// qwen3-coder is the exception in its family: it answers without a thinking phase.
-export const THINKING_FAMILIES = /^(qwen3(?!-coder)|deepseek-r1|gpt-oss|magistral|phi4-reasoning|qwq)/i
-
-export const isThinkingModel = (name) => THINKING_FAMILIES.test(String(name ?? ''))
+// Which models think, and which PointZero can tell not to, live in thinking.js.
+import { isThinkingModel } from './thinking.js'
+export { THINKING_FAMILIES, isThinkingModel, thinksUnlessTold } from './thinking.js'
 
 /** Installed models: [{ name, size }] or null when Ollama cannot be reached. */
 export async function listModels(fetchImpl = fetch) {

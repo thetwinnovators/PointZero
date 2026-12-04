@@ -12,15 +12,16 @@ import InterviewAnswers from './InterviewAnswers.jsx'
 import SprintPersonas from './SprintPersonas.jsx'
 import ProblemFraming from './ProblemFraming.jsx'
 import { useState } from 'react'
-import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot } from 'lucide-react'
+import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import CopyButton from '../../ui/CopyButton.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
 import { Section, GeneratedField, GeneratedActions, SubBlock } from './parts.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { interviewView } from '../../core/interviewAnswers.js'
 import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
-import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble } from '../../core/intentDiscovery.js'
+import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble, parseIntents, formatIntents, withIntents } from '../../core/intentDiscovery.js'
 import { downloadDiscoveryHtml } from '../../core/intentDiscoveryExport.js'
 import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
 import { buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
@@ -139,7 +140,7 @@ function IntentDiscovery({ s }) {
           No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
         </p>
       )}
-      {!busy && <DiscoveryResults md={item.intentDiscovery ?? ''} />}
+      {!busy && <DiscoveryResults md={item.intentDiscovery ?? ''} s={s} />}
     </>
   )
 }
@@ -149,12 +150,18 @@ function IntentDiscovery({ s }) {
  * discovery results are tabbed"): what the analysis reads, the request and
  * assumptions, then each exercise. One card, one tab open at a time.
  */
-function DiscoveryResults({ md }) {
+function DiscoveryResults({ md, s }) {
   const parsed = parseIntentDiscovery(md)
   const framing = discoveryPreamble(md)
   const exercises = discoverySections(md)
+  const intents = parseIntents(md)
   const reads = !!parsed && !!(parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest)
+  const any = reads || framing.length > 0 || exercises.length > 0 || !!intents
   const tabs = [
+    // Intents (user, 2026-12-04): first, and shown whenever there is a
+    // discovery, with a way to draft them when this one was written before
+    // the step existed.
+    any && { id: 'intents', label: 'Intents' },
     reads && { id: 'reads', label: 'What the analysis reads' },
     framing.length > 0 && { id: 'framing', label: 'Request and assumptions' },
     ...exercises.map((e) => ({ id: e.id, label: `${e.n}. ${e.title}` })),
@@ -190,8 +197,216 @@ function DiscoveryResults({ md }) {
         {cur === 'reads' && <DiscoveryReads parsed={parsed} />}
         {cur === 'framing' && <DiscoveryFraming sections={framing} />}
         {exercise && <DiscoveryExercise section={exercise} />}
+        {cur === 'intents' && <DiscoveryIntents intents={intents} s={s} />}
       </div>
     </Section>
+  )
+}
+
+/** The parts of one intent, in reading order (user, 2026-12-04: "elaborate the intent and provide additional context"). */
+const INTENT_FIELDS = [
+  ['statement', 'Intent statement', MessageSquare],
+  ['context', 'Context', Info],
+  ['who', 'Who it serves', Users],
+  ['does', 'What the system should do', Cog],
+  ['outcome', 'Expected outcome', Flag],
+  ['guardrail', 'Guardrail', ShieldCheck],
+]
+
+/** Hover on a card you can edit (user, 2026-12-04: "add hover state"). */
+const HOVER = 'transition-[border-color,box-shadow] duration-150 ease-out-soft hover:shadow-pop'
+
+/** "a; b; c" as a list, one behaviour a line; a single sentence stays a paragraph. */
+function IntentText({ text }) {
+  const parts = String(text).split(/\s*;\s*/).map((t) => t.trim()).filter(Boolean)
+  if (parts.length < 2) return <p className="text-body text-ink">{mdText(text)}</p>
+  return <ul className="flex list-disc flex-col gap-2 pl-5 text-body text-ink">{parts.map((t, i) => <li key={i}>{mdText(t)}</li>)}</ul>
+}
+
+/**
+ * An inline form for one part of the Intents tab: `fields` is
+ * [{ key, label, value, short }]; short fields are one line. Save hands back
+ * { key: value }; Escape cancels.
+ */
+function IntentEditor({ fields, onSave, onCancel, onRemove, removeLabel = 'Remove' }) {
+  const [draft, setDraft] = useState(() => Object.fromEntries(fields.map((f) => [f.key, f.value ?? ''])))
+  const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }))
+  const empty = fields.every((f) => !String(draft[f.key]).trim())
+  return (
+    <div className="flex flex-col gap-4" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
+      {fields.map((f) => (f.short
+        ? <TextField key={f.key} pzId="define.intent.edit.name" label={f.label} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />
+        : <TextArea key={f.key} pzId="define.intent.edit.text" label={f.label} rows={3} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button pzId="define.intent.edit.save" variant="secondary" size="sm" icon={Check} disabled={empty} onClick={() => onSave(draft)}>Save</Button>
+        <Button pzId="define.intent.edit.cancel" variant="tertiary" size="sm" onClick={onCancel}>Cancel</Button>
+        {onRemove && <Button pzId="define.intent.edit.remove" variant="tertiary" size="sm" icon={Trash2} className="ml-auto" onClick={onRemove}>{removeLabel}</Button>}
+      </div>
+    </div>
+  )
+}
+
+/** The pencil that opens an editor; double-clicking the card does the same. */
+function EditIcon({ pzId, label, onClick, disabled }) {
+  return <Button pzId={pzId} variant="tertiary" size="icon" icon={Pencil} aria-label={label} title={label} disabled={disabled} onClick={onClick} />
+}
+
+/**
+ * The Intents tab (user, 2026-12-04): the business problem, the target users,
+ * then each intent with its statement, context, who it serves, what the
+ * system should do, the expected outcome and its guardrail. Roomy: each part
+ * of a card is set apart by space and a rule. Every part can be edited on the
+ * page, and target users added (user, 2026-12-04); edits are saved into the
+ * discovery's "## Intents" section and marked as yours.
+ */
+function DiscoveryIntents({ intents, s }) {
+  // What is open for editing: 'problem', 'user:3', 'user:new' or 'intent:2'.
+  const [editing, setEditing] = useState(null)
+  const locked = !!s.generating || s.running
+  const open = (key) => { if (!locked) setEditing(key) }
+  const save = async (next) => {
+    const item = s.latest.current
+    const md = withIntents(item.intentDiscovery ?? '', formatIntents(next))
+    await s.save({ ...markEdited(item, ['intentDiscovery']), intentDiscovery: md, updatedAt: new Date().toISOString() })
+    setEditing(null)
+  }
+  const users = intents?.users ?? []
+  const list = intents?.intents ?? []
+  const base = { problem: intents?.problem ?? '', users, intents: list }
+  const replace = (arr, i, v) => (v == null ? arr.filter((_, j) => j !== i) : arr.map((x, j) => (j === i ? v : x)))
+  // Intents drafted before the fuller format have no context; offer to redraft them.
+  const thin = !!list.length && list.every((it) => !it.context && !it.who && !it.guardrail)
+  // Failures show in the discovery field's own error line (useSprint sets it).
+  const action = (
+    <Button pzId="define.intent.draft-intents" variant={intents && !thin ? 'tertiary' : 'primary'} size="sm" icon={PointIcon}
+      disabled={locked} onClick={() => s.generateDiscoveryIntents()}>
+      {intents ? 'Redraft intents' : 'Draft intents with Agent .0'}
+    </Button>
+  )
+  if (!intents) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="max-w-[80ch] text-body text-ink">This discovery was written before the intents step. Agent .0 can draft them from the analysis above: the business problem, the target users, and what the system should do for each intent.</p>
+        {action}
+      </div>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-10 pt-2">
+      {thin && (
+        <div className="flex flex-wrap items-center gap-4 rounded-md border border-line bg-canvas px-5 py-4">
+          <p className="min-w-[16rem] flex-1 text-body text-ink">These intents were drafted before they carried context. Redraft them to add why each matters, who it serves and the guardrail it must keep.</p>
+          {action}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <h3 className="flex items-center gap-2 text-h3 text-heading"><Target size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Business problem</h3>
+          {editing !== 'problem' && <EditIcon pzId="define.intent.problem.edit" label="Edit the business problem" disabled={locked} onClick={() => open('problem')} />}
+        </div>
+        {editing === 'problem'
+          ? <div className="max-w-[80ch]"><IntentEditor fields={[{ key: 'problem', label: 'Business problem', value: base.problem }]}
+              onSave={(d) => save({ ...base, problem: d.problem })} onCancel={() => setEditing(null)} /></div>
+          : <p className="max-w-[80ch] text-body text-ink" onDoubleClick={() => open('problem')}>{base.problem ? mdText(base.problem) : 'No business problem yet. Select the pencil to write one.'}</p>}
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <h3 className="flex items-center gap-2 text-h3 text-heading"><Users size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Target users ({users.length})</h3>
+        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+          {users.map((u, i) => (
+            <li key={i} className={`flex flex-col gap-2 rounded-md border border-line bg-page px-5 py-4 ${editing === `user:${i}` ? '' : `${HOVER} hover:border-ink-muted`}`}
+              onDoubleClick={() => editing !== `user:${i}` && open(`user:${i}`)}>
+              {editing === `user:${i}` ? (
+                <IntentEditor fields={[{ key: 'name', label: 'User group', value: u.name, short: true }, { key: 'text', label: 'Their situation', value: u.text }]}
+                  onSave={(d) => save({ ...base, users: replace(users, i, { name: d.name.trim(), text: d.text.trim() }) })}
+                  onCancel={() => setEditing(null)} onRemove={() => save({ ...base, users: replace(users, i, null) })} removeLabel="Remove user" />
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="pt-1 text-body font-semibold text-ink">{u.name || 'Target user'}</div>
+                    <EditIcon pzId="define.intent.user.edit" label={`Edit ${u.name || 'this user'}`} disabled={locked} onClick={() => open(`user:${i}`)} />
+                  </div>
+                  {u.text && <p className="text-body text-ink">{mdText(u.text)}</p>}
+                </>
+              )}
+            </li>
+          ))}
+          {editing === 'user:new' ? (
+            <li className="flex flex-col gap-2 rounded-md border border-primary bg-page px-5 py-4">
+              <IntentEditor fields={[{ key: 'name', label: 'User group', value: '', short: true }, { key: 'text', label: 'Their situation', value: '' }]}
+                onSave={(d) => save({ ...base, users: [...users, { name: d.name.trim(), text: d.text.trim() }] })} onCancel={() => setEditing(null)} />
+            </li>
+          ) : (
+            <li className="flex">
+              <button type="button" data-pz-id="define.intent.user.add" disabled={locked} onClick={() => open('user:new')}
+                className="flex min-h-24 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-primary px-5 py-4 text-body font-semibold text-primary transition-[border-color,background-color] duration-150 ease-out-soft hover:border-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:text-ink-muted disabled:border-line disabled:hover:border-line disabled:hover:bg-transparent">
+                <Plus size={18} strokeWidth={1.5} aria-hidden="true" />Add target user
+              </button>
+            </li>
+          )}
+        </ul>
+      </div>
+
+      {(
+        <div className="flex flex-col gap-4">
+          <h3 className="flex items-center gap-2 text-h3 text-heading"><Crosshair size={20} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Intents ({list.length})</h3>
+          <ol className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
+            {list.map((it, i) => {
+              const fields = INTENT_FIELDS.filter(([key]) => it[key])
+              const title = `Intent ${i + 1}${it.name ? `: ${it.name}` : ''}`
+              if (editing === `intent:${i}`) {
+                return (
+                  <li key={i} className="flex flex-col gap-4 rounded-md border border-t-2 border-primary bg-page px-6 py-5">
+                    <h4 className="text-lead text-heading">Edit intent {i + 1}</h4>
+                    <IntentEditor
+                      fields={[{ key: 'name', label: 'Name', value: it.name, short: true }, ...INTENT_FIELDS.map(([key, label]) => ({ key, label, value: it[key] }))]}
+                      onSave={(d) => save({ ...base, intents: replace(list, i, { ...it, ...d }) })}
+                      onCancel={() => setEditing(null)} onRemove={() => save({ ...base, intents: replace(list, i, null) })} removeLabel="Remove intent" />
+                  </li>
+                )
+              }
+              return (
+                <li key={i} data-pz-copy onDoubleClick={() => open(`intent:${i}`)}
+                  className={`flex flex-col rounded-md border border-t-2 border-line border-t-primary bg-page px-6 py-5 ${HOVER} hover:border-x-ink-muted hover:border-b-ink-muted`}>
+                  <div className="flex items-center justify-between gap-3 pb-4">
+                    <h4 className="text-lead text-heading">{title}</h4>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <EditIcon pzId="define.intent.card.edit" label={`Edit intent ${i + 1}`} disabled={locked} onClick={() => open(`intent:${i}`)} />
+                      <CopyButton pzId="define.intent.copy" label={`Copy intent ${i + 1}`}
+                        text={[title, ...fields.map(([key, label]) => `${label}: ${it[key]}`)].join('\n')} />
+                    </div>
+                  </div>
+                  {fields.map(([key, label, Icon]) => (
+                    <div key={key} className="flex flex-col gap-2 border-t border-line py-4 last:pb-0">
+                      <div className="flex items-center gap-2 text-caption text-ink-soft"><Icon size={16} strokeWidth={1.5} aria-hidden="true" />{label}</div>
+                      <IntentText text={it[key]} />
+                    </div>
+                  ))}
+                </li>
+              )
+            })}
+            {/* Add intent (user, 2026-12-04: "allow users to add additional intents"). */}
+            {editing === 'intent:new' ? (
+              <li className="flex flex-col gap-4 rounded-md border border-t-2 border-primary bg-page px-6 py-5">
+                <h4 className="text-lead text-heading">New intent {list.length + 1}</h4>
+                <IntentEditor
+                  fields={[{ key: 'name', label: 'Name', value: '', short: true }, ...INTENT_FIELDS.map(([key, label]) => ({ key, label, value: '' }))]}
+                  onSave={(d) => save({ ...base, intents: [...list, { ...d }] })} onCancel={() => setEditing(null)} />
+              </li>
+            ) : (
+              <li className="flex">
+                <button type="button" data-pz-id="define.intent.card.add" disabled={locked} onClick={() => open('intent:new')}
+                  className="flex min-h-40 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-primary px-6 py-5 text-body font-semibold text-primary transition-[border-color,background-color] duration-150 ease-out-soft hover:border-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:text-ink-muted disabled:border-line disabled:hover:border-line disabled:hover:bg-transparent">
+                  <Plus size={18} strokeWidth={1.5} aria-hidden="true" />Add intent
+                </button>
+              </li>
+            )}
+          </ol>
+        </div>
+      )}
+      {!thin && <div>{action}</div>}
+    </div>
   )
 }
 

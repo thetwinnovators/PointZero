@@ -3,7 +3,8 @@
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import CopyButton from '../../ui/CopyButton.jsx'
 import {
   Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
   Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check,
@@ -17,16 +18,22 @@ import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 
 /** A titled section of a phase. */
 export function Section({ title, icon: Icon, actions, children, description, id }) {
+  const body = useRef(null)
   return (
-    <section id={id} className="rounded-md border border-line bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
+    <section id={id} className="scroll-mt-20 rounded-md border border-line bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
         <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
           {title}
         </h2>
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {actions}
+          {/* Quick copy (user, 2026-12-04): the section's text, as shown. */}
+          <CopyButton pzId="sprint.section.copy" label={`Copy ${typeof title === 'string' ? title : 'this section'}`}
+            target={body} />
+        </div>
       </header>
-      <div className="flex flex-col gap-5 px-6 py-5">
+      <div ref={body} className="flex flex-col gap-5 px-6 py-5">
         {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
         {children}
       </div>
@@ -238,7 +245,8 @@ export function Stepper({ phases, states, current, onSelect }) {
                 <span className="flex items-start gap-2 text-body font-semibold text-ink">
                   <span className={`font-data text-caption font-normal leading-6 ${on ? 'text-primary' : 'text-ink-soft'}`}>{String(i + 1).padStart(2, '0')}</span>
                   <span className="min-w-0">{p.label}</span>
-                  <Icon size={14} strokeWidth={1.5} className={`ml-auto mt-[5px] shrink-0 ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
+                  {/* 20 px at a heavier stroke so the state reads at a glance (user, 2026-12-04: "make the icon legible and clear"). */}
+                  <Icon size={20} strokeWidth={2.25} className={`ml-auto mt-0.5 shrink-0 ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
                   <span className="sr-only">({STEP_WORD[s.state]})</span>
                 </span>
                 <span className="text-caption font-normal text-ink-soft">{s.note}</span>

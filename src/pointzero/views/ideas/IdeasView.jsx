@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
+import { TechFrame } from '../../design/components/Frame.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Segmented, EmptyState, Skeleton } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -71,7 +72,7 @@ const FILTERS = [
   { key: 'status', label: 'Status', options: [['all', 'Any status'], ['in-progress', 'In progress'], ['draft', 'Draft'], ['running', 'Running'], ['complete', 'Complete'], ['partial', 'Partial'], ['failed', 'Failed'], ['legacy', 'Imported']] },
   { key: 'verdict', label: 'Verdict', options: [['all', 'Any verdict'], ['BUILD', 'Build'], ['VALIDATE', 'Validate'], ['PARK', 'Park'], ['DROP', 'Drop'], ['none', 'No verdict yet']] },
   { key: 'decision', label: 'Decision', options: [['all', 'Any decision'], ['validated', 'Validated'], ['parked', 'Parked'], ['dropped', 'Dropped'], ['none', 'Not decided']] },
-  { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Scout']] },
+  { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Agent .0']] },
 ]
 
 function Select({ filterKey, label, value, options, onChange }) {
@@ -203,84 +204,87 @@ export default function IdeasView() {
     try {
       const res = await scoutIdeas()
       if (res.state === 'saved') {
-        showToast({ severity: 'success', title: `Scout suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They wait on the Review page under “Suggested by Scout”.', durationMs: 8000,
+        showToast({ severity: 'success', title: `Agent .0 suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They wait on the Review page under “Suggested by Agent .0”.', durationMs: 8000,
           actions: [{ label: 'Open Review', onClick: (id) => { dismissToast(id); navigate('/review') } }] })
         await refresh()
       } else if (res.state === 'insufficient-evidence') {
-        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Scout works from them.' })
+        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Agent .0 works from them.' })
       } else if (res.state === 'llm-failed') {
-        showToast({ severity: 'warning', title: 'Scout could not run', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.` })
+        showToast({ severity: 'warning', title: 'Agent .0 could not suggest ideas', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.` })
       } else {
         showToast({ severity: 'info', title: 'No new ideas', body: res.skippedDuplicates > 0 ? `${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} repeated projects you already have.` : 'Nothing well grounded this time. Try again after more projects.' })
       }
     } catch (e) {
-      showToast({ severity: 'error', title: 'Scout failed', body: `${e?.message ?? e}. Check that the PointZero server is running.` })
+      showToast({ severity: 'error', title: 'Suggesting ideas failed', body: `${e?.message ?? e}. Check that the PointZero server is running.` })
     } finally { setScouting(false) }
   }
 
   return (
-    <div className="flex w-full flex-col gap-6 px-10 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1 text-heading">Projects</h1>
-          <p className="text-body text-ink">Every project, its score, the evidence behind it and its verdict.</p>
+    <TechFrame wide>
+      {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
+      <div className="flex w-full flex-col gap-6 px-10 py-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-h1 text-heading">Projects</h1>
+            <p className="text-body text-ink">Every project, its score, the evidence behind it and its verdict.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare projects</Button>
+            <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
+              {scouting ? 'Scouting…' : 'Suggest ideas'}
+            </Button>
+            <Button pzId="ideas.new-sprint" variant="primary" icon={Plus} to="/">New project</Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare projects</Button>
-          <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
-            {scouting ? 'Scouting…' : 'Suggest ideas'}
-          </Button>
-          <Button pzId="ideas.new-sprint" variant="primary" icon={Plus} to="/">New project</Button>
-        </div>
-      </div>
 
-      {loadError && (
-        <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-4 py-3 text-body text-ink">
-          Could not load your projects: {loadError}. Check that the PointZero server is running, then
-          <Button pzId="ideas.reload" variant="tertiary" size="sm" onClick={refresh} className="ml-1">try again</Button>
-        </div>
-      )}
+        {loadError && (
+          <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-4 py-3 text-body text-ink">
+            Could not load your projects: {loadError}. Check that the PointZero server is running, then
+            <Button pzId="ideas.reload" variant="tertiary" size="sm" onClick={refresh} className="ml-1">try again</Button>
+          </div>
+        )}
 
-      {scouting && <Generating label="Scout is suggesting ideas from your projects…" />}
+        {scouting && <Generating label="Agent .0 is suggesting ideas from your projects…" />}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full sm:w-72">
-          <TextField pzId="ideas.search" label="Search by title" type="search" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Title contains…" />
-        </div>
-        {FILTERS.map((f) => (
-          <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
-        ))}
-        <div className="ml-auto">
-          <Segmented
-            pzId="ideas.view-toggle"
-            label="Show as"
-            value={view}
-            onChange={changeView}
-            options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
-          />
-        </div>
-      </div>
-
-      {items === null && !loadError ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading projects">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}
-        </div>
-      ) : total === 0 && !loadError ? (
-        <EmptyState icon={Lightbulb} title="No projects yet" action={<Button pzId="ideas.empty.start" variant="primary" icon={Plus} to="/">Start a project</Button>}>
-          Describe a problem and PointZero analyses it, scores it and tells you whether to build, validate, park or drop it.
-        </EmptyState>
-      ) : rows.length === 0 && filtered ? (
-        <EmptyState icon={SearchX} title="No projects match" action={<Button pzId="ideas.clear-filters" onClick={() => setParams({}, { replace: true })}>Clear search and filters</Button>}>
-          {total} project{total === 1 ? ' is' : 's are'} hidden by the search or filters.
-        </EmptyState>
-      ) : (
-        <div className="flex flex-col gap-8">
-          {GROUPS.map((g) => (
-            <ProjectGroup key={g.key} group={g} rows={rows.filter((r) => !!r.client === g.client)} view={view}
-              sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-72">
+            <TextField pzId="ideas.search" label="Search by title" type="search" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Title contains…" />
+          </div>
+          {FILTERS.map((f) => (
+            <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
           ))}
+          <div className="ml-auto">
+            <Segmented
+              pzId="ideas.view-toggle"
+              label="Show as"
+              value={view}
+              onChange={changeView}
+              options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
+            />
+          </div>
         </div>
-      )}
-    </div>
+
+        {items === null && !loadError ? (
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading projects">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-56" />)}
+          </div>
+        ) : total === 0 && !loadError ? (
+          <EmptyState icon={Lightbulb} title="No projects yet" action={<Button pzId="ideas.empty.start" variant="primary" icon={Plus} to="/">Start a project</Button>}>
+            Describe a problem and PointZero analyses it, scores it and tells you whether to build, validate, park or drop it.
+          </EmptyState>
+        ) : rows.length === 0 && filtered ? (
+          <EmptyState icon={SearchX} title="No projects match" action={<Button pzId="ideas.clear-filters" onClick={() => setParams({}, { replace: true })}>Clear search and filters</Button>}>
+            {total} project{total === 1 ? ' is' : 's are'} hidden by the search or filters.
+          </EmptyState>
+        ) : (
+          <div className="flex flex-col gap-8">
+            {GROUPS.map((g) => (
+              <ProjectGroup key={g.key} group={g} rows={rows.filter((r) => !!r.client === g.client)} view={view}
+                sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} />
+            ))}
+          </div>
+        )}
+      </div>
+    </TechFrame>
   )
 }

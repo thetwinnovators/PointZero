@@ -153,13 +153,13 @@ describe('IdeasView', () => {
     expect(within(card).getByLabelText('5 of 5 pillars scored')).toBeTruthy()
     expect(within(card).getByRole('meter', { name: 'Evidence coverage' }).getAttribute('aria-valuetext')).toBe('0 of 5 pillars backed')
     expect(within(card).getByText('Validate')).toBeTruthy()     // capped: no evidence
-    expect(screen.queryByText(/Suggested by Scout/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
+    expect(screen.queryByText(/Suggested by Agent .0/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)
   })
 
   it('puts the Scout suggestions on the Review page, labelled AI and Hypothesis', async () => {
     at('/review', <ReviewIndex />)
-    const section = (await screen.findByRole('heading', { name: /Suggested by Scout \(1\)/ })).closest('section')
+    const section = (await screen.findByRole('heading', { name: /Suggested by Agent \.0 \(1\)/ })).closest('section')
     const card = within(section).getByRole('article')
     expect(within(card).getByText('Hypothesis')).toBeTruthy()
     expect(within(card).getByText('AI')).toBeTruthy()

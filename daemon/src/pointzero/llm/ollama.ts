@@ -16,6 +16,13 @@
 export const NUM_CTX = 4096
 export const DEFAULT_MODEL = 'qwen2.5:7b'
 
+// Thinking off for the families Ollama can switch (qwen3, deepseek-r1), so a
+// reply is not spent on a hidden thinking phase (user, 2026-12-04). Kept in
+// step with src/pointzero/lib/llm/thinking.js.
+const SWITCHABLE_THINKING = /^(qwen3(?!-coder)|deepseek-r1)/i
+export const thinkOption = (model: string): { think?: false } =>
+  (SWITCHABLE_THINKING.test(String(model).replace(/^.*\//, '')) ? { think: false } : {})
+
 export interface GenerateOptions { temperature?: number; timeoutMs?: number; model?: string; maxTokens?: number }
 
 export interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
@@ -53,7 +60,7 @@ export class OllamaClient {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model, prompt: text, stream: false, keep_alive: -1,
+        model, ...thinkOption(model), prompt: text, stream: false, keep_alive: -1,
         options: { temperature: opts.temperature ?? 0.3, num_ctx: NUM_CTX, num_predict: opts.maxTokens ?? -1 },
       }),
       signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
@@ -80,7 +87,7 @@ export class OllamaClient {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        model, messages, stream: true, keep_alive: -1,
+        model, ...thinkOption(model), messages, stream: true, keep_alive: -1,
         ...(opts.format ? { format: opts.format } : {}),
         options: {
           temperature: opts.temperature ?? 0.3,

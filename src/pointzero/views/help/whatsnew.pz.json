@@ -105,7 +105,7 @@
         "page.help"
       ],
       "help": "Try every phase and Agent .0 on it; delete it from Projects when you are done.",
-      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of Idea Scout."
+      "explain": "Its analysis is real model output, read by the same parsers as a live run; it is labelled Practice everywhere and left out of the ideas Agent .0 suggests."
     }
   ],
   "concepts": [
@@ -117,7 +117,7 @@
     {
       "id": "concept.practice-sprint",
       "term": "Practice project",
-      "definition": "A finished project with sample data, started from Help, for trying PointZero and Agent .0 without touching your own work. It is labelled Practice wherever it appears and left out of Idea Scout."
+      "definition": "A finished project with sample data, started from Help, for trying PointZero and Agent .0 without touching your own work. It is labelled Practice wherever it appears and left out of the ideas Agent .0 suggests."
     }
   ]
 }
