@@ -47,6 +47,15 @@
       "demoRoute": "/?sample=path"
     },
     {
+      "id": "path.key",
+      "label": "Key to the tags",
+      "description": "One line under The outputs you will get, explaining the AI and Hypothesis tags on the tiles.",
+      "does": "Says what the tags mean: AI marks an output the AI writes for you to check, not one it chose; Hypothesis marks a best guess.",
+      "appearsOn": ["page.home"],
+      "help": "Read the key to see what the AI and Hypothesis tags on each output mean.",
+      "explain": "You choose the outputs. The AI tag only says the AI drafts that output; a Hypothesis stays a guess until real people confirm it."
+    },
+    {
       "id": "path.steps",
       "label": "Steps",
       "description": "The numbered list of steps in Your path.",

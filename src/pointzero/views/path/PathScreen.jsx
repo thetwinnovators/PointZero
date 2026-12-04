@@ -195,6 +195,17 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
       <div className="flex flex-col gap-1">
         <h3 className="text-h3 font-semibold text-heading">The outputs you will get</h3>
         <p className="text-body text-ink">{path.steps.length === 1 ? 'One output, made' : `${path.steps.length} outputs, made in this order`} after step 1. Each opens in your project, where you check and edit it.</p>
+        {/* A key for the tags on the tiles (user, 2026-12-04): AI says who writes an output, not who chose it. */}
+        {(path.steps.some((s) => s.labels?.includes('ai')) || path.steps.some((s) => s.labels?.includes('hypothesis'))) && (
+          <p data-pz-id="path.key" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-ink">
+            {path.steps.some((s) => s.labels?.includes('ai')) && (
+              <span className="inline-flex items-center gap-1.5"><span aria-hidden="true"><AiPill /></span><span><span className="sr-only">AI: </span>PointZero's AI writes it and you check it.</span></span>
+            )}
+            {path.steps.some((s) => s.labels?.includes('hypothesis')) && (
+              <span className="inline-flex items-center gap-1.5"><span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL.hypothesis}</span><span className="sr-only">: </span>A best guess until real people confirm it.</span>
+            )}
+          </p>
+        )}
       </div>
       <ol data-pz-id="path.steps" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((s) => (
