@@ -52,10 +52,10 @@ function Row({ row, client, busy, onShow, onRegenerate, onKeep }) {
         <span className="text-body font-medium text-ink">{row.name}</span>
         {row.skip ? <span className="inline-flex items-center gap-1.5 text-caption font-medium text-ink"><CircleDashed size={14} strokeWidth={1.5} aria-hidden="true" />Skipped for now</span> : <StatusMark status={row.status} />}
       </div>
-      {row.note && <p className="text-caption font-normal text-ink">{row.note}</p>}
-      {row.autoAdded && row.reason && <p className="text-caption font-normal text-ink">Added for you: {row.reason}</p>}
+      {row.note && <p className="text-caption font-normal text-ink-soft">{row.note}</p>}
+      {row.autoAdded && row.reason && <p className="text-caption font-normal text-ink-soft">Added for you: {row.reason}</p>}
       {!row.home && (
-        <p className="text-caption font-normal text-ink">
+        <p className="text-caption font-normal text-ink-soft">
           {client ? 'Client projects do not show this output yet; idea projects do.' : 'Idea projects do not show this output yet; client projects do.'}
         </p>
       )}
@@ -154,7 +154,7 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
               <p className="text-body text-ink">
                 {summary}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`}
               </p>
-              {said && <p role="status" className="text-caption text-ink">{said}</p>}
+              {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button pzId="outputs.edit" variant="secondary" size="sm" onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
               </div>

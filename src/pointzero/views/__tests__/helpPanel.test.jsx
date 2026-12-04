@@ -34,8 +34,10 @@ describe('the Agent .0 window\'s Help tab', () => {
 describe('HelpBrowser', () => {
   const at = (path) => render(<MemoryRouter initialEntries={[path]}><HelpBrowser /></MemoryRouter>)
 
-  it('lists the controls on this page first, each with Show me, and not the parts every page shares', () => {
+  it('opens on Topics; On this page lists the controls, each with Show me, and not the parts every page shares', () => {
     at('/')
+    expect(screen.getByRole('tab', { name: 'Topics' }).getAttribute('aria-selected')).toBe('true')   // the default (user, 2026-12-04)
+    fireEvent.click(screen.getByRole('tab', { name: 'On this page' }))
     const here = screen.getByRole('tabpanel', { name: 'On this page' })   // its own tab (user, 2026-12-03)
     const ids = [...here.querySelectorAll('[data-pz-entity="help"]')].map((li) => li.dataset.pzEntityId)
     expect(ids).toContain('home.composer.statement')

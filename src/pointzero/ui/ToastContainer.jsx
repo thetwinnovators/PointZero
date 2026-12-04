@@ -37,7 +37,7 @@ export default function ToastContainer() {
             <Icon size={16} strokeWidth={1.5} className={`mt-0.5 flex-shrink-0 ${s.tone}`} aria-label={s.label} />
             <div className="min-w-0 flex-1">
               <p className="text-body font-medium text-ink">{t.title}</p>
-              {t.body && <p className="mt-0.5 line-clamp-2 text-caption font-normal text-ink">{t.body}</p>}
+              {t.body && <p className="mt-0.5 line-clamp-2 text-caption font-normal text-ink-soft">{t.body}</p>}
               {t.actions?.length > 0 && (
                 <div className="mt-1.5 flex items-center gap-3">
                   {t.actions.map((a) => (

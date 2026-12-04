@@ -69,7 +69,7 @@ export default function CompareView() {
 
   const row = (label, render, key) => (
     <tr key={key ?? label} className="border-b border-line">
-      <th scope="row" className="px-3 py-2 text-left text-caption text-ink">{label}</th>
+      <th scope="row" className="px-3 py-2 text-left text-caption text-ink-soft">{label}</th>
       {cols.map(({ it, f }) => <td key={it.id} className="px-3 py-2 text-body text-ink">{render(f, it)}</td>)}
     </tr>
   )
@@ -78,7 +78,7 @@ export default function CompareView() {
     <TechFrame>
     <div className="mx-auto flex max-w-[1080px] flex-col gap-5 px-6 py-10">
       <div className="flex flex-col gap-1">
-        <h1 className="flex items-center gap-2 text-h1 text-ink"><Columns3 size={24} strokeWidth={1.5} aria-hidden="true" />Compare projects</h1>
+        <h1 className="flex items-center gap-2 text-h1 text-heading"><Columns3 size={24} strokeWidth={1.5} aria-hidden="true" />Compare projects</h1>
         <p className="text-body text-ink">Up to three projects side by side. Scores and verdicts are computed by PointZero, the same way as everywhere else.</p>
       </div>
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
@@ -104,7 +104,7 @@ export default function CompareView() {
           <table className="w-full min-w-[560px] border-collapse">
             <thead>
               <tr className="border-b border-line bg-subtle">
-                <th scope="col" className="w-44 px-3 py-2 text-left text-caption text-ink"><span className="sr-only">Measure</span></th>
+                <th scope="col" className="w-44 px-3 py-2 text-left text-caption text-ink-soft"><span className="sr-only">Measure</span></th>
                 {cols.map(({ it }) => (
                   <th key={it.id} scope="col" className="px-3 py-2 text-left align-top">
                     <span className="flex items-start gap-1">

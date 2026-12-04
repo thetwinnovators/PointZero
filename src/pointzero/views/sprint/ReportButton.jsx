@@ -82,8 +82,8 @@ export default function ReportButton({ item, latest }) {
         <div id="report-panel" role="dialog" aria-label="Project report" data-pz-id="report.panel" tabIndex={-1}
           className="outline-none absolute right-0 top-full z-30 mt-2 flex w-[28rem] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-pop">
           <div>
-            <p className="text-h3 text-ink">Project report</p>
-            <p className="text-caption text-ink">{c.text}. Untick a section to leave it out of the PDF. A section without a Completed mark prints as Not completed.</p>
+            <p className="text-h3 text-heading">Project report</p>
+            <p className="text-caption text-ink-soft">{c.text}. Untick a section to leave it out of the PDF. A section without a Completed mark prints as Not completed.</p>
           </div>
           {error && (
             <div role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">
@@ -108,13 +108,13 @@ export default function ReportButton({ item, latest }) {
             </div>
           ))}
           {skip.length > 0 && (
-            <p className="text-caption text-ink">
+            <p className="text-caption text-ink-soft">
               {chosen} of {sections.length} sections chosen.{' '}
               <button type="button" data-pz-id="report.sections.all" className="font-semibold text-primary underline-offset-2 hover:underline" onClick={() => setSkip([])}>Include all</button>
               {' '}The Markdown always has everything.
             </p>
           )}
-          <p className="flex items-start gap-2 text-caption text-ink">
+          <p className="flex items-start gap-2 text-caption text-ink-soft">
             <Lock size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>Always included: {ALWAYS.join(', ')}. The unreviewed-content label on the cover cannot be turned off.</span>
           </p>

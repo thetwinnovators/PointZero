@@ -29,7 +29,7 @@ export default function FileDropZone({ onFiles, onBrowse, pzId, hint = null, dis
     >
       <Upload size={24} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
       <p className="text-body font-semibold text-heading">{over ? 'Drop to add' : 'Drag files here'}</p>
-      {hint && <p className="text-caption font-normal text-ink">{hint}</p>}
+      {hint && <p className="text-caption font-normal text-ink-soft">{hint}</p>}
       <Button pzId={pzId} variant="secondary" size="sm" onClick={onBrowse} disabled={disabled} className="mt-1">Browse files</Button>
     </div>
   )

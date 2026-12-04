@@ -25,8 +25,8 @@ export default function ScreenInventory({ item }) {
     <section aria-labelledby="inv-h" data-pz-id="users.inventory" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 id="inv-h" className="text-h3 text-ink">Screen inventory ({rows.length})</h3>
-          <p className="text-caption font-normal text-ink">{COVER_NOTE} One row per UI intent: the job of each screen, not its look.</p>
+          <h3 id="inv-h" className="text-h3 text-heading">Screen inventory ({rows.length})</h3>
+          <p className="text-caption font-normal text-ink-soft">{COVER_NOTE} One row per UI intent: the job of each screen, not its look.</p>
         </div>
         <Button pzId="users.inventory.md" variant="secondary" size="sm" icon={FileDown} onClick={() => saveBlob(new Blob([inventoryMarkdown(item)], { type: 'text/markdown' }), `${base}.md`)}>Markdown</Button>
         <Button pzId="users.inventory.csv" variant="secondary" size="sm" icon={FileDown} onClick={() => saveBlob(new Blob([inventoryCsv(item)], { type: 'text/csv' }), `${base}.csv`)}>CSV</Button>

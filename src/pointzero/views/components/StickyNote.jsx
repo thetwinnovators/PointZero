@@ -103,11 +103,11 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
         <span className="block text-body font-semibold text-ink">{title}</span>
 
         {description && (
-          <span className="line-clamp-2 block text-caption font-normal text-ink">{description}</span>
+          <span className="line-clamp-2 block text-caption font-normal text-ink-soft">{description}</span>
         )}
 
         {affectedPersona && (
-          <span className="mt-auto block text-caption font-normal text-ink">{affectedPersona}</span>
+          <span className="mt-auto block text-caption font-normal text-ink-soft">{affectedPersona}</span>
         )}
       </button>
 
@@ -136,7 +136,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
               {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" />}
             </div>
 
-            <div className="mb-4 pr-8 text-h2 text-ink">{title}</div>
+            <div className="mb-4 pr-8 text-h2 text-heading">{title}</div>
 
             {description ? (
               <div className="mb-5 text-body text-ink">{description}</div>
@@ -145,12 +145,12 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             )}
 
             {affectedPersona && (
-              <div className="mt-1 border-t border-line pt-4 text-caption font-normal text-ink">
+              <div className="mt-1 border-t border-line pt-4 text-caption font-normal text-ink-soft">
                 Affected persona: <span className="font-semibold">{affectedPersona}</span>
               </div>
             )}
 
-            <div className="mt-3 text-caption font-normal text-ink"><span className="pz-code">{id}</span></div>
+            <div className="mt-3 text-caption font-normal text-ink-soft"><span className="pz-code">{id}</span></div>
 
             {/* Edit what the AI wrote (user, 2026-12-03). */}
             {onEdit && (
@@ -160,7 +160,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
               </div>
             )}
 
-            <div className="mt-4 text-center text-caption font-normal text-ink">
+            <div className="mt-4 text-center text-caption font-normal text-ink-soft">
               Press <kbd className="rounded-xs border border-line bg-page px-1 py-0.5 text-caption">Esc</kbd> or click outside to close
             </div>
           </div>

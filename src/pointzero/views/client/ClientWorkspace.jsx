@@ -114,13 +114,13 @@ export default function ClientWorkspace({ s, headRef }) {
     <div className="flex flex-col">
       <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
             <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
             <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
             <span aria-current="page" className="truncate">{title}</span>
           </nav>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-ink" title={title}>{title}</h1>
+            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-heading" title={title}>{title}</h1>
             <Chip icon={Building2} tone="primary">{MODES.client_discovery.title}</Chip>
             {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
             {pending > 0 && !reviewing && (
@@ -130,7 +130,7 @@ export default function ClientWorkspace({ s, headRef }) {
             <ReportButton item={item} latest={s.latest} />
             {nba && (
               <div className="flex items-center gap-2">
-                <span className="hidden text-caption font-normal text-ink lg:inline" id="client-nba-reason">{nba.reason}</span>
+                <span className="hidden text-caption font-normal text-ink-soft lg:inline" id="client-nba-reason">{nba.reason}</span>
                 {headerButton && (
                   <Button pzId="client.next-step" variant="primary" iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={doNext}>
                     {nba.label}

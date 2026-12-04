@@ -365,8 +365,8 @@ export default function HomeView() {
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
-        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-ink md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
-        <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-ink">{PAGE_TITLES[step].lead}</p>
+        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
+        <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-heading">{PAGE_TITLES[step].lead}</p>
       </div>
 
       {/* The start sits on one frosted glass panel, so it reads as a unit above
@@ -491,7 +491,7 @@ export default function HomeView() {
           <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
             <legend className="sr-only">One more, about the client</legend>
             <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">One more, about the client</p>
-            <p className="-mt-2 text-caption text-ink">Why we ask: {questionOf('clientName').why}</p>
+            <p className="-mt-2 text-caption text-ink-soft">Why we ask: {questionOf('clientName').why}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField
                 pzId="home.client.name"
@@ -525,14 +525,14 @@ export default function HomeView() {
           </PeekPanel>
         )}
         {type === 'client' && remote && (
-          <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink">
+          <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink-soft">
             Your model server is on another computer, so what you type here is sent there to be analysed. Turn on Anonymize to keep the client&apos;s name out of it.
           </p>
         )}
 
         {/* The actions stay in a bar at the bottom of the screen, just above the footer (user, 2026-12-03). */}
         <StickyActionBar>
-        <p className="pt-1 text-caption text-ink">
+        <p className="pt-1 text-caption text-ink-soft">
           Your answers point to: {recommended.outputs.map((k) => outputOf(k).name).join(', ')}. You can change them on the next screen.
         </p>
         <div className="flex flex-wrap items-center gap-3">
@@ -547,7 +547,7 @@ export default function HomeView() {
           </Button>
         </div>
         {!canStart && (
-          <p className="text-right text-caption font-normal text-ink" aria-live="polite">{titleCheck.reason}</p>
+          <p className="text-right text-caption font-normal text-ink-soft" aria-live="polite">{titleCheck.reason}</p>
         )}
         </StickyActionBar>
       </form>
@@ -582,7 +582,7 @@ export default function HomeView() {
             </Button>
           </>}
         />
-        {!selection.length && <p className="-mt-3 text-right text-caption text-ink" aria-live="polite">Add at least one output to start.</p>}
+        {!selection.length && <p className="-mt-3 text-right text-caption text-ink-soft" aria-live="polite">Add at least one output to start.</p>}
       </form>
       )}
       </div>
@@ -599,7 +599,7 @@ export default function HomeView() {
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
-        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-ink">{type === 'client' ? 'How client discovery runs' : 'How it runs'}</h2>
+        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-heading">{type === 'client' ? 'How client discovery runs' : 'How it runs'}</h2>
         <StepTimeline steps={steps} label={type === 'client' ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
       </section>
     </div>

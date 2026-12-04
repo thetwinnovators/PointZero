@@ -137,25 +137,25 @@ function IntentDiscovery({ s }) {
         )}
       />
       {!hasResearchContext(item) && !item.intentDiscovery && (
-        <p className="rounded-md border border-park-accent bg-park-tint px-3 py-2 text-caption font-normal text-ink">
+        <p className="rounded-md border border-park-accent bg-park-tint px-3 py-2 text-caption font-normal text-ink-soft">
           No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
         </p>
       )}
       {parsed && !busy && (parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest) && (
         <Section title="What the analysis reads" icon={Compass} description="The reframed request and the guardrails become the starting constraints for ideation, feasibility and the report.">
-          {parsed.coreIntent && <div><h3 className="text-caption text-ink">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
-          {parsed.reframedRequest && <div><h3 className="text-caption text-ink">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
+          {parsed.coreIntent && <div><h3 className="text-caption text-ink-soft">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
+          {parsed.reframedRequest && <div><h3 className="text-caption text-ink-soft">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
           {parsed.antiGoalPairs.length > 0 && (
             <div className="flex flex-col gap-2">
-              <h3 className="text-caption text-ink">Anti-goals and their guardrails ({parsed.antiGoalPairs.length})</h3>
+              <h3 className="text-caption text-ink-soft">Anti-goals and their guardrails ({parsed.antiGoalPairs.length})</h3>
               {parsed.antiGoalPairs.map((a, i) => (
                 <div key={i} className="grid overflow-hidden rounded-md border border-line md:grid-cols-2">
                   <div className="border-b border-line bg-drop-tint/35 px-3 py-2 md:border-b-0 md:border-r">
-                    <div className="text-caption text-ink">{a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`}: must not happen</div>
+                    <div className="text-caption text-ink-soft">{a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`}: must not happen</div>
                     <p className="text-body text-ink">{mdText(a.antiGoal)}</p>
                   </div>
                   <div className="px-3 py-2">
-                    <div className="text-caption text-ink">Guardrail</div>
+                    <div className="text-caption text-ink-soft">Guardrail</div>
                     <p className="text-body text-ink">{mdText(a.guardrail)}</p>
                   </div>
                 </div>
@@ -163,7 +163,7 @@ function IntentDiscovery({ s }) {
             </div>
           )}
           {parsed.openQuestions.length > 0 && (
-            <div><h3 className="text-caption text-ink">Still unanswered</h3>
+            <div><h3 className="text-caption text-ink-soft">Still unanswered</h3>
               <ul className="list-disc pl-5 text-body text-ink">{parsed.openQuestions.map((q, i) => <li key={i}>{mdText(q)}</li>)}</ul>
             </div>
           )}

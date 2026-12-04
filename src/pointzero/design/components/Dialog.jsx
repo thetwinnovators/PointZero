@@ -41,8 +41,8 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
         className={`flex max-h-full w-full ${width} flex-col overflow-hidden rounded-md border border-line bg-page shadow-raised outline-none`}>
         <header className="flex items-start gap-3 border-b border-line px-6 py-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 id={`${id}-h`} className="text-h3 text-ink">{title}</h2>
-            {description && <p id={`${id}-d`} className="text-caption font-normal text-ink">{description}</p>}
+            <h2 id={`${id}-h`} className="text-h3 text-heading">{title}</h2>
+            {description && <p id={`${id}-d`} className="text-caption font-normal text-ink-soft">{description}</p>}
           </div>
           {close}
         </header>

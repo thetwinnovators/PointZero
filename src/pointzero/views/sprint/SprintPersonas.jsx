@@ -87,7 +87,7 @@ export default function SprintPersonas({ s }) {
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
               <h3 className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink">Nothing here counts until you accept it.</p>
+              <p className="text-caption font-normal text-ink-soft">Nothing here counts until you accept it.</p>
             </div>
             <div className="grid gap-4 lg:grid-cols-2">{drafts.map(card)}</div>
           </div>

@@ -164,7 +164,7 @@ export default function SprintWorkspace() {
   if (s.missing) {
     return (
       <div className="mx-auto mt-24 max-w-lg px-6 text-center" role="alert">
-        <h1 className="mb-2 text-h2 text-ink">Project not found</h1>
+        <h1 className="mb-2 text-h2 text-heading">Project not found</h1>
         <p className="mb-6 text-body text-ink">It may have been deleted, or the PointZero server is not running.</p>
         <Link to="/ideas" data-pz-id="sprint.missing.ideas" className="text-body text-primary underline underline-offset-2">Go to your projects</Link>
       </div>
@@ -212,7 +212,7 @@ export default function SprintWorkspace() {
         {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
         <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-6">
           <div className="my-10 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
               <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
               <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
             </nav>
@@ -231,7 +231,7 @@ export default function SprintWorkspace() {
           </div>
           {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
           {nameSuggestion(item) && (
-            <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink">
+            <div data-pz-id="sprint.name.suggestion" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-soft">
               <span>Suggested name from the analysis: <span className="font-semibold">{nameSuggestion(item)}</span></span>
               <Button pzId="sprint.name.use" variant="tertiary" size="sm" onClick={() => s.save(applySuggestedName(s.latest.current))}>Use this</Button>
               <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
@@ -265,7 +265,7 @@ export default function SprintWorkspace() {
             <div aria-hidden="true" className="h-8" />
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-end gap-3">
-                <span className="text-caption font-normal text-ink" id="define-next-reason">
+                <span className="text-caption font-normal text-ink-soft" id="define-next-reason">
                   {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
                 </span>
                 <Button pzId="define.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('analyse')}
@@ -280,7 +280,7 @@ export default function SprintWorkspace() {
             <div aria-hidden="true" className="h-8" />
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-end gap-3">
-                <span className="text-caption font-normal text-ink" id="nba-reason">{nba.reason}</span>
+                <span className="text-caption font-normal text-ink-soft" id="nba-reason">{nba.reason}</span>
                 <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
                   {nba.label}
                 </Button>

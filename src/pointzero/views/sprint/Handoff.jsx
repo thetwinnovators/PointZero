@@ -53,15 +53,15 @@ function Prompts({ item }) {
         {r.prompts.map((p, i) => (
           <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col gap-3 rounded-md border border-line px-4 py-4">
             <div className="flex items-start gap-3">
-              <span className="pt-0.5 font-data text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="pt-0.5 font-data text-caption font-normal text-ink-soft" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <h3 className="text-body font-semibold text-ink">{p.title}</h3>
-                <p className="text-caption font-normal text-ink">{p.purpose}</p>
+                <p className="text-caption font-normal text-ink-soft">{p.purpose}</p>
               </div>
               <Button pzId="build.handoff.copy" data-pz-entity-id={p.id} variant="tertiary" size="sm" icon={copied === p.id ? Check : Clipboard}
                 aria-label={`Copy prompt ${i + 1}: ${p.title}`} onClick={() => copy(p.id, p.text)}>{copied === p.id ? 'Copied' : 'Copy'}</Button>
             </div>
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-canvas px-3 py-2 font-data text-caption font-normal text-ink">{p.text}</pre>
+            <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-canvas px-3 py-2 font-data text-caption font-normal text-ink-soft">{p.text}</pre>
           </li>
         ))}
       </ol>
@@ -76,7 +76,7 @@ function CompletePrd({ item }) {
     return (
       <div className="flex max-w-[80ch] flex-col gap-2" data-pz-id="build.handoff.reason">
         <p className="text-body text-ink">{r.reason}</p>
-        <p className="text-caption font-normal text-ink">A complete PRD is a build instruction, so it is produced only for a project that scored {PRD_MIN_SCORE} or more, the score a BUILD verdict needs. The implementation prompts and the PRD draft above have no such rule.</p>
+        <p className="text-caption font-normal text-ink-soft">A complete PRD is a build instruction, so it is produced only for a project that scored {PRD_MIN_SCORE} or more, the score a BUILD verdict needs. The implementation prompts and the PRD draft above have no such rule.</p>
       </div>
     )
   }
@@ -90,7 +90,7 @@ function CompletePrd({ item }) {
         <Button pzId="build.handoff.prd-download" variant="secondary" size="sm" icon={FileDown} onClick={download}>Download PRD</Button>
         <Button pzId="build.handoff.prd-copy" variant="tertiary" size="sm" icon={copied === 'prd' ? Check : Clipboard} onClick={() => copy('prd', r.markdown)}>{copied === 'prd' ? 'Copied' : 'Copy PRD'}</Button>
       </div>
-      <pre data-pz-id="build.handoff.prd-preview" className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-canvas px-4 py-3 font-data text-caption font-normal text-ink">{r.markdown}</pre>
+      <pre data-pz-id="build.handoff.prd-preview" className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-canvas px-4 py-3 font-data text-caption font-normal text-ink-soft">{r.markdown}</pre>
     </div>
   )
 }

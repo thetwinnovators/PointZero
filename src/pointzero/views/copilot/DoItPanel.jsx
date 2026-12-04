@@ -83,8 +83,8 @@ function Questions({ s, questions }) {
   return (
     <Card roomy title={s.round > 1 ? 'A few more details' : 'A few questions before I plan this'}>
       <div className="flex flex-col gap-2">
-        <p className="text-caption font-normal text-ink">{questions.some((x) => x.tailored || x.probe) ? 'Fitted to your request. I only ask what it does not already say.' : 'I only ask what your request does not already say.'}</p>
-        <p className="font-data text-caption font-normal text-ink">Question {i + 1} of {questions.length}</p>
+        <p className="text-caption font-normal text-ink-soft">{questions.some((x) => x.tailored || x.probe) ? 'Fitted to your request. I only ask what it does not already say.' : 'I only ask what your request does not already say.'}</p>
+        <p className="font-data text-caption font-normal text-ink-soft">Question {i + 1} of {questions.length}</p>
         <div className="flex gap-1" aria-hidden="true">
           {questions.map((x, n) => (
             <span key={x.id} className={`h-1 flex-1 rounded-xs transition-colors duration-300 ease-out-soft ${n < i || answers[x.id] ? 'bg-copilot' : n === i ? 'bg-copilot-tint' : 'bg-line'}`} />
@@ -93,7 +93,7 @@ function Questions({ s, questions }) {
       </div>
       <fieldset key={q.id} className="pz-page flex flex-col gap-4">
         <legend className="mb-1.5 text-h3 font-semibold text-primary">{q.question}</legend>
-        <p className="-mt-2 text-caption font-normal text-ink">{q.why}</p>
+        <p className="-mt-2 text-caption font-normal text-ink-soft">{q.why}</p>
         {q.options.length > 0 && (
           <div className="flex flex-col gap-2">
             {q.options.map((o) => (
@@ -114,7 +114,7 @@ function Questions({ s, questions }) {
             <Button pzId="doit.answer.skip" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.skip} onClick={() => choose({ skip: true })}>Skip</Button>
           </div>
         )}
-        {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Agent .0 will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
+        {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink-soft">{a.assume ? 'Agent .0 will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {i > 0 && <Button pzId="doit.answer.back" variant="tertiary" size="sm" icon={ChevronLeft} onClick={() => { clearTimeout(timer.current); setI(i - 1) }}>Back</Button>}
@@ -132,7 +132,7 @@ function StepKind({ step }) {
   const Icon = step.gate ? (step.gate.class === 'human' ? User : Hand) : Cpu
   const word = step.provisionalByTrust ? 'Goes ahead as a provisional draft; waits for you in Review'
     : step.gate ? GATE_WORD[step.gate.class] : step.approval ? 'Automatic, after you say Continue' : 'Automatic'
-  return <span className="inline-flex items-center gap-1 text-caption font-normal text-ink"><Icon size={12} strokeWidth={1.5} aria-hidden="true" className={step.gate ? 'text-copilot' : ''} />{word}</span>
+  return <span className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft"><Icon size={12} strokeWidth={1.5} aria-hidden="true" className={step.gate ? 'text-copilot' : ''} />{word}</span>
 }
 
 /** The pre-authorization screen for an unattended run (UA-1, §2.2). */
@@ -141,8 +141,8 @@ function Preauth({ s, pre }) {
   const gate = (id) => p.steps.find((x) => x.gate?.id === id)
   const toggle = (key, id, on) => setPreauth({ [key]: on ? [...new Set([...(pre[key] ?? []), id])] : (pre[key] ?? []).filter((x) => x !== id) })
   const limit = (key, label, options, unit) => (
-    <label className="inline-flex items-center gap-1 text-caption font-normal text-ink">{label}
-      <select data-pz-id="doit.preauth.limit" data-pz-entity-id={key} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink">
+    <label className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft">{label}
+      <select data-pz-id="doit.preauth.limit" data-pz-entity-id={key} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink-soft">
         {options.map((o) => <option key={o} value={o}>{o} {unit}</option>)}
       </select>
     </label>
@@ -150,7 +150,7 @@ function Preauth({ s, pre }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle px-3 py-2">
       <p className="text-body font-medium text-ink">What Agent .0 may do without asking</p>
-      <p className="text-caption font-normal text-ink">Anything you do not allow here waits for you in Review. Everything the run makes is marked Pending review, and the verdict stays Provisional until you review it.</p>
+      <p className="text-caption font-normal text-ink-soft">Anything you do not allow here waits for you in Review. Everything the run makes is marked Pending review, and the verdict stays Provisional until you review it.</p>
       {gate('approve-path') && p.path && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="approve-path" label={`Use this path: ${p.path.steps.map((x) => x.name).join(', ')}`} description="Without it, the run stops before the project is created." checked={pre.allow.includes('approve-path')} onChange={(e) => toggle('allow', 'approve-path', e.target.checked)} />}
       {gate('start-run') && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="start-run" label={`Run the analysis (${analysisLabel(p.path).n} ${analysisLabel(p.path).n === 1 ? 'stage' : 'stages'}) with ${pre.model}`} checked={pre.allow.includes('start-run')} onChange={(e) => toggle('allow', 'start-run', e.target.checked)} />}
       {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Agent .0's draft of the problem statement, marked provisional" description="Without it, the run stops before the project is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
@@ -161,8 +161,8 @@ function Preauth({ s, pre }) {
         {limit('maxSteps', 'and', [20, 40, 80], 'steps')}
         {limit('maxModelCalls', 'and', [15, 30, 60], 'model calls')}
       </div>
-      <p className="text-caption font-normal text-ink">Always waits for you: confirming sources, and making the report. Agent .0 never confirms evidence, records your decision or changes the model.</p>
-      <p className="flex items-start gap-1.5 text-caption font-normal text-ink" role="note"><Moon size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />Keep this window open and your computer awake until it finishes. In this version the run stops if the window is closed or the computer sleeps.</p>
+      <p className="text-caption font-normal text-ink-soft">Always waits for you: confirming sources, and making the report. Agent .0 never confirms evidence, records your decision or changes the model.</p>
+      <p className="flex items-start gap-1.5 text-caption font-normal text-ink-soft" role="note"><Moon size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />Keep this window open and your computer awake until it finishes. In this version the run stops if the window is closed or the computer sleeps.</p>
     </div>
   )
 }
@@ -176,7 +176,7 @@ function Plan({ s, health, exclude, pre }) {
   return (
     <Card title={going ? 'Plan: finish this project' : 'Plan: start a research project'}>
       {s.clear && (
-        <p data-pz-id="doit.plan.clear" role="note" className="rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink">
+        <p data-pz-id="doit.plan.clear" role="note" className="rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink-soft">
           Your request already says who has the problem and why it matters, so I did not ask any questions. What I read from it is listed under Assumptions for you to check.
         </p>
       )}
@@ -187,21 +187,21 @@ function Plan({ s, health, exclude, pre }) {
         {p.steps.map((st, i) => (
           <li key={st.id} className="flex flex-col gap-0.5 border-t border-line pt-1.5">
             <span className="text-body text-ink"><span className="tabular-nums">{i + 1}.</span> {st.label}</span>
-            <span className="text-caption font-normal text-ink">{st.why}</span>
+            <span className="text-caption font-normal text-ink-soft">{st.why}</span>
             <StepKind step={st} />
           </li>
         ))}
       </ol>
       {editing && p.optional.length > 0 && (
         <div className="flex flex-col gap-1 rounded-md bg-subtle px-2 py-2">
-          <p className="text-caption text-ink">Optional steps (steps that depend on one you leave out go too):</p>
+          <p className="text-caption text-ink-soft">Optional steps (steps that depend on one you leave out go too):</p>
           {p.optional.map((o) => (
             <Checkbox key={o.id} pzId="doit.plan.optional" data-pz-entity-id={o.id} label={o.label} checked={!exclude.includes(o.id)}
               onChange={(e) => setExcluded(e.target.checked ? exclude.filter((x) => x !== o.id) : [...exclude, o.id])} />
           ))}
         </div>
       )}
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption font-normal text-ink">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-caption font-normal text-ink-soft">
         {p.path && (<><dt className="font-medium">Path</dt><dd data-pz-id="doit.plan.path">{p.path.steps.map((x) => x.name).join(', ')}. {p.path.text}{p.path.saved ? '' : ' You approve it before the project is created.'}</dd></>)}
         <dt className="font-medium">Time</dt><dd>{formatDuration(p.estimateSeconds)}{p.steps.some((x) => x.id === 'run-analysis') ? ', most of it the analysis' : ''}</dd>
         {p.creates.length > 0 && (<><dt className="font-medium">Creates</dt><dd>{p.creates.join(', ')}</dd></>)}
@@ -214,18 +214,18 @@ function Plan({ s, health, exclude, pre }) {
       </dl>
       {p.notes?.length > 0 && (
         <div data-pz-id="doit.plan.left" className="flex flex-col gap-0.5">
-          <p className="text-caption text-ink">Left for you:</p>
-          <ul className="list-disc pl-5 text-caption font-normal text-ink">{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+          <p className="text-caption text-ink-soft">Left for you:</p>
+          <ul className="list-disc pl-5 text-caption font-normal text-ink-soft">{p.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </div>
       )}
       {p.assumptions.length > 0 && (
         <div className="flex flex-col gap-0.5">
-          <p className="text-caption text-ink">Assumptions (listed on the project for you to review; until then the verdict is Provisional):</p>
-          <ul className="list-disc pl-5 text-caption font-normal text-ink">{p.assumptions.map((a) => <li key={a.id}>{a.text}</li>)}</ul>
+          <p className="text-caption text-ink-soft">Assumptions (listed on the project for you to review; until then the verdict is Provisional):</p>
+          <ul className="list-disc pl-5 text-caption font-normal text-ink-soft">{p.assumptions.map((a) => <li key={a.id}>{a.text}</li>)}</ul>
         </div>
       )}
       {health && !ok && health.state !== 'checking' && (
-        <p className="text-caption font-normal text-ink" role="alert">
+        <p className="text-caption font-normal text-ink-soft" role="alert">
           I cannot start until the model answers. <Link to="/settings" data-pz-id="doit.settings-link" data-pz-control-ui="" className="text-primary underline underline-offset-2">Open Settings</Link>, then{' '}
           <button type="button" data-pz-id="doit.health.recheck" className="text-primary underline underline-offset-2" onClick={recheckHealth}>check again</button>.
         </p>
@@ -256,7 +256,7 @@ function Progress({ s }) {
   const now = useNow(s.state === 'running')
   return (
     <section aria-label="Do it for me progress" className="flex flex-col gap-1">
-      <p className="text-caption font-normal text-ink">
+      <p className="text-caption font-normal text-ink-soft">
         {s.mode === 'dry' ? 'Walk-through' : 'Working'}: {s.steps.filter((x) => x.status === 'done').length} of {s.steps.length} steps · {clock(secs(s.startedAt, s.endedAt ?? new Date(now).toISOString()))}
       </p>
       <ol className="flex flex-col">
@@ -267,14 +267,14 @@ function Progress({ s }) {
           return (
             <li key={st.id} className={`border-b border-line py-1 last:border-0 ${i === s.cursor && !['completed', 'stopped'].includes(s.state) ? 'bg-copilot-tint' : ''}`}>
               <button type="button" data-pz-id="doit.step.toggle" data-pz-entity-id={st.id} aria-expanded={open === st.id} onClick={() => setOpen(open === st.id ? null : st.id)}
-                className="flex w-full items-center gap-2 px-1 text-left text-caption text-ink">
+                className="flex w-full items-center gap-2 px-1 text-left text-caption text-ink-soft">
                 <Icon size={14} strokeWidth={1.5} aria-hidden="true" className={st.status === 'running' || st.status === 'waiting' ? 'text-copilot' : st.status === 'failed' ? 'text-drop-accent' : ''} />
                 <span className="flex-1 font-normal">{st.label}</span>
                 <span className="font-normal">{S.word}{t != null && st.status !== 'pending' ? ` · ${clock(t)}` : ''}</span>
                 {open === st.id ? <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />}
               </button>
               {open === st.id && (
-                <div className="flex flex-col gap-0.5 px-6 pb-1 text-caption font-normal text-ink">
+                <div className="flex flex-col gap-0.5 px-6 pb-1 text-caption font-normal text-ink-soft">
                   <p>{st.does}</p>
                   {st.approvedBy && <p>Approved by you.</p>}
                   {st.result && <p>Result: {st.result}</p>}
@@ -326,14 +326,14 @@ function Gate({ s }) {
   const approve = () => decide('approve')
   return (
     <Card title={info.title}>
-      <dl className="flex flex-col gap-1 text-caption font-normal text-ink">
+      <dl className="flex flex-col gap-1 text-caption font-normal text-ink-soft">
         <div><dt className="inline font-medium">Proposes: </dt><dd className="inline">{info.proposes}</dd></div>
         <div><dt className="inline font-medium">Why: </dt><dd className="inline">{info.why}</dd></div>
         <div><dt className="inline font-medium">Instead: </dt><dd className="inline">{info.alternatives}</dd></div>
         <div><dt className="inline font-medium">What happens: </dt><dd className="inline">{info.consequences}</dd></div>
       </dl>
       {info.edit && !editing && (
-        <div className="max-h-48 overflow-y-auto rounded-md bg-subtle px-2 py-1.5 text-caption font-normal text-ink">
+        <div className="max-h-48 overflow-y-auto rounded-md bg-subtle px-2 py-1.5 text-caption font-normal text-ink-soft">
           {'title' in info.edit && <p className="font-medium">{info.edit.title}</p>}
           <p className="whitespace-pre-wrap">{info.edit.text}</p>
         </div>
@@ -350,17 +350,17 @@ function Gate({ s }) {
           {!editing && content.map((c) => (
             <div key={c.field} className="flex flex-col gap-0.5">
               <p className="text-caption font-medium text-ink">{c.label}</p>
-              <p className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-md bg-subtle px-2 py-1.5 text-caption font-normal text-ink">{c.value}</p>
+              <p className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-md bg-subtle px-2 py-1.5 text-caption font-normal text-ink-soft">{c.value}</p>
             </div>
           ))}
           {editing && content.map((c) => (
             <TextArea key={c.field} pzId="doit.gate.content" data-pz-entity-id={c.field} label={c.label} rows={6}
               value={drafts[c.field] ?? c.value} onChange={(e) => setDrafts((d) => ({ ...d, [c.field]: e.target.value }))} />
           ))}
-          <p className="text-caption font-normal text-ink">Change anything here, or on the page while Agent .0 waits. Agent .0 continues from your version, marked as its draft edited by you.</p>
+          <p className="text-caption font-normal text-ink-soft">Change anything here, or on the page while Agent .0 waits. Agent .0 continues from your version, marked as its draft edited by you.</p>
         </div>
       )}
-      {problem && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{problem}</p>}
+      {problem && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink-soft"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{problem}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         <Button pzId="doit.gate.approve" variant="primary" size="sm" loading={saving} disabled={saving} onClick={approve}>{info.kind === 'human' ? 'Done' : info.kind === 'step' ? 'Continue' : 'Approve'}</Button>
         {editable && <Button pzId="doit.gate.edit" variant="secondary" size="sm" aria-pressed={editing} disabled={saving} onClick={toggleEdit}>Edit</Button>}
@@ -380,7 +380,7 @@ function Pause({ s }) {
         {p.reason === 'error' ? <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" /> : <PauseCircle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-copilot" aria-hidden="true" />}
         <span>{p.message}</span>
       </p>
-      {p.fix && <p className="text-caption font-normal text-ink">What to do: {p.fix}</p>}
+      {p.fix && <p className="text-caption font-normal text-ink-soft">What to do: {p.fix}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {p.reason === 'interrupt' && <>
           <Button pzId="doit.pause.resume" variant="primary" size="sm" onClick={resumeDoIt}>Resume</Button>
@@ -410,11 +410,11 @@ function Summary({ s, notice }) {
   const sum = summarize(s)
   return (
     <Card title={s.state === 'completed' ? (s.mode === 'dry' ? 'Walk-through finished' : s.mode === 'unattended' ? 'Unattended run finished' : 'Done') : s.state === 'waiting' ? 'Waiting for you' : s.state === 'failed' ? 'Do it for me failed' : 'Do it for me stopped'}>
-      {s.mode === 'unattended' && <p className="text-caption font-normal text-ink">Everything this run made is pending your review{s.limitMessage ? `. ${s.limitMessage}` : ''}.</p>}
-      {sum.queued.length > 0 && <p className="text-caption font-normal text-ink">Decisions waiting for you: {sum.queued.map((x) => x.label).join('; ')}.</p>}
-      {s.state === 'stopped' && <p className="text-caption font-normal text-ink">{STOP_WHY[s.stopReason] ?? 'Stopped.'} Agent .0 finished the step it was on and released control.</p>}
-      {s.mode === 'dry' && <p className="text-caption font-normal text-ink">Nothing was changed.</p>}
-      <div className="flex flex-col gap-0.5 text-caption font-normal text-ink">
+      {s.mode === 'unattended' && <p className="text-caption font-normal text-ink-soft">Everything this run made is pending your review{s.limitMessage ? `. ${s.limitMessage}` : ''}.</p>}
+      {sum.queued.length > 0 && <p className="text-caption font-normal text-ink-soft">Decisions waiting for you: {sum.queued.map((x) => x.label).join('; ')}.</p>}
+      {s.state === 'stopped' && <p className="text-caption font-normal text-ink-soft">{STOP_WHY[s.stopReason] ?? 'Stopped.'} Agent .0 finished the step it was on and released control.</p>}
+      {s.mode === 'dry' && <p className="text-caption font-normal text-ink-soft">Nothing was changed.</p>}
+      <div className="flex flex-col gap-0.5 text-caption font-normal text-ink-soft">
         <p className="font-medium">Done ({sum.done.length})</p>
         <ul className="pl-4">{sum.done.map((x) => (
           <li key={x.id} className="flex items-center gap-2">
@@ -425,7 +425,7 @@ function Summary({ s, notice }) {
         {sum.skipped.length > 0 && <><p className="font-medium">Skipped ({sum.skipped.length})</p><ul className="pl-4">{sum.skipped.map((x) => <li key={x.id}>{x.label}</li>)}</ul></>}
         {sum.notDone.length > 0 && <><p className="font-medium">Not done ({sum.notDone.length})</p><ul className="pl-4">{sum.notDone.map((x) => <li key={x.id}>{x.label}</li>)}</ul></>}
       </div>
-      {notice && <p className="text-caption font-normal text-ink" role="status">{notice}</p>}
+      {notice && <p className="text-caption font-normal text-ink-soft" role="status">{notice}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {sum.resumable && s.mode !== 'dry' && <Button pzId="doit.summary.resume" variant="primary" size="sm" onClick={() => resumeStored(s)}>Resume</Button>}
         {s.state === 'waiting' && s.sprintId && <Button pzId="doit.summary.review" variant="primary" size="sm" to={`/sprints/${s.sprintId}?view=review`}>Open Review</Button>}
@@ -447,7 +447,7 @@ function StoredResume() {
   const next = rec.steps.find((st) => st.status !== 'done' && st.status !== 'skipped')
   return (
     <div data-pz-control-ui="" className="flex items-center gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2">
-      <span className="flex-1 text-caption text-ink">Do it for me stopped at “{next?.label}”.</span>
+      <span className="flex-1 text-caption text-ink-soft">Do it for me stopped at “{next?.label}”.</span>
       <Button pzId="doit.resume" variant="secondary" size="sm" icon={Play} onClick={() => resumeStored(rec)}>Resume</Button>
     </div>
   )
@@ -478,11 +478,11 @@ export default function DoItPanel() {
       {(IN_CONTROL.has(s.state) || (st.showSummary && s.startedAt)) && <Progress s={s} />}
       {IN_CONTROL.has(s.state) && (
         <div className="flex flex-wrap items-center gap-2">
-          {st.cursor.caption && s.state === 'running' && <p className="flex-1 text-caption font-normal text-ink">{st.cursor.caption}</p>}
+          {st.cursor.caption && s.state === 'running' && <p className="flex-1 text-caption font-normal text-ink-soft">{st.cursor.caption}</p>}
           {waitingOnRun && <Button pzId="doit.cancel-run" variant="destructive" size="sm" icon={Square} onClick={() => host.cancelRun()}>Cancel run</Button>}
-          <label className="ml-auto inline-flex items-center gap-1 text-caption font-normal text-ink">
+          <label className="ml-auto inline-flex items-center gap-1 text-caption font-normal text-ink-soft">
             Cursor
-            <select data-pz-id="doit.speed" value={st.speed} onChange={(e) => setSpeed(e.target.value)} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink">
+            <select data-pz-id="doit.speed" value={st.speed} onChange={(e) => setSpeed(e.target.value)} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink-soft">
               {Object.keys(SPEEDS).map((k) => <option key={k} value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>)}
             </select>
           </label>

@@ -55,7 +55,7 @@ export function WhatsNewList() {
   for (const c of controls) (byPage[c.page ?? 'all'] ??= []).push(c)
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-caption font-normal text-ink">Since the last release ({notes.date}); generated from the app guide.</p>
+      <p className="text-caption font-normal text-ink-soft">Since the last release ({notes.date}); generated from the app guide.</p>
       <ul className="flex flex-col">
         {headline.map((a) => (
           <li key={a.id} className="flex flex-wrap items-start gap-2 border-b border-line py-2 last:border-0">
@@ -75,9 +75,9 @@ export function WhatsNewList() {
           <ul className="mt-1">
             {list.map((c) => (
               <li key={c.id} className="flex items-start gap-2 border-b border-line py-1.5 last:border-0">
-                <span className="flex flex-1 flex-col"><span className="text-body text-ink">{c.label}</span><span className="text-caption font-normal text-ink">{c.text}</span></span>
+                <span className="flex flex-1 flex-col"><span className="text-body text-ink">{c.label}</span><span className="text-caption font-normal text-ink-soft">{c.text}</span></span>
                 <button type="button" data-pz-id="whatsnew.show-me" data-pz-entity-id={c.id} onClick={() => showMe(c.id)}
-                  className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink hover:bg-copilot-tint">
+                  className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink-soft hover:bg-copilot-tint">
                   <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me
                 </button>
               </li>

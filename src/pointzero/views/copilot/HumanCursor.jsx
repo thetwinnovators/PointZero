@@ -50,7 +50,7 @@ export default function HumanCursor({ target, maxMs, ripple = 0, caption = '', l
         {ripple > 0 && <span key={ripple} aria-hidden="true" className="pz-ripple absolute left-0.5 top-0.5 h-8 w-8 rounded-md border-2 border-copilot" />}
         <span className="absolute left-5 top-5 whitespace-nowrap rounded-xs bg-copilot px-1.5 py-0.5 text-caption text-page">{label}</span>
       </div>
-      {caption && <span className="absolute left-5 top-11 w-max max-w-[280px] rounded-xs border border-line bg-page px-2 py-1 text-caption font-normal text-ink shadow-pop transition-opacity duration-300">{caption}</span>}
+      {caption && <span className="absolute left-5 top-11 w-max max-w-[280px] rounded-xs border border-line bg-page px-2 py-1 text-caption font-normal text-ink-soft shadow-pop transition-opacity duration-300">{caption}</span>}
     </div>
   )
 }

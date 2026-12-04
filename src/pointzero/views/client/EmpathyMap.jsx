@@ -18,7 +18,7 @@ export default function EmpathyMap({ e }) {
     <section data-pz-id="users.persona.empathy" data-pz-entity-id={e.id} aria-label="Empathy map" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-body font-semibold text-ink">Empathy map</h4>
-        <span className="text-caption font-normal text-ink">{filled} of {EMPATHY.length} filled</span>
+        <span className="text-caption font-normal text-ink-soft">{filled} of {EMPATHY.length} filled</span>
       </div>
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line">
         {['says', 'thinks', 'behaviours', 'feels'].map((k) => <Quadrant key={k} q={Q[k]} value={e[k]} />)}
@@ -40,7 +40,7 @@ function Quadrant({ q, value, tone = 'bg-page' }) {
         <Icon size={14} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
         {q.label}
       </span>
-      {v ? <p className="text-body text-ink">{v}</p> : <p className="text-caption font-normal text-ink">Not known yet: {q.hint.toLowerCase()}.</p>}
+      {v ? <p className="text-body text-ink">{v}</p> : <p className="text-caption font-normal text-ink-soft">Not known yet: {q.hint.toLowerCase()}.</p>}
     </div>
   )
 }

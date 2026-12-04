@@ -98,8 +98,8 @@ function Viewer({ s, a, passage, onClose }) {
       <div ref={ref} tabIndex={-1} className="flex max-h-[85vh] w-full max-w-[760px] flex-col rounded-md border border-line bg-page shadow-pop">
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
-          <h2 className="flex-1 truncate text-h3 text-ink">{a.name}</h2>
-          <span className="text-caption font-normal text-ink">{a.permission === 'read' ? 'Readable by Agent .0' : 'Stored only: Agent .0 reads it only when you allow it'}</span>
+          <h2 className="flex-1 truncate text-h3 text-heading">{a.name}</h2>
+          <span className="text-caption font-normal text-ink-soft">{a.permission === 'read' ? 'Readable by Agent .0' : 'Stored only: Agent .0 reads it only when you allow it'}</span>
           <Button pzId="define.files.viewer-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -112,7 +112,7 @@ function Viewer({ s, a, passage, onClose }) {
           {parts && parts.length === 0 && <p className="text-body text-ink">{a.message ?? 'There is no text to show. Download the file to open it.'}</p>}
           {parts?.map((t, i) => (
             <section key={i} id={`file-passage-${i}`} aria-label={`Passage ${i + 1}`} className={`border-b border-line py-2 last:border-0 ${i === passage ? 'bg-copilot-tint' : ''}`}>
-              <p className="text-caption text-ink">Passage {i + 1}</p>
+              <p className="text-caption text-ink-soft">Passage {i + 1}</p>
               <p className="whitespace-pre-wrap text-body text-ink">{t}</p>
             </section>
           ))}
@@ -209,15 +209,15 @@ export default function AttachmentsPanel({ s }) {
       {pending && (
         <div role="group" aria-label="Choose for each file" className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3">
           <p className="text-body text-ink">Choose what Agent .0 may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
-          <p className="text-caption font-normal text-ink">Readable: PDF, DOCX, TXT, Markdown, CSV, up to {info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.</p>
+          <p className="text-caption font-normal text-ink-soft">Readable: PDF, DOCX, TXT, Markdown, CSV, up to {info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.</p>
           {info?.ollamaRemote && (
-            <p className="flex items-start gap-1.5 text-caption font-normal text-ink" role="alert"><AlertTriangle size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
+            <p className="flex items-start gap-1.5 text-caption font-normal text-ink-soft" role="alert"><AlertTriangle size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
               Your model server is on another computer. When Agent .0 reads a file, passages from it are sent there.</p>
           )}
           {pending.map((p, i) => (
             <fieldset key={`${p.file.name}-${i}`} className="flex flex-col gap-1 border-t border-line pt-2">
               <legend className="text-body font-medium text-ink">{p.file.name} <span className="font-normal">· {mb(p.file.size)}</span></legend>
-              {info && p.file.size > info.maxBytes && <p className="text-caption font-normal text-ink">Too large: it will not be uploaded.</p>}
+              {info && p.file.size > info.maxBytes && <p className="text-caption font-normal text-ink-soft">Too large: it will not be uploaded.</p>}
               {CHOICES.map((c) => (
                 <label key={c.id} className="flex items-start gap-2 text-body text-ink">
                   <input type="radio" name={`choice-${i}`} data-pz-id="define.files.choice" data-pz-entity-id={c.id} checked={p.choice === c.id}
@@ -236,7 +236,7 @@ export default function AttachmentsPanel({ s }) {
           <div className="flex flex-wrap items-center gap-2">
             <Button pzId="define.files.upload" variant="primary" size="sm" loading={busy} disabled={busy || pending.some((p) => !p.choice)} onClick={upload}>Upload</Button>
             <Button pzId="define.files.cancel" variant="tertiary" size="sm" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
-            {pending.some((p) => !p.choice) && <span className="text-caption font-normal text-ink">Choose for every file to upload.</span>}
+            {pending.some((p) => !p.choice) && <span className="text-caption font-normal text-ink-soft">Choose for every file to upload.</span>}
           </div>
         </div>
       )}
@@ -256,22 +256,22 @@ export default function AttachmentsPanel({ s }) {
                   <span className="min-w-[10rem] flex-1 text-body font-medium text-ink">{a.name}</span>
                   <PermissionToggle a={a} onChange={(p) => setPermission(a, p)} />
                 </div>
-                <p className="text-caption font-normal text-ink">
+                <p className="text-caption font-normal text-ink-soft">
                   {a.ext.toUpperCase() || 'File'} · {mb(a.size)}{a.pages ? ` · ${a.pages} ${a.pages === 1 ? 'page' : 'pages'}` : ''} · uploaded {String(a.uploadedAt).slice(0, 10)}
                   {a.lastReadAt ? ` · last read by Agent .0 ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by Agent .0'}
                 </p>
-                {a.message && <p className="text-caption font-normal text-ink">{a.message}</p>}
+                {a.message && <p className="text-caption font-normal text-ink-soft">{a.message}</p>}
                 {sum && (
                   <div className="flex flex-col gap-1 rounded-md bg-subtle px-2 py-1.5">
-                    <span className="flex items-center gap-2 text-caption text-ink">Agent .0's summary {['pending', 'skipped', 'stale'].includes(sum.state) && <PendingReview />}</span>
-                    <p className="text-caption font-normal text-ink">{sum.text}</p>
+                    <span className="flex items-center gap-2 text-caption text-ink-soft">Agent .0's summary {['pending', 'skipped', 'stale'].includes(sum.state) && <PendingReview />}</span>
+                    <p className="text-caption font-normal text-ink-soft">{sum.text}</p>
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-1">
                   <Button pzId="define.files.open" data-pz-entity-id={a.id} variant="tertiary" size="sm" onClick={() => openViewer(a.id)}>Open</Button>
                   <Button pzId="define.files.download" data-pz-entity-id={a.id} variant="tertiary" size="sm" icon={Download} onClick={() => download(a)}>Download</Button>
                   {confirm === a.id ? (
-                    <span className="inline-flex flex-wrap items-center gap-1 text-caption text-ink" role="alert">
+                    <span className="inline-flex flex-wrap items-center gap-1 text-caption text-ink-soft" role="alert">
                       Delete “{a.name}”? The file and its index are removed; this cannot be undone.
                       <Button pzId="define.files.delete-confirm" data-pz-entity-id={a.id} variant="destructive" size="sm" onClick={() => remove(a)}>Delete</Button>
                       <Button pzId="define.files.delete-cancel" variant="tertiary" size="sm" onClick={() => setConfirm(null)}>Keep</Button>

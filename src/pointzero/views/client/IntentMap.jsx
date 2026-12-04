@@ -84,13 +84,13 @@ export default function IntentMap({ item, map, selected, onSelect }) {
           onClick={() => onSelect(selected === e.id ? null : e.id)}
           className={`relative flex w-full flex-col gap-2 rounded-md border bg-page p-3.5 text-left shadow-card transition-[opacity,box-shadow,border-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
         >
-          {!isH && e.kind === 'ui' && <span className="text-caption text-ink">{e.screen}</span>}
-          <span className="line-clamp-3 text-caption text-ink">{isH ? e.statement : e.text}</span>
+          {!isH && e.kind === 'ui' && <span className="text-caption text-ink-soft">{e.screen}</span>}
+          <span className="line-clamp-3 text-caption text-ink-soft">{isH ? e.statement : e.text}</span>
           <span className="flex flex-wrap items-center gap-1">
             <HypothesisBadge status={isH ? e.status : labelOf(item, e).status} />
-            {hard && <span className="inline-flex items-center gap-1 rounded-pill border border-park-accent bg-park-tint px-2 py-0.5 text-caption font-normal text-ink"><AlertTriangle size={12} strokeWidth={1.5} aria-hidden="true" />Gap</span>}
-            {!hard && untested && <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-subtle px-2 py-0.5 text-caption font-normal text-ink"><CircleDashed size={12} strokeWidth={1.5} aria-hidden="true" />Untested</span>}
-            {conflict && <span className="inline-flex items-center gap-1 rounded-pill border border-drop-accent bg-drop-tint px-2 py-0.5 text-caption font-normal text-ink"><Zap size={12} strokeWidth={1.5} aria-hidden="true" />Conflict</span>}
+            {hard && <span className="inline-flex items-center gap-1 rounded-pill border border-park-accent bg-park-tint px-2 py-0.5 text-caption font-normal text-ink-soft"><AlertTriangle size={12} strokeWidth={1.5} aria-hidden="true" />Gap</span>}
+            {!hard && untested && <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-subtle px-2 py-0.5 text-caption font-normal text-ink-soft"><CircleDashed size={12} strokeWidth={1.5} aria-hidden="true" />Untested</span>}
+            {conflict && <span className="inline-flex items-center gap-1 rounded-pill border border-drop-accent bg-drop-tint px-2 py-0.5 text-caption font-normal text-ink-soft"><Zap size={12} strokeWidth={1.5} aria-hidden="true" />Conflict</span>}
           </span>
         </button>
       </li>
@@ -116,14 +116,14 @@ export default function IntentMap({ item, map, selected, onSelect }) {
             const list = c.key === 'hypotheses' ? map.hypotheses.filter((h) => !isPending(h)) : map[c.key]
             return (
               <section key={c.key} aria-labelledby={`col-${c.key}`} className="flex flex-col gap-3">
-                <h3 id={`col-${c.key}`} className="text-caption text-ink">{c.title} <span className="font-data font-normal">({list.length})</span></h3>
-                {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : <p className="rounded-md border border-dashed border-ink-muted px-2 py-3 text-caption font-normal text-ink">None yet.</p>}
+                <h3 id={`col-${c.key}`} className="text-caption text-ink-soft">{c.title} <span className="font-data font-normal">({list.length})</span></h3>
+                {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : <p className="rounded-md border border-dashed border-ink-muted px-2 py-3 text-caption font-normal text-ink-soft">None yet.</p>}
               </section>
             )
           })}
         </div>
       </div>
-      <figcaption className="flex max-w-[80ch] flex-col gap-2 text-caption font-normal text-ink">
+      <figcaption className="flex max-w-[80ch] flex-col gap-2 text-caption font-normal text-ink-soft">
         <span>How to read this: each column serves the one to its left; a line joins two linked intents, and a dashed line joins an intent to a hypothesis that tests it. Select an intent to see everything linked to it.</span>
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
           <span className="inline-flex items-center gap-1.5"><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" className="stroke-ink-muted" strokeWidth="1.25" /></svg>Serves</span>

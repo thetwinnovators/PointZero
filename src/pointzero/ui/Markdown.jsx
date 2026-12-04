@@ -178,7 +178,7 @@ function renderInlineText(text) {
       )
     } else if (m[5] != null) {
       parts.push(
-        <code key={key++} className="rounded-xs border border-line bg-subtle px-1.5 py-0.5 text-caption font-normal text-ink [overflow-wrap:anywhere]">{m[5]}</code>
+        <code key={key++} className="rounded-xs border border-line bg-subtle px-1.5 py-0.5 text-caption font-normal text-ink-soft [overflow-wrap:anywhere]">{m[5]}</code>
       )
     } else if (m[6] != null) {
       parts.push(<strong key={key++} className="font-semibold text-ink">{m[6]}</strong>)
@@ -247,13 +247,13 @@ function CodeBlock({ lang, code }) {
     <div className="mb-4 overflow-hidden rounded-md border border-line bg-subtle">
       {/* Toolbar */}
       <div className="flex items-center justify-between border-b border-line bg-page px-4 py-2">
-        <span className="font-data text-caption font-normal text-ink">{lang || 'code'}</span>
+        <span className="font-data text-caption font-normal text-ink-soft">{lang || 'code'}</span>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={handleCopy}
             data-pz-id="content.markdown.copy-code"
-            className="flex items-center gap-1 text-caption font-normal text-ink hover:text-primary"
+            className="flex items-center gap-1 text-caption font-normal text-ink-soft hover:text-primary"
           >
             {copied ? <Check size={12} strokeWidth={1.5} /> : <Copy size={12} strokeWidth={1.5} />}
             {copied ? 'Copied' : 'Copy'}
@@ -263,7 +263,7 @@ function CodeBlock({ lang, code }) {
               type="button"
               onClick={handlePreview}
               data-pz-id="content.markdown.preview-code"
-              className="flex items-center gap-1 text-caption font-normal text-ink hover:text-primary"
+              className="flex items-center gap-1 text-caption font-normal text-ink-soft hover:text-primary"
             >
               <ExternalLink size={12} strokeWidth={1.5} />
               Preview
@@ -310,8 +310,8 @@ const ChatMessage = memo(function ChatMessage({ content }) {
 
           case 'heading':
             return block.level === 1
-              ? <h2 key={idx} className="mb-2 mt-5 text-h2 font-semibold text-ink first:mt-0">{renderInlineText(block.text)}</h2>
-              : <h3 key={idx} className="mb-2 mt-5 text-h3 font-semibold text-ink first:mt-0">{renderInlineText(block.text)}</h3>
+              ? <h2 key={idx} className="mb-2 mt-5 text-h2 font-semibold text-heading first:mt-0">{renderInlineText(block.text)}</h2>
+              : <h3 key={idx} className="mb-2 mt-5 text-h3 font-semibold text-heading first:mt-0">{renderInlineText(block.text)}</h3>
 
           case 'list':
             return block.ordered

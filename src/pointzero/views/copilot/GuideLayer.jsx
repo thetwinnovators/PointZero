@@ -36,10 +36,10 @@ function KeyCaps({ keys, mac }) {
       <span className="sr-only">{keyLabel(keys, mac)}</span>
       {steps.map((step, i) => (
         <span key={i} aria-hidden="true" className="flex items-center gap-1">
-          {i > 0 && <span className="px-0.5 text-caption font-normal text-ink">then</span>}
+          {i > 0 && <span className="px-0.5 text-caption font-normal text-ink-soft">then</span>}
           {step.split('+').map((k, j) => (
             <span key={j} className="flex items-center gap-1">
-              {j > 0 && <span className="text-caption font-normal text-ink">+</span>}
+              {j > 0 && <span className="text-caption font-normal text-ink-soft">+</span>}
               <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-sm border border-b-2 border-ink-muted bg-page px-2 font-data text-caption font-semibold text-heading shadow-card">{names[k] ?? k}</kbd>
             </span>
           ))}
@@ -431,7 +431,7 @@ export default function GuideLayer() {
             {tour && <Button pzId="guide.tour.back" variant="tertiary" size="sm" icon={ChevronLeft} disabled={g.tour.step === 0} onClick={() => tourStep(g.tour.step - 1)}>Back</Button>}
             {tour && g.tour.step < tour.steps.length - 1 && <Button pzId="guide.tour.next" variant="secondary" size="sm" iconRight={ChevronRight} onClick={() => tourStep(g.tour.step + 1)}>Next</Button>}
             <Button pzId="guide.tour.exit" variant="tertiary" size="sm" icon={X} onClick={endGuide}>{tour && g.tour.step === tour.steps.length - 1 ? 'Finish' : 'Exit'}</Button>
-            <span className="ml-auto text-caption font-normal text-ink">Esc to exit</span>
+            <span className="ml-auto text-caption font-normal text-ink-soft">Esc to exit</span>
           </div>
         </Spotlight>
       )}
@@ -450,7 +450,7 @@ export default function GuideLayer() {
           >
             {g.menu.groups.map((grp) => (
               <div key={grp.group} role="group" aria-label={grp.group} className="border-b border-line py-1 last:border-0">
-                <p className="px-3 py-1 text-caption text-ink">{grp.group}</p>
+                <p className="px-3 py-1 text-caption text-ink-soft">{grp.group}</p>
                 {grp.items.map((it) => (
                   <button
                     key={it.id}
@@ -494,7 +494,7 @@ export default function GuideLayer() {
                     <li key={s.id} className="flex items-start gap-4 border-b border-line py-2.5">
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-body text-ink">{s.label}</span>
-                        <span className="text-caption font-normal text-ink">{s.does}</span>
+                        <span className="text-caption font-normal text-ink-soft">{s.does}</span>
                       </span>
                       <KeyCaps keys={s.keys} mac={mac} />
                     </li>
@@ -502,7 +502,7 @@ export default function GuideLayer() {
                 </ul>
               </section>
             ))}
-            <p className="mt-4 text-caption font-normal text-ink">Single-key shortcuts do nothing while you are typing in a field. Shift+right-click opens the browser's own menu.</p>
+            <p className="mt-4 text-caption font-normal text-ink-soft">Single-key shortcuts do nothing while you are typing in a field. Shift+right-click opens the browser's own menu.</p>
           </div>
         </div>
       )}

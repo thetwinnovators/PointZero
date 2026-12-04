@@ -78,7 +78,7 @@ export default function GlobalSearch() {
         <ul id={listId} role="listbox" aria-label="Search results"
           className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-line bg-page py-1 shadow-raised md:right-auto md:w-[440px]">
           {projects.length === 0 && (
-            <li role="presentation" className="px-3 py-2 text-caption text-ink">No projects match.</li>
+            <li role="presentation" className="px-3 py-2 text-caption text-ink-soft">No projects match.</li>
           )}
           {options.map((o, i) => (
             <li key={o.key} id={`${id}-opt-${i}`} role="option" aria-selected={i === active}
@@ -91,7 +91,7 @@ export default function GlobalSearch() {
                 ? <FolderOpen size={16} strokeWidth={1.5} aria-hidden="true" className="flex-shrink-0 text-primary" />
                 : <CircleHelp size={16} strokeWidth={1.5} aria-hidden="true" className="flex-shrink-0 text-primary" />}
               <span className="min-w-0 flex-1 truncate">{o.label}</span>
-              {o.note && <span className="flex-shrink-0 text-caption text-ink">{o.note}</span>}
+              {o.note && <span className="flex-shrink-0 text-caption text-ink-soft">{o.note}</span>}
             </li>
           ))}
         </ul>

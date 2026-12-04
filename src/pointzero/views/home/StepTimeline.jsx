@@ -34,7 +34,7 @@ export default function StepTimeline({ steps, label }) {
             <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal ${tone(s.who)}`}>
               <Who size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
             </span>
-            <span className="text-h3 font-semibold text-ink">
+            <span className="text-h3 font-semibold text-heading">
               <span className="sr-only">{`Step ${s.n}: `}</span>{s.phase}{s.off && <span className="font-normal"> (off)</span>}
             </span>
             <span className="max-w-[24ch] text-body font-normal text-ink">{s.off ? s.offText : s.text}</span>

@@ -14,7 +14,7 @@ import { Section } from './parts.jsx'
 
 function Field({ label, children }) {
   // Sub-headings 18 px, semibold (user, 2026-12-04).
-  return <div><h3 className="text-lead font-semibold text-heading">{label}</h3><div className="text-body text-ink">{children}</div></div>
+  return <div><h3 className="text-lead font-semibold text-primary">{label}</h3><div className="text-body text-ink">{children}</div></div>
 }
 
 export function ProblemBreakdown({ stage1 }) {
@@ -42,7 +42,7 @@ export function ProblemBreakdown({ stage1 }) {
         <div className="rounded-md bg-page p-3">
           {whys.length > 0 && (
             <>
-              <h3 className="text-lead font-semibold text-heading">Five whys</h3>
+              <h3 className="text-lead font-semibold text-primary">Five whys</h3>
               <ol className="mt-1 list-decimal pl-5 text-body text-ink">{whys.map((w, i) => <li key={i}>{String(w)}</li>)}</ol>
             </>
           )}
@@ -88,7 +88,7 @@ export default function ProblemFraming({ s }) {
           ) : (
             <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-ink-muted p-4">
               <p className="text-body text-ink">Not framed yet. Frame the problem now, or the analysis does it as its first stage.</p>
-              <p className="text-caption font-normal text-ink">Expected: {STAGE_EXPECTED.stage1}</p>
+              <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED.stage1}</p>
             </div>
           )}
       </div>

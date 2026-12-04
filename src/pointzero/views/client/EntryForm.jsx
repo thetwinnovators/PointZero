@@ -83,27 +83,27 @@ export default function EntryForm({ item, section, initial = null, editing = fal
 
       {section === 'intents' && INTENT_KINDS[kind].serves.length > 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-caption text-ink">It serves</legend>
+          <legend className="text-caption text-ink-soft">It serves</legend>
           {canServe.length ? canServe.map((t) => (
             <Checkbox key={t.id} pzId="discovery.form.serves" data-pz-entity-id={t.id} checked={serves.has(t.id)} onChange={() => toggle(serves, setServes, t.id)}
               label={entryTitle(item, t)} description={INTENT_KINDS[t.kind].label} />
-          )) : <p className="text-caption font-normal text-ink">No {INTENT_KINDS[kind].serves.map((k) => INTENT_KINDS[k].label.toLowerCase()).join(' or ')} yet. Add one, then link this to it; until then the intent map shows a gap.</p>}
+          )) : <p className="text-caption font-normal text-ink-soft">No {INTENT_KINDS[kind].serves.map((k) => INTENT_KINDS[k].label.toLowerCase()).join(' or ')} yet. Add one, then link this to it; until then the intent map shows a gap.</p>}
         </fieldset>
       )}
 
       {section === 'personas' && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-caption text-ink">User intents this persona has</legend>
+          <legend className="text-caption text-ink-soft">User intents this persona has</legend>
           {intentsOf(item, 'user').length ? intentsOf(item, 'user').map((t) => (
             <Checkbox key={t.id} pzId="discovery.form.intents" data-pz-entity-id={t.id} checked={intentIds.has(t.id)} onChange={() => toggle(intentIds, setIntentIds, t.id)}
               label={entryTitle(item, t)} description={t.segment || undefined} />
-          )) : <p className="text-caption font-normal text-ink">No user intents yet. Add them in the intent map, then link them here.</p>}
+          )) : <p className="text-caption font-normal text-ink-soft">No user intents yet. Add them in the intent map, then link them here.</p>}
         </fieldset>
       )}
 
       {hypotheses.length > 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="text-caption text-ink">{section === 'questions' ? 'Hypotheses it helps check' : 'Hypotheses in the register that test it'}</legend>
+          <legend className="text-caption text-ink-soft">{section === 'questions' ? 'Hypotheses it helps check' : 'Hypotheses in the register that test it'}</legend>
           <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
             {hypotheses.map((h) => (
               <Checkbox key={h.id} pzId="discovery.form.tests" data-pz-entity-id={h.id} checked={tests.has(h.id)} onChange={() => toggle(tests, setTests, h.id)} label={h.statement} />
@@ -113,7 +113,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
       )}
 
       {fromModel ? (
-        <p className="text-caption font-normal text-ink">Where it came from: drafted by the model from Frame.</p>
+        <p className="text-caption font-normal text-ink-soft">Where it came from: drafted by the model from Frame.</p>
       ) : (
         <SelectField pzId="discovery.form.basis" label="Where it came from" value={basis.kind} options={BASIS_KINDS.filter((b) => b.value !== 'attachment')}
           onChange={(e) => setBasis((b) => ({ ...b, kind: e.target.value }))} hint={BASIS_HINT[basis.kind]} />

@@ -20,7 +20,7 @@ export function Section({ title, icon: Icon, actions, children, description, id 
   return (
     <section id={id} className="rounded-md border border-line bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
-        <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-ink">
+        <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
           {title}
         </h2>
@@ -235,12 +235,12 @@ export function Stepper({ phases, states, current, onSelect }) {
                 className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : shut ? 'cursor-not-allowed border-transparent border-b-line before:bg-transparent' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
               >
                 <span className={`flex items-center gap-2 text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
-                  <span className={`font-data text-caption font-normal ${on ? 'text-primary' : 'text-ink'}`}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className={`font-data text-caption font-normal ${on ? 'text-primary' : 'text-ink-soft'}`}>{String(i + 1).padStart(2, '0')}</span>
                   {p.label}
                   <Icon size={14} strokeWidth={1.5} className={`ml-auto ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
                   <span className="sr-only">({STEP_WORD[s.state]})</span>
                 </span>
-                <span className="text-caption font-normal text-ink">{s.note}</span>
+                <span className="text-caption font-normal text-ink-soft">{s.note}</span>
               </button>
             </li>
           )
@@ -289,8 +289,8 @@ export function SourceChip({ evidence, now, thresholds }) {
           <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
           <span className="sr-only">(opens in a new tab)</span>
         </a>
-      ) : evidence.url ? <span className="text-caption font-normal text-ink">{evidence.domain || 'Source link not shown: not a web address'}</span> : null}
-      <span className="text-caption font-normal text-ink tabular-nums">{date}{how}</span>
+      ) : evidence.url ? <span className="text-caption font-normal text-ink-soft">{evidence.domain || 'Source link not shown: not a web address'}</span> : null}
+      <span className="text-caption font-normal text-ink-soft tabular-nums">{date}{how}</span>
       <FreshnessBadge freshness={fresh} />
     </span>
   )
@@ -310,7 +310,7 @@ export function ScoreGauge({ score }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline gap-1" data-numeric>
-        <span className="font-heading text-display text-ink" data-pz-role="score">{Math.round(s)}</span>
+        <span className="font-heading text-display text-heading" data-pz-role="score">{Math.round(s)}</span>
         <span className="text-body text-ink">/ 100</span>
       </div>
       <div className="relative" role="img" aria-label={`Score ${Math.round(s)} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
@@ -319,11 +319,11 @@ export function ScoreGauge({ score }) {
         </div>
         <div className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
         {/* The band edges as numbers (they fit at any width; band names did not). */}
-        <div className="relative mt-1 h-4 font-data text-caption font-normal text-ink" aria-hidden="true">
+        <div className="relative mt-1 h-4 font-data text-caption font-normal text-ink-soft" aria-hidden="true">
           {BANDS.slice(1).map((b) => <span key={b.label} className="absolute -translate-x-1/2" style={{ left: `${b.from}%` }}>{b.from}</span>)}
         </div>
       </div>
-      <p className="text-caption font-normal text-ink">
+      <p className="text-caption font-normal text-ink-soft">
         In the <span className="font-medium">{band.label}</span> band ({band.from}–{band.to === 100 ? 100 : band.to - 1}).
       </p>
     </div>

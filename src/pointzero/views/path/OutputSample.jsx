@@ -36,12 +36,12 @@ export function SampleView({ outputKey, compact = false }) {
                 : <Icon size={compact ? 14 : 16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-primary" />}
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className={`${text} font-semibold text-heading`}>{x.title}{x.tag && !compact && <Tag>{x.tag}</Tag>}</span>
-                {x.text && <span className="text-caption font-normal text-ink">{x.text}</span>}
+                {x.text && <span className="text-caption font-normal text-ink-soft">{x.text}</span>}
               </span>
             </li>
           ))}
         </L>
-        {s.note && !compact && <p className="text-caption text-ink">{s.note}</p>}
+        {s.note && !compact && <p className="text-caption text-ink-soft">{s.note}</p>}
       </div>
     )
   }
@@ -52,7 +52,7 @@ export function SampleView({ outputKey, compact = false }) {
           <thead><tr>{s.columns.map((c) => <th key={c} scope="col" className="border-b border-line py-1 pr-2 text-left font-semibold">{c}</th>)}</tr></thead>
           <tbody>{s.rows.slice(0, n).map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i} className="border-b border-line py-1 pr-2 align-top">{c}</td>)}</tr>)}</tbody>
         </table>
-        {s.note && !compact && <p className="text-caption text-ink">{s.note}</p>}
+        {s.note && !compact && <p className="text-caption text-ink-soft">{s.note}</p>}
       </div>
     )
   }
@@ -66,7 +66,7 @@ export function SampleView({ outputKey, compact = false }) {
           </div>
         ))}
       </div>
-      {s.note && !compact && <p className="text-caption text-ink">{s.note}</p>}
+      {s.note && !compact && <p className="text-caption text-ink-soft">{s.note}</p>}
     </div>
   )
 }
@@ -81,7 +81,7 @@ export function ExampleDialog({ outputKey, onClose }) {
       close={<Button pzId="path.example.close" variant="tertiary" size="icon" icon={X} aria-label="Close the example" title="Close" onClick={onClose} />}>
       <p className="rounded-sm border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-semibold text-ink">Sample content. {SAMPLE_PROJECT.text}</p>
       <SampleView outputKey={outputKey} />
-      <dl className="grid gap-2 text-caption text-ink sm:grid-cols-[auto_1fr]">
+      <dl className="grid gap-2 text-caption text-ink-soft sm:grid-cols-[auto_1fr]">
         <dt className="font-semibold">What it is</dt><dd>{o.description}</dd>
         <dt className="font-semibold">Good for</dt><dd>{o.goodFor}</dd>
       </dl>

@@ -57,7 +57,7 @@ function PillarRow({ s, row, now }) {
           <span className="h-2 w-full max-w-60 overflow-hidden rounded-xs bg-subtle" aria-hidden="true"><span className="block h-full bg-primary" style={{ width: `${pct}%` }} /></span>
           <span className="w-12 text-body tabular-nums text-ink">{row.score == null ? '—' : `${row.score}/10`}</span>
         </span>
-        <span className="col-start-2 flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink md:col-start-auto">
+        <span className="col-start-2 flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink-soft md:col-start-auto">
           {row.qualifying
             ? <span className="inline-flex items-center gap-1 rounded-pill border border-build-accent bg-build-tint px-2 text-build">Backed</span>
             : <span className="inline-flex items-center gap-1 rounded-sm border border-line bg-subtle px-1.5">Not backed</span>}
@@ -66,8 +66,8 @@ function PillarRow({ s, row, now }) {
       </button>
       {open && (
         <div className="px-3 pb-4 md:pl-8">
-          {!row.mapped && <p className="mb-2 text-caption font-normal text-ink">Evidence here does not count toward the verdict, because this is not one of the five pillars.</p>}
-          <p className="mb-2 text-caption font-normal text-ink">Web sources: {freshnessLine(row.freshness)}{row.freshness.oldest ? `; oldest ${row.freshness.oldest.slice(0, 10)}` : ''}.</p>
+          {!row.mapped && <p className="mb-2 text-caption font-normal text-ink-soft">Evidence here does not count toward the verdict, because this is not one of the five pillars.</p>}
+          <p className="mb-2 text-caption font-normal text-ink-soft">Web sources: {freshnessLine(row.freshness)}{row.freshness.oldest ? `; oldest ${row.freshness.oldest.slice(0, 10)}` : ''}.</p>
           <EvidencePanel s={s} pillar={row.key} now={now} />
         </div>
       )}
@@ -88,7 +88,7 @@ function Assumptions({ s }) {
       <ul className="flex flex-col">
         {list.map((a) => (
           <li key={a.id} className="flex flex-col gap-1.5 border-b border-line py-2 last:border-0" data-pz-entity="assumption" data-pz-entity-id={a.id}>
-            <span className="text-caption font-normal text-ink">{ORIGIN[a.origin] ?? 'Assumption'}{a.reviewedAt ? `; reviewed ${String(a.reviewedAt).slice(0, 10)}` : ''}</span>
+            <span className="text-caption font-normal text-ink-soft">{ORIGIN[a.origin] ?? 'Assumption'}{a.reviewedAt ? `; reviewed ${String(a.reviewedAt).slice(0, 10)}` : ''}</span>
             {a.reviewedAt ? (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex-1 text-body text-ink">{a.text}</span>
@@ -130,7 +130,7 @@ function Disposition({ s }) {
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="decide.disposition.save" variant="secondary" size="sm" disabled={!value || !changed} onClick={() => s.apply(setDisposition(s.latest.current, value, reason))}>Save decision</Button>
         {d && <Button pzId="decide.disposition.clear" variant="tertiary" size="sm" onClick={() => { setValue(null); setReason(''); s.apply(setDisposition(s.latest.current, null)) }}>Clear</Button>}
-        {d && <span className="text-caption font-normal text-ink">You chose {DISPOSITION_LABEL[d.value]} on {String(d.decidedAt).slice(0, 10)}{d.reason ? `: ${d.reason}` : ''}.</span>}
+        {d && <span className="text-caption font-normal text-ink-soft">You chose {DISPOSITION_LABEL[d.value]} on {String(d.decidedAt).slice(0, 10)}{d.reason ? `: ${d.reason}` : ''}.</span>}
       </div>
     </Section>
   )
@@ -167,10 +167,10 @@ export default function DecidePhase({ s, next }) {
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge}>
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-3" data-pz-id="decide.score">
-            <Term concept="concept.composite-score"><span className="text-caption text-ink">Score, computed by PointZero from the five pillars</span></Term>
+            <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
             {score != null ? <ScoreGauge score={score} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
             {isAI(originOf(item, 'stage5')) && (
-              <p className="flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink">
+              <p className="flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink-soft">
                 <OriginChip origin={originOf(item, 'stage5')} prefix="Pillar scores: " />
                 PointZero computes the score from them; the AI does not set it.
               </p>
@@ -187,16 +187,16 @@ export default function DecidePhase({ s, next }) {
               <Meter value={cov.evidence.fraction} label="Evidence coverage" valueText={`${cov.evidence.backed} of ${cov.evidence.total} pillars backed (BUILD needs 60%)`} />
             </Term>
             <Term concept="concept.freshness">
-              <span className="text-caption font-normal text-ink">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>
+              <span className="text-caption font-normal text-ink-soft">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>
             </Term>
-            {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink">Left out of the score (not one of the five pillars): {cov.pillars.unmapped.join(', ')}.</p>}
+            {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink-soft">Left out of the score (not one of the five pillars): {cov.pillars.unmapped.join(', ')}.</p>}
           </div>
         </div>
 
         {verdict && (
           <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-3" role="status" data-pz-id="decide.verdict">
             <div className="flex flex-wrap items-center gap-2">
-              <Term concept="concept.verdict"><span className="text-caption text-ink">Verdict</span></Term>
+              <Term concept="concept.verdict"><span className="text-caption text-ink-soft">Verdict</span></Term>
               <VerdictBadge verdict={verdict.verdict} />
               {prov && <Term concept="concept.provisional"><Chip icon={Hourglass} tone="provisional">Provisional</Chip></Term>}
             </div>

@@ -337,7 +337,7 @@ export default function CopilotPanel() {
       ) : (
       <div role="tabpanel" id="panel-copilot" aria-labelledby="panel-tab-copilot" className="flex min-h-0 flex-1 flex-col">
       {(host?.kind === 'sprint' || host?.kind === 'client' || host?.kind === 'composer') && (
-        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink">Working on {host.kind !== 'composer' ? `“${host.latest()?.title}”` : 'the new project'}</p>
+        <p className="border-b border-line px-4 py-1.5 text-caption font-normal text-ink-soft">Working on {host.kind !== 'composer' ? `“${host.latest()?.title}”` : 'the new project'}</p>
       )}
       {inControl && (
         <div data-pz-control-ui="" className="flex justify-center border-b border-line px-4 py-2">
@@ -357,14 +357,14 @@ export default function CopilotPanel() {
         ) : (
           <div key={m.id} className="flex flex-col gap-2">
             {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
-            {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
+            {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink-soft"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
             {m.text && !m.askFiles && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
             {showMeTargets(m).length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {showMeTargets(m).map((t) => (
                   <button key={`${t.anchor}|${t.entity ?? ''}`} type="button" data-pz-id="copilot.show-me" data-pz-entity-id={t.anchor}
                     onClick={() => showMe(t.anchor, { entity: t.entity })}
-                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink hover:bg-copilot-tint">
+                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink-soft hover:bg-copilot-tint">
                     <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me: {t.label}
                   </button>
                 ))}
@@ -380,7 +380,7 @@ export default function CopilotPanel() {
                 onOpenImage={d.images?.length ? (index) => setViewer({ images: d.images, index, plan: d.plan }) : null}
               />
             ))}
-            {(m.refusals ?? []).map((r, i) => <p key={i} className="rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">Not done: {r.reason}</p>)}
+            {(m.refusals ?? []).map((r, i) => <p key={i} className="rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink-soft">Not done: {r.reason}</p>)}
             {m.askFiles && !m.filesAnswered && (
               <div className="flex flex-wrap gap-1">
                 <Button pzId="copilot.files.allow-once" variant="secondary" size="sm" disabled={busy} onClick={() => answerFiles(m, 'once')}>Allow once</Button>
@@ -388,14 +388,14 @@ export default function CopilotPanel() {
                 <Button pzId="copilot.files.decline" variant="tertiary" size="sm" disabled={busy} onClick={() => answerFiles(m, 'no')}>No</Button>
               </div>
             )}
-            {m.filesAnswered && <p className="text-caption font-normal text-ink">{m.filesAnswered === 'no' ? 'You said no; answered without the file.' : m.filesAnswered === 'once' ? 'Allowed once.' : 'Allowed always for this file.'}</p>}
+            {m.filesAnswered && <p className="text-caption font-normal text-ink-soft">{m.filesAnswered === 'no' ? 'You said no; answered without the file.' : m.filesAnswered === 'once' ? 'Allowed once.' : 'Allowed always for this file.'}</p>}
             {(m.citations ?? []).length > 0 && (
               <div className="flex flex-wrap items-center gap-1">
-                <span className="text-caption font-normal text-ink">Sources:</span>
+                <span className="text-caption font-normal text-ink-soft">Sources:</span>
                 {m.citations.map((c) => (
                   <button key={c.tag} type="button" data-pz-id="copilot.citation" data-pz-entity-id={c.attachmentId}
                     onClick={() => routerNavigate(`/sprints/${sprintId}?phase=define&file=${c.attachmentId}&p=${c.n}`)}
-                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-line px-2 text-caption text-ink hover:bg-subtle">
+                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-line px-2 text-caption text-ink-soft hover:bg-subtle">
                     <FileText size={12} strokeWidth={1.5} aria-hidden="true" />[{c.tag}] {c.name}, passage {c.n + 1}
                   </button>
                 ))}
@@ -418,7 +418,7 @@ export default function CopilotPanel() {
         <div className="flex flex-wrap gap-1">
           {quick.map((q) => (
             <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
-              className="h-7 rounded-pill border border-copilot bg-copilot-tint px-2.5 text-caption text-ink transition-colors duration-150 hover:bg-page disabled:opacity-60">{q}</button>
+              className="h-7 rounded-pill border border-copilot bg-copilot-tint px-2.5 text-caption text-ink-soft transition-colors duration-150 hover:bg-page disabled:opacity-60">{q}</button>
           ))}
         </div>
         {/* Speak the message instead of typing it (user, 2026-12-03); added after what is already there. */}

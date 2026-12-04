@@ -125,11 +125,11 @@ export default function FramePhase({ s }) {
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-8 lg:order-1">
         <div className="flex flex-col gap-1">
-          <h2 className="text-h2 text-ink">Frame</h2>
+          <h2 className="text-h2 text-heading">Frame</h2>
           <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button pzId="frame.guess" variant="secondary" icon={PointIcon} onClick={guess} disabled={guessing || !canGuess}>Guess the rest</Button>
-            <p className="text-caption font-normal text-ink">{canGuess ? 'The model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
+            <p className="text-caption font-normal text-ink-soft">{canGuess ? 'The model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
           </div>
         </div>
 
@@ -174,7 +174,7 @@ export default function FramePhase({ s }) {
                         <BasisBadge state="unknown" />
                       ) : (
                         <>
-                          <span className="text-caption font-normal text-ink" id={`basis-${f.key}`}>Where it came from:</span>
+                          <span className="text-caption font-normal text-ink-soft" id={`basis-${f.key}`}>Where it came from:</span>
                           <Segmented
                             pzId="frame.intake.basis"
                             label={`Where "${f.label}" came from`}
@@ -222,7 +222,7 @@ export default function FramePhase({ s }) {
                     />
                   )}
                   {remote && (
-                    <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink">
+                    <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink-soft">
                       Your model server is on another computer, so what you type here is sent there to be analysed.{anon.enabled ? ' The client’s name is replaced before anything is sent.' : ' Turn on Anonymize to keep the client’s name out of it.'}
                     </p>
                   )}

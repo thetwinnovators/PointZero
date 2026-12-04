@@ -13,7 +13,7 @@ function Thumb({ image, index, total, onOpen }) {
       className="relative aspect-square overflow-hidden rounded-sm border border-line bg-subtle transition-shadow duration-150 hover:shadow-raised">
       {url
         ? <img src={url} alt={image.alt || ''} className="h-full w-full object-cover" />
-        : <span className="flex h-full w-full items-center justify-center text-caption font-normal text-ink">{error ? <ImageOff size={16} strokeWidth={1.5} aria-hidden="true" /> : 'Loading…'}</span>}
+        : <span className="flex h-full w-full items-center justify-center text-caption font-normal text-ink-soft">{error ? <ImageOff size={16} strokeWidth={1.5} aria-hidden="true" /> : 'Loading…'}</span>}
     </button>
   )
 }

@@ -93,31 +93,31 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
           onCancel={close} onSave={async (fields) => { await onSave(fields); close() }} />
       ) : (
         <>
-          {title && <p className="text-caption text-ink">{title}</p>}
+          {title && <p className="text-caption text-ink-soft">{title}</p>}
           <p className={`text-body text-ink ${compact ? '' : 'font-medium'}`}>{conflict ? e.note : e.kind === 'user' && !/^i want/i.test(e.text) ? `I want to ${e.text}` : e.text}</p>
           {compact && e.figure && <p className="font-data text-body text-ink">{e.figure}</p>}
           {facts.length > 0 && (
             <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
               {facts.map((x) => (
                 <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
-                  <dt className="text-caption font-normal text-ink">{x.label}</dt>
+                  <dt className="text-caption font-normal text-ink-soft">{x.label}</dt>
                   <dd className="text-body text-ink">{x.value}</dd>
                 </div>
               ))}
             </dl>
           )}
-          {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
-          {!compact && intents.length > 0 && <p className="text-caption font-normal text-ink">User intents: {intents.map((t) => entryTitle(item, t)).join('; ')}</p>}
-          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
+          {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink-soft">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
+          {!compact && intents.length > 0 && <p className="text-caption font-normal text-ink-soft">User intents: {intents.map((t) => entryTitle(item, t)).join('; ')}</p>}
+          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink-soft">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
           {linked.length > 0 && onShowHypothesis && section !== 'questions' && (
-            <p className="text-caption font-normal text-ink">
+            <p className="text-caption font-normal text-ink-soft">
               {compact ? `${linked.length === 1 ? 'A hypothesis' : `${linked.length} hypotheses`} in the register. ` : ''}
               <button type="button" data-pz-id="discovery.entry.show-hypothesis" data-pz-entity-id={e.id} onClick={() => onShowHypothesis(linked[linked.length - 1].id)}
                 className="text-primary underline underline-offset-2">Show in the register</button>
             </p>
           )}
           {persona && !compact && <EmpathyMap e={e} />}
-          {persona && label.status !== 'validated' && <p className="text-caption font-normal text-ink">Hypothesis: not based on research.</p>}
+          {persona && label.status !== 'validated' && <p className="text-caption font-normal text-ink-soft">Hypothesis: not based on research.</p>}
         </>
       )}
 
@@ -156,7 +156,7 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
           <span className="ml-auto flex items-center gap-1">
             {mode === 'delete' ? (
               <span className="flex items-center gap-1" role="group" aria-label="Delete this entry?">
-                <span className="text-caption text-ink">Delete it?</span>
+                <span className="text-caption text-ink-soft">Delete it?</span>
                 <Button pzId="discovery.entry.delete-confirm" data-pz-entity-id={e.id} variant="destructive" size="sm" onClick={onDelete}>Delete</Button>
                 <Button pzId="discovery.entry.delete-cancel" data-pz-entity-id={e.id} variant="tertiary" size="sm" onClick={() => setMode(null)}>Keep</Button>
               </span>

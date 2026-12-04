@@ -39,11 +39,11 @@ function Row({ id, title, children, showable = false }) {
     <li className="flex items-start gap-3 border-b border-line py-2.5 last:border-0" data-pz-entity="help" data-pz-entity-id={id}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-body font-medium text-ink">{title}</span>
-        {children && <span className="text-caption font-normal text-ink">{children}</span>}
+        {children && <span className="text-caption font-normal text-ink-soft">{children}</span>}
       </span>
       {showable && (
         <button type="button" data-pz-id="help.show-me" data-pz-entity-id={id} onClick={() => showMe(id)}
-          className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-sm border border-copilot bg-page px-2 text-caption text-ink transition-colors duration-150 hover:bg-copilot-tint">
+          className="inline-flex h-7 flex-shrink-0 items-center gap-1 rounded-sm border border-copilot bg-page px-2 text-caption text-ink-soft transition-colors duration-150 hover:bg-copilot-tint">
           <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me
         </button>
       )}
@@ -60,7 +60,7 @@ function TopicRow({ id, icon: Icon, title, note, onOpen }) {
         <Icon size={16} strokeWidth={1.5} className="flex-shrink-0 text-primary" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-body font-medium text-ink">{title}</span>
-          {note && <span className="text-caption font-normal text-ink">{note}</span>}
+          {note && <span className="text-caption font-normal text-ink-soft">{note}</span>}
         </span>
         <ChevronRight size={16} strokeWidth={1.5} className="flex-shrink-0 text-ink transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
       </button>
@@ -82,7 +82,7 @@ function PracticeStart() {
     <div className="flex flex-col gap-2">
       <p className="text-body text-ink">A finished project with sample data (community garden waiting lists), to try every phase and Agent .0 without touching your own work.</p>
       <Button pzId="help.practice.start" variant="secondary" size="sm" icon={GraduationCap} loading={busy} onClick={start} className="self-start">Start a practice project</Button>
-      {error && <p className="text-caption font-normal text-ink" role="alert">{error}</p>}
+      {error && <p className="text-caption font-normal text-ink-soft" role="alert">{error}</p>}
     </div>
   )
 }
@@ -107,7 +107,8 @@ export default function HelpBrowser({ initialQuery = '' }) {
   const here = pageId ? controlsOn(pageId) : []
   const herePage = manifest.pages.find((p) => p.id === pageId)
   // Opens on the page you are on when it has help of its own, else on Topics.
-  const [tab, setTab] = useState(() => (here.length ? 'here' : 'topics'))
+  // Help opens on Topics (user, 2026-12-04); On this page is one click away.
+  const [tab, setTab] = useState('topics')
   const open = (topic) => setStack((s) => [...s, topic])
   const back = () => setStack((s) => s.slice(0, -1))
   const top = stack.at(-1)
@@ -130,7 +131,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
     switch (t.id) {
       case 'tours': return <ul>{manifest.tours.map((x) => (
         <li key={x.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
-          <span className="flex flex-1 flex-col"><span className="text-body font-medium text-ink">{x.title}</span><span className="text-caption font-normal text-ink">{x.intro} ({x.steps.length} steps)</span></span>
+          <span className="flex flex-1 flex-col"><span className="text-body font-medium text-ink">{x.title}</span><span className="text-caption font-normal text-ink-soft">{x.intro} ({x.steps.length} steps)</span></span>
           <Button pzId="help.tour.start" data-pz-entity-id={x.id} variant="secondary" size="sm" onClick={() => startTour(x.id)}>Start</Button>
         </li>))}</ul>
       case 'whats-new': return <WhatsNewList />
@@ -144,11 +145,11 @@ export default function HelpBrowser({ initialQuery = '' }) {
       case 'copilot': return (
         <div className="flex flex-col gap-3">
           <p className="text-body text-ink">Open Agent .0 from the header or with Ctrl+K (Cmd+K on a Mac). It drafts; you review and apply.</p>
-          <h4 className="text-caption text-ink">What it can do</h4>
+          <h4 className="text-caption text-ink-soft">What it can do</h4>
           <ul>{manifest.actions.map((a) => <Row key={a.id} id={a.id} title={a.name}>{a.description}{a.reversible ? ' Can be undone.' : ''}</Row>)}</ul>
-          <h4 className="text-caption text-ink">What it never does</h4>
+          <h4 className="text-caption text-ink-soft">What it never does</h4>
           <ul>{Object.entries(NEVER).map(([k, why]) => <Row key={k} id={`never.${k}`} title={NEVER_LABEL[k] ?? k}>{why}</Row>)}</ul>
-          <h4 className="text-caption text-ink">Commands</h4>
+          <h4 className="text-caption text-ink-soft">Commands</h4>
           <ul>{COMMANDS.map((c) => <Row key={c.cmd} id={c.cmd} title={c.cmd}>{c.hint}</Row>)}</ul>
         </div>
       )
@@ -180,7 +181,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
           <button type="button" data-pz-id="help.back" onClick={back} className="inline-flex items-center gap-1 self-start text-caption text-primary hover:underline">
             <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />{stack.length > 1 ? titleOf(stack.at(-2)) : 'Help'}
           </button>
-          <h3 className="text-h3 text-ink">{titleOf(top)}</h3>
+          <h3 className="text-h3 text-heading">{titleOf(top)}</h3>
           {body(top)}
         </section>
       ) : (
@@ -197,7 +198,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
           </div>
           {tab === 'here' ? (
             <section role="tabpanel" id="help-panel-here" aria-labelledby="help-tab-here" className="pz-page flex flex-col gap-1">
-              {herePage && <p className="text-caption text-ink">{herePage.title}</p>}
+              {herePage && <p className="text-caption text-ink-soft">{herePage.title}</p>}
               {here.length
                 ? <ul>{here.map((c) => <Row key={c.id} id={c.id} title={c.label} showable>{c.help}</Row>)}</ul>
                 : <p className="text-body text-ink">Nothing on this page has its own help yet. Try Topics, or search.</p>}

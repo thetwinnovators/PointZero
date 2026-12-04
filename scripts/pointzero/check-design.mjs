@@ -327,6 +327,8 @@ export function contrast(a, b) {
 export const PAIRS = [
   ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
     .map((bg) => ['ink', bg, 4.5, 'body text']),
+  ...['page', 'subtle', 'canvas', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
+    .map((bg) => ['ink-soft', bg, 4.5, 'secondary text']),
   ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
   // White on the filled-button colour (user, 2026-12-04): a known exception at 3:1, below AA's 4.5:1.
   ...['action', 'action-hover'].map((bg) => ['page', bg, 3, 'white text on a filled button (known exception)']),

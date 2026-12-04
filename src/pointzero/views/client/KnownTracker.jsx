@@ -13,19 +13,19 @@ export default function KnownTracker({ item, onFind }) {
   return (
     <section aria-labelledby="tracker-h" data-pz-id="frame.tracker" className="flex flex-col gap-4 rounded-md border border-line bg-page p-4 shadow-card">
       <div className="flex flex-col gap-1">
-        <h2 id="tracker-h" className="text-h3 text-ink">What you know</h2>
-        <p className="text-caption font-normal text-ink">How to read this: known facts came from the client or a public source; assumed ones are yours to check; unknown ones are empty.</p>
+        <h2 id="tracker-h" className="text-h3 text-heading">What you know</h2>
+        <p className="text-caption font-normal text-ink-soft">How to read this: known facts came from the client or a public source; assumed ones are yours to check; unknown ones are empty.</p>
       </div>
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between">
           <span className="text-body font-medium text-ink">Known</span>
-          <span className="font-data text-h3 font-normal tabular-nums text-ink">{t.completeness}%</span>
+          <span className="font-data text-h3 font-normal tabular-nums text-heading">{t.completeness}%</span>
         </div>
         <div role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.completeness} aria-valuetext={`${t.completeness}% known`} className="h-2 overflow-hidden rounded-xs bg-line">
           <div className="h-full bg-primary transition-[width] duration-200 ease-out-soft" style={{ width: `${t.completeness}%` }} />
         </div>
-        <p className="text-caption font-normal text-ink">Weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.</p>
+        <p className="text-caption font-normal text-ink-soft">Weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.</p>
       </div>
 
       {/* The legend is also the count of each state. */}
@@ -59,7 +59,7 @@ export default function KnownTracker({ item, onFind }) {
             ))}
           </ol>
         ) : (
-          <p className="text-caption font-normal text-ink">Every fact is known. Check them with the client when you meet.</p>
+          <p className="text-caption font-normal text-ink-soft">Every fact is known. Check them with the client when you meet.</p>
         )}
       </div>
     </section>

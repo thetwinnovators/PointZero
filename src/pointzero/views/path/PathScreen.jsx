@@ -87,7 +87,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
     <div data-pz-id="path.screen" className={`flex flex-col ${panels ? 'gap-10' : 'gap-5'}`}>
       <Section on={panels}>
       <div className="flex flex-col gap-1">
-        <h2 className="text-h2 tracking-[-0.01em] text-ink">{view === 'path' ? 'Your path' : 'Choose your outputs'}</h2>
+        <h2 className="text-h2 tracking-[-0.01em] text-heading">{view === 'path' ? 'Your path' : 'Choose your outputs'}</h2>
         <p className="text-body text-ink" aria-live="polite">
           {path.totals.steps + (first ? 1 : 0)} {path.totals.steps + (first ? 1 : 0) === 1 ? 'step' : 'steps'}{first ? `: ${first.short} first, then the outputs (${minutesText(path.totals)})` : `, ${minutesText(path.totals)}`}.{' '}
           {path.verdict ? 'Ends in a verdict computed by PointZero.' : 'No verdict: add the Idea scorecard and verdict if you want one.'}
@@ -96,10 +96,10 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
       {typeTag}
 
       {view === 'path' && <TimeBoxChoice value={box} onChange={chooseBox} answered={timeAnswered} />}
-      {boxNote && !note && <p role="status" className="text-caption text-ink">{boxNote}</p>}
+      {boxNote && !note && <p role="status" className="text-caption text-ink-soft">{boxNote}</p>}
 
       {note && (
-        <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-ink">
+        <p role="status" className="flex flex-wrap items-center gap-2 text-caption text-ink-soft">
           {note.text}
           {note.undo && <Button pzId="path.undo" size="sm" variant="tertiary" onClick={note.undo}>Undo</Button>}
         </p>
@@ -159,7 +159,7 @@ function FirstStep({ first }) {
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
           <h3 className="pz-panel-heading text-h3 text-heading"><span className="sr-only">Step 1: </span>{first.name}</h3>
-          <span className="text-caption text-ink">{first.when}</span>
+          <span className="text-caption text-ink-soft">{first.when}</span>
         </div>
         <p className="text-body text-ink">{first.text}</p>
         {/* What to expect, one line each (user, 2026-12-03). */}
@@ -202,7 +202,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
               <span className="inline-flex items-center gap-1.5"><span aria-hidden="true"><AiPill /></span><span><span className="sr-only">AI: </span>PointZero's AI writes it and you check it.</span></span>
             )}
             {path.steps.some((s) => s.labels?.includes('hypothesis')) && (
-              <span className="inline-flex items-center gap-1.5"><span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">{LABEL.hypothesis}</span><span className="sr-only">: </span>A best guess until real people confirm it.</span>
+              <span className="inline-flex items-center gap-1.5"><span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink-soft">{LABEL.hypothesis}</span><span className="sr-only">: </span>A best guess until real people confirm it.</span>
             )}
           </p>
         )}
@@ -219,7 +219,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <h3 className="text-body font-semibold text-heading"><span className="sr-only">Step {s.n + offset}: </span>{s.name}</h3>
-                  <span className="text-caption text-ink">{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
+                  <span className="text-caption text-ink-soft">{s.skip ? 'Skipped for now' : `about ${s.minutes} min`}</span>
                 </div>
                 {s.labels.length > 0 && (
                   <div className="flex shrink-0 flex-wrap justify-end gap-1 text-caption">
@@ -231,11 +231,11 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
                 )}
               </div>
               {/* Tile sizes (user, 2026-12-03): title 16 px, what it makes 14 px. */}
-              <p className="text-caption font-normal text-ink">{outputOf(s.key)?.description ?? s.why}</p>
-              {s.autoAdded && <p className="text-caption text-ink"><span className="font-semibold">Added for you:</span> {s.reason}</p>}
-              {s.blockedBy.length > 0 && <p className="text-caption text-ink">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
-              {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">{s.warning}</p>}
-              {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink">Not built yet. It is listed so you can plan; it will not run yet.</p>}
+              <p className="text-caption font-normal text-ink-soft">{outputOf(s.key)?.description ?? s.why}</p>
+              {s.autoAdded && <p className="text-caption text-ink-soft"><span className="font-semibold">Added for you:</span> {s.reason}</p>}
+              {s.blockedBy.length > 0 && <p className="text-caption text-ink-soft">Needs {s.blockedBy.join(' and ')}, which you skipped; it will run on what exists.</p>}
+              {s.warning && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink-soft">{s.warning}</p>}
+              {!s.ready && <p role="note" className="rounded-sm border border-park-accent bg-provisional-tint px-2 py-1 text-caption text-ink-soft">Not built yet. It is listed so you can plan; it will not run yet.</p>}
               <Button pzId="path.step.change" data-pz-entity-id={s.key} size="sm" variant="tertiary" className="-ml-3 mt-auto self-start"
                 aria-haspopup="dialog" aria-label={`Change: ${s.name}`} onClick={() => setEditing(s.key)}>
                 Change
@@ -298,7 +298,7 @@ function AlsoAvailable({ keys, onAdd, bare = false }) {
                 <span className="text-body text-ink">{outputOf(k).name}</span>
                 {/* Not built yet: "Coming later" where Add would be (user, 2026-12-03). */}
                 {outputOf(k).ready === false
-                  ? <span className="px-3 text-caption text-ink">Coming later</span>
+                  ? <span className="px-3 text-caption text-ink-soft">Coming later</span>
                   : <Button pzId="path.also.add" size="sm" variant="tertiary" onClick={() => onAdd(k)} aria-label={`Add ${outputOf(k).name}`}>Add</Button>}
               </li>
             ))}
@@ -332,12 +332,12 @@ function CopilotRecommend({ context, ask, onApply }) {
   }
   return (
     <div data-pz-id="path.copilot" className="flex flex-col gap-2 rounded-md border border-copilot bg-copilot-tint p-3">
-      <p className="text-caption text-ink">Agent .0 reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
+      <p className="text-caption text-ink-soft">Agent .0 reads what you wrote and your answers, on this computer, and fills in the outputs. You can change them or Undo before you start.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="path.copilot.recommend" size="sm" variant="secondary" disabled={busy} onClick={go}>{busy ? 'Agent .0 is reading…' : 'Ask Agent .0 to recommend'}</Button>
         {busy && <Button pzId="path.copilot.stop" size="sm" variant="tertiary" onClick={() => { ctrl.current?.abort(); ctrl.current = null; setBusy(false); setSaid('Stopped. Your outputs are as they were.') }}>Stop</Button>}
       </div>
-      {said && <p role="status" className="text-caption text-ink">{said}</p>}
+      {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
     </div>
   )
 }
@@ -382,8 +382,8 @@ function Templates({ selection, order, settings, onUse }) {
 
   return (
     <section aria-labelledby="templates-h" data-pz-id="path.templates" className="flex flex-col gap-2">
-      <h3 id="templates-h" className="pz-panel-heading text-h3 text-ink">Your templates</h3>
-      <p className="text-caption text-ink">Paths you saved. They hold outputs, order and depth, never project text, and stay in this browser.</p>
+      <h3 id="templates-h" className="pz-panel-heading text-h3 text-heading">Your templates</h3>
+      <p className="text-caption text-ink-soft">Paths you saved. They hold outputs, order and depth, never project text, and stay in this browser.</p>
       {list.length > 0 ? (
         <ul className="flex flex-col gap-2">
           {list.map((t) => {
@@ -395,7 +395,7 @@ function Templates({ selection, order, settings, onUse }) {
                   <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={14} strokeWidth={2} />}</span>
                   <span className="flex min-w-0 flex-col">
                     <span className="text-body font-semibold text-ink">{t.name}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
-                    <span className="text-caption text-ink">{t.selection.map((s) => outputOf(s.key).name).join(', ')}</span>
+                    <span className="text-caption text-ink-soft">{t.selection.map((s) => outputOf(s.key).name).join(', ')}</span>
                   </span>
                 </button>
                 <Button pzId="path.template.delete" data-pz-entity-id={t.id} size="sm" variant="tertiary" aria-label={`Delete template ${t.name}`}
@@ -404,7 +404,7 @@ function Templates({ selection, order, settings, onUse }) {
             )
           })}
         </ul>
-      ) : <p className="text-caption text-ink">No templates yet.</p>}
+      ) : <p className="text-caption text-ink-soft">No templates yet.</p>}
       {naming ? (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[14rem] flex-1">
@@ -421,8 +421,8 @@ function Templates({ selection, order, settings, onUse }) {
           <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={upload} data-pz-id="path.template.import" data-pz-entity-id="file" data-testid="template-file" />
         </div>
       )}
-      {said && <p role="status" className="text-caption text-ink">{said}</p>}
-      {error && !naming && <p role="alert" className="text-caption text-ink">{error}</p>}
+      {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
+      {error && !naming && <p role="alert" className="text-caption text-ink-soft">{error}</p>}
     </section>
   )
 }
@@ -441,7 +441,7 @@ function TimeBoxChoice({ value, onChange, answered = false }) {
         {TIME_BOXES.map((t) => {
           const on = value === t.value
           return (
-            <label key={t.label} title={t.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
+            <label key={t.label} title={t.text} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm border px-2 py-1 text-caption text-ink-soft has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${on ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary'}`}>
               <input type="radio" name="path-timebox" value={t.value ?? 'none'} checked={on} onChange={() => onChange(t.value)} data-pz-id="path.timebox" data-pz-entity-id={String(t.value ?? 'none')} className="sr-only" />
               {on && <Check size={12} strokeWidth={2} aria-hidden="true" className="text-primary" />}
               <span className={on ? 'font-semibold' : ''}>{t.label}</span>{on && <span className="font-semibold text-primary">Selected</span>}
@@ -472,7 +472,7 @@ function DepthChoice({ name, output, value, onChange, disabled }) {
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-body font-semibold text-ink">{d.label}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
-                <span className="text-caption font-normal text-ink">{d.text}</span>
+                <span className="text-caption font-normal text-ink-soft">{d.text}</span>
               </span>
             </label>
           )
@@ -493,8 +493,8 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
   return (
     <div data-pz-id="path.picker" className="flex flex-col gap-5">
       <section aria-labelledby="presets-h" className="flex flex-col gap-2">
-        <h3 id="presets-h" className="pz-panel-heading text-h3 text-ink">Start from a preset</h3>
-        <p className="text-caption text-ink">A preset replaces your choice; you can change it after, and Undo puts back what you had.</p>
+        <h3 id="presets-h" className="pz-panel-heading text-h3 text-heading">Start from a preset</h3>
+        <p className="text-caption text-ink-soft">A preset replaces your choice; you can change it after, and Undo puts back what you had.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {presets.map((p) => {
             const on = same(selection, p.outputs)
@@ -504,7 +504,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
                 <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${on ? 'border-primary bg-primary text-page' : 'border-ink-muted bg-page'}`}>{on && <Check size={14} strokeWidth={2} />}</span>
                 <span className="flex flex-col">
                   <span className="text-body font-semibold text-ink">{p.name}{on && <span className="ml-2 text-caption font-semibold text-primary">Selected</span>}</span>
-                  <span className="text-caption text-ink">{p.text}</span>
+                  <span className="text-caption text-ink-soft">{p.text}</span>
                 </span>
               </button>
             )
@@ -522,7 +522,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
         if (!items.length) return null
         return (
           <section key={g.key} aria-labelledby={`grp-${g.key}`} className="flex flex-col gap-2">
-            <h3 id={`grp-${g.key}`} className="pz-panel-heading text-h3 text-ink">{g.title}</h3>
+            <h3 id={`grp-${g.key}`} className="pz-panel-heading text-h3 text-heading">{g.title}</h3>
             <ul className="grid gap-3 sm:grid-cols-2">
               {items.map((o) => {
                 const step = inPath.get(o.key)
@@ -538,14 +538,14 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-body font-semibold text-ink">{o.name}</span>
                         {state && <span className="text-caption font-semibold text-primary">{state}</span>}
-                        <span className="text-caption text-ink">{o.description}</span>
+                        <span className="text-caption text-ink-soft">{o.description}</span>
                       </span>
                     </label>
                     <div aria-hidden="true" className="pointer-events-none rounded-sm border border-line bg-canvas p-2">
                       <SampleView outputKey={o.key} compact />
                     </div>
-                    <p className="text-caption text-ink"><span className="font-semibold">Good for:</span> {o.goodFor}</p>
-                    <p className="text-caption text-ink">
+                    <p className="text-caption text-ink-soft"><span className="font-semibold">Good for:</span> {o.goodFor}</p>
+                    <p className="text-caption text-ink-soft">
                       About {o.minutes} min{o.needs.length ? `. Needs: ${o.needs.map((n) => outputOf(n).name).join(', ')}` : '. Needs nothing first'}.
                       {o.ready === false && ' Coming later: listed so you can plan.'}
                     </p>

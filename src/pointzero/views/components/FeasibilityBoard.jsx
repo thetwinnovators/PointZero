@@ -62,7 +62,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
     <figure className="flex flex-col gap-2" aria-label="Feasibility matrix: importance against feasibility">
       <div className="grid grid-cols-[auto_1fr] gap-x-3">
         {/* The feasibility axis, bottom to top (vertical text: a row runs down the page). */}
-        <div className="flex flex-row justify-between py-1 text-caption font-normal text-ink [writing-mode:vertical-rl] rotate-180" aria-hidden="true">
+        <div className="flex flex-row justify-between py-1 text-caption font-normal text-ink-soft [writing-mode:vertical-rl] rotate-180" aria-hidden="true">
           <span>Least feasible</span>
           <span>Most feasible</span>
         </div>
@@ -76,7 +76,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
             ['easy', 'left-3 top-2'], ['strength', 'right-3 top-2 text-right'],
             ['watch', 'bottom-2 left-3'], ['risk', 'bottom-2 right-3 text-right'],
           ].map(([q, pos]) => (
-            <span key={q} className={`pointer-events-none absolute font-data text-caption font-normal uppercase tracking-[0.06em] text-ink ${pos}`} title={QUADRANTS[q].hint}>
+            <span key={q} className={`pointer-events-none absolute font-data text-caption font-normal uppercase tracking-[0.06em] text-ink-soft ${pos}`} title={QUADRANTS[q].hint}>
               {QUADRANTS[q].label}
             </span>
           ))}
@@ -129,7 +129,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
                   {f.aiReevaluated && <Sparkles size={12} strokeWidth={1.5} className="mr-1 inline text-copilot" aria-hidden="true" />}
                   {f.name}
                 </span>
-                <span className="mt-auto flex items-center justify-between font-data text-caption font-normal text-ink">
+                <span className="mt-auto flex items-center justify-between font-data text-caption font-normal text-ink-soft">
                   <span>{score}/10</span>
                   <span>{f.weightPct}%</span>
                 </span>
@@ -140,12 +140,12 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
 
         {/* The importance axis, left to right. */}
         <div />
-        <div className="flex justify-between pt-1.5 text-caption font-normal text-ink" aria-hidden="true">
+        <div className="flex justify-between pt-1.5 text-caption font-normal text-ink-soft" aria-hidden="true">
           <span>Least important</span>
           <span>Most important</span>
         </div>
       </div>
-      <figcaption className="text-caption font-normal text-ink">
+      <figcaption className="text-caption font-normal text-ink-soft">
         Each note is a factor: its score (how feasible, 1–10) and its weight (how much it counts). The middle lines are a score of 5.5 and a fair share of the weight.
         {onMove ? ' Drag a note to where you think it belongs: up or down sets your score, left or right its weight (the others adjust to keep 100%). Select a note to open it in the table.' : ' Select a note to edit it in the table.'}
       </figcaption>

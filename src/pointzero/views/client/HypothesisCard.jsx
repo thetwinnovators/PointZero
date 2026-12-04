@@ -19,7 +19,7 @@ const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].lab
 function Fact({ label, children }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-caption font-normal text-ink">{label}</dt>
+      <dt className="text-caption font-normal text-ink-soft">{label}</dt>
       <dd className="text-body text-ink">{children}</dd>
     </div>
   )
@@ -51,7 +51,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
         <Chip>{typeLabel(h.type)}</Chip>
         {pending && <PendingReview title="A model draft: it adds no confidence until you accept it." />}
         {origin && <OriginChip origin={origin} />}
-        {!pending && <span className="ml-auto text-caption font-normal text-ink">Priority <span className="font-data text-ink">{pri.level}</span></span>}
+        {!pending && <span className="ml-auto text-caption font-normal text-ink-soft">Priority <span className="font-data text-ink">{pri.level}</span></span>}
       </div>
 
       {editing ? (
@@ -81,7 +81,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
         <div className="flex flex-col gap-3 border-t border-line pt-3">
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5">
-              <span className="text-caption text-ink" id={`risk-${h.id}`}>Risk if it is wrong</span>
+              <span className="text-caption text-ink-soft" id={`risk-${h.id}`}>Risk if it is wrong</span>
               <Segmented pzId="validate.hypothesis.risk" label={`Risk if "${h.statement.slice(0, 40)}" is wrong`} value={h.risk ?? ''} options={RISKS} onChange={onRisk} />
             </div>
             <div className="w-full sm:w-56">
@@ -92,7 +92,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
               <Button pzId="validate.hypothesis.edit" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Edit</Button>
               {confirm ? (
                 <span className="flex items-center gap-1" role="group" aria-label="Delete this hypothesis?">
-                  <span className="text-caption text-ink">Delete it?</span>
+                  <span className="text-caption text-ink-soft">Delete it?</span>
                   <Button pzId="validate.hypothesis.delete-confirm" data-pz-entity-id={h.id} variant="destructive" size="sm" onClick={onDelete}>Delete</Button>
                   <Button pzId="validate.hypothesis.delete-cancel" data-pz-entity-id={h.id} variant="tertiary" size="sm" onClick={() => setConfirm(false)}>Keep</Button>
                 </span>

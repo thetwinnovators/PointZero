@@ -11,7 +11,7 @@ export default function HypothesisBadge({ status }) {
   const st = STATUS[status] ?? STATUS.assumed
   const Icon = ICON[status] ?? CircleHelp
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border border-transparent px-2 py-0.5 text-caption font-normal text-ink ${st.cls}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border border-transparent px-2 py-0.5 text-caption font-normal text-ink-soft ${st.cls}`}>
       <Icon size={12} strokeWidth={1.5} aria-hidden="true" />
       {st.label}
     </span>

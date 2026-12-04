@@ -32,7 +32,7 @@ function barPercent(score) {
 function ScoreBar({ label, score, labelWidth = 'w-32' }) {
   return (
     <div className="flex items-center gap-3" title={anchorTitle(score)}>
-      <span className={`${labelWidth} shrink-0 text-caption font-normal text-ink`}>{label}</span>
+      <span className={`${labelWidth} shrink-0 text-caption font-normal text-ink-soft`}>{label}</span>
       <div className="h-2 flex-1 overflow-hidden rounded-xs bg-subtle">
         <div className="h-full rounded-xs bg-primary" style={{ width: `${barPercent(score)}%` }} />
       </div>
@@ -63,7 +63,7 @@ function InsightList({ items, Icon, kindLabel }) {
             <div className="min-w-0">
               <span className="sr-only">{kindLabel}: </span>
               <div className="font-medium">{label}</div>
-              {detail && <div className="mt-0.5 text-caption font-normal text-ink">{detail}</div>}
+              {detail && <div className="mt-0.5 text-caption font-normal text-ink-soft">{detail}</div>}
             </div>
           </li>
         )
@@ -160,7 +160,7 @@ export default function Scorecard({ scorecard }) {
                   className="mb-2 flex items-center gap-2 border-b border-line pb-1"
                   title={anchorTitle(group.score)}
                 >
-                  <span className="text-caption font-semibold text-ink">{group.name}</span>
+                  <span className="text-caption font-semibold text-primary">{group.name}</span>
                   <span className="ml-auto text-caption font-semibold tabular-nums text-ink">
                     {group.score}/10
                   </span>

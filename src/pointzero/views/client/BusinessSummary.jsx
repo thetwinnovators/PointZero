@@ -18,7 +18,7 @@ export default function BusinessSummary({ sum }) {
 
   return (
     <section aria-labelledby="bsum-h" data-pz-id="business.summary" className="rounded-md border border-line bg-page shadow-card">
-      <h3 id="bsum-h" className="text-h3 text-ink">
+      <h3 id="bsum-h" className="text-h3 text-heading">
         <button
           type="button"
           data-pz-id="business.summary.toggle"
@@ -29,7 +29,7 @@ export default function BusinessSummary({ sum }) {
         >
           <span className="flex flex-col gap-0.5">
             <span>What you have so far</span>
-            <span className="text-caption font-normal text-ink">
+            <span className="text-caption font-normal text-ink-soft">
               Counted by PointZero from the entries you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}
             </span>
           </span>
@@ -38,7 +38,7 @@ export default function BusinessSummary({ sum }) {
               {counts.map(([k, v]) => (
                 <span key={k} className="flex items-baseline gap-1.5 rounded-pill bg-subtle px-3 py-1">
                   <span className="font-data text-body font-semibold text-ink">{v}</span>
-                  <span className="text-caption font-normal text-ink">{k}</span>
+                  <span className="text-caption font-normal text-ink-soft">{k}</span>
                 </span>
               ))}
             </span>
@@ -53,7 +53,7 @@ export default function BusinessSummary({ sum }) {
           <Column title="Canvas blocks with nothing yet" n={sum.emptyBlocks.length}>
             {sum.emptyBlocks.length ? (
               <ul className="flex flex-wrap gap-1.5">
-                {sum.emptyBlocks.map((b) => <li key={b.key ?? b.label} className="rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-ink">{b.label}</li>)}
+                {sum.emptyBlocks.map((b) => <li key={b.key ?? b.label} className="rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-ink-soft">{b.label}</li>)}
               </ul>
             ) : <p className="text-body text-ink">None: every block has a card.</p>}
           </Column>
@@ -78,7 +78,7 @@ function Column({ title, n, children }) {
     <div className="flex flex-col gap-2">
       <h4 className="flex items-center gap-2 text-body font-semibold text-ink">
         {title}
-        <span className="rounded-pill bg-subtle px-2 font-data text-caption font-normal text-ink">{n}</span>
+        <span className="rounded-pill bg-subtle px-2 font-data text-caption font-normal text-ink-soft">{n}</span>
       </h4>
       {children}
     </div>

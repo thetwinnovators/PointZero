@@ -239,6 +239,42 @@
       "explain": "Deletes the suggestion. It was never in your list."
     },
     {
+      "id": "ideas.suggested.details",
+      "label": "See details",
+      "description": "Button on a Scout suggestion.",
+      "does": "Opens the whole suggestion in a dialog.",
+      "affects": "Nothing; it only shows the suggestion.",
+      "appearsOn": [
+        "page.review"
+      ],
+      "help": "Read the whole idea, edit it or put it off.",
+      "explain": "Shows the problem, who it affects, the proposed solution, why now and the interests it came from, with Approve, Edit, Later and Dismiss."
+    },
+    {
+      "id": "ideas.suggested.details-dialog",
+      "label": "Suggestion details",
+      "description": "Dialog showing one Scout suggestion in full.",
+      "does": "Shows the whole suggestion and its actions.",
+      "affects": "Nothing until you choose an action.",
+      "appearsOn": [
+        "page.review"
+      ],
+      "help": "Approve, edit, put off or dismiss the idea here.",
+      "explain": "The full text of a suggestion Agent .0 drafted from your interests. It is a hypothesis, not evidence."
+    },
+    {
+      "id": "ideas.suggested.details-close",
+      "label": "Close",
+      "description": "Close button in the suggestion details dialog.",
+      "does": "Closes the dialog.",
+      "affects": "Nothing; edits stay on the card until you approve.",
+      "appearsOn": [
+        "page.review"
+      ],
+      "help": "Close the details.",
+      "explain": "Closes the details without changing anything."
+    },
+    {
       "id": "ideas.reload",
       "label": "Try again",
       "description": "Button in the message shown when projects could not load.",

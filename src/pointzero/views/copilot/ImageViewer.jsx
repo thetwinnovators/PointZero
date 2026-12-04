@@ -38,8 +38,8 @@ function Thumb({ image, index, total, selected, onSelect, refFn }) {
 function Fact({ label, children }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-caption text-ink">{label}</dt>
-      <dd className="text-caption font-normal text-ink break-words">{children}</dd>
+      <dt className="text-caption text-ink-soft">{label}</dt>
+      <dd className="text-caption font-normal text-ink-soft break-words">{children}</dd>
     </div>
   )
 }
@@ -127,22 +127,22 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
           </dl>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`alt-${image.id}`} className="text-caption text-ink">Alt text</label>
+            <label htmlFor={`alt-${image.id}`} className="text-caption text-ink-soft">Alt text</label>
             <textarea id={`alt-${image.id}`} data-pz-id="image.viewer.alt" rows={3} maxLength={300} value={alt.text}
               onChange={(e) => setAlt({ text: e.target.value })} aria-describedby={`alt-${image.id}-hint`}
               className={`w-full rounded-md border border-ink-muted px-2 py-1.5 text-body text-ink ${alt.suggested && alt.text === alt.suggested ? 'pz-ai-wash' : 'bg-page'}`} />
-            <p id={`alt-${image.id}-hint`} className="text-caption font-normal text-ink">
+            <p id={`alt-${image.id}-hint`} className="text-caption font-normal text-ink-soft">
               {alt.suggested && alt.text === alt.suggested
                 ? `Suggested by ${OLLAMA_CONFIG.visionModel}: AI-written, check it describes the image.`
                 : 'One sentence on what the image shows, for people who cannot see it.'}
             </p>
             {canSuggestAlt()
               ? <Button pzId="image.viewer.suggest-alt" variant="tertiary" size="sm" icon={Wand2} loading={busy === 'alt'} disabled={!!busy} onClick={suggest} className="self-start">Suggest alt text</Button>
-              : <p className="text-caption font-normal text-ink">Choose a Model for screenshots in Settings to have alt text suggested.</p>}
+              : <p className="text-caption font-normal text-ink-soft">Choose a Model for screenshots in Settings to have alt text suggested.</p>}
           </div>
 
           {status && (
-            <p role="status" className="flex items-start gap-1.5 text-caption text-ink">
+            <p role="status" className="flex items-start gap-1.5 text-caption text-ink-soft">
               {status.ok ? <CheckCircle2 size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" /> : <AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />}
               {status.text}
             </p>

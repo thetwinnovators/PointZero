@@ -82,14 +82,14 @@ export default function ImageGenerationSettings() {
   const unsaved = s && form && (form.provider !== s.provider || form.model.trim() !== (s.models?.[form.provider] ?? s.model))
   return (
     <Section id="settings-images" title="Image generation" icon={Wand2} description="Agent .0 can make images from a prompt you approve (type /image in Agent .0). Choose who makes them. Nothing is generated until you select Generate.">
-      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
+      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink-soft">
         <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
         <span><span className="font-medium">Privacy: </span>With Cloudflare or Pollinations, the prompt you approve is sent to that service; nothing else from your project is. A prompt that contains a word of a client&apos;s name is not sent. ComfyUI on this computer keeps everything here. Keys are kept by the PointZero server and never reach this page.</span>
       </p>
       {error && <p role="alert" className="flex items-start gap-1.5 rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink"><AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
       {s && form && (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }} noValidate>
-          <label className="flex flex-col gap-1.5 text-caption text-ink">
+          <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
             Provider
             <select data-pz-id="settings.images.provider" value={form.provider} onChange={(e) => chooseProvider(e.target.value)} className={SELECT}>
               {s.providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -148,7 +148,7 @@ export default function ImageGenerationSettings() {
       {saved.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-body font-semibold text-ink">Saved images</h3>
-          <p className="text-caption font-normal text-ink">AI-generated images you saved to Media, newest first. None of them is in a project.</p>
+          <p className="text-caption font-normal text-ink-soft">AI-generated images you saved to Media, newest first. None of them is in a project.</p>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             {saved.slice(0, 24).map((img, i) => <SavedThumb key={img.id} image={img} index={i} total={Math.min(saved.length, 24)} onOpen={() => setViewing(i)} />)}
           </div>

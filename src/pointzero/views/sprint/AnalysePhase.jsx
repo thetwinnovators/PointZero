@@ -82,7 +82,7 @@ function RunBar({ s, tab, onView, next }) {
         description={`PointZero runs ${inPath.length === stages.length ? 'six stages' : `the ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'} your path needs`}, in order.${elsewhere.length ? ` Your path's other ${elsewhere.length === 1 ? 'step' : `${elsewhere.length} steps`} (${elsewhere.join(', ')}) ${elsewhere.length === 1 ? 'is' : 'are'} made outside the analysis.` : ''} Select a stage's name to read what it produced.`}
         close={<Button pzId="analyse.stages.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}>
         <div className="flex flex-col gap-1.5">
-          <p className="flex items-baseline justify-between gap-2 text-caption font-normal text-ink">
+          <p className="flex items-baseline justify-between gap-2 text-caption font-normal text-ink-soft">
             <span>{isRunning ? 'Running now.' : ready ? 'Re-run one stage, or retry one that failed.' : 'Answer the discovery questions in Define first.'}</span>
             <span className="font-data">{done}/{inPath.length} done</span>
           </p>
@@ -113,14 +113,14 @@ function RunBar({ s, tab, onView, next }) {
                     ) : (
                       <span className="text-body font-medium text-ink">{num} {st.label}</span>
                     )}
-                    <span className="text-caption font-normal text-ink">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Your outputs' : target ? '' : st.key === 'stage1' ? ' · read it in Define' : ' · read it in Decide'}</span>
+                    <span className="text-caption font-normal text-ink-soft">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Your outputs' : target ? '' : st.key === 'stage1' ? ' · read it in Define' : ' · read it in Decide'}</span>
                   </div>
                   {(st.state === 'done' && !isRunning) && (
                     <Button pzId="analyse.run.retry-stage" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={RotateCcw} aria-label={`Re-run ${st.label}`} title="Re-run this stage" onClick={() => s.run({ only: [st.key] })} disabled={!!s.generating} />
                   )}
                 </div>
                 {(st.state === 'failed' || st.state === 'empty') && (
-                  <p className="pl-6 text-caption font-normal text-ink">{STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing} Expected: {STAGE_EXPECTED[st.key]}</p>
+                  <p className="pl-6 text-caption font-normal text-ink-soft">{STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing} Expected: {STAGE_EXPECTED[st.key]}</p>
                 )}
                 {retryable && (
                   <Button pzId="analyse.run.retry-stage" data-pz-entity-id={st.key} variant="secondary" size="sm" icon={RotateCcw} onClick={() => s.run({ only: [st.key] })} disabled={!!s.generating} className="ml-6 self-start">
@@ -128,7 +128,7 @@ function RunBar({ s, tab, onView, next }) {
                   </Button>
                 )}
                 {ctx && (
-                  <p className="flex items-start gap-1.5 pl-6 text-caption font-normal text-ink">
+                  <p className="flex items-start gap-1.5 pl-6 text-caption font-normal text-ink-soft">
                     <AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-park-accent" aria-hidden="true" />
                     The prompt for this stage used about {ctx.estimatedTokens} of the model&apos;s {ctx.numCtx} tokens, leaving little room for the answer; it may have been cut short. A shorter problem statement or discovery leaves more room.
                   </p>
@@ -136,7 +136,7 @@ function RunBar({ s, tab, onView, next }) {
                 {raw && (
                   <details className="pl-6 text-caption">
                     <summary data-pz-id="analyse.run.raw" data-pz-entity-id={st.key} className="cursor-pointer text-primary">Show the model&apos;s raw output</summary>
-                    <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-subtle p-2 font-data text-caption font-normal text-ink">{raw}</pre>
+                    <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded-sm bg-subtle p-2 font-data text-caption font-normal text-ink-soft">{raw}</pre>
                   </details>
                 )}
               </li>
@@ -149,7 +149,7 @@ function RunBar({ s, tab, onView, next }) {
 }
 
 function Field({ label, children }) {
-  return <div><h3 className="text-caption text-ink">{label}</h3><div className="text-body text-ink">{children}</div></div>
+  return <div><h3 className="text-caption text-ink-soft">{label}</h3><div className="text-body text-ink">{children}</div></div>
 }
 
 /** A stage's slot: its content, or why it is empty and a retry. */
@@ -172,7 +172,7 @@ function StageSlot({ s, keys, children }) {
       <p className="text-body text-ink">
         {isRunning ? 'This stage is being generated…' : st.state === 'not-started' ? 'Not generated yet.' : st.state === 'skipped' ? 'Not in your path. Add it with Edit path under Your outputs.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
       </p>
-      <p className="text-caption font-normal text-ink">Expected: {STAGE_EXPECTED[keys.at(-1)]}</p>
+      <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED[keys.at(-1)]}</p>
     </div>
   )
 }
@@ -205,7 +205,7 @@ export default function AnalysePhase({ s, next }) {
     // One column: Run analysis and the progress above the results; the stages open in a dialog.
     <div className="flex min-w-0 flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h2 className="text-h2 text-ink">Analysis results</h2>
+        <h2 className="text-h2 text-heading">Analysis results</h2>
         <p className="max-w-[80ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each stage went.</p>
       </div>
       <RunBar s={s} tab={tab} onView={setTab} next={next} />

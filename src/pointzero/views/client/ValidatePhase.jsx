@@ -83,7 +83,7 @@ export default function ValidatePhase({ s, next }) {
   return (
       <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-ink">Hypotheses and validation plan</h2>
+          <h2 className="text-h2 text-heading">Hypotheses and validation plan</h2>
           <p className="max-w-[80ch] text-body text-ink">Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
         </div>
 
@@ -95,7 +95,7 @@ export default function ValidatePhase({ s, next }) {
             </Button>
           )}
           <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
-          {!hasProblem && <span className="text-caption font-normal text-ink">Describe the problem in Frame to draft hypotheses.</span>}
+          {!hasProblem && <span className="text-caption font-normal text-ink-soft">Describe the problem in Frame to draft hypotheses.</span>}
           <span className="ml-auto"><ReadinessButton item={item} /></span>
         </div>
 
@@ -113,8 +113,8 @@ export default function ValidatePhase({ s, next }) {
         {drafts.length > 0 && (
           <section aria-labelledby="drafts-h" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
-              <h3 id="drafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+              <h3 id="drafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+              <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
             </div>
             {drafts.map(card)}
           </section>
@@ -123,8 +123,8 @@ export default function ValidatePhase({ s, next }) {
         {accepted.length > 0 ? (
           <section aria-labelledby="register-h" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
-              <h3 id="register-h" className="text-h3 text-ink">Register ({accepted.length})</h3>
-              <p className="text-caption font-normal text-ink">Highest priority first: a high risk if wrong and little to back it.</p>
+              <h3 id="register-h" className="text-h3 text-heading">Register ({accepted.length})</h3>
+              <p className="text-caption font-normal text-ink-soft">Highest priority first: a high risk if wrong and little to back it.</p>
             </div>
             {accepted.map(card)}
           </section>

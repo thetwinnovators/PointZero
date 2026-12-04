@@ -24,7 +24,7 @@ import { ImagePlus, ImageUp, Upload, Shapes, X } from 'lucide-react'
 
 export function ScoreBlock({ row, compact = false }) {
   if (row.score == null) {
-    return <span className="text-caption font-normal text-ink">Not scored yet</span>
+    return <span className="text-caption font-normal text-ink-soft">Not scored yet</span>
   }
   const pc = row.coverage?.pillars
   const ev = row.coverage?.evidence
@@ -32,13 +32,13 @@ export function ScoreBlock({ row, compact = false }) {
   return (
     <div className={`flex ${compact ? 'items-center gap-4' : 'flex-col gap-2'}`}>
       <div className="flex items-baseline gap-1" data-numeric>
-        <span className={`font-heading ${compact ? 'text-h3' : 'text-h1'} text-ink`} data-pz-role="score">{row.score}</span>
-        <span className="text-caption font-normal text-ink">/ 100</span>
+        <span className={`font-heading ${compact ? 'text-h3' : 'text-h1'} text-heading`} data-pz-role="score">{row.score}</span>
+        <span className="text-caption font-normal text-ink-soft">/ 100</span>
       </div>
       {pc && (
         <div className="flex flex-col gap-1">
           <Term concept="concept.pillar-coverage">
-            <span className="inline-flex items-center gap-1 text-caption font-normal text-ink tabular-nums">
+            <span className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft tabular-nums">
               {incomplete && <AlertTriangle size={12} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
               {pc.scored}/{pc.total} pillars{incomplete ? ', not comparable' : ''}
             </span>
@@ -58,7 +58,7 @@ export function ScoreBlock({ row, compact = false }) {
 function Metric({ label, children }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-caption font-normal text-ink">{label}</span>
+      <span className="text-caption font-normal text-ink-soft">{label}</span>
       {children}
     </div>
   )
@@ -121,7 +121,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
           </span>
         )}
         {photo.cover && (
-          <p className="absolute bottom-1.5 left-1.5 z-10 max-w-[75%] truncate rounded-sm bg-page/85 px-1.5 py-0.5 text-caption font-normal text-ink">
+          <p className="absolute bottom-1.5 left-1.5 z-10 max-w-[75%] truncate rounded-sm bg-page/85 px-1.5 py-0.5 text-caption font-normal text-ink-soft">
             Photo: <a href={photo.cover.authorUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-credit" className="underline underline-offset-2 hover:text-primary">{photo.cover.author}</a>
             {' on '}<a href={photo.cover.photoUrl} target="_blank" rel="noopener noreferrer" data-pz-id="ideas.card.photo-credit" data-pz-entity-id="unsplash" className="underline underline-offset-2 hover:text-primary">Unsplash</a>
           </p>
@@ -142,7 +142,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
             {row.title}
           </Link>
         </h3>
-        <span className="flex-shrink-0 pt-1 font-data text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
+        <span className="flex-shrink-0 pt-1 font-data text-caption font-normal text-ink-soft">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -156,13 +156,13 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       {row.summary && <p className="line-clamp-2 text-body text-ink/80">{row.summary}</p>}
 
       {row.status === 'running' && item.runLogs?.length > 0 && (
-        <p className="flex items-center gap-1.5 text-caption font-normal text-ink" aria-live="polite">
+        <p className="flex items-center gap-1.5 text-caption font-normal text-ink-soft" aria-live="polite">
           <Loader2 size={12} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />
           {item.runLogs[item.runLogs.length - 1]}
         </p>
       )}
       {row.status === 'failed' && item.error && (
-        <p className="flex items-start gap-1.5 text-caption font-normal text-ink">
+        <p className="flex items-start gap-1.5 text-caption font-normal text-ink-soft">
           <AlertTriangle size={12} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
           <span className="line-clamp-2">{item.error}</span>
         </p>
@@ -171,11 +171,11 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
       {/* The three numbers, in a row. The help buttons sit above the card's link. */}
       {row.client ? (
         <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
-          <span className="flex items-baseline justify-between text-caption font-normal text-ink">What you know<span className="font-data text-body text-ink">{row.known}%</span></span>
+          <span className="flex items-baseline justify-between text-caption font-normal text-ink-soft">What you know<span className="font-data text-body text-ink">{row.known}%</span></span>
           <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
             <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />
           </span>
-          <span className="text-caption font-normal text-ink">
+          <span className="text-caption font-normal text-ink-soft">
             {row.readiness.total} {row.readiness.total === 1 ? 'hypothesis' : 'hypotheses'}, {row.readiness.high} high priority{row.readiness.pending ? `, ${row.readiness.pending} to review` : ''}
           </span>
         </div>
@@ -184,7 +184,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
         <Metric label="Score">
           {row.score == null
             ? <span className="text-body text-ink">Not scored yet</span>
-            : <span className="flex items-baseline gap-0.5" data-numeric><span className="text-h2 text-ink">{row.score}</span><span className="text-caption font-normal text-ink">/100</span></span>}
+            : <span className="flex items-baseline gap-0.5" data-numeric><span className="text-h2 text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
         </Metric>
         <Metric label={<span className="relative z-10"><Term concept="concept.pillar-coverage">Pillars</Term></span>}>
           {pc ? (
@@ -193,7 +193,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
                 {incomplete && <AlertTriangle size={12} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
                 {pc.scored}/{pc.total}
               </span>
-              {incomplete && <span className="text-caption font-normal text-ink">not comparable</span>}
+              {incomplete && <span className="text-caption font-normal text-ink-soft">not comparable</span>}
             </span>
           ) : <span className="text-body text-ink">—</span>}
         </Metric>

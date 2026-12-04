@@ -22,8 +22,8 @@ function ImagePreview({ p, editing, value, setValue, done }) {
   useEffect(() => { if (!done) getImageQuota().then(setQuota).catch(() => null) }, [done])
   return (
     <>
-      {p.original && p.original !== value && <p className="text-caption font-normal text-ink"><span className="font-medium">You asked for: </span>{p.original}</p>}
-      <p className="text-caption text-ink">Prompt{p.style ? ` · style: ${p.style}` : ''} · {p.aspect_ratio} · {p.count} image{p.count === 1 ? '' : 's'}</p>
+      {p.original && p.original !== value && <p className="text-caption font-normal text-ink-soft"><span className="font-medium">You asked for: </span>{p.original}</p>}
+      <p className="text-caption text-ink-soft">Prompt{p.style ? ` · style: ${p.style}` : ''} · {p.aspect_ratio} · {p.count} image{p.count === 1 ? '' : 's'}</p>
       {editing ? (
         <textarea data-pz-id="copilot.image.edit-prompt" aria-label="Edit the image prompt" value={value} maxLength={1000}
           onChange={(e) => setValue(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(value.length / 50)))}
@@ -32,13 +32,13 @@ function ImagePreview({ p, editing, value, setValue, done }) {
         <p className="whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
       )}
       {!done && (
-        <p className="flex items-start gap-1.5 text-caption font-normal text-ink">
+        <p className="flex items-start gap-1.5 text-caption font-normal text-ink-soft">
           {p.local
             ? <><Lock size={12} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />Made by {p.provider}; the prompt stays on this computer.</>
             : <><AlertTriangle size={12} strokeWidth={1.5} className="mt-px flex-shrink-0 text-park-accent" aria-hidden="true" />Sends this prompt, and nothing else from your project, to {p.provider}.</>}
         </p>
       )}
-      {!done && quota && <p className="text-caption font-normal text-ink" data-pz-id="copilot.image.remaining">{quota.remaining} of {quota.cap} images left today{quota.remaining < p.count ? `: ask for ${quota.remaining || 'none'} or try after 00:00 UTC` : ''}.</p>}
+      {!done && quota && <p className="text-caption font-normal text-ink-soft" data-pz-id="copilot.image.remaining">{quota.remaining} of {quota.cap} images left today{quota.remaining < p.count ? `: ask for ${quota.remaining || 'none'} or try after 00:00 UTC` : ''}.</p>}
     </>
   )
 }
@@ -63,7 +63,7 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
       </p>
       {p.kind === 'text' && (
         <>
-          <p className="text-caption text-ink">{p.label}{p.overwrites ? ' (replaces the current text)' : ''}</p>
+          <p className="text-caption text-ink-soft">{p.label}{p.overwrites ? ' (replaces the current text)' : ''}</p>
           {editing ? (
             <textarea
               data-pz-id="copilot.draft.edit-text"
@@ -76,7 +76,7 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
           ) : (
             <p className="max-h-60 overflow-auto whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
           )}
-          {p.overwrites && !editing && <details><summary data-pz-id="copilot.draft.before" className="cursor-pointer text-caption text-primary">Current text</summary><p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-caption font-normal text-ink">{p.before}</p></details>}
+          {p.overwrites && !editing && <details><summary data-pz-id="copilot.draft.before" className="cursor-pointer text-caption text-primary">Current text</summary><p className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-caption font-normal text-ink-soft">{p.before}</p></details>}
         </>
       )}
       {p.kind === 'evidence' && (
@@ -86,11 +86,11 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
         </div>
       )}
       {isImage && <ImagePreview p={p} editing={editing && !done} value={value} setValue={setValue} done={done} />}
-      {p.text && !(isImage && done) && <p className="text-caption font-normal text-ink">{p.text}</p>}
+      {p.text && !(isImage && done) && <p className="text-caption font-normal text-ink-soft">{p.text}</p>}
       {plan.gates?.filter((g) => GATE[g]).map((g) => (
-        <p key={g} className="flex items-center gap-1.5 text-caption font-normal text-ink"><AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />{GATE[g]}</p>
+        <p key={g} className="flex items-center gap-1.5 text-caption font-normal text-ink-soft"><AlertTriangle size={12} strokeWidth={1.5} className="text-park-accent" aria-hidden="true" />{GATE[g]}</p>
       ))}
-      {message && <p className="text-caption font-normal text-ink" role="status">{message}</p>}
+      {message && <p className="text-caption font-normal text-ink-soft" role="status">{message}</p>}
       {!done && (
         <div className="flex flex-wrap gap-2">
           <Button pzId="copilot.draft.apply" data-pz-entity-id={plan.action} variant="primary" size="sm" icon={isImage ? Wand2 : Check} disabled={isImage && value.trim().length < 3} onClick={applyNow}>
@@ -102,14 +102,14 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
       )}
       {status === 'running' && (
         <div className="flex flex-col gap-2" role="status">
-          <p className="text-caption font-normal text-ink">Making {p.count} image{p.count === 1 ? '' : 's'}… This can take up to a minute each.</p>
+          <p className="text-caption font-normal text-ink-soft">Making {p.count} image{p.count === 1 ? '' : 's'}… This can take up to a minute each.</p>
           <div className="h-1 overflow-hidden rounded-xs bg-line" aria-hidden="true"><div className="pz-progress-bar h-full rounded-xs bg-copilot" /></div>
           {onCancel && <Button pzId="copilot.image.cancel" variant="tertiary" size="sm" icon={Square} onClick={onCancel} className="self-start">Cancel</Button>}
         </div>
       )}
       {isImage && images?.length > 0 && <ImageResults images={images} onOpen={onOpenImage} />}
       {status === 'applied' && plan.reversible && onUndo && <Button pzId="copilot.draft.undo" variant="tertiary" size="sm" icon={Undo2} onClick={onUndo} className="self-start">Undo</Button>}
-      {status && status !== 'proposed' && status !== 'running' && <p className="text-caption text-ink">{{ applied: isImage ? 'Generated.' : 'Applied.', discarded: 'Discarded.', undone: 'Undone.', failed: isImage ? 'Not generated.' : 'Not applied.', cancelled: 'Cancelled.' }[status]}</p>}
+      {status && status !== 'proposed' && status !== 'running' && <p className="text-caption text-ink-soft">{{ applied: isImage ? 'Generated.' : 'Applied.', discarded: 'Discarded.', undone: 'Undone.', failed: isImage ? 'Not generated.' : 'Not applied.', cancelled: 'Cancelled.' }[status]}</p>}
     </div>
   )
 }

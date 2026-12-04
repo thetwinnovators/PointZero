@@ -12,7 +12,7 @@ const ICON = { helpful: ThumbsUp, 'not-helpful': ThumbsDown, mismatch: EyeOff }
 
 export default function AnswerFeedback({ message, sprintId }) {
   const [given, setGiven] = useState(null)
-  if (given) return <p className="text-caption font-normal text-ink" role="status">Thanks: noted as “{FEEDBACK[given]}”.</p>
+  if (given) return <p className="text-caption font-normal text-ink-soft" role="status">Thanks: noted as “{FEEDBACK[given]}”.</p>
   const send = (outcome) => {
     setGiven(outcome)
     auditCopilot({ sprintId: sprintId ?? null, action: 'help.feedback', outcome, args: { refs: message.refs ?? [], source: message.source ?? null }, detail: String(message.text ?? '').slice(0, 300) })
@@ -23,7 +23,7 @@ export default function AnswerFeedback({ message, sprintId }) {
         const Icon = ICON[k]
         return (
           <button key={k} type="button" data-pz-id="copilot.feedback" data-pz-entity-id={k} onClick={() => send(k)} title={label} aria-label={label}
-            className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-normal text-ink hover:bg-subtle">
+            className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-caption font-normal text-ink-soft hover:bg-subtle">
             <Icon size={12} strokeWidth={1.5} aria-hidden="true" />{k === 'mismatch' ? label : null}
           </button>
         )

@@ -70,7 +70,7 @@ export function Generating({ label, follow = null, lines = 3, action = null, sin
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles size={16} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
         <span className="text-body text-ink">{label}</span>
-        <span className="ml-auto flex items-center gap-2 text-caption font-normal text-ink">
+        <span className="ml-auto flex items-center gap-2 text-caption font-normal text-ink-soft">
           <span>Elapsed <Elapsed since={since ? new Date(since).getTime() || mounted : mounted} /></span>
           {action}
         </span>

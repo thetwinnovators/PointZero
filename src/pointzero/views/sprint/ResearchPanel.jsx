@@ -29,7 +29,7 @@ function StateLabel({ state }) {
   const m = RUN_STATE[state] ?? RUN_STATE.pending
   const Icon = m.icon
   return (
-    <span className="inline-flex items-center gap-1 text-caption font-normal text-ink">
+    <span className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft">
       <Icon size={14} strokeWidth={1.5} className={`${m.spin ? 'animate-spin text-primary' : ''} ${state === 'failed' ? 'text-drop-accent' : ''}`} aria-hidden="true" />{m.word}
     </span>
   )
@@ -41,12 +41,12 @@ function RunView({ run, onRetryQuery, busy }) {
     <div className="flex flex-col gap-3 rounded-md border border-line p-3" aria-live="polite">
       <div className="flex flex-wrap items-center gap-3">
         <StateLabel state={run.status} />
-        <span className="text-caption font-normal text-ink">Started {new Date(run.startedAt).toLocaleString()}</span>
-        <span className="text-caption font-normal text-ink">Time range: {run.timeRange === 'any' ? 'any date' : `last ${run.timeRange}`}</span>
+        <span className="text-caption font-normal text-ink-soft">Started {new Date(run.startedAt).toLocaleString()}</span>
+        <span className="text-caption font-normal text-ink-soft">Time range: {run.timeRange === 'any' ? 'any date' : `last ${run.timeRange}`}</span>
       </div>
       {run.message && <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{run.message}</p>}
-      {run.warnings?.map((w, i) => <p key={i} className="flex items-start gap-1.5 text-caption font-normal text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px text-park-accent" aria-hidden="true" />{w}</p>)}
-      {run.health && !run.health.ok && run.health.message && <p className="text-caption font-normal text-ink">Search service: {run.health.message}</p>}
+      {run.warnings?.map((w, i) => <p key={i} className="flex items-start gap-1.5 text-caption font-normal text-ink-soft"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px text-park-accent" aria-hidden="true" />{w}</p>)}
+      {run.health && !run.health.ok && run.health.message && <p className="text-caption font-normal text-ink-soft">Search service: {run.health.message}</p>}
       <table className="w-full text-caption">
         <caption className="sr-only">Pillars in this run</caption>
         <thead><tr className="border-b border-line text-left"><th className="py-1 font-medium">Pillar</th><th className="font-medium">Status</th><th className="font-medium">Sources</th><th className="font-medium">Claims kept</th><th className="font-medium">Dates read from pages</th></tr></thead>
@@ -67,7 +67,7 @@ function RunView({ run, onRetryQuery, busy }) {
           <summary data-pz-id="decide.research.queries-log" className="cursor-pointer text-caption text-primary">Queries ({run.queries.length})</summary>
           <ul className="mt-2 flex flex-col gap-1">
             {run.queries.map((q, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-sm bg-subtle px-2 py-1 text-caption font-normal text-ink">
+              <li key={i} className="flex flex-wrap items-center gap-2 rounded-sm bg-subtle px-2 py-1 text-caption font-normal text-ink-soft">
                 <StateLabel state={q.status} />
                 <span className="font-medium">{q.pillar}</span>
                 <span>“{q.query}”</span>
@@ -108,8 +108,8 @@ function ResearchDown({ item, problem, testing, onTest }) {
         Web research is not working right now
       </p>
       <dl className="flex flex-col gap-2 text-body text-ink">
-        <div><dt className="text-caption text-ink">What failed</dt><dd>{problem}</dd></div>
-        <div><dt className="text-caption text-ink">What it means for the verdict</dt><dd>{researchDownEffect(item)}</dd></div>
+        <div><dt className="text-caption text-ink-soft">What failed</dt><dd>{problem}</dd></div>
+        <div><dt className="text-caption text-ink-soft">What it means for the verdict</dt><dd>{researchDownEffect(item)}</dd></div>
       </dl>
       <div className="flex flex-wrap gap-2">
         <Button pzId="decide.research.test" variant="secondary" size="sm" icon={PlugZap} loading={testing} onClick={onTest}>Test the connection</Button>
@@ -205,7 +205,7 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
 
   return (
     <Section id="decide-research" title="Web research" icon={Globe}>
-      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
+      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink-soft">
         <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
         <span><span className="font-medium">Privacy: </span>{PRIVACY_NOTICE}</span>
       </p>
@@ -220,13 +220,13 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
       {enabled && (
         <>
           {problem ? <ResearchDown item={item} problem={problem} testing={testing} onTest={test} /> : health?.ok && (
-            <p className="flex items-center gap-1.5 text-caption font-normal text-ink">
+            <p className="flex items-center gap-1.5 text-caption font-normal text-ink-soft">
               <CheckCircle2 size={14} strokeWidth={1.5} className="text-build" aria-hidden="true" />
               Search service: working{health.message ? `. ${health.message}` : ''}
             </p>
           )}
           <fieldset className="flex flex-col gap-2" disabled={active}>
-            <legend className="text-caption text-ink">Pillars to research</legend>
+            <legend className="text-caption text-ink-soft">Pillars to research</legend>
             <div className="flex flex-wrap gap-3">
               {PILLAR_NAMES.map((p) => (
                 <label key={p} className="flex items-center gap-1.5 text-body text-ink">
@@ -248,10 +248,10 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
 
           {queries && !active && (
             <div className="flex flex-col gap-3 rounded-md border border-line p-3">
-              <p className="text-caption font-normal text-ink">These are the exact queries that will be sent. Edit or remove any before running.</p>
+              <p className="text-caption font-normal text-ink-soft">These are the exact queries that will be sent. Edit or remove any before running.</p>
               {Object.entries(queries).filter(([p]) => pillars.has(p)).map(([p, list]) => (
                 <div key={p} className="flex flex-col gap-1.5">
-                  <h3 className="text-caption text-ink">{p}</h3>
+                  <h3 className="text-caption text-ink-soft">{p}</h3>
                   {list.map((q, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <label className="sr-only" htmlFor={`q-${p}-${i}`}>{p} query {i + 1}</label>

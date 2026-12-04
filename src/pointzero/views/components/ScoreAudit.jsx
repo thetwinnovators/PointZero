@@ -17,7 +17,7 @@ function AuditRow({ label, name, badge, reason }) {
             </span>
           )}
         </div>
-        {reason && <div className="mt-0.5 text-caption font-normal text-ink">{reason}</div>}
+        {reason && <div className="mt-0.5 text-caption font-normal text-ink-soft">{reason}</div>}
       </div>
     </div>
   )

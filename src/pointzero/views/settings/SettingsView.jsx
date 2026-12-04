@@ -63,7 +63,7 @@ function ModelSettings() {
         <p className="text-body text-ink">No models are installed. In a terminal: <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code></p>
       ) : (
         <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 text-caption text-ink">Installed models</legend>
+          <legend className="mb-1 text-caption text-ink-soft">Installed models</legend>
           {models.map((m) => (
             <label key={m.name} className={`flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-body text-ink ${model === m.name ? 'border-primary bg-primary-tint' : 'border-line'}`}>
               <input type="radio" name="model" data-pz-id="settings.model.choice" data-pz-entity-id={m.name} checked={model === m.name} onChange={() => choose(m.name)} className="accent-primary" />
@@ -80,7 +80,7 @@ function ModelSettings() {
         </fieldset>
       )}
 
-      <label className="flex flex-col gap-1.5 text-caption text-ink">
+      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
         Context window (tokens)
         <select
           data-pz-id="settings.model.context"
@@ -94,7 +94,7 @@ function ModelSettings() {
       </label>
 
       {/* Screenshots in the heuristic review (D4): off until a vision model is chosen here. */}
-      <label className="flex flex-col gap-1.5 text-caption text-ink">
+      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
         Model for screenshots
         <select data-pz-id="settings.model.vision" value={vision}
           onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
@@ -143,7 +143,7 @@ function ResearchSettings() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   return (
     <Section id="settings-research" title="Web research" icon={Globe} description="Used only by projects where you turn web research on. Searches go through a SearXNG service you run, never from the browser.">
-      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
+      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink-soft">
         <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
         <span><span className="font-medium">Privacy: </span>Web research sends your search queries to the search engines your SearXNG instance uses. Your project content is not sent unless it appears in a query.</span>
       </p>
@@ -199,7 +199,7 @@ function CoverSettings() {
   }
   return (
     <Section id="settings-covers" title="Card photos" icon={ImageIcon} description="Project cards can show a photo from Unsplash that fits the project's topic. Without a key they use the photos that come with PointZero.">
-      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
+      <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink-soft">
         <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
         <span><span className="font-medium">Privacy: </span>The local model turns each project's topic into a search of two to four generic words, such as &ldquo;pharmacy counter&rdquo;, and only that search is sent to Unsplash. A search that contains a word of the client&apos;s name is not sent, and anonymized clients send only a generic topic word. Photos load from Unsplash&apos;s servers.</span>
       </p>
@@ -217,7 +217,7 @@ function CoverSettings() {
           {configured && <Button pzId="settings.covers.remove" variant="tertiary" size="sm" onClick={() => save('')} disabled={saving}>Remove key</Button>}
         </div>
       </form>
-      {error && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+      {error && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink-soft"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
     </Section>
   )
 }
@@ -232,19 +232,19 @@ function CopilotSettings() {
   return (
     <Section id="settings-copilot" title="Agent .0" icon={Sparkles} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Agent .0 makes.">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-caption text-ink">Ask before acting</legend>
+        <legend className="mb-1 text-caption text-ink-soft">Ask before acting</legend>
         {TRUST_LEVELS.map((t) => (
           <label key={t.id} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-colors duration-150 ${trust === t.id ? 'border-primary bg-primary-tint' : 'border-line bg-page hover:border-primary-soft'}`}>
             <input type="radio" name="copilot-trust" value={t.id} checked={trust === t.id} onChange={() => choose(t.id)}
               data-pz-id="settings.copilot.trust" data-pz-entity-id={t.id} className="mt-1 accent-primary" />
             <span className="flex flex-col">
               <span className="text-body font-medium text-ink">{t.label}{t.id === 'auto' && <span className="font-normal"> (default)</span>}</span>
-              <span className="text-caption font-normal text-ink">{t.hint}</span>
+              <span className="text-caption font-normal text-ink-soft">{t.hint}</span>
             </span>
           </label>
         ))}
       </fieldset>
-      <p className="flex items-start gap-2 text-caption font-normal text-ink">
+      <p className="flex items-start gap-2 text-caption font-normal text-ink-soft">
         <Lock size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
         Whatever you choose, Agent .0 always asks before running the model, searching the web and making the report, and only you can confirm evidence or record your decision.
       </p>
@@ -256,7 +256,7 @@ export default function SettingsView() {
   return (
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-h1 text-ink">Settings</h1>
+        <h1 className="text-h1 text-heading">Settings</h1>
         <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, image generation, and how often Agent .0 asks.</p>
       </div>
       <ModelSettings />

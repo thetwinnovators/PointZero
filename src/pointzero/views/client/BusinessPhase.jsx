@@ -84,7 +84,7 @@ export default function BusinessPhase({ s, next }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-ink">Understand the business</h2>
+          <h2 className="text-h2 text-heading">Understand the business</h2>
           <p className="max-w-[80ch] text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
         </div>
 
@@ -102,7 +102,7 @@ export default function BusinessPhase({ s, next }) {
             <Button pzId="business.add" variant="secondary" icon={Plus} disabled={adding === section} onClick={() => setAdding(section)}>{ADD_LABEL[section]}</Button>
           )}
         </div>
-        {!hasProblem && <p className="text-caption font-normal text-ink">Describe the problem in Frame to draft from it.</p>}
+        {!hasProblem && <p className="text-caption font-normal text-ink-soft">Describe the problem in Frame to draft from it.</p>}
 
         <BusinessSummary sum={sum} />
 
@@ -114,14 +114,14 @@ export default function BusinessPhase({ s, next }) {
         {drafts.length > 0 && (
           <section aria-labelledby="bdrafts-h" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
-              <h3 id="bdrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+              <h3 id="bdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+              <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
-        <p className="text-caption font-normal text-ink">{READ[section]}</p>
+        <p className="text-caption font-normal text-ink-soft">{READ[section]}</p>
 
         {section === 'canvas' && (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
@@ -131,11 +131,11 @@ export default function BusinessPhase({ s, next }) {
                 <section key={b.key} role="listitem" aria-labelledby={`blk-${b.key}`} data-pz-id="business.canvas.block" data-pz-entity-id={b.key}
                   className={`flex min-h-[10rem] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card ${AREA[b.key]}`}>
                   <div className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-sm border border-primary bg-primary-tint px-1 font-data text-caption text-ink"
+                    <span className="mt-0.5 flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-sm border border-primary bg-primary-tint px-1 font-data text-caption text-ink-soft"
                       title={`Fill in step ${b.n} of ${CANVAS.blocks.length}`}><span className="sr-only">Step </span>{b.n}</span>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <h3 id={`blk-${b.key}`} className="text-body font-semibold text-ink">{b.label}</h3>
-                      <p className="text-caption font-normal text-ink">{b.ask}</p>
+                      <p className="text-caption font-normal text-ink-soft">{b.ask}</p>
                     </div>
                     {/* An empty costs or revenue block asks the question with its own button instead (one button per action). */}
                     {!(b.money && !cards.length && adding !== b.key) && (
@@ -147,11 +147,11 @@ export default function BusinessPhase({ s, next }) {
                   {cards.map((e) => card(e, { compact: true }))}
                   {!cards.length && adding !== b.key && (b.money ? (
                     <div data-pz-id="business.canvas.ask" data-pz-entity-id={b.key} className="flex flex-col gap-2 rounded-sm border border-dashed border-line px-3 py-3">
-                      <p className="text-caption font-normal text-ink">Not in the research yet. Ask the client:</p>
+                      <p className="text-caption font-normal text-ink-soft">Not in the research yet. Ask the client:</p>
                       <p className="text-body text-ink">{b.question}</p>
                       <span><Button pzId="business.canvas.answer" data-pz-entity-id={b.key} variant="tertiary" size="sm" icon={Plus} onClick={() => { setFromClient(true); setAdding(b.key) }}>Add what they said</Button></span>
                     </div>
-                  ) : <p className="text-caption font-normal text-ink">Nothing yet.</p>)}
+                  ) : <p className="text-caption font-normal text-ink-soft">Nothing yet.</p>)}
                 </section>
               )
             })}
@@ -166,7 +166,7 @@ export default function BusinessPhase({ s, next }) {
                 {list.map((e, i) => (
                   <li key={e.id} className="flex flex-col items-stretch gap-1">
                     <div className="flex items-start gap-3">
-                      <span className="mt-3 w-7 flex-shrink-0 text-right font-data text-caption font-normal text-ink" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="mt-3 w-7 flex-shrink-0 text-right font-data text-caption font-normal text-ink-soft" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
                       <div className="min-w-0 flex-1">{card(e, { onMove: (by) => save((it) => moveEntry(it, 'operations', e.id, by)), first: i === 0, lastOne: i === list.length - 1 })}</div>
                     </div>
                     {i < list.length - 1 && <ArrowDown size={16} strokeWidth={1.5} className="ml-12 text-ink-muted" aria-hidden="true" />}
@@ -187,7 +187,7 @@ export default function BusinessPhase({ s, next }) {
               return (
                 <section key={lvl.value} aria-labelledby={`inf-${lvl.value}`} className="flex flex-col gap-2">
                   <h3 id={`inf-${lvl.value}`} className="text-body font-semibold text-ink">{lvl.label} influence <span className="font-data font-normal">({row.length})</span></h3>
-                  {row.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink">None.</p>}
+                  {row.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink-soft">None.</p>}
                 </section>
               )
             }) : adding !== 'stakeholders' && (

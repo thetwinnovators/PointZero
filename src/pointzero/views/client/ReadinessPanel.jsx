@@ -14,8 +14,8 @@ import HypothesisBadge from './HypothesisBadge.jsx'
 function Figure({ label, value }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="font-data text-h2 font-normal tabular-nums text-ink">{value}</span>
-      <span className="text-caption font-normal text-ink">{label}</span>
+      <span className="font-data text-h2 font-normal tabular-nums text-heading">{value}</span>
+      <span className="text-caption font-normal text-ink-soft">{label}</span>
     </div>
   )
 }
@@ -47,7 +47,7 @@ export function ReadinessDetails({ item }) {
           </li>
         ))}
       </ul>
-      <p className="text-caption font-normal text-ink">Confidence, priority and readiness are computed by PointZero from what backs each hypothesis and the risk you set. The model never sets them.</p>
+      <p className="text-caption font-normal text-ink-soft">Confidence, priority and readiness are computed by PointZero from what backs each hypothesis and the risk you set. The model never sets them.</p>
     </section>
   )
 }

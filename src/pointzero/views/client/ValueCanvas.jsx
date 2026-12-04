@@ -35,14 +35,14 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
         <div className="flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h4 id={`vp-${key}`} className="text-body font-semibold text-ink">{b.label}</h4>
-            <p className="text-caption font-normal text-ink">{b.ask}</p>
+            <p className="text-caption font-normal text-ink-soft">{b.ask}</p>
           </div>
           <Button pzId="users.value.add" data-pz-entity-id={key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
             disabled={adding === key} onClick={() => setAdding(key)} />
         </div>
         {adding === key && form({ block: key })}
         {cards.map((e) => card(e, { compact: true }))}
-        {!cards.length && adding !== key && <p className="text-caption font-normal text-ink">Nothing yet.</p>}
+        {!cards.length && adding !== key && <p className="text-caption font-normal text-ink-soft">Nothing yet.</p>}
       </section>
     )
   }
@@ -51,29 +51,29 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
     <div className="flex flex-col gap-8">
       <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-h3 text-ink">What the canvas holds</h3>
-          <p className="text-caption font-normal text-ink">Counted by PointZero from the cards you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
+          <h3 className="text-h3 text-heading">What the canvas holds</h3>
+          <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the cards you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
         </div>
         <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
           <dl className="grid grid-cols-3 gap-3 text-center">
             {[['Cards', sum.cards], ['Product', sum.product], ['Customer', sum.customer]].map(([k, v]) => (
-              <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-data text-h3 text-ink">{v}</dd></div>
+              <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
             ))}
           </dl>
           <div className="flex flex-col gap-1.5">
-            <h4 className="text-caption text-ink">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
+            <h4 className="text-caption text-ink-soft">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
             <p className="max-w-[80ch] text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
           </div>
         </div>
       </section>
 
-      <p className="max-w-[80ch] text-caption font-normal text-ink">
+      <p className="max-w-[80ch] text-caption font-normal text-ink-soft">
         How to read this: the customer side, on the right, is what the client&apos;s customers want, need and fear, and what they use today instead. The product side, on the left, is what the client offers in answer. Where a want, need or fear has nothing on the product side to answer it, there is a question to ask the client.
       </p>
 
       <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" aria-label={VALUE_CANVAS.label}>
         <section aria-labelledby="vp-side-product" className="flex flex-col gap-4">
-          <h3 id="vp-side-product" className="text-h3 text-ink">Product</h3>
+          <h3 id="vp-side-product" className="text-h3 text-heading">Product</h3>
           <div role="list" aria-label="Product side" className="grid gap-4 md:grid-cols-2">
             {block('benefits')}{block('features')}{block('experience', true)}
           </div>
@@ -83,13 +83,13 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
         </section>
         <ArrowLeft size={20} strokeWidth={1.5} className="hidden self-center text-ink-muted xl:block" aria-hidden="true" />
         <section aria-labelledby="vp-side-customer" className="flex flex-col gap-4">
-          <h3 id="vp-side-customer" className="text-h3 text-ink">Customer</h3>
+          <h3 id="vp-side-customer" className="text-h3 text-heading">Customer</h3>
           <div role="list" aria-label="Customer side" className="grid gap-4 md:grid-cols-2">
             {block('wants')}{block('needs')}{block('fears', true)}{block('substitutes')}
           </div>
         </section>
       </div>
-      <p className="text-caption font-normal text-ink">{VALUE_CANVAS.credit}</p>
+      <p className="text-caption font-normal text-ink-soft">{VALUE_CANVAS.credit}</p>
     </div>
   )
 }

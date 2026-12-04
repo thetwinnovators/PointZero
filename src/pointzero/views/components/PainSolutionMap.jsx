@@ -12,8 +12,8 @@ function SectionHeader({ icon: Icon, label, count }) {
   return (
     <div className="mb-3 flex items-center gap-2">
       <Icon size={14} strokeWidth={1.5} className="text-ink" aria-hidden="true" />
-      <span className="text-caption font-semibold text-ink">{label}</span>
-      {count > 0 && <span className="text-caption font-normal text-ink">{count}</span>}
+      <span className="text-caption font-semibold text-primary">{label}</span>
+      {count > 0 && <span className="text-caption font-normal text-ink-soft">{count}</span>}
     </div>
   )
 }
@@ -155,7 +155,7 @@ function PainDialog({ initial = null, onSave, onClose }) {
         <Button pzId="analyse.ideation.pain-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
       </div>
 
-      <div className="mb-4 text-h3 text-ink">{heading}</div>
+      <div className="mb-4 text-h3 text-heading">{heading}</div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <TextField
@@ -179,7 +179,7 @@ function PainDialog({ initial = null, onSave, onClose }) {
 
         <div className="flex gap-3">
           <div className="flex flex-1 flex-col gap-1.5">
-            <label htmlFor="pz-pain-severity" className="text-caption text-ink">Severity</label>
+            <label htmlFor="pz-pain-severity" className="text-caption text-ink-soft">Severity</label>
             <select
               id="pz-pain-severity"
               data-pz-id="analyse.ideation.pain-severity"
@@ -193,7 +193,7 @@ function PainDialog({ initial = null, onSave, onClose }) {
             </select>
           </div>
           <div className="flex flex-1 flex-col gap-1.5">
-            <label htmlFor="pz-pain-category" className="text-caption text-ink">Category</label>
+            <label htmlFor="pz-pain-category" className="text-caption text-ink-soft">Category</label>
             <select
               id="pz-pain-category"
               data-pz-id="analyse.ideation.pain-category"
@@ -218,7 +218,7 @@ function PainDialog({ initial = null, onSave, onClose }) {
 
         {/* Colour picker */}
         <div>
-          <div className="mb-1.5 text-caption text-ink">Note colour</div>
+          <div className="mb-1.5 text-caption text-ink-soft">Note colour</div>
           <div className="flex flex-wrap gap-2">
             {NOTE_PALETTE.map((c) => {
               const selected = noteColor === c.value
@@ -300,7 +300,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
         <div className="mb-2 text-body font-normal text-ink">{pitch}</div>
       )}
       {mechanism && (
-        <div className="mb-2 text-caption font-normal text-ink">{mechanism}</div>
+        <div className="mb-2 text-caption font-normal text-ink-soft">{mechanism}</div>
       )}
       {v1Scope && (
         <div className="flex items-start gap-1.5 text-caption font-medium text-ink">
@@ -309,7 +309,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
         </div>
       )}
       {successSignal && (
-        <div className="mt-1.5 flex items-start gap-1.5 text-caption font-normal text-ink">
+        <div className="mt-1.5 flex items-start gap-1.5 text-caption font-normal text-ink-soft">
           <Target size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
           <span>
             <span className="font-medium">Success signal:</span> {successSignal}
@@ -321,7 +321,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
           {addressesPainIds.map((pid) => (
             <span
               key={pid}
-              className="rounded-xs border border-primary-soft bg-primary-tint px-1.5 py-0.5 text-caption font-normal text-ink"
+              className="rounded-xs border border-primary-soft bg-primary-tint px-1.5 py-0.5 text-caption font-normal text-ink-soft"
             >
               {pid}
             </span>
@@ -387,7 +387,7 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
 
       <div className="mb-5 flex items-center gap-2">
         <Lightbulb size={16} strokeWidth={1.5} aria-hidden="true" />
-        <div className="text-h3 text-ink">{heading}</div>
+        <div className="text-h3 text-heading">{heading}</div>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -436,7 +436,7 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
 
         {existingPainIds.length > 0 && (
           <div>
-            <div className="mb-1.5 text-caption text-ink">Pain points it addresses</div>
+            <div className="mb-1.5 text-caption text-ink-soft">Pain points it addresses</div>
             <div className="flex flex-wrap gap-1">
               {existingPainIds.map((pid) => {
                 const selected = selectedRefs.includes(pid)
@@ -448,7 +448,7 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
                     data-pz-entity-id={pid}
                     aria-pressed={selected}
                     onClick={() => setPainRefs((selected ? selectedRefs.filter((x) => x !== pid) : [...selectedRefs, pid]).join(', '))}
-                    className={`inline-flex h-8 items-center gap-1 rounded-xs border px-2 text-caption font-normal text-ink ${selected ? 'border-primary bg-primary-tint' : 'border-ink-muted bg-page'}`}
+                    className={`inline-flex h-8 items-center gap-1 rounded-xs border px-2 text-caption font-normal text-ink-soft ${selected ? 'border-primary bg-primary-tint' : 'border-ink-muted bg-page'}`}
                   >
                     {selected && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
                     {pid}

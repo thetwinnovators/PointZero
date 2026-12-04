@@ -35,7 +35,7 @@ export function TypeTag({ inferred, value, onChange, brief = false, glass = fals
       {/* why: the conclusion explained from your answers and your words (user, 2026-12-03). */}
       {(!brief || open) && (why?.length
         ? <p className="text-body text-ink">{why.join(' ')}</p>
-        : <p className="text-caption text-ink">{t.text} {inferred.overridden ? 'You chose it.' : inferred.why}</p>)}
+        : <p className="text-caption text-ink-soft">{t.text} {inferred.overridden ? 'You chose it.' : inferred.why}</p>)}
       {open && (
         <ChoiceGroup
           pzId="home.questions.type-option"
@@ -111,7 +111,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       <legend className="sr-only">{q.title}{q.optional ? ' (Optional)' : ''}</legend>
       {/* Teal questions (user, 2026-12-03); "(Optional)" beside the question, not under the box. */}
       <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">{q.title}{q.optional && <span className="ml-2 text-body font-normal text-ink">(Optional)</span>}</p>
-      <p id={`${id}-why`} className="-mt-1 text-caption text-ink">Why we ask: {q.why}</p>
+      <p id={`${id}-why`} className="-mt-1 text-caption text-ink-soft">Why we ask: {q.why}</p>
       {q.options ? (
         <ChoiceGroup pzId="home.questions.option" icons={OPTION_ICONS[q.key]} legend={q.title} describedBy={`${id}-why`} options={q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare aiPicked={answer?.by === 'copilot'} />
       ) : (
@@ -133,7 +133,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
           {/* "Let Agent .0 decide", the .0 as the mark (user, 2026-12-04). */}
           <span aria-hidden="true" className="inline-flex items-center gap-1">Let Agent<LogoMark size={16} className="-ml-0.5" />decide</span>
         </Button>
-        {state && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-caption text-ink">{answer?.by === 'copilot' && !q.options && <AiPill />}{state}</span>}
+        {state && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-caption text-ink-soft">{answer?.by === 'copilot' && !q.options && <AiPill />}{state}</span>}
       </div>
     </fieldset>
     </PeekPanel>
@@ -169,12 +169,12 @@ export function ChoiceGroup({ pzId, legend, options, value, onChange, describedB
             {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" className={`mt-0.5 shrink-0 ${on ? 'text-primary' : 'text-ink'}`} />}
             <span className="flex min-w-0 flex-col">
               <span className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">{o.label}{on && <span className="text-caption font-semibold text-primary">Selected</span>}{on && aiPicked && <AiPill detail="Chosen by Agent .0. Pick an answer to replace it." />}</span>
-              {o.text && <span className="text-caption text-ink">{o.text}</span>}
+              {o.text && <span className="text-caption text-ink-soft">{o.text}</span>}
             </span>
           </label>
         )
       })}
     </div>
   )
-  return bare ? list : <div className="flex flex-col gap-2"><p className="text-caption font-semibold text-ink">{legend}</p>{list}</div>
+  return bare ? list : <div className="flex flex-col gap-2"><p className="text-caption font-semibold text-primary">{legend}</p>{list}</div>
 }

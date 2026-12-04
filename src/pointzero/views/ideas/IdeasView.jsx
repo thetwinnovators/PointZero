@@ -40,7 +40,7 @@ function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retr
   return (
     <section aria-labelledby={`${id}-h`} data-pz-id="ideas.group" data-pz-entity-id={group.key} className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-ink">
+        <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-heading">
           {group.title}<span className="font-data text-body font-normal text-ink">{rows.length}</span>
         </h2>
         <p className="max-w-[80ch] text-body text-ink">{group.description}</p>
@@ -54,7 +54,7 @@ function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retr
       )}
       {paged.pageCount > 1 && (
         <nav aria-label={`Pages of ${group.title}`} className="flex items-center justify-between gap-3">
-          <span className="text-caption font-normal text-ink tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
+          <span className="text-caption font-normal text-ink-soft tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
           <div className="flex items-center gap-1">
             <Button pzId="ideas.page.prev" variant="tertiary" size="icon" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} aria-label="Previous page" />
             <Button pzId="ideas.page.next" variant="tertiary" size="icon" icon={ChevronRight} onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} aria-label="Next page" />
@@ -76,7 +76,7 @@ const FILTERS = [
 
 function Select({ filterKey, label, value, options, onChange }) {
   return (
-    <label className="flex flex-col gap-1.5 text-caption text-ink">
+    <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
       {label}
       <select
         data-pz-id="ideas.filter"
@@ -222,7 +222,7 @@ export default function IdeasView() {
     <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-h1 text-ink">Projects</h1>
+          <h1 className="text-h1 text-heading">Projects</h1>
           <p className="text-body text-ink">Every project, its score, the evidence behind it and its verdict.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

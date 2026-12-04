@@ -39,7 +39,7 @@ export default function ReviewIndex() {
     <TechFrame>
     <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-1">
-        <h1 className="flex items-center gap-2 text-h1 text-ink"><ClipboardList size={24} strokeWidth={1.5} aria-hidden="true" />Review</h1>
+        <h1 className="flex items-center gap-2 text-h1 text-heading"><ClipboardList size={24} strokeWidth={1.5} aria-hidden="true" />Review</h1>
         <p className="text-body text-ink">What Agent .0 did or assumed that needs you before it is final.</p>
       </div>
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
@@ -54,7 +54,7 @@ export default function ReviewIndex() {
           <li key={it.id} className="flex flex-wrap items-center gap-3 border-b border-line py-3 transition-colors duration-150 last:border-0">
             <span className="flex min-w-[14rem] flex-1 flex-col">
               <span className="text-body font-medium text-ink">{projectTitle({ ...it, title: projectName(it) })}</span>
-              <span className="text-caption font-normal text-ink">{GROUPS.map((g) => [g.label, q.filter((x) => x.group === g.id).length]).filter(([, n]) => n).map(([l, n]) => `${l}: ${n}`).join(' · ')}</span>
+              <span className="text-caption font-normal text-ink-soft">{GROUPS.map((g) => [g.label, q.filter((x) => x.group === g.id).length]).filter(([, n]) => n).map(([l, n]) => `${l}: ${n}`).join(' · ')}</span>
             </span>
             <DataChip label="project">{it.id.replace(/^vf_/, '').slice(0, 8)}</DataChip>
             <PendingReview label={`${q.length} to review`} />
@@ -64,7 +64,7 @@ export default function ReviewIndex() {
       </ul>
       <Suggested proposals={proposals} busy={busy} onApprove={approve} onReject={dismiss} onDefer={(it) => setDeferred((d) => new Set(d).add(it.id))} />
       {signed.length > 0 && (
-        <p className="flex items-center gap-1.5 text-caption font-normal text-ink"><BadgeCheck size={14} strokeWidth={1.5} aria-hidden="true" />Signed off: {signed.map((it) => projectTitle(it)).join(', ')}.</p>
+        <p className="flex items-center gap-1.5 text-caption font-normal text-ink-soft"><BadgeCheck size={14} strokeWidth={1.5} aria-hidden="true" />Signed off: {signed.map((it) => projectTitle(it)).join(', ')}.</p>
       )}
     </div>
     </TechFrame>

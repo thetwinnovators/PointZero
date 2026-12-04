@@ -35,7 +35,7 @@ export default function InterviewAnswers({ s, actions = null }) {
       title="Answers"
       icon={MessageSquare}   // the same icon as Simulated (user, 2026-12-03)
       description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can. One answer is enough to unlock the analysis, which reads them all."
-      actions={<>{actions}<span className="font-data text-caption font-normal text-ink" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
+      actions={<>{actions}<span className="font-data text-caption font-normal text-ink-soft" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
     >
       <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
         {v.rows.map((r) => (
@@ -77,11 +77,11 @@ export default function InterviewAnswers({ s, actions = null }) {
       {v.orphans.length > 0 && (
         <div className="flex flex-col gap-2 border-t border-line pt-4" data-pz-id="define.answers.orphans">
           <h3 className="text-body font-semibold text-ink">Answers to questions that changed ({v.orphans.length})</h3>
-          <p className="text-caption font-normal text-ink">Their question was edited or removed above. They are kept so nothing said is lost.</p>
+          <p className="text-caption font-normal text-ink-soft">Their question was edited or removed above. They are kept so nothing said is lost.</p>
           <ul className="flex flex-col gap-3">
             {v.orphans.map((a) => (
               <li key={a.question} className="flex flex-col gap-1 rounded-md border border-line px-4 py-3">
-                <span className="text-caption font-normal text-ink">{a.question}</span>
+                <span className="text-caption font-normal text-ink-soft">{a.question}</span>
                 <span className="whitespace-pre-wrap text-body text-ink">{a.answer}</span>
               </li>
             ))}

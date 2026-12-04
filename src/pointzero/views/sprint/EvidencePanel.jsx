@@ -32,7 +32,7 @@ function AgeReason({ s, pillar, e }) {
   const current = e.evergreen ?? e.override
   if (!open) {
     return (
-      <div className="flex flex-wrap items-center gap-2 text-caption font-normal text-ink">
+      <div className="flex flex-wrap items-center gap-2 text-caption font-normal text-ink-soft">
         {current
           ? <span>Counted anyway ({e.evergreen ? 'evergreen' : 'override'}): “{current.reason}”</span>
           : <span>Not counted: too old or undated.</span>}
@@ -87,15 +87,15 @@ function EvidenceItem({ s, pillar, e, now, th }) {
 
   return (
     <li className={`flex flex-col gap-2 rounded-md border p-3 ${confirmed && counts ? 'border-build-accent' : 'border-line'} ${rejected ? 'bg-subtle' : 'bg-page'}`} data-pz-entity="evidence" data-pz-entity-id={e.id}>
-      <p className="flex items-center gap-1.5 text-caption text-ink"><Icon size={14} strokeWidth={1.5} aria-hidden="true" />{status.text}</p>
+      <p className="flex items-center gap-1.5 text-caption text-ink-soft"><Icon size={14} strokeWidth={1.5} aria-hidden="true" />{status.text}</p>
       <p className={`text-body text-ink ${rejected ? 'line-through' : ''}`}>{e.claim}</p>
-      {e.detail && <p className="text-caption font-normal text-ink">{e.detail}</p>}
+      {e.detail && <p className="text-caption font-normal text-ink-soft">{e.detail}</p>}
       {!isMine && (e.url || e.publishedDate) && <SourceChip evidence={e} now={now} thresholds={th} />}
-      {e.title && <p className="text-caption font-normal text-ink">{e.title}</p>}
+      {e.title && <p className="text-caption font-normal text-ink-soft">{e.title}</p>}
       {e.snippet && (
         <details>
           <summary data-pz-id="decide.evidence.snippet" data-pz-entity-id={e.id} className="cursor-pointer text-caption text-primary">What the source says (the text the model read)</summary>
-          <blockquote className="mt-1 rounded-sm bg-subtle px-3 py-2 text-caption font-normal text-ink">{e.snippet}</blockquote>
+          <blockquote className="mt-1 rounded-sm bg-subtle px-3 py-2 text-caption font-normal text-ink-soft">{e.snippet}</blockquote>
         </details>
       )}
       {confirmed && !counts && !rejected && (fresh === 'stale' || fresh === 'undated') && <AgeReason s={s} pillar={pillar} e={e} />}
@@ -127,8 +127,8 @@ function DiscoveryForm({ s, pillar, f, setF, setOpen }) {
       className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3"
       onSubmit={async (ev) => { ev.preventDefault(); if (!f.claim.trim()) return; await s.apply(addDiscoveryEvidence(s.latest.current, pillar, f)); setF({ kind: 'interview', claim: '', date: '', detail: '' }); setOpen(false) }}
     >
-      <p className="text-caption font-normal text-ink">Evidence you gathered yourself counts toward BUILD. Record what you actually found.</p>
-      <label className="flex flex-col gap-1.5 text-caption text-ink">Kind
+      <p className="text-caption font-normal text-ink-soft">Evidence you gathered yourself counts toward BUILD. Record what you actually found.</p>
+      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">Kind
         <select data-pz-id="decide.evidence.add-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="h-9 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink">
           {DISCOVERY_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
@@ -165,7 +165,7 @@ export default function EvidencePanel({ s, pillar, now = new Date() }) {
             key={f.id} type="button" role="radio" aria-checked={filter === f.id}
             data-pz-id="decide.evidence.filter" data-pz-entity-id={f.id}
             onClick={() => setFilter(f.id)}
-            className={`h-8 rounded-sm border px-2 text-caption ${filter === f.id ? 'border-primary bg-primary-tint text-ink' : 'border-line text-ink hover:border-primary-soft'}`}
+            className={`h-8 rounded-sm border px-2 text-caption ${filter === f.id ? 'border-primary bg-primary-tint text-heading' : 'border-line text-ink-soft hover:border-primary-soft'}`}
           >{f.label}</button>
         ))}
       </div>

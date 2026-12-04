@@ -39,7 +39,7 @@ function Exercise({ n, title, caption, children }) {
           </span>
           <h3 className="text-body font-semibold text-ink">{title}</h3>
         </div>
-        <p className="mt-1 text-caption font-normal text-ink">{caption}</p>
+        <p className="mt-1 text-caption font-normal text-ink-soft">{caption}</p>
       </header>
       <div className="p-5">{children}</div>
     </section>
@@ -75,7 +75,7 @@ function Issue({ text, error = true }) {
         <div className="mb-1 text-caption font-medium text-ink">
           {error ? 'Framework check failed — regenerate this exercise' : 'Framework note'}
         </div>
-        <p className="text-caption font-normal text-ink">{text}</p>
+        <p className="text-caption font-normal text-ink-soft">{text}</p>
       </div>
     </div>
   )
@@ -105,7 +105,7 @@ function Rungs({ rungs, direction = 'up' }) {
               L{r.level}
             </span>
             <div className="min-w-0">
-              {r.tag && <div className="mb-0.5 text-caption font-normal text-ink">{r.tag}</div>}
+              {r.tag && <div className="mb-0.5 text-caption font-normal text-ink-soft">{r.tag}</div>}
               <div className={`text-body text-ink ${lead ? 'font-medium' : 'font-normal'}`}>{r.text}</div>
             </div>
           </div>
@@ -121,7 +121,7 @@ function MeasureCard({ m, n }) {
   return (
     <article className="overflow-hidden rounded-md border border-line bg-page shadow-card">
       <div className="flex items-baseline gap-2 border-b border-line px-4 py-2.5">
-        <span className="text-caption font-normal tabular-nums text-ink">{String(n).padStart(2, '0')}</span>
+        <span className="text-caption font-normal tabular-nums text-ink-soft">{String(n).padStart(2, '0')}</span>
         <h5 className="text-body font-semibold text-ink">{plain(m.title)}</h5>
       </div>
       <div className="grid sm:grid-cols-2">
@@ -129,7 +129,7 @@ function MeasureCard({ m, n }) {
           <div className="mb-1.5 text-caption font-medium text-ink">Genuine success</div>
           <ul className="space-y-1">
             {m.genuine.map((b, i) => (
-              <li key={i} className="flex gap-1.5 text-caption font-normal text-ink">
+              <li key={i} className="flex gap-1.5 text-caption font-normal text-ink-soft">
                 <Check size={12} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-build" aria-hidden="true" />{b}
               </li>
             ))}
@@ -139,7 +139,7 @@ function MeasureCard({ m, n }) {
           <div className="mb-1.5 text-caption font-medium text-ink">Merely shipping</div>
           <ul className="space-y-1">
             {m.merely.map((b, i) => (
-              <li key={i} className="flex gap-1.5 text-caption font-normal text-ink">
+              <li key={i} className="flex gap-1.5 text-caption font-normal text-ink-soft">
                 <Circle size={12} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />{b}
               </li>
             ))}
@@ -211,8 +211,8 @@ function LadderCard({ body }) {
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {d.outcomeMeasures.map((m, i) => (
               <div key={i} className="rounded-md border border-line bg-subtle px-3 py-2.5">
-                <div className="mb-1 text-caption font-normal tabular-nums text-ink">{String(i + 1).padStart(2, '0')}</div>
-                <div className="text-caption font-normal text-ink">{m}</div>
+                <div className="mb-1 text-caption font-normal tabular-nums text-ink-soft">{String(i + 1).padStart(2, '0')}</div>
+                <div className="text-caption font-normal text-ink-soft">{m}</div>
               </div>
             ))}
           </div>
@@ -253,7 +253,7 @@ function SpecRow({ spec }) {
       {cells.map(([label, v]) => (
         <div key={label} className="flex gap-2">
           <dt className="w-20 flex-shrink-0 text-caption font-medium text-ink">{label}</dt>
-          <dd className="min-w-0 text-caption font-normal text-ink">{v}</dd>
+          <dd className="min-w-0 text-caption font-normal text-ink-soft">{v}</dd>
         </div>
       ))}
     </dl>
@@ -286,15 +286,15 @@ function AntiGoalCards({ body }) {
           <article key={i} className="overflow-hidden rounded-md border border-line bg-page shadow-card">
             <div className="grid md:grid-cols-2">
               <PairHalf id={`AG-${r.n || i + 1}`} label="Must not happen" tint="bg-drop-tint/35">
-                <p className="text-caption font-normal text-ink">{plain(r.antiGoal)}</p>
+                <p className="text-caption font-normal text-ink-soft">{plain(r.antiGoal)}</p>
               </PairHalf>
               <PairHalf id={`G-${r.n || i + 1}`} label="Guardrail" tint="bg-build-tint">
-                <p className="text-caption font-normal text-ink">{plain(r.guardrail)}</p>
+                <p className="text-caption font-normal text-ink-soft">{plain(r.guardrail)}</p>
               </PairHalf>
             </div>
             {r.note && (
               <div className="border-t border-line bg-subtle px-4 py-3">
-                <p className="text-caption font-normal text-ink">{plain(r.note)}</p>
+                <p className="text-caption font-normal text-ink-soft">{plain(r.note)}</p>
               </div>
             )}
           </article>
@@ -323,13 +323,13 @@ function AntiGoalCards({ body }) {
               {/* Left — what must not happen */}
               <PairHalf id={c.agId} label="Must not happen" tint="bg-drop-tint/35">
                 {c.antiTitle && <h5 className="mb-1 text-body font-semibold text-ink">{plain(c.antiTitle)}</h5>}
-                <p className="text-caption font-normal text-ink">{plain(c.antiGoal)}</p>
+                <p className="text-caption font-normal text-ink-soft">{plain(c.antiGoal)}</p>
               </PairHalf>
 
               {/* Right — the control that holds the line */}
               <PairHalf id={c.gId} label="Guardrail" tint="bg-build-tint">
                 {c.guardTitle && <h5 className="mb-1 text-body font-semibold text-ink">{plain(c.guardTitle)}</h5>}
-                <p className="text-caption font-normal text-ink">{plain(c.guardrail)}</p>
+                <p className="text-caption font-normal text-ink-soft">{plain(c.guardrail)}</p>
                 {c.spec && <SpecRow spec={c.spec} />}
               </PairHalf>
             </div>
@@ -338,7 +338,7 @@ function AntiGoalCards({ body }) {
             {(c.rationale || c.prevents) && (
               <div className="border-t border-line bg-subtle px-4 py-3">
                 {c.prevents && (
-                  <p className="mb-2 text-caption font-normal text-ink">
+                  <p className="mb-2 text-caption font-normal text-ink-soft">
                     <span className="font-semibold">{c.gId} prevents </span>{c.prevents}
                   </p>
                 )}
@@ -375,13 +375,13 @@ function Branch({ s }) {
     <div className={`mt-2 ${breach ? 'rounded-sm border border-drop-accent bg-drop-tint px-3 py-2' : 'border-l border-line pl-3'}`}>
       <div className="flex items-start gap-2">
         <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">2nd</span>
-        <p className="text-caption font-normal text-ink">{plain(s.second)}</p>
+        <p className="text-caption font-normal text-ink-soft">{plain(s.second)}</p>
       </div>
       {s.thirds.map((t, k) => (
         <div key={k} className="ml-3 mt-1.5 border-l border-line pl-3">
           <div className="flex items-start gap-2">
             <span className="flex-shrink-0 rounded-pill bg-subtle px-1.5 py-0.5 text-caption font-medium text-ink">3rd</span>
-            <p className="text-caption font-normal text-ink">{plain(t)}</p>
+            <p className="text-caption font-normal text-ink-soft">{plain(t)}</p>
           </div>
         </div>
       ))}
@@ -405,7 +405,7 @@ function FuturesCards({ body }) {
         <div className="rounded-md border border-validate-accent bg-validate-tint px-4 py-3">
           <Field label="Central change">
             <p className="text-body font-medium text-ink">{plain(d.central)}</p>
-            {d.centralNote && <p className="mt-1.5 text-caption font-normal text-ink">{plain(d.centralNote)}</p>}
+            {d.centralNote && <p className="mt-1.5 text-caption font-normal text-ink-soft">{plain(d.centralNote)}</p>}
           </Field>
         </div>
       )}
@@ -418,10 +418,10 @@ function FuturesCards({ body }) {
                 {e.title && (
                   <div className="border-b border-line bg-validate-tint px-4 py-2.5">
                     <div className="flex items-baseline gap-2">
-                      <span className="text-caption font-normal tabular-nums text-ink">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="text-caption font-normal tabular-nums text-ink-soft">{String(i + 1).padStart(2, '0')}</span>
                       <h5 className="text-body font-semibold text-ink">{plain(e.title)}</h5>
                     </div>
-                    {e.intro && <p className="mt-1 text-caption font-normal text-ink">{plain(e.intro)}</p>}
+                    {e.intro && <p className="mt-1 text-caption font-normal text-ink-soft">{plain(e.intro)}</p>}
                   </div>
                 )}
                 <div className="p-4">
@@ -450,7 +450,7 @@ function FuturesCards({ body }) {
                 <div key={i} className="flex items-start gap-2.5 rounded-md border border-park-accent bg-park-tint px-3 py-2.5">
                   <AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
-                    <p className="text-caption font-normal text-ink">{plain(b)}</p>
+                    <p className="text-caption font-normal text-ink-soft">{plain(b)}</p>
                     {breaches.length > 0 && (
                       <div className="mt-1 text-caption font-semibold text-ink">Connects to {breaches.join(', ')}</div>
                     )}
@@ -484,7 +484,7 @@ function VerdictCard({ body }) {
       {d.decisionLine && (
         <div className="rounded-md border border-build-accent bg-build-tint px-4 py-3.5">
           <Field label="Decision">
-            <p className="text-h3 text-ink">{plain(d.decisionLine)}</p>
+            <p className="text-h3 text-heading">{plain(d.decisionLine)}</p>
             {d.decisionNote && (
               <p className="mt-1.5 text-body font-normal text-ink">{plain(d.decisionNote)}</p>
             )}
@@ -521,10 +521,10 @@ function VerdictCard({ body }) {
                       {m ? (
                         <>
                           <div className="mb-0.5 text-caption font-medium text-ink">{m[1].trim()}</div>
-                          <p className="text-caption font-normal text-ink">{m[2].trim()}</p>
+                          <p className="text-caption font-normal text-ink-soft">{m[2].trim()}</p>
                         </>
                       ) : (
-                        <p className="text-caption font-normal text-ink">{plain(c)}</p>
+                        <p className="text-caption font-normal text-ink-soft">{plain(c)}</p>
                       )}
                     </div>
                   )
@@ -570,7 +570,7 @@ export function DiscoveryFraming({ sections }) {
         <div key={s.id} className={`rounded-md border border-t-2 border-line bg-page p-4 ${TONE[s.id]?.accent ?? ''}`}>
           <div className="mb-2 flex items-baseline justify-between gap-2">
             <h4 className="text-body font-semibold text-ink">{s.title}</h4>
-            <span className="text-caption font-normal text-ink">{TONE[s.id]?.label}</span>
+            <span className="text-caption font-normal text-ink-soft">{TONE[s.id]?.label}</span>
           </div>
           <Prose content={s.body} className="text-caption" />
         </div>

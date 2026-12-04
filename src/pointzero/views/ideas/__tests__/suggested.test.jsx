@@ -3,12 +3,14 @@
 // shows what is being proposed, and each button reports the user's decision.
 
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Suggested from '../Suggested.jsx'
 import { splitProposal, joinProposal } from '../../../core/proposals.js'
 
 const ScoutProposals = (props) => <MemoryRouter><Suggested {...props} /></MemoryRouter>
+// The note shows the title and problem; the rest is in See details (user, 2026-12-04).
+const openDetails = () => { fireEvent.click(screen.getByRole('button', { name: 'See details' })); return within(screen.getByRole('dialog')) }
 
 const PROPOSAL = {
   id: 'vf_scout_1',
@@ -58,12 +60,13 @@ describe('ScoutProposals', () => {
     )
     expect(screen.getByText('Local Agent Audit Kit')).toBeTruthy()
     expect(screen.getByText(/cannot show what an agent did/)).toBeTruthy()
-    expect(screen.getByText('small teams shipping internal AI agents')).toBeTruthy()
-    expect(screen.getByText(/a drop-in audit log/)).toBeTruthy()
-    // Citing its sources is what makes the proposal checkable.
-    expect(screen.getByText(/agent governance/)).toBeTruthy()
     // It must be explicit that this is not in the list yet.
     expect(screen.getByText(/None is in your list or scored until you approve it/i)).toBeTruthy()
+    const d = openDetails()
+    expect(d.getByText('small teams shipping internal AI agents')).toBeTruthy()
+    expect(d.getByText(/a drop-in audit log/)).toBeTruthy()
+    // Citing its sources is what makes the proposal checkable.
+    expect(d.getByText(/agent governance/)).toBeTruthy()
   })
 
   it('passes no edits through when the user approves untouched', () => {
@@ -83,8 +86,8 @@ describe('ScoutProposals', () => {
     render(
       <ScoutProposals proposals={[PROPOSAL]} busy={false} onApprove={noop} onReject={onReject} onDefer={onDefer} />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    fireEvent.click(openDetails().getByRole('button', { name: 'Later' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))   // on the note; the dialog closed
     expect(onDefer).toHaveBeenCalledTimes(1)
     expect(onReject).toHaveBeenCalledTimes(1)
   })
@@ -93,8 +96,10 @@ describe('ScoutProposals', () => {
     render(
       <ScoutProposals proposals={[PROPOSAL]} busy onApprove={noop} onReject={noop} onDefer={noop} />,
     )
+    for (const name of ['Approve', 'Dismiss']) expect(screen.getByRole('button', { name }).disabled).toBe(true)
+    const d = openDetails()
     for (const name of ['Approve', 'Edit', 'Later', 'Dismiss']) {
-      expect(screen.getByRole('button', { name }).disabled).toBe(true)
+      expect(d.getByRole('button', { name }).disabled).toBe(true)
     }
   })
 
@@ -103,9 +108,10 @@ describe('ScoutProposals', () => {
     render(
       <ScoutProposals proposals={[PROPOSAL]} busy={false} onApprove={onApprove} onReject={noop} onDefer={noop} />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Agent Audit Log' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Approve with edits' }))
+    const d = openDetails()
+    fireEvent.click(d.getByRole('button', { name: 'Edit' }))
+    fireEvent.change(d.getByLabelText('Title'), { target: { value: 'Agent Audit Log' } })
+    fireEvent.click(d.getByRole('button', { name: 'Approve with edits' }))
     const edits = onApprove.mock.calls[0][1]
     expect(edits.title).toBe('Agent Audit Log')
     expect(splitProposal(edits.problemStatement).wedge).toBe('a drop-in audit log that records every tool call')

@@ -31,7 +31,7 @@ function ConflictForm({ item, from, onSave, onCancel }) {
   const [other, setOther] = useState(others[0]?.id ?? '')
   const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
-  if (!others.length) return <p className="text-caption font-normal text-ink">There is no other intent to mark it against yet.</p>
+  if (!others.length) return <p className="text-caption font-normal text-ink-soft">There is no other intent to mark it against yet.</p>
   return (
     <form className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3" aria-label="Mark a conflict"
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (note.trim().length >= 8) onSave(other, note.trim()) }}>
@@ -90,7 +90,7 @@ export default function UsersPhase({ s, next }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-ink">Understand users and intents</h2>
+          <h2 className="text-h2 text-heading">Understand users and intents</h2>
           <p className="max-w-[80ch] text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
         </div>
 
@@ -116,13 +116,13 @@ export default function UsersPhase({ s, next }) {
 
         {section === 'intents' && <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 className="text-h3 text-ink">Gaps and conflicts</h3>
-            <p className="text-caption font-normal text-ink">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
+            <h3 className="text-h3 text-heading">Gaps and conflicts</h3>
+            <p className="text-caption font-normal text-ink-soft">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
           </div>
           <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
             <dl className="grid grid-cols-3 gap-3 text-center">
               {[['Intents', map.counts.intents], ['Gaps', map.counts.gaps], ['Conflicts', map.counts.conflicts]].map(([k, v]) => (
-                <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-data text-h3 text-ink">{v}</dd></div>
+                <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
               ))}
             </dl>
             <div className="flex flex-col gap-3">
@@ -161,8 +161,8 @@ export default function UsersPhase({ s, next }) {
         {drafts.length > 0 && (
           <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
             <div className="flex flex-col gap-0.5">
-              <h3 id="idrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink">{section === 'intents'
+              <h3 id="idrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+              <p className="text-caption font-normal text-ink-soft">{section === 'intents'
                 ? 'The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.'
                 : section === 'personas' ? 'The model drafted these from the user intents and the value proposition. They count for nothing until you accept them.'
                   : `The model drafted these from Frame for the ${SECTIONS.valueProp.title.toLowerCase()}. They are not on the canvas and count for nothing until you accept them.`}</p>
@@ -177,7 +177,7 @@ export default function UsersPhase({ s, next }) {
             {sel && (
               <section aria-label="Selected intent" className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="flex-1 text-h3 text-ink">Selected: {INTENT_KINDS[sel.kind]?.label}</h3>
+                  <h3 className="flex-1 text-h3 text-heading">Selected: {INTENT_KINDS[sel.kind]?.label}</h3>
                   {!marking && <Button pzId="users.conflict.mark" variant="tertiary" size="sm" icon={Zap} onClick={() => setMarking(true)}>Mark a conflict</Button>}
                   <Button pzId="users.map.clear" variant="tertiary" size="icon" icon={X} aria-label="Clear the selection" title="Clear" onClick={() => select(null)} />
                 </div>
@@ -190,7 +190,7 @@ export default function UsersPhase({ s, next }) {
             )}
             {marked.length > 0 && (
               <section aria-labelledby="conf-h" className="flex flex-col gap-2">
-                <h3 id="conf-h" className="text-h3 text-ink">Conflicts you marked ({marked.length})</h3>
+                <h3 id="conf-h" className="text-h3 text-heading">Conflicts you marked ({marked.length})</h3>
                 <div className="grid gap-4 sm:grid-cols-2">{marked.map((e) => card(e))}</div>
               </section>
             )}
@@ -202,7 +202,7 @@ export default function UsersPhase({ s, next }) {
           : view === 'personas' ? (
             <section aria-labelledby="personas-h" className="flex flex-col gap-4" data-pz-id="users.personas">
               <div className="flex flex-col gap-1">
-                <h3 id="personas-h" className="text-h3 text-ink">Personas ({personas.length})</h3>
+                <h3 id="personas-h" className="text-h3 text-heading">Personas ({personas.length})</h3>
                 <p className="max-w-[80ch] text-body text-ink">Short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX and UX research.</p>
               </div>
               {personas.length

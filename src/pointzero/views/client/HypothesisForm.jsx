@@ -68,7 +68,7 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
           hint="How much it would matter if this turned out false. With confidence, it sets the priority." />
       </div>
       {keepsBasis ? (
-        <p className="text-caption font-normal text-ink">Where it came from: drafted by the model from Frame. Add a note below if you know more.</p>
+        <p className="text-caption font-normal text-ink-soft">Where it came from: drafted by the model from Frame. Add a note below if you know more.</p>
       ) : (
         <SelectField pzId="validate.form.basis" label="Where it came from" value={f.kind} onChange={set('kind')} options={BASIS_KINDS}
           hint={f.kind === 'client' ? 'Starts as Client-reported.' : f.kind === 'public' ? 'Starts as Sourced; its date sets how fresh it is.' : 'Starts as a Hypothesis: nothing backs it yet.'} />

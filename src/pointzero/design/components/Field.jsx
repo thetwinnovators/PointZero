@@ -50,14 +50,14 @@ function Frame({ id, label, hint, error, counter, required, action, lead = false
       {(error || hint || counter) && (
         <div className="flex items-start justify-between gap-3">
           {error ? (
-            <p id={`${id}-msg`} className="flex items-start gap-1.5 text-caption text-ink" role="status">
+            <p id={`${id}-msg`} className="flex items-start gap-1.5 text-caption text-ink-soft" role="status">
               <AlertCircle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />
               {error}
             </p>
           ) : hint ? (
-            <p id={`${id}-msg`} className="text-caption font-normal text-ink">{hint}</p>
+            <p id={`${id}-msg`} className="text-caption font-normal text-ink-soft">{hint}</p>
           ) : <span />}
-          {counter && <span className="text-caption font-normal text-ink tabular-nums">{counter}</span>}
+          {counter && <span className="text-caption font-normal text-ink-soft tabular-nums">{counter}</span>}
         </div>
       )}
     </div>
@@ -159,7 +159,7 @@ export function Checkbox({ pzId, label, description, className = '', ...rest }) 
       />
       <label htmlFor={id} className="cursor-pointer select-none text-body text-ink">
         {label}
-        {description && <span id={`${id}-desc`} className="block text-caption font-normal text-ink">{description}</span>}
+        {description && <span id={`${id}-desc`} className="block text-caption font-normal text-ink-soft">{description}</span>}
       </label>
     </div>
   )

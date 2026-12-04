@@ -205,7 +205,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
         <div className="flex-1" />
 
         {evalError && (
-          <div className="flex items-center gap-1.5 text-caption font-normal text-ink" role="status">
+          <div className="flex items-center gap-1.5 text-caption font-normal text-ink-soft" role="status">
             <AlertCircle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />
             {evalError}
             <Button pzId="analyse.feasibility.dismiss-error" variant="tertiary" size="sm" onClick={() => setEvalError(null)}>
@@ -295,7 +295,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
                         aria-label={`Score for ${factor.name}, 1 to 10`}
                         onChange={(e) => handleChange(index, e.target.value)}
                         disabled={isEvaluating}
-                        className={`h-9 w-16 rounded-md border px-1 text-center text-h3 text-ink outline-none transition-colors focus-visible:outline-2 focus-visible:outline-focus disabled:bg-subtle disabled:text-ink-muted ${
+                        className={`h-9 w-16 rounded-md border px-1 text-center text-h3 text-heading outline-none transition-colors focus-visible:outline-2 focus-visible:outline-focus disabled:bg-subtle disabled:text-ink-muted ${
                           factor.userScore !== null
                             ? 'border-primary bg-primary-tint'
                             : isFresh
@@ -303,13 +303,13 @@ export default function FeasibilityTable({ factors, item, onChange }) {
                               : 'border-ink-muted bg-page'
                         }`}
                       />
-                      <span className="text-caption font-normal text-ink">/10</span>
+                      <span className="text-caption font-normal text-ink-soft">/10</span>
                     </div>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-ink">
                     {contribution.toFixed(2)}
                   </td>
-                  <td className="py-2 pl-3 text-left text-caption font-normal text-ink">
+                  <td className="py-2 pl-3 text-left text-caption font-normal text-ink-soft">
                     {isEvaluating ? (
                       <span className="inline-block h-3 w-3/4 animate-pulse rounded-xs bg-subtle" />
                     ) : (
@@ -336,7 +336,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
       )}
 
       {freshIndices && freshIndices.size > 0 && !evaluating && (
-        <div className="mt-3 flex items-center gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink">
+        <div className="mt-3 flex items-center gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-caption font-normal text-ink-soft">
           <Sparkles size={14} strokeWidth={1.5} aria-hidden="true" />
           PointZero reevaluated {freshIndices.size} factor{freshIndices.size !== 1 ? 's' : ''}.
           Your manual overrides are unchanged. Edit any score to add your own judgement.

@@ -164,6 +164,16 @@ describe('IdeasView', () => {
     expect(within(card).getByText('Hypothesis')).toBeTruthy()
     expect(within(card).getByText('AI')).toBeTruthy()
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+    // The note is short; See details opens the whole idea in a dialog (user, 2026-12-04).
+    expect(within(card).queryByRole('button', { name: 'Later' })).toBeNull()
+    fireEvent.click(within(card).getByRole('button', { name: 'See details' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Who it affects')).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Later' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Edit' })).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('lists ideas and client projects under their own headings, and a client table without scores', async () => {

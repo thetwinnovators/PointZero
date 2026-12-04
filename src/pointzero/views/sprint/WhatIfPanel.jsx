@@ -36,10 +36,10 @@ export default function WhatIfPanel({ item }) {
           })}
         </ul>
         <div className="flex flex-col gap-2 rounded-md border border-dashed border-copilot bg-copilot-tint px-3 py-3" role="status" aria-live="polite">
-          <p className="text-caption text-ink">{moved ? 'What if (not saved)' : 'Move a slider to try a score'}</p>
-          <p className="font-heading text-h2 tabular-nums text-ink" data-pz-role="score">{r.after.score ?? '—'}<span className="text-body font-normal"> / 100{moved ? `, now ${r.before.score ?? '—'}` : ''}</span></p>
-          {r.after.verdict && <span className="flex flex-wrap items-center gap-2"><VerdictBadge verdict={r.after.verdict.verdict} />{moved && r.after.verdict.verdict !== r.before.verdict?.verdict && <span className="text-caption font-normal text-ink">now {r.before.verdict?.verdict}</span>}</span>}
-          {moved && <p className="text-caption font-normal text-ink">{r.after.verdict?.rationale}</p>}
+          <p className="text-caption text-ink-soft">{moved ? 'What if (not saved)' : 'Move a slider to try a score'}</p>
+          <p className="font-heading text-h2 tabular-nums text-heading" data-pz-role="score">{r.after.score ?? '—'}<span className="text-body font-normal"> / 100{moved ? `, now ${r.before.score ?? '—'}` : ''}</span></p>
+          {r.after.verdict && <span className="flex flex-wrap items-center gap-2"><VerdictBadge verdict={r.after.verdict.verdict} />{moved && r.after.verdict.verdict !== r.before.verdict?.verdict && <span className="text-caption font-normal text-ink-soft">now {r.before.verdict?.verdict}</span>}</span>}
+          {moved && <p className="text-caption font-normal text-ink-soft">{r.after.verdict?.rationale}</p>}
           {moved && <Button pzId="decide.whatif.reset" variant="tertiary" size="sm" icon={RotateCcw} onClick={() => setTries({})} className="self-start">Reset</Button>}
         </div>
       </div>

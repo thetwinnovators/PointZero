@@ -27,7 +27,7 @@ export function Segmented({ pzId, label, value, options, onChange }) {
             data-pz-id={pzId}
             data-pz-entity-id={o.value}
             onClick={() => onChange(o.value)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-ink shadow-tab [&>svg]:text-primary' : 'text-ink hover:bg-page/60'}`}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
           >
             {Icon && <Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
             {o.label}
@@ -54,7 +54,7 @@ export function Meter({ value, label, valueText }) {
       >
         <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
-      <span className="text-caption font-normal tabular-nums text-ink">{valueText}</span>
+      <span className="text-caption font-normal tabular-nums text-ink-soft">{valueText}</span>
     </div>
   )
 }
@@ -72,7 +72,7 @@ export function EmptyState({ icon: Icon, title, children, action }) {
         </span>
       )}
       <div className="flex min-w-0 flex-col items-start gap-1">
-        <h2 className="text-h3 text-ink">{title}</h2>
+        <h2 className="text-h3 text-heading">{title}</h2>
         {children && <p className="max-w-[70ch] text-body text-ink">{children}</p>}
         {action && <div className="mt-2">{action}</div>}
       </div>
@@ -116,7 +116,7 @@ export function Term({ concept, children }) {
         <span
           id={id}
           role="tooltip"
-          className="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-page p-3 text-caption font-normal text-ink shadow-pop"
+          className="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-page p-3 text-caption font-normal text-ink-soft shadow-pop"
         >
           <span className="block font-medium">{entry.term}</span>
           {entry.definition}

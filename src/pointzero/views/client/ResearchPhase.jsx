@@ -71,8 +71,8 @@ function EmotionLine({ curve }) {
   return (
     <figure data-pz-id="research.emotion" className="flex flex-col gap-3 rounded-md border border-line bg-page px-6 py-5 shadow-card">
       <figcaption className="flex flex-col gap-0.5">
-        <span className="text-h3 text-ink">How it feels, stage by stage</span>
-        <span className="text-caption font-normal text-ink">Drawn by PointZero from the accepted Emotions cells you rated ({rated} of {curve.length} stages). Rate a cell by editing it.</span>
+        <span className="text-h3 text-heading">How it feels, stage by stage</span>
+        <span className="text-caption font-normal text-ink-soft">Drawn by PointZero from the accepted Emotions cells you rated ({rated} of {curve.length} stages). Rate a cell by editing it.</span>
       </figcaption>
       <div className="overflow-x-auto">
         <svg viewBox={`0 0 ${w} ${top + row * 4 + 44}`} width={w} height={top + row * 4 + 44} role="img"
@@ -94,7 +94,7 @@ function EmotionLine({ curve }) {
           ))}
         </svg>
       </div>
-      <ol className="grid gap-x-6 gap-y-1 text-caption font-normal text-ink md:grid-cols-2">
+      <ol className="grid gap-x-6 gap-y-1 text-caption font-normal text-ink-soft md:grid-cols-2">
         {curve.map((p) => <li key={p.stageId}><span className="font-medium">{p.stage}:</span> {p.feeling ?? 'not rated'}{p.words ? `, "${p.words}"` : ''}</li>)}
       </ol>
     </figure>
@@ -162,7 +162,7 @@ export default function ResearchPhase({ s, next }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h2 className="text-h2 text-ink">CX and UX research</h2>
+        <h2 className="text-h2 text-heading">CX and UX research</h2>
         <p className="max-w-[80ch] text-body text-ink">How each persona likely moves through the client&apos;s service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users.</p>
       </div>
 
@@ -195,8 +195,8 @@ export default function ResearchPhase({ s, next }) {
               <EmotionLine curve={emotionCurve(item, personaId)} />
               <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="flex flex-col gap-3">
                 <div className="flex flex-col gap-0.5">
-                  <h3 id="jmap-h" className="text-h3 text-ink">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
-                  <p className="max-w-[80ch] text-caption font-normal text-ink">
+                  <h3 id="jmap-h" className="text-h3 text-heading">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
+                  <p className="max-w-[80ch] text-caption font-normal text-ink-soft">
                     Stages run left to right; each row is a lane. Every cell carries its own label.
                     {pendingJ > 0 ? ` ${pendingJ} ${pendingJ === 1 ? 'draft waits' : 'drafts wait'} for review: marked Pending review, they count for nothing until you accept them.` : ''}
                   </p>
@@ -254,15 +254,15 @@ export default function ResearchPhase({ s, next }) {
         <>
           <section aria-labelledby="ux-h" data-pz-id="research.ux" className="flex flex-col gap-4 rounded-md border border-line bg-page px-6 py-5 shadow-card">
             <div className="flex flex-col gap-0.5">
-              <h3 id="ux-h" className="text-h3 text-ink">What to review</h3>
-              <p className="max-w-[80ch] text-caption font-normal text-ink">Describe the client&apos;s current interface: its screens, what each shows and what users do on it. The files you added to the project are read too. Findings are likely issues to check, not a usability test.</p>
+              <h3 id="ux-h" className="text-h3 text-heading">What to review</h3>
+              <p className="max-w-[80ch] text-caption font-normal text-ink-soft">Describe the client&apos;s current interface: its screens, what each shows and what users do on it. The files you added to the project are read too. Findings are likely issues to check, not a usability test.</p>
             </div>
             <TextArea pzId="research.ux.text" label="The interface, in your words" rows={6} value={ux} onChange={(e) => setUx(e.target.value)} onBlur={saveUx}
               placeholder="Example: The refill page is a form with name, date of birth and medicine. After Submit it returns to the home page with no message." counter={`${ux.length} / 4000`} />
             {vision ? (
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-line px-3 text-caption text-ink hover:bg-subtle ${shots.length >= MAX_SHOTS ? 'pointer-events-none opacity-50' : ''}`}>
+                  <label className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-line px-3 text-caption text-ink-soft hover:bg-subtle ${shots.length >= MAX_SHOTS ? 'pointer-events-none opacity-50' : ''}`}>
                     <ImagePlus size={14} strokeWidth={1.5} aria-hidden="true" />
                     Add screenshots
                     <input type="file" accept="image/*" multiple className="sr-only" data-pz-id="research.ux.shots" disabled={shots.length >= MAX_SHOTS}
@@ -274,9 +274,9 @@ export default function ResearchPhase({ s, next }) {
                     </span>
                   ))}
                 </div>
-                <p className="text-caption font-normal text-ink">Up to {MAX_SHOTS}, shrunk and sent only to {vision} on this computer when you draft findings. They are not stored with the project and are gone when you leave this page.</p>
+                <p className="text-caption font-normal text-ink-soft">Up to {MAX_SHOTS}, shrunk and sent only to {vision} on this computer when you draft findings. They are not stored with the project and are gone when you leave this page.</p>
               </div>
-            ) : <p className="text-caption font-normal text-ink">To include screenshots, choose a model for screenshots in Settings.</p>}
+            ) : <p className="text-caption font-normal text-ink-soft">To include screenshots, choose a model for screenshots in Settings.</p>}
           </section>
           {adding === 'heuristics' && form('heuristics', { label: 'Add the finding' })}
           <Entries title="Findings" drafts={drafts} list={list} render={(e) => card('heuristics', e)}
@@ -305,8 +305,8 @@ function Entries({ title, drafts, list, render, empty, note, adding }) {
       {drafts.length > 0 && (
         <section aria-labelledby="rdrafts-h" className="flex flex-col gap-3">
           <div className="flex flex-col gap-0.5">
-            <h3 id="rdrafts-h" className="text-h3 text-ink">Drafts to review ({drafts.length})</h3>
-            <p className="text-caption font-normal text-ink">The model drafted these. They count for nothing until you accept them; they are also in Review.</p>
+            <h3 id="rdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+            <p className="text-caption font-normal text-ink-soft">The model drafted these. They count for nothing until you accept them; they are also in Review.</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">{drafts.map(render)}</div>
         </section>
@@ -314,8 +314,8 @@ function Entries({ title, drafts, list, render, empty, note, adding }) {
       {list.length ? (
         <section aria-labelledby="rlist-h" className="flex flex-col gap-3">
           <div className="flex flex-col gap-0.5">
-            <h3 id="rlist-h" className="text-h3 text-ink">{title} ({list.length})</h3>
-            <p className="max-w-[80ch] text-caption font-normal text-ink">{note}</p>
+            <h3 id="rlist-h" className="text-h3 text-heading">{title} ({list.length})</h3>
+            <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{note}</p>
           </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{list.map(render)}</div>
         </section>
@@ -333,12 +333,12 @@ function PainMap({ item, personaId, save }) {
     <>
       <section aria-label="Pain points so far" data-pz-id="research.pains.summary" className="flex flex-col gap-4 rounded-md border border-line bg-page px-6 py-5 shadow-card">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-h3 text-ink">Pain points so far</h3>
-          <p className="text-caption font-normal text-ink">Counted by PointZero from the accepted pain points. Severity is yours to set; one not rated is never guessed.</p>
+          <h3 className="text-h3 text-heading">Pain points so far</h3>
+          <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the accepted pain points. Severity is yours to set; one not rated is never guessed.</p>
         </div>
         <dl className="grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
           {[['All', m.total], ...SEVERITIES.slice().reverse().map((o) => [o.label, m.counts[o.value]]), ['Not rated', m.unrated]].map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink">{k}</dt><dd className="font-data text-h3 text-ink">{v}</dd></div>
+            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
           ))}
         </dl>
         <p className="text-body text-ink">{m.hottest ? `Worst stage: ${m.hottest.stage} (${sevLabel(m.hottest.worst)}).` : m.total ? 'Rate the pain points to see the worst stage.' : 'No accepted pain points yet. Add them in the Pain points lane of the journey map.'}</p>
@@ -357,7 +357,7 @@ function PainMap({ item, personaId, save }) {
                   onChange={(e) => save((it) => updateEntry(it, 'journeys', p.id, { severity: e.target.value }))}
                   options={[{ value: '', label: 'Not rated' }, ...SEVERITIES]} />
               </div>
-            )) : <p className="text-caption font-normal text-ink">No pain points at this stage.</p>}
+            )) : <p className="text-caption font-normal text-ink-soft">No pain points at this stage.</p>}
           </section>
         ))}
       </div>
@@ -371,8 +371,8 @@ function PlanTable({ item, plan }) {
     <section aria-labelledby="plan-h" data-pz-id="research.plan" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 id="plan-h" className="text-h3 text-ink">The plan</h3>
-          <p className="max-w-[80ch] text-caption font-normal text-ink">{COVER_NOTE} Methods, samples, effort and weeks come from PointZero&apos;s table of methods: guidance to adjust, not measurements.</p>
+          <h3 id="plan-h" className="text-h3 text-heading">The plan</h3>
+          <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{COVER_NOTE} Methods, samples, effort and weeks come from PointZero&apos;s table of methods: guidance to adjust, not measurements.</p>
         </div>
         <Button pzId="research.plan.md" variant="secondary" size="sm" icon={FileDown} disabled={!plan.rows.length}
           onClick={() => saveBlob(new Blob([planMarkdown(item)], { type: 'text/markdown' }), `${fileName(item)}-research-plan.md`)}>Markdown</Button>
@@ -403,7 +403,7 @@ function PlanTable({ item, plan }) {
       ) : <p className="text-body text-ink">Accept research questions to build the plan.</p>}
       {plan.uncovered.length > 0 && (
         <div className="flex flex-col gap-1.5" data-pz-id="research.plan.uncovered">
-          <h4 className="text-caption text-ink">Open hypotheses no question checks yet ({plan.uncovered.length})</h4>
+          <h4 className="text-caption text-ink-soft">Open hypotheses no question checks yet ({plan.uncovered.length})</h4>
           <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{plan.uncovered.map((h) => <li key={h.id}>{h.statement}</li>)}</ul>
         </div>
       )}

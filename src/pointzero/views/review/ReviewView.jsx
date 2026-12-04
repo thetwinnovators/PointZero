@@ -96,7 +96,7 @@ function Detail({ s, r, onDone }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="flex-1 text-h3 text-ink">{r.title}</h3>
+        <h3 className="flex-1 text-h3 text-heading">{r.title}</h3>
         <PendingReview label={STATE_WORD[r.state] ?? 'Pending review'} />
       </div>
       <dl className="flex flex-col gap-1.5 text-body text-ink">
@@ -113,7 +113,7 @@ function Detail({ s, r, onDone }) {
         </div>
       )}
       {(r.history ?? []).filter((h) => h.before != null && h.after != null && h.before !== h.after).slice(-1).map((h, i) => (
-        <div key={i} className="grid gap-2 text-caption font-normal text-ink md:grid-cols-2">
+        <div key={i} className="grid gap-2 text-caption font-normal text-ink-soft md:grid-cols-2">
           <div><p className="text-caption">Before</p><p className="whitespace-pre-wrap rounded-md border border-line px-2 py-1">{h.before}</p></div>
           <div><p className="text-caption">After</p><p className="whitespace-pre-wrap rounded-md border border-copilot px-2 py-1">{h.after}</p></div>
         </div>
@@ -154,7 +154,7 @@ function Activity({ item }) {
             {x.preAuthorization ? (x.mode === 'unattended' ? 'Unattended run' : 'Unattended run, continued watched') : x.mode === 'dry' ? 'Walk-through' : 'Watched run'} ·{String(x.startedAt ?? x.createdAt).slice(0, 16).replace('T', ' ')} · {x.state}
             {x.preAuthorization ? ` · model ${x.preAuthorization.model}` : ''}
           </summary>
-          <ol className="mt-1 flex flex-col gap-0.5 pl-4 text-caption font-normal text-ink">
+          <ol className="mt-1 flex flex-col gap-0.5 pl-4 text-caption font-normal text-ink-soft">
             {(x.log ?? []).map((l, i) => <li key={i}><span className="tabular-nums">{String(l.at).slice(11, 19)}</span> {l.event}{l.step ? `: ${l.step}` : ''}{l.message ? ` (${l.message})` : ''}{l.by ? `, by ${l.by === 'user' ? 'you' : l.by}` : ''}</li>)}
           </ol>
         </details>
@@ -208,7 +208,7 @@ export default function ReviewView({ s }) {
                 if (!items.length) return null
                 return (
                   <div key={g.id} className="flex flex-col gap-1">
-                    <h3 className="text-caption text-ink">{g.label} ({items.length})</h3>
+                    <h3 className="text-caption text-ink-soft">{g.label} ({items.length})</h3>
                     <ul className="flex flex-col">
                       {items.map((x) => (
                         <li key={x.id}>

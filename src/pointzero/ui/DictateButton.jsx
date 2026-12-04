@@ -69,7 +69,7 @@ export default function DictateButton({ pzId, entityId, name, onText, disabled }
   const recording = state === 'recording'
   return (
     <span className="flex min-w-0 items-center gap-2">
-      {note && <span className="min-w-0 text-right text-caption font-normal text-ink" role="status" aria-live="polite">{note}</span>}
+      {note && <span className="min-w-0 text-right text-caption font-normal text-ink-soft" role="status" aria-live="polite">{note}</span>}
       <Button
         pzId={pzId}
         data-pz-entity-id={entityId}

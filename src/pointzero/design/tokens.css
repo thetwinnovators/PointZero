@@ -81,6 +81,9 @@
   --color-page: #FFFFFF;
   --color-ink: #333E48;          /* body text and icons (user, 2026-12-03) */
   --color-heading: #231F20;      /* headings: darker than body, for hierarchy */
+  /* Secondary text (user, 2026-12-04: "use lighter text to deemphasise"):
+     captions, help and details. At least 4.8:1 on every background. */
+  --color-ink-soft: #5C6670;
   --color-ink-muted: #939192;    /* placeholder and disabled only, never essential text */
   --color-line: #EBEBEB;         /* borders and dividers */
   --color-subtle: #F3F2F4;       /* subtle panels, table stripes */
