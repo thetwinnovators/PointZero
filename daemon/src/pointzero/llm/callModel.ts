@@ -5,7 +5,7 @@
 //
 // What it does, in order:
 //  1. Asks with Ollama's structured output: `format` is the JSON schema when
-//     one is given ('json' when only `json: true`). If this Ollama or model
+//     one is given ('json' with `json: true`, nothing otherwise). If this Ollama or model
 //     refuses a schema, it asks again with 'json' and checks the shape itself.
 //  2. Parses the answer (whole text, fenced, or first balanced block) and
 //     checks it against the schema and the caller's own `validate`.
@@ -36,7 +36,7 @@ export interface CallModelOptions {
   messages?: ChatMessage[]
   /** The answer's shape: sent to Ollama as `format` and checked on the answer. */
   schema?: JsonSchema
-  /** Ask for JSON without a schema. Implied by `schema` or `validate`. */
+  /** Ask for JSON mode without a schema. Checking (`validate`) does not imply it. */
   json?: boolean
   /** The caller's own check on the parsed answer: problems, or none. */
   validate?: (data: unknown) => string[] | string | null | undefined
@@ -132,7 +132,7 @@ export async function callModel<T = unknown>(client: ModelChat, o: CallModelOpti
   if (!messages.some((m) => m.content.trim())) throw new Error(`${label}: the prompt is empty`)
   const structured = !!(o.schema || o.json || o.validate)
   const ctx = sizeContext(messages, o)
-  let format: CallModelResult['format'] = o.schema ? 'schema' : structured ? 'json' : 'none'
+  let format: CallModelResult['format'] = o.schema ? 'schema' : o.json ? 'json' : 'none'
   const usage = { promptTokens: 0, outputTokens: 0 }
   let attempts = 0
 
@@ -172,6 +172,8 @@ export async function callModel<T = unknown>(client: ModelChat, o: CallModelOpti
     return result(first.text, null, false, null)
   }
 
+  // An empty answer is not repaired: Ollama gave nothing, and a second call would not help.
+  if (!first.text.trim()) throw new ModelOutputError(label, 'the answer was empty', '', attempts)
   const c1 = check(first.text, o)
   if (!c1.problem) return result(first.text, c1.data, false, null)
   if (o.repairOnce === false) throw new ModelOutputError(label, c1.problem, first.text, attempts)

@@ -17,6 +17,7 @@ import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, i
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
 import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettings, saveCoverSettings } from '../../core/api.js'
 import { resetCovers } from '../../core/coverStore.js'
+import { shareModelChoice } from '../../core/modelSetting.js'
 import { showToast } from '../../ui/toastStore.js'
 import ImageGenerationSettings from './ImageGenerationSettings.jsx'
 
@@ -49,11 +50,12 @@ function ModelSettings() {
   function choose(name) {
     setModel(name)
     setOllamaModel(name, { explicit: true })
+    shareModelChoice(name)   // research, cover photos and Idea Scout use it too (F-2)
     refreshHealth()
   }
 
   return (
-    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis.">
+    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Scout's idea suggestions all use the model you choose here.">
       <HealthLine health={h.health} checking={h.checking} />
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 

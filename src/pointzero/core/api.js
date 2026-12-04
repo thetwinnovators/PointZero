@@ -84,6 +84,10 @@ async function call(path, opts = {}) {
 }
 
 export const listItems    = (q = {})  => call('/sprints',            { query: q })
+// The one model setting (daemon llm/modelSetting.ts): research, cover phrases
+// and Idea Scout use the model chosen in Settings, as the browser does.
+export const getServerModel  = ()      => call('/model')
+export const saveServerModel = (model) => call('/model', { method: 'PUT', body: { model } })
 // Card cover photos from Unsplash (daemon covers/unsplash.ts). The server
 // writes the search phrase with the local model; the browser sends only the
 // fallback topic word.

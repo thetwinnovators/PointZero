@@ -22,8 +22,13 @@ const { runSprint } = await import('../runner.js')
 const SYSTEMS = [1, 2, 3, 4, 5, 6].map((n) => buildStageMessages(n, { title: 'x', problemStatement: 'y' }, {})[0].content)
 
 /** Reply to each call with the fixture of the stage it asks for (told by its system prompt). */
+// A repair call (lib/llm/callModel.js) ends with the problem sent back; it
+// is recorded apart, so `asked` lists the stages a path runs.
+const isRepair = (messages) => /could not be used/.test(String(messages.at(-1)?.content ?? ''))
+
 function replyPerStage() {
   const asked = []
+  asked.repairs = []
   streamChat.mockImplementation(async function* (messages) {
     // The stage whose prompt shares the longest start with this one (some
     // prompts carry project details further on).
@@ -31,7 +36,7 @@ function replyPerStage() {
     const common = (a) => { let i = 0; while (i < a.length && a[i] === text[i]) i++; return i }
     const lens = SYSTEMS.map(common)
     const n = lens.indexOf(Math.max(...lens)) + 1
-    asked.push(n)
+    ;(isRepair(messages) ? asked.repairs : asked).push(n)
     yield raw(n)
   })
   return asked
@@ -47,8 +52,10 @@ describe('the path decides which stages run (§7 test 6)', () => {
     expect(pathStagesOf(item)).toEqual(['stage1', 'stage2'])
     const asked = replyPerStage()
     await runSprint(item)
-    expect(streamChat).toHaveBeenCalledTimes(2)
-    expect(asked).toEqual([1, 2])
+    // Stage 2's recorded answer has 5 pain points (6–10 asked): one repair call (F-2).
+    expect(streamChat).toHaveBeenCalledTimes(3)
+    expect([...asked]).toEqual([1, 2])
+    expect(asked.repairs).toEqual([2])
     const final = saveItem.mock.calls.at(-1)[0]
     expect(final.status).toBe('complete')                 // complete: everything the path needs is there
     expect(final.stage1).toBeTruthy()
@@ -63,14 +70,15 @@ describe('the path decides which stages run (§7 test 6)', () => {
     const item = { ...base, pathPlan: planFor(['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary']) }
     const asked = replyPerStage()
     await runSprint(item)
-    expect(asked).toEqual([1, 2, 3, 4, 5, 6])
+    expect([...asked]).toEqual([1, 2, 3, 4, 5, 6])
     expect(saveItem.mock.calls.at(-1)[0].status).toBe('complete')
   })
 
   it('a project with no saved path (made before paths) still runs all six', async () => {
-    replyPerStage()
+    const asked = replyPerStage()
     await runSprint(base)
-    expect(streamChat).toHaveBeenCalledTimes(6)
+    expect([...asked]).toEqual([1, 2, 3, 4, 5, 6])
+    expect(streamChat).toHaveBeenCalledTimes(6 + asked.repairs.length)
   })
 
   it('a path with no analysis outputs makes no model call and says why', async () => {

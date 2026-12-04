@@ -144,6 +144,19 @@ describe('callModel', () => {
     expect(calls[1]!.messages[1]!.content).not.toContain(long)
   })
 
+  it('does not repair an empty answer', async () => {
+    const { client, calls } = scripted(['', GOOD])
+    await expect(callModel(client, { prompt: 'p', schema: CLAIMS_SCHEMA })).rejects.toThrow(/empty/)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('checks without JSON mode when only validate is given', async () => {
+    const { client, calls } = scripted(['{"a":1}'])
+    const r = await callModel(client, { prompt: 'p', validate: () => null })
+    expect(calls[0]!.opts.format).toBeUndefined()
+    expect(r.data).toEqual({ a: 1 })
+  })
+
   it('refuses an empty prompt', async () => {
     const { client } = scripted([GOOD])
     await expect(callModel(client, { prompt: '  ', schema: CLAIMS_SCHEMA })).rejects.toThrow(/empty/)

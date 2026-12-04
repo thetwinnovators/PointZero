@@ -75,7 +75,7 @@ export function parseModelJson(text: string): unknown {
   try { return JSON.parse(fenced) } catch { /* try the next reading */ }
   const block = firstBalanced(fenced)
   if (block) {
-    try { return JSON.parse(block) } catch (e) { throw new SyntaxError(`the JSON did not parse: ${(e as Error).message}`) }
+    try { return JSON.parse(block) } catch (e) { throw new SyntaxError(`the JSON did not parse: ${(e as Error).message}`, { cause: e }) }
   }
   throw new SyntaxError('the answer held no JSON object or array')
 }
