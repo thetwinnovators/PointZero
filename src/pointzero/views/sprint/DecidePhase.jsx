@@ -16,6 +16,7 @@ import { Meter, Term } from '../../design/components/Misc.jsx'
 import { Section, ScoreGauge } from './parts.jsx'
 import EvidencePanel from './EvidencePanel.jsx'
 import ResearchPanel from './ResearchPanel.jsx'
+import AllSources from './AllSources.jsx'
 import Scorecard from '../components/Scorecard.jsx'
 import ScoreAudit from '../components/ScoreAudit.jsx'
 import { coverageSummary } from '../../core/coverage.js'
@@ -242,6 +243,8 @@ export default function DecidePhase({ s, next }) {
       <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Open a pillar to review its sources, confirm or reject them, or add your own discovery evidence. Only evidence that is not the model's own counts.">
         <ul className="rounded-md border border-line">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
       </Section>
+
+      <AllSources item={item} />
 
       <WhatIfPanel item={item} />
 

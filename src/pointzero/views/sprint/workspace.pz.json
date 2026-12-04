@@ -853,6 +853,53 @@
       }
     },
     {
+      "id": "decide.sources.list",
+      "label": "All sources",
+      "description": "The All sources card in Decide.",
+      "does": "Lists every web address behind the research claims, with its pillars, status and date.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Open any address to read the page. Confirm or reject the claims inside each pillar.",
+      "explain": "Each address is listed once, however many claims cite it. Its status is the best of its claims: confirmed, to review or rejected."
+    },
+    {
+      "id": "decide.sources.open",
+      "label": "Source link",
+      "description": "A title in All sources.",
+      "does": "Opens the source page in a new tab.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Read the page before you confirm a claim that cites it.",
+      "explain": "Only web addresses (http or https) become links."
+    },
+    {
+      "id": "decide.sources.searched",
+      "label": "Found by the searches but not used",
+      "description": "Disclosure under All sources.",
+      "does": "Shows every other result the searches returned that no claim cites.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Useful to see what the research looked at but left out.",
+      "explain": "These results never count as evidence."
+    },
+    {
+      "id": "decide.sources.open-searched",
+      "label": "Search result link",
+      "description": "A link under Found by the searches but not used.",
+      "does": "Opens the search result in a new tab.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "If it backs a pillar, add it as your own evidence.",
+      "explain": "It is not evidence until you add it yourself.",
+      "reveal": {
+        "click": "decide.sources.searched"
+      }
+    },
+    {
       "id": "decide.research.enable",
       "label": "Use web research for this project",
       "description": "Checkbox in Web research.",

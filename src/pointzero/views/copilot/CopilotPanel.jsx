@@ -30,7 +30,8 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { auditCopilot, retrieveAttachments, setAttachmentPermission, generateImages } from '../../core/api.js'
 import { loadImageSettings } from '../../core/imageGen.js'
-import { FileText } from 'lucide-react'
+import { FileText, ExternalLink } from 'lucide-react'
+import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { manifest } from '../../manifest/index.js'
 
 const QUICK = {
@@ -50,7 +51,9 @@ function showMeTargets(m) {
   const fromRefs = (m.refs ?? []).filter((id) => !explicit.some((t) => t.anchor === id))
     .map((id) => manifest.components.find((c) => c.id === id)).filter(Boolean)
     .map((c) => ({ anchor: c.id, entity: null, label: c.label }))
-  return [...explicit, ...fromRefs].slice(0, 4)
+  // One button per label: two controls can share a name ("Where it came from").
+  const seen = new Set()
+  return [...explicit, ...fromRefs].filter((t) => !seen.has(t.label) && seen.add(t.label)).slice(0, 4)
 }
 let seq = 0
 const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`
@@ -165,6 +168,7 @@ export default function CopilotPanel() {
         ...(out.askFiles ? { askFiles: out.askFiles, question: out.question } : {}),
         ...(out.citations?.length ? { citations: out.citations } : {}),
         ...(out.showme?.length ? { showme: out.showme } : {}),
+        ...(out.links?.length ? { links: out.links } : {}),
       }
       if (out.doit?.continue) startContinue({ request: out.doit.request })
       else if (out.doit) startDoIt({ request: out.doit.request, research: live?.kind === 'composer' ? live.composer().research : undefined })
@@ -357,6 +361,27 @@ export default function CopilotPanel() {
         ) : (
           <div key={m.id} className="flex flex-col gap-2">
             {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
+            {(m.links ?? []).length > 0 && (
+              <ol className="flex flex-col gap-2" aria-label="Research sources">
+                {m.links.map((l, i) => {
+                  const href = safeExternalUrl(l.url)
+                  return (
+                    <li key={`${i}-${l.url}`} className="flex flex-col gap-0.5">
+                      {href
+                        ? <a href={href} target="_blank" rel="noopener noreferrer" data-pz-id="copilot.source-link" data-pz-entity-id={href}
+                            className="inline-flex items-start gap-1 text-body font-semibold text-primary underline underline-offset-2">
+                            <span className="break-words">{l.title}</span>
+                            <ExternalLink size={14} strokeWidth={1.5} className="mt-1 shrink-0" aria-hidden="true" />
+                            <span className="sr-only">(opens in a new tab)</span>
+                          </a>
+                        : <span className="text-body text-ink">{l.title}</span>}
+                      {l.url && <span className="break-all text-caption font-normal text-ink-soft">{l.url}</span>}
+                      {l.meta && <span className="text-caption font-normal text-ink-soft">{l.meta}</span>}
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
             {m.source && SOURCES[m.source] && <p className="flex items-center gap-1 text-caption font-normal text-ink-soft"><Info size={12} strokeWidth={1.5} aria-hidden="true" />{SOURCES[m.source]}</p>}
             {m.text && !m.askFiles && ['manifest', 'code', 'model', 'files'].includes(m.source) && <AnswerFeedback message={m} sprintId={sprintId} />}
             {showMeTargets(m).length > 0 && (

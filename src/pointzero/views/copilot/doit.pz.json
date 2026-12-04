@@ -1098,6 +1098,26 @@
       ],
       "help": "Only files readable by Agent .0 can be cited.",
       "explain": "A file can be wrong or out of date; check the passage."
+    },
+    {
+      "id": "copilot.source-link",
+      "label": "Research source",
+      "description": "A web address in Agent .0's list of research sources.",
+      "does": "Opens the source page in a new tab.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Ask \"Where can I see research sources?\" or type /sources.",
+      "explain": "The list comes from the project itself, not from the model: every address the research cited, then every other result its searches found."
     }
   ],
   "concepts": [

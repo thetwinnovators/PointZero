@@ -24,6 +24,7 @@ import { DOIT_RE } from './doit.js'
 import { CONTINUE_RE, remainingWork, nothingLeftText } from './doitContinue.js'
 import { isClientProject } from '../clientDiscovery.js'
 import { parseImageCommand, improvePromptMessages, finalPrompt, IMAGE_TOOL } from './imageTool.js'
+import { researchSources, clientSources, SOURCE_STATUS_LABEL } from '../researchSources.js'
 
 export const SOURCES = {
   code: 'From PointZero\'s own calculation',
@@ -42,6 +43,7 @@ export const COMMANDS = [
   { cmd: '/run', hint: 'run the analysis' },
   { cmd: '/retry', hint: 'retry failed stages; or /retry 4' },
   { cmd: '/evidence', hint: 'what would back a pillar, e.g. /evidence Viability' },
+  { cmd: '/sources', hint: 'every web address from this project\'s research' },
   { cmd: '/research', hint: 'search the web for a pillar, e.g. /research Desirability' },
   { cmd: '/prd', hint: 'draft the PRD' },
   { cmd: '/revise', hint: 'revise a Build document, e.g. /revise prd add a pricing section (also spec, concept, testing)' },
@@ -114,6 +116,37 @@ export function explainStage(item, n) {
   if (item?.stageRaw?.[key]) lines.push('Its raw output is under the stage in Analyse.')
   return reply(lines.join('\n'), 'code')
 }
+
+/**
+ * Every web address from the project's research, listed by code (user,
+ * 2026-12-04): never a model's summary, so no address is invented or left out.
+ * The panel renders `links` as clickable addresses.
+ */
+export function listSources(item) {
+  if (!item) return reply('Open a project first. Research sources belong to a project, and I list every address its research used.', 'none')
+  if (isClientProject(item)) {
+    const pub = clientSources(item)
+    if (!pub.length) return reply('This client project has no public sources yet. A fact you mark as from a public source keeps the source\'s name and date, and addresses go in Links in Frame; both are listed here when you ask.', 'project')
+    const links = pub.map((s) => ({ url: s.url ?? '', title: s.title, meta: ['Public source', s.date, s.fact].filter(Boolean).join(' · ') }))
+    return reply(`This project has ${pub.length} public ${pub.length === 1 ? 'source' : 'sources'}:`, 'project', { links })
+  }
+  const { cited, searched, runs } = researchSources(item)
+  if (!cited.length && !searched.length) {
+    return reply(runs
+      ? 'The research on this project has not returned any sources yet. Check Web research in Decide for why.'
+      : 'No web research has run on this project, so there are no sources to show. Turn on Web research in Decide, choose the pillars, then select Search the web. Every address it finds is listed in Decide under All sources.', 'project', { refs: ['decide.research.enable'] })
+  }
+  const head = `This project's research cites ${cited.length} ${cited.length === 1 ? 'source' : 'sources'}${searched.length ? `; the searches also found ${searched.length} more that no claim uses` : ''}. Every address is below and in Decide under All sources.`
+  const links = [
+    ...cited.map((s) => ({ url: s.url, title: s.title || s.domain, meta: `${SOURCE_STATUS_LABEL[s.status]} · ${s.pillars.join(', ')} · ${s.claims} ${s.claims === 1 ? 'claim' : 'claims'}${s.publishedDate ? ` · ${String(s.publishedDate).slice(0, 10)}` : ''}` })),
+    ...searched.map((s) => ({ url: s.url, title: s.title || s.domain, meta: `Found, not used${s.pillars.length ? ` · ${s.pillars.join(', ')}` : ''}` })),
+  ]
+  return reply(head, 'project', { links, refs: ['decide.sources.list'] })
+}
+
+const SOURCES_RE = /\b(sources?|urls?|links|references?|citations?|websites?)\b/i
+const ASKING_RE = /\b(where|what|which|show|see|list|give|view|find|all|every)\b|\?\s*$/i
+const ACTING_RE = /\b(add|confirm|reject|remove|delete|restore)\b/i
 
 const EXPLAIN_RE = /\b(why|explain|how come)\b.*\b(verdict|score|validate|build|park|drop|capped)\b|\bwhat would make (this|it) build\b/i
 
@@ -202,6 +235,7 @@ export async function respond(o) {
         if (!hits.length) return reply('I could not find that in the app guide. Try other words, or open Help.', 'manifest')
         return reply(hits.map((h) => `• ${h.entry.label ?? h.entry.title ?? h.entry.term}: ${h.entry.help ?? h.entry.definition ?? h.entry.explanation ?? h.entry.purpose}`).join('\n'), 'manifest', { refs: hits.map((h) => h.entry.id) })
       }
+      case 'sources': return listSources(item)
       case 'research': {
         const pillar = canonicalPillar(cmd.arg.split(/\s+/)[0]) ?? PILLAR_NAMES.find((p) => cmd.arg.toLowerCase().includes(p.toLowerCase()))
         if (!pillar) return reply(`Name a pillar: ${PILLAR_NAMES.join(', ')}.`, 'manifest')
@@ -310,6 +344,7 @@ ${sprintFacts(item).slice(0, 1500)}
   if (!item && DOIT_RE.test(text)) return reply('I can do this for you while you watch. First a few questions, then a plan for you to approve.', 'manifest', { doit: { request: text }, refs: ['concept.do-it-for-me'] })
 
   // Questions code answers exactly.
+  if (SOURCES_RE.test(text) && ASKING_RE.test(text) && !ACTING_RE.test(text)) return listSources(item)
   if (EXPLAIN_RE.test(text) && item?.stage5) return explainVerdict(item, now)
 
   // A free question: grounded model answer. Attached files reach Copilot only
