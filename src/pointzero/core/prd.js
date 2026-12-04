@@ -13,8 +13,9 @@
 //
 // So `PRD_MIN_SCORE` is a refusal, not a warning label. Below it there is no
 // PRD, and the reason is returned instead: the score, what was missing, and
-// what would have to change. That is the owner's own rule — "the idea must
-// score over 80% on PointZero" — enforced where it cannot be forgotten.
+// what would have to change. The line is the one a BUILD verdict needs, 70
+// (user, 2026-12-04: it was 80, so a project could get BUILD and still be
+// refused a PRD) — enforced where it cannot be forgotten.
 //
 // ── What the document must never do ──────────────────────────────────────────
 //
@@ -31,8 +32,8 @@
 import { ideaName } from './buildKit.js'
 import { originOf } from './provenance.js'
 
-/** The owner's rule: a PRD is for an idea PointZero scored above this. */
-export const PRD_MIN_SCORE = 80
+/** A PRD is for an idea PointZero scored at least this: the score a BUILD verdict needs (core/shared.js). */
+export const PRD_MIN_SCORE = 70
 
 /**
  * Whether this idea has earned a PRD.
@@ -51,12 +52,12 @@ export function prdReadiness(item) {
         + 'Run the evaluation first.',
     }
   }
-  if (score <= PRD_MIN_SCORE) {
+  if (score < PRD_MIN_SCORE) {
     return {
       ok: false,
       code: 'below_threshold',
       score,
-      reason: `Scored ${score}/100. A PRD is only produced above ${PRD_MIN_SCORE}, because it is a `
+      reason: `Scored ${score}/100. A PRD is only produced at ${PRD_MIN_SCORE} or more, the score a BUILD verdict needs, because it is a `
         + 'build instruction and it outlives the reasoning behind it. Strengthen the weakest pillar '
         + 'or take the idea back to research.',
     }

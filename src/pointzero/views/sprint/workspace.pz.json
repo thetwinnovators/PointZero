@@ -1224,7 +1224,7 @@
         "page.sprint.build"
       ],
       "help": "Do what it names, then come back.",
-      "explain": "Prompts need a solution concept; without a recorded v1 scope they add a step where the coding tool proposes one for your yes. A complete PRD needs a score over 80."
+      "explain": "Prompts need a solution concept; without a recorded v1 scope they add a step where the coding tool proposes one for your yes. A complete PRD needs a score of 70 or more, the same as a BUILD verdict."
     },
     {
       "id": "build.handoff.prd-download",

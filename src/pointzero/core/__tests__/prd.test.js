@@ -30,17 +30,21 @@ const item = (over = {}) => ({
 })
 
 describe('the score gate', () => {
-  it('is the owner\'s rule, at 80', () => {
-    expect(PRD_MIN_SCORE).toBe(80)
+  it('is the BUILD line, at 70 (user, 2026-12-04)', () => {
+    expect(PRD_MIN_SCORE).toBe(70)
   })
 
   it('produces a PRD above the threshold', () => {
-    expect(buildPrdMarkdown(item({ compositeScore: 81 })).ok).toBe(true)
+    expect(buildPrdMarkdown(item({ compositeScore: 71 })).ok).toBe(true)
   })
 
-  // "over 80" is over, not "80 or more".
-  it('refuses exactly at the threshold', () => {
-    const r = buildPrdMarkdown(item({ compositeScore: 80 }))
+  // A BUILD verdict starts at 70, so a 70 gets a PRD too: no BUILD is refused one.
+  it('produces a PRD at exactly the threshold', () => {
+    expect(buildPrdMarkdown(item({ compositeScore: 70 })).ok).toBe(true)
+  })
+
+  it('refuses just below the threshold', () => {
+    const r = buildPrdMarkdown(item({ compositeScore: 69 }))
     expect(r.ok).toBe(false)
     expect(r.code).toBe('below_threshold')
   })

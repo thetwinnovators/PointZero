@@ -93,8 +93,8 @@ describe('workspace', () => {
     expect(within(card).queryByRole('button', { name: 'Answer again' })).toBeNull()
   })
 
-  it('Build gives implementation prompts for the chosen tool, and the complete PRD only above 80', async () => {
-    store.items = [sprint({ compositeScore: 72, stage3: [{ title: 'Churn alert', pitch: 'Warns before a member leaves.', v1Scope: 'Import visits; flag lapsing members' }] })]
+  it('Build gives implementation prompts for the chosen tool, and the complete PRD only at 70 or more', async () => {
+    store.items = [sprint({ stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 6, evidence: [draft(n)] }])) }, stage3: [{ title: 'Churn alert', pitch: 'Warns before a member leaves.', v1Scope: 'Import visits; flag lapsing members' }] })]
     open('/sprints/s1?phase=build')
     const list = await screen.findByRole('list', { name: 'Implementation prompts' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(7)
@@ -103,7 +103,7 @@ describe('workspace', () => {
     fireEvent.change(screen.getByLabelText('Coding tool'), { target: { value: 'cursor' } })
     expect(within(list).getByText('Save the project brief as .cursor/rules/project.mdc')).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: 'Complete PRD' }))
-    expect(screen.getByText(/Scored \d+\/100\. A PRD is only produced above 80/)).toBeTruthy()
+    expect(screen.getByText(/Scored \d+\/100\. A PRD is only produced at 70 or more/)).toBeTruthy()
   })
 
   it('retries one failed stage only, from the stage list (FR-4) and from the next best action', async () => {

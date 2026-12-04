@@ -4,7 +4,7 @@
 //
 // The four pieces existed separately: the scout proposes ideas from the owner's
 // own research, the runner scores one out of 100, the gate refuses a PRD below
-// 80, and the PRD renders to PDF. Nothing joined them, so getting from "here
+// 70, and the PRD renders to PDF. Nothing joined them, so getting from "here
 // are three ideas" to "here is a document I can build from" was four manual
 // steps with a judgement call in the middle that the gate was supposed to make.
 //

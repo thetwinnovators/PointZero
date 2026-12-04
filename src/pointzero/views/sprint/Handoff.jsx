@@ -76,7 +76,7 @@ function CompletePrd({ item }) {
     return (
       <div className="flex max-w-[80ch] flex-col gap-2" data-pz-id="build.handoff.reason">
         <p className="text-body text-ink">{r.reason}</p>
-        <p className="text-caption font-normal text-ink">A complete PRD is a build instruction, so it is produced only for a project that scored over {PRD_MIN_SCORE}. The implementation prompts and the PRD draft above have no such rule.</p>
+        <p className="text-caption font-normal text-ink">A complete PRD is a build instruction, so it is produced only for a project that scored {PRD_MIN_SCORE} or more, the score a BUILD verdict needs. The implementation prompts and the PRD draft above have no such rule.</p>
       </div>
     )
   }
