@@ -43,8 +43,9 @@ export interface FieldSpec {
 // 15: projectType, intakeAnswers, desiredOutputs (One Start, P2).
 // 16: pathPlan (One Start, P3).
 // 17: outputStatus (One Start, P4).
+// 18: clientResearch (Research the client).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 17
+export const SCHEMA_VERSION = 18
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -197,6 +198,9 @@ export const FIELDS: readonly FieldSpec[] = [
   // (src/pointzero/core/outputState.js): { [outputKey]: { hash, inputs:
   // { [inputKey]: hash | null }, at, keptAt? } }. Fingerprints, computed by code.
   { key: 'outputStatus',        column: 'output_status_json',    kind: 'json', empty: {}, sqlDefault: "'{}'" },
+  // ── Schema 18 ── Research the client (src/pointzero/core/clientResearch.js):
+  // { ranAt, queries, results, suggestions, problem } from the last search.
+  { key: 'clientResearch',      column: 'client_research_json',  kind: 'json', empty: null },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

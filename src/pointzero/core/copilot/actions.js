@@ -53,6 +53,7 @@ export const NEVER = {
   pathPlan: 'Your path changes only when you approve it: Your outputs, Edit path, Save the path. Agent .0 can suggest outputs there, never save them.',
   desiredOutputs: 'Your outputs change only when you approve the path (Your outputs, Edit path). Agent .0 cannot change them.',
   outputStatus: 'Whether an output is up to date is worked out by PointZero. Agent .0 cannot change it.',
+  clientResearch: 'Researching the client sends their name off this computer, so only you can start it (Frame, Research the client).',
   projectType: 'The project type is yours to choose. Agent .0 cannot change it.',
 }
 

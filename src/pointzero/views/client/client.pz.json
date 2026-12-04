@@ -77,6 +77,143 @@
       "explain": "Stopping throws the answer away, so a half-finished guess is never saved."
     },
     {
+      "id": "frame.research.query",
+      "label": "Search",
+      "description": "A search in Research the client.",
+      "does": "Holds one search PointZero will run for the client. You can edit it.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Keep the client's name in quotes so the results are about them.",
+      "explain": "PointZero proposes searches from the name, industry and place; you decide what is sent."
+    },
+    {
+      "id": "frame.research.remove-query",
+      "label": "Remove search",
+      "description": "Button next to a search.",
+      "does": "Removes that search.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "At least one search stays.",
+      "explain": "Nothing is sent until you select Search the web."
+    },
+    {
+      "id": "frame.research.add-query",
+      "label": "Add a search",
+      "description": "Button under the searches.",
+      "does": "Adds an empty search, up to four.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Use it for something specific, such as the client's annual report.",
+      "explain": "Each search is sent to your search service."
+    },
+    {
+      "id": "frame.research.reset",
+      "label": "Use the proposed searches",
+      "description": "Button under the searches, after you edit them.",
+      "does": "Puts back the searches PointZero proposed.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Use it to undo your edits.",
+      "explain": "Nothing is sent."
+    },
+    {
+      "id": "frame.research.run",
+      "label": "Search the web",
+      "description": "The button in Research the client. Shown only for a named client with Anonymize off.",
+      "does": "Runs the searches through your search service, then the model on this computer reads the results and suggests facts, each citing the pages it came from.",
+      "affects": "Nothing until you select Use on a suggestion.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Turn off Anonymize and give the client's name first. Then check each suggestion against its page before you use it.",
+      "explain": "The client's name goes to the search engines your search service uses, which is why it is never done for an anonymized client. Nothing is filled in on its own."
+    },
+    {
+      "id": "frame.research.stop",
+      "label": "Stop",
+      "description": "Shown while the research runs.",
+      "does": "Stops the research; nothing is saved.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Use it if a search takes too long.",
+      "explain": "Results found so far are discarded."
+    },
+    {
+      "id": "frame.research.suggestions",
+      "label": "Suggested facts",
+      "description": "The list under Search the web.",
+      "does": "Shows each fact the model found, the field it belongs to, and the pages it came from.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Open the pages, then Use or Dismiss each fact.",
+      "explain": "A fact that cites no page the search returned is dropped before you see it."
+    },
+    {
+      "id": "frame.research.source",
+      "label": "Page it came from",
+      "description": "A link under a suggested fact.",
+      "does": "Opens the page in a new tab.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Read it before you select Use.",
+      "explain": "Only web addresses become links."
+    },
+    {
+      "id": "frame.research.use",
+      "label": "Use",
+      "description": "Button on a suggested fact.",
+      "does": "Puts the fact in its intake field and marks it Public source, with the page's title, address and the date.",
+      "affects": "The intake field, the Known percentage, and everything drafted from Frame.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "A field the client told you about is never replaced.",
+      "explain": "The Known percentage goes up, because a public source counts as known."
+    },
+    {
+      "id": "frame.research.dismiss",
+      "label": "Dismiss",
+      "description": "Button on a suggested fact.",
+      "does": "Sets the fact aside. It stays on record as dismissed.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Use it when the page is about someone else or out of date.",
+      "explain": "Nothing in the intake changes."
+    },
+    {
+      "id": "frame.research.pages",
+      "label": "Every page the search found",
+      "description": "Disclosure in Research the client.",
+      "does": "Lists every page the searches returned, with its address.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Open any page to read it yourself.",
+      "explain": "These are the pages the model read."
+    },
+    {
+      "id": "frame.research.page",
+      "label": "Search result",
+      "description": "A link under Every page the search found.",
+      "does": "Opens the page in a new tab.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Read it yourself.",
+      "explain": "Only web addresses become links.",
+      "reveal": {
+        "click": "frame.research.pages"
+      }
+    },
+    {
       "id": "frame.intake.guessed",
       "label": "Guessed by the model",
       "description": "A note at the top of a Frame section that holds the model's guesses.",

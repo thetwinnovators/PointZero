@@ -25,6 +25,7 @@ import {
   INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS, maskClient,
 } from '../../core/clientDiscovery.js'
 import KnownTracker from './KnownTracker.jsx'
+import ClientResearch from './ClientResearch.jsx'
 import BasisBadge from './BasisBadge.jsx'
 import { focusIntake } from './focusIntake.js'
 
@@ -231,6 +232,8 @@ export default function FramePhase({ s }) {
             </div>
           </Section>
         ))}
+
+        <ClientResearch s={s} />
 
         <AttachmentsPanel s={s} />
       </div>

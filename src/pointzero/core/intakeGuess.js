@@ -10,6 +10,9 @@
 
 import { INTAKE_FIELDS, clientFacts, maskClient } from './clientDiscovery.js'
 
+/** Said when the model's answer is not the JSON asked for (shared with clientResearch.js). */
+export const BAD_SHAPE = 'The model did not answer in the expected shape.'
+
 const NEVER = new Set(['clientName', 'problemYours', 'problemClient', 'links'])
 
 /** The fields a guess may fill: empty now, and not one of NEVER. */
@@ -47,7 +50,7 @@ const NON_ANSWER = /^(no|not|none)\b.{0,40}\b(mentioned|given|stated|provided|sp
 /** The usable guesses in the model's answer: { values: {key: text}, problem }. */
 export function parseGuess(raw, item) {
   const json = firstJson(raw)
-  if (!json) return { values: {}, problem: 'The model did not answer in the expected shape.' }
+  if (!json) return { values: {}, problem: BAD_SHAPE }
   const src = json.fields && typeof json.fields === 'object' ? json.fields : json
   const values = {}
   for (const f of guessableFields(item)) {

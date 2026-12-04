@@ -13,6 +13,7 @@
 // does not control and are dropped).
 
 import { canonicalPillar } from './pillars.js'
+import { INTAKE_FIELDS } from './clientDiscovery.js'
 
 const RANK = { confirmed: 3, 'to-review': 2, rejected: 1 }
 export const SOURCE_STATUS_LABEL = { confirmed: 'Confirmed', 'to-review': 'To review', rejected: 'Rejected' }
@@ -123,6 +124,23 @@ export function clientSources(item) {
       const url = name.match(URL_RE)?.[0] ?? null
       add({ url: url && sourceKey(url) ? url : null, title: url ? (name.replace(url, '').trim() || hostOf(url)) : name, date: b.source.date ?? null, fact: String(f.text ?? f.statement ?? '').slice(0, 120) })
     }
+  }
+  // Intake fields marked Public source, with the source you (or Research the client) wrote.
+  for (const f of INTAKE_FIELDS) {
+    const k = item?.knownUnknown?.[f.key]
+    const value = String(item?.clientProfile?.[f.key] ?? '').trim()
+    if (k?.state !== 'known-public' || !value || !String(k.source ?? '').trim()) continue
+    const text = String(k.source).trim()
+    const date = text.match(/\(read (\d{4}-\d{2}-\d{2})\)/)?.[1] ?? null
+    const parts = text.replace(/\(read [^)]*\)\s*$/, '').split(';').map((p) => p.trim()).filter(Boolean)
+    for (const p of parts) {
+      const url = p.match(URL_RE)?.[0] ?? null
+      add({ url: url && sourceKey(url) ? url : null, title: (url ? p.replace(url, '').trim() : p) || hostOf(url), date, fact: `${f.label}: ${value.slice(0, 100)}` })
+    }
+  }
+  // Every other page Research the client read.
+  for (const r of Array.isArray(item?.clientResearch?.results) ? item.clientResearch.results : []) {
+    if (sourceKey(r?.url)) add({ url: r.url, title: r.title || hostOf(r.url), date: r.publishedDate ? String(r.publishedDate).slice(0, 10) : null, fact: 'Found by Research the client' })
   }
   return out
 }

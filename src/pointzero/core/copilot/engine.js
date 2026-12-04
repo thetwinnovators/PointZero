@@ -126,7 +126,7 @@ export function listSources(item) {
   if (!item) return reply('Open a project first. Research sources belong to a project, and I list every address its research used.', 'none')
   if (isClientProject(item)) {
     const pub = clientSources(item)
-    if (!pub.length) return reply('This client project has no public sources yet. A fact you mark as from a public source keeps the source\'s name and date, and addresses go in Links in Frame; both are listed here when you ask.', 'project')
+    if (!pub.length) return reply('This client project has no public sources yet. Use Research the client in Frame, or mark a field as Public source and say where you read it; every address is listed here when you ask.', 'project', { refs: ['frame.research.run'] })
     const links = pub.map((s) => ({ url: s.url ?? '', title: s.title, meta: ['Public source', s.date, s.fact].filter(Boolean).join(' · ') }))
     return reply(`This project has ${pub.length} public ${pub.length === 1 ? 'source' : 'sources'}:`, 'project', { links })
   }
