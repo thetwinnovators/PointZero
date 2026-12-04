@@ -32,6 +32,9 @@ import { togglePanel, toggleHelp } from './core/copilot/host.js'
 import { CircleHelp, Settings as SettingsIcon } from 'lucide-react'
 import NotFound from './NotFound.jsx'
 import { initStudy, copilotHidden, helpHidden } from './core/study.js'
+import { useSession } from './core/session.js'
+import SignInView from './views/auth/SignInView.jsx'
+import UserMenu from './views/auth/UserMenu.jsx'
 
 // Study mode for usability sessions (?study=copilot-off | unassisted | off), read once at start.
 initStudy()
@@ -128,6 +131,8 @@ function Header() {
           <span className="sr-only">Ask Agent .0</span>
           <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>
         </button>
+        {/* You, at the end of the bar: your account and Sign out (user, 2026-12-04). */}
+        <UserMenu />
       </div>
     </header>
   )
@@ -185,6 +190,10 @@ export default function PointZeroApp() {
   // The check loads the model, so the first real call is fast too.
   // Then one model for browser and server (F-2): research, covers and Scout use it too.
   useEffect(() => { initModelSelection().then(syncModelSetting, () => {}).finally(() => refreshHealth()) }, [])
+  const session = useSession()
+
+  // The demo single sign-on comes first (user, 2026-12-04); signing out returns here.
+  if (!session) return (<><SignInView /><ToastContainer /></>)
 
   return (
     <div className="flex min-h-screen items-start bg-canvas text-ink">

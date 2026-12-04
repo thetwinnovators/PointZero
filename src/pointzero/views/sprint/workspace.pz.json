@@ -1800,7 +1800,7 @@
         "page.sprint.build"
       ],
       "help": "Select an avatar to follow them, and select it again to stop.",
-      "explain": "The outline colour matches their cursor. A faded avatar means they are on another phase."
+      "explain": "The outline colour matches their cursor. A dashed outline means they are on another phase."
     },
     {
       "id": "team.follow.bar",

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Lock } from 'lucide-react'
-import { humanPath, moveDuration, bendFor } from '../copilot/cursorMotion.js'
+import { organicPath, organicDuration, strokes, driftTarget } from './organicMotion.js'
 import { colourOf, nextAction, nextPhase, roleLabel } from '../../core/team.js'
 import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
@@ -96,10 +96,11 @@ function Teammate({ member, myPhase, ctx }) {
       at.current = p
       if (cursor.current) cursor.current.style.transform = `translate(${p.x}px, ${p.y}px)`
     }
-    const moveTo = (to, maxMs = 950) => new Promise((res) => {
+    // One stroke along an organic path (organicMotion.js).
+    const stroke = (to, scale) => new Promise((res) => {
       const from = at.current ?? to
-      const ms = reduced() ? 0 : moveDuration(Math.hypot(to.x - from.x, to.y - from.y), maxMs)
-      const path = humanPath(from, to, bendFor(from, to))
+      const ms = reduced() ? 0 : organicDuration(Math.hypot(to.x - from.x, to.y - from.y), rand, scale)
+      const path = organicPath(from, to, rand)
       let start = null
       const tick = (now) => {
         if (signal.aborted) { res(); return }
@@ -111,6 +112,29 @@ function Teammate({ member, myPhase, ctx }) {
       }
       frame(tick)
     })
+    // A move as a person makes it: sometimes a stop on the way, often a small
+    // overshoot and a slow correction. `direct`: one stroke (dragging, typing).
+    const moveTo = async (to, { scale = 1, direct = false } = {}) => {
+      const from = at.current ?? to
+      if (direct || reduced()) { await stroke(to, scale); return }
+      for (const s of strokes(from, to, rand)) {
+        if (signal.aborted) return
+        await stroke(s.to, s.scale * scale)
+        if (s.pause) await wait(s.pause, signal)
+      }
+    }
+    // Idle: never frozen. Small slow drifts, or a slide along a line as if reading.
+    const idle = async (ms, reading = false) => {
+      const until = performance.now() + ms
+      if (reduced()) { await wait(ms, signal); return }
+      while (!signal.aborted && performance.now() < until - 250) {
+        await wait(180 + rand() * 520, signal)
+        if (signal.aborted || performance.now() > until - 250 || !at.current) break
+        await stroke(driftTarget(at.current, rand, reading && rand() < 0.5), 1.8 + rand())
+      }
+      const left = until - performance.now()
+      if (left > 0) await wait(left, signal)
+    }
     // Following: keep their cursor in view, below the sticky header.
     const keepInView = (pt) => {
       if (!following()) return
@@ -149,7 +173,7 @@ function Teammate({ member, myPhase, ctx }) {
       const { region } = ctx.current
       const root = region ?? document.body
       const action = nextAction(rand, role.current)
-      if (action === 'rest') { await wait(1200 + rand() * 2000, signal); return }
+      if (action === 'rest') { await idle(1200 + rand() * 2000); return }
 
       if (action === 'navigate') {
         const np = nextPhase(rand, ctx.current.myPhase, ctx.current.open)
@@ -172,8 +196,8 @@ function Teammate({ member, myPhase, ctx }) {
         keepInView(first)
         await moveTo({ x: first.x, y: first.y + first.h * 0.6 })
         const shownFor = mark({ kind: 'highlight', rects }, 2600)
-        await moveTo({ x: last.x + last.w, y: last.y + last.h * 0.6 }, 700)
-        await shownFor
+        await moveTo({ x: last.x + last.w, y: last.y + last.h * 0.6 }, { scale: 1.4, direct: true })
+        await Promise.all([shownFor, idle(1500)])
         return
       }
 
@@ -185,7 +209,7 @@ function Teammate({ member, myPhase, ctx }) {
         keepInView(pt)
         await moveTo(pt)
         click()
-        await mark({ kind: 'tap', rect: r }, 1700)
+        await Promise.all([mark({ kind: 'tap', rect: r }, 1700), idle(1500)])
         return
       }
 
@@ -210,7 +234,7 @@ function Teammate({ member, myPhase, ctx }) {
         const until = performance.now() + 5000 + rand() * 4000
         while (!signal.aborted && performance.now() < until && el.isConnected) {
           const r = pageRect(el)
-          await moveTo({ x: r.x + 24 + rand() * Math.max(1, Math.min(r.w, 420) - 48), y: r.y + 24 + rand() * Math.max(1, Math.min(r.h, 220) - 48) }, 600)
+          await moveTo({ x: r.x + 24 + rand() * Math.max(1, Math.min(r.w, 420) - 48), y: r.y + 24 + rand() * Math.max(1, Math.min(r.h, 220) - 48) }, { scale: 1.2, direct: true })
           place()
           await wait(500 + rand() * 900, signal)
         }
@@ -225,6 +249,7 @@ function Teammate({ member, myPhase, ctx }) {
       const pt = { x: r.x + Math.min(r.w, 400) * (0.2 + rand() * 0.6), y: r.y + Math.min(r.h, 40) * 0.5 }
       keepInView(pt)
       await moveTo(pt)
+      if (/^(P|LI|H2|H3)$/.test(el.tagName) && rand() < 0.5) await idle(900 + rand() * 1400, true)
     }
 
     ;(async () => {
@@ -250,7 +275,7 @@ function Teammate({ member, myPhase, ctx }) {
           continue
         }
         await act()
-        await wait(350 + rand() * 900, signal)
+        await idle(400 + rand() * 1100)
       }
     })()
     return () => ctl.abort()

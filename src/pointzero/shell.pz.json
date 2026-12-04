@@ -6,6 +6,13 @@
       "route": "*",
       "purpose": "Shown for any address that is not a PointZero page.",
       "phase": "Home"
+    },
+    {
+      "id": "page.sign-in",
+      "title": "Sign in",
+      "route": "/sign-in",
+      "purpose": "The demo single sign-on page, shown until you sign in and again after you sign out.",
+      "phase": "Home"
     }
   ],
   "components": [
@@ -14,7 +21,16 @@
       "label": "Outside the dialog",
       "description": "The dimmed page around an open dialog.",
       "does": "Closes the dialog without saving, like Cancel or Esc.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build", "page.settings", "page.help"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
       "help": "Select outside a dialog, or press Esc, to close it.",
       "explain": "Closing a dialog this way changes nothing: only its own buttons save."
     },
@@ -24,7 +40,21 @@
       "description": "Microphone button at the bottom right of a long text box.",
       "does": "Records what you say and adds it to the end of that box as text. Select it again (Stop) to finish.",
       "affects": "Adds text to the box; it saves the way that box saves.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build", "page.sprint.review", "page.review", "page.client.frame", "page.client.business", "page.client.users", "page.client.research", "page.client.validate"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
       "help": "Select Dictate in any long box, speak, then select Stop. Your words are added after what is already there.",
       "explain": "The same local speech model as the start box turns your words into text on this computer; the audio stays here."
     },
@@ -33,7 +63,12 @@
       "label": "PointZero",
       "description": "The PointZero name at the top left of every page.",
       "does": "Takes you to the home page, where you start a new project.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.not-found"
+      ],
       "help": "Select PointZero at the top left to return to the home page from anywhere.",
       "explain": "This is the PointZero home link. It opens the page where you describe a problem to start a project."
     },
@@ -42,7 +77,12 @@
       "label": "New project",
       "description": "Navigation link to the home page's project composer.",
       "does": "Opens the composer, where you describe a problem and start a project.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.not-found"
+      ],
       "help": "Select New project in the header to describe a new problem.",
       "explain": "New project opens the composer. A project starts from a problem statement and a title."
     },
@@ -51,7 +91,12 @@
       "label": "Projects",
       "description": "Navigation link to the list of all your projects.",
       "does": "Opens the Projects list.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.not-found"
+      ],
       "help": "Select Projects in the header to see every project, filter them and compare scores.",
       "explain": "Projects lists every project with its status, score, coverage and verdict."
     },
@@ -60,7 +105,12 @@
       "label": "Skip to content",
       "description": "A keyboard link that appears when you press Tab on a new page.",
       "does": "Moves keyboard focus past the header to the page content.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.not-found"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.not-found"
+      ],
       "help": "Press Tab once after a page loads, then Enter, to jump to the page content.",
       "explain": "Skip to content lets keyboard and screen reader users bypass the header."
     },
@@ -69,7 +119,9 @@
       "label": "Go to your projects",
       "description": "Link on the Page not found screen.",
       "does": "Opens the Projects list.",
-      "appearsOn": ["page.not-found"],
+      "appearsOn": [
+        "page.not-found"
+      ],
       "help": "Use Go to your projects to get back to your projects from an address that does not exist.",
       "explain": "The address you opened is not a PointZero page; this link takes you to your projects."
     },
@@ -78,7 +130,11 @@
       "label": "Notification action",
       "description": "A button inside a notification, such as Undo after a delete.",
       "does": "Runs the action the notification offers.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define"
+      ],
       "help": "Notifications appear at the bottom of the page. Use their button, such as Undo, before they close.",
       "explain": "This button acts on what the notification reports. Undo after a delete is available for 10 seconds."
     },
@@ -87,7 +143,11 @@
       "label": "Dismiss notification",
       "description": "The close button on a notification.",
       "does": "Closes the notification now.",
-      "appearsOn": ["page.home", "page.ideas", "page.sprint.define"],
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define"
+      ],
       "help": "Select the X on a notification to close it.",
       "explain": "Closes the notification. Closing a delete notification does not undo the delete."
     },
@@ -96,10 +156,126 @@
       "label": "Term help",
       "description": "The question-mark button beside a scoring term such as pillar coverage.",
       "does": "Shows the term's definition while it is hovered or focused.",
-      "appearsOn": ["page.ideas"],
-      "terms": ["pillar coverage", "evidence coverage"],
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "terms": [
+        "pillar coverage",
+        "evidence coverage"
+      ],
       "help": "Hover or tab to the question mark beside a term to read what it means.",
       "explain": "Shows the plain-language definition of the term next to it, taken from PointZero's glossary."
+    },
+    {
+      "id": "auth.email",
+      "label": "Work email",
+      "description": "Email field on the sign-in page.",
+      "does": "Picks the provider your company signs in with, from the address's domain.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Type your work email, then select Continue with single sign-on.",
+      "explain": "A demo: no password and no real provider. Nothing leaves this computer."
+    },
+    {
+      "id": "auth.continue",
+      "label": "Continue with single sign-on",
+      "description": "Primary button under the work email field.",
+      "does": "Starts the sign-in with the provider your email points to.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Select it once the hint names your provider.",
+      "explain": "A demo: no password and no real provider. Nothing leaves this computer. The steps are acted out on the page."
+    },
+    {
+      "id": "auth.provider",
+      "label": "Provider",
+      "description": "Four provider buttons on the sign-in page: Okta, Microsoft Entra ID, Google Workspace and Company SAML.",
+      "does": "Signs in with that provider straight away.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Select the provider your company uses.",
+      "explain": "A demo: no password and no real provider. Nothing leaves this computer."
+    },
+    {
+      "id": "auth.cancel",
+      "label": "Cancel",
+      "description": "Button under the sign-in steps.",
+      "does": "Stops the sign-in and takes you back to the email and provider choice.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Select it to pick another provider.",
+      "explain": "Nothing was saved, so you can start again at once."
+    },
+    {
+      "id": "shell.user",
+      "label": "Your avatar",
+      "description": "Round avatar with your initials at the right end of the top bar.",
+      "does": "Opens your account menu: who you are signed in as, Settings and Sign out.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Select it, then pick an item. Escape closes the menu.",
+      "explain": "A demo: no password and no real provider. Nothing leaves this computer."
+    },
+    {
+      "id": "shell.user.menu",
+      "label": "Account menu",
+      "description": "Menu under your avatar.",
+      "does": "Shows your name, email and the provider you signed in with.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Use the arrow keys or the mouse to pick Settings or Sign out.",
+      "explain": "A demo: no password and no real provider. Nothing leaves this computer."
+    },
+    {
+      "id": "shell.user.settings",
+      "label": "Settings",
+      "description": "Settings item in your account menu.",
+      "does": "Opens Settings.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Select it to change the model, web research or Agent .0.",
+      "explain": "The same page as the gear icon in the top bar."
+    },
+    {
+      "id": "shell.user.signout",
+      "label": "Sign out",
+      "description": "Last item in your account menu.",
+      "does": "Signs you out and shows the sign-in page.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Select it, then sign in again from the sign-in page.",
+      "explain": "Your projects stay on this computer; signing out does not delete anything."
+    },
+    {
+      "id": "auth.providers.toggle",
+      "label": "Other providers",
+      "description": "Link with an arrow under Continue with single sign-on.",
+      "does": "Shows or hides the four provider buttons.",
+      "appearsOn": [
+        "page.sign-in"
+      ],
+      "help": "Open it when you want to pick a provider yourself instead of using your email.",
+      "explain": "The list starts folded away, because your work email usually picks the provider for you."
     }
   ]
 }

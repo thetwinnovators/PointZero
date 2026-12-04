@@ -68,7 +68,7 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
   return (
     <div className="flex items-center gap-3">
       {here.length > 0 && (
-        <ul aria-label="Teammates on this project" className="flex items-center gap-1.5">
+        <ul aria-label="Teammates on this project" className="flex items-center -space-x-2.5">
           {here.map((m) => {
             const where = presence.people[m.id]?.phase
             const away = where && where !== myPhase
@@ -78,7 +78,7 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
               <li key={m.id} className="flex">
                 <button type="button" data-pz-id="team.avatar" data-pz-entity-id={m.id} aria-pressed={following} aria-label={label} title={`${m.name} · ${roleLabel(m.role)} · on ${PHASE_LABELS[where] ?? 'this page'}${away ? ' (another phase)' : ''}. Click to ${following ? 'stop following' : 'follow'}.`}
                   onClick={() => toggleFollow(m)}
-                  className={`relative rounded-pill transition-transform duration-150 ease-out-soft hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${away ? 'opacity-60' : ''}`}>
+                  className={`relative rounded-pill ring-2 ring-page transition-transform duration-150 ease-out-soft hover:z-10 hover:-translate-y-0.5 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${away ? '[&>span]:border-dashed' : ''}`}>
                   <Avatar member={m} filled={following} />
                 </button>
               </li>

@@ -150,6 +150,10 @@
   @keyframes pz-cursor-born { from { opacity: 0; transform: scale(0.35); } 60% { opacity: 1; } to { opacity: 1; transform: none; } }
   .pz-cursor-born { transform-origin: 2px 2px; animation: pz-cursor-born 520ms var(--ease-out-soft) both; }
 
+  /* Demo sign-in: a pulse runs from PointZero to the provider during the hand-off. */
+  @keyframes pz-sso-pulse { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  .pz-sso-pulse { animation: pz-sso-pulse 900ms ease-in-out infinite; }
+
   /* Feasibility board: notes pop onto the board one after another (the
      delay is set per note). */
   @keyframes pz-note-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
@@ -284,6 +288,7 @@
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
+    .pz-sso-pulse { animation: none; left: 33%; }
     .pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *, .pz-stagger { animation: none; }
     .pz-splash-zero { stroke-dashoffset: 0; fill-opacity: 1; }
     .pz-splash-point { opacity: 1; }
