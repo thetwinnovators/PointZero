@@ -223,8 +223,8 @@
      the soft waves (user, 2026-12-02). Falls back to a plain white card. A slight teal
      wash (12%) runs at 45 degrees from the top-left corner and fades out
      (user, 2026-12-02). */
-  /* Liquid glass (user, 2026-12-03): mostly clear, with only a light 2 px
-     blur, so the waves behind stay sharp; a bright rim and a faint sheen
+  /* Liquid glass (user, 2026-12-03): mostly clear, with a 6 px blur that
+     softens the waves behind without hiding them; a bright rim and a faint sheen
      across the top catch the light. */
   .pz-glass {
     background-color: color-mix(in srgb, var(--color-page) 38%, transparent);
@@ -237,8 +237,8 @@
       inset 0 1px 0 color-mix(in srgb, var(--color-page) 95%, transparent),
       inset 0 -1px 0 color-mix(in srgb, var(--color-page) 40%, transparent),
       inset 0 0 16px color-mix(in srgb, var(--color-page) 15%, transparent);
-    -webkit-backdrop-filter: blur(2px) saturate(160%) brightness(1.03);
-    backdrop-filter: blur(2px) saturate(160%) brightness(1.03);
+    -webkit-backdrop-filter: blur(6px) saturate(160%) brightness(1.03);
+    backdrop-filter: blur(6px) saturate(160%) brightness(1.03);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .pz-glass { background-color: var(--color-page); }
