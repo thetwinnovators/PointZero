@@ -347,6 +347,9 @@ export const PAIRS = [
   ['ink-muted', 'page', 3, 'control borders'],
   ['drop-accent', 'page', 3, 'error icon and border'],
   ['primary', 'page', 3, 'primary control'],
+  // Teammates' name tags (white on their colour) and their avatar outlines on white.
+  ...[1, 2, 3, 4, 5, 6].map((n) => ['page', `presence-${n}`, 4.5, 'white name tag on a teammate colour']),
+  ...[1, 2, 3, 4, 5, 6].map((n) => [`presence-${n}`, 'page', 3, 'teammate avatar outline']),
 ]
 
 export function checkContrast(colours) {

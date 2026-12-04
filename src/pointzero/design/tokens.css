@@ -130,6 +130,15 @@
   --color-note-magenta: #F6DCF1;
   --color-note-blush: #FCE5E0;
 
+  /* ── Colour: teammates' cursors and avatar outlines (team simulation, user, 2026-12-04).
+     Five clearly different hues, each dark enough for white name tags. ── */
+  --color-presence-1: #006E74;   /* teal */
+  --color-presence-2: #881E87;   /* magenta */
+  --color-presence-3: #B42318;   /* red */
+  --color-presence-4: #3B4CC0;   /* indigo */
+  --color-presence-5: #007C3C;   /* green */
+  --color-presence-6: #8A5300;   /* amber */
+
   /* ── Colour: review states (unattended update §2.7) ──────────────────── */
   --color-provisional-tint: #EDE9DF;
 
@@ -144,7 +153,7 @@
   --radius-4xl: 4px;
   /* The one exception to the 0–4 px rule (user, 2026-12-02): chips,
      badges and (user, 2026-12-03) radio marks are fully round. Use
-     rounded-pill for them only. */
+     rounded-pill for them only. Teammate avatars are round too (user, 2026-12-04). */
   --radius-pill: 9999px;
 
   /* The dropdown chevron (user rule, 2026-12-02): drawn by PointZero so it can

@@ -1,0 +1,356 @@
+// src/pointzero/views/team/PresenceLayer.jsx — the simulated teammates on the
+// page (user, 2026-12-04). Each one's cursor comes in from the edge of the
+// screen in their colour, with their name, and moves about the project: it
+// points at things, highlights a few words, taps on cards and moves between
+// phases. Their cursor shows only while they are on the phase you are on.
+// Nothing on the page is changed: no clicks, no typing, no saving. Follow a
+// teammate (their avatar) and the page goes where they go.
+
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Lock } from 'lucide-react'
+import { humanPath, moveDuration, bendFor } from '../copilot/cursorMotion.js'
+import { colourOf, nextAction, nextPhase, roleLabel } from '../../core/team.js'
+import { PHASE_LABELS } from '../../core/sprintFlow.js'
+import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
+
+const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+// The next animation frame, or a timer when the tab is hidden (browsers hold
+// frames back there), so teammates keep moving while you look elsewhere.
+function frame(fn) {
+  let done = false
+  const go = (t) => { if (!done) { done = true; fn(t ?? performance.now()) } }
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go)
+  setTimeout(() => go(performance.now()), 100)
+}
+const rand = () => Math.random()
+const pick = (list) => list[Math.floor(rand() * list.length)]
+
+function wait(ms, signal) {
+  return new Promise((res) => {
+    const t = setTimeout(res, ms)
+    signal.addEventListener('abort', () => { clearTimeout(t); res() }, { once: true })
+  })
+}
+
+/** An element's box in page coordinates. */
+function pageRect(el) {
+  const r = el.getBoundingClientRect()
+  return { x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height }
+}
+const shownBox = (el) => { const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 }
+const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.top > 120 && r.bottom < window.innerHeight - 60 }
+
+// Most moves stay on screen, so you can watch; a teammate you follow roams the whole page.
+function choose(list, roam) {
+  if (!list.length) return null
+  const near = list.filter(onScreen)
+  return !roam && near.length && rand() < 0.8 ? pick(near) : pick(list)
+}
+const textTargets = (root) => [...root.querySelectorAll('p, li, h2, h3, h4, dd, td, blockquote')]
+  .filter((el) => shownBox(el) && (el.textContent ?? '').trim().length > 24)
+const cardTargets = (root) => [...root.querySelectorAll('.rounded-md.border, section, article')]
+  .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 140 && r.height > 48 && r.height < 900 })
+const anyTargets = (root) => [...root.querySelectorAll('p, li, h2, h3, button, a, input, textarea, [data-pz-id]')].filter(shownBox)
+const phaseTab = (p) => document.querySelector(`[data-pz-id="sprint.stepper.phase"][data-pz-entity-id="${p}"]`)
+const middle = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
+
+/** A run of three to eight words from the element's first long text, as a Range. */
+function wordRange(el) {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.data.trim().length > 20 ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) })
+  const node = walker.nextNode()
+  if (!node) return null
+  const words = [...node.data.matchAll(/\S+/g)]
+  if (words.length < 3) return null
+  const len = Math.min(words.length, 3 + Math.floor(rand() * 6))
+  const start = Math.floor(rand() * (words.length - len + 1))
+  const a = words[start]
+  const b = words[start + len - 1]
+  const range = document.createRange()
+  range.setStart(node, a.index)
+  range.setEnd(node, b.index + b[0].length)
+  return range
+}
+
+function Teammate({ member, myPhase, ctx }) {
+  const presence = usePresence()
+  const cursor = useRef(null)
+  const at = useRef(null)
+  const role = useRef(member.role)
+  const seq = useRef(0)
+  const [marks, setMarks] = useState([])
+  const [tap, setTap] = useState(0)
+  const c = colourOf(member)
+  const me = presence.people[member.id]
+  const shown = !!me?.here && me.phase === myPhase
+
+  useEffect(() => { role.current = member.role }, [member.role])
+
+  useEffect(() => {
+    const ctl = new AbortController()
+    const { signal } = ctl
+    const id = member.id
+    const following = () => getPresence().following === id
+
+    const place = (p) => {
+      at.current = p
+      if (cursor.current) cursor.current.style.transform = `translate(${p.x}px, ${p.y}px)`
+    }
+    const moveTo = (to, maxMs = 950) => new Promise((res) => {
+      const from = at.current ?? to
+      const ms = reduced() ? 0 : moveDuration(Math.hypot(to.x - from.x, to.y - from.y), maxMs)
+      const path = humanPath(from, to, bendFor(from, to))
+      let start = null
+      const tick = (now) => {
+        if (signal.aborted) { res(); return }
+        if (start === null) start = now
+        const t = ms ? Math.min(1, (now - start) / ms) : 1
+        place(path(t))
+        if (t < 1) frame(tick)
+        else res()
+      }
+      frame(tick)
+    })
+    // Following: keep their cursor in view, below the sticky header.
+    const keepInView = (pt) => {
+      if (!following()) return
+      const top = window.scrollY + 320
+      const bottom = window.scrollY + window.innerHeight - 140
+      if (pt.y < top || pt.y > bottom) window.scrollTo({ top: Math.max(0, pt.y - window.innerHeight / 2), behavior: reduced() ? 'auto' : 'smooth' })
+    }
+    // In from the left or right edge of the screen, or from a phase tab.
+    const enter = (from) => {
+      const left = rand() < 0.5
+      place(from ?? { x: window.scrollX + (left ? -30 : window.innerWidth + 10), y: window.scrollY + window.innerHeight * (0.3 + rand() * 0.45) })
+    }
+    const mark = (m, ms) => {
+      const key = ++seq.current
+      setMarks((list) => [...list, { ...m, key }])
+      return wait(ms, signal).then(() => setMarks((list) => list.filter((x) => x.key !== key)))
+    }
+    const click = () => setTap((n) => n + 1)
+    // Cards this teammate holds; always given back, even if they are removed mid-edit.
+    const held = new Set()
+    const lock = (el) => {
+      held.add(el)
+      el.inert = true
+      el.setAttribute('data-pz-team-editing', member.name)
+      el.setAttribute('aria-busy', 'true')
+    }
+    const unlock = (el) => {
+      held.delete(el)
+      el.inert = false
+      el.removeAttribute('data-pz-team-editing')
+      el.removeAttribute('aria-busy')
+    }
+    signal.addEventListener('abort', () => { for (const el of [...held]) unlock(el) }, { once: true })
+
+    async function act() {
+      const { region } = ctx.current
+      const root = region ?? document.body
+      const action = nextAction(rand, role.current)
+      if (action === 'rest') { await wait(1200 + rand() * 2000, signal); return }
+
+      if (action === 'navigate') {
+        const np = nextPhase(rand, ctx.current.myPhase, ctx.current.open)
+        const tab = np && phaseTab(np)
+        if (!tab) return
+        await moveTo(middle(pageRect(tab)))
+        click()
+        await wait(380, signal)
+        setPerson(id, { phase: np })
+        return
+      }
+
+      if (action === 'highlight') {
+        const range = (() => { const el = choose(textTargets(root), following()); return el && wordRange(el) })()
+        const rects = range ? [...range.getClientRects()].filter((r) => r.width > 1)
+          .map((r) => ({ x: r.left + window.scrollX, y: r.top + window.scrollY, w: r.width, h: r.height })) : []
+        if (!rects.length) return
+        const first = rects[0]
+        const last = rects[rects.length - 1]
+        keepInView(first)
+        await moveTo({ x: first.x, y: first.y + first.h * 0.6 })
+        const shownFor = mark({ kind: 'highlight', rects }, 2600)
+        await moveTo({ x: last.x + last.w, y: last.y + last.h * 0.6 }, 700)
+        await shownFor
+        return
+      }
+
+      if (action === 'tap') {
+        const el = choose(cardTargets(root), following())
+        if (!el) return
+        const r = pageRect(el)
+        const pt = { x: r.x + r.w * (0.3 + rand() * 0.4), y: r.y + Math.min(r.h * 0.5, 48) }
+        keepInView(pt)
+        await moveTo(pt)
+        click()
+        await mark({ kind: 'tap', rect: r }, 1700)
+        return
+      }
+
+      if (action === 'edit') {
+        // Editing a card locks it for everyone else (user, 2026-12-04): it is
+        // disabled (inert) for you until they finish. Never a card you are in.
+        const free = cardTargets(root).filter((x) => !x.contains(document.activeElement) && !x.closest('[data-pz-team-editing]')
+          && !x.querySelector('[data-pz-team-editing]') && !x.closest('[role="dialog"]') && x.getBoundingClientRect().height < 600)
+        const el = choose(free, following())
+        if (!el) return
+        const r0 = pageRect(el)
+        const pt = { x: r0.x + Math.min(r0.w, 360) * (0.3 + rand() * 0.4), y: r0.y + Math.min(r0.h * 0.5, 48) }
+        keepInView(pt)
+        await moveTo(pt)
+        if (signal.aborted || el.contains(document.activeElement)) return
+        click()
+        lock(el)
+        const key = ++seq.current
+        const place = () => setMarks((list) => [...list.filter((x) => x.key !== key), { kind: 'edit', rect: pageRect(el), key }])
+        place()
+        // A few small moves inside the card, as someone typing and selecting.
+        const until = performance.now() + 5000 + rand() * 4000
+        while (!signal.aborted && performance.now() < until && el.isConnected) {
+          const r = pageRect(el)
+          await moveTo({ x: r.x + 24 + rand() * Math.max(1, Math.min(r.w, 420) - 48), y: r.y + 24 + rand() * Math.max(1, Math.min(r.h, 220) - 48) }, 600)
+          place()
+          await wait(500 + rand() * 900, signal)
+        }
+        unlock(el)
+        setMarks((list) => list.filter((x) => x.key !== key))
+        return
+      }
+
+      const el = choose(anyTargets(root), following())
+      if (!el) return
+      const r = pageRect(el)
+      const pt = { x: r.x + Math.min(r.w, 400) * (0.2 + rand() * 0.6), y: r.y + Math.min(r.h, 40) * 0.5 }
+      keepInView(pt)
+      await moveTo(pt)
+    }
+
+    ;(async () => {
+      // Invited people "open the project" a moment later.
+      await wait(1200 + rand() * 2600, signal)
+      if (signal.aborted) return
+      enter()
+      setPerson(id, { here: true, phase: ctx.current.myPhase })
+      while (!signal.aborted) {
+        const mine = getPresence().people[id]
+        if (!mine) return
+        if (mine.phase !== ctx.current.myPhase) {
+          // On another phase: out of sight for a while, then maybe back to yours.
+          await wait(3000 + rand() * 4000, signal)
+          if (signal.aborted) return
+          if (rand() < 0.45) {
+            const np = rand() < 0.6 ? ctx.current.myPhase : nextPhase(rand, mine.phase, ctx.current.open)
+            if (np && np !== mine.phase) {
+              if (np === ctx.current.myPhase) { const tab = phaseTab(np); enter(tab ? middle(pageRect(tab)) : null) }
+              setPerson(id, { phase: np })
+            }
+          }
+          continue
+        }
+        await act()
+        await wait(350 + rand() * 900, signal)
+      }
+    })()
+    return () => ctl.abort()
+  }, [member.id, ctx])
+
+  if (!me?.here) return null
+  return (
+    <>
+      {shown && marks.map((m) => (m.kind === 'highlight'
+        ? m.rects.map((r, i) => (
+          <span key={`${m.key}-${i}`} className="absolute rounded-xs"
+            style={{ left: r.x, top: r.y, width: r.w, height: r.h, background: `color-mix(in srgb, ${c.css} 22%, transparent)`, boxShadow: `inset 0 -2px 0 ${c.css}` }} />
+        ))
+        : m.kind === 'edit' ? (
+          <span key={m.key} title={`${member.name} is editing this. It opens again when they finish.`}
+            className={`pointer-events-auto absolute cursor-not-allowed rounded-md border-2 ${c.border}`}
+            style={{ left: m.rect.x - 4, top: m.rect.y - 4, width: m.rect.w + 8, height: m.rect.h + 8, background: 'color-mix(in srgb, var(--color-page) 45%, transparent)' }}>
+            <span className={`absolute -top-7 left-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xs px-2 py-0.5 text-caption font-semibold text-page ${c.bg}`}>
+              <Lock size={14} strokeWidth={2} aria-hidden="true" />{member.name} is editing
+            </span>
+          </span>
+        )
+        : <span key={m.key} className={`absolute rounded-md border-2 ${c.border}`}
+          style={{ left: m.rect.x - 4, top: m.rect.y - 4, width: m.rect.w + 8, height: m.rect.h + 8, background: `color-mix(in srgb, ${c.css} 6%, transparent)` }} />
+      ))}
+      <div ref={cursor} data-pz-team-cursor={member.id} className="absolute left-0 top-0 transition-opacity duration-300" style={{ opacity: shown ? 1 : 0 }}>
+        <svg width="22" height="26" viewBox="0 0 22 26" className={`${c.fill} stroke-page drop-shadow-sm`} strokeWidth="2" strokeLinejoin="round">
+          <path d="M2 2 L2 21 L7.5 16 L11 24 L14.5 22.5 L11 14.5 L18.5 14.5 Z" />
+        </svg>
+        {tap > 0 && <span key={tap} className={`pz-ripple absolute left-0.5 top-0.5 h-8 w-8 rounded-md border-2 ${c.border}`} />}
+        <span className={`absolute left-5 top-5 whitespace-nowrap rounded-xs px-1.5 py-0.5 text-caption font-semibold text-page ${c.bg}`}>{member.name}</span>
+      </div>
+    </>
+  )
+}
+
+/** The teammates' cursors over the project, and the frame and bar while you follow one. */
+export default function PresenceLayer({ members, myPhase, openPhases, goTo, regionRef }) {
+  const presence = usePresence()
+  const inner = useRef(null)
+  const ctx = useRef({ myPhase, open: openPhases, region: null })
+  useEffect(() => { ctx.current = { myPhase, open: openPhases, region: regionRef?.current ?? null } })
+
+  // The layer is fixed to the screen; its inside moves with the page, so
+  // cursors and highlights sit on the content and never widen the page.
+  useEffect(() => {
+    const set = () => { if (inner.current) inner.current.style.transform = `translate(${-window.scrollX}px, ${-window.scrollY}px)` }
+    set()
+    window.addEventListener('scroll', set, { passive: true })
+    window.addEventListener('resize', set)
+    return () => { window.removeEventListener('scroll', set); window.removeEventListener('resize', set) }
+  }, [])
+
+  useEffect(() => () => resetPresence(), [])
+
+  // Following: go to the phase they are on, whenever they move.
+  const followed = members.find((m) => m.id === presence.following) ?? null
+  const theirPhase = followed ? presence.people[followed.id]?.phase : null
+  useEffect(() => {
+    if (theirPhase && theirPhase !== ctx.current.myPhase) goTo(theirPhase)
+  }, [presence.following, theirPhase]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Your own scrolling, clicking or typing ends following, as in shared editors.
+  useEffect(() => {
+    if (!presence.following) return undefined
+    const ours = (e) => e.target?.closest?.('[data-pz-id="team.avatar"], [data-pz-id="team.follow.bar"], [data-pz-id="team.member.follow"]')
+    const stop = (e) => { if (!ours(e)) stopFollowing() }
+    const key = (e) => { if (e.key === 'Escape' || (!ours(e) && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key))) stopFollowing() }
+    window.addEventListener('wheel', stop, { passive: true })
+    window.addEventListener('touchmove', stop, { passive: true })
+    window.addEventListener('pointerdown', stop, true)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchmove', stop)
+      window.removeEventListener('pointerdown', stop, true)
+      window.removeEventListener('keydown', key)
+    }
+  }, [presence.following])
+
+  if (typeof document === 'undefined' || !members.length) return null
+  const fc = followed && colourOf(followed)
+  return createPortal(
+    <>
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[60] overflow-hidden">
+        <div ref={inner} className="absolute left-0 top-0">
+          {members.map((m) => <Teammate key={m.id} member={m} myPhase={myPhase} ctx={ctx} />)}
+        </div>
+        {followed && <div className={`absolute inset-0 border-[3px] ${fc.border}`} />}
+      </div>
+      {followed && (
+        <div data-pz-id="team.follow.bar" role="status" className={`fixed bottom-24 left-1/2 z-[61] flex -translate-x-1/2 items-center gap-4 rounded-md px-4 py-2 text-caption font-semibold text-page shadow-raised ${fc.bg}`}>
+          <span>Following {followed.name} · {roleLabel(followed.role)} · on {PHASE_LABELS[theirPhase] ?? 'the project'}</span>
+          <button type="button" data-pz-id="team.follow.stop" onClick={stopFollowing}
+            className="rounded-xs border border-page px-2 py-0.5 text-caption font-semibold text-page hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-page">
+            Stop following
+          </button>
+        </div>
+      )}
+    </>,
+    document.body,
+  )
+}

@@ -219,7 +219,7 @@ const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs atte
  * strip on the header's bottom edge, where the selected tab opens into the
  * page below it (same grey, no line between them), with a teal bar on top.
  */
-export function Stepper({ phases, states, current, onSelect }) {
+export function Stepper({ phases, states, current, onSelect, extra }) {
   return (
     <nav aria-label="Project phases">
       <ol role="tablist" className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
@@ -249,7 +249,11 @@ export function Stepper({ phases, states, current, onSelect }) {
                   <Icon size={20} strokeWidth={2.25} className={`ml-auto mt-0.5 shrink-0 ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
                   <span className="sr-only">({STEP_WORD[s.state]})</span>
                 </span>
-                <span className="text-caption font-normal text-ink-soft">{s.note}</span>
+                {/* Teammates on this phase, beside its note (team simulation, user, 2026-12-04). */}
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-caption font-normal text-ink-soft">{s.note}</span>
+                  {extra?.(p.id)}
+                </span>
               </button>
             </li>
           )

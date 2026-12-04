@@ -47,6 +47,9 @@ import { isClientProject } from '../../core/clientDiscovery.js'
 import ClientWorkspace from '../client/ClientWorkspace.jsx'
 import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, renameProject } from '../../core/projectName.js'
 import EditableTitle from '../../ui/EditableTitle.jsx'
+import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
+import { useTeam } from '../team/presence.js'
+import PresenceLayer from '../team/PresenceLayer.jsx'
 
 const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 
@@ -85,6 +88,8 @@ export default function SprintWorkspace() {
   const s = useSprint(id)
   const { item } = s
   const autoRun = useRef(false)
+  // The simulated team (user, 2026-12-04): invited people, their avatars and cursors.
+  const [team, saveTeamList] = useTeam(id)
 
   const requested = params.get('phase')
   const nba = item ? nextBestAction(item, { running: s.running }) : null
@@ -233,6 +238,7 @@ export default function SprintWorkspace() {
               {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
               <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
               <ReportButton item={item} latest={s.latest} />
+              <TeamBar projectId={id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
             </div>
             {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
             {nameSuggestion(item) && (
@@ -242,7 +248,8 @@ export default function SprintWorkspace() {
                 <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
               </div>
             )}
-            <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo} />
+            <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
+              extra={(p) => <PhaseTeam members={team} phase={p} />} />
           </div>
         </div>
 
@@ -293,6 +300,7 @@ export default function SprintWorkspace() {
               </StickyActionBar>
             </>
           )}
+          <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASES.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} />
           <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
         </div>
       </div>

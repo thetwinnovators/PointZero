@@ -1633,6 +1633,216 @@
       ],
       "help": "Use it for an item that does not apply.",
       "explain": "The others are renumbered. Run Redraft intents to start the list again."
+    },
+    {
+      "id": "team.share.open",
+      "label": "Share",
+      "description": "Share button at the top right of a project.",
+      "does": "Opens the panel where you invite teammates, set their permission and remove them.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to invite someone by name or email. The number shows how many people are on the project.",
+      "explain": "A simulation: nobody is emailed and nothing leaves this computer. Invited people join a moment later and you can watch their cursors."
+    },
+    {
+      "id": "team.panel",
+      "label": "Share this project",
+      "description": "The panel that lists who is on the project.",
+      "does": "Shows the owner and each teammate with their permission and whether they are here now.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Invite someone, change a permission, follow a teammate or remove them.",
+      "explain": "A simulation: nobody is emailed and nothing leaves this computer."
+    },
+    {
+      "id": "team.panel.close",
+      "label": "Close",
+      "description": "Close button at the top right of the Share panel.",
+      "does": "Closes the panel. Your changes to the team are already saved.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it, or press Escape.",
+      "explain": "The team is kept with the project in this browser."
+    },
+    {
+      "id": "team.invite.who",
+      "label": "Name or email",
+      "description": "Text field in the Share panel.",
+      "does": "Takes the name or email address of the person to invite.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Type a name, or an address such as kel.a@example.com, then select Invite.",
+      "explain": "An address gives a name from its first part. Nobody receives a message."
+    },
+    {
+      "id": "team.invite.role",
+      "label": "Permission",
+      "description": "Drop-down beside the name field in the Share panel.",
+      "does": "Sets what the invited person may do: view, comment or edit.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Pick a permission before you select Invite. You can change it later.",
+      "explain": "Viewers read and highlight. Commenters also tap on cards. Editors also edit cards, which are locked for everyone else until they finish."
+    },
+    {
+      "id": "team.invite.send",
+      "label": "Invite",
+      "description": "Primary button under the invite fields.",
+      "does": "Adds the person to the project with the permission you picked.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it once the name or email is filled in.",
+      "explain": "A simulation: nobody is emailed and nothing leaves this computer. The person joins a few seconds later."
+    },
+    {
+      "id": "team.invite.test",
+      "label": "Test person",
+      "description": "Small buttons under People to test with in the Share panel.",
+      "does": "Invites that test person straight away with the permission picked above.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select a name to add them to the project.",
+      "explain": "These addresses use example.com, which is reserved and reaches nobody."
+    },
+    {
+      "id": "team.member",
+      "label": "Teammate row",
+      "description": "One row per person in the Share panel's list.",
+      "does": "Shows the person's avatar, email, whether they are here and which phase they are on.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Use the row's controls to change their permission, follow them or remove them.",
+      "explain": "Their avatar outline matches the colour of their cursor."
+    },
+    {
+      "id": "team.member.role",
+      "label": "Teammate permission",
+      "description": "Drop-down in a teammate's row.",
+      "does": "Changes that person's permission straight away.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Pick view, comment or edit.",
+      "explain": "Their simulated cursor changes what it does to match the new permission."
+    },
+    {
+      "id": "team.member.follow",
+      "label": "Follow",
+      "description": "Follow button in the row of a teammate who is here.",
+      "does": "Closes the panel and follows that teammate around the project.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to watch what they are doing.",
+      "explain": "Scrolling, clicking or typing yourself stops following."
+    },
+    {
+      "id": "team.member.remove",
+      "label": "Remove",
+      "description": "Remove button at the end of a teammate's row.",
+      "does": "Removes the person from the project. Their avatar and cursor leave at once.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to take away their access.",
+      "explain": "You can invite them again at any time."
+    },
+    {
+      "id": "team.avatar",
+      "label": "Teammate avatar",
+      "description": "Square avatars with initials at the top right of a project.",
+      "does": "Follows that teammate: the page moves to their phase and keeps their cursor in view.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select an avatar to follow them, and select it again to stop.",
+      "explain": "The outline colour matches their cursor. A faded avatar means they are on another phase."
+    },
+    {
+      "id": "team.follow.bar",
+      "label": "Following bar",
+      "description": "Coloured bar near the bottom of the screen while you follow someone.",
+      "does": "Says whom you are following, their permission and their phase.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Use Stop following, or scroll, click or press a key.",
+      "explain": "The coloured frame around the screen also shows that you are following."
+    },
+    {
+      "id": "team.follow.stop",
+      "label": "Stop following",
+      "description": "Button in the following bar.",
+      "does": "Stops following the teammate. The page stays where it is.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it when you want to look around on your own.",
+      "explain": "Pressing Escape does the same."
+    },
+    {
+      "id": "team.phase.avatars",
+      "label": "Teammates on this phase",
+      "description": "Small round avatars on a phase tab, in each teammate's colour.",
+      "does": "Shows which teammates are on that phase right now.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Look at the phase tabs to see where everyone is. Select a tab to go there too.",
+      "explain": "Each avatar shows the person's first initial, outlined in their cursor colour. A filled one is the teammate you are following."
     }
   ]
 }

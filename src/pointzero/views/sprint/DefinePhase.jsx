@@ -395,9 +395,10 @@ function DiscoveryIntents({ intents, s }) {
                   onSave={(d) => save({ ...base, intents: [...list, { ...d }] })} onCancel={() => setEditing(null)} />
               </li>
             ) : (
-              <li className="flex">
+              <li className="flex self-start">
+                {/* A compact tile at the top of its row, not the height of the tallest card (user, 2026-12-04). */}
                 <button type="button" data-pz-id="define.intent.card.add" disabled={locked} onClick={() => open('intent:new')}
-                  className="flex min-h-40 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-primary px-6 py-5 text-body font-semibold text-primary transition-[border-color,background-color] duration-150 ease-out-soft hover:border-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:text-ink-muted disabled:border-line disabled:hover:border-line disabled:hover:bg-transparent">
+                  className="flex h-24 flex-1 items-center justify-center gap-2 rounded-md border border-dashed border-primary px-6 py-5 text-body font-semibold text-primary transition-[border-color,background-color] duration-150 ease-out-soft hover:border-primary hover:bg-primary-tint disabled:cursor-not-allowed disabled:text-ink-muted disabled:border-line disabled:hover:border-line disabled:hover:bg-transparent">
                   <Plus size={18} strokeWidth={1.5} aria-hidden="true" />Add intent
                 </button>
               </li>
