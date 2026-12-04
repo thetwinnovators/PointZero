@@ -8,6 +8,7 @@ import { Telescope, Check, Pencil, X, Clock } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea } from '../../design/components/Field.jsx'
 import { Card } from '../../design/components/Misc.jsx'
+import { AiPill } from '../../design/components/Origin.jsx'
 import { splitProposal, joinProposal } from '../../core/proposals.js'
 
 function Proposal({ item, busy, onApprove, onReject, onDefer }) {
@@ -28,14 +29,20 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
         </div>
       ) : (
         <>
+          {/* Scout's ideas are the model's guesses from your interests, not
+              findings (user, 2026-12-04): the AI pill and a Hypothesis tag. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <AiPill detail="Drafted by Agent .0 from your interests. The problem and why now are its own words, with no source behind them." />
+            <span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">Hypothesis</span>
+          </div>
           <h3 className="text-h3 text-ink">{f.title}</h3>
-          <dl className="grid gap-2 text-body sm:grid-cols-[140px_1fr]">
+          <dl className="grid gap-2 text-body sm:grid-cols-[200px_1fr]">
             <dt className="text-caption text-ink">Problem</dt><dd className="whitespace-pre-wrap text-ink">{f.problem || '—'}</dd>
             <dt className="text-caption text-ink">Who it affects</dt><dd className="text-ink">{f.target || '—'}</dd>
             <dt className="text-caption text-ink">Proposed solution</dt><dd className="text-ink">{f.wedge || '—'}</dd>
             {item.shortSummary && (<><dt className="text-caption text-ink">Why now</dt><dd className="text-ink">{item.shortSummary}</dd></>)}
             {item.evidenceSummary && (
-              <><dt className="text-caption text-ink">Drawn from</dt>
+              <><dt className="text-caption text-ink">Inspired by your interests</dt>
                 <dd className="text-ink">{Array.isArray(item.evidenceSummary) ? item.evidenceSummary.join(' · ') : String(item.evidenceSummary)}</dd></>
             )}
           </dl>
@@ -67,7 +74,7 @@ export default function Suggested({ proposals, busy, onApprove, onReject, onDefe
           <Telescope size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />
           Suggested by Scout ({proposals.length})
         </h2>
-        <p className="text-body text-ink">Drafted from your own projects. None is in your list or scored until you approve it; Dismiss removes it.</p>
+        <p className="text-body text-ink">Ideas Agent .0 drafted from your interests, not from evidence: each is a hypothesis until real people confirm it. None is in your list or scored until you approve it; Dismiss removes it.</p>
       </div>
       {proposals.map((p) => (
         <Proposal key={p.id} item={p} busy={busy} onApprove={onApprove} onReject={onReject} onDefer={onDefer} />
