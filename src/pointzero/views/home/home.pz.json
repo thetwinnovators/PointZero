@@ -183,7 +183,7 @@
       "label": "Quick questions",
       "description": "The questions after the start box: the situation, what you know, what you want to walk away with, who will see it, your time, and web research.",
       "does": "Records your answers, which decide the project type and the outputs PointZero proposes.",
-      "help": "Answer, Skip, or Let Copilot decide. Each question says why it is asked.",
+      "help": "Answer, Skip, or Let Agent 0 decide. Each question says why it is asked.",
       "explain": "Answers are stored with who gave them: you, Copilot (assumed), or skipped. Nothing is asked that what you wrote already says.",
       "demoRoute": "/?sample=questions"
     },
@@ -195,7 +195,7 @@
       "label": "Question",
       "description": "One quick question, with why it is asked.",
       "does": "Takes one answer.",
-      "help": "Pick an answer, or use Skip or Let Copilot decide.",
+      "help": "Pick an answer, or use Skip or Let Agent 0 decide.",
       "explain": "Every question can be skipped; a skipped question is recorded as skipped, not guessed.",
       "demoRoute": "/?sample=questions"
     },
@@ -240,10 +240,10 @@
         "page.home"
       ],
       "id": "home.questions.decide",
-      "label": "Let Copilot decide",
-      "description": "Under each quick question.",
+      "label": "Let Agent 0 decide",
+      "description": "Under each quick question: Let Agent, the .0 mark, decide.",
       "does": "Fills in a reasonable answer from your other answers, marked \"Assumed by Copilot\".",
-      "help": "Let Copilot decide when you are not sure; pick an answer later to replace it.",
+      "help": "Let Agent 0 decide when you are not sure; pick an answer later to replace it.",
       "explain": "In this version the answer comes from fixed rules (for example, web research stays off), so it works with Copilot turned off. It is always marked as assumed.",
       "demoRoute": "/?sample=questions"
     },

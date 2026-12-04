@@ -82,7 +82,7 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(screen.getByRole('radio', { name: /^I want to validate my own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
     expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Let Copilot decide: How much time/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Let Agent 0 decide: How much time/ }))
     expect(screen.getByText(/Assumed by Copilot: About an hour/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Skip: Who will see/ }))
 

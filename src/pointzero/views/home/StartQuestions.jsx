@@ -129,7 +129,10 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       {extra}
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="home.questions.skip" size="sm" variant="tertiary" onClick={() => onAnswer(q.key, { value: null, by: 'skipped' })} aria-label={`Skip: ${q.title}`}>Skip</Button>
-        <Button pzId="home.questions.decide" size="sm" variant="tertiary" onClick={() => set(decideFor(q.key, answers), 'copilot')} aria-label={`Let Copilot decide: ${q.title}`}>Let Copilot decide</Button>
+        <Button pzId="home.questions.decide" size="sm" variant="tertiary" onClick={() => set(decideFor(q.key, answers), 'copilot')} aria-label={`Let Agent 0 decide: ${q.title}`}>
+          {/* "Let Agent .0 decide", the .0 as the mark (user, 2026-12-04). */}
+          <span aria-hidden="true" className="inline-flex items-center gap-1">Let Agent<LogoMark size={16} className="-ml-0.5" />decide</span>
+        </Button>
         {state && <span role="status" className="inline-flex flex-wrap items-center gap-2 text-caption text-ink">{answer?.by === 'copilot' && !q.options && <AiPill />}{state}</span>}
       </div>
     </fieldset>

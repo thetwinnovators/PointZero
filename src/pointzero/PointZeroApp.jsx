@@ -117,13 +117,14 @@ function Header() {
           data-pz-id="shell.copilot"
           onClick={togglePanel}
           aria-keyshortcuts="Control+K Meta+K"
-          title="Agent 0 (Ctrl+K or Cmd+K)"
+          title="Ask Agent 0 (Ctrl+K or Cmd+K)"
           className="pz-copilot-button group inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
           {/* "Agent" and then the .0 mark, read together as Agent 0 (user, 2026-12-04). */}
-          <span aria-hidden="true">Agent</span>
+          {/* "Ask Agent .0" (user, 2026-12-04). */}
+          <span aria-hidden="true">Ask Agent</span>
           <LogoMark size={20} tone="light" className="-ml-0.5 transition-transform duration-300 ease-out-soft group-hover:scale-110" />
-          <span className="sr-only">Agent 0</span>
+          <span className="sr-only">Ask Agent 0</span>
           <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>
         </button>
       </div>

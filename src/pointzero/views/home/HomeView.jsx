@@ -138,7 +138,7 @@ const FIRST_STEP = {
 /** The page title and lead for each step of the start (user, 2026-12-03). */
 const PAGE_TITLES = {
   start: { text: 'What problem are you working on', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
-  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let Copilot decide; you can change everything later.' },
+  questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let Agent 0 decide; you can change everything later.' },
   path: { text: 'Your path to an outcome', mark: '.', lead: 'What happens first, and the outputs you will get. Change any step, then start.' },
 }
 

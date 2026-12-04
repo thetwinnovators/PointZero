@@ -2,8 +2,8 @@
   "components": [
     {
       "id": "shell.copilot",
-      "label": "Agent 0",
-      "description": "The Agent 0 button at the right of the header: the word Agent and the .0 mark.",
+      "label": "Ask Agent 0",
+      "description": "The Ask Agent 0 button at the right of the header: the words Ask Agent and the .0 mark.",
       "does": "Opens or closes the Copilot panel. Ctrl+K (Cmd+K on a Mac) does the same.",
       "appearsOn": [
         "page.home",
