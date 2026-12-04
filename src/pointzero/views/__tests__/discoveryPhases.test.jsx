@@ -69,7 +69,7 @@ describe('Understand the business (phase 2)', () => {
     open('/sprints/c1?phase=business')
     expect(await screen.findByRole('heading', { level: 2, name: 'Understand the business' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()      // the screen's own button is the primary
-    expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bbg-primary\b/)
+    expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bbg-action\b/)
     expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(9)
     fireEvent.click(screen.getByRole('button', { name: 'Add to Value propositions' }))
     fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Patients choose Northwind for its friendly pharmacists.' } })

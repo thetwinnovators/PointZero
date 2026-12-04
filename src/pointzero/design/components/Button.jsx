@@ -1,6 +1,6 @@
 // src/pointzero/design/components/Button.jsx — the one button (PRD §7.6).
 //
-// Variants: primary (teal fill, one per screen), secondary (outline),
+// Variants: primary (the bright teal action fill with dark text, one per screen), secondary (outline),
 // tertiary (text), destructive (outline in the error colour). States:
 // hover, pressed, focus ring, disabled, loading. Minimum height 32 px
 // (PRD §7.7). `to` renders a router link styled as a button. `pzId` is the
@@ -15,7 +15,8 @@ const BASE = 'inline-flex items-center justify-center gap-2 rounded-md font-semi
 
 const VARIANTS = {
   // Not ready yet: an outline, no grey fill (user, 2026-12-02).
-  primary: 'border border-primary bg-primary text-page shadow-button hover:bg-primary-hover hover:shadow-raised active:bg-primary-pressed active:shadow-button disabled:border-ink-muted disabled:bg-transparent disabled:text-ink-muted aria-disabled:border-ink-muted aria-disabled:bg-transparent aria-disabled:text-ink-muted',
+  // The action fill (tokens.css) with dark text (user, 2026-12-04).
+  primary: 'border border-action bg-action text-heading shadow-button hover:bg-action-hover hover:shadow-raised active:bg-action-pressed active:shadow-button disabled:border-ink-muted disabled:bg-transparent disabled:text-ink-muted aria-disabled:border-ink-muted aria-disabled:bg-transparent aria-disabled:text-ink-muted',
   secondary: 'border border-primary text-primary bg-page shadow-card hover:bg-primary-tint hover:shadow-raised active:bg-primary-soft active:shadow-card disabled:border-line disabled:text-ink-muted disabled:bg-page',
   tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
   destructive: 'border border-drop-accent text-ink bg-page shadow-card hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',

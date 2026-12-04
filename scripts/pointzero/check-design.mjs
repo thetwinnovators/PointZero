@@ -326,6 +326,7 @@ export const PAIRS = [
   ...['page', 'subtle', 'primary-tint', 'copilot-tint', 'copilot-soft', 'build-tint', 'validate-tint', 'park-tint', 'drop-tint', 'provisional-tint']
     .map((bg) => ['ink', bg, 4.5, 'body text']),
   ...['primary', 'primary-hover', 'primary-pressed', 'copilot', 'build'].map((bg) => ['page', bg, 4.5, 'white text on a fill']),
+  ...['action', 'action-hover', 'action-pressed'].map((bg) => ['heading', bg, 4.5, 'dark text on a filled button']),
   ['primary', 'page', 4.5, 'link text'],
   ['ink', 'canvas', 4.5, 'text on the page background'],
   ['primary', 'canvas', 4.5, 'links on the page background'],

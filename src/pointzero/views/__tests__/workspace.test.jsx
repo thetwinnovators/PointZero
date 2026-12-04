@@ -58,7 +58,7 @@ describe('workspace', () => {
     expect(document.getElementById('nba-reason')).toBeNull()   // the header no longer carries the next step (user, 2026-12-03)
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
-    expect(gather[0].className).toMatch(/\bbg-primary\b/)
+    expect(gather[0].className).toMatch(/\bbg-action\b/)
     fireEvent.click(screen.getByRole('tab', { name: /Analyse/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=analyse')
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')   // elsewhere, the header leads there
