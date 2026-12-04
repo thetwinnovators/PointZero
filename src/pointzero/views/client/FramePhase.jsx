@@ -8,13 +8,15 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { Sparkles, Square } from 'lucide-react'
+import { FileText, Square } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { guessableFields, isGuess } from '../../core/intakeGuess.js'
 import { guessIntake } from './guessIntake.js'
+import { fillFromBrief } from './fillFromBrief.js'
+import { takeBriefProblem } from '../../core/briefFill.js'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { Section } from '../sprint/parts.jsx'
@@ -48,6 +50,9 @@ export default function FramePhase({ s }) {
   const anon = item.anonymize ?? { enabled: false, alias: '' }
   const [remote, setRemote] = useState(false)
   const [guessing, setGuessing] = useState(false)
+  // Fill from the brief (user, 2026-12-04): the brief's problem statement waits here for Use it or Keep mine.
+  const [filling, setFilling] = useState(false)
+  const [offer, setOffer] = useState(null)        // { text, names }
   const abort = useRef(null)
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => { attachmentInfo().then((i) => setRemote(!!i?.ollamaRemote)).catch(() => {}) }, [])
@@ -81,15 +86,42 @@ export default function FramePhase({ s }) {
   }
   const canGuess = guessableFields(item).length > 0 && !!String(profile.problemYours ?? '').trim()
 
+  /** Fill from the brief (core/briefFill.js): the model copies the facts the client's files state, each Known (from client). */
+  async function fillBrief() {
+    const ctrl = new AbortController()
+    abort.current = ctrl
+    setFilling(true)
+    setOffer(null)
+    try {
+      const r = await fillFromBrief(s, { signal: ctrl.signal })
+      if (r.stopped) showToast({ severity: 'info', title: 'Reading stopped', body: 'Nothing was filled in.', durationMs: 4000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000 })
+      else {
+        if (r.offer) setOffer({ text: r.offer, names: r.names })
+        showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
+          body: `Marked From the client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Frame.' : ''}`, durationMs: 8000 })
+      }
+      return r
+    } finally {
+      setFilling(false)
+      abort.current = null
+    }
+  }
+
   // Do it for me on the home page (user, 2026-12-02) arrives here asking for a guess, once.
   const location = useLocation()
   const navigate = useNavigate()
   const asked = useRef(false)
   useEffect(() => {
-    if (asked.current || !location.state?.guessIntake) return
+    const want = location.state ?? {}
+    if (asked.current || !(want.guessIntake || want.fillFromBrief)) return
     asked.current = true
     navigate(location.pathname + location.search, { replace: true, state: null })
-    if (canGuess) setTimeout(guess, 0) // after the first paint; not cleared, so StrictMode cannot cancel it
+    // Files uploaded on the start (user, 2026-12-04) are read first; a guess then fills only what they left empty.
+    setTimeout(async () => { // after the first paint; not cleared, so StrictMode cannot cancel it
+      if (want.fillFromBrief) await fillBrief()
+      if (want.guessIntake && guessableFields(s.latest.current).length > 0) await guess()
+    }, 0)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
@@ -129,10 +161,28 @@ export default function FramePhase({ s }) {
           <h2 className="text-h2 text-heading">Frame</h2>
           <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button pzId="frame.guess" variant="secondary" icon={PointIcon} onClick={guess} disabled={guessing || !canGuess}>Guess the rest</Button>
-            <p className="text-caption font-normal text-ink-soft">{canGuess ? 'The model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
+            <Button pzId="frame.fill-brief" variant="secondary" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
+            <Button pzId="frame.guess" variant="secondary" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
+            <p className="basis-full text-caption font-normal text-ink-soft">Fill from the brief reads the client&apos;s files in Files that Agent .0 may read, and copies only what they say. {canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
           </div>
         </div>
+
+        {filling && (
+          <Generating label="Reading the brief…"
+            action={<Button pzId="frame.fill-brief.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
+        )}
+
+        {offer && (
+          <div data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 rounded-md border border-line bg-page px-4 py-4 shadow-card">
+            <p className="text-body font-semibold text-heading">The problem, as the brief describes it</p>
+            <p className="max-w-[80ch] text-body text-ink">{offer.text}</p>
+            <p className="text-caption font-normal text-ink-soft">From {offer.names.join(', ')}. Use it as the problem in your words, or keep yours.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button pzId="frame.brief-problem.use" variant="primary" size="sm" onClick={() => { s.save(takeBriefProblem(s.latest.current, offer.text, offer.names)); setOffer(null) }}>Use it</Button>
+              <Button pzId="frame.brief-problem.keep" variant="tertiary" size="sm" onClick={() => setOffer(null)}>Keep mine</Button>
+            </div>
+          </div>
+        )}
 
         {guessing && (
           <Generating label="Guessing the empty fields…"
@@ -144,7 +194,7 @@ export default function FramePhase({ s }) {
             <div className="flex flex-col gap-5">
               {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
                 <p data-pz-id="frame.intake.guessed" role="note" className="flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
-                  <Sparkles size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
+                  <PointIcon size={16} className="mt-1 shrink-0 text-primary" />
                   <span>Fields marked Assumed by AI were guessed by the model. Check each one with the client, then say where it came from.</span>
                 </p>
               )}
@@ -186,6 +236,9 @@ export default function FramePhase({ s }) {
                         </>
                       )}
                     </div>
+                    {!empty && state === 'known-client' && ku[f.key]?.source && (
+                      <p data-pz-id="frame.intake.brief-source" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">Source: {ku[f.key].source}</p>
+                    )}
                     {!empty && state === 'known-public' && (
                       <TextField
                         pzId="frame.intake.source"

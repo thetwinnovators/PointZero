@@ -14,6 +14,7 @@ import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, C
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import PathScreen from './PathScreen.jsx'
+import DownloadArtifact from './DownloadArtifact.jsx'
 import { outputRows, outputCounts, planOf, selectionOf, changePath, keepAsIs, derivedSelection, STATUS } from '../../core/outputState.js'
 import { recommend } from '../../core/questionnaire.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
@@ -43,7 +44,7 @@ const PHASE_NAME = {
   frame: 'Frame', business: 'Understand the business', users: 'Understand users and intents', research: 'CX and UX research', validate: 'Hypotheses and validation plan',
 }
 
-function Row({ row, client, busy, onShow, onRegenerate, onKeep }) {
+function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
   const stageOut = row.kind === 'stage'
   const canRegenerate = !!onRegenerate && stageOut && row.home && (row.status === 'stale' || row.status === 'done') && !busy
   return (
@@ -78,6 +79,7 @@ function Row({ row, client, busy, onShow, onRegenerate, onKeep }) {
           )}
         </div>
       )}
+      <DownloadArtifact item={item} outputKey={row.key} name={row.name} />
     </li>
   )
 }
@@ -161,7 +163,7 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
             </div>
             <ol className="-mx-6 flex flex-col border-t border-line">
               {rows.map((r) => (
-                <Row key={r.key} row={r} client={client} busy={s.running || !!s.generating}
+                <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating}
                   onShow={(phase) => { close(); onShow(phase) }}
                   onRegenerate={onRegenerate ? (ref) => { close(); onRegenerate(ref) } : null}
                   onKeep={(key) => s.save(keepAsIs(s.latest.current ?? item, key))} />

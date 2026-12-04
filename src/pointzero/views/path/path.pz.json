@@ -51,7 +51,9 @@
       "label": "Key to the tags",
       "description": "One line under The outputs you will get, explaining the AI and Hypothesis tags on the tiles.",
       "does": "Says what the tags mean: AI marks an output the AI writes for you to check, not one it chose; Hypothesis marks a best guess.",
-      "appearsOn": ["page.home"],
+      "appearsOn": [
+        "page.home"
+      ],
       "help": "Read the key to see what the AI and Hypothesis tags on each output mean.",
       "explain": "You choose the outputs. The AI tag only says the AI drafts that output; a Hypothesis stays a guess until real people confirm it."
     },
@@ -872,6 +874,26 @@
       ],
       "help": "Use it when the change does not affect this output.",
       "explain": "The output itself is not changed."
+    },
+    {
+      "id": "outputs.download",
+      "label": "Download an output",
+      "description": "PDF, HTML and Markdown buttons for one output, in Your outputs and beside the canvas and the journey map.",
+      "does": "Saves that output on its own as a file. The PDF is printed from the HTML; a client project is masked when Anonymize is on.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select PDF, HTML or Markdown to save the output as a file.",
+      "explain": "Each file holds only that output, with its hypothesis and AI labels. They are shown once the output has something in it."
     },
     {
       "id": "outputs.edit",

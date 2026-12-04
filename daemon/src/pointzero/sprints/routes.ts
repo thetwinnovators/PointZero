@@ -3,6 +3,7 @@
 //   GET    /sprints                 list (limit, offset)
 //   GET    /sprints/:id             one sprint, 404 when absent
 //   GET    /sprints/:id/export-pdf  the sprint as a PDF
+//   POST   /export/html-pdf         one output's HTML (made in the browser) as a PDF
 //   PUT    /sprints/:id             upsert; fields outside FIELDS are dropped with a warning
 //   DELETE /sprints/:id
 //   POST   /sprints/import          bulk upsert of items the browser held while the server was down
@@ -87,6 +88,37 @@ export function registerSprintRoutes(
         .send(bytes)
     } catch (err: any) {
       req.log.error({ err }, 'project pdf export failed')
+      return reply.code(500).send({ error: String(err?.message ?? err) })
+    }
+  })
+
+  // One output of a project as a PDF (user, 2026-12-04: download any artifact as
+  // PDF, HTML or Markdown). The browser builds the artifact's HTML, the same file
+  // it offers as HTML; this prints it. The page runs no script and reaches no
+  // network (htmlToPdf), so the HTML it is sent cannot fetch or do anything.
+  app.post('/export/html-pdf', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
+    if (!requireAuth(req, reply)) return
+    const body = (req.body ?? {}) as Record<string, unknown>
+    const html = typeof body['html'] === 'string' ? body['html'] : ''
+    if (!html.trim()) return reply.code(400).send({ error: 'html required' })
+    const title = String(body['title'] ?? 'PointZero export').replace(/[\r\n]+/g, ' ').slice(0, 200)
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const small = 'font-family: Arial, sans-serif; font-size: 8pt; color: #5C6670; width: 100%; padding: 0 14mm;'
+    try {
+      const { htmlToPdf } = await import('../report/htmlPdf.js')
+      const bytes = await htmlToPdf(html, {
+        title,
+        subject: 'PointZero project export',
+        stamp: new Date(0),
+        running: {
+          header: `<div style="${small}">${esc(title)}</div>`,
+          footer: `<div style="${small} text-align: right;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>`,
+          margin: { top: '16mm', right: '14mm', bottom: '16mm', left: '14mm' },
+        },
+      })
+      return reply.header('content-type', 'application/pdf').send(bytes)
+    } catch (err: any) {
+      req.log.error({ err }, 'artifact pdf export failed')
       return reply.code(500).send({ error: String(err?.message ?? err) })
     }
   })

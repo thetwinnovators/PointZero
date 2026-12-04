@@ -16,7 +16,7 @@ export default function HealthBanner() {
   if (!h || h.state === 'ok' || h.state === 'disabled') return null
   return (
     <div role="alert" className="border-b border-drop-accent bg-drop-tint">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-3 px-6 py-2">
+      <div className="flex w-full flex-wrap items-center gap-3 px-10 py-2">
         <AlertOctagon size={18} strokeWidth={1.5} className="flex-shrink-0 text-drop-accent" aria-hidden="true" />
         <p className="min-w-0 flex-1 text-body text-ink"><span className="font-medium">The model is not ready. </span>{h.message}</p>
         {pathname !== '/settings' && <Button pzId="shell.health.pick-model" variant="secondary" size="sm" icon={Settings2} to="/settings">Pick a model</Button>}

@@ -48,6 +48,9 @@ import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
 import { Sparkles, MousePointerClick } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
+import { StartFilesButton, StartFilesList } from './StartFiles.jsx'
+import { uploadStartFiles } from './startFileUpload.js'
+import { useAgentTitle } from './useAgentTitle.js'
 import { ZERO } from '../../design/components/logoPaths.js'
 
 // The landing page's waves load after the page, as their own chunk.
@@ -168,6 +171,19 @@ export default function HomeView() {
   const [touched, setTouched] = useState(false)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Files chosen on the start (user, 2026-12-04), attached once the project exists.
+  const [files, setFiles] = useState([])
+  const filesRef = useRef(files)
+  useEffect(() => { filesRef.current = files }, [files])
+  /** Attach the files chosen on the start; resolves to how many were attached. */
+  async function attachStartFiles(id) {
+    const list = filesRef.current
+    if (!list.length) return 0
+    const failed = await uploadStartFiles(id, list)
+    if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them in Files in the project.` })
+    else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: 'Agent .0 can read them. They are in Files in the project.', durationMs: 4000 })
+    return list.length - failed.length
+  }
   const [inProgress, setInProgress] = useState(null)
   const [taken, setTaken] = useState([])          // names already in use, so a proposed name can be made unique
   // The panel's entrance plays once, on load (user, 2026-12-02).
@@ -226,7 +242,9 @@ export default function HomeView() {
 
   const anonNow = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
   // One proposed name for either kind of project, from your own words (usability test, 2026-12-03).
-  const proposed = type === 'client' ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement)
+  // Agent .0 proposes a name in context once you pause (user, 2026-12-04); the code's name stands until then.
+  const agentTitle = useAgentTitle({ statement, client: type === 'client', clientName: clientName.trim(), anonymize: anonNow, off: titleEdited || step !== 'start' })
+  const proposed = agentTitle.title || (type === 'client' ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement))
   const effectiveTitle = titleEdited ? title : proposed
   const research = all.research?.value === 'yes'
 
@@ -257,6 +275,7 @@ export default function HomeView() {
       const start = path ? { projectType: 'idea', desiredOutputs: outputs.map((key) => ({ key, name: outputOf(key).name })), pathPlan: pathPlanOf(path, { at, change: 'approved in Do it for me' }) } : {}
       const created = withOrigins({ ...createItem(t, problemStatement), ...start, deepResearchEnabled: false, researchSettings: null }, origin)
       await saveItem(created)
+      await attachStartFiles(created.id)
       return created.id
     },
   }), [effectiveTitle, statement, research, origin])
@@ -323,31 +342,34 @@ export default function HomeView() {
         // A name you typed is yours (masked if Anonymize is on); a proposed one gets a date if it clashes.
         const typed = titleEdited && title.trim() ? maskClient(title.trim(), { clientProfile: { clientName: name }, anonymize: anon }) : null
         item = withOrigins({
-          ...createItem(typed ?? uniqueName(clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: modeForType(type), type }),
-          titleSource: typed ? 'user' : 'proposed',
+          ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: modeForType(type), type }),
+          // Agent .0's name counts as one you chose: Frame does not swap it for the code's (ownName).
+          titleSource: typed ? 'user' : agentTitle.title ? 'suggested' : 'proposed',
           ...start,
           clientProfile: { problemYours: text, ...(name ? { clientName: name } : {}) },
           // What you typed about the problem and the client's name came from
           // you; the rest of the intake waits on the next screen.
           knownUnknown: { problemYours: { state: 'known-client' }, ...(name ? { clientName: { state: 'known-client' } } : {}) },
           anonymize: anon,
-        }, { ...origin, title: 'you' })
+        }, { ...origin, title: !typed && agentTitle.title ? 'ai' : 'you' })
       } else {
         // researchSettings.enabled is what the server checks before any web
         // search; deepResearchEnabled is kept for older readers.
         item = withOrigins({
           ...createItem(titleEdited ? effectiveTitle.trim() : uniqueName(effectiveTitle.trim(), taken), text, { mode: modeForType(type), type }),
-          titleSource: titleEdited ? 'user' : 'proposed',
+          titleSource: titleEdited ? 'user' : agentTitle.title ? 'suggested' : 'proposed',
           ...start,
           deepResearchEnabled: research, researchSettings: research ? { enabled: true, timeRange: 'year' } : null,
-        }, origin)
+        }, !titleEdited && agentTitle.title ? { ...origin, title: 'ai' } : origin)
       }
       await saveItem(item)
+      const attached = await attachStartFiles(item.id)
       if (draft) {
         showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
         navigate('/ideas')
       } else if (type === 'client') {
-        navigate(`/sprints/${item.id}?phase=frame`, guess ? { state: { guessIntake: true } } : undefined)
+        // A brief uploaded on the start fills Frame as it opens (user, 2026-12-04).
+        navigate(`/sprints/${item.id}?phase=frame`, guess || attached ? { state: { guessIntake: guess, fillFromBrief: attached > 0 } } : undefined)
       } else {
         navigate(`/sprints/${item.id}?run=questions`)
       }
@@ -395,8 +417,12 @@ export default function HomeView() {
           lead
           required={type !== 'client'}
           value={effectiveTitle}
+          aiFilled={!titleEdited && !!agentTitle.title}
           onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
-          hint={titleEdited || !statement.trim() ? undefined : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
+          hint={titleEdited || !statement.trim() ? undefined
+            : agentTitle.busy ? 'Agent .0 is proposing a name from what you wrote…'
+              : agentTitle.title ? `Proposed by Agent .0 from what you wrote.${type === 'client' ? ' Optional;' : ''} Change it if you like.`
+                : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
           error={tried && type !== 'client' && titleCheck.errors.title}
           maxLength={160}
         />
@@ -444,7 +470,11 @@ export default function HomeView() {
         </div>
 
 
+        <StartFilesList files={files} onFiles={setFiles} />
+
         <div className="flex flex-wrap items-center justify-end gap-3">
+          {/* Upload files at the far left (user, 2026-12-04). */}
+          <span className="mr-auto"><StartFilesButton files={files} onFiles={setFiles} disabled={busy} /></span>
           {/* Do it for me sits beside Continue (user, 2026-12-02). */}
           <Button pzId="home.composer.do-it" size="lg" variant="secondary" icon={MousePointerClick} onClick={() => startDoIt({ request: statement, research: false })} disabled={busy}>
             Do it for me

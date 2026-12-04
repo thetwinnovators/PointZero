@@ -28,6 +28,7 @@ import { addReviewItems, newReviewItem } from '../../core/review.js'
 import { saveBlob } from './downloads.js'
 import { streamChat } from '../../lib/llm/ollama.js'
 import { showToast } from '../../ui/toastStore.js'
+import { mb, toBase64 } from '../../ui/fileData.js'
 
 const REMEMBER_KEY = 'pz_attach_choice'
 const readRemembered = () => { try { return localStorage.getItem(REMEMBER_KEY) } catch { return null } }
@@ -36,13 +37,6 @@ const CHOICES = [
   { id: 'stored_only', label: 'Upload file for future context', hint: 'Stored with the project. Agent .0 does not read it until you allow it.' },
 ]
 
-const mb = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-const toBase64 = (file) => new Promise((resolve, reject) => {
-  const r = new FileReader()
-  r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''))
-  r.onerror = () => reject(r.error ?? new Error('The file could not be read from your disk.'))
-  r.readAsDataURL(file)
-})
 
 /** Copilot's summary of a readable file, through the same permission-checked retrieval (AT-13). */
 async function summarize(sprintId, a) {

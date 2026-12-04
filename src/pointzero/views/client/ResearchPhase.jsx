@@ -28,6 +28,7 @@ import { researchPlan, planMarkdown } from '../../core/researchPlan.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { fileName, saveBlob } from '../sprint/downloads.js'
 import EntryCard from './EntryCard.jsx'
+import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import EntryForm from './EntryForm.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
 
@@ -193,14 +194,16 @@ export default function ResearchPhase({ s, next }) {
           {adding === 'stage' && form('journeys', { fixed: { kind: 'stage', personaId }, initial: { kind: 'stage' }, label: 'Add the stage' })}
           {journey.stages.length ? (
             <>
-              <EmotionLine curve={emotionCurve(item, personaId)} />
               <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="pz-bleed flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
                 <div className="flex flex-col gap-0.5">
                   <h3 id="jmap-h" className="text-h3 text-heading">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
                   <p className="max-w-[80ch] text-caption font-normal text-ink-soft">
                     Stages run left to right; each row is a lane. Every cell carries its own label.
                     {pendingJ > 0 ? ` ${pendingJ} ${pendingJ === 1 ? 'draft waits' : 'drafts wait'} for review: marked Pending review, they count for nothing until you accept them.` : ''}
                   </p>
+                </div>
+                <DownloadArtifact item={item} outputKey="journey" name="Journey map" />
                 </div>
                 <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
                   <table className="w-full border-collapse text-left text-body text-ink" style={{ minWidth: `${160 + journey.stages.length * 260}px` }}>
@@ -242,6 +245,8 @@ export default function ResearchPhase({ s, next }) {
                   </table>
                 </div>
               </section>
+              {/* Under the map it is drawn from (user, 2026-12-04). */}
+              <EmotionLine curve={emotionCurve(item, personaId)} />
             </>
           ) : adding !== 'stage' && (
             <EmptyState icon={Route} title="No journey for this persona yet">Draft it from the persona and the client&apos;s steps, or add the first stage: where does their journey start?</EmptyState>

@@ -44,7 +44,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
       data-pz-lit={lit || undefined}
-      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
+      className={`@container flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <HypothesisBadge status={h.status} />
@@ -59,7 +59,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       ) : (
         <>
           <p className="text-body font-medium text-ink">{h.statement}</p>
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid gap-3 @2xl:grid-cols-2">
             <Fact label="Confidence (computed by PointZero)"><span className="font-data">{conf.level}</span>: {conf.reason}</Fact>
             <Fact label="Based on">{basisText(h)}</Fact>
             {h.method && <Fact label="How to check it">{h.method}</Fact>}
@@ -70,7 +70,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       )}
 
       {!editing && pending && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <Button pzId="validate.hypothesis.accept" data-pz-entity-id={h.id} variant="secondary" size="sm" icon={Check} onClick={() => onAccept()}>Accept</Button>
           <Button pzId="validate.hypothesis.edit" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Edit, then accept</Button>
           <Button pzId="validate.hypothesis.reject" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
@@ -78,7 +78,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       )}
 
       {!editing && !pending && (
-        <div className="flex flex-col gap-3 border-t border-line pt-3">
+        <div className="mt-auto flex flex-col gap-3 border-t border-line pt-3">
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5">
               <span className="text-caption text-ink-soft" id={`risk-${h.id}`}>Risk if it is wrong</span>

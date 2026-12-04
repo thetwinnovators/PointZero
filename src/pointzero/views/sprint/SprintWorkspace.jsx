@@ -172,7 +172,7 @@ export default function SprintWorkspace() {
   }
   if (!item) {
     return (
-      <div className="mx-auto max-w-[1280px] space-y-3 px-6 py-8" role="status" aria-label="Loading the project">
+      <div className="w-full space-y-3 px-10 py-8" role="status" aria-label="Loading the project">
         <Skeleton className="h-8 w-80" /><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" />
       </div>
     )
@@ -210,7 +210,7 @@ export default function SprintWorkspace() {
             name, its status, then Outputs and the PDF. The next step is not up
             here; it sits at the end of the phase, by the work it follows. */}
         {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-2 px-6">
+        <div className="flex w-full flex-col gap-2 px-10">
           <div className="my-10 flex flex-wrap items-center gap-x-3 gap-y-2">
             <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
               <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
@@ -242,7 +242,7 @@ export default function SprintWorkspace() {
       </div>
 
       {isPractice(item) && <PracticeBanner />}
-      <div ref={phaseRegion} role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
+      <div ref={phaseRegion} role="region" className="w-full px-10 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
         {s.generateError && (
           <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
             <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />

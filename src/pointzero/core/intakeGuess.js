@@ -12,6 +12,10 @@ import { INTAKE_FIELDS, clientFacts, maskClient } from './clientDiscovery.js'
 
 /** Said when the model's answer is not the JSON asked for (shared with clientResearch.js). */
 export const BAD_SHAPE = 'The model did not answer in the expected shape.'
+/** Said when the model sends back nothing (shared with Fill from the brief). */
+/** Said when a thinking model used its whole answer on thinking. */
+export const ALL_THINKING = 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.'
+export const NOTHING_BACK = 'The model sent back nothing. Ollama may be offline, or the model failed to load.'
 
 const NEVER = new Set(['clientName', 'problemYours', 'problemClient', 'links'])
 

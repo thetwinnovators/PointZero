@@ -3,7 +3,7 @@
 // section drafts do. What the model is sent is masked when Anonymize is on.
 
 import { streamChat } from '../../lib/llm/ollama.js'
-import { applyGuess, guessMessages, parseGuess } from '../../core/intakeGuess.js'
+import { applyGuess, guessMessages, parseGuess, NOTHING_BACK, ALL_THINKING } from '../../core/intakeGuess.js'
 
 /** Ask the model, save the guesses. Returns { filled, problem, stopped }. */
 export async function guessIntake(s, { signal } = {}) {
@@ -20,8 +20,8 @@ export async function guessIntake(s, { signal } = {}) {
   if (error) return { filled: [], problem: error, stopped: false }
   if (!raw) {
     return { filled: [], stopped: false, problem: meta.thinking
-      ? 'The model spent its whole answer thinking and wrote nothing. Pick a non-thinking model in Settings.'
-      : 'The model sent back nothing. Ollama may be offline, or the model failed to load.' }
+      ? ALL_THINKING
+      : NOTHING_BACK }
   }
   const { values, problem } = parseGuess(raw, s.latest.current)
   if (problem) return { filled: [], problem, stopped: false }

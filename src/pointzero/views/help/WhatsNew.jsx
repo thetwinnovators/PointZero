@@ -36,7 +36,7 @@ export function WhatsNewBanner() {
   const dismiss = () => { markSeen(); setSeen(notes.version) }
   return (
     <div role="region" aria-label="What's new" className="border-b border-line bg-copilot-tint">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-3 px-6 py-2">
+      <div className="flex w-full flex-wrap items-center gap-3 px-10 py-2">
         <Sparkle size={16} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
         <p className="flex-1 text-body text-ink">
           PointZero has {notes.added.length} new things{pages.length ? `, including ${pages.join(', ')}` : ''}.

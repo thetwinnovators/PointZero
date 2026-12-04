@@ -178,7 +178,7 @@
   .pz-bleed {
     width: var(--pz-page-w, 100%);
     margin-inline: calc(50% - var(--pz-page-w, 100%) / 2);
-    padding-inline: 1.5rem;
+    padding-inline: 2.5rem;
   }
 
   /* Loading placeholders: a slow sweep of the page colour across a line-grey block. */

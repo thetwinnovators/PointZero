@@ -85,7 +85,7 @@ function Header() {
   const review = useReviewCount()
   return (
     <header className="sticky top-0 z-30 bg-ink">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-4 md:gap-8 md:px-6">
+      <div className="flex h-14 w-full items-center gap-4 px-4 md:gap-8 md:px-10">
         <Link to="/" data-pz-id="shell.home" className="flex flex-shrink-0 items-center" aria-label="PointZero home">
           <LogoLockup height={32} tone="light" className="hidden sm:block" />
           <LogoMark size={28} tone="light" className="sm:hidden" />

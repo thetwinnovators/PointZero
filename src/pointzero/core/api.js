@@ -188,6 +188,26 @@ export async function exportSprintPdf(id, { skip = [] } = {}) {
   return res.blob()
 }
 
+/**
+ * One output's HTML as a PDF, printed by the server (user, 2026-12-04). Throws
+ * with `status` set, so a server without the route (404) can be told apart.
+ */
+export async function exportHtmlPdf(html, title) {
+  const send = async (token) => fetch(`${BASE}/export/html-pdf`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ html, title }),
+  })
+  let res = await send(await getToken())
+  if (res.status === 401) { _tokenCache = null; res = await send(await getToken()) }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try { const body = await res.json(); if (body?.error) detail = body.error } catch { /* not JSON */ }
+    throw Object.assign(new Error(detail), { status: res.status })
+  }
+  return res.blob()
+}
+
 // ── Attachments (unattended update §3) ──
 // Copilot reads files only through retrieveAttachments: the server returns
 // passages from files marked "Copilot can read", and names (never text) of

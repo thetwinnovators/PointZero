@@ -118,7 +118,7 @@ export default function ClientWorkspace({ s, headRef }) {
   return (
     <div ref={pageRef} className="flex flex-col">
       <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
+        <div className="flex w-full flex-col gap-3 px-10 pt-3">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
             <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
             <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
@@ -139,7 +139,7 @@ export default function ClientWorkspace({ s, headRef }) {
       </div>
 
       {isPractice(item) && <PracticeBanner client />}
-      <div ref={phaseRegion} role="region" className="mx-auto w-full max-w-[1280px] px-6 py-8 outline-none" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
+      <div ref={phaseRegion} role="region" className="w-full px-10 py-8 outline-none" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}

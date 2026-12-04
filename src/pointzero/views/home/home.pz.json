@@ -321,6 +321,39 @@
       "help": "Use Back to change what you wrote.",
       "explain": "Your answers are kept; questions that what you wrote now answers are dropped.",
       "demoRoute": "/?sample=questions"
+    },
+    {
+      "id": "home.composer.upload",
+      "label": "Upload files",
+      "description": "The Upload files button at the left of the start's actions.",
+      "does": "Lets you choose up to 5 files, such as a client's brief or request for service. They are attached to the project when it is created.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Select Upload files and choose PDF, DOCX, TXT, Markdown or CSV files. They are listed above the buttons until the project is created.",
+      "explain": "The files are uploaded as \"Upload and read file\", so Agent .0 can read them. Change that, or add more files, in Files in the project."
+    },
+    {
+      "id": "home.composer.file",
+      "label": "File to attach",
+      "description": "One file chosen on the start, with its size.",
+      "does": "Shows a file that will be attached when the project is created.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Check the list before you continue; remove a file you chose by mistake.",
+      "explain": "Nothing is uploaded until the project is created."
+    },
+    {
+      "id": "home.composer.file-remove",
+      "label": "Remove file",
+      "description": "The Remove button on a chosen file.",
+      "does": "Takes the file off the list. Nothing was uploaded yet, so nothing is deleted.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Select Remove to leave that file out.",
+      "explain": "The file on your computer is not touched."
     }
   ]
 }

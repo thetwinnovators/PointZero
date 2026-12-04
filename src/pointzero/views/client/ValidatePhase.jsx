@@ -116,7 +116,7 @@ export default function ValidatePhase({ s, next }) {
               <h3 id="drafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
               <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
             </div>
-            {drafts.map(card)}
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{drafts.map(card)}</div>
           </section>
         )}
 
@@ -126,7 +126,7 @@ export default function ValidatePhase({ s, next }) {
               <h3 id="register-h" className="text-h3 text-heading">Register ({accepted.length})</h3>
               <p className="text-caption font-normal text-ink-soft">Highest priority first: a high risk if wrong and little to back it.</p>
             </div>
-            {accepted.map(card)}
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{accepted.map(card)}</div>
           </section>
         ) : !drafts.length && !adding && (
           <EmptyState icon={Lightbulb} title="No hypotheses yet">

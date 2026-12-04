@@ -66,6 +66,72 @@
       "explain": "The model uses what it knows about the organisation, or what is typical for a business like it. It can be wrong, which is why every guess is marked Assumed."
     },
     {
+      "id": "frame.fill-brief",
+      "label": "Fill from the brief",
+      "description": "The Fill from the brief button at the top of Frame.",
+      "does": "Reads the client's files that Agent .0 may read, and fills the Frame facts they state, each marked From the client with the file as its source.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Upload the brief in Files with \"Upload and read file\", then select Fill from the brief. It also runs by itself when you upload files on the start.",
+      "explain": "The model may only copy or summarise what the files say; a fact they do not cover stays empty. What you typed is never replaced; a model guess is."
+    },
+    {
+      "id": "frame.fill-brief.stop",
+      "label": "Stop",
+      "description": "Stops Fill from the brief.",
+      "does": "Stops the model reading the brief. Nothing is filled in.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select Stop if it is taking too long.",
+      "explain": "Run it again at any time."
+    },
+    {
+      "id": "frame.brief-problem",
+      "label": "The problem, as the brief describes it",
+      "description": "The brief's own problem statement, shown after Fill from the brief when you already wrote one.",
+      "does": "Offers the brief’s problem statement in place of yours.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Read it against yours, then choose Use it or Keep mine.",
+      "explain": "The problem in your words is never replaced without your choice: PointZero builds every hypothesis from it."
+    },
+    {
+      "id": "frame.brief-problem.use",
+      "label": "Use it",
+      "description": "Uses the brief's problem statement.",
+      "does": "Makes it the problem in your words and the project's problem statement, marked From the client.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select Use it if the brief says it better.",
+      "explain": "You can still edit it in the field."
+    },
+    {
+      "id": "frame.brief-problem.keep",
+      "label": "Keep mine",
+      "description": "Dismisses the brief's problem statement.",
+      "does": "Keeps your problem statement as it is.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select Keep mine to leave yours.",
+      "explain": "Fill from the brief can offer it again."
+    },
+    {
+      "id": "frame.intake.brief-source",
+      "label": "Source",
+      "description": "The file a fact came from.",
+      "does": "Shows which file a fact was taken from, and when.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Check the fact against that file.",
+      "explain": "Written by Fill from the brief."
+    },
+    {
       "id": "frame.guess.stop",
       "label": "Stop",
       "description": "Shown while the model is guessing.",

@@ -19,9 +19,14 @@ import {
   CANVAS, INFLUENCE, SECTIONS, entries, accepted, businessSummary, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, moveEntry,
 } from '../../core/discovery.js'
 import EntryCard from './EntryCard.jsx'
+import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import BusinessSummary from './BusinessSummary.jsx'
 import EntryForm from './EntryForm.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
+
+/** The output each section downloads as (user, 2026-12-04). */
+const OUTPUT_OF = { canvas: 'businessModel', operations: 'operations', stakeholders: 'stakeholders' }
+const OUTPUT_NAME = { canvas: 'Business model', operations: 'Operations map', stakeholders: 'Stakeholder map' }
 
 const TABS = [
   { value: 'canvas', label: 'Business model', icon: Building },
@@ -122,7 +127,10 @@ export default function BusinessPhase({ s, next }) {
           </section>
         )}
 
-        <p className="text-caption font-normal text-ink-soft">{READ[section]}</p>
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{READ[section]}</p>
+          <DownloadArtifact item={item} outputKey={OUTPUT_OF[section]} name={OUTPUT_NAME[section]} />
+        </div>
 
         {section === 'canvas' && (
           <div className="pz-bleed grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
