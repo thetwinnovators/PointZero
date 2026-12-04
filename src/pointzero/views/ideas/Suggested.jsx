@@ -24,11 +24,16 @@ function interestsOf(summary) {
   }).filter(Boolean)
 }
 
+// The card's type hierarchy (user, 2026-12-04): the title at h3 in the
+// heading colour; each section label a small semibold capital "eyebrow", so it
+// reads as a label and not as text; the content at body size and weight.
+const LABEL = 'text-caption font-semibold uppercase tracking-[0.06em] text-ink'
+
 function Part({ label, text, lines }) {
   const clamp = lines === 2 ? 'line-clamp-2' : 'line-clamp-3'
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-caption text-ink">{label}</dt>
+    <div className="flex flex-col gap-1">
+      <dt className={LABEL}>{label}</dt>
       <dd className={`${clamp} text-ink`} title={text || undefined}>{text || '—'}</dd>
     </div>
   )
@@ -59,19 +64,19 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
             <AiPill detail="Drafted by Agent .0 from your interests. The problem and why now are its own words, with no source behind them." />
             <span className="rounded-sm border border-line bg-subtle px-1.5 text-caption text-ink">Hypothesis</span>
           </div>
-          <h3 className="text-lead font-semibold text-heading">{f.title}</h3>
+          <h3 className="text-h3 text-heading">{f.title}</h3>
           {/* Streamlined for three columns (user, 2026-12-04): each part as a
               short labelled block, long text clamped; the title attribute keeps
               the whole text on hover. */}
-          <dl className="flex flex-col gap-3 text-body">
+          <dl className="flex flex-col gap-4 text-body">
             <Part label="Problem" text={f.problem} lines={3} />
             <Part label="Who it affects" text={f.target} lines={2} />
             <Part label="Proposed solution" text={f.wedge} lines={3} />
             {item.shortSummary && <Part label="Why now" text={item.shortSummary} lines={2} />}
           </dl>
           {interests.length > 0 && (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-caption text-ink">Inspired by your interests</p>
+            <div className="flex flex-col gap-2">
+              <p className={LABEL}>Inspired by your interests</p>
               <ul className="flex flex-wrap gap-1.5">
                 {interests.map((t, i) => (
                   <li key={i} className="inline-flex h-6 max-w-full items-center truncate rounded-pill bg-subtle px-2 text-caption text-ink" title={t}>{t}</li>
