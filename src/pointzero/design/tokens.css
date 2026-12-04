@@ -92,12 +92,13 @@
   --color-primary-tint: #E8F6F7; /* selected rows, active step */
   --color-primary-soft: #BFDBDC;
   --color-focus: #0097AC;        /* links and the focus ring */
-  /* Filled (primary) buttons (user, 2026-12-04): #0097AC with dark text, which
-     passes 4.5:1 where white would not. Hover and pressed get lighter, not
-     darker, so the dark text keeps its contrast. */
+  /* Filled (primary) buttons (user, 2026-12-04): #0097AC with white text, by
+     the user's choice. White on it is about 3.5:1, under WCAG AA's 4.5:1 for
+     16 px text; a known exception in the design check. Hover and pressed are
+     darker, which raises the contrast. */
   --color-action: #0097AC;
-  --color-action-hover: #1FA6B9;
-  --color-action-pressed: #3FB3C3;
+  --color-action-hover: #00869A;
+  --color-action-pressed: #007586;
 
   /* ── Colour: Copilot (Copilot update §7) ─────────────────────────────── */
   --color-copilot: #881E87;

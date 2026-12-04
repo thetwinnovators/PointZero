@@ -61,7 +61,8 @@ export function Meter({ value, label, valueText }) {
 
 export function EmptyState({ icon: Icon, title, children, action }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-ink-muted px-6 py-12 text-center">
+    // A very light teal behind every empty state (user, 2026-12-04).
+    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-ink-muted bg-primary-tint px-6 py-12 text-center">
       {Icon && <Icon size={24} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
       <h2 className="text-h3 text-ink">{title}</h2>
       {children && <p className="max-w-md text-body text-ink">{children}</p>}

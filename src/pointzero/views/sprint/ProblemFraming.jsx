@@ -13,7 +13,8 @@ import { STAGE_EXPECTED } from '../../core/stageMeta.js'
 import { Section } from './parts.jsx'
 
 function Field({ label, children }) {
-  return <div><h3 className="text-caption text-ink">{label}</h3><div className="text-body text-ink">{children}</div></div>
+  // Sub-headings 18 px, semibold (user, 2026-12-04).
+  return <div><h3 className="text-lead font-semibold text-heading">{label}</h3><div className="text-body text-ink">{children}</div></div>
 }
 
 export function ProblemBreakdown({ stage1 }) {
@@ -37,10 +38,11 @@ export function ProblemBreakdown({ stage1 }) {
         {stage1.where && <Field label="Where">{stage1.where}</Field>}
       </div>
       {(whys.length > 0 || root) && (
-        <div className="rounded-md border border-line bg-subtle p-3">
+        // White, no outline (user, 2026-12-04).
+        <div className="rounded-md bg-page p-3">
           {whys.length > 0 && (
             <>
-              <h3 className="text-caption text-ink">Five whys</h3>
+              <h3 className="text-lead font-semibold text-heading">Five whys</h3>
               <ol className="mt-1 list-decimal pl-5 text-body text-ink">{whys.map((w, i) => <li key={i}>{String(w)}</li>)}</ol>
             </>
           )}

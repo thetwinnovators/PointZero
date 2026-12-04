@@ -81,7 +81,7 @@ describe('the register (CD-4)', () => {
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()
     const draft = document.querySelector('[data-pz-id="validate.draft"]')
     expect(draft.className).toMatch(/\bbg-action\b/)
-    expect([...document.querySelectorAll('button')].filter((b) => /\bbg-action\b/.test(b.className) && /\btext-heading\b/.test(b.className))).toHaveLength(1)
+    expect([...document.querySelectorAll('button')].filter((b) => /\bbg-action\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
     // Readiness is a small button with the headline numbers; the details open in a dialog.
     const readyBtn = document.querySelector('[data-pz-id="validate.readiness.open"]')
     expect(readyBtn.textContent).toMatch(/Readiness: 0 hypotheses, 0 high priority/)

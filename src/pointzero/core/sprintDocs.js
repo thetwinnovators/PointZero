@@ -180,8 +180,23 @@ Think through each of these lenses before writing your questions:
 - BEHAVIOUR: What do users currently do (workarounds, hacks, avoidance)? Why?
 
 Output ONLY a numbered list of 6–8 sharp, open-ended research questions. No preamble. No explanations. Just the questions.`,
-    message: `Problem Statement:\n${item.problemStatement}`,
+    message: [`Problem Statement:\n${item.problemStatement}`, framingNote(item.stage1)].filter(Boolean).join('\n\n'),
   }
+}
+
+/** The framing, when there is one (user, 2026-12-04): the questions build on it, not on the statement alone. */
+function framingNote(stage1) {
+  if (!stage1 || typeof stage1 !== 'object') return ''
+  const who = stage1.who && typeof stage1.who === 'object' ? stage1.who : {}
+  const whyHow = stage1.whyHow && typeof stage1.whyHow === 'object' ? stage1.whyHow : {}
+  const lines = [
+    stage1.what && `What is broken: ${stage1.what}`,
+    who.primary && `Who: ${who.primary}`,
+    stage1.when && `When: ${stage1.when}`,
+    stage1.where && `Where: ${stage1.where}`,
+    (whyHow.rootCause ?? stage1.rootCause) && `Likely root cause: ${whyHow.rootCause ?? stage1.rootCause}`,
+  ].filter(Boolean)
+  return lines.length ? `Problem framing (the AI's first reading; ask questions that test it):\n${lines.join('\n')}` : ''
 }
 
 /** Competitive-research synthesis: grounded in live SearXNG results when

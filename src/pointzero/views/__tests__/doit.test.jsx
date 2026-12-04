@@ -18,6 +18,9 @@ vi.mock('../../core/storage.js', async (orig) => ({
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 const runSprint = vi.hoisted(() => vi.fn())
 vi.mock('../../core/runner.js', () => ({ runSprint }))
+
+// The framing (stage 1 on its own) runs before the questions (user, 2026-12-04); only full analysis runs ask first.
+const fullRuns = () => runSprint.mock.calls.filter((c) => !(c[3]?.only?.length === 1 && c[3].only[0] === 'stage1'))
 const model = vi.hoisted(() => ({ statement: null, gate: null, tailor: null }))
 vi.mock('../../lib/llm/ollama.js', () => ({
   streamChat: vi.fn(async function* (messages) {
@@ -87,11 +90,12 @@ beforeEach(() => {
   store.items = [structuredClone(veteran)]; store.saved = []
   audit.mockClear(); pdf.mockClear(); runSprint.mockReset()
   model.statement = null; model.gate = null; model.tailor = null
-  runSprint.mockImplementation(async (item) => {
+  runSprint.mockImplementation(async (item, _p, _s, opts) => {
     await new Promise((r) => setTimeout(r, 250))
+    const only = opts?.only
+    const made = { stage1: {}, stage2: [], stage3: [], stage4: [], stage6: {}, stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 7 }])) } }
     store.items = store.items.map((x) => (x.id === item.id ? {
-      ...x, status: 'complete', stage1: {}, stage2: [], stage3: [], stage4: [], stage6: {},
-      stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 7 }])) },
+      ...x, ...(only ? {} : { status: 'complete' }), ...Object.fromEntries(Object.entries(made).filter(([k]) => !only || only.includes(k))),
       stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
     } : x))
   })
@@ -174,12 +178,12 @@ describe('Do it for me: the health and gym example (test 17)', () => {
 
     // Gate 4: the analysis.
     await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
-    expect(runSprint).not.toHaveBeenCalled()
+    expect(fullRuns()).toHaveLength(0)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
     // The verdict is explained from code; then Gate 3: the report.
     await inPanel().findByText('Make the PDF report?', {}, { timeout: 15000 })
-    expect(runSprint).toHaveBeenCalledTimes(1)
+    expect(fullRuns()).toHaveLength(1)
     expect(inPanel().getByText(/The verdict is (VALIDATE|BUILD|PARK|DROP)\. PointZero's reason:/)).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
@@ -198,7 +202,7 @@ describe('Do it for me: the health and gym example (test 17)', () => {
     expect(item.verdict ?? null).toBeNull()                                                                       // Copilot never wrote it
     expect(screen.getByText('Provisional')).toBeTruthy()                                                          // UA-4, in the header
     const actions = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
-    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement approved', 'doit.approve-path approved', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'runAnalysis applied', 'exportPdf applied', 'doit.export-report done']))
+    expect(actions).toEqual(expect.arrayContaining(['doit.approve-statement approved', 'doit.approve-path approved', 'createSprint applied', 'writeQuestions applied', 'draftDiscovery applied', 'retryStage applied', 'exportPdf applied', 'doit.export-report done']))   // the framing ran with the questions
   }, 40_000)
 })
 
@@ -296,7 +300,7 @@ describe('walk-through and trust', () => {
     await inPanel().findByText('Walk-through finished', {}, { timeout: 30000 })
     expect(store.saved).toEqual([])
     expect(screen.getByLabelText(/In your own words/).value).toBe(HEALTH)
-    expect(runSprint).not.toHaveBeenCalled()
+    expect(fullRuns()).toHaveLength(0)
   }, 40_000)
 
   it('your edit at the decision card is saved as "AI, edited by you", not as the AI\'s (Phase 5e fix)', async () => {
@@ -398,7 +402,7 @@ describe('working together (user, 2026-12-02)', () => {
     const made = store.items.find((x) => x.id !== 'old')
     expect(made.followUpQuestions).toBe(mine)                                     // saved before Copilot moved on
     expect(made.provenance.followUpQuestions.by).toBe('ai-edited')
-    expect(runSprint).not.toHaveBeenCalled()
+    expect(fullRuns()).toHaveLength(0)
     expect(audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)).toContain('doit.run-analysis edited')
     // Let the run end, so it does not carry on into the next test.
     await inPanel().findByRole('button', { name: 'Replay as a guided tour' }, { timeout: 15000 })

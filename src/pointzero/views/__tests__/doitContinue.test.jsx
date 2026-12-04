@@ -18,6 +18,9 @@ vi.mock('../../core/storage.js', async (orig) => ({
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 const runSprint = vi.hoisted(() => vi.fn())
 vi.mock('../../core/runner.js', () => ({ runSprint }))
+
+// The framing (stage 1 on its own) runs before the questions (user, 2026-12-04); only full analysis runs ask first.
+const fullRuns = () => runSprint.mock.calls.filter((c) => !(c[3]?.only?.length === 1 && c[3].only[0] === 'stage1'))
 const model = vi.hoisted(() => ({ statement: null, gate: null, tailor: null }))
 vi.mock('../../lib/llm/ollama.js', () => ({
   streamChat: vi.fn(async function* (messages) {
@@ -118,16 +121,16 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     await inPanel().findByText('Approve the drafted answers?', {}, T)
     expect(item().followUpQuestions).toMatch(/What do you track today/)
     expect(item().problemDiscovery).toMatch(/Sets and weights/)
-    expect(runSprint).not.toHaveBeenCalled()
+    expect(fullRuns()).toHaveLength(0)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
     await inPanel().findByText('Start the analysis (6 stages)?', {}, T)
     expect(item().intentDiscovery).toMatch(/^# Intent-Driven Discovery/)             // run before the analysis, which reads it
-    expect(runSprint).not.toHaveBeenCalled()                                      // the model run always asks
+    expect(fullRuns()).toHaveLength(0)                                      // the model run always asks
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
 
     await inPanel().findByText('Make the PDF report?', {}, { timeout: 15000 })
-    expect(runSprint).toHaveBeenCalledTimes(1)
+    expect(fullRuns()).toHaveLength(1)
     expect(inPanel().getByText(/The verdict is (VALIDATE|BUILD|PARK|DROP)\. PointZero's reason:/)).toBeTruthy()
     fireEvent.click(inPanel().getByRole('button', { name: 'Skip' }))
     await inPanel().findByText('Done', { selector: 'h3' }, T)
@@ -139,7 +142,7 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     expect(p.copilotSessions.at(-1)).toMatchObject({ task: 'task.continue-project', state: 'completed', sprintId: 'p1' })
     expect(p.copilotAssumptions.map((a) => a.id)).toEqual(expect.arrayContaining(['as_discovery']))
     const actions = audit.mock.calls.map(([e]) => `${e.action} ${e.outcome}`)
-    expect(actions).toEqual(expect.arrayContaining(['doit.start requested', 'writeQuestions applied', 'draftDiscovery applied', 'doit.approve-discovery approved', 'runIntentDiscovery applied', 'runAnalysis applied', 'doit.export-report skipped']))
+    expect(actions).toEqual(expect.arrayContaining(['doit.start requested', 'writeQuestions applied', 'draftDiscovery applied', 'doit.approve-discovery approved', 'runIntentDiscovery applied', 'retryStage applied', 'doit.export-report skipped']))   // the framing ran with the questions, so only the stages still to do run
     expect(actions).not.toContain('createSprint applied')
   }, 40_000)
 
@@ -161,8 +164,8 @@ describe('"do it for me" in an open project takes over the rest of it', () => {
     await inPanel().findByText('Start the analysis (3 stages)?', {}, T)
     fireEvent.click(inPanel().getByRole('button', { name: 'Approve' }))
     await inPanel().findByText('Make the PDF report?', {}, { timeout: 15000 })
-    expect(runSprint).toHaveBeenCalledTimes(1)
-    expect(runSprint.mock.calls[0][3]).toEqual({ only: ['stage4', 'stage5', 'stage6'] })
+    expect(fullRuns()).toHaveLength(1)
+    expect(fullRuns()[0][3]).toEqual({ only: ['stage4', 'stage5', 'stage6'] })
     expect(item().stage1).toEqual({ who: 'Adults who train' })                    // kept
   }, 40_000)
 

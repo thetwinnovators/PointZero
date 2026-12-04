@@ -52,7 +52,7 @@ function audit(root = document.body) {
   const named = (e) => (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || '').trim()
   return {
     h1: [...root.querySelectorAll('h1')].filter(visible).length,
-    primary: controls.filter((b) => /\bbg-action\b/.test(b.className) && /\btext-heading\b/.test(b.className)).map(named),
+    primary: controls.filter((b) => /\bbg-action\b/.test(b.className) && /\btext-page\b/.test(b.className)).map(named),
     unnamed: controls.filter((b) => !named(b) && !b.getAttribute('aria-labelledby')).map((b) => b.outerHTML.slice(0, 80)),
   }
 }

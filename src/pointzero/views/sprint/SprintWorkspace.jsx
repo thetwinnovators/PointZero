@@ -31,7 +31,7 @@ import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
 import { whyNotBuild } from '../../core/decision.js'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates, needsWork } from '../../core/sprintFlow.js'
-import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
+import { buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
 import { applyOrigin } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
@@ -102,7 +102,8 @@ export default function SprintWorkspace() {
     if (!item || autoRun.current || params.get('run') !== 'questions') return
     autoRun.current = true
     setParams((cur) => { const n = new URLSearchParams(cur); n.delete('run'); n.set('phase', 'define'); return n }, { replace: true })
-    if (!(item.followUpQuestions ?? '').trim()) s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
+    // The framing first, then the questions (user, 2026-12-04).
+    if (!(item.followUpQuestions ?? '').trim()) s.generateQuestions()
   }, [item, params, setParams, s])
 
   // Copilot acts on this sprint through the same functions as the buttons here.
@@ -131,7 +132,7 @@ export default function SprintWorkspace() {
       // Do it for me (Copilot update §4): the same Generate the Define buttons use.
       typeField: (field, value) => s.editField(field, value, { by: 'ai' }),
       saveCopilot: (patch) => s.save({ ...s.latest.current, ...patch }),
-      generateQuestions: () => generated('followUpQuestions', s.generate('followUpQuestions', buildFollowUpQuestionsPayload(s.latest.current))),
+      generateQuestions: () => generated('followUpQuestions', s.generateQuestions()),
       generateDiscovery: async (context) => {
         const base = s.latest.current
         const p = buildProblemDiscoveryPayload(base)
@@ -187,7 +188,7 @@ export default function SprintWorkspace() {
   function doNext() {
     const a = nba
     goTo(a.phase)
-    if (a.id === 'generate-questions') s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
+    if (a.id === 'generate-questions') s.generateQuestions()
     else if (a.id === 'answer-questions') scrollTo('define-problem')
     else if (a.id === 'run') s.run()
     else if (a.id === 'retry-failed') {

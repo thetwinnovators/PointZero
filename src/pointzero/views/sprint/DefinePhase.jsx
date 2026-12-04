@@ -23,7 +23,7 @@ import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
 import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble } from '../../core/intentDiscovery.js'
 import { downloadDiscoveryHtml } from '../../core/intentDiscoveryExport.js'
 import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
-import { buildFollowUpQuestionsPayload, buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
+import { buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
 import { validateNewSprint } from '../../core/newSprint.js'
 import { hasOutput } from '../../core/sprintFlow.js'
 import { askCopilot } from '../../core/copilot/host.js'
@@ -187,8 +187,9 @@ function QuestionsAndAnswers({ s }) {
   const [mode, setMode] = useState(() => (live.answered > 0 || !String(item.problemDiscovery ?? '').trim() ? 'live' : 'simulated'))
   const simulate = () => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))
   const [editingQuestions, setEditingQuestions] = useState(false)
-  const generateQuestions = () => s.generate('followUpQuestions', buildFollowUpQuestionsPayload(item))
-  const questionsDisabled = !item.problemStatement || (!!s.generating && s.generating !== 'followUpQuestions')
+  // The framing first when there is none yet (user, 2026-12-04).
+  const generateQuestions = () => s.generateQuestions()
+  const questionsDisabled = !item.problemStatement || s.running || (!!s.generating && s.generating !== 'followUpQuestions')
   // Each question is shown once (user, 2026-12-03): when the answers below
   // already list them, the questions block is a line with Edit, not the list again.
   const count = live.rows.length || questions.split('\n').filter((l) => /^\s*\d+[.)]\s/.test(l)).length

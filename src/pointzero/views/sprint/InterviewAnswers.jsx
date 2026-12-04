@@ -8,6 +8,8 @@ import { MessageSquare, Trash2 } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'
 import Button from '../../design/components/Button.jsx'
 import { SubBlock } from './parts.jsx'
+import { OriginChip } from '../../design/components/Origin.jsx'
+import { originOf } from '../../core/provenance.js'
 import DictateButton from '../../ui/DictateButton.jsx'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { interviewView, answerList, setAnswer, splitTopic, removeQuestion } from '../../core/interviewAnswers.js'
@@ -16,6 +18,7 @@ export default function InterviewAnswers({ s, actions = null }) {
   const { item } = s
   const v = interviewView(item)
   if (!v.rows.length) return null
+  const origin = originOf(item, 'followUpQuestions')
   const write = (question, answer) => s.editField('interviewAnswers', setAnswer(answerList(s.latest.current), question, answer))
   const remove = (n) => {
     const before = s.latest.current.followUpQuestions ?? ''
@@ -49,6 +52,8 @@ export default function InterviewAnswers({ s, actions = null }) {
                       <span className="font-data" aria-hidden="true">{String(r.n).padStart(2, '0')}</span>
                       {topic && <span>{topic}:</span>}
                     </p>
+                    {/* The AI pill when the AI wrote the questions (user, 2026-12-04). */}
+                    <OriginChip origin={origin} />
                     {/* Remove this question (user, 2026-12-03); Undo puts it back. */}
                     <Button pzId="define.answers.remove" data-pz-entity-id={String(r.n)} variant="tertiary" size="icon" icon={Trash2}
                       aria-label={`Remove question ${r.n}`} title="Remove this question" className="-mr-2 -mt-1.5" onClick={() => remove(r.n)} />

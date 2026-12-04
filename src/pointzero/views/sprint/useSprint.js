@@ -27,7 +27,7 @@ import { contextPressure } from '../../lib/llm/context.js'
 import { debounce } from '../../lib/debounce.js'
 import { showToast } from '../../ui/toastStore.js'
 import { DISCOVERY_STAGES } from '../../core/intentDiscovery.js'
-import { buildCompetitiveResearchPayload } from '../../core/sprintDocs.js'
+import { buildCompetitiveResearchPayload, buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
 import { syncDerived } from '../../core/evidenceOps.js'
 import { markAI, markEdited } from '../../core/provenance.js'
 import { withOutputStatus } from '../../core/outputState.js'
@@ -257,6 +257,19 @@ export function useSprint(id) {
 
   const stopGenerating = useCallback(() => genAbort.current?.abort(), [])
 
+  /**
+   * The questionnaire's questions, after the framing (user, 2026-12-04): with
+   * no framing yet, Frame the problem runs first, and the questions are then
+   * written from the statement and the framing. A failed framing still lets
+   * the questions be written from the statement alone.
+   */
+  const generateQuestions = useCallback(async () => {
+    const base = latest.current
+    if (!base) return undefined
+    if (base.stage1 == null && String(base.problemStatement ?? '').trim()) await run({ only: ['stage1'] })
+    return generate('followUpQuestions', buildFollowUpQuestionsPayload(latest.current))
+  }, [run, generate])
+
   /** Competitive research: live results through the server first, then the cited synthesis. */
   const generateCompetitors = useCallback(async () => {
     const base = latest.current
@@ -328,7 +341,7 @@ export function useSprint(id) {
     item, missing, latest,
     save, editField, apply, refresh,
     run, cancelRun, running, runningStage, progress, runStartedAt,
-    generate, generateCompetitors, generateIntentDiscovery, stopGenerating,
+    generate, generateQuestions, generateCompetitors, generateIntentDiscovery, stopGenerating,
     generating, discoveryStep, generateError, clearGenerateError: () => setGenerateError(null),
     reportError: (field, message) => setGenerateError({ field, message }),
   }

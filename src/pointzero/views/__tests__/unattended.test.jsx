@@ -18,6 +18,9 @@ vi.mock('../../core/storage.js', async (orig) => ({
 const NAMES = ['Desirability', 'Feasibility', 'Viability', 'Defensibility', 'Responsibility']
 const runSprint = vi.hoisted(() => vi.fn())
 vi.mock('../../core/runner.js', () => ({ runSprint }))
+
+// The framing (stage 1 on its own) runs before the questions (user, 2026-12-04); only full analysis runs ask first.
+const fullRuns = () => runSprint.mock.calls.filter((c) => !(c[3]?.only?.length === 1 && c[3].only[0] === 'stage1'))
 const model = vi.hoisted(() => ({ statement: null, gate: null }))
 vi.mock('../../lib/llm/ollama.js', () => ({
   streamChat: vi.fn(async function* (messages) {
@@ -87,11 +90,12 @@ beforeEach(() => {
   store.items = [structuredClone(veteran)]; store.saved = []
   audit.mockClear(); pdf.mockClear(); runSprint.mockReset()
   model.statement = null; model.gate = null
-  runSprint.mockImplementation(async (item) => {
+  runSprint.mockImplementation(async (item, _p, _s, opts) => {
     await new Promise((r) => setTimeout(r, 250))
+    const only = opts?.only
+    const made = { stage1: {}, stage2: [], stage3: [], stage4: [], stage6: {}, stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 7 }])) } }
     store.items = store.items.map((x) => (x.id === item.id ? {
-      ...x, status: 'complete', stage1: {}, stage2: [], stage3: [], stage4: [], stage6: {},
-      stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 7 }])) },
+      ...x, ...(only ? {} : { status: 'complete' }), ...Object.fromEntries(Object.entries(made).filter(([k]) => !only || only.includes(k))),
       stageErrors: { stage1: null, stage2: null, stage3: null, stage4: null, stage5: null, stage6: null },
     } : x))
   })
@@ -115,7 +119,7 @@ describe('an unattended run (unattended update test 15, Unattended mode)', () =>
     await inPanel().findByText('Waiting for you', { selector: 'h3' }, { timeout: 20000 })
     expect(inPanel().queryByRole('button', { name: 'Approve' })).toBeNull()
     expect(inPanel().getByText(/Decisions waiting for you: Make the PDF report/)).toBeTruthy()
-    expect(runSprint).toHaveBeenCalledTimes(1)
+    expect(fullRuns()).toHaveLength(1)
     expect(pdf).not.toHaveBeenCalled()                                          // the report always waits
 
     const sprint = store.items.find((x) => x.id !== 'old')
