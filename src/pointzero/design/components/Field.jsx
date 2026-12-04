@@ -65,10 +65,10 @@ function Frame({ id, label, hint, error, counter, required, action, lead = false
 
 // `icon` (optional) sits inside the box at the left, e.g. a search glass; with
 // no visible `label`, pass `aria-label` (user, 2026-12-03).
-export function TextField({ pzId, label, hint, error, counter, required, aiFilled = false, icon: Icon = null, className = '', ...rest }) {
+export function TextField({ pzId, label, hint, error, counter, required, lead = false, aiFilled = false, icon: Icon = null, className = '', ...rest }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required}>
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} lead={lead}>
       <div className="relative">
         {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink" />}
         <input

@@ -223,13 +223,22 @@
      the soft waves (user, 2026-12-02). Falls back to a plain white card. A slight teal
      wash (12%) runs at 45 degrees from the top-left corner and fades out
      (user, 2026-12-02). */
+  /* Liquid glass (user, 2026-12-03): mostly clear, so the waves behind show
+     through softened; a bright rim and a sheen across the top catch the
+     light, and a faint inner glow gives the pane depth. */
   .pz-glass {
-    background-color: color-mix(in srgb, var(--color-page) 72%, transparent);
-    background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 60%);
-    border: 0.5px solid color-mix(in srgb, var(--color-page) 45%, transparent);
-    box-shadow: var(--shadow-raised), inset 0 0.5px 0 color-mix(in srgb, var(--color-page) 90%, transparent);
-    -webkit-backdrop-filter: blur(36px) saturate(160%);
-    backdrop-filter: blur(36px) saturate(160%);
+    background-color: color-mix(in srgb, var(--color-page) 38%, transparent);
+    background-image:
+      linear-gradient(180deg, color-mix(in srgb, var(--color-page) 55%, transparent) 0%, transparent 38%),
+      linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 55%);
+    border: 1px solid color-mix(in srgb, var(--color-page) 70%, transparent);
+    box-shadow:
+      var(--shadow-raised),
+      inset 0 1px 0 color-mix(in srgb, var(--color-page) 95%, transparent),
+      inset 0 -1px 0 color-mix(in srgb, var(--color-page) 40%, transparent),
+      inset 0 0 24px color-mix(in srgb, var(--color-page) 35%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.04);
+    backdrop-filter: blur(22px) saturate(180%) brightness(1.04);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .pz-glass { background-color: var(--color-page); }

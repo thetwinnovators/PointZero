@@ -392,6 +392,7 @@ export default function HomeView() {
         <TextField
           pzId="home.composer.title"
           label="Project name"
+          lead
           required={type !== 'client'}
           value={effectiveTitle}
           onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
