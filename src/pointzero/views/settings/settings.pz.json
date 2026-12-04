@@ -4,7 +4,7 @@
       "id": "page.settings",
       "title": "Settings",
       "route": "/settings",
-      "purpose": "Choose and test the local model, set the context window, set up the search service for web research, and back up or restore your projects.",
+      "purpose": "See what can leave this computer, choose and test the local model, set the context window, set up the search service for web research, and back up or restore your projects.",
       "phase": "Settings"
     }
   ],
@@ -433,6 +433,17 @@
       ],
       "help": "Reload before you edit anything.",
       "explain": "The page still held the old projects; reloading stops it from saving them back."
+    },
+    {
+      "id": "settings.outside.goto",
+      "label": "Change it in Settings",
+      "description": "Link under a service in the Leaves this computer card.",
+      "does": "Scrolls to the Settings card where that service is turned on or off.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Each service is changed in its own card; this list only shows where things stand.",
+      "explain": "The list reads the same settings the services use, so it shows their state now."
     }
   ]
 }

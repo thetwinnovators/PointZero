@@ -20,6 +20,7 @@ import { resetCovers } from '../../core/coverStore.js'
 import { showToast } from '../../ui/toastStore.js'
 import ImageGenerationSettings from './ImageGenerationSettings.jsx'
 import BackupSettings from './BackupSettings.jsx'
+import OutsideServices from './OutsideServices.jsx'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
 const RECOMMENDED = 'qwen2.5:7b'
@@ -258,8 +259,9 @@ export default function SettingsView() {
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1 text-ink">Settings</h1>
-        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
+        <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
       </div>
+      <OutsideServices />
       <ModelSettings />
       <ResearchSettings />
       <CoverSettings />

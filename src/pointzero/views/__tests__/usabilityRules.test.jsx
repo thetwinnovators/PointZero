@@ -22,6 +22,7 @@ vi.mock('../../core/api.js', () => ({
   getImageSettings: vi.fn(async () => ({ provider: 'cloudflare', model: '@cf/black-forest-labs/flux-1-schnell', models: { cloudflare: '@cf/black-forest-labs/flux-1-schnell' }, providers: [{ id: 'cloudflare', label: 'Cloudflare Workers AI', local: false, experimental: false, defaultModel: '@cf/black-forest-labs/flux-1-schnell', models: [] }], configured: false, local: false, cloudflare: { accountId: '', hasAccountId: false, hasToken: false, fromEnv: { accountId: false, apiToken: false } }, comfyuiUrl: '', pollinations: { hasToken: false }, dailyCap: 20 })),
   getImageQuota: vi.fn(async () => ({ used: 0, cap: 20, remaining: 20, resetsAt: '2026-12-03T00:00:00.000Z' })), saveImageSettings: vi.fn(), testImageProvider: vi.fn(), listSavedImages: vi.fn(async () => ({ images: [] })),
   listBackups: vi.fn(async () => ({ folder: 'C:/Users/me/.pointzero/backups', keep: 7, daily: true, lastBackupAt: null, backups: [] })), createBackup: vi.fn(), checkBackup: vi.fn(), restoreBackup: vi.fn(),
+  getOutsideServices: vi.fn(async () => ({ services: [] })),
 }))
 vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ state: 'ok' })), subscribeHealth: (fn) => { fn({ state: 'ok', model: 'qwen2.5:7b' }); return () => {} }, getHealth: () => ({ state: 'ok' }), listModels: vi.fn(async () => []), isThinkingModel: () => false }))
 

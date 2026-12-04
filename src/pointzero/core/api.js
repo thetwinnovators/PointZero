@@ -95,6 +95,8 @@ export const listCovers        = ()          => call('/covers')
 export const listBackups   = ()   => call('/backups')
 export const createBackup  = ()   => call('/backups', { method: 'POST' })
 export const checkBackup   = (id) => call(`/backups/${encodeURIComponent(id)}/check`)
+// Every service that can send something off this computer, with its state (daemon outside.ts).
+export const getOutsideServices = () => call('/outside')
 export const restoreBackup = (id) => call(`/backups/${encodeURIComponent(id)}/restore`, { method: 'POST', body: { confirm: true } })
 export const chooseCover       = (id, topic, again = false) => call(`/covers/${id}`, { method: 'POST', body: { topic, again } })
 // Image generation for Copilot (daemon images/). The server holds the

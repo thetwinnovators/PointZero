@@ -12,6 +12,7 @@
 //   ...  /api/covers/*    card cover photos from Unsplash (covers/unsplash.ts)
 //   ...  /api/images/*    Copilot's image generation, provider chosen in Settings (images/routes.ts)
 //   ...  /api/backups/*   back up now, the list, check and restore (backup/routes.ts)
+//   GET  /api/outside     every service that can leave this computer, with its state (outside.ts)
 //
 // Plus the app from dist-pointzero/, with a 404 status for any path that is
 // not a PointZero route (the app renders its not-found page).
@@ -62,6 +63,7 @@ import { CoverService, registerCoverRoutes } from './covers/unsplash.js'
 import { ImageService, registerImageRoutes } from './images/routes.js'
 import { BackupService } from './backup/service.js'
 import { registerBackupRoutes } from './backup/routes.js'
+import { registerOutsideRoutes } from './outside.js'
 import { initPointZeroDb } from './sprints/db.js'
 
 // Trust this computer's certificate store as well as Node's own, as
@@ -295,6 +297,10 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerCoverRoutes(api, covers, requireAuth)
     registerImageRoutes(api, images, requireAuth)
     registerBackupRoutes(api, backups, requireAuth)
+    registerOutsideRoutes(api, {
+      db: svc.db, home, ollamaUrl, tailnet,
+      coversConfigured: () => covers.configured(), images: () => images.settings.view(),
+    }, requireAuth)
     registerAttachmentRoutes(api, attachments, {
       requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
       // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.
