@@ -24,7 +24,7 @@
       "id": "ideas.scout",
       "label": "Suggest ideas",
       "description": "Button that asks Scout for new ideas.",
-      "does": "Runs Scout over your own projects and adds its proposals under Suggested by Scout, unapproved.",
+      "does": "Runs Scout over your own projects and adds its proposals to the Review page under Suggested by Scout, unapproved.",
       "affects": "Adds suggestions; nothing joins your list until you approve it.",
       "appearsOn": [
         "page.ideas"
@@ -155,7 +155,7 @@
       "does": "Adds the suggestion to your projects as a draft, with any edits you made.",
       "affects": "Creates a draft project.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Approve a suggestion to keep it as a draft project.",
       "explain": "Scout's drafts only join your list when you approve them."
@@ -166,7 +166,7 @@
       "description": "Button on a Scout suggestion.",
       "does": "Lets you change the title, problem, target user and proposed solution before approving.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Select Edit, change the fields, then Approve with edits.",
       "explain": "Edit the suggestion before it becomes a project."
@@ -177,7 +177,7 @@
       "description": "Title field while editing a suggestion.",
       "does": "Changes the title the project will have.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Type the title you want, then Approve with edits.",
       "explain": "The title the project gets when you approve."
@@ -188,7 +188,7 @@
       "description": "Problem field while editing a suggestion.",
       "does": "Changes the problem statement the project will have.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Rewrite the problem in your own words before approving.",
       "explain": "The problem statement the project analyses."
@@ -199,7 +199,7 @@
       "description": "Target user field while editing a suggestion.",
       "does": "Changes who the problem is about.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Name the people who have the problem.",
       "explain": "Saved with the problem statement as its target user."
@@ -210,7 +210,7 @@
       "description": "Solution field while editing a suggestion.",
       "does": "Changes the solution Scout proposed.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Adjust or replace the proposed solution.",
       "explain": "Saved with the problem statement as the proposed wedge."
@@ -221,7 +221,7 @@
       "description": "Button on a Scout suggestion.",
       "does": "Hides the suggestion until you next open the Projects list.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Choose Later to decide another time.",
       "explain": "Postpones the decision; the suggestion comes back next visit."
@@ -233,7 +233,7 @@
       "does": "Removes the suggestion entirely.",
       "affects": "Deletes the suggestion; no draft is kept.",
       "appearsOn": [
-        "page.ideas"
+        "page.review"
       ],
       "help": "Dismiss a suggestion you do not want.",
       "explain": "Deletes the suggestion. It was never in your list."

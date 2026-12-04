@@ -2,13 +2,14 @@
 //
 // Cards or a table; search by title; filters for status, verdict and source,
 // kept in the URL (the home page's "in progress" pill links here with one
-// set); Scout's suggestions above the list; New sprint always visible.
+// set); New project always visible. Scout's suggestions wait on the Review
+// page (user, 2026-12-04); Suggest ideas stays here and sends you there.
 // Deleting hides the sprint at once and deletes it after 10 seconds unless
 // Undo is pressed (PRD §6.3).
 
 import { Columns3 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
@@ -16,7 +17,6 @@ import { Segmented, EmptyState, Skeleton } from '../../design/components/Misc.js
 import { Generating } from '../../design/components/Generating.jsx'
 import IdeaCard from './IdeaCard.jsx'
 import IdeaTable from './IdeaTable.jsx'
-import Suggested from './Suggested.jsx'
 import { loadItems, saveItem, deleteItem } from '../../core/storage.js'
 import { ideaRow, filterRows, sortRows } from '../../core/ideaRows.js'
 import { scoutIdeas } from '../../core/api.js'
@@ -114,10 +114,9 @@ export default function IdeasView() {
 
   const [items, setItems] = useState(null)
   const [hidden, setHidden] = useState(() => new Set())
-  const [deferred, setDeferred] = useState(() => new Set())
   const [view, setView] = useState(readView)
   const [sort, setSort] = useState({ key: 'updated', dir: 'desc' })
-  const [proposalBusy, setProposalBusy] = useState(false)
+  const navigate = useNavigate()
   const [scouting, setScouting] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [loadError, setLoadError] = useState(null)
@@ -156,7 +155,6 @@ export default function IdeasView() {
   }
   const changeSort = (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))
 
-  const proposals = (items ?? []).filter((i) => i.status === 'proposed' && !deferred.has(i.id))
   const rows = useMemo(() => {
     const own = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).map((i) => ideaRow(i))
     return sortRows(filterRows(own, filters), sort.key, sort.dir)
@@ -200,34 +198,13 @@ export default function IdeasView() {
     }
   }
 
-  async function approve(item, edits) {
-    setProposalBusy(true)
-    try {
-      await saveItem({ ...item, ...edits, status: 'draft', updatedAt: new Date().toISOString() })
-      showToast({ severity: 'success', title: 'Added to your projects', body: edits?.title ?? item.title, durationMs: 4000 })
-      await refresh()
-    } catch (e) {
-      showToast({ severity: 'error', title: 'Could not add it', body: e?.message ?? String(e) })
-    } finally { setProposalBusy(false) }
-  }
-
-  async function dismiss(item) {
-    setProposalBusy(true)
-    try {
-      await deleteItem(item.id)
-      showToast({ severity: 'info', title: 'Suggestion dismissed', body: item.title, durationMs: 3000 })
-      await refresh()
-    } catch (e) {
-      showToast({ severity: 'error', title: 'Could not dismiss it', body: e?.message ?? String(e) })
-    } finally { setProposalBusy(false) }
-  }
-
   async function scout() {
     setScouting(true)
     try {
       const res = await scoutIdeas()
       if (res.state === 'saved') {
-        showToast({ severity: 'success', title: `Scout suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'Review them under “Suggested by Scout”.', durationMs: 6000 })
+        showToast({ severity: 'success', title: `Scout suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They wait on the Review page under “Suggested by Scout”.', durationMs: 8000,
+          actions: [{ label: 'Open Review', onClick: (id) => { dismissToast(id); navigate('/review') } }] })
         await refresh()
       } else if (res.state === 'insufficient-evidence') {
         showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Scout works from them.' })
@@ -265,8 +242,6 @@ export default function IdeasView() {
       )}
 
       {scouting && <Generating label="Scout is suggesting ideas from your projects…" />}
-
-      <Suggested proposals={proposals} busy={proposalBusy} onApprove={approve} onReject={dismiss} onDefer={(it) => setDeferred((d) => new Set(d).add(it.id))} />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-72">

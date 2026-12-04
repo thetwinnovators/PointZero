@@ -23,10 +23,10 @@ const VARIANTS = {
 }
 
 const SIZES = {
-  // Every call to action in a content area is 56 px tall (user, 2026-12-03);
-  // sm and icon stay compact for inline controls, Copilot and the top bar.
-  lg: 'h-14 px-6 text-body',
-  md: 'h-14 px-6 text-body',
+  // Every call to action in a content area is 48 px tall (user, 2026-12-04; was 56);
+  // sm and icon stay compact for inline controls, Agent .0 and the top bar.
+  lg: 'h-12 px-6 text-body',
+  md: 'h-12 px-6 text-body',
   sm: 'h-8 px-3 text-caption',
   icon: 'h-8 w-8 text-body',
 }

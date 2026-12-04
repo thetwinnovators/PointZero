@@ -18,6 +18,7 @@ import HomeView from '../home/HomeView.jsx'
 import { readStart } from '../../core/questionnaire.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
 import IdeasView from '../ideas/IdeasView.jsx'
+import ReviewIndex from '../review/ReviewIndex.jsx'
 import ToastContainer from '../../ui/ToastContainer.jsx'
 import { _reset as resetToasts } from '../../ui/toastStore.js'
 
@@ -152,8 +153,17 @@ describe('IdeasView', () => {
     expect(within(card).getByLabelText('5 of 5 pillars scored')).toBeTruthy()
     expect(within(card).getByRole('meter', { name: 'Evidence coverage' }).getAttribute('aria-valuetext')).toBe('0 of 5 pillars backed')
     expect(within(card).getByText('Validate')).toBeTruthy()     // capped: no evidence
-    expect(screen.getByText(/Suggested by Scout \(1\)/)).toBeTruthy()
+    expect(screen.queryByText(/Suggested by Scout/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)
+  })
+
+  it('puts the Scout suggestions on the Review page, labelled AI and Hypothesis', async () => {
+    at('/review', <ReviewIndex />)
+    const section = (await screen.findByRole('heading', { name: /Suggested by Scout \(1\)/ })).closest('section')
+    const card = within(section).getByRole('article')
+    expect(within(card).getByText('Hypothesis')).toBeTruthy()
+    expect(within(card).getByText('AI')).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'Approve' })).toBeTruthy()
   })
 
   it('lists ideas and client projects under their own headings, and a client table without scores', async () => {
