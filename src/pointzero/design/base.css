@@ -226,19 +226,20 @@
   /* Liquid glass (user, 2026-12-04): a thin 18 % white fill, so the waves
      show through, with a 10 px blur that softens them slightly; a bright rim and a
      faint sheen across the top catch the light. */
+  /* No teal wash and no saturation boost (user, 2026-12-04): the glass stays
+     neutral white, so the waves behind keep their own colour. */
   .pz-glass {
     background-color: color-mix(in srgb, var(--color-page) 18%, transparent);
     background-image:
-      linear-gradient(180deg, color-mix(in srgb, var(--color-page) 20%, transparent) 0%, transparent 30%),
-      linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 8%, transparent), transparent 55%);
+      linear-gradient(180deg, color-mix(in srgb, var(--color-page) 20%, transparent) 0%, transparent 30%);
     border: 1px solid color-mix(in srgb, var(--color-page) 70%, transparent);
     box-shadow:
       var(--shadow-raised),
       inset 0 1px 0 color-mix(in srgb, var(--color-page) 95%, transparent),
       inset 0 -1px 0 color-mix(in srgb, var(--color-page) 40%, transparent),
       inset 0 0 16px color-mix(in srgb, var(--color-page) 15%, transparent);
-    -webkit-backdrop-filter: blur(10px) saturate(160%) brightness(1.03);
-    backdrop-filter: blur(10px) saturate(160%) brightness(1.03);
+    -webkit-backdrop-filter: blur(10px) brightness(1.03);
+    backdrop-filter: blur(10px) brightness(1.03);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .pz-glass { background-color: var(--color-page); }
