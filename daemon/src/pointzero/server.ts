@@ -11,6 +11,8 @@
 //   GET  /api/models/*    dictation's speech model, downloaded once (speech/models.ts)
 //   ...  /api/covers/*    card cover photos from Unsplash (covers/unsplash.ts)
 //   ...  /api/images/*    Copilot's image generation, provider chosen in Settings (images/routes.ts)
+//   ...  /api/backups/*   back up now, the list, check and restore (backup/routes.ts)
+//   GET  /api/outside     every service that can leave this computer, with its state (outside.ts)
 //
 // Plus the app from dist-pointzero/, with a 404 status for any path that is
 // not a PointZero route (the app renders its not-found page).
@@ -27,6 +29,7 @@
 //   OLLAMA_BASE_URL       default http://127.0.0.1:11434
 //   SEARXNG_URL           first-run default for the research settings (then ~/.pointzero/research.json)
 //   IDEA_SCOUT=off        disables the weekly scout (on-demand still works)
+//   POINTZERO_BACKUP=off  disables the daily backup (Back up now still works)
 //   POINTZERO_TAILNET_HOST  opt-in: this computer's Tailscale address; the server then listens
 //                         only there, answers only Tailscale peers, and pairs devices by code (tailnet.ts)
 //   CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, COMFYUI_URL
@@ -58,6 +61,10 @@ import { fetchPageDate } from './research/pageDate.js'
 import { registerSpeechModelRoutes } from './speech/models.js'
 import { CoverService, registerCoverRoutes } from './covers/unsplash.js'
 import { ImageService, registerImageRoutes } from './images/routes.js'
+import { BackupService } from './backup/service.js'
+import { registerBackupRoutes } from './backup/routes.js'
+import { registerOutsideRoutes } from './outside.js'
+import { initPointZeroDb } from './sprints/db.js'
 
 // Trust this computer's certificate store as well as Node's own, as
 // --use-system-ca does: launchers such as tsx start a child process without
@@ -96,6 +103,8 @@ export interface PointZeroOptions {
   ollamaUrl?: string
   searxngUrl?: string
   ideaScoutSchedule?: boolean
+  /** The daily backup (backup/service.ts). Default: on, unless POINTZERO_BACKUP=off. */
+  backupSchedule?: boolean
   /** Bind address. Loopback only: this server hands out its token. */
   host?: string
   /** Opt-in: this computer's Tailscale address (tailnet.ts). Default: POINTZERO_TAILNET_HOST, else off. */
@@ -238,6 +247,10 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   // Before any request: sprints from the previous product, once.
   const legacyImport = legacyDbPath === false ? null
     : await importLegacySprints({ db: svc.db, home, ...(legacyDbPath ? { legacyDbPath } : {}) })
+  // Backups of the projects in <home>/backups: on demand, daily (the last 7 kept), and
+  // before every restore. After a restore, the restored database is brought up to this schema.
+  const backups = new BackupService({ db: svc.db, dbPath, home, reinit: initPointZeroDb, log: (m) => console.info(m) })
+  if (o.backupSchedule ?? process.env['POINTZERO_BACKUP'] !== 'off') backups.startSchedule()
   const ollama = new OllamaClient({ baseUrl: ollamaUrl })
 
   // Web research (research update): the browser never talks to SearXNG; this
@@ -283,6 +296,11 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     // Card cover photos from Unsplash, searched with a short local-model phrase (covers/unsplash.ts).
     registerCoverRoutes(api, covers, requireAuth)
     registerImageRoutes(api, images, requireAuth)
+    registerBackupRoutes(api, backups, requireAuth)
+    registerOutsideRoutes(api, {
+      db: svc.db, home, ollamaUrl, tailnet,
+      coversConfigured: () => covers.configured(), images: () => images.settings.view(),
+    }, requireAuth)
     registerAttachmentRoutes(api, attachments, {
       requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
       // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.
@@ -330,7 +348,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     return reply.code(isAppRoute(path) ? 200 : 404).type('text/html').send(page())
   })
 
-  app.addHook('onClose', async () => { ideaScout.stop(); svc.close() })
+  app.addHook('onClose', async () => { ideaScout.stop(); backups.stopSchedule(); await backups.idle(); svc.close() })
 
   return { app, port, token, legacyImport, research, tailnet, pairingCode }
 }

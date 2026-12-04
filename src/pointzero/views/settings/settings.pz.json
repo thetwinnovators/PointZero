@@ -4,7 +4,7 @@
       "id": "page.settings",
       "title": "Settings",
       "route": "/settings",
-      "purpose": "Choose and test the local model, set the context window, and set up the search service for web research.",
+      "purpose": "See what can leave this computer, choose and test the local model, set the context window, set up the search service for web research, and back up or restore your projects.",
       "phase": "Settings"
     }
   ],
@@ -354,6 +354,96 @@
       ],
       "help": "Change its alt text or download it there.",
       "explain": "These are the AI-generated images you saved to Media; none of them is in a project."
+    },
+    {
+      "id": "settings.backups.now",
+      "label": "Back up now",
+      "description": "Button in the Backups card of Settings.",
+      "does": "Copies your projects, attached files and saved images into the backups folder on this computer.",
+      "affects": "Adds a backup to the list; the oldest Back up now copy goes once there are more than 7.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it before a big change, such as clearing out old projects.",
+      "explain": "The copy uses SQLite's online backup, so it is consistent even while PointZero saves. It never leaves this computer."
+    },
+    {
+      "id": "settings.backups.restore",
+      "label": "Restore…",
+      "description": "Button on each backup in the Backups card.",
+      "does": "Opens a dialog that checks the backup and asks before restoring it.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Pick the backup from the date you want to go back to.",
+      "explain": "Nothing changes until you confirm in the dialog."
+    },
+    {
+      "id": "settings.backups.restore.dialog",
+      "label": "Restore a backup dialog",
+      "description": "A dialog over Settings.",
+      "does": "Checks the backup (it opens, is not damaged, and is a PointZero backup), then says what a restore would replace.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Read what will be replaced, then confirm or cancel.",
+      "explain": "A backup that fails its check cannot be restored."
+    },
+    {
+      "id": "settings.backups.restore.confirm",
+      "label": "Replace with this backup",
+      "description": "Button in the restore dialog.",
+      "does": "Backs up your current data, then replaces all projects and attached files with the backup's.",
+      "affects": "Replaces every project; nothing is merged. The data from just before is kept as a Before a restore backup.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Reload PointZero afterwards to see the restored projects.",
+      "explain": "You can undo it by restoring the Before a restore backup it makes."
+    },
+    {
+      "id": "settings.backups.restore.cancel",
+      "label": "Cancel",
+      "description": "Button in the restore dialog.",
+      "does": "Closes the dialog without changing anything.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Nothing is restored.",
+      "explain": "The check made no changes."
+    },
+    {
+      "id": "settings.backups.restore.close",
+      "label": "Close",
+      "description": "X button at the top of the restore dialog.",
+      "does": "Closes the dialog; after a restore it reloads PointZero.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Before you confirm, closing changes nothing.",
+      "explain": "After a restore the page must reload so it shows the restored projects."
+    },
+    {
+      "id": "settings.backups.reload",
+      "label": "Reload PointZero",
+      "description": "Button in the restore dialog after a restore.",
+      "does": "Reloads the app so it shows the restored projects.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Reload before you edit anything.",
+      "explain": "The page still held the old projects; reloading stops it from saving them back."
+    },
+    {
+      "id": "settings.outside.goto",
+      "label": "Change it in Settings",
+      "description": "Link under a service in the Leaves this computer card.",
+      "does": "Scrolls to the Settings card where that service is turned on or off.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Each service is changed in its own card; this list only shows where things stand.",
+      "explain": "The list reads the same settings the services use, so it shows their state now."
     }
   ]
 }
