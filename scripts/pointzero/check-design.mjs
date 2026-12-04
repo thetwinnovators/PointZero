@@ -350,6 +350,7 @@ export const PAIRS = [
   // Teammates' name tags (white on their colour) and their avatar outlines on white.
   ...[1, 2, 3, 4, 5, 6].map((n) => ['page', `presence-${n}`, 4.5, 'white name tag on a teammate colour']),
   ...[1, 2, 3, 4, 5, 6].map((n) => [`presence-${n}`, 'page', 3, 'teammate avatar outline']),
+  ['claude', 'page', 3, 'Claude mark on white'],
 ]
 
 export function checkContrast(colours) {

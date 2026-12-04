@@ -138,6 +138,7 @@
   --color-presence-4: #3B4CC0;   /* indigo */
   --color-presence-5: #007C3C;   /* green */
   --color-presence-6: #8A5300;   /* amber */
+  --color-claude: #B4532F;       /* the Claude mark (user, 2026-12-04) */
 
   /* ── Colour: review states (unattended update §2.7) ──────────────────── */
   --color-provisional-tint: #EDE9DF;

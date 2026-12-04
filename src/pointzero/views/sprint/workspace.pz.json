@@ -1871,6 +1871,90 @@
       ],
       "help": "Select it to go back to initials.",
       "explain": "Nothing else about the teammate changes."
+    },
+    {
+      "id": "team.claude",
+      "label": "Connect Claude",
+      "description": "The Connect Claude section at the end of the Share panel.",
+      "does": "Connects Claude to this project through an invited person's account, using a simulated MCP connector.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Pick an account, then select Connect Claude. Claude gets only what that person's permission allows.",
+      "explain": "A simulation: no server runs and nothing is sent. Claude then appears as that person, with the Claude mark next to their name."
+    },
+    {
+      "id": "team.claude.account",
+      "label": "Account Claude uses",
+      "description": "The list of invited people Claude is not yet connected through.",
+      "does": "Chooses whose account Claude signs in through.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Pick a person. Their permission decides which tools Claude can call.",
+      "explain": "Can view gives read tools; Can comment adds comments; Can edit adds card changes. All simulated."
+    },
+    {
+      "id": "team.claude.connect",
+      "label": "Connect Claude button",
+      "description": "The button beside the account list in Connect Claude.",
+      "does": "Connects Claude through the chosen account and notes it in the Project audit.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it after picking an account.",
+      "explain": "From then on, that person's cursor, avatar and audit entries show the Claude mark."
+    },
+    {
+      "id": "team.claude.config.copy",
+      "label": "Copy connector settings",
+      "description": "The copy icon beside the connector settings in Connect Claude.",
+      "does": "Copies the example MCP settings for the chosen account.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it, then paste where you keep connector settings.",
+      "explain": "The address is local and simulated; nothing answers at it yet."
+    },
+    {
+      "id": "team.claude.connected",
+      "label": "Claude connection",
+      "description": "A row under Connect Claude for each account Claude is connected through.",
+      "does": "Shows whose account Claude uses, with their permission and how many tools it can call.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select Disconnect to end it.",
+      "explain": "The person stays on the project; only Claude's access through them ends."
+    },
+    {
+      "id": "team.claude.disconnect",
+      "label": "Disconnect Claude",
+      "description": "The Disconnect button in a Claude connection row.",
+      "does": "Ends Claude's connection through that account and notes it in the Project audit.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it. You can connect again at any time.",
+      "explain": "Their own permission and place on the project do not change."
     }
   ]
 }

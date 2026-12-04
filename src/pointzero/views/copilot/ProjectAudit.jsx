@@ -9,6 +9,7 @@ import { Bot, User, Cpu, MessageSquare, Check, Flag } from 'lucide-react'
 import { listCopilotAudit } from '../../core/api.js'
 import { loadTeamActivity, onTeamActivity } from '../../core/teamActivity.js'
 import { colourOf, initials } from '../../core/team.js'
+import ClaudeMark from '../../ui/ClaudeMark.jsx'
 import { projectAudit, filterAudit, byDay, AUDIT_FILTERS, ACTORS } from '../../core/projectAudit.js'
 
 const ICON = { agent: Bot, you: User, system: Cpu }
@@ -46,8 +47,11 @@ function Event({ e }) {
           {KIND_TAG[e.kind] && <span className="rounded-pill border border-line bg-subtle px-2 text-caption font-normal text-ink-soft">{KIND_TAG[e.kind]}</span>}
         </p>
         {e.body && <p className={`break-words text-body text-ink ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
-        <p className="text-caption font-normal text-ink-soft">
-          {e.actor === 'team' ? e.who : ACTORS[e.actor]} · <time dateTime={e.at}>{time(e.at)}</time>{e.where ? ` · ${e.where}` : ''}
+        {e.tool && <p className="text-caption font-normal text-ink">MCP tool: <code className="font-data">{e.tool}</code></p>}
+        <p className="flex flex-wrap items-center gap-1 text-caption font-normal text-ink-soft">
+          {e.actor === 'team' ? e.who : ACTORS[e.actor]}
+          {/* Claude, through this person's account (core/claudeConnector.js). */}
+          {e.via === 'claude' && <><ClaudeMark size={14} label="Claude" /><span>via Claude</span></>} · <time dateTime={e.at}>{time(e.at)}</time>{e.where ? ` · ${e.where}` : ''}
         </p>
       </div>
     </li>

@@ -16,6 +16,9 @@ import { showToast } from '../../ui/toastStore.js'
 import { squarePhoto } from '../../ui/squarePhoto.js'
 import { recordTeam } from '../../core/teamActivity.js'
 import { useSession } from '../../core/session.js'
+import { CONNECTOR, toolsFor, configFor, connectedNote, setClaude } from '../../core/claudeConnector.js'
+import ClaudeMark from '../../ui/ClaudeMark.jsx'
+import CopyButton from '../../ui/CopyButton.jsx'
 
 /**
  * Who is on this phase: small round avatars on its tab (user, 2026-12-04: "I
@@ -78,9 +81,27 @@ export function Avatar({ member, size = 'md', filled = false }) {
   const box = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
   const tone = member.role === 'owner' ? 'border-ink bg-subtle text-heading' : filled ? `${c.border} ${c.bg} text-page` : `${c.border} bg-page text-heading`
   return (
-    <span aria-hidden="true" className={`inline-flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-pill border-2 text-caption font-semibold ${tone}`}>
-      {/* A photo when they have one (user, 2026-12-04), still ringed in their colour. */}
-      {member.photo ? <img src={member.photo} alt="" className="h-full w-full object-cover" draggable="false" /> : initials(member.name)}
+    <span aria-hidden="true" className="relative inline-flex shrink-0">
+      <span data-av="" className={`inline-flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-pill border-2 text-caption font-semibold ${tone}`}>
+        {/* A photo when they have one (user, 2026-12-04), still ringed in their colour. */}
+        {member.photo ? <img src={member.photo} alt="" className="h-full w-full object-cover" draggable="false" /> : initials(member.name)}
+      </span>
+      {/* Claude is working through this account (core/claudeConnector.js). */}
+      {member.claude && (
+        <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-pill border border-line bg-page">
+          <ClaudeMark size={12} />
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** "Kel A." with the Claude mark after it when Claude came in through their account. */
+export function MemberName({ member, className = '' }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${className}`}>
+      {member.name}
+      {member.claude && <><ClaudeMark size={16} /><span className="text-caption font-normal text-ink-soft">via Claude</span></>}
     </span>
   )
 }
@@ -103,12 +124,13 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
             const where = presence.people[m.id]?.phase
             const away = where && where !== myPhase
             const following = presence.following === m.id
-            const label = `${following ? 'Stop following' : 'Follow'} ${m.name} (${roleLabel(m.role)}, on ${PHASE_LABELS[where] ?? 'this page'})`
+            const who = m.claude ? `Claude via ${m.name}` : m.name
+            const label = `${following ? 'Stop following' : 'Follow'} ${who} (${roleLabel(m.role)}, on ${PHASE_LABELS[where] ?? 'this page'})`
             return (
               <li key={m.id} className="flex">
-                <button type="button" data-pz-id="team.avatar" data-pz-entity-id={m.id} aria-pressed={following} aria-label={label} title={`${m.name} · ${roleLabel(m.role)} · on ${PHASE_LABELS[where] ?? 'this page'}${away ? ' (another phase)' : ''}. Click to ${following ? 'stop following' : 'follow'}.`}
+                <button type="button" data-pz-id="team.avatar" data-pz-entity-id={m.id} aria-pressed={following} aria-label={label} title={`${who} · ${roleLabel(m.role)} · on ${PHASE_LABELS[where] ?? 'this page'}${away ? ' (another phase)' : ''}. Click to ${following ? 'stop following' : 'follow'}.`}
                   onClick={() => toggleFollow(m)}
-                  className={`relative rounded-pill ring-2 ring-page transition-transform duration-150 ease-out-soft hover:z-10 hover:-translate-y-0.5 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${away ? '[&>span]:border-dashed' : ''}`}>
+                  className={`relative rounded-pill ring-2 ring-page transition-transform duration-150 ease-out-soft hover:z-10 hover:-translate-y-0.5 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${away ? '[&_[data-av]]:border-dashed' : ''}`}>
                   <Avatar member={m} filled={following} />
                 </button>
               </li>
@@ -147,6 +169,20 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
   }
 
   const untried = TEST_PEOPLE.filter((p) => !members.some((m) => m.email === p.email))
+  const [account, setAccount] = useState('')
+  const free = members.filter((m) => !m.claude)
+  const pickedId = free.some((m) => m.id === account) ? account : free[0]?.id ?? ''
+  const picked = members.find((m) => m.id === pickedId)
+  const connected = members.filter((m) => m.claude)
+
+  // Claude, through an invited person's account (user, 2026-12-04). Simulated.
+  function claude(m, on) {
+    onSave(setClaude(members, m.id, on))
+    const c = { actor: 'team', who: m.name, colour: m.colour, photo: m.photo, via: 'claude', where: 'Share' }
+    if (on) recordTeam(projectId, { ...c, title: 'Claude connected', body: connectedNote(m), tool: 'list_projects' })
+    else recordTeam(projectId, { ...c, title: 'Claude disconnected', body: `Claude can no longer use ${m.name}'s account.` })
+    showToast({ severity: 'success', title: on ? `Claude connected via ${m.name}` : `Claude disconnected from ${m.name}`, body: on ? `${roleLabel(m.role)}. Simulated MCP connector.` : 'Their own access is unchanged.', durationMs: 4000 })
+  }
 
   return (
     <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[640px]" title="Share this project"
@@ -200,7 +236,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
               <li key={m.id} data-pz-id="team.member" className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <PhotoPicker member={m} onPhoto={(url) => onSave(setPhoto(members, m.id, url))} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-heading">{m.name}</p>
+                  <p className="text-body font-semibold text-heading"><MemberName member={m} /></p>
                   <p className="truncate text-caption font-normal text-ink-soft">{[m.email, status].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="w-40">
@@ -217,6 +253,44 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
         </ul>
         {!members.length && <p className="text-caption font-normal text-ink-soft">Nobody yet. Invite someone above.</p>}
       </div>
+
+      <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-3 border-t border-line pt-6">
+        <h3 id="team-claude-title" className="flex items-center gap-2 text-body font-semibold text-heading"><ClaudeMark size={18} />Connect Claude</h3>
+        <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do only what their permission allows. Nothing is served or sent.</p>
+        {free.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto]">
+              <SelectField pzId="team.claude.account" label="Account Claude uses" value={pickedId} onChange={(e) => setAccount(e.target.value)}
+                options={free.map((m) => ({ value: m.id, label: `${m.name} · ${roleLabel(m.role)}` }))} />
+              <Button pzId="team.claude.connect" variant="primary" onClick={() => picked && claude(picked, true)}>Connect Claude</Button>
+            </div>
+            {picked && (
+              <>
+                <p className="text-caption font-normal text-ink">Tools for {roleLabel(picked.role).toLowerCase()}: {toolsFor(picked.role).map((t) => t.name).join(', ')}.</p>
+                <div className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2">
+                  <pre className="min-w-0 flex-1 overflow-x-auto font-data text-caption text-ink">{configFor(picked)}</pre>
+                  <CopyButton pzId="team.claude.config.copy" text={configFor(picked)} label="Copy connector settings" />
+                </div>
+                <p className="text-caption font-normal text-ink-soft">{CONNECTOR.transport} at {CONNECTOR.url} (simulated).</p>
+              </>
+            )}
+          </div>
+        ) : !members.length && <p className="text-caption font-normal text-ink-soft">Invite someone first. Claude connects through their account.</p>}
+        {connected.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
+            {connected.map((m) => (
+              <li key={m.id} data-pz-id="team.claude.connected" className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <Avatar member={m} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-body font-semibold text-heading"><MemberName member={m} /></p>
+                  <p className="text-caption font-normal text-ink-soft">{roleLabel(m.role)} · {toolsFor(m.role).length} tools</p>
+                </div>
+                <Button pzId="team.claude.disconnect" variant="tertiary" size="sm" icon={X} onClick={() => claude(m, false)}>Disconnect</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Dialog>
   )
 }

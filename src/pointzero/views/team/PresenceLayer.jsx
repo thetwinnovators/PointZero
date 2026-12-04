@@ -14,6 +14,8 @@ import { colourOf, nextAction, nextPhase, roleLabel } from '../../core/team.js'
 import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { recordTeam, clipText } from '../../core/teamActivity.js'
 import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
+import { TOOL_FOR } from '../../core/claudeConnector.js'
+import ClaudeMark from '../../ui/ClaudeMark.jsx'
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 // The next animation frame, or a timer when the tab is hidden (browsers hold
@@ -78,6 +80,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
   const cursor = useRef(null)
   const at = useRef(null)
   const role = useRef(member.role)
+  const viaClaude = useRef(!!member.claude)
   const seq = useRef(0)
   const [marks, setMarks] = useState([])
   const [tap, setTap] = useState(0)
@@ -85,7 +88,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
   const me = presence.people[member.id]
   const shown = !!me?.here && me.phase === myPhase
 
-  useEffect(() => { role.current = member.role }, [member.role])
+  useEffect(() => { role.current = member.role; viaClaude.current = !!member.claude }, [member.role, member.claude])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -117,6 +120,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
     // overshoot and a slow correction. `direct`: one stroke (dragging, typing).
     const moveTo = async (to, { scale = 1, direct = false } = {}) => {
       const from = at.current ?? to
+      // Claude moves in one steady stroke, without a person's wobble.
+      if (viaClaude.current && !reduced()) { await stroke(to, scale * 0.8); return }
       if (direct || reduced()) { await stroke(to, scale); return }
       for (const s of strokes(from, to, rand)) {
         if (signal.aborted) return
@@ -155,8 +160,10 @@ function Teammate({ member, myPhase, ctx, projectId }) {
     }
     const click = () => setTap((n) => n + 1)
     // Into the Project audit, as this teammate (user, 2026-12-04).
-    const note = (title, body = '', where = PHASE_LABELS[getPresence().people[id]?.phase] ?? '', kind = 'event') =>
-      recordTeam(projectId, { actor: 'team', who: member.name, colour: member.colour, photo: member.photo, title, body, where, kind })
+    // Through Claude, each note also names the MCP tool it stands for.
+    const note = (title, body = '', where = PHASE_LABELS[getPresence().people[id]?.phase] ?? '', action = null) =>
+      recordTeam(projectId, { actor: 'team', who: member.name, colour: member.colour, photo: member.photo, title, body, where,
+        ...(viaClaude.current ? { via: 'claude', tool: TOOL_FOR[action] } : {}) })
     const heading = (el) => clipText(el.querySelector('h2, h3, h4, legend, label, p')?.textContent ?? el.textContent, 70)
     // Cards this teammate holds; always given back, even if they are removed mid-edit.
     const held = new Set()
@@ -188,7 +195,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         click()
         await wait(380, signal)
         setPerson(id, { phase: np })
-        note(`Moved to ${PHASE_LABELS[np]}`, '', PHASE_LABELS[np])
+        note(`Moved to ${PHASE_LABELS[np]}`, '', PHASE_LABELS[np], 'navigate')
         return
       }
 
@@ -202,7 +209,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         keepInView(first)
         await moveTo({ x: first.x, y: first.y + first.h * 0.6 })
         const shownFor = mark({ kind: 'highlight', rects }, 2600)
-        note('Highlighted text', `“${clipText(range.toString(), 120)}”`)
+        note('Highlighted text', `“${clipText(range.toString(), 120)}”`, undefined, 'highlight')
         await moveTo({ x: last.x + last.w, y: last.y + last.h * 0.6 }, { scale: 1.4, direct: true })
         await Promise.all([shownFor, idle(1500)])
         return
@@ -216,7 +223,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         keepInView(pt)
         await moveTo(pt)
         click()
-        note('Opened a card', heading(el))
+        note('Opened a card', heading(el), undefined, 'tap')
         await Promise.all([mark({ kind: 'tap', rect: r }, 1700), idle(1500)])
         return
       }
@@ -236,7 +243,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         click()
         lock(el)
         const what = heading(el)
-        note('Started editing', `${what}. Locked for everyone else.`)
+        note('Started editing', `${what}. Locked for everyone else.`, undefined, 'edit')
         const key = ++seq.current
         const place = () => setMarks((list) => [...list.filter((x) => x.key !== key), { kind: 'edit', rect: pageRect(el), key }])
         place()
@@ -250,7 +257,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         }
         unlock(el)
         setMarks((list) => list.filter((x) => x.key !== key))
-        note('Finished editing', `${what}. No changes saved (simulation).`)
+        note('Finished editing', `${what}. No changes saved (simulation).`, undefined, 'edit')
         return
       }
 
@@ -269,7 +276,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       if (signal.aborted) return
       enter()
       setPerson(id, { here: true, phase: ctx.current.myPhase })
-      note('Opened the project', `Joined as ${roleLabel(role.current)}.`, PHASE_LABELS[ctx.current.myPhase] ?? '')
+      note('Opened the project', `Joined as ${roleLabel(role.current)}.`, PHASE_LABELS[ctx.current.myPhase] ?? '', 'join')
       while (!signal.aborted) {
         const mine = getPresence().people[id]
         if (!mine) return
@@ -282,7 +289,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
             if (np && np !== mine.phase) {
               if (np === ctx.current.myPhase) { const tab = phaseTab(np); enter(tab ? middle(pageRect(tab)) : null) }
               setPerson(id, { phase: np })
-              note(`Moved to ${PHASE_LABELS[np]}`, '', PHASE_LABELS[np])
+              note(`Moved to ${PHASE_LABELS[np]}`, '', PHASE_LABELS[np], 'navigate')
             }
           }
           continue
@@ -321,6 +328,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         {tap > 0 && <span key={tap} className={`pz-ripple absolute left-0.5 top-0.5 h-8 w-8 rounded-md border-2 ${c.border}`} />}
         <span className={`absolute left-5 top-5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xs px-1.5 py-0.5 text-caption font-semibold text-page ${c.bg}`}>
           {member.photo && <img src={member.photo} alt="" className="h-5 w-5 rounded-pill object-cover" draggable="false" />}{member.name}
+          {/* Claude came in through this account: their name, then the Claude mark. */}
+          {member.claude && <span className="inline-flex h-5 w-5 items-center justify-center rounded-pill bg-page"><ClaudeMark size={14} /></span>}
         </span>
       </div>
     </>
@@ -383,7 +392,7 @@ export default function PresenceLayer({ members, myPhase, openPhases, goTo, regi
       </div>
       {followed && (
         <div data-pz-id="team.follow.bar" role="status" className={`fixed bottom-24 left-1/2 z-[61] flex -translate-x-1/2 items-center gap-4 rounded-md px-4 py-2 text-caption font-semibold text-page shadow-raised ${fc.bg}`}>
-          <span>Following {followed.name} · {roleLabel(followed.role)} · on {PHASE_LABELS[theirPhase] ?? 'the project'}</span>
+          <span>Following {followed.claude ? `Claude via ${followed.name}` : followed.name} · {roleLabel(followed.role)} · on {PHASE_LABELS[theirPhase] ?? 'the project'}</span>
           <button type="button" data-pz-id="team.follow.stop" onClick={stopFollowing}
             className="rounded-xs border border-page px-2 py-0.5 text-caption font-semibold text-page hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-page">
             Stop following
