@@ -44,7 +44,8 @@ import OutputsPanel from '../path/OutputsPanel.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import ClientWorkspace from '../client/ClientWorkspace.jsx'
-import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName } from '../../core/projectName.js'
+import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, renameProject } from '../../core/projectName.js'
+import EditableTitle from '../../ui/EditableTitle.jsx'
 
 const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 
@@ -216,7 +217,8 @@ export default function SprintWorkspace() {
               <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
               <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
             </nav>
-            <h1 className="min-w-[12rem] max-w-full flex-1 truncate text-h3 font-semibold text-heading" title={projectName(item)}>{projectName(item)}</h1>
+            <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
+              className="min-w-[12rem] max-w-full flex-1 truncate text-h3 font-semibold text-heading" />
             {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
             {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
             <StatusChip status={s.running ? 'running' : item.status} />

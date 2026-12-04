@@ -24,7 +24,8 @@ function CornerMark({ corner }) {
 }
 
 /** backdrop: what fills the window behind the page (the landing page's waves, full width and height, user 2026-12-02); the faint grid otherwise. */
-export function TechFrame({ children, className = '', backdrop = null }) {
+/** wide: the page spans the window with no frame or corner marks (Review, user 2026-12-04: full width). */
+export function TechFrame({ children, className = '', backdrop = null, wide = false }) {
   // overflow-clip, not hidden: it still clips the waves, and sticky bars
   // inside keep working (user, 2026-12-03).
   return (
@@ -32,13 +33,15 @@ export function TechFrame({ children, className = '', backdrop = null }) {
       <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'absolute inset-x-0 top-0 -z-10 h-[640px]'}>
         {backdrop ?? <div className="pz-grid absolute inset-0" />}
       </div>
-      <div className={`relative mx-auto max-w-[1280px] md:my-4 md:border md:border-page ${className}`}>
-        <CornerMark corner="top-left" />
-        <CornerMark corner="top-right" />
-        <CornerMark corner="bottom-left" />
-        <CornerMark corner="bottom-right" />
-        {children}
-      </div>
+      {wide ? <div className={`relative w-full ${className}`}>{children}</div> : (
+        <div className={`relative mx-auto max-w-[1280px] md:my-4 md:border md:border-page ${className}`}>
+          <CornerMark corner="top-left" />
+          <CornerMark corner="top-right" />
+          <CornerMark corner="bottom-left" />
+          <CornerMark corner="bottom-right" />
+          {children}
+        </div>
+      )}
     </div>
   )
 }

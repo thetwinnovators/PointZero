@@ -11,6 +11,8 @@
 // ("Untitled…" or empty) is shown by the concept name, and then it is marked
 // as suggested (fix plan, open question 3).
 
+import { markYou } from './provenance.js'
+
 const UNNAMED = /^untitled\b/i
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
@@ -48,4 +50,11 @@ export function keepOwnName(item, at = new Date().toISOString()) {
   const c = nameSuggestion(item)
   if (!c) return item
   return { ...item, titleSource: item.titleSource ?? 'user', nameSuggestionDismissed: c, updatedAt: at }
+}
+
+/** Rename the project (double-click the title, user 2026-12-04): your name, marked as yours. Unchanged when empty or the same. */
+export function renameProject(item, text, at = new Date().toISOString()) {
+  const t = clean(text).slice(0, 200)
+  if (!t || t === clean(item?.title)) return item
+  return markYou({ ...item, title: t, titleSource: 'user', updatedAt: at }, 'title', at)
 }

@@ -8,6 +8,7 @@ import { useRef } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { mb } from '../../ui/fileData.js'
+import FileTypeIcon from '../../ui/FileTypeIcon.jsx'
 import { MAX_START_FILES } from './startFileUpload.js'
 
 const ACCEPT = '.pdf,.docx,.txt,.md,.markdown,.csv'
@@ -41,8 +42,8 @@ export function StartFilesList({ files, onFiles }) {
     <div className="flex flex-col gap-2">
       <ul aria-label="Files to attach" className="flex flex-wrap gap-2">
         {files.map((f) => (
-          <li key={`${f.name}:${f.size}`} data-pz-id="home.composer.file" className="inline-flex items-center gap-2 rounded-sm border border-line bg-page/80 py-1 pl-3 pr-1 text-body text-ink">
-            <Paperclip size={14} strokeWidth={1.5} aria-hidden="true" className="text-ink-soft" />
+          <li key={`${f.name}:${f.size}`} data-pz-id="home.composer.file" className="inline-flex items-center gap-2 rounded-sm border border-line bg-page/80 py-1 pl-1.5 pr-1 text-body text-ink">
+            <FileTypeIcon name={f.name} />
             <span className="max-w-[22rem] truncate" title={f.name}>{f.name}</span>
             <span className="text-caption font-normal text-ink-soft">{mb(f.size)}</span>
             <Button pzId="home.composer.file-remove" size="icon" variant="tertiary" icon={X} aria-label={`Remove ${f.name}`} title="Remove"

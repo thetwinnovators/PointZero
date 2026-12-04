@@ -36,8 +36,8 @@ export default function ReviewIndex() {
   const rows = (items ?? []).filter((it) => it.status !== 'proposed').map((it) => ({ it, q: queue(it) })).filter((r) => r.q.length)
   const signed = (items ?? []).filter((it) => signedOff(it))
   return (
-    <TechFrame>
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8">
+    <TechFrame wide>
+    <div className="flex w-full flex-col gap-6 px-10 py-8">
       <div className="flex flex-col gap-1">
         <h1 className="flex items-center gap-2 text-h1 text-heading"><ClipboardList size={24} strokeWidth={1.5} aria-hidden="true" />Review</h1>
         <p className="text-body text-ink">What Agent .0 did or assumed that needs you before it is final.</p>

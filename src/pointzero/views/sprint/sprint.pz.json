@@ -99,6 +99,20 @@
       ],
       "help": "Press Keep mine to keep your name; a later analysis may suggest another.",
       "explain": "The suggestion you dismissed is remembered with the project."
+    },
+    {
+      "id": "sprint.title",
+      "label": "Project name",
+      "description": "The project's name at the top of its workspace.",
+      "does": "Double-click it, or press Enter or F2 while it has focus, to rename the project in place.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Double-click the name to change it. Press Enter to save or Escape to keep the old name.",
+      "explain": "Enter or leaving the box saves; Escape keeps the old name. A name you type is marked as yours."
     }
   ]
 }

@@ -2,7 +2,7 @@
 // That's a solution, not my problem." Your title is the name after an
 // analysis; the concept name is offered, applied only when you choose it.
 import { describe, it, expect } from 'vitest'
-import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, isUnnamed } from '../projectName.js'
+import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, isUnnamed, renameProject } from '../projectName.js'
 import { ideaRow } from '../ideaRows.js'
 import { fileName } from '../../views/sprint/downloads.js'
 
@@ -48,5 +48,18 @@ describe('the project name', () => {
 
   it('the Projects list shows your name', () => {
     expect(ideaRow(analysed).title).toBe('Gym members quit after a month')
+  })
+})
+
+describe('renaming by double-clicking the title', () => {
+  it('sets your name, marks it as yours, and ignores an empty name', () => {
+    const item = { title: 'Gym retention', titleSource: 'suggested' }
+    const r = renameProject(item, '  Gym members   quit early ', '2026-12-04T00:00:00Z')
+    expect(r.title).toBe('Gym members quit early')
+    expect(r.titleSource).toBe('user')
+    expect(r.provenance.title.by).toBe('you')
+    expect(nameIsSuggested(r)).toBe(false)
+    expect(renameProject(item, '   ')).toBe(item)
+    expect(renameProject(item, 'Gym retention')).toBe(item)
   })
 })

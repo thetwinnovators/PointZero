@@ -61,13 +61,14 @@ export function Meter({ value, label, valueText }) {
 
 export function EmptyState({ icon: Icon, title, children, action }) {
   return (
-    // A very light teal behind every empty state (user, 2026-12-04). No dashed
-    // border and not a tall centred box: that read as a drag-and-drop file
-    // uploader (user, 2026-12-04). A quiet note instead: the icon on the left,
-    // the words beside it.
-    <div className="flex items-start gap-4 rounded-md bg-primary-tint px-5 py-4">
+    // No background (user, 2026-12-04, later: "remove background color"; the
+    // light teal is now only behind the icon). No dashed border and not a tall
+    // centred box: that read as a drag-and-drop file uploader (user,
+    // 2026-12-04). A quiet note: the icon on the left, the words beside it,
+    // lined up with the text around it.
+    <div className="flex items-start gap-4 py-2">
       {Icon && (
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-page">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary-tint">
           <Icon size={20} strokeWidth={1.5} className="text-primary" />
         </span>
       )}

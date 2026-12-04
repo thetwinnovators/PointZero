@@ -170,7 +170,7 @@ function PageMotion({ children }) {
 
 function Loading() {
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 py-10" role="status" aria-label="Loading">
+    <div className="flex w-full flex-col gap-3 px-10 py-10" role="status" aria-label="Loading">
       <Skeleton className="h-8 w-64" />
       <Skeleton className="h-4 w-96 max-w-full" />
       <div className="grid gap-4 pt-3 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">

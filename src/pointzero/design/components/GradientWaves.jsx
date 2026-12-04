@@ -9,6 +9,9 @@
 // WebGL2, IntersectionObserver or ResizeObserver are missing; the settings
 // ref is updated after render. Reduced motion freezes it, as the original
 // does. Decorative: the container is aria-hidden and never takes clicks.
+// Load (user, 2026-12-04: "optimize the background animation"): `fps` caps
+// the frame rate, `dpr` below 1 draws fewer pixels and lets the browser scale
+// the canvas up, and the low-power GPU is asked for.
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
@@ -257,6 +260,7 @@ export default function GradientWaves({
   swellOnClick = true,
   paused = false,
   dpr = 2,
+  fps = 60,
   className = '',
   style,
 }) {
@@ -290,7 +294,8 @@ export default function GradientWaves({
     mouseStrength: clamp(mouseStrength, 0, 1),
     swellOnClick,
     paused,
-    dpr: Math.max(0.5, dpr),
+    dpr: Math.max(0.25, dpr),
+    fps: clamp(fps, 10, 60),
   }
   const settingsRef = useRef(settings)
   const wakeRef = useRef(null)
@@ -316,7 +321,7 @@ export default function GradientWaves({
       depth: false,
       stencil: false,
       premultipliedAlpha: true,
-      powerPreference: 'high-performance',
+      powerPreference: 'low-power',
     })
     if (!gl) {
       canvas.remove()
@@ -443,6 +448,11 @@ export default function GradientWaves({
       state.raf = 0
       if (!state.visible || document.hidden) return
       const s = settingsRef.current
+      // Frame cap: skip this frame if the last drawn one is too recent (user, 2026-12-04: lighter load).
+      if (state.last && now - state.last < 1000 / s.fps - 2) {
+        state.raf = requestAnimationFrame(tick)
+        return
+      }
       const dt = state.last ? Math.min((now - state.last) / 1000, 0.1) : 0
       state.last = now
       const reduced = prefersReduced()

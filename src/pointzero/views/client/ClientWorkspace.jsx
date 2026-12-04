@@ -19,6 +19,8 @@ import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from
 import { isPractice } from '../../core/practice.js'
 import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import StickyActionBar from '../../ui/StickyActionBar.jsx'
+import EditableTitle from '../../ui/EditableTitle.jsx'
+import { renameProject } from '../../core/projectName.js'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
@@ -125,7 +127,8 @@ export default function ClientWorkspace({ s, headRef }) {
             <span aria-current="page" className="truncate">{title}</span>
           </nav>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-heading" title={title}>{title}</h1>
+            <EditableTitle pzId="client.title" value={title} onSave={(t) => s.save(renameProject(s.latest.current, t))}
+              className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-heading" />
             <Chip icon={Building2} tone="primary">{MODES.client_discovery.title}</Chip>
             {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
             {pending > 0 && !reviewing && (

@@ -345,6 +345,20 @@
       ],
       "help": "Select a fact to jump to its field. If you do not know it, it is a good question to ask the client.",
       "explain": "The list is ranked by how much each fact matters for forming good hypotheses, unknown facts before assumed ones. PointZero computes it."
+    },
+    {
+      "id": "client.title",
+      "label": "Project name",
+      "description": "The project's name at the top of its workspace.",
+      "does": "Double-click it, or press Enter or F2 while it has focus, to rename the project in place.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Double-click the name to change it. Press Enter to save or Escape to keep the old name.",
+      "explain": "Enter or leaving the box saves; Escape keeps the old name. A name you type is marked as yours."
     }
   ]
 }

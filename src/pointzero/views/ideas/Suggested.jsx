@@ -134,7 +134,7 @@ export default function Suggested({ proposals, busy, onApprove, onReject, onDefe
         </h2>
         <p className="text-body text-ink">Ideas Agent .0 drafted from your interests, not from evidence: each is a hypothesis until real people confirm it. None is in your list or scored until you approve it; Dismiss removes it.</p>
       </div>
-      <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
         {proposals.map((p) => (
           <li key={p.id} className="flex"><Proposal item={p} busy={busy} onApprove={onApprove} onReject={onReject} onDefer={onDefer} /></li>
         ))}
