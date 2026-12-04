@@ -217,11 +217,11 @@
   .pz-splash-shine-edge { stop-color: var(--color-page); stop-opacity: 0; }
   .pz-splash-shine-core { stop-color: var(--color-page); stop-opacity: 1; }
 
-  /* Frosted white glass (user, 2026-12-04): mostly white, a slight teal
+  /* Frosted white glass (user, 2026-12-04): half-white (50 %, user: more translucent), a slight teal
      wash from the top-left corner that fades out, and a strong 48 px blur.
      No saturation boost, so the waves behind don't tint the panel. */
   .pz-glass {
-    background-color: color-mix(in srgb, var(--color-page) 72%, transparent);
+    background-color: color-mix(in srgb, var(--color-page) 50%, transparent);
     background-image: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 60%);
     border: 0.5px solid color-mix(in srgb, var(--color-page) 45%, transparent);
     box-shadow: var(--shadow-raised), inset 0 0.5px 0 color-mix(in srgb, var(--color-page) 90%, transparent);
