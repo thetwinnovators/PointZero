@@ -124,7 +124,7 @@ export default function BackupSettings() {
             <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body font-semibold text-ink">{when(b.createdAt)}</span>
-                <span className="text-body text-ink">{KIND[b.kind] ?? b.kind} · {plural(b.projects, 'project', 'projects')} · {plural(b.files, 'file', 'files')} · {size(b.bytes)}</span>
+                <span className="text-body text-ink-soft">{KIND[b.kind] ?? b.kind} · {plural(b.projects, 'project', 'projects')} · {plural(b.files, 'file', 'files')} · {size(b.bytes)}</span>
               </div>
               <Button pzId="settings.backups.restore" data-pz-entity-id={b.id} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => setRestoring(b)}
                 aria-label={`Restore the backup of ${when(b.createdAt)}`}>Restore…</Button>
