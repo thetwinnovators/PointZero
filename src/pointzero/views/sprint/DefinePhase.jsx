@@ -27,7 +27,6 @@ import { buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
 import { validateNewSprint } from '../../core/newSprint.js'
 import { hasOutput } from '../../core/sprintFlow.js'
 import { askCopilot } from '../../core/copilot/host.js'
-import { Sparkles } from 'lucide-react'
 
 function ProblemCard({ s }) {
   const { item } = s
@@ -62,7 +61,7 @@ function ProblemCard({ s }) {
           <OriginChip origin={originOf(item, 'problemStatement')} />
           {!s.running && (
             <>
-              <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={Sparkles} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
+              <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
               <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
                 Edit
               </Button>
@@ -105,7 +104,6 @@ function ProblemCard({ s }) {
 function IntentDiscovery({ s }) {
   const { item } = s
   const busy = s.generating === 'intentDiscovery'
-  const parsed = parseIntentDiscovery(item.intentDiscovery ?? '')
   return (
     <>
       <GeneratedField
@@ -141,8 +139,67 @@ function IntentDiscovery({ s }) {
           No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
         </p>
       )}
-      {parsed && !busy && (parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest) && (
-        <Section title="What the analysis reads" icon={Compass} description="The reframed request and the guardrails become the starting constraints for ideation, feasibility and the report.">
+      {!busy && <DiscoveryResults md={item.intentDiscovery ?? ''} />}
+    </>
+  )
+}
+
+/**
+ * The discovery results in tabs (user, 2026-12-04: "make sure that the intent
+ * discovery results are tabbed"): what the analysis reads, the request and
+ * assumptions, then each exercise. One card, one tab open at a time.
+ */
+function DiscoveryResults({ md }) {
+  const parsed = parseIntentDiscovery(md)
+  const framing = discoveryPreamble(md)
+  const exercises = discoverySections(md)
+  const reads = !!parsed && !!(parsed.coreIntent || parsed.antiGoalPairs.length || parsed.reframedRequest)
+  const tabs = [
+    reads && { id: 'reads', label: 'What the analysis reads' },
+    framing.length > 0 && { id: 'framing', label: 'Request and assumptions' },
+    ...exercises.map((e) => ({ id: e.id, label: `${e.n}. ${e.title}` })),
+  ].filter(Boolean)
+  const [tab, setTab] = useState(null)
+  if (!tabs.length) return null
+  const cur = tabs.some((t) => t.id === tab) ? tab : tabs[0].id
+  const move = (e, i) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = tabs[(i + step + tabs.length) % tabs.length].id
+    setTab(next)
+    document.getElementById(`discovery-tab-${next}`)?.focus()
+  }
+  const exercise = exercises.find((e) => e.id === cur)
+  return (
+    <Section title="Discovery results" icon={Compass} id="define-discovery-results">
+      <div role="tablist" aria-label="Discovery results" className="flex flex-wrap gap-1 border-b border-line">
+        {tabs.map((t, i) => {
+          const on = t.id === cur
+          return (
+            <button key={t.id} id={`discovery-tab-${t.id}`} type="button" role="tab" aria-selected={on} aria-controls="discovery-tabpanel"
+              tabIndex={on ? 0 : -1} data-pz-id="define.intent.tab" data-pz-entity-id={t.id}
+              onClick={() => setTab(t.id)} onKeyDown={(e) => move(e, i)}
+              className={`-mb-px inline-flex h-10 items-center rounded-t-sm border-b-2 px-3 text-body transition-[background-color,border-color,color] duration-150 ease-out-soft ${on ? 'border-primary bg-page font-medium text-ink' : 'border-transparent text-ink hover:border-ink-muted hover:bg-canvas'}`}>
+              {t.label}
+            </button>
+          )
+        })}
+      </div>
+      <div id="discovery-tabpanel" role="tabpanel" aria-labelledby={`discovery-tab-${cur}`} tabIndex={0} className="flex flex-col gap-4 pt-2 outline-none focus-visible:ring-2 focus-visible:ring-focus">
+        {cur === 'reads' && <DiscoveryReads parsed={parsed} />}
+        {cur === 'framing' && <DiscoveryFraming sections={framing} />}
+        {exercise && <DiscoveryExercise section={exercise} />}
+      </div>
+    </Section>
+  )
+}
+
+/** What the analysis takes from discovery: the reframed request and the guardrails. */
+function DiscoveryReads({ parsed }) {
+  return (
+    <>
+      <p className="max-w-[80ch] text-body text-ink">The reframed request and the guardrails become the starting constraints for ideation, feasibility and the report.</p>
           {parsed.coreIntent && <div><h3 className="text-caption text-ink-soft">Core intent</h3><p className="text-body text-ink">{mdText(parsed.coreIntent)}</p></div>}
           {parsed.reframedRequest && <div><h3 className="text-caption text-ink-soft">Reframed request</h3><p className="text-body text-ink">{mdText(parsed.reframedRequest)}</p></div>}
           {parsed.antiGoalPairs.length > 0 && (
@@ -167,10 +224,6 @@ function IntentDiscovery({ s }) {
               <ul className="list-disc pl-5 text-body text-ink">{parsed.openQuestions.map((q, i) => <li key={i}>{mdText(q)}</li>)}</ul>
             </div>
           )}
-        </Section>
-      )}
-      {!busy && <DiscoveryFraming sections={discoveryPreamble(item.intentDiscovery ?? '')} />}
-      {!busy && discoverySections(item.intentDiscovery ?? '').map((sec) => <DiscoveryExercise key={sec.id} section={sec} />)}
     </>
   )
 }

@@ -15,8 +15,9 @@
 // data-pz-control-ui) keep working.
 
 import { useEffect, useState } from 'react'
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { useNavigate } from 'react-router-dom'
-import { Sparkles } from 'lucide-react'
+import {  } from 'lucide-react'
 import { subscribeDoIt, configureDoIt, stopDoIt, pauseDoIt, SPEEDS } from './doitStore.js'
 import { IN_CONTROL } from '../../core/copilot/doit.js'
 import { reducedMotion } from './guideStore.js'
@@ -75,7 +76,7 @@ export default function ControlLayer() {
     <div data-pz-guide="" className="pointer-events-none fixed inset-0 z-[60]">
       <div aria-hidden="true" className="absolute inset-0 shadow-control" />
       <div role="status" className="absolute left-1/2 top-2 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-sm border border-copilot bg-copilot-tint px-3 py-1.5 text-caption text-ink-soft shadow-pop">
-        <Sparkles size={14} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
+        <PointIcon size={14} className="text-copilot" />
         <span>{s.mode === 'dry' ? 'Agent .0 is showing you how; nothing will change. Press Esc to stop.'
           : s.mode === 'unattended' ? 'Agent .0 is running unattended. Keep this window open and your computer awake. Press Esc to stop.'
             : 'Agent .0 is in control. Press Esc to stop.'}</span>

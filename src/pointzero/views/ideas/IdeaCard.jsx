@@ -18,6 +18,7 @@ import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
 import { useCover, changeCover, fillCover, setOwnCover } from '../../core/coverStore.js'
 import { shrinkImage } from '../../core/coverOwn.js'
+import CardBanner from '../../design/components/CardBanner.jsx'
 import { useRef } from 'react'
 import { showToast } from '../../ui/toastStore.js'
 import { ImagePlus, ImageUp, Upload, Shapes, X } from 'lucide-react'
@@ -107,7 +108,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
           ? <img src={src} alt="" aria-hidden="true" loading="lazy" decoding="async"
               data-pz-cover={photo.cover ? `unsplash:${photo.cover.id}` : photo.own ? `own:${photo.own.kind}` : photo.bundled.key}
               className={`h-full w-full object-cover transition-opacity duration-200 ${photo.busy ? 'opacity-60' : ''}`} />
-          : <div aria-hidden="true" data-pz-cover="none" className="h-full w-full bg-subtle" />}
+          : <CardBanner seed={row.id} />}
         {/* No image shown (user, 2026-12-02): a small button to put one in. */}
         {/* Nothing fits and no Unsplash key (user, 2026-12-03): upload your own, or
             draw a pattern from the title. Yours can be redrawn or taken off. */}

@@ -1475,6 +1475,17 @@
       ],
       "help": "Nothing is left out of the report.",
       "explain": "A section not completed yet says Not completed."
+    },
+    {
+      "id": "define.intent.tab",
+      "label": "Discovery results tab",
+      "description": "A tab above the intent-driven discovery results.",
+      "does": "Shows one part of the results: what the analysis reads, the request and assumptions, or one of the four exercises.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Pick a tab to read that part of the discovery. The left and right arrow keys move between tabs.",
+      "explain": "Only one part is open at a time, so the results stay short. Nothing is hidden from the analysis; it reads them all."
     }
   ]
 }

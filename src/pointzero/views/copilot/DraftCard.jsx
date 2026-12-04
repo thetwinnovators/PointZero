@@ -4,7 +4,8 @@
 // it as a draft, distinct from confirmed content.
 
 import { useEffect, useState } from 'react'
-import { Check, X, Undo2, Pencil, AlertTriangle, Sparkles, Wand2, Square, Lock } from 'lucide-react'
+import { PointIcon } from '../../design/components/Logo.jsx'
+import { Check, X, Undo2, Pencil, AlertTriangle, Wand2, Square, Lock } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import ImageResults from './ImageResults.jsx'
 import { getImageQuota } from '../../core/api.js'
@@ -58,7 +59,7 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
   return (
     <div className="flex flex-col gap-2 rounded-md border border-copilot bg-page p-3" data-pz-entity="copilot-draft" data-pz-entity-id={plan.action}>
       <p className="flex items-center gap-1.5 text-caption text-copilot-dark">
-        <Sparkles size={14} strokeWidth={1.5} aria-hidden="true" />
+        <PointIcon size={14} />
         Agent .0 draft: {plan.label}<span className="font-normal"> · {RISK[plan.risk]}{plan.reversible ? ' · can be undone' : ' · cannot be undone'}</span>
       </p>
       {p.kind === 'text' && (

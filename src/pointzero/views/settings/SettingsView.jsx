@@ -7,7 +7,8 @@
 // (research update §3.7).
 
 import { useEffect, useState } from 'react'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Sparkles, Lock, Image as ImageIcon } from 'lucide-react'
+import { PointIcon } from '../../design/components/Logo.jsx'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
@@ -234,7 +235,7 @@ function CopilotSettings() {
     showToast({ severity: 'success', title: 'Agent .0 will use this from its next plan', body: TRUST_LEVELS.find((t) => t.id === v)?.label, durationMs: 3000 })
   }
   return (
-    <Section id="settings-copilot" title="Agent .0" icon={Sparkles} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Agent .0 makes.">
+    <Section id="settings-copilot" title="Agent .0" icon={PointIcon} description="How often Do it for me stops to ask you before it acts. It applies to the next plan Agent .0 makes.">
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-caption text-ink-soft">Ask before acting</legend>
         {TRUST_LEVELS.map((t) => (

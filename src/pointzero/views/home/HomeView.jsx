@@ -20,6 +20,7 @@
 // showing who does each step, and a way to the Projects list.
 
 import { TechFrame } from '../../design/components/Frame.jsx'
+import { PointIcon } from '../../design/components/Logo.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
@@ -46,7 +47,7 @@ import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
 import { showToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
-import { Sparkles, MousePointerClick } from 'lucide-react'
+import { MousePointerClick } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
 import { StartFilesButton, StartFilesList } from './StartFiles.jsx'
 import { uploadStartFiles } from './startFileUpload.js'
@@ -445,7 +446,7 @@ export default function HomeView() {
           // Improve with Copilot sits in the box beside Dictate (user, 2026-12-03).
           action={(
             <span className="flex items-center gap-1">
-              <Button pzId="home.composer.improve" size="sm" variant="tertiary" icon={Sparkles} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
+              <Button pzId="home.composer.improve" size="sm" variant="tertiary" icon={PointIcon} onClick={() => askCopilot('/improve')} disabled={statement.trim().length < 10 || busy}>
                 Improve with Agent .0
               </Button>
               <DictateButton pzId="home.composer.dictate" onText={(t) => { setStatement((p) => (p.trim() ? `${p.trimEnd()} ${t}` : t)); youEdit('problemStatement') }} />
