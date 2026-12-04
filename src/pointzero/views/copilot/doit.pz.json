@@ -1118,6 +1118,86 @@
       ],
       "help": "Ask \"Where can I see research sources?\" or type /sources.",
       "explain": "The list comes from the project itself, not from the model: every address the research cited, then every other result its searches found."
+    },
+    {
+      "id": "audit.panel",
+      "label": "Project audit",
+      "description": "The Project audit tab in the Agent .0 window, next to Help.",
+      "does": "Shows the open project's activity by day, newest first: what Agent .0, you and PointZero did, who decided or validated what and when, and the comments made.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Open Agent .0, then select Project audit. Use the filters to see only decisions and validations, one actor, or comments.",
+      "explain": "Built by PointZero from what the project records and from Agent .0's log, which is append-only. An event with no recorded time is left out."
+    },
+    {
+      "id": "audit.comment",
+      "label": "Add a comment",
+      "description": "Text box at the top of Project audit.",
+      "does": "Holds a comment for the project's audit.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Write why you decided something, or what someone told you.",
+      "explain": "Comments are saved with the time and cannot be edited or deleted."
+    },
+    {
+      "id": "audit.comment-add",
+      "label": "Add comment",
+      "description": "Button under the comment box.",
+      "does": "Saves the comment in the audit, on this computer.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "It appears at the top of today's events.",
+      "explain": "Kept in the same append-only log as Agent .0's actions."
+    },
+    {
+      "id": "audit.filter",
+      "label": "Audit filter",
+      "description": "Buttons above the audit timeline.",
+      "does": "Shows all events, only decisions and validations, only Agent .0, only you, only PointZero, or only comments.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Decisions and validations answers who decided or checked what, and when.",
+      "explain": "Filtering changes only what is shown."
     }
   ],
   "concepts": [

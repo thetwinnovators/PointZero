@@ -11,8 +11,9 @@
 import AnswerFeedback from './AnswerFeedback.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { X, Send, Square, Info, OctagonX, CircleHelp } from 'lucide-react'
+import { X, Send, Square, Info, OctagonX, CircleHelp, History } from 'lucide-react'
 import HelpBrowser from '../help/HelpBrowser.jsx'
+import ProjectAudit from './ProjectAudit.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 import DoItPanel from './DoItPanel.jsx'
 import { subscribeDoIt, startDoIt, startContinue, stopDoIt } from './doitStore.js'
@@ -318,10 +319,10 @@ export default function CopilotPanel() {
     >
       {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}
       <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
-      {/* Two tabs (user, 2026-12-02): Copilot, and Help. */}
+      {/* Tabs (user, 2026-12-02): Ask Agent .0 and Help; Project audit next to Help (user, 2026-12-04). */}
       <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
         <div role="tablist" aria-label="Agent .0 window" className="-mb-px flex">
-          {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
+          {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp], ['audit', 'Project audit', History]].map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
               data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
               className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
@@ -337,6 +338,10 @@ export default function CopilotPanel() {
       {tab === 'help' ? (
         <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
           <HelpBrowser />
+        </div>
+      ) : tab === 'audit' ? (
+        <div role="tabpanel" id="panel-audit" aria-labelledby="panel-tab-audit" className="flex-1 overflow-y-auto px-4 py-3">
+          <ProjectAudit host={host} />
         </div>
       ) : (
       <div role="tabpanel" id="panel-copilot" aria-labelledby="panel-tab-copilot" className="flex min-h-0 flex-1 flex-col">

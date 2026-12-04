@@ -23,6 +23,8 @@ export const OUTCOMES = new Set([
   'helpful', 'not-helpful', 'mismatch',
   // Do it for me: the clarify answers cleared, a replay of the steps started (2026-12-04).
   'clear', 'started',
+  // Project audit: a comment you add (action 'comment', the text in detail; user, 2026-12-04).
+  'commented',
 ])
 
 export class CopilotAudit {
