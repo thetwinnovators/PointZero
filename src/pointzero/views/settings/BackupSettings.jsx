@@ -1,0 +1,138 @@
+// src/pointzero/views/settings/BackupSettings.jsx — Settings → Backups (roadmap 0c).
+//
+// When the last backup was made, where backups are kept, Back up now, and
+// the list of backups with a Restore for each. A restore checks the backup
+// first and asks before it replaces anything; afterwards the app must be
+// reloaded, so nothing still open writes the old data back.
+
+import { useEffect, useState } from 'react'
+import { Archive, AlertTriangle, CheckCircle2, RotateCcw, X, Lock } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
+import { Section } from '../sprint/parts.jsx'
+import { listBackups, createBackup, checkBackup, restoreBackup } from '../../core/api.js'
+import { showToast } from '../../ui/toastStore.js'
+import { when, size, plural } from './backupFormat.js'
+
+const KIND = { daily: 'Daily', manual: 'Back up now', 'before-restore': 'Before a restore' }
+
+function RestoreDialog({ backup, onClose, onRestored }) {
+  const [check, setCheck] = useState(null)
+  const [error, setError] = useState(null)
+  const [restoring, setRestoring] = useState(false)
+  const [done, setDone] = useState(null)
+
+  useEffect(() => {
+    let live = true
+    checkBackup(backup.id).then((c) => { if (live) setCheck(c) }).catch((e) => { if (live) setError(`${e?.message ?? e}`) })
+    return () => { live = false }
+  }, [backup.id])
+
+  async function restore() {
+    setRestoring(true); setError(null)
+    try { const r = await restoreBackup(backup.id); setDone(r); onRestored() } catch (e) { setError(`${e?.message ?? e}`) } finally { setRestoring(false) }
+  }
+
+  // Once restored, the only way on is a reload: the open page still holds the old projects.
+  const close = done ? () => window.location.reload() : onClose
+  return (
+    <Dialog open pzId="settings.backups.restore.dialog" width="max-w-[560px]" onClose={close}
+      title={done ? 'Backup restored' : `Restore the backup of ${when(backup.createdAt)}?`}
+      close={<Button pzId="settings.backups.restore.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}>
+      {done ? (
+        <>
+          <p className="flex items-start gap-2 text-body text-ink" role="status">
+            <CheckCircle2 size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-build" aria-hidden="true" />
+            <span>Your projects are now as they were on {when(done.restoredFrom.createdAt)}. Reload PointZero to see them.</span>
+          </p>
+          <p className="text-body text-ink">Your data from just before the restore is kept as the backup of {when(done.safetyBackup.createdAt)}, so you can go back to it.</p>
+          <Button pzId="settings.backups.reload" variant="primary" icon={RotateCcw} onClick={() => window.location.reload()} className="self-start">Reload PointZero</Button>
+        </>
+      ) : check === null && !error ? (
+        <p className="text-body text-ink" role="status">Checking the backup…</p>
+      ) : check && !check.ok ? (
+        <>
+          <p role="alert" className="flex items-start gap-2 text-body text-ink">
+            <AlertTriangle size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-drop-accent" aria-hidden="true" />
+            <span>This backup cannot be restored. Nothing was changed.</span>
+          </p>
+          <ul className="flex list-disc flex-col gap-1 pl-6 text-body text-ink">{check.problems.map((p) => <li key={p}>{p}</li>)}</ul>
+          <Button pzId="settings.backups.restore.cancel" onClick={onClose} className="self-start">Close</Button>
+        </>
+      ) : (
+        <>
+          {check && (
+            <p className="flex items-start gap-2 text-body text-ink">
+              <CheckCircle2 size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-build" aria-hidden="true" />
+              <span>The backup opens and passes its checks: {plural(check.projects ?? 0, 'project', 'projects')}.</span>
+            </p>
+          )}
+          <p className="text-body text-ink">
+            <span className="font-semibold">This replaces all your current projects and attached files</span> with the ones from {when(backup.createdAt)}. Nothing is merged. Work done since then is not in this backup.
+          </p>
+          <p className="flex items-start gap-2 text-body text-ink">
+            <Lock size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0" aria-hidden="true" />
+            <span>First, PointZero backs up your current data, so you can undo the restore.</span>
+          </p>
+          {error && <p role="alert" className="rounded-sm border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{error}</p>}
+          <div className="flex flex-wrap gap-3">
+            <Button pzId="settings.backups.restore.confirm" variant="destructive" icon={RotateCcw} loading={restoring} disabled={!check || restoring} onClick={restore}>Replace with this backup</Button>
+            <Button pzId="settings.backups.restore.cancel" variant="tertiary" onClick={onClose} disabled={restoring}>Cancel</Button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+export default function BackupSettings() {
+  const [s, setS] = useState(null)
+  const [error, setError] = useState(null)
+  const [making, setMaking] = useState(false)
+  const [restoring, setRestoring] = useState(null)
+
+  const load = () => listBackups().then((r) => { setS(r); setError(null) }).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  useEffect(() => { load() }, [])
+
+  async function backUpNow() {
+    setMaking(true); setError(null)
+    try {
+      const b = await createBackup()
+      await load()
+      showToast({ severity: 'success', title: 'Backup made', body: `${plural(b.projects, 'project', 'projects')}, ${plural(b.files, 'file', 'files')}.`, durationMs: 3500 })
+    } catch (e) { setError(`${e?.message ?? e}`) } finally { setMaking(false) }
+  }
+
+  return (
+    <Section id="settings-backups" title="Backups" icon={Archive}
+      description={`Copies of your projects and attached files, kept on this computer only. PointZero makes one a day, one when you click Back up now, and one before any restore, and keeps the last ${s?.keep ?? 7} of each.`}>
+      {s && (
+        <div className="flex flex-col gap-1">
+          <p className="text-body text-ink" role="status">
+            <span className="font-semibold">Last backup: </span>{s.lastBackupAt ? when(s.lastBackupAt) : 'none yet'}
+            {!s.daily && <span>. The daily backup is off on this computer.</span>}
+          </p>
+          <p className="break-all text-body text-ink"><span className="font-semibold">Kept in: </span>{s.folder}</p>
+        </div>
+      )}
+      <Button pzId="settings.backups.now" variant="secondary" icon={Archive} loading={making} disabled={making || !s} onClick={backUpNow} className="self-start">Back up now</Button>
+      {error && <p role="alert" className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={16} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+
+      {s && s.backups.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line border-y border-line" aria-label="Backups">
+          {s.backups.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-body font-semibold text-ink">{when(b.createdAt)}</span>
+                <span className="text-body text-ink">{KIND[b.kind] ?? b.kind} · {plural(b.projects, 'project', 'projects')} · {plural(b.files, 'file', 'files')} · {size(b.bytes)}</span>
+              </div>
+              <Button pzId="settings.backups.restore" data-pz-entity-id={b.id} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => setRestoring(b)}
+                aria-label={`Restore the backup of ${when(b.createdAt)}`}>Restore…</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {restoring && <RestoreDialog backup={restoring} onClose={() => setRestoring(null)} onRestored={load} />}
+    </Section>
+  )
+}

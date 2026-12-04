@@ -19,6 +19,7 @@ import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettin
 import { resetCovers } from '../../core/coverStore.js'
 import { showToast } from '../../ui/toastStore.js'
 import ImageGenerationSettings from './ImageGenerationSettings.jsx'
+import BackupSettings from './BackupSettings.jsx'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
 const RECOMMENDED = 'qwen2.5:7b'
@@ -257,13 +258,14 @@ export default function SettingsView() {
     <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-6 py-8">
       <div className="flex flex-col gap-1">
         <h1 className="text-h1 text-ink">Settings</h1>
-        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, image generation, and how often Agent .0 asks.</p>
+        <p className="text-body text-ink">The local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
       </div>
       <ModelSettings />
       <ResearchSettings />
       <CoverSettings />
       <ImageGenerationSettings />
       <CopilotSettings />
+      <BackupSettings />
     </div>
   )
 }

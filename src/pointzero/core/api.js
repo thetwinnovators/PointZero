@@ -90,6 +90,12 @@ export const listItems    = (q = {})  => call('/sprints',            { query: q 
 export const getCoverSettings  = ()          => call('/covers/settings')
 export const saveCoverSettings = (accessKey) => call('/covers/settings', { method: 'PUT', body: { accessKey } })
 export const listCovers        = ()          => call('/covers')
+
+// Backups of your projects (daemon backup/): kept in <home>/backups on this computer.
+export const listBackups   = ()   => call('/backups')
+export const createBackup  = ()   => call('/backups', { method: 'POST' })
+export const checkBackup   = (id) => call(`/backups/${encodeURIComponent(id)}/check`)
+export const restoreBackup = (id) => call(`/backups/${encodeURIComponent(id)}/restore`, { method: 'POST', body: { confirm: true } })
 export const chooseCover       = (id, topic, again = false) => call(`/covers/${id}`, { method: 'POST', body: { topic, again } })
 // Image generation for Copilot (daemon images/). The server holds the
 // provider's credentials; the browser sees only whether they are set.
