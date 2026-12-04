@@ -237,8 +237,8 @@
       inset 0 1px 0 color-mix(in srgb, var(--color-page) 95%, transparent),
       inset 0 -1px 0 color-mix(in srgb, var(--color-page) 40%, transparent),
       inset 0 0 24px color-mix(in srgb, var(--color-page) 35%, transparent);
-    -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(1.04);
-    backdrop-filter: blur(22px) saturate(180%) brightness(1.04);
+    -webkit-backdrop-filter: blur(8px) saturate(180%) brightness(1.04);
+    backdrop-filter: blur(8px) saturate(180%) brightness(1.04);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .pz-glass { background-color: var(--color-page); }
