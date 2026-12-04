@@ -90,6 +90,9 @@ export function invite(members, input, role = 'view') {
 
 export const setRole = (members, id, role) => members.map((m) => (m.id === id ? { ...m, role } : m))
 export const removeMember = (members, id) => members.filter((m) => m.id !== id)
+const withoutPhoto = (o) => { const out = { ...o }; delete out.photo; return out }
+/** A teammate's photo (a small data: URL, kept in this browser), or none. */
+export const setPhoto = (members, id, photo) => members.map((m) => (m.id === id ? (photo ? { ...m, photo } : withoutPhoto(m)) : m))
 
 /* ── Storage: with the project, in this browser only ───────────────────── */
 

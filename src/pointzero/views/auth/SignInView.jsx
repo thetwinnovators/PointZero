@@ -6,6 +6,7 @@
 // page says so.
 
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Building2, Check, ChevronDown, Globe, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
@@ -39,6 +40,8 @@ function Handshake({ provider, active, done }) {
 }
 
 export default function SignInView() {
+  // Signing in always lands on the home page (user, 2026-12-04).
+  const navigate = useNavigate()
   const [email, setEmail] = useState(DEMO_USER.email)
   const [provider, setProvider] = useState(null)   // chosen: the hand-off is running
   const [step, setStep] = useState(0)              // 0–3: steps done
@@ -50,9 +53,9 @@ export default function SignInView() {
   useEffect(() => {
     if (!provider) return undefined
     const ms = reduced() ? 150 : 750
-    const t = step < 3 ? setTimeout(() => setStep((n) => n + 1), ms) : setTimeout(() => signIn(provider.id, email), reduced() ? 300 : 1300)
+    const t = step < 3 ? setTimeout(() => setStep((n) => n + 1), ms) : setTimeout(() => { navigate('/', { replace: true }); signIn(provider.id, email) }, reduced() ? 300 : 1300)
     return () => clearTimeout(t)
-  }, [provider, step, email])
+  }, [provider, step, email, navigate])
 
   const start = (p) => { setStep(0); setProvider(p) }
   const cancel = () => { setProvider(null); setStep(0) }

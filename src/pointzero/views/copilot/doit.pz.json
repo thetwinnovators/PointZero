@@ -1140,46 +1140,6 @@
       "explain": "Built by PointZero from what the project records and from Agent .0's log, which is append-only. An event with no recorded time is left out."
     },
     {
-      "id": "audit.comment",
-      "label": "Add a comment",
-      "description": "Text box at the top of Project audit.",
-      "does": "Holds a comment for the project's audit.",
-      "appearsOn": [
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "Write why you decided something, or what someone told you.",
-      "explain": "Comments are saved with the time and cannot be edited or deleted."
-    },
-    {
-      "id": "audit.comment-add",
-      "label": "Add comment",
-      "description": "Button under the comment box.",
-      "does": "Saves the comment in the audit, on this computer.",
-      "appearsOn": [
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.sprint.review",
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.research",
-        "page.client.validate"
-      ],
-      "help": "It appears at the top of today's events.",
-      "explain": "Kept in the same append-only log as Agent .0's actions."
-    },
-    {
       "id": "audit.filter",
       "label": "Audit filter",
       "description": "Buttons above the audit timeline.",

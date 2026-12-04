@@ -49,12 +49,27 @@ let current = read()
 
 export const getSession = () => current
 
+// Your photo outlives signing out, so it is there when you sign in again.
+const PHOTO_KEY = 'pz_session_photo'
+function lastPhoto() { try { return globalThis.localStorage?.getItem(PHOTO_KEY) || null } catch { return null } }
+
 /** Signs in as the demo user through a provider. */
 export function signIn(providerId, email = DEMO_USER.email) {
-  current = { ...DEMO_USER, email: email || DEMO_USER.email, provider: providerOf(providerId).id, since: new Date().toISOString() }
+  current = { ...DEMO_USER, email: email || DEMO_USER.email, provider: providerOf(providerId).id, since: new Date().toISOString(), ...(lastPhoto() ? { photo: lastPhoto() } : {}) }
   try { globalThis.localStorage?.setItem(KEY, JSON.stringify(current)) } catch { /* private mode: this visit only */ }
   emit()
   return current
+}
+
+/** Your photo (a small data: URL), or none: kept with the session in this browser. */
+const withoutPhoto = (o) => { const out = { ...o }; delete out.photo; return out }
+
+export function setSessionPhoto(photo) {
+  if (!current) return
+  current = photo ? { ...current, photo } : withoutPhoto(current)
+  try { if (photo) globalThis.localStorage?.setItem(PHOTO_KEY, photo); else globalThis.localStorage?.removeItem(PHOTO_KEY) } catch { /* private mode */ }
+  try { globalThis.localStorage?.setItem(KEY, JSON.stringify(current)) } catch { /* private mode */ }
+  emit()
 }
 
 export function signOut() {

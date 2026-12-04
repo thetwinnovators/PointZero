@@ -276,6 +276,34 @@
       ],
       "help": "Open it when you want to pick a provider yourself instead of using your email.",
       "explain": "The list starts folded away, because your work email usually picks the provider for you."
+    },
+    {
+      "id": "shell.user.photo",
+      "label": "Add or change your photo",
+      "description": "Item in your account menu.",
+      "does": "Opens a file picker; the image becomes your avatar in the top bar and the Share panel.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Pick a photo of yourself. It is cropped to a square.",
+      "explain": "The photo stays in this browser and is kept when you sign out and in again."
+    },
+    {
+      "id": "shell.user.photo.remove",
+      "label": "Remove photo",
+      "description": "Item in your account menu when you have a photo.",
+      "does": "Removes your photo; your initials show again.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Select it to go back to initials.",
+      "explain": "Nothing else about your account changes."
     }
   ]
 }

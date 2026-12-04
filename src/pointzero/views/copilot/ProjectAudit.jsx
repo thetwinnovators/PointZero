@@ -1,14 +1,14 @@
 // src/pointzero/views/copilot/ProjectAudit.jsx — the Project audit tab in the
 // Agent .0 window (user, 2026-12-04): a timeline of the open project, by day,
 // newest first. Who did it (Agent .0, you, PointZero), when, where, and which
-// events were decisions or validations. Comments are added here and kept in
-// the append-only audit log on this computer.
+// events were decisions or validations. Past comments still show; the box to
+// add one was removed (user, 2026-12-04).
 
-import { useEffect, useMemo, useState } from 'react'
-import { Bot, User, Cpu, MessageSquare, Check, Flag, MessageSquarePlus } from 'lucide-react'
-import Button from '../../design/components/Button.jsx'
-import { TextArea } from '../../design/components/Field.jsx'
-import { auditCopilot, listCopilotAudit } from '../../core/api.js'
+import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react'
+import { Bot, User, Cpu, MessageSquare, Check, Flag } from 'lucide-react'
+import { listCopilotAudit } from '../../core/api.js'
+import { loadTeamActivity, onTeamActivity } from '../../core/teamActivity.js'
+import { colourOf, initials } from '../../core/team.js'
 import { projectAudit, filterAudit, byDay, AUDIT_FILTERS, ACTORS } from '../../core/projectAudit.js'
 
 const ICON = { agent: Bot, you: User, system: Cpu }
@@ -26,11 +26,19 @@ function dayLabel(day) {
 
 function Event({ e }) {
   const Icon = e.kind === 'comment' ? MessageSquare : e.kind === 'validation' ? Check : e.kind === 'decision' ? Flag : ICON[e.actor]
+  const c = e.actor === 'team' ? colourOf({ colour: e.colour }) : null
   return (
     <li className="relative flex gap-3 pb-5 last:pb-0" data-pz-entity="audit-event" data-pz-entity-id={e.id}>
-      <span aria-hidden="true" className={`z-[1] mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-pill border bg-page ${e.actor === 'agent' ? 'border-copilot text-copilot' : 'border-line text-primary'}`}>
-        <Icon size={13} strokeWidth={1.5} />
-      </span>
+      {c ? (
+        // A teammate: their avatar, ringed in their cursor colour.
+        <span aria-hidden="true" className={`z-[1] mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-pill border-2 bg-page text-caption font-semibold leading-none text-heading ${c.border}`}>
+          {e.photo ? <img src={e.photo} alt="" className="h-full w-full object-cover" /> : initials(e.who).slice(0, 1)}
+        </span>
+      ) : (
+        <span aria-hidden="true" className={`z-[1] mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-pill border bg-page ${e.actor === 'agent' ? 'border-copilot text-copilot' : 'border-line text-primary'}`}>
+          <Icon size={13} strokeWidth={1.5} />
+        </span>
+      )}
       <div className="flex min-w-0 flex-col gap-1">
         <p className="flex flex-wrap items-center gap-1.5 text-body font-semibold text-heading">
           <span>{e.title}</span>
@@ -39,7 +47,7 @@ function Event({ e }) {
         </p>
         {e.body && <p className={`break-words text-body text-ink ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
         <p className="text-caption font-normal text-ink-soft">
-          {ACTORS[e.actor]} · <time dateTime={e.at}>{time(e.at)}</time>{e.where ? ` · ${e.where}` : ''}
+          {e.actor === 'team' ? e.who : ACTORS[e.actor]} · <time dateTime={e.at}>{time(e.at)}</time>{e.where ? ` · ${e.where}` : ''}
         </p>
       </div>
     </li>
@@ -52,10 +60,6 @@ export default function ProjectAudit({ host }) {
   const [log, setLog] = useState([])
   const [offline, setOffline] = useState(false)
   const [filter, setFilter] = useState('all')
-  const [comment, setComment] = useState('')
-  const [saving, setSaving] = useState(false)
-
-  const [tick, setTick] = useState(0)
   const updatedAt = item?.updatedAt
   useEffect(() => {
     if (!id) return undefined
@@ -64,30 +68,19 @@ export default function ProjectAudit({ host }) {
       .then((r) => { if (live) { setLog(r?.entries ?? []); setOffline(false) } })
       .catch(() => { if (live) setOffline(true) })
     return () => { live = false }
-  }, [id, updatedAt, tick])
+  }, [id, updatedAt])
 
-  const events = useMemo(() => projectAudit(item, log), [item, log])
+  // The simulated team's activity, live (core/teamActivity.js).
+  const getTeam = useCallback(() => loadTeamActivity(id), [id])
+  const subTeam = useCallback((fn) => onTeamActivity((pid) => { if (pid === id) fn() }), [id])
+  const team = useSyncExternalStore(subTeam, getTeam, getTeam)
+  const events = useMemo(() => [...projectAudit(item, log), ...team].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), [item, log, team])
   const shown = filterAudit(events, filter)
 
   if (!item) return <p className="text-body text-ink">Open a project to see its audit: what Agent .0, you and PointZero did, and who decided or validated what, and when.</p>
 
-  const add = async () => {
-    const text = comment.trim()
-    if (!text) return
-    setSaving(true)
-    const r = await auditCopilot({ sprintId: id, action: 'comment', outcome: 'commented', detail: text, args: { where: host?.phase ?? '' } })
-    setSaving(false)
-    if (r) { setComment(''); setTick((n) => n + 1) } else setOffline(true)
-  }
-
   return (
     <div className="flex flex-col gap-4" data-pz-id="audit.panel">
-      <div className="flex flex-col gap-2">
-        <TextArea pzId="audit.comment" label="Add a comment" rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)}
-          hint="Saved in this project's audit with the time. Comments cannot be edited or deleted." />
-        <Button pzId="audit.comment-add" variant="secondary" size="sm" icon={MessageSquarePlus} className="self-start" onClick={add} disabled={!comment.trim() || saving} loading={saving}>Add comment</Button>
-      </div>
-
       <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
         {AUDIT_FILTERS.map((f) => (
           <button key={f.id} type="button" data-pz-id="audit.filter" data-pz-entity-id={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}

@@ -300,7 +300,7 @@ export default function SprintWorkspace() {
               </StickyActionBar>
             </>
           )}
-          <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASES.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} />
+          <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASES.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} projectId={id} />
           <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
         </div>
       </div>

@@ -15,7 +15,7 @@ import { STATUS as HYP_STATUS } from './hypotheses.js'
 import { canonicalPillar } from './pillars.js'
 import { INTAKE_FIELDS } from './clientDiscovery.js'
 
-export const ACTORS = { agent: 'Agent .0', you: 'You', system: 'PointZero' }
+export const ACTORS = { agent: 'Agent .0', you: 'You', system: 'PointZero', team: 'Teammate' }
 
 /** Filters, in the order the tab shows them. */
 export const AUDIT_FILTERS = [
@@ -23,6 +23,8 @@ export const AUDIT_FILTERS = [
   { id: 'decisions', label: 'Decisions and validations' },
   { id: 'agent', label: 'Agent .0' },
   { id: 'you', label: 'You' },
+  // The simulated team's activity (user, 2026-12-04).
+  { id: 'team', label: 'Teammates' },
   { id: 'system', label: 'PointZero' },
   { id: 'comments', label: 'Comments' },
 ]
@@ -174,7 +176,7 @@ export function projectAudit(item, log = []) {
 export function filterAudit(events, filter) {
   switch (filter) {
     case 'decisions': return events.filter((e) => e.kind === 'decision' || e.kind === 'validation')
-    case 'agent': case 'you': case 'system': return events.filter((e) => e.actor === filter && e.kind !== 'comment')
+    case 'agent': case 'you': case 'system': case 'team': return events.filter((e) => e.actor === filter && e.kind !== 'comment')
     case 'comments': return events.filter((e) => e.kind === 'comment')
     default: return events
   }

@@ -4,15 +4,18 @@
 // opens the simulated invite panel: invite by name or email with a
 // permission, change it, or remove them.
 
-import { useState } from 'react'
-import { UserPlus, X, Eye, Info } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { UserPlus, X, Eye, Info, Camera } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField, SelectField } from '../../design/components/Field.jsx'
-import { OWNER, ROLES, TEST_PEOPLE, roleLabel, colourOf, initials, invite, setRole, removeMember } from '../../core/team.js'
+import { OWNER, ROLES, TEST_PEOPLE, roleLabel, colourOf, initials, invite, setRole, removeMember, setPhoto } from '../../core/team.js'
 import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { usePresence, follow, stopFollowing, dropPerson } from './presence.js'
 import { showToast } from '../../ui/toastStore.js'
+import { squarePhoto } from '../../ui/squarePhoto.js'
+import { recordTeam } from '../../core/teamActivity.js'
+import { useSession } from '../../core/session.js'
 
 /**
  * Who is on this phase: small round avatars on its tab (user, 2026-12-04: "I
@@ -30,14 +33,40 @@ export function PhaseTeam({ members, phase }) {
         const c = colourOf(m)
         const followed = presence.following === m.id
         return (
-          <span key={m.id} aria-hidden="true" className={`inline-flex h-6 w-6 items-center justify-center rounded-pill border-2 text-caption font-semibold leading-none ${c.border} ${followed ? `${c.bg} text-page` : 'bg-page text-heading'}`}>
-            {initials(m.name).slice(0, 1)}
+          <span key={m.id} aria-hidden="true" className={`inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-pill border-2 text-caption font-semibold leading-none ${c.border} ${followed ? `${c.bg} text-page` : 'bg-page text-heading'}`}>
+            {m.photo ? <img src={m.photo} alt="" className="h-full w-full rounded-pill object-cover" draggable="false" /> : initials(m.name).slice(0, 1)}
           </span>
         )
       })}
       {on.length > shown.length && <span aria-hidden="true" className="pl-2 text-caption text-ink-soft">+{on.length - shown.length}</span>}
       <span className="sr-only">On this phase: {on.map((m) => m.name).join(', ')}</span>
     </span>
+  )
+}
+
+/** The avatar in a teammate's row: click to give them a photo; Remove photo under it when they have one. */
+function PhotoPicker({ member, onPhoto }) {
+  const input = useRef(null)
+  async function chosen(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try { onPhoto(await squarePhoto(file)) } catch (err) { showToast({ severity: 'error', title: 'Photo not added', body: err.message, durationMs: 4000 }) }
+  }
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <button type="button" data-pz-id="team.member.photo" onClick={() => input.current?.click()} aria-label={`${member.photo ? 'Change' : 'Add'} a photo for ${member.name}`} title={`${member.photo ? 'Change' : 'Add'} photo`}
+        className="group relative rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <Avatar member={member} />
+        <span aria-hidden="true" className="absolute inset-0 hidden items-center justify-center rounded-pill bg-ink/60 text-page group-hover:flex group-focus-visible:flex">
+          <Camera size={16} strokeWidth={2} />
+        </span>
+      </button>
+      <input ref={input} type="file" accept="image/*" className="hidden" onChange={chosen} tabIndex={-1} aria-hidden="true" />
+      {member.photo && (
+        <button type="button" data-pz-id="team.member.photo.remove" onClick={() => onPhoto(null)} className="text-caption text-primary hover:underline">Remove</button>
+      )}
+    </div>
   )
 }
 
@@ -49,8 +78,9 @@ export function Avatar({ member, size = 'md', filled = false }) {
   const box = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9'
   const tone = member.role === 'owner' ? 'border-ink bg-subtle text-heading' : filled ? `${c.border} ${c.bg} text-page` : `${c.border} bg-page text-heading`
   return (
-    <span aria-hidden="true" className={`inline-flex ${box} shrink-0 items-center justify-center rounded-pill border-2 text-caption font-semibold ${tone}`}>
-      {initials(member.name)}
+    <span aria-hidden="true" className={`inline-flex ${box} shrink-0 items-center justify-center overflow-hidden rounded-pill border-2 text-caption font-semibold ${tone}`}>
+      {/* A photo when they have one (user, 2026-12-04), still ringed in their colour. */}
+      {member.photo ? <img src={member.photo} alt="" className="h-full w-full object-cover" draggable="false" /> : initials(member.name)}
     </span>
   )
 }
@@ -94,7 +124,8 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
   )
 }
 
-function TeamPanel({ open, onClose, members, onSave, presence }) {
+function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
+  const session = useSession()
   const [who, setWho] = useState('')
   const [role, setRoleChoice] = useState('view')
   const [error, setError] = useState('')
@@ -103,6 +134,7 @@ function TeamPanel({ open, onClose, members, onSave, presence }) {
     const r = invite(members, input, role)
     if (r.error) { setError(r.error); return }
     onSave(r.members)
+    recordTeam(projectId, { actor: 'you', title: `Invited ${r.member.name}`, body: `${roleLabel(r.member.role)}. Simulated: nobody was emailed.`, where: 'Share' })
     setWho('')
     setError('')
     showToast({ severity: 'success', title: `${r.member.name} invited`, body: `${roleLabel(r.member.role)}. Simulated: nobody was emailed.`, durationMs: 4000 })
@@ -110,6 +142,7 @@ function TeamPanel({ open, onClose, members, onSave, presence }) {
   function remove(m) {
     dropPerson(m.id)
     onSave(removeMember(members, m.id))
+    recordTeam(projectId, { actor: 'you', title: `Removed ${m.name}`, body: 'They no longer have access to this project.', where: 'Share' })
     showToast({ severity: 'success', title: `${m.name} removed`, body: 'They no longer have access to this project.', durationMs: 4000 })
   }
 
@@ -153,7 +186,7 @@ function TeamPanel({ open, onClose, members, onSave, presence }) {
         <h3 className="text-body font-semibold text-heading">People on this project</h3>
         <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
           <li className="flex items-center gap-3 px-4 py-3">
-            <Avatar member={OWNER} />
+            <Avatar member={{ ...OWNER, photo: session?.photo }} />
             <div className="min-w-0 flex-1">
               <p className="text-body font-semibold text-heading">{OWNER.name} <span className="font-normal text-ink-soft">(you)</span></p>
               <p className="text-caption font-normal text-ink-soft">Project author</p>
@@ -165,14 +198,14 @@ function TeamPanel({ open, onClose, members, onSave, presence }) {
             const status = p?.here ? `Here now, on ${PHASE_LABELS[p.phase] ?? 'the project'}` : 'Invited, joining…'
             return (
               <li key={m.id} data-pz-id="team.member" className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <Avatar member={m} />
+                <PhotoPicker member={m} onPhoto={(url) => onSave(setPhoto(members, m.id, url))} />
                 <div className="min-w-0 flex-1">
                   <p className="text-body font-semibold text-heading">{m.name}</p>
                   <p className="truncate text-caption font-normal text-ink-soft">{[m.email, status].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="w-40">
                   <SelectField pzId="team.member.role" aria-label={`Permission for ${m.name}`} options={ROLE_OPTIONS} value={m.role}
-                    onChange={(e) => onSave(setRole(members, m.id, e.target.value))} />
+                    onChange={(e) => { onSave(setRole(members, m.id, e.target.value)); recordTeam(projectId, { actor: 'you', title: `Changed ${m.name}'s permission`, body: roleLabel(e.target.value), where: 'Share' }) }} />
                 </div>
                 {p?.here && (
                   <Button pzId="team.member.follow" variant="tertiary" size="sm" icon={Eye} onClick={() => { follow(m.id); onClose() }}>Follow</Button>

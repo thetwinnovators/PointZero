@@ -1843,6 +1843,34 @@
       ],
       "help": "Look at the phase tabs to see where everyone is. Select a tab to go there too.",
       "explain": "Each avatar shows the person's first initial, outlined in their cursor colour. A filled one is the teammate you are following."
+    },
+    {
+      "id": "team.member.photo",
+      "label": "Teammate photo",
+      "description": "The avatar at the start of a teammate's row in the Share panel.",
+      "does": "Opens a file picker to add or change that teammate's photo.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select the avatar, then pick an image. It is cropped to a square.",
+      "explain": "The photo shows in their avatars and next to their cursor's name, still ringed in their colour. It stays in this browser."
+    },
+    {
+      "id": "team.member.photo.remove",
+      "label": "Remove photo",
+      "description": "Small link under a teammate's photo in the Share panel.",
+      "does": "Removes the photo; their initials show again.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to go back to initials.",
+      "explain": "Nothing else about the teammate changes."
     }
   ]
 }
