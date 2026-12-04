@@ -28,7 +28,7 @@ import CopilotPanel from './views/copilot/CopilotPanel.jsx'
 import GuideLayer from './views/copilot/GuideLayer.jsx'
 import ControlLayer from './views/copilot/ControlLayer.jsx'
 import { togglePanel, toggleHelp } from './core/copilot/host.js'
-import { Sparkles, CircleHelp, Settings as SettingsIcon } from 'lucide-react'
+import { CircleHelp, Settings as SettingsIcon } from 'lucide-react'
 import NotFound from './NotFound.jsx'
 import { initStudy, copilotHidden, helpHidden } from './core/study.js'
 
@@ -117,10 +117,11 @@ function Header() {
           data-pz-id="shell.copilot"
           onClick={togglePanel}
           aria-keyshortcuts="Control+K Meta+K"
-          title="Copilot (Ctrl+K or Cmd+K)"
+          title="Agent 0 (Ctrl+K or Cmd+K)"
           className="pz-copilot-button group inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
-          <Sparkles size={16} strokeWidth={1.5} className="text-page transition-transform duration-300 ease-out-soft group-hover:rotate-12 group-hover:scale-110" aria-hidden="true" />Copilot
+          {/* Named Agent 0, with the .0 mark (user, 2026-12-04). */}
+          <LogoMark size={18} tone="light" className="transition-transform duration-300 ease-out-soft group-hover:scale-110" />Agent 0
           <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>
         </button>
       </div>
