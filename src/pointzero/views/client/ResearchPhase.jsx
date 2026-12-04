@@ -118,6 +118,7 @@ export default function ResearchPhase({ s, next }) {
 
   const card = (sec, e, extra = {}) => (
     <EntryCard key={e.id} item={item} section={sec} e={e} {...extra}
+      onStatus={(status) => save((it) => updateEntry(it, sec, e.id, { status }))}
       onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, sec, e.id, fields), sec, e.id) : updateEntry(it, sec, e.id, fields)))}
       onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
       onReject={() => save((it) => discardEntry(it, sec, e.id))}
@@ -193,7 +194,7 @@ export default function ResearchPhase({ s, next }) {
           {journey.stages.length ? (
             <>
               <EmotionLine curve={emotionCurve(item, personaId)} />
-              <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="flex flex-col gap-3">
+              <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="pz-bleed flex flex-col gap-3">
                 <div className="flex flex-col gap-0.5">
                   <h3 id="jmap-h" className="text-h3 text-heading">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
                   <p className="max-w-[80ch] text-caption font-normal text-ink-soft">

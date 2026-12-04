@@ -29,6 +29,18 @@ describe('entries and their labels (CD-5)', () => {
     expect(entries(it1, 'stakeholders')[0]).toMatchObject({ group: 'other', influence: 'medium', heard: 'no' })
   })
 
+  it('you can change an entry\'s status, from Hypothesis to Validated and back; it is in the history', () => {
+    let it1 = add(base(), 'stakeholders', { text: 'Store managers' })
+    const id = last(it1, 'stakeholders').id
+    it1 = updateEntry(it1, 'stakeholders', id, { status: 'validated' })
+    expect(labelOf(it1, last(it1, 'stakeholders'))).toEqual({ status: 'validated', via: 'you' })
+    expect(last(it1, 'stakeholders').history.at(-1)).toMatchObject({ change: 'status', to: 'validated', by: 'you' })
+    it1 = updateEntry(it1, 'stakeholders', id, { status: 'assumed' })
+    expect(last(it1, 'stakeholders').status).toBeUndefined()
+    expect(labelOf(it1, last(it1, 'stakeholders')).status).toBe('assumed')
+    expect(last(updateEntry(it1, 'stakeholders', id, { status: 'nonsense' }), 'stakeholders')).toBe(last(it1, 'stakeholders'))
+  })
+
   it('a canvas card with an unknown block falls back to a real block; text is trimmed', () => {
     const e = last(add(base(), 'canvas', { block: 'nonsense', text: '  Patients value speed.  ' }), 'canvas')
     expect(e.block).toBe('value')

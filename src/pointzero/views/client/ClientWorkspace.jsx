@@ -13,10 +13,12 @@
 import { useEffect, useRef } from 'react'
 import { requestDraft } from './requestedDraft.js'
 import { useArrival } from '../../ui/arrival.js'
+import { usePageWidth } from '../../ui/fullBleed.js'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
 import PracticeBanner from '../../ui/PracticeBanner.jsx'
+import StickyActionBar from '../../ui/StickyActionBar.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
@@ -77,6 +79,9 @@ export default function ClientWorkspace({ s, headRef }) {
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
   // Another phase starts at the top of the page (usability test, 2026-12-03); see SprintWorkspace.
   const phaseRegion = useRef(null)
+  // The page column's width, for full-width blocks (base.css .pz-bleed).
+  const pageRef = useRef(null)
+  usePageWidth(pageRef)
   useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${CD_PHASES.find((p) => p.key === phase)?.label} phase`) })
   const nba = nextClientAction(item)
   const alias = aliasOf(item)
@@ -111,7 +116,7 @@ export default function ClientWorkspace({ s, headRef }) {
   const View = PHASE_VIEW[phase]
 
   return (
-    <div className="flex flex-col">
+    <div ref={pageRef} className="flex flex-col">
       <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-6 pt-3">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
@@ -128,16 +133,6 @@ export default function ClientWorkspace({ s, headRef }) {
             )}
             <OutputsPanel s={s} onShow={goTo} />
             <ReportButton item={item} latest={s.latest} />
-            {nba && (
-              <div className="flex items-center gap-2">
-                <span className="hidden text-caption font-normal text-ink-soft lg:inline" id="client-nba-reason">{nba.reason}</span>
-                {headerButton && (
-                  <Button pzId="client.next-step" variant="primary" iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={doNext}>
-                    {nba.label}
-                  </Button>
-                )}
-              </div>
-            )}
           </div>
           <Stepper phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo} />
         </div>
@@ -149,6 +144,20 @@ export default function ClientWorkspace({ s, headRef }) {
           <EmptyState icon={Lock} title={current.label}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}
           </EmptyState>
+        )}
+        {/* The next step in the fixed bar above the footer, as on the questions (user, 2026-12-04: it was in the header). */}
+        {headerButton && (
+          <>
+            <div aria-hidden="true" className="h-8" />
+            <StickyActionBar>
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <span className="text-caption font-normal text-ink-soft" id="client-nba-reason">{nba.reason}</span>
+                <Button pzId="client.next-step" variant="primary" iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={doNext}>
+                  {nba.label}
+                </Button>
+              </div>
+            </StickyActionBar>
+          </>
         )}
       </div>
     </div>

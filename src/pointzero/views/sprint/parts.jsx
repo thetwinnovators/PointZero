@@ -234,10 +234,11 @@ export function Stepper({ phases, states, current, onSelect }) {
                 onClick={() => { if (!shut) onSelect(p.id) }}
                 className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : shut ? 'cursor-not-allowed border-transparent border-b-line before:bg-transparent' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
               >
-                <span className={`flex items-center gap-2 text-body text-ink ${on ? 'font-semibold' : 'font-medium'}`}>
-                  <span className={`font-data text-caption font-normal ${on ? 'text-primary' : 'text-ink-soft'}`}>{String(i + 1).padStart(2, '0')}</span>
-                  {p.label}
-                  <Icon size={14} strokeWidth={1.5} className={`ml-auto ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
+                {/* Titles semibold; the number and icon sit on the first line when a title wraps (user, 2026-12-04). */}
+                <span className="flex items-start gap-2 text-body font-semibold text-ink">
+                  <span className={`font-data text-caption font-normal leading-6 ${on ? 'text-primary' : 'text-ink-soft'}`}>{String(i + 1).padStart(2, '0')}</span>
+                  <span className="min-w-0">{p.label}</span>
+                  <Icon size={14} strokeWidth={1.5} className={`ml-auto mt-[5px] shrink-0 ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
                   <span className="sr-only">({STEP_WORD[s.state]})</span>
                 </span>
                 <span className="text-caption font-normal text-ink-soft">{s.note}</span>

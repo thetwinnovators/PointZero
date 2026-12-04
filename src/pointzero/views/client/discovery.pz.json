@@ -166,6 +166,18 @@
       "explain": "A draft you edit is marked \"AI, edited by you\"."
     },
     {
+      "id": "discovery.entry.status",
+      "label": "Status",
+      "description": "The status badge on an accepted entry, which is also a picker.",
+      "does": "Changes the entry's status, for example from Hypothesis to Validated. The change is recorded in the Project audit.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select the badge and choose a status. Choose Validated once the client or research has confirmed it.",
+      "explain": "When the entry was turned into a hypothesis that has been checked, the register sets its status instead, and the badge is not a picker."
+    },
+    {
       "id": "discovery.entry.reject",
       "label": "Reject",
       "description": "The reject button on a drafted entry.",

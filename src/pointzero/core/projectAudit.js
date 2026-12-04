@@ -136,7 +136,9 @@ export function projectAudit(item, log = []) {
   for (const [key, label] of Object.entries(DISCOVERY)) {
     for (const e of Array.isArray(item[key]) ? item[key] : []) {
       for (const x of Array.isArray(e.history) ? e.history : []) {
-        add({ at: x.at, actor: who(x.by), kind: String(x.change).startsWith('accepted') ? 'validation' : 'event', title: `${label}: ${x.change}`, body: clip(e.text ?? e.name ?? e.statement ?? e.title, 140), where: label })
+        const marked = x.change === 'status' ? HYP_STATUS[x.to]?.label ?? x.to : null
+        const validation = String(x.change).startsWith('accepted') || HYP_STATUS[x.to]?.resolved
+        add({ at: x.at, actor: who(x.by), kind: validation ? 'validation' : 'event', title: marked ? `${label}: marked ${marked}` : `${label}: ${x.change}`, body: clip(e.text ?? e.name ?? e.statement ?? e.title, 140), where: label })
       }
     }
   }

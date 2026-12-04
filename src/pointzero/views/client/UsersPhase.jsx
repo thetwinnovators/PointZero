@@ -72,6 +72,7 @@ export default function UsersPhase({ s, next }) {
     const sec = e.kind === 'valueProp' || e.kind === 'personas' ? e.kind : 'intents'
     return (
       <EntryCard key={e.id} item={item} section={sec} e={e} {...extra}
+        onStatus={(status) => save((it) => updateEntry(it, sec, e.id, { status }))}
         onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, sec, e.id, fields), sec, e.id) : updateEntry(it, sec, e.id, fields)))}
         onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
         onReject={() => save((it) => discardEntry(it, sec, e.id))}

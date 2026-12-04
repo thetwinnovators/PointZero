@@ -171,6 +171,16 @@
      long page too, instead of stretching over it (user, 2026-12-03). */
   .pz-page { animation: pz-rise 320ms var(--ease-out-soft) backwards; }
 
+  /* Full width (user, 2026-12-04): a wide block such as the Business Model
+     Canvas or a journey map spans the whole page column, past the 1280 px
+     reading width. --pz-page-w is the column's width, measured by the
+     workspace (ui/fullBleed.js); without it the block keeps its normal width. */
+  .pz-bleed {
+    width: var(--pz-page-w, 100%);
+    margin-inline: calc(50% - var(--pz-page-w, 100%) / 2);
+    padding-inline: 1.5rem;
+  }
+
   /* Loading placeholders: a slow sweep of the page colour across a line-grey block. */
   @keyframes pz-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   .pz-skeleton {

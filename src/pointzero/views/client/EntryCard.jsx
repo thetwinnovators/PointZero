@@ -9,7 +9,7 @@ import { ArrowDown, ArrowUp, Check, ListPlus, Pencil, Trash2, X } from 'lucide-r
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
-import { isPending, STATUS } from '../../core/hypotheses.js'
+import { isPending, STATUS, STATUS_ORDER } from '../../core/hypotheses.js'
 import { labelOf, entryFacts, linkedHypotheses, blockLabel, INTENT_KINDS, hypothesisWording, hypothesisTypeOf, findEntry, entryTitle, laneLabel, HEURISTICS, noHypothesis } from '../../core/discovery.js'
 import { methodFor } from '../../core/researchPlan.js'
 import { METHODS } from '../../core/researchMethods.js'
@@ -19,10 +19,10 @@ import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
 
 /**
- * Handlers: onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
+ * Handlers: onStatus(status) (the badge becomes a picker), onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
  * (resolves to the new hypothesis), onShowHypothesis(id), onMove(by) for ordered sections. `compact` hides the details (Canvas blocks).
  */
-export default function EntryCard({ item, section, e, compact = false, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne }) {
+export default function EntryCard({ item, section, e, compact = false, onStatus, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne }) {
   const [mode, setMode] = useState(null)        // 'edit' | 'register' | 'delete'
   // Closing a form shrinks the card and moves the cards below it; keep this card
   // in view with focus on it, so the next click lands where you look (usability test, 2026-12-03).
@@ -81,7 +81,19 @@ export default function EntryCard({ item, section, e, compact = false, onSave, o
           </span>
         ) : (
           <>
-            <span title={label.via ? 'The label of the hypothesis it was turned into, in the register.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
+            {onStatus && label.via !== 'register' ? (
+              // The badge is the status picker (user, 2026-12-04): Hypothesis → Validated and back.
+              <span className="relative inline-flex rounded-pill focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary" title="Change its status.">
+                <HypothesisBadge status={label.status} chevron />
+                <select data-pz-id="discovery.entry.status" data-pz-entity-id={e.id} aria-label={`Status: ${STATUS[label.status]?.label ?? 'Hypothesis'}`}
+                  value={label.status} onChange={(ev) => onStatus(ev.target.value)}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+                  {STATUS_ORDER.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
+                </select>
+              </span>
+            ) : (
+              <span title={label.via ? 'The label of the hypothesis it was turned into, in the register. Change it there.' : 'Where it came from.'}><HypothesisBadge status={label.status} /></span>
+            )}
             {origin && <OriginChip origin={origin} />}
           </>
         )}

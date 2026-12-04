@@ -312,14 +312,16 @@ export function sectionOfEntry(item, id) {
 
 /**
  * The label an entry shows: the label of a checked hypothesis it is linked to
- * (Validated or Invalidated) when there is one, else of a linked accepted
- * hypothesis, else from where the entry came from. { status, via } where via
- * is 'register' when it comes from the register.
+ * (Validated or Invalidated) when there is one, else the status you set on
+ * the entry, else of a linked accepted hypothesis, else from where it came
+ * from. { status, via } where via is 'register' when it comes from the
+ * register and 'you' when you set it.
  */
 export function labelOf(item, e) {
   const linked = (e?.hypothesisIds ?? []).map((id) => register(item).find((h) => h.id === id)).filter((h) => h && !isPending(h))
   const checked = linked.find((h) => STATUS[h.status]?.resolved)
   if (checked) return { status: checked.status, via: 'register' }
+  if (STATUS[e?.status]) return { status: e.status, via: 'you' }
   if (linked[0]) return { status: linked[0].status, via: 'register' }
   return { status: statusForBasis(e?.basis?.kind), via: null }
 }
@@ -394,10 +396,19 @@ export function updateEntry(item, section, id, patch, { at = iso() } = {}) {
     if ('note' in patch && e.kind === 'conflict') { next.note = str(patch.note, 400); changed.push('note') }
     if ('intentIds' in patch && section === 'personas') { next.intentIds = refsFor(item, section, e.kind, patch).intentIds; changed.push('intents') }
     if ('stageId' in patch && e.kind === 'cell') { const r = refsFor(item, section, 'cell', patch); if (r.stageId && r.stageId !== e.stageId) { next.stageId = r.stageId; changed.push('stage') } }
+    // A status you set yourself (user, 2026-12-04: move an entry from Hypothesis to Validated). '' or the
+    // status its basis already gives clears it.
+    if ('status' in patch) {
+      const st = STATUS[patch.status] && patch.status !== statusForBasis(e.basis?.kind) ? patch.status : null
+      if (st !== (e.status ?? null)) { if (st) next.status = st; else delete next.status; changed.push('status') }
+    }
     if ('hypothesisIds' in patch) { next.hypothesisIds = patch.hypothesisIds.filter((h) => register(item).some((x) => x.id === h)); changed.push('hypotheses') }
     if (!changed.length) return e
     if (e.origin === 'model' && changed.some((k) => fieldsOf(section, e.kind).some((f) => f.key === k))) next.editedByYou = true
-    return { ...next, updatedAt: at, history: [...(e.history ?? []), { at, by: 'you', change: 'edited', fields: changed }] }
+    const step = changed.length === 1 && changed[0] === 'status'
+      ? { at, by: 'you', change: 'status', to: next.status ?? statusForBasis(e.basis?.kind) }
+      : { at, by: 'you', change: 'edited', fields: changed }
+    return { ...next, updatedAt: at, history: [...(e.history ?? []), step] }
   }))
 }
 

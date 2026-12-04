@@ -68,6 +68,7 @@ export default function BusinessPhase({ s, next }) {
 
   const card = (e, extra = {}) => (
     <EntryCard key={e.id} item={item} section={section} e={e} {...extra}
+      onStatus={(status) => save((it) => updateEntry(it, section, e.id, { status }))}
       onSave={(fields) => save((it) => (isPending(e) ? acceptEntry(updateEntry(it, section, e.id, fields), section, e.id) : updateEntry(it, section, e.id, fields)))}
       onAccept={() => save((it) => acceptEntry(it, section, e.id))}
       onReject={() => save((it) => discardEntry(it, section, e.id))}
@@ -124,7 +125,7 @@ export default function BusinessPhase({ s, next }) {
         <p className="text-caption font-normal text-ink-soft">{READ[section]}</p>
 
         {section === 'canvas' && (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
+          <div className="pz-bleed grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
             {CANVAS.blocks.map((b) => {
               const cards = list.filter((e) => e.block === b.key)
               return (
