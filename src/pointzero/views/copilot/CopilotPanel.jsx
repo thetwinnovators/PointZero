@@ -317,13 +317,13 @@ export default function CopilotPanel() {
       {/* Two tabs (user, 2026-12-02): Copilot, and Help. */}
       <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
         <div role="tablist" aria-label="Copilot window" className="-mb-px flex">
-          {[['copilot', 'Agent 0', null], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
+          {[['copilot', 'Ask Agent 0', null], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
               data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
               className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
               {Icon ? <><Icon size={16} strokeWidth={1.5} className={tab === id ? 'text-copilot' : ''} aria-hidden="true" />{label}</> : (
                 // "Agent" and then the .0 mark, as on the header button (user, 2026-12-04).
-                <><span aria-hidden="true">Agent</span><LogoMark size={18} className="-ml-0.5" /><span className="sr-only">{label}</span></>
+                <><span aria-hidden="true">Ask Agent</span><LogoMark size={18} className="-ml-0.5" /><span className="sr-only">{label}</span></>
               )}
             </button>
           ))}

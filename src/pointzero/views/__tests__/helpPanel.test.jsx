@@ -23,7 +23,7 @@ describe('the Copilot window\'s Help tab', () => {
     expect(within(panel).getByRole('tab', { name: 'Help' }).getAttribute('aria-selected')).toBe('true')
     expect(within(panel).getByLabelText('Search help')).toBeTruthy()
     act(() => togglePanel())
-    expect(within(panel).getByRole('tab', { name: 'Agent 0' }).getAttribute('aria-selected')).toBe('true')
+    expect(within(panel).getByRole('tab', { name: 'Ask Agent 0' }).getAttribute('aria-selected')).toBe('true')
     act(() => toggleHelp())
     expect(within(panel).getByRole('tab', { name: 'Help' }).getAttribute('aria-selected')).toBe('true')
     act(() => toggleHelp())                                                           // Help showing: closes
