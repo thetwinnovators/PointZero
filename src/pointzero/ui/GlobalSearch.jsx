@@ -72,7 +72,7 @@ export default function GlobalSearch() {
         onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true) }}
         onFocus={() => { refresh(); setOpen(true) }}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-md border border-page/20 bg-heading pl-9 pr-3 text-body text-page placeholder:text-page/70 transition-colors duration-150 ease-out-soft hover:border-page/50 focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 w-full rounded-md border border-page/20 bg-heading pl-9 pr-3 text-body text-page placeholder:text-page/50 transition-colors duration-150 ease-out-soft hover:border-page/50 focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus [&::-webkit-search-cancel-button]:hidden"
       />
       {shown && (
         <ul id={listId} role="listbox" aria-label="Search results"
