@@ -21,6 +21,8 @@ export const OUTCOMES = new Set([
   'uploaded', 'permission', 'deleted', 'read', 'allowed-once', 'declined',
   'edited', 'replaced', 'rejected', 'flagged', 'stale', 'signed-off', 'reopened',
   'helpful', 'not-helpful', 'mismatch',
+  // Do it for me: the clarify answers cleared, a replay of the steps started (2026-12-04).
+  'clear', 'started',
 ])
 
 export class CopilotAudit {

@@ -46,7 +46,14 @@ describe('copilot audit', () => {
     const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..', 'src', 'pointzero')
     const files = (readdirSync(appRoot, { recursive: true }) as string[]).filter((f) => /\.(js|jsx)$/.test(f) && !f.includes('__tests__'))
     const literal = new Set<string>()
-    for (const f of files) for (const m of readFileSync(join(appRoot, f), 'utf8').matchAll(/outcome: '([a-z-]+)'/g)) literal.add(m[1]!)
+    for (const f of files) {
+      const src = readFileSync(join(appRoot, f), 'utf8')
+      for (const m of src.matchAll(/outcome: '([a-z-]+)'/g)) literal.add(m[1]!)
+      // Positional calls, audit('clarify', 'clear'): these two were missed and lost (2026-12-04).
+      for (const m of src.matchAll(/\baudit\(\s*'[\w.-]+',\s*'([a-z-]+)'/g)) literal.add(m[1]!)
+    }
+    expect(literal).toContain('clear')
+    expect(literal).toContain('started')
     // Outcomes passed positionally (Do it for me, review, attachments) and session end states.
     const positional = ['requested', 'answered', 'cancelled', 'approved', 'skipped', 'done', 'paused', 'stop', 'resumed', 'queued', 'provisional',
       'completed', 'waiting', 'stopped', 'failed', 'undone', 'edited', 'replaced', 'rejected', 'flagged', 'signed-off', 'missing-anchor']
