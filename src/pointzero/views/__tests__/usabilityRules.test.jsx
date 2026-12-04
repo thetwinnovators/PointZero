@@ -29,7 +29,8 @@ vi.mock('../../lib/llm/health.js', () => ({ refreshHealth: vi.fn(async () => ({ 
 import HomeView from '../home/HomeView.jsx'
 import IdeasView from '../ideas/IdeasView.jsx'
 import SprintWorkspace from '../sprint/SprintWorkspace.jsx'
-import ReviewIndex from '../review/ReviewIndex.jsx'
+import ReviewRepository from '../review/ReviewRepository.jsx'
+import { openReview, closeReview } from '../review/reviewHubStore.js'
 import HelpView from '../help/HelpView.jsx'
 import SettingsView from '../settings/SettingsView.jsx'
 import NotFound from '../../NotFound.jsx'
@@ -76,7 +77,15 @@ beforeEach(() => { store.items = [] })
 describe('usability rules on every screen', () => {
   it('New project', async () => { at('/', <HomeView />); await check('New project', () => screen.findByRole('heading', { level: 1 })) })
   it('Ideas', async () => { store.items = [sprint()]; at('/ideas', <IdeasView />); await check('Ideas', () => screen.findByRole('link', { name: 'Gym churn' })) })
-  it('Review', async () => { at('/review', <ReviewIndex />); await check('Review', () => screen.findByText('Nothing is waiting for you.')) })
+  // Review is a modal over the page now (user, 2026-12-04), not a screen: it
+  // is a named dialog, and says plainly when nothing is waiting.
+  it('Review', async () => {
+    openReview()
+    at('/', <ReviewRepository />)
+    expect(await screen.findByRole('dialog', { name: 'Review' })).toBeTruthy()
+    expect(await screen.findByText('Nothing is waiting for you.')).toBeTruthy()
+    closeReview()
+  })
   it('Help', async () => { at('/help', <HelpView />); await check('Help', () => screen.findByLabelText('Search help')) })
   it('Settings', async () => { at('/settings', <SettingsView />); await check('Settings', () => screen.findByRole('heading', { name: 'Settings', level: 1 })) })
   it('Page not found', async () => { at('/nowhere', <NotFound />); await check('Page not found', () => screen.findByRole('heading', { level: 1 })) })

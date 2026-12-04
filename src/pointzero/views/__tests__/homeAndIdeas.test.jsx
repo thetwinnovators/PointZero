@@ -18,7 +18,8 @@ import HomeView from '../home/HomeView.jsx'
 import { readStart } from '../../core/questionnaire.js'
 import { getCopilotHost } from '../../core/copilot/host.js'
 import IdeasView from '../ideas/IdeasView.jsx'
-import ReviewIndex from '../review/ReviewIndex.jsx'
+import ReviewRepository from '../review/ReviewRepository.jsx'
+import { openReview, closeReview } from '../review/reviewHubStore.js'
 import ToastContainer from '../../ui/ToastContainer.jsx'
 import { _reset as resetToasts } from '../../ui/toastStore.js'
 
@@ -157,8 +158,9 @@ describe('IdeasView', () => {
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)
   })
 
-  it('puts the Scout suggestions on the Review page, labelled AI and Hypothesis', async () => {
-    at('/review', <ReviewIndex />)
+  it('puts the Scout suggestions in the Review modal, labelled AI and Hypothesis', async () => {
+    openReview()
+    at('/', <ReviewRepository />)
     const section = (await screen.findByRole('heading', { name: /Suggested by Agent \.0 \(1\)/ })).closest('section')
     const card = within(section).getByRole('article')
     expect(within(card).getByText('Hypothesis')).toBeTruthy()
@@ -168,12 +170,14 @@ describe('IdeasView', () => {
     // The note is short; See details opens the whole idea in a dialog (user, 2026-12-04).
     expect(within(card).queryByRole('button', { name: 'Later' })).toBeNull()
     fireEvent.click(within(card).getByRole('button', { name: 'See details' }))
-    const dialog = await screen.findByRole('dialog')
+    // The details open over the Review modal.
+    const dialog = (await screen.findAllByRole('dialog')).at(-1)
     expect(within(dialog).getByText('Who it affects')).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Later' })).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Edit' })).toBeTruthy()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    closeReview()
   })
 
   it('lists ideas and client projects under their own headings, and a client table without scores', async () => {

@@ -48,6 +48,7 @@ import ClientWorkspace from '../client/ClientWorkspace.jsx'
 import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, renameProject } from '../../core/projectName.js'
 import EditableTitle from '../../ui/EditableTitle.jsx'
 import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
+import { openReview as openReviewHub, setReviewHost, useClaudeWaiting } from '../review/reviewHubStore.js'
 import { useTeam } from '../team/presence.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 
@@ -98,7 +99,13 @@ export default function SprintWorkspace() {
   const phase = PHASES.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'define')
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
   const reviewing = params.get('view') === 'review'
-  const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
+  const claudeWaiting = useClaudeWaiting(id)
+  const waiting = (item ? pendingCount(item) : 0) + claudeWaiting
+  // The Review modal decides on this project through its live copy.
+  useEffect(() => {
+    setReviewHost({ projectId: id, latest: () => s.latest.current, save: s.save })
+    return () => setReviewHost(null)
+  }, [id, s.latest, s.save])
   // Another phase starts at the top of the page (usability test, 2026-12-03). Focus on a
   // phase tab or header button stays there; focus that was in the old phase moves to the new one.
   const phaseRegion = useRef(null)
@@ -232,8 +239,9 @@ export default function SprintWorkspace() {
               <StatusChip status={s.running ? 'running' : item.status} />
               {verdict && <VerdictBadge verdict={verdict.verdict} title={verdict.rationale} />}
               {verdict && provisional(item) && <Chip icon={Hourglass} tone="provisional">Provisional</Chip>}
-              {pendingCount(item) > 0 && !reviewing && (
-                <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pendingCount(item)})</Button>
+              {/* One Review for Agent .0 and Claude: the Review modal, this project (user, 2026-12-04). */}
+              {waiting > 0 && (
+                <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={() => openReviewHub(id)}>Review ({waiting})</Button>
               )}
               {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
               <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />

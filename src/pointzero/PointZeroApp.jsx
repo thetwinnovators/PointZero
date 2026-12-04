@@ -18,8 +18,11 @@ import { Routes, Route, NavLink, Link, useLocation, useNavigationType, useSearch
 import { toTop, focusQuietly, announce } from './ui/arrival.js'
 import { loadItems } from './core/storage.js'
 import { pendingCount } from './core/review.js'
+import { waitingFor, onProposals } from './core/claudeReview.js'
 import { subscribeDoIt } from './views/copilot/doitStore.js'
 import ToastContainer from './ui/ToastContainer.jsx'
+import ReviewRepository from './views/review/ReviewRepository.jsx'
+import { openReview, useReviewHub } from './views/review/reviewHubStore.js'
 import { initModelSelection } from './lib/llm/modelSelector.js'
 import { syncModelSetting } from './core/modelSetting.js'
 import { refreshHealth } from './lib/llm/health.js'
@@ -69,9 +72,11 @@ function useReviewCount() {
   const [n, setN] = useState(0)
   const [ended, setEnded] = useState(0)
   useEffect(() => subscribeDoIt((d) => { if (d.showSummary) setEnded((x) => x + 1) }), [])
+  // Claude's proposals count too, and change while you watch (core/claudeReview.js).
+  useEffect(() => onProposals(() => setEnded((x) => x + 1)), [])
   useEffect(() => {
     let live = true
-    loadItems().then((items) => { if (live) setN(items.reduce((a, it) => a + pendingCount(it), 0)) }).catch(() => {})
+    loadItems().then((items) => { if (live) setN(items.reduce((a, it) => a + pendingCount(it) + waitingFor(it.id).length, 0)) }).catch(() => {})
     return () => { live = false }
   }, [pathname, search, ended])
   return n
@@ -86,6 +91,7 @@ const navClass = ({ isActive }) =>
 
 function Header() {
   const review = useReviewCount()
+  const reviewHub = useReviewHub()
   return (
     <header className="sticky top-0 z-30 bg-ink">
       <div className="flex h-14 w-full items-center gap-4 px-4 md:gap-8 md:px-10">
@@ -97,9 +103,10 @@ function Header() {
         <nav aria-label="Primary" className="flex min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New project</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Projects</NavLink>
-          <NavLink to="/review" data-pz-id="shell.nav.review" className={navClass} onMouseEnter={preload('review')} onFocus={preload('review')} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
+          {/* Review opens the one Review modal, every project (user, 2026-12-04). */}
+          <button type="button" data-pz-id="shell.nav.review" className={navClass({ isActive: reviewHub.open && !reviewHub.projectId })} onClick={() => openReview()} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
             Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill border border-copilot bg-copilot-tint px-1.5 text-caption tabular-nums text-ink-soft">{review}</span>}
-          </NavLink>
+          </button>
         </nav>
         {/* Search your projects and Help (user, 2026-12-03); from a tablet up. */}
         <div className="hidden min-w-0 flex-1 justify-center md:flex">
@@ -234,6 +241,7 @@ export default function PointZeroApp() {
       {!copilotHidden() && <CopilotPanel />}
       {!helpHidden() && <GuideLayer />}
       <ControlLayer />
+      <ReviewRepository />
       <ToastContainer />
       {/* The load sequence, over the first screen while it loads (user, 2026-12-02). */}
       <Splash />

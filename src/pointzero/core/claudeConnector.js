@@ -36,6 +36,8 @@ export const TOOL_FOR = {
   highlight: 'search_project',
   tap: 'get_project',
   edit: 'update_card',
+  comment: 'add_comment',
+  addition: 'update_card',
 }
 
 /** What you would paste into Claude's connector settings (simulated). */

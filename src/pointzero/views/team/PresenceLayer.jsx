@@ -15,6 +15,9 @@ import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { recordTeam, clipText } from '../../core/teamActivity.js'
 import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
 import { TOOL_FOR } from '../../core/claudeConnector.js'
+import { propose, draftFor, waitingFor } from '../../core/claudeReview.js'
+
+const MAX_WAITING = 5
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -164,7 +167,24 @@ function Teammate({ member, myPhase, ctx, projectId }) {
     const note = (title, body = '', where = PHASE_LABELS[getPresence().people[id]?.phase] ?? '', action = null) =>
       recordTeam(projectId, { actor: 'team', who: member.name, colour: member.colour, photo: member.photo, title, body, where,
         ...(viaClaude.current ? { via: 'claude', tool: TOOL_FOR[action] } : {}) })
-    const heading = (el) => clipText(el.querySelector('h2, h3, h4, legend, label, p')?.textContent ?? el.textContent, 70)
+    // Claude never changes anything itself: it proposes, and a person reviews
+    // it in the Review modal (core/claudeReview.js; user, 2026-12-04). It waits
+    // once five of its proposals through this account are undecided.
+    const suggest = (kind, target, el) => {
+      // A proposal has to say what it is about, or Show me cannot find it.
+      if (!target) return
+      if (waitingFor(projectId).filter((p) => p.memberId === member.id).length >= MAX_WAITING) return
+      const d = draftFor(kind, target, rand)
+      const phase = getPresence().people[id]?.phase ?? null
+      const where = PHASE_LABELS[phase] ?? ''
+      // For Show me in the Review modal: the card itself when it is an anchor; otherwise its heading finds it.
+      const anchor = el?.getAttribute?.('data-pz-id') ?? null
+      const entity = anchor ? el.getAttribute('data-pz-entity-id') : null
+      propose(projectId, { kind, who: member.name, memberId: member.id, colour: member.colour, photo: member.photo, where, phase, anchor, entity, target, ...d })
+      note(`Suggested ${kind === 'edit' ? 'an edit' : kind === 'comment' ? 'a comment' : 'an addition'}`, `${d.summary}. Waiting for your review.`, where, kind)
+    }
+    // The card's heading, without a question number in front ("04Ideal state:").
+    const heading = (el) => clipText((el.querySelector('h2, h3, h4, legend, label, p')?.textContent || el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^\d+\s*/, ''), 70)
     // Cards this teammate holds; always given back, even if they are removed mid-edit.
     const held = new Set()
     const lock = (el) => {
@@ -224,6 +244,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         await moveTo(pt)
         click()
         note('Opened a card', heading(el), undefined, 'tap')
+        // Through a Can comment or Can edit account, Claude sometimes leaves a comment, for review.
+        if (viaClaude.current && role.current !== 'view' && rand() < 0.5) suggest('comment', heading(el), el)
         await Promise.all([mark({ kind: 'tap', rect: r }, 1700), idle(1500)])
         return
       }
@@ -243,7 +265,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         click()
         lock(el)
         const what = heading(el)
-        note('Started editing', `${what}. Locked for everyone else.`, undefined, 'edit')
+        note(viaClaude.current ? 'Started drafting a change' : 'Started editing', `${what}. Locked for everyone else.`, undefined, 'edit')
         const key = ++seq.current
         const place = () => setMarks((list) => [...list.filter((x) => x.key !== key), { kind: 'edit', rect: pageRect(el), key }])
         place()
@@ -257,7 +279,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         }
         unlock(el)
         setMarks((list) => list.filter((x) => x.key !== key))
-        note('Finished editing', `${what}. No changes saved (simulation).`, undefined, 'edit')
+        if (viaClaude.current) suggest(rand() < 0.3 ? 'addition' : 'edit', what, el)
+        else note('Finished editing', `${what}. No changes saved (simulation).`, undefined, 'edit')
         return
       }
 
@@ -310,11 +333,11 @@ function Teammate({ member, myPhase, ctx, projectId }) {
             style={{ left: r.x, top: r.y, width: r.w, height: r.h, background: `color-mix(in srgb, ${c.css} 22%, transparent)`, boxShadow: `inset 0 -2px 0 ${c.css}` }} />
         ))
         : m.kind === 'edit' ? (
-          <span key={m.key} title={`${member.name} is editing this. It opens again when they finish.`}
+          <span key={m.key} title={`${member.claude ? `Claude via ${member.name} is drafting a change` : `${member.name} is editing this`}. It opens again when they finish.`}
             className={`pointer-events-auto absolute cursor-not-allowed rounded-md border-2 ${c.border}`}
             style={{ left: m.rect.x - 4, top: m.rect.y - 4, width: m.rect.w + 8, height: m.rect.h + 8, background: 'color-mix(in srgb, var(--color-page) 45%, transparent)' }}>
             <span className={`absolute -top-7 left-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xs px-2 py-0.5 text-caption font-semibold text-page ${c.bg}`}>
-              <Lock size={14} strokeWidth={2} aria-hidden="true" />{member.name} is editing
+              <Lock size={14} strokeWidth={2} aria-hidden="true" />{member.claude ? `Claude via ${member.name} is drafting a change for review` : `${member.name} is editing`}
             </span>
           </span>
         )

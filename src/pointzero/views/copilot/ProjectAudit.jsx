@@ -5,7 +5,9 @@
 // add one was removed (user, 2026-12-04).
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react'
-import { Bot, User, Cpu, MessageSquare, Check, Flag } from 'lucide-react'
+import { Bot, User, Cpu, MessageSquare, Check, Flag, FolderOpen } from 'lucide-react'
+import { projectTitle } from '../../core/clientDiscovery.js'
+import { projectName } from '../../core/projectName.js'
 import { listCopilotAudit } from '../../core/api.js'
 import { loadTeamActivity, onTeamActivity } from '../../core/teamActivity.js'
 import { colourOf, initials } from '../../core/team.js'
@@ -85,6 +87,11 @@ export default function ProjectAudit({ host }) {
 
   return (
     <div className="flex flex-col gap-4" data-pz-id="audit.panel">
+      {/* Which project this audit is for (user, 2026-12-04). */}
+      <p className="flex items-start gap-1.5 text-body font-semibold text-heading">
+        <FolderOpen size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-primary" />
+        <span><span className="sr-only">Project: </span>{projectTitle({ ...item, title: projectName(item) })}</span>
+      </p>
       <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
         {AUDIT_FILTERS.map((f) => (
           <button key={f.id} type="button" data-pz-id="audit.filter" data-pz-entity-id={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
