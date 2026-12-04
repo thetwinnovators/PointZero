@@ -7,6 +7,7 @@
 import { useId } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { AiPill } from './Origin.jsx'
+import DictateButton from '../../ui/DictateButton.jsx'
 
 const CONTROL = 'w-full rounded-md border px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
 
@@ -86,8 +87,25 @@ export function TextField({ pzId, label, hint, error, counter, required, lead = 
   )
 }
 
-export function TextArea({ pzId, label, hint, error, counter, required, action, lead = false, aiFilled = false, className = '', ...rest }) {
+/** Adds dictated words to a text area's value, through its own onChange. */
+function appendDictated(rest, text) {
+  const cur = String(rest.value ?? '')
+  const next = cur.trim() ? `${cur.trimEnd()} ${text}` : text
+  rest.onChange?.({ target: { value: next }, currentTarget: { value: next } })
+}
+
+/**
+ * Long boxes take dictation (user, 2026-12-04): a text area of 3 rows or
+ * more, or one with `dictate`, gets the Dictate button inside the box,
+ * unless it brings its own `action` or `dictate={false}`.
+ */
+export function TextArea({ pzId, label, hint, error, counter, required, action, dictate, lead = false, aiFilled = false, className = '', ...rest }) {
   const id = useId()
+  const wantsDictate = !action && dictate !== false && (dictate || Number(rest.rows ?? 0) >= 3) && typeof rest.onChange === 'function' && !rest.readOnly
+  if (wantsDictate) {
+    // Named plainly "Dictate": the box's own label stays the only thing called by it.
+    action = <DictateButton pzId="field.dictate" entityId={pzId} disabled={rest.disabled} onText={(t) => appendDictated(rest, t)} />
+  }
   return (
     <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} lead={lead}>
       <div className="relative">

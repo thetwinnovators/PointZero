@@ -3,7 +3,7 @@
     {
       "id": "shell.copilot",
       "label": "Agent 0",
-      "description": "The Agent 0 button, with the .0 mark, at the right of the header.",
+      "description": "The Agent 0 button at the right of the header: the word Agent and the .0 mark.",
       "does": "Opens or closes the Copilot panel. Ctrl+K (Cmd+K on a Mac) does the same.",
       "appearsOn": [
         "page.home",

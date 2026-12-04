@@ -11,7 +11,7 @@
 import AnswerFeedback from './AnswerFeedback.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Sparkles, X, Send, Square, Info, OctagonX, CircleHelp } from 'lucide-react'
+import { X, Send, Square, Info, OctagonX, CircleHelp } from 'lucide-react'
 import HelpBrowser from '../help/HelpBrowser.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 import DoItPanel from './DoItPanel.jsx'
@@ -23,6 +23,7 @@ import ImageViewer from './ImageViewer.jsx'
 import { subscribeCopilotHost, subscribePanel, setPanelOpen, setPanelTab, takePending, getCopilotHost } from '../../core/copilot/host.js'
 import { showMe } from './guideStore.js'
 import { Crosshair } from 'lucide-react'
+import { LogoMark } from '../../design/components/Logo.jsx'
 import { respond, SOURCES, COMMANDS } from '../../core/copilot/engine.js'
 import { applyAction, undoAction, planAction } from '../../core/copilot/actions.js'
 import { streamChat } from '../../lib/llm/ollama.js'
@@ -316,11 +317,14 @@ export default function CopilotPanel() {
       {/* Two tabs (user, 2026-12-02): Copilot, and Help. */}
       <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
         <div role="tablist" aria-label="Copilot window" className="-mb-px flex">
-          {[['copilot', 'Copilot', Sparkles], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
+          {[['copilot', 'Agent 0', null], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
               data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
               className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
-              <Icon size={16} strokeWidth={1.5} className={tab === id ? 'text-copilot' : ''} aria-hidden="true" />{label}
+              {Icon ? <><Icon size={16} strokeWidth={1.5} className={tab === id ? 'text-copilot' : ''} aria-hidden="true" />{label}</> : (
+                // "Agent" and then the .0 mark, as on the header button (user, 2026-12-04).
+                <><span aria-hidden="true">Agent</span><LogoMark size={18} className="-ml-0.5" /><span className="sr-only">{label}</span></>
+              )}
             </button>
           ))}
         </div>

@@ -119,6 +119,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
           pzId="home.questions.text"
           label="Your answer"
           rows={2}
+          dictate
           value={answer?.by === 'you' ? answer.value : ''}
           onChange={(e) => set(e.target.value)}
           placeholder={q.placeholder}

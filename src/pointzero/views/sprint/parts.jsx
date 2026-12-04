@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
+import DictateButton from '../../ui/DictateButton.jsx'
 import { questionBlocks } from '../../core/answerBlocks.js'
 import { classifyFreshness } from '../../core/freshness.js'
 import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
@@ -154,6 +155,8 @@ export function GeneratedField({
           ))}
         </div>
       ) : (
+      // Dictate inside the box, as on every long box (user, 2026-12-04).
+      <div className="relative">
       <textarea
         id={id}
         data-pz-id="sprint.generated.text"
@@ -163,8 +166,13 @@ export function GeneratedField({
         disabled={generating || disabled}
         rows={has ? Math.max(rows, Math.min(30, value.split('\n').length + 1)) : 4}
         placeholder={placeholder}
-        className="w-full resize-y rounded-md border border-ink-muted bg-page px-4 py-3 text-body text-ink disabled:bg-subtle"
+        className="w-full resize-y rounded-md border border-ink-muted bg-page px-4 py-3 pb-12 text-body text-ink disabled:bg-subtle"
       />
+        <span className="absolute bottom-2 right-5 rounded-md bg-page">
+          <DictateButton pzId="field.dictate" entityId={pzId} name="Dictate into this text" disabled={generating || disabled}
+            onText={(t) => onChange((value ?? '').trim() ? `${value.trimEnd()} ${t}` : t)} />
+        </span>
+      </div>
       )}
       {badge}
       {/* While the model writes: progress where the text arrives, kept in view (user, 2026-12-02). */}

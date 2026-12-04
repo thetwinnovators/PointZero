@@ -120,8 +120,10 @@ function Header() {
           title="Agent 0 (Ctrl+K or Cmd+K)"
           className="pz-copilot-button group inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
-          {/* Named Agent 0, with the .0 mark (user, 2026-12-04). */}
-          <LogoMark size={18} tone="light" className="transition-transform duration-300 ease-out-soft group-hover:scale-110" />Agent 0
+          {/* "Agent" and then the .0 mark, read together as Agent 0 (user, 2026-12-04). */}
+          <span aria-hidden="true">Agent</span>
+          <LogoMark size={20} tone="light" className="-ml-0.5 transition-transform duration-300 ease-out-soft group-hover:scale-110" />
+          <span className="sr-only">Agent 0</span>
           <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>
         </button>
       </div>

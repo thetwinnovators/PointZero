@@ -19,6 +19,16 @@
       "explain": "Closing a dialog this way changes nothing: only its own buttons save."
     },
     {
+      "id": "field.dictate",
+      "label": "Dictate",
+      "description": "Microphone button at the bottom right of a long text box.",
+      "does": "Records what you say and adds it to the end of that box as text. Select it again (Stop) to finish.",
+      "affects": "Adds text to the box; it saves the way that box saves.",
+      "appearsOn": ["page.home", "page.ideas", "page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build", "page.sprint.review", "page.review", "page.client.frame", "page.client.business", "page.client.users", "page.client.research", "page.client.validate"],
+      "help": "Select Dictate in any long box, speak, then select Stop. Your words are added after what is already there.",
+      "explain": "The same local speech model as the start box turns your words into text on this computer; the audio stays here."
+    },
+    {
       "id": "shell.home",
       "label": "PointZero",
       "description": "The PointZero name at the top left of every page.",
