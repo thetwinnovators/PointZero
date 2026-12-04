@@ -462,7 +462,7 @@ export default function HomeView() {
         <PeekPanel mark="zero">
         <div className="flex flex-col gap-1 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-h3 font-semibold text-primary">Your project description</p>
+            <p className="pz-panel-heading text-h3 text-primary">Your project description</p>
             <Button pzId="home.questions.edit-description" size="sm" variant="tertiary" icon={Pencil} onClick={() => { setStep('start'); setTried(false) }} disabled={busy}>Edit</Button>
           </div>
           {/* The project's name above its words (user, 2026-12-03). */}
@@ -490,7 +490,7 @@ export default function HomeView() {
           <PeekPanel mark={asked.length + 1}>
           <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
             <legend className="sr-only">One more, about the client</legend>
-            <p aria-hidden="true" className="text-h3 font-semibold text-primary">One more, about the client</p>
+            <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">One more, about the client</p>
             <p className="-mt-2 text-caption text-ink">Why we ask: {questionOf('clientName').why}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField

@@ -332,3 +332,8 @@ select:not([multiple]):not([size]) {
   background-size: 16px 16px;
   padding-right: 32px;
 }
+
+/* The heading at the top of a glass panel is bold, 700 (user, 2026-12-04):
+   the one exception to the 300–600 weight rule, allowed by the design check.
+   Outside the layers, so it wins over the text-h3 size style's 600. */
+.pz-panel-heading { font-weight: 700; }

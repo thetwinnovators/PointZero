@@ -158,7 +158,7 @@ function FirstStep({ first }) {
       <MessageCircleQuestion size={20} strokeWidth={1.5} aria-hidden="true" className="mt-1 text-primary" />
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-h3 font-semibold text-heading"><span className="sr-only">Step 1: </span>{first.name}</h3>
+          <h3 className="pz-panel-heading text-h3 text-heading"><span className="sr-only">Step 1: </span>{first.name}</h3>
           <span className="text-caption text-ink">{first.when}</span>
         </div>
         <p className="text-body text-ink">{first.text}</p>
@@ -193,7 +193,7 @@ function Steps({ path, onRemove, onSet, onExample, offset = 0 }) {
     <div className="flex flex-col gap-3">
       {/* Said plainly: these are what you get (user, 2026-12-03), as tiles. */}
       <div className="flex flex-col gap-1">
-        <h3 className="text-h3 font-semibold text-heading">The outputs you will get</h3>
+        <h3 className="pz-panel-heading text-h3 text-heading">The outputs you will get</h3>
         <p className="text-body text-ink">{path.steps.length === 1 ? 'One output, made' : `${path.steps.length} outputs, made in this order`} after step 1. Each opens in your project, where you check and edit it.</p>
         {/* A key for the tags on the tiles (user, 2026-12-04): AI says who writes an output, not who chose it. */}
         {(path.steps.some((s) => s.labels?.includes('ai')) || path.steps.some((s) => s.labels?.includes('hypothesis'))) && (
@@ -290,7 +290,7 @@ function AlsoAvailable({ keys, onAdd, bare = false }) {
   return (
     <section aria-labelledby="also-h" data-pz-id="path.also" className={`flex flex-col gap-2 ${bare ? '' : 'border-t border-line pt-4'}`}>
       {/* Always open (user, 2026-12-03): what you can add is never folded away. */}
-      <h3 id="also-h" className="text-h3 font-semibold text-heading">Select additional outputs<span className="ml-2 text-body font-normal text-ink">(Optional)</span></h3>
+      <h3 id="also-h" className="pz-panel-heading text-h3 text-heading">Select additional outputs<span className="ml-2 text-body font-normal text-ink">(Optional)</span></h3>
       <div className="flex flex-col gap-3">
           <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
             {keys.map((k) => (
@@ -382,7 +382,7 @@ function Templates({ selection, order, settings, onUse }) {
 
   return (
     <section aria-labelledby="templates-h" data-pz-id="path.templates" className="flex flex-col gap-2">
-      <h3 id="templates-h" className="text-h3 font-semibold text-ink">Your templates</h3>
+      <h3 id="templates-h" className="pz-panel-heading text-h3 text-ink">Your templates</h3>
       <p className="text-caption text-ink">Paths you saved. They hold outputs, order and depth, never project text, and stay in this browser.</p>
       {list.length > 0 ? (
         <ul className="flex flex-col gap-2">
@@ -493,7 +493,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
   return (
     <div data-pz-id="path.picker" className="flex flex-col gap-5">
       <section aria-labelledby="presets-h" className="flex flex-col gap-2">
-        <h3 id="presets-h" className="text-h3 font-semibold text-ink">Start from a preset</h3>
+        <h3 id="presets-h" className="pz-panel-heading text-h3 text-ink">Start from a preset</h3>
         <p className="text-caption text-ink">A preset replaces your choice; you can change it after, and Undo puts back what you had.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {presets.map((p) => {
@@ -522,7 +522,7 @@ function Picker({ path, selection, recommended, onToggle, onApply, onExample, te
         if (!items.length) return null
         return (
           <section key={g.key} aria-labelledby={`grp-${g.key}`} className="flex flex-col gap-2">
-            <h3 id={`grp-${g.key}`} className="text-h3 font-semibold text-ink">{g.title}</h3>
+            <h3 id={`grp-${g.key}`} className="pz-panel-heading text-h3 text-ink">{g.title}</h3>
             <ul className="grid gap-3 sm:grid-cols-2">
               {items.map((o) => {
                 const step = inPath.get(o.key)

@@ -286,6 +286,8 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
       const w = m[1].toLowerCase()
       const n = w === 'bold' || w === 'bolder' ? 700 : w === 'normal' ? 400 : w === 'lighter' ? 100 : Number(w)
       if (/^var/.test(w) || w === 'inherit') continue
+      // The one exception (user, 2026-12-04): glass-panel headings are bold, 700.
+      if (n === 700 && /\.pz-panel-heading\s*\{\s*$/.test(line.slice(Math.max(0, m.index - 40), m.index))) continue
       if (!ALLOWED_WEIGHTS.has(n)) hit('weight', i, `${m[0]}: weight is 300–600`)
     }
   })

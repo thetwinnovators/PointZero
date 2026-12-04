@@ -110,7 +110,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
     <fieldset data-pz-id="home.questions.question" data-question={q.key} className="flex flex-col gap-2 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
       <legend className="sr-only">{q.title}{q.optional ? ' (Optional)' : ''}</legend>
       {/* Teal questions (user, 2026-12-03); "(Optional)" beside the question, not under the box. */}
-      <p aria-hidden="true" className="text-h3 font-semibold text-primary">{q.title}{q.optional && <span className="ml-2 text-body font-normal text-ink">(Optional)</span>}</p>
+      <p aria-hidden="true" className="pz-panel-heading text-h3 text-primary">{q.title}{q.optional && <span className="ml-2 text-body font-normal text-ink">(Optional)</span>}</p>
       <p id={`${id}-why`} className="-mt-1 text-caption text-ink">Why we ask: {q.why}</p>
       {q.options ? (
         <ChoiceGroup pzId="home.questions.option" icons={OPTION_ICONS[q.key]} legend={q.title} describedBy={`${id}-why`} options={q.options} value={answer?.by === 'skipped' ? null : answer?.value} onChange={(v) => set(v)} bare aiPicked={answer?.by === 'copilot'} />
