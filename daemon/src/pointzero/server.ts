@@ -53,6 +53,8 @@ import { CopilotAudit, registerCopilotRoutes } from './copilot/audit.js'
 import { AttachmentStore, registerAttachmentRoutes } from './attachments/store.js'
 import { IdeaScout } from './sprints/ideaScout.js'
 import { OllamaClient } from './llm/ollama.js'
+import { callModel } from './llm/callModel.js'
+import { ModelSetting, registerModelRoutes } from './llm/modelSetting.js'
 import { importLegacySprints, type ImportReport } from './migrate/legacyImport.js'
 import { ResearchService } from './research/service.js'
 import { ResearchRunner } from './research/runner.js'
@@ -251,7 +253,9 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   // before every restore. After a restore, the restored database is brought up to this schema.
   const backups = new BackupService({ db: svc.db, dbPath, home, reinit: initPointZeroDb, log: (m) => console.info(m) })
   if (o.backupSchedule ?? process.env['POINTZERO_BACKUP'] !== 'off') backups.startSchedule()
-  const ollama = new OllamaClient({ baseUrl: ollamaUrl })
+  // One model setting (F-2): the model chosen in Settings, read on every call.
+  const modelSetting = new ModelSetting(home)
+  const ollama = new OllamaClient({ baseUrl: ollamaUrl, model: () => modelSetting.saved() })
 
   // Web research (research update): the browser never talks to SearXNG; this
   // server does, and only to the configured URL.
@@ -259,7 +263,9 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   const runner = new ResearchRunner({
     sprints: svc,
     research,
-    generate: async (prompt, opts) => (await ollama.generate(prompt, { ...opts, timeoutMs: 180_000 })).text,
+    generate: async (prompt, { schema, label, ...opts }) => schema
+      ? (await callModel(ollama, { prompt, schema, ...(label ? { label } : {}), ...opts, timeoutMs: 180_000 })).text
+      : (await ollama.generate(prompt, { ...opts, timeoutMs: 180_000 })).text,
     pageDate: (url, signal) => fetchPageDate(url, { signal }),
   })
 
@@ -301,6 +307,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
       db: svc.db, home, ollamaUrl, tailnet,
       coversConfigured: () => covers.configured(), images: () => images.settings.view(),
     }, requireAuth)
+    registerModelRoutes(api, modelSetting, requireAuth)
     registerAttachmentRoutes(api, attachments, {
       requireAuth, sprintExists: (id) => !!svc.getItem(id), audit: copilotAudit,
       // AT-8: reading a file sends its passages to the model server; say so when that server is not this computer.

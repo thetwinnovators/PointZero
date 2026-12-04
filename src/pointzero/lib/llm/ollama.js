@@ -214,6 +214,8 @@ export async function* streamChat(messages, opts = {}) {
     clearTimeout(timer)
     opts.signal?.removeEventListener('abort', onCallerAbort)
     release()
+    // callModel reads this to tell a refused schema (400/500) from a stopped Ollama.
+    if (opts.meta) opts.meta.httpStatus = res.status
     if (res.status === 503) {
       // Throw so QuickChatLauncher can show a specific "busy" message rather
       // than the misleading "is Ollama running?" hint.

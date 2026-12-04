@@ -21,6 +21,7 @@ import { pendingCount } from './core/review.js'
 import { subscribeDoIt } from './views/copilot/doitStore.js'
 import ToastContainer from './ui/ToastContainer.jsx'
 import { initModelSelection } from './lib/llm/modelSelector.js'
+import { syncModelSetting } from './core/modelSetting.js'
 import { refreshHealth } from './lib/llm/health.js'
 import HealthBanner from './views/settings/HealthBanner.jsx'
 import GlobalSearch from './ui/GlobalSearch.jsx'
@@ -182,7 +183,8 @@ function Loading() {
 export default function PointZeroApp() {
   // Pick the best installed Ollama model, then check that it answers (FR-16).
   // The check loads the model, so the first real call is fast too.
-  useEffect(() => { initModelSelection().finally(() => refreshHealth()) }, [])
+  // Then one model for browser and server (F-2): research, covers and Scout use it too.
+  useEffect(() => { initModelSelection().then(syncModelSetting, () => {}).finally(() => refreshHealth()) }, [])
 
   return (
     <div className="flex min-h-screen items-start bg-canvas text-ink">

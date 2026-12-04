@@ -7,7 +7,7 @@
 // to generate all 6 stages at once.  Smaller output per call = far more
 // reliable JSON generation on smaller models (llama3.2:3b etc.).
 
-import { streamChat }          from '../lib/llm/ollama.js'
+import { callStage }           from './stageCall.js'
 import { OLLAMA_CONFIG }        from '../lib/llm/ollamaConfig.js'
 import { saveItem }            from './storage.js'
 import { buildStageMessages }  from './prompts.js'
@@ -56,26 +56,6 @@ function warnIfContextTight(messages, num_ctx = 4096, stageLabel = '') {
     console.warn(`[PointZero] ${stageLabel}: estimated prompt ~${p.estimatedTokens} tokens (num_ctx=${num_ctx}). Risk of truncation.`)
   }
   return p
-}
-
-// ---------------------------------------------------------------------------
-// Stream a single stage call and collect the full response text
-// ---------------------------------------------------------------------------
-
-async function streamStage(messages, signal, meta) {
-  let text = ''
-  for await (const chunk of streamChat(messages, {
-    signal,
-    meta,
-    temperature: 0.35,
-    // num_ctx is clamped to OLLAMA_CONFIG.numCtx (GPU-safe ceiling) in the
-    // bridge. Each stage prompt (system + compact prior-stage summary + output)
-    // fits the window; asking for more hung the call on VRAM-overflow reloads.
-  })) {
-    text += chunk
-    if (signal?.aborted) break
-  }
-  return text.trim()
 }
 
 // ---------------------------------------------------------------------------
@@ -182,9 +162,10 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       if (pressure.tight) contextWarnings[key] = { estimatedTokens: pressure.estimatedTokens, numCtx: pressure.numCtx }
       else delete contextWarnings[key]
 
-      // Stream the response
+      // Ask through the model-call layer (F-2): structured output where the
+      // stage has a schema, the stage's parser as the check, one repair.
       const meta = {}
-      const rawText = await streamStage(messages, signal, meta)
+      const { rawText } = await callStage({ n, key, label, extract, messages, signal, meta })
 
       if (signal?.aborted) throw new DOMException('Cancelled by user', 'AbortError')
 

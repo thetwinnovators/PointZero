@@ -98,10 +98,14 @@ describe('runSprint', async () => {
 
   const item = { id: 'vf_t', title: 'T', problemStatement: 'A problem worth testing.' }
 
-  // streamChat is an async generator; reply with one chunk per call.
+  // streamChat is an async generator; reply with one chunk per call. A repair
+  // call (lib/llm/callModel.js: the problem sent back) gets the same answer
+  // again, as a model that cannot do better would give: stage 2's recorded
+  // answer has 5 pain points where 6–10 are asked, so it is repaired once.
+  const isRepair = (messages) => /could not be used/.test(String(messages?.at(-1)?.content ?? ''))
   function replies(texts) {
     let i = 0
-    streamChat.mockImplementation(async function* () { yield texts[i++] ?? '' })
+    streamChat.mockImplementation(async function* (messages) { yield isRepair(messages) ? texts[i - 1] ?? '' : texts[i++] ?? '' })
   }
 
   beforeEach(() => { streamChat.mockReset(); saveItem.mockClear() })
@@ -150,7 +154,10 @@ describe('runSprint', async () => {
 
   it('a thinking model that answers with only thinking is reported as such (FR-17)', async () => {
     let i = 0
-    streamChat.mockImplementation(async function* (_m, opts) { i++; if (i === 3 && opts?.meta) opts.meta.thinking = true; yield i === 3 ? '' : raw(i) })
+    streamChat.mockImplementation(async function* (m, opts) {
+      if (isRepair(m)) { yield raw(i); return }
+      i++; if (i === 3 && opts?.meta) opts.meta.thinking = true; yield i === 3 ? '' : raw(i)
+    })
     await runSprint(item)
     expect(saveItem.mock.calls.at(-1)[0].stageErrors.stage3).toBe('thinking-empty')
   })
