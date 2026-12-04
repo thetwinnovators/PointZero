@@ -87,14 +87,14 @@
         "page.sprint.build",
         "page.sprint.review"
       ],
-      "help": "Shown beside content Copilot made or assumed that you have not reviewed.",
+      "help": "Shown beside content Agent .0 made or assumed that you have not reviewed.",
       "explain": "Stale content says re-run recommended."
     },
     {
       "id": "review.item.select",
       "label": "Item to review",
       "description": "One item in the review queue.",
-      "does": "Shows the item: what Copilot did or assumed, why, the alternatives and what depends on it.",
+      "does": "Shows the item: what Agent .0 did or assumed, why, the alternatives and what depends on it.",
       "appearsOn": [
         "page.sprint.review"
       ],
@@ -105,7 +105,7 @@
       "id": "review.item.approve",
       "label": "Approve",
       "description": "Approve, for an item in the review queue.",
-      "does": "Accepts the item as it is. For a decision, Copilot carries on from that step while you watch.",
+      "does": "Accepts the item as it is. For a decision, Agent .0 carries on from that step while you watch.",
       "appearsOn": [
         "page.sprint.review"
       ],
@@ -147,13 +147,13 @@
     },
     {
       "id": "review.item.fix",
-      "label": "Ask Copilot to fix",
-      "description": "Ask Copilot to fix, for an item in the review queue.",
-      "does": "Asks Copilot for a fix, which you review and apply like any draft.",
+      "label": "Ask Agent .0 to fix",
+      "description": "Ask Agent .0 to fix, for an item in the review queue.",
+      "does": "Asks Agent .0 for a fix, which you review and apply like any draft.",
       "appearsOn": [
         "page.sprint.review"
       ],
-      "help": "Copilot changes only what the flagged detail needs.",
+      "help": "Agent .0 changes only what the flagged detail needs.",
       "explain": "Nothing changes until you apply the draft."
     },
     {
@@ -246,7 +246,7 @@
         "page.sprint.review"
       ],
       "help": "Optional.",
-      "explain": "Copilot uses it when you ask it to fix the item."
+      "explain": "Agent .0 uses it when you ask it to fix the item."
     },
     {
       "id": "review.flag.save",
@@ -297,18 +297,18 @@
   "concepts": [
     {
       "id": "concept.attachment-permission",
-      "term": "Readable by Copilot / Stored only",
-      "definition": "Each attached file is either readable by Copilot, so it may use passages from it and cite them, or stored only, so Copilot never reads it unless you allow it once or always. You choose at upload and can change it any time."
+      "term": "Readable by Agent .0 / Stored only",
+      "definition": "Each attached file is either readable by Agent .0, so it may use passages from it and cite them, or stored only, so Agent .0 never reads it unless you allow it once or always. You choose at upload and can change it any time."
     },
     {
       "id": "concept.review-queue",
       "term": "Review queue",
-      "definition": "Everything Copilot did or assumed that needs you: decisions an unattended run waited on, provisional choices, generated content to verify, errors and details you marked incorrect. It is the only way content stops being pending review."
+      "definition": "Everything Agent .0 did or assumed that needs you: decisions an unattended run waited on, provisional choices, generated content to verify, errors and details you marked incorrect. It is the only way content stops being pending review."
     },
     {
       "id": "concept.unattended",
       "term": "Unattended run",
-      "definition": "Do it for me without you watching: Copilot does what you pre-authorized, uses labelled provisional drafts where you allowed it, and queues every other decision for you. Nothing it makes is final until you review it."
+      "definition": "Do it for me without you watching: Agent .0 does what you pre-authorized, uses labelled provisional drafts where you allowed it, and queues every other decision for you. Nothing it makes is final until you review it."
     },
     {
       "id": "concept.stale",
@@ -324,8 +324,8 @@
   "rules": [
     {
       "id": "rule.stored-only",
-      "title": "Stored-only files are never read by Copilot",
-      "explanation": "PointZero's server returns passages to Copilot only from files marked readable, and only from the project you are in. A stored-only file is read only when you allow it, once or always."
+      "title": "Stored-only files are never read by Agent .0",
+      "explanation": "PointZero's server returns passages to Agent .0 only from files marked readable, and only from the project you are in. A stored-only file is read only when you allow it, once or always."
     },
     {
       "id": "rule.unreviewed-label",
@@ -335,7 +335,7 @@
     {
       "id": "rule.origin-recorded",
       "title": "PointZero records who wrote each part",
-      "explanation": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Copilot, or by your typing. Projects from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing."
+      "explanation": "Each field records whether the AI or you wrote it, at the moment it is written: by the analysis, by Generate, by Agent .0, or by your typing. Projects from before this was recorded show their analysis as AI and other fields as “Origin not recorded”, rather than guessing."
     }
   ]
 }

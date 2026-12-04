@@ -14,7 +14,7 @@ const cancelFrame = (id) => (typeof cancelAnimationFrame === 'function' ? cancel
  * for reduced motion or instant speed). ripple: a counter; each increase
  * shows a click. caption: what it is doing, under the label.
  */
-export default function HumanCursor({ target, maxMs, ripple = 0, caption = '', label = 'Copilot' }) {
+export default function HumanCursor({ target, maxMs, ripple = 0, caption = '', label = 'Agent .0' }) {
   const at = useRef(null)            // where the cursor is now
   const [pos, setPos] = useState(null)
   const [born, setBorn] = useState(true)

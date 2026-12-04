@@ -81,7 +81,7 @@ export default function ImageGenerationSettings() {
 
   const unsaved = s && form && (form.provider !== s.provider || form.model.trim() !== (s.models?.[form.provider] ?? s.model))
   return (
-    <Section id="settings-images" title="Image generation" icon={Wand2} description="Copilot can make images from a prompt you approve (type /image in Copilot). Choose who makes them. Nothing is generated until you select Generate.">
+    <Section id="settings-images" title="Image generation" icon={Wand2} description="Agent .0 can make images from a prompt you approve (type /image in Agent .0). Choose who makes them. Nothing is generated until you select Generate.">
       <p className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-caption font-normal text-ink">
         <ShieldAlert size={16} strokeWidth={1.5} className="mt-px flex-shrink-0 text-primary" aria-hidden="true" />
         <span><span className="font-medium">Privacy: </span>With Cloudflare or Pollinations, the prompt you approve is sent to that service; nothing else from your project is. A prompt that contains a word of a client&apos;s name is not sent. ComfyUI on this computer keeps everything here. Keys are kept by the PointZero server and never reach this page.</span>

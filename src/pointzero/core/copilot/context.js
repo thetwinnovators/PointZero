@@ -115,7 +115,7 @@ export function buildCopilotMessages({ question, item, phase, manifest, numCtx =
   const budget = numCtx - ANSWER_RESERVE
   const hits = searchManifest(manifest, question, 5)
   let system = [
-    'You are PointZero Copilot, the assistant inside PointZero, a tool that turns a problem statement into a scored, evidence-aware verdict.',
+    'You are PointZero Agent .0, the assistant inside PointZero, a tool that turns a problem statement into a scored, evidence-aware verdict.',
     'Answer from the PROJECT FACTS and the APP GUIDE below. If the answer is not there, say you do not know; do not guess.',
     'Never state a score, verdict or reason other than the ones in the facts: PointZero\'s code computes them and you cannot change them.',
     'Never invent a source, a link, a number or a date.',

@@ -72,12 +72,12 @@ describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
     api.permission.mockImplementation(async (id, aid, p) => { store.files = store.files.map((f) => (f.id === aid ? { ...f, permission: p } : f)); return {} })
     api.del.mockImplementation(async (id, aid) => { store.files = store.files.filter((f) => f.id !== aid); return {} })
     open('/sprints/s1?phase=define')
-    const access = await screen.findByRole('radiogroup', { name: 'Copilot access to notes.txt' })
-    expect(within(access).getByRole('radio', { name: 'Readable by Copilot' }).getAttribute('aria-checked')).toBe('true')
+    const access = await screen.findByRole('radiogroup', { name: 'Agent .0 access to notes.txt' })
+    expect(within(access).getByRole('radio', { name: 'Readable by Agent .0' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(access).getByRole('radio', { name: 'Stored only' }))
     await waitFor(() => expect(api.permission).toHaveBeenCalledWith('s1', 'at_0000000001', 'stored_only'))
-    const png = screen.getByRole('radiogroup', { name: 'Copilot access to scan.png' })
-    expect(within(png).getByRole('radio', { name: 'Readable by Copilot' }).disabled).toBe(true)       // cannot be read
+    const png = screen.getByRole('radiogroup', { name: 'Agent .0 access to scan.png' })
+    expect(within(png).getByRole('radio', { name: 'Readable by Agent .0' }).disabled).toBe(true)       // cannot be read
     expect(screen.getByText('PointZero cannot read .png files; it is kept as stored only.')).toBeTruthy()
 
     const del = screen.getAllByRole('button', { name: 'Delete' })[0]
@@ -108,10 +108,10 @@ describe('the review queue (RV-1 to RV-3, RV-5, RV-7)', () => {
   it('groups the items, moves with J and K, approves with A, edits a field with E, and makes what depends on it stale', async () => {
     store.items = [sprint({
       reviewItems: [
-        item({ id: 'rv_stmt', group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Copilot\'s draft' }),
+        item({ id: 'rv_stmt', group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Agent .0\'s draft' }),
         item({ id: 'rv_s2', group: 'content', kind: 'stage', target: 'stage2', title: 'Stage 2: Pain points' }),
       ],
-      copilotAssumptions: [{ id: 'as_goal', text: 'Goal: Decide whether to build (Copilot assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null }],
+      copilotAssumptions: [{ id: 'as_goal', text: 'Goal: Decide whether to build (Agent .0 assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null }],
     })]
     open('/sprints/s1?view=review')
     const nav = await screen.findByRole('navigation', { name: 'Items to review' })

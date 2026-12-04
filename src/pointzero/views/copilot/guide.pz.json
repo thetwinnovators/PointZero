@@ -3,7 +3,7 @@
     {
       "id": "copilot.show-me",
       "label": "Show me",
-      "description": "A Show me button under a Copilot answer.",
+      "description": "A Show me button under an Agent .0 answer.",
       "does": "Highlights the control the answer is about, going to its page first if needed.",
       "appearsOn": [
         "page.home",
@@ -94,7 +94,7 @@
       "id": "guide.menu",
       "label": "PointZero menu",
       "description": "The menu shown on right-click over a control or selected text.",
-      "does": "Lists Copilot actions, quick actions for that control, and places to go.",
+      "does": "Lists Agent .0 actions, quick actions for that control, and places to go.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -124,7 +124,7 @@
         "page.help"
       ],
       "help": "Use the arrow keys and Enter, or click.",
-      "explain": "Quick actions that change the project open as Copilot drafts, so you still approve them."
+      "explain": "Quick actions that change the project open as Agent .0 drafts, so you still approve them."
     },
     {
       "id": "guide.menu.backdrop",
@@ -203,8 +203,8 @@
     {
       "id": "shortcut.copilot",
       "keys": "Mod+K",
-      "label": "Open or close Copilot",
-      "does": "Shows or hides the Copilot panel."
+      "label": "Open or close Agent .0",
+      "does": "Shows or hides the Agent .0 panel."
     },
     {
       "id": "shortcut.explain",

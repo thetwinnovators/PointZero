@@ -272,7 +272,7 @@
         "page.client.validate"
       ],
       "help": "After you check a hypothesis, mark it Validated or Invalidated and say what you learned.",
-      "explain": "Only you can mark a hypothesis Validated or Invalidated; Copilot cannot."
+      "explain": "Only you can mark a hypothesis Validated or Invalidated; Agent .0 cannot."
     },
     {
       "id": "validate.hypothesis.outcome",

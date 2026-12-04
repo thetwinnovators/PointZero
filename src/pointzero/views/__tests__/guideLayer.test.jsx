@@ -70,12 +70,12 @@ describe('the right-click menu', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('Explain this answers in Copilot from code, with a Show me button', async () => {
+  it('Explain this answers in Agent .0 from code, with a Show me button', async () => {
     open('/sprints/s1?phase=decide')
     await screen.findByText('Gym churn', { selector: 'h1' })
     fireEvent.contextMenu(anchor('decide.verdict'), { clientX: 5, clientY: 5 })
     fireEvent.click(await screen.findByRole('menuitem', { name: /Explain this: Verdict/ }))
-    const panel = await screen.findByRole('complementary', { name: 'Copilot' })
+    const panel = await screen.findByRole('complementary', { name: 'Agent .0' })
     expect(await within(panel).findByText(new RegExp(computeVerdict(sprint()).rationale.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeTruthy()
     expect(panel.querySelector('[data-pz-id="copilot.show-me"]')).toBeTruthy()
   })

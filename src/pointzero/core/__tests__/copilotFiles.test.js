@@ -16,7 +16,7 @@ const item = (extra = {}) => ({
 const chatSaying = (text) => vi.fn(async function* () { yield text })
 const P = { attachmentId: 'at_00000001', name: 'interviews.txt', n: 2, text: 'Ten of twelve lifters said they copy sets into a spreadsheet.' }
 
-describe('files Copilot may read (AT-3, AT-4, AT-6)', () => {
+describe('files Agent .0 may read (AT-3, AT-4, AT-6)', () => {
   it('asks before a stored-only file that might help, and reads nothing', async () => {
     const retrieve = vi.fn(async () => ({ passages: [], storedOnly: [{ id: 'at_00000002', name: 'pricing.pdf' }] }))
     const chat = chatSaying('never called')
@@ -72,7 +72,7 @@ describe('the context budget with files (AT-9)', () => {
   })
 })
 
-describe('Ask Copilot to fix (RV-3, RV-4)', () => {
+describe('Ask Agent .0 to fix (RV-3, RV-4)', () => {
   it('a flagged detail in a text field becomes a draft to review, keeping the rest', async () => {
     const flag = newReviewItem({ id: 'rv_f', group: 'error', kind: 'flag', target: 'problemStatement', quote: 'every workout', correction: 'most workouts' })
     const chat = chatSaying('Lifters copy numbers by hand after most workouts.')

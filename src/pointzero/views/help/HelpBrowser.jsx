@@ -80,7 +80,7 @@ function PracticeStart() {
   }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-body text-ink">A finished project with sample data (community garden waiting lists), to try every phase and Copilot without touching your own work.</p>
+      <p className="text-body text-ink">A finished project with sample data (community garden waiting lists), to try every phase and Agent .0 without touching your own work.</p>
       <Button pzId="help.practice.start" variant="secondary" size="sm" icon={GraduationCap} loading={busy} onClick={start} className="self-start">Start a practice project</Button>
       {error && <p className="text-caption font-normal text-ink" role="alert">{error}</p>}
     </div>
@@ -119,7 +119,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
     { id: 'pages', icon: LayoutGrid, title: 'Every page and control', note: `${manifest.pages.length} pages` },
     { id: 'glossary', icon: BookOpen, title: 'Glossary', note: 'Score, verdict, coverage and the other terms' },
     { id: 'rules', icon: Scale, title: 'Why PointZero behaves this way' },
-    { id: 'copilot', icon: Sparkles, title: 'What Copilot can and cannot do', note: 'Actions, limits and commands' },
+    { id: 'copilot', icon: Sparkles, title: 'What Agent .0 can and cannot do', note: 'Actions, limits and commands' },
     { id: 'shortcuts', icon: Keyboard, title: 'Keyboard shortcuts', note: 'Press ? anywhere' },
     { id: 'practice', icon: GraduationCap, title: 'Practice project', note: 'Try everything on sample data' },
     { id: 'health', icon: Activity, title: 'Guide health', note: 'Where the help and the app disagree' },
@@ -143,7 +143,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
       case 'rules': return <ul>{manifest.rules.map((r) => <Row key={r.id} id={r.id} title={r.title}>{r.explanation}</Row>)}</ul>
       case 'copilot': return (
         <div className="flex flex-col gap-3">
-          <p className="text-body text-ink">Open Copilot from the header or with Ctrl+K (Cmd+K on a Mac). It drafts; you review and apply.</p>
+          <p className="text-body text-ink">Open Agent .0 from the header or with Ctrl+K (Cmd+K on a Mac). It drafts; you review and apply.</p>
           <h4 className="text-caption text-ink">What it can do</h4>
           <ul>{manifest.actions.map((a) => <Row key={a.id} id={a.id} title={a.name}>{a.description}{a.reversible ? ' Can be undone.' : ''}</Row>)}</ul>
           <h4 className="text-caption text-ink">What it never does</h4>
@@ -172,7 +172,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
         ) : (
           <p className="text-body text-ink">
             Nothing matches “{q}”.{' '}
-            <button type="button" data-pz-id="help.ask-copilot" onClick={() => askCopilot(q)} className="text-primary underline underline-offset-2">Ask Copilot</button>
+            <button type="button" data-pz-id="help.ask-copilot" onClick={() => askCopilot(q)} className="text-primary underline underline-offset-2">Ask Agent .0</button>
           </p>
         )
       ) : top ? (

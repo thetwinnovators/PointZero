@@ -305,7 +305,7 @@ export default function CopilotPanel() {
   return (
     <aside
       ref={asideRef}
-      aria-label="Copilot"
+      aria-label="Agent .0"
       data-pz-id="copilot.panel"
       data-state={open ? 'open' : 'closed'}
       inert={!open || undefined}
@@ -316,8 +316,8 @@ export default function CopilotPanel() {
       <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
       {/* Two tabs (user, 2026-12-02): Copilot, and Help. */}
       <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
-        <div role="tablist" aria-label="Copilot window" className="-mb-px flex">
-          {[['copilot', 'Ask Agent 0', null], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
+        <div role="tablist" aria-label="Agent .0 window" className="-mb-px flex">
+          {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp]].map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
               data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
               className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
@@ -328,7 +328,7 @@ export default function CopilotPanel() {
             </button>
           ))}
         </div>
-        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Copilot" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
+        <Button pzId="copilot.close" variant="tertiary" size="icon" icon={X} aria-label="Close Agent .0" onClick={() => setPanelOpen(false)} className="mb-1 ml-auto" disabled={inControl} title={inControl ? 'End Do it for me first.' : undefined} />
       </header>
       {tab === 'help' ? (
         <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
@@ -348,7 +348,7 @@ export default function CopilotPanel() {
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
-            <p>Ask how to do something, why the verdict is what it is, or have Copilot draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
+            <p>Ask how to do something, why the verdict is what it is, or have Agent .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
             <p className="text-caption font-normal">Commands: {COMMANDS.map((c) => c.cmd).join(' ')}</p>
           </div>
         )}
@@ -423,11 +423,11 @@ export default function CopilotPanel() {
         </div>
         {/* Speak the message instead of typing it (user, 2026-12-03); added after what is already there. */}
         <div className="flex justify-end">
-          <DictateButton pzId="copilot.dictate" name="Dictate a message to Copilot" disabled={busy}
+          <DictateButton pzId="copilot.dictate" name="Dictate a message to Agent .0" disabled={busy}
             onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
-          <label htmlFor="copilot-input" className="sr-only">Message Copilot</label>
+          <label htmlFor="copilot-input" className="sr-only">Message Agent .0</label>
           <textarea
             id="copilot-input" ref={inputRef} data-pz-id="copilot.input" rows={2} value={input}
             onChange={(e) => setInput(e.target.value)}

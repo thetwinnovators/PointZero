@@ -36,7 +36,7 @@ export const SOURCES = {
 }
 
 export const COMMANDS = [
-  { cmd: '/do', hint: 'have Copilot run a whole project while you watch, e.g. /do research a gym progress app' },
+  { cmd: '/do', hint: 'have Agent .0 run a whole project while you watch, e.g. /do research a gym progress app' },
   { cmd: '/explain', hint: 'the score and the verdict; or /explain stage 3' },
   { cmd: '/improve', hint: 'a sharper problem statement; or /improve title' },
   { cmd: '/run', hint: 'run the analysis' },
@@ -77,7 +77,7 @@ function propose(out, item, proposal, env) {
   // Copilot may only move between its phases.
   // Making images changes nothing in the project, so it is allowed there too.
   if (isClientProject(item) && proposal.action !== 'navigate' && proposal.action !== 'generateImage' && proposal.action !== IMAGE_TOOL) {
-    out.refusals.push({ action: proposal.action, reason: 'Copilot cannot change a client project yet. You fill in Frame yourself.' })
+    out.refusals.push({ action: proposal.action, reason: 'Agent .0 cannot change a client project yet. You fill in Frame yourself.' })
     return out
   }
   const r = planAction(item, proposal, env)

@@ -50,7 +50,7 @@ describe('clarify-first (CF-1 to CF-10)', () => {
     expect(sufficient(task, assumeTheRest(task, known, ''))).toBe(false)          // still needs the problem
   })
 
-  it('"Let Copilot assume" and "Skip" become ledger entries; a real answer does not (CF-3, CF-4)', () => {
+  it('"Let Agent .0 assume" and "Skip" become ledger entries; a real answer does not (CF-3, CF-4)', () => {
     let known = fillFromRequest(task, HEALTH)
     known = answer(task, known, 'targetUser', { value: 'Gym members who lift' })
     known = answer(task, known, 'goal', { assume: true })
@@ -59,7 +59,7 @@ describe('clarify-first (CF-1 to CF-10)', () => {
     expect(nextQuestions(task, known, HEALTH).map((q) => q.id)).toEqual(['webResearch'])
     const ledger = assumptionsFrom(task, known)
     expect(ledger.map((a) => [a.id, a.origin])).toEqual([['as_goal', 'assumed'], ['as_geography', 'skipped']])
-    expect(ledger[0].text).toBe('Goal for the project: Decide whether to build (Copilot assumed this)')
+    expect(ledger[0].text).toBe('Goal for the project: Decide whether to build (Agent .0 assumed this)')
     expect(ledger.every((a) => a.reviewedAt === null)).toBe(true)
   })
 
@@ -179,7 +179,7 @@ describe('the session state machine (§8)', () => {
     expect(summarize(after)).toMatchObject({ resumable: true })
   })
 
-  it('using the page pauses Copilot; a step in progress still records its result; Resume or Take over (test 8)', () => {
+  it('using the page pauses Agent .0; a step in progress still records its result; Resume or Take over (test 8)', () => {
     let s = reduce(started(), { type: 'step-start' })
     s = reduce(s, { type: 'interrupt', message: 'You clicked the page.' })
     expect(s).toMatchObject({ state: 'paused', pause: { reason: 'interrupt' } })
@@ -237,11 +237,11 @@ describe('the Provisional verdict (UA-4, unattended update test 3)', () => {
   it('unreviewed assumptions make the verdict provisional, with the reason; review makes it final', () => {
     expect(provisional(item)).toBeNull()
     const withA = addAssumptions(item, [
-      { id: 'as_goal', text: 'Goal: Decide whether to build (Copilot assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null },
-      { id: 'as_discovery', text: 'Discovery answers: drafted by Copilot (Copilot drafted this)', origin: 'copilot-draft', affects: 'analysis', reviewedAt: null },
+      { id: 'as_goal', text: 'Goal: Decide whether to build (Agent .0 assumed this)', origin: 'assumed', affects: 'analysis', reviewedAt: null },
+      { id: 'as_discovery', text: 'Discovery answers: drafted by Agent .0 (Agent .0 drafted this)', origin: 'copilot-draft', affects: 'analysis', reviewedAt: null },
     ])
     expect(provisional(withA)).toMatchObject({ count: 2 })
-    expect(provisional(withA).reason).toMatch(/2 assumptions Copilot made have not been reviewed \(Goal: Decide whether to build; Discovery answers: drafted by Copilot\)/)
+    expect(provisional(withA).reason).toMatch(/2 assumptions Agent .0 made have not been reviewed \(Goal: Decide whether to build; Discovery answers: drafted by Agent .0\)/)
     expect(verdictText('BUILD', withA)).toMatch(/^BUILD \(provisional/)
     let r = reviewAssumption(withA, 'as_goal', { text: 'Goal: find a niche' })
     expect(r.copilotAssumptions[0]).toMatchObject({ text: 'Goal: find a niche', reviewedBy: 'you' })
@@ -308,7 +308,7 @@ describe('the Do it for me actions in the registry', () => {
     expect(planAction(item, { action: 'runIntentDiscovery' }, { generating: 'followUpQuestions' }).error).toMatch(/already being written/)
   })
 
-  it('turning web research on stays refused when Copilot proposes it (only the gate click does it)', () => {
+  it('turning web research on stays refused when Agent .0 proposes it (only the gate click does it)', () => {
     expect(planAction({ id: 's' }, { action: 'enableResearch', args: {} })).toEqual({ ok: false, error: NEVER.enableResearch })
   })
 })

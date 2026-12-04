@@ -90,7 +90,7 @@ function audit(action, outcome, args, detail) {
 export async function startDoIt({ request, research } = {}) {
   const t = taskOf('task.new-sprint')
   if (!t) return
-  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
+  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Agent .0 is already working on a task. End it first.' }); return }
   const host = getCopilotHost()
   const context = host?.kind === 'sprint' ? host.latest()?.projectContext : null
   // What is already in the composer is the request (user, 2026-12-02): Copilot
@@ -114,7 +114,7 @@ export async function startDoIt({ request, research } = {}) {
  * trust levels, review queue and both modes are the same as for a new project.
  */
 export async function startContinue({ request = '' } = {}) {
-  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
+  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Agent .0 is already working on a task. End it first.' }); return }
   const t = taskOf(CONTINUE_TASK)
   const host = getCopilotHost()
   const item = host?.kind === 'sprint' ? host.latest() : null
@@ -283,7 +283,7 @@ export async function approvePlan({ mode = 'watch' } = {}) {
  */
 export async function gateDecision(decision, edits = null, changes = null) {
   const s = session()
-  if (!s || s.state !== 'awaiting-gate') return { ok: false, message: 'Copilot is not waiting for you.' }
+  if (!s || s.state !== 'awaiting-gate') return { ok: false, message: 'Agent .0 is not waiting for you.' }
   const step = s.steps[s.cursor]
   const host = getCopilotHost()
   const live = generatedContent(s)
@@ -414,7 +414,7 @@ function finish() {
     const queued = s.steps.filter((x) => x.status === 'queued').length
     showToast(s.state === 'completed'
       ? { severity: 'success', title: 'The unattended run finished', body: 'Everything it made is pending your review.', durationMs: 10000 }
-      : { severity: 'warning', title: 'Copilot is waiting for you', body: `${queued ? `${queued} ${queued === 1 ? 'decision' : 'decisions'} and ` : ''}its work are in Review.${s.limitMessage ? ` ${s.limitMessage}` : ''}`, durationMs: 12000 })
+      : { severity: 'warning', title: 'Agent .0 is waiting for you', body: `${queued ? `${queued} ${queued === 1 ? 'decision' : 'decisions'} and ` : ''}its work are in Review.${s.limitMessage ? ` ${s.limitMessage}` : ''}`, durationMs: 12000 })
   }
   audit('control', session()?.state ?? 'ended', { done: session()?.steps.filter((x) => x.status === 'done').length })
 }
@@ -512,7 +512,7 @@ class StepError extends Error {
 /** Plan and apply one registered action on the current page (validated, logged). */
 async function act(action, args = {}, opts = {}) {
   const host = getCopilotHost()
-  if (!host) throw new StepError('No page is open for Copilot to work on.')
+  if (!host) throw new StepError('No page is open for Agent .0 to work on.')
   const r = planAction(host.latest?.() ?? null, { action, args }, host.env ?? {})
   if (!r.ok) { auditCopilot({ sprintId: session()?.sprintId ?? null, action, outcome: 'refused', args, detail: r.error }); throw new StepError(r.error) }
   // Your edit at a decision card, typed in for you: Copilot's draft, edited by
@@ -595,7 +595,7 @@ export const EXECUTORS = {
     if (e?.statement && e.statement !== now.problemStatement) await typeInto('home.composer.statement', null, 'problemStatement', e.statement, 'Entering your edit', { edited: true })
     if (e?.title && e.title !== now.title) await typeInto('home.composer.title', null, 'title', e.title, 'Entering your title', { edited: true })
     const final = getCopilotHost()?.composer?.() ?? {}
-    return { result: step.provisional ? 'Copilot\'s draft is used provisionally; it waits for you in Review.' : 'You approved the problem statement.', entered: { title: final.title, statement: final.problemStatement } }
+    return { result: step.provisional ? 'Agent .0\'s draft is used provisionally; it waits for you in Review.' : 'You approved the problem statement.', entered: { title: final.title, statement: final.problemStatement } }
   },
   'create-sprint': async (s) => {
     const c = getCopilotHost()?.composer?.()
@@ -618,7 +618,7 @@ export const EXECUTORS = {
   },
   'draft-discovery': async (s) => {
     await goPhase('define')
-    await clickAt('define.interview.generate', null, 'Drafting answers from what you told Copilot')
+    await clickAt('define.interview.generate', null, 'Drafting answers from what you told Agent .0')
     // Finishing an open project: what the person told Copilot when it was made, too.
     const out = await act('draftDiscovery', { context: discoveryContext(s.task === CONTINUE_TASK ? continueContext(sprintHost()?.latest(), s.known) : s.known) })
     return { result: 'Answers drafted.', undo: out.undo, entered: { text: String(sprintHost()?.latest()?.problemDiscovery ?? '').slice(0, 400) } }
@@ -629,7 +629,7 @@ export const EXECUTORS = {
     const latest = sprintHost()?.latest() ?? h.latest()
     await (sprintHost() ?? h).saveCopilot(addAssumptions(latest, [{
       id: 'as_discovery', inputId: 'problemDiscovery', origin: 'copilot-draft', affects: 'analysis', createdAt: new Date().toISOString(), reviewedAt: null,
-      text: 'Discovery answers: drafted by Copilot from your answers, not from interviews (Copilot drafted this)',
+      text: 'Discovery answers: drafted by Agent .0 from your answers, not from interviews (Agent .0 drafted this)',
     }]))
     return { result: step.provisional ? 'The drafted answers are used provisionally. They are listed as an assumption until you review them in Decide.' : 'You approved the drafted answers. They are listed as an assumption until you review them in Decide.' }
   },
@@ -656,10 +656,10 @@ export const EXECUTORS = {
       await clickAt('analyse.run.start', null, 'Starting the analysis')
       await act('runAnalysis')
     }
-    narrate('Waiting for the analysis stages. Esc ends Copilot\'s control; Cancel run stops the analysis.')
+    narrate('Waiting for the analysis stages. Esc ends Agent .0\'s control; Cancel run stops the analysis.')
     await waitFor(() => sprintHost()?.env?.running, 5000)
     const w = await watch(() => sprintHost() && !sprintHost().env.running, 45 * 60 * 1000)
-    if (w === 'released') return { result: 'Copilot stopped watching. The analysis carries on.' }
+    if (w === 'released') return { result: 'Agent .0 stopped watching. The analysis carries on.' }
     if (w === 'timeout') throw new StepError('The analysis is taking longer than 45 minutes.', { fix: 'It may still finish. Retry waits again; Cancel run stops it.' })
     h = sprintHost()
     await h.refresh?.()
@@ -682,7 +682,7 @@ export const EXECUTORS = {
     await pointAt('decide.verdict', null, 'Explaining the score and the verdict')
     const out = explainVerdict(h.latest())
     postToCopilot({ role: 'copilot', text: out.text, source: out.source, refs: out.refs })
-    return { result: 'Explained in Copilot, from PointZero\'s own calculation.' }
+    return { result: 'Explained in Agent .0, from PointZero\'s own calculation.' }
   },
   research: async (s) => {
     let h = await goPhase('decide')
@@ -706,7 +706,7 @@ export const EXECUTORS = {
     const poll = setInterval(() => { sprintHost()?.refresh?.() }, 4000)
     try {
       const w = await watch(done, 20 * 60 * 1000)
-      if (w === 'released') return { result: 'Copilot stopped watching. The search carries on.' }
+      if (w === 'released') return { result: 'Agent .0 stopped watching. The search carries on.' }
       if (w === 'timeout') throw new StepError('Web research is taking longer than 20 minutes.', { fix: 'Retry waits again. You can follow it in Decide, Web research.' })
     } finally { clearInterval(poll) }
     const run = (sprintHost()?.latest()?.researchRuns ?? []).at(-1)
@@ -728,7 +728,7 @@ async function dryStep(step) {
   const page = pageOf(step.anchor)
   if (page === 'page.home' && getCopilotHost()?.kind !== 'composer') { nav.navigate('/'); await waitFor(() => getCopilotHost()?.kind === 'composer', 4000) }
   if (page.startsWith('page.sprint.') && onSprint) { const p = page.split('.').pop(); getCopilotHost().navigate(p); await sleep(150) }
-  const prefix = step.gate ? 'Here Copilot waits for you: ' : ''
+  const prefix = step.gate ? 'Here Agent .0 waits for you: ' : ''
   const el = page.startsWith('page.sprint.') && !onSprint ? null : await pointAt(step.anchor, step.entity, `${prefix}${step.label}`)
   if (!el) narrate(`${prefix}${step.label}. ${step.does}`)
   await sleep(Math.max(900, speed().glide * 2))
@@ -806,8 +806,8 @@ async function runLoop() {
       }
       const done = session().steps[session().cursor]
       if (done?.provisional && done.id === 'approve-statement') {
-        queueReview(newReviewItem({ id: `rv_${s.id}_statement`, group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Copilot\'s draft, used provisionally', text: out?.entered?.statement ?? null,
-          what: s.mode === 'unattended' ? 'The unattended run used Copilot\'s draft of the problem statement without your approval.' : 'Your trust level (Ask only for risky steps) let Copilot use its draft of the problem statement without asking.',
+        queueReview(newReviewItem({ id: `rv_${s.id}_statement`, group: 'provisional', kind: 'provisional', target: 'problemStatement', title: 'Problem statement: Agent .0\'s draft, used provisionally', text: out?.entered?.statement ?? null,
+          what: s.mode === 'unattended' ? 'The unattended run used Agent .0\'s draft of the problem statement without your approval.' : 'Your trust level (Ask only for risky steps) let Agent .0 use its draft of the problem statement without asking.',
           why: 'Every stage reads it.', alternatives: 'Approve it, edit it, or replace it with your own; the stages after it then need a re-run.', anchor: 'define.problem.edit', risk: 'medium' }))
       }
       if (s.mode === 'unattended' && out?.reviewItems) queueReview(...out.reviewItems)
@@ -859,30 +859,30 @@ function gateCard(s) {
   switch (step.id) {
     case 'approve-statement': {
       const c = host?.composer?.() ?? prev('draft-statement')?.entered ?? {}
-      return { step, kind: 'soft', title: 'Approve this problem statement?', proposes: 'This title and statement, as Copilot drafted them.', why: step.why,
+      return { step, kind: 'soft', title: 'Approve this problem statement?', proposes: 'This title and statement, as Agent .0 drafted them.', why: step.why,
         alternatives: 'Edit it here or in the composer, or Skip and write it yourself later.', consequences: 'The project is created from what you approve. Every stage reads it.',
         edit: { title: c.title ?? '', text: c.problemStatement ?? c.statement ?? '' } }
     }
     case 'approve-discovery':
-      return { step, kind: 'soft', title: 'Approve the drafted answers?', proposes: 'Answers to the discovery questions, in the target user\'s voice, from what you told Copilot.', why: step.why,
+      return { step, kind: 'soft', title: 'Approve the drafted answers?', proposes: 'Answers to the discovery questions, in the target user\'s voice, from what you told Agent .0.', why: step.why,
         alternatives: 'Edit them, or Skip: the analysis then waits for answers you write yourself.', consequences: 'They are listed under Assumptions, and the verdict stays Provisional until you review them.',
         edit: { text: String(sprintHost()?.latest()?.problemDiscovery ?? '') } }
     case 'approve-path': {
       const p = s.plan?.path
       return { step, kind: 'hard', title: 'Approve this path?', proposes: p ? `${p.steps.map((x, i) => `${i + 1}. ${x.name}${x.autoAdded ? ' (needed by another output)' : ''}`).join('; ')}. ${p.text}` : 'The outputs PointZero proposes for this project.', why: step.why,
-        alternatives: 'Skip: Copilot stops before creating the project, and you choose your own outputs on the start screen. After the project exists you can change the path any time under Your outputs.', consequences: 'Only these outputs are made, and the analysis runs only the stages they need.' }
+        alternatives: 'Skip: Agent .0 stops before creating the project, and you choose your own outputs on the start screen. After the project exists you can change the path any time under Your outputs.', consequences: 'Only these outputs are made, and the analysis runs only the stages they need.' }
     }
     case 'run-analysis': {
       const n = analysisLabel(s.plan?.path).n
       return { step, kind: 'hard', title: `Start the analysis (${n} ${n === 1 ? 'stage' : 'stages'})?`, proposes: `Run the ${n === 1 ? 'stage' : `${n} stages`} your path needs with ${OLLAMA_CONFIG.model}.`, why: step.why,
-        alternatives: 'Skip it and run it yourself later from Analyse.', consequences: 'It takes a few minutes with a local model. Copilot waits and shows the progress; Cancel run stops it.' }
+        alternatives: 'Skip it and run it yourself later from Analyse.', consequences: 'It takes a few minutes with a local model. Agent .0 waits and shows the progress; Cancel run stops it.' }
     }
     case 'research':
       return { step, kind: 'hard', title: 'Search the web for this project?', proposes: 'Turn on web research for this project and send search queries for the pillars without backed evidence.', why: step.why,
         alternatives: 'Skip: the verdict then rests on the model\'s analysis and your own evidence.', consequences: 'Your queries leave this computer and go to your search service. Results arrive as drafts; none count until you confirm them.' }
     case 'confirm-sources':
       return { step, kind: 'human', title: 'Your turn: confirm the sources you trust', proposes: 'Open each pillar in Decide and confirm or reject its draft sources.', why: step.why,
-        alternatives: 'Skip, and confirm them another time.', consequences: 'Copilot cannot confirm evidence. Select Done when you have finished.' }
+        alternatives: 'Skip, and confirm them another time.', consequences: 'Agent .0 cannot confirm evidence. Select Done when you have finished.' }
     case 'export-report':
       return { step, kind: 'hard', title: 'Make the PDF report?', proposes: 'Make the project report as a PDF and download it.', why: step.why,
         alternatives: 'Skip, or make it later from Build.', consequences: s.sprintId ? 'The report shows the verdict as Provisional while any assumption is unreviewed.' : 'The report is downloaded to this computer.' }
@@ -896,7 +896,7 @@ function gateCard(s) {
  * that step, watched, with the steps that were waiting for it (§2.5).
  */
 export async function continueDecision(item, r) {
-  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Copilot is already working on a task. End it first.' }); return }
+  if (session() && IN_CONTROL.has(session().state)) { set({ notice: 'Agent .0 is already working on a task. End it first.' }); return }
   const rec = (item?.copilotSessions ?? []).find((x) => x.id === r.sessionId)
   const idx = rec ? rec.steps.findIndex((x) => x.id === r.stepId) : -1
   if (idx === -1) return

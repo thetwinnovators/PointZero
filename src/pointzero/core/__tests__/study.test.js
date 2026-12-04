@@ -18,7 +18,7 @@ describe('study mode', () => {
     expect(visit('?study=nonsense')).toBeNull()
   })
 
-  it('hides Copilot by its guide entries, and help too when unassisted', () => {
+  it('hides Agent .0 by its guide entries, and help too when unassisted', () => {
     visit('?study=unassisted')
     const css = document.getElementById('pz-study').textContent
     for (const id of ['shell.copilot', 'copilot.panel', 'home.composer.do-it', 'shell.help', 'help.show-me']) expect(css).toContain(`[data-pz-id="${id}"]`)
@@ -27,7 +27,7 @@ describe('study mode', () => {
     expect(hiddenAnchors('unassisted')).not.toContain('home.composer.start')
   })
 
-  it('switches off the Copilot shortcuts, and the help ones when unassisted', () => {
+  it('switches off the Agent .0 shortcuts, and the help ones when unassisted', () => {
     visit('?study=copilot-off')
     expect(studyBlocks('shortcut.copilot')).toBe(true)
     expect(studyBlocks('shortcut.cheat-sheet')).toBe(false)

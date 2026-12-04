@@ -82,8 +82,8 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(screen.getByRole('radio', { name: /^I want to validate my own idea.*Selected/ }).checked).toBe(true)   // selected: mark and word, not colour alone
     expect(screen.getByText(/Looks like: Evaluating an idea\./)).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^Yes/ }))
-    fireEvent.click(screen.getByRole('button', { name: /^Let Agent 0 decide: How much time/ }))
-    expect(screen.getByText(/Assumed by Copilot: About an hour/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /^Let Agent .0 decide: How much time/ }))
+    expect(screen.getByText(/Assumed by Agent .0: About an hour/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Skip: Who will see/ }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue to your path' }))
@@ -106,9 +106,9 @@ describe('HomeView: one start (Curated Path update P2)', () => {
     expect(saved.pathPlan.steps.find((s) => s.key === 'feasibility')).toMatchObject({ autoAdded: true })
   })
 
-  it('a client start: the situation is not asked again, Improve with Copilot fills the box, Save as draft keeps it', async () => {
+  it('a client start: the situation is not asked again, Improve with Agent .0 fills the box, Save as draft keeps it', async () => {
     at('/', <HomeView />)
-    const improve = screen.getByRole('button', { name: 'Improve with Copilot' })
+    const improve = screen.getByRole('button', { name: 'Improve with Agent .0' })
     expect(improve.disabled).toBe(true)
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: 'My client: patients ring the pharmacy' } })
     expect(improve.disabled).toBe(false)

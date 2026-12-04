@@ -1136,7 +1136,7 @@
         "page.sprint.decide"
       ],
       "help": "The score is computed from the five pillar scores; open a pillar to see why it scored as it did.",
-      "explain": "PointZero computes the score from the pillar scores with fixed weights (25, 25, 20, 15, 15). Nobody types it in, and Copilot cannot change it."
+      "explain": "PointZero computes the score from the pillar scores with fixed weights (25, 25, 20, 15, 15). Nobody types it in, and Agent .0 cannot change it."
     },
     {
       "id": "decide.coverage",
@@ -1179,7 +1179,7 @@
       "appearsOn": [
         "page.sprint.build"
       ],
-      "help": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Copilot its instructions file, others AGENTS.md.",
+      "help": "Claude Code reads CLAUDE.md, Cursor a rules file, GitHub Agent .0 its instructions file, others AGENTS.md.",
       "explain": "Only the file name and the tool's name change; the steps are the same."
     },
     {

@@ -136,7 +136,7 @@ describe('Anonymize (CD-14, test 6)', () => {
   })
 })
 
-describe('Copilot in a client project (CD-18)', () => {
+describe('Agent .0 in a client project (CD-18)', () => {
   const item = { id: 'c', projectMode: 'client_discovery', title: 'Northwind: slow refills', clientProfile: { clientName: 'Northwind', problemYours: 'Refills at Northwind are slow.' }, anonymize: { enabled: true, alias: '' } }
   const chat = () => (async function* () { yield '' })()
 

@@ -12,8 +12,8 @@
     {
       "id": "shell.settings",
       "label": "Settings",
-      "description": "Gear icon beside Copilot in the header.",
-      "does": "Opens Settings: the local model, web research, and how often Copilot asks.",
+      "description": "Gear icon beside Agent .0 in the header.",
+      "does": "Opens Settings: the local model, web research, and how often Agent .0 asks.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -168,13 +168,13 @@
     {
       "id": "settings.copilot.trust",
       "label": "Ask before acting",
-      "description": "The Copilot section of Settings: four choices for how often Do it for me asks.",
+      "description": "The Agent .0 section of Settings: four choices for how often Do it for me asks.",
       "does": "Sets the trust level for Do it for me: Automatic, Ask every step, Ask at decision points, or Ask only for risky steps.",
-      "affects": "The next plan Copilot makes. Running the model, web research, confirming sources and the report always ask, whatever you choose.",
+      "affects": "The next plan Agent .0 makes. Running the model, web research, confirming sources and the report always ask, whatever you choose.",
       "appearsOn": [
         "page.settings"
       ],
-      "help": "Choose how often Copilot stops to ask you during Do it for me.",
+      "help": "Choose how often Agent .0 stops to ask you during Do it for me.",
       "explain": "Automatic asks before every step in your first three runs, then only at decision points. Ask only for risky steps lets the problem statement and the drafted answers go ahead as provisional drafts that wait for you in Review."
     },
     {
@@ -227,12 +227,12 @@
       "id": "settings.images.provider",
       "label": "Provider",
       "description": "Drop-down at the top of the Image generation section.",
-      "does": "Chooses who makes Copilot's images: Cloudflare Workers AI, ComfyUI on this computer, or Pollinations (experimental).",
+      "does": "Chooses who makes Agent .0's images: Cloudflare Workers AI, ComfyUI on this computer, or Pollinations (experimental).",
       "appearsOn": [
         "page.settings"
       ],
       "help": "Pick Cloudflare for its free daily allowance, or ComfyUI to keep every prompt on this computer.",
-      "explain": "Copilot's image tool and the image viewer work the same with every provider; only where the prompt goes changes."
+      "explain": "Agent .0's image tool and the image viewer work the same with every provider; only where the prompt goes changes."
     },
     {
       "id": "settings.images.model",
@@ -320,7 +320,7 @@
         "page.settings"
       ],
       "help": "When it reaches zero, wait until 00:00 UTC or raise the limit.",
-      "explain": "Copilot's image card shows the same count before you generate."
+      "explain": "Agent .0's image card shows the same count before you generate."
     },
     {
       "id": "settings.images.save",

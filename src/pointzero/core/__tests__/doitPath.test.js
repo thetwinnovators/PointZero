@@ -87,7 +87,7 @@ describe('the plan with a path (CP-15)', () => {
   })
 })
 
-describe('Copilot cannot change the path (§7 test 11)', () => {
+describe('Agent .0 cannot change the path (§7 test 11)', () => {
   for (const field of ['pathPlan', 'desiredOutputs', 'outputStatus', 'projectType']) {
     it(`refuses to write ${field}`, () => {
       const r = planAction({ id: 'p1' }, { action: 'updateField', args: { field, value: '[]' } })

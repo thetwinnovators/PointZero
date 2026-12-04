@@ -17,7 +17,7 @@ import { ideaName } from './buildKit.js'
 export const TOOLS = [
   { value: 'claude-code', label: 'Claude Code', file: 'CLAUDE.md' },
   { value: 'cursor', label: 'Cursor', file: '.cursor/rules/project.mdc' },
-  { value: 'copilot', label: 'GitHub Copilot', file: '.github/copilot-instructions.md' },
+  { value: 'copilot', label: 'GitHub Agent .0', file: '.github/copilot-instructions.md' },
   { value: 'other', label: 'Another IDE or agent', file: 'AGENTS.md' },
 ]
 export const toolOf = (value) => TOOLS.find((t) => t.value === value) ?? TOOLS[0]

@@ -147,7 +147,7 @@ describe('Frame (CD tests 2 and 3)', () => {
     await waitFor(() => expect(within(tracker).getByLabelText('1 Known (public source)')).toBeTruthy())
   })
 
-  it('Copilot gets a masked project and cannot run idea actions on it', async () => {
+  it('Agent .0 gets a masked project and cannot run idea actions on it', async () => {
     store.items = [client({ anonymize: { enabled: true, alias: 'a pharmacy chain' }, title: 'Northwind: Repeat prescriptions are slow' })]
     at('/sprints/c1?phase=frame')
     expect(await screen.findByRole('heading', { level: 1, name: /^A pharmacy chain: Repeat/ })).toBeTruthy()
@@ -171,7 +171,7 @@ describe('Anonymize everywhere it shows (CD test 7)', () => {
     expect(document.body.textContent).not.toMatch(/Northwind/)
   })
 
-  it('file names and Copilot facts never carry the real name', () => {
+  it('file names and Agent .0 facts never carry the real name', () => {
     const item = client({ anonymize: { enabled: true, alias: 'a pharmacy chain' }, clientProfile: { ...client().clientProfile, success: "Northwind's calls halve" } })
     expect(fileName(item)).toBe('a-pharmacy-chain-repeat-prescriptions-are-slow')
     const facts = clientFacts(item, { phase: 'frame' })

@@ -213,7 +213,7 @@ describe('the screen inventory (Q6)', () => {
   })
 })
 
-describe('the next step and Copilot (CD-2, CD-18)', () => {
+describe('the next step and Agent .0 (CD-2, CD-18)', () => {
   it('walks the phases: business model, intents, hypotheses, then gaps', () => {
     let it1 = base()
     expect(nextClientAction(it1)).toMatchObject({ id: 'draft-business', phase: 'business', onScreen: 'business' })
@@ -230,7 +230,7 @@ describe('the next step and Copilot (CD-2, CD-18)', () => {
     expect(nextClientAction(it1)).toMatchObject({ id: 'review-business', label: 'Review 1 draft' })
   })
 
-  it('Copilot reads phases 2 and 3 labelled and masked', () => {
+  it('Agent .0 reads phases 2 and 3 labelled and masked', () => {
     let it1 = base({ anonymize: { enabled: true, alias: 'the client' } })
     it1 = add(it1, 'canvas', { block: 'revenue', text: 'Northwind earns most from fees.' })
     it1 = add(it1, 'stakeholders', { text: 'Store managers', influence: 'high' })

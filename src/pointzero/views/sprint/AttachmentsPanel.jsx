@@ -32,8 +32,8 @@ import { showToast } from '../../ui/toastStore.js'
 const REMEMBER_KEY = 'pz_attach_choice'
 const readRemembered = () => { try { return localStorage.getItem(REMEMBER_KEY) } catch { return null } }
 const CHOICES = [
-  { id: 'read', label: 'Upload and read file', hint: 'Copilot may use it in answers and plans, and writes a short summary for you to check.' },
-  { id: 'stored_only', label: 'Upload file for future context', hint: 'Stored with the project. Copilot does not read it until you allow it.' },
+  { id: 'read', label: 'Upload and read file', hint: 'Agent .0 may use it in answers and plans, and writes a short summary for you to check.' },
+  { id: 'stored_only', label: 'Upload file for future context', hint: 'Stored with the project. Agent .0 does not read it until you allow it.' },
 ]
 
 const mb = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
@@ -59,11 +59,11 @@ async function summarize(sprintId, a) {
 
 function PermissionToggle({ a, onChange }) {
   const opts = [
-    { id: 'read', icon: Eye, label: 'Readable by Copilot' },
+    { id: 'read', icon: Eye, label: 'Readable by Agent .0' },
     { id: 'stored_only', icon: Lock, label: 'Stored only' },
   ]
   return (
-    <div role="radiogroup" aria-label={`Copilot access to ${a.name}`} className="inline-flex rounded-sm border border-ink-muted">
+    <div role="radiogroup" aria-label={`Agent .0 access to ${a.name}`} className="inline-flex rounded-sm border border-ink-muted">
       {opts.map((o) => {
         const Icon = o.icon
         const on = a.permission === o.id
@@ -99,7 +99,7 @@ function Viewer({ s, a, passage, onClose }) {
         <header className="flex items-center gap-2 border-b border-line px-4 py-3">
           <FileText size={16} strokeWidth={1.5} aria-hidden="true" />
           <h2 className="flex-1 truncate text-h3 text-ink">{a.name}</h2>
-          <span className="text-caption font-normal text-ink">{a.permission === 'read' ? 'Readable by Copilot' : 'Stored only: Copilot reads it only when you allow it'}</span>
+          <span className="text-caption font-normal text-ink">{a.permission === 'read' ? 'Readable by Agent .0' : 'Stored only: Agent .0 reads it only when you allow it'}</span>
           <Button pzId="define.files.viewer-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -170,7 +170,7 @@ export default function AttachmentsPanel({ s }) {
       if (!text) continue
       await s.save(addReviewItems(s.latest.current, [newReviewItem({
         id: `rv_file_${a.id}`, group: 'content', kind: 'attachment-summary', target: `file:${a.id}`, title: `Summary of “${a.name}”`, text,
-        what: 'Copilot read the file when you uploaded it and wrote this summary.', why: 'Check that it says what the file says before relying on it.',
+        what: 'Agent .0 read the file when you uploaded it and wrote this summary.', why: 'Check that it says what the file says before relying on it.',
         alternatives: 'Edit it, or reject it.', sources: [{ name: a.name, passages: a.passages }], anchor: 'define.files.open', entity: a.id, risk: 'low',
       })]))
     }
@@ -196,7 +196,7 @@ export default function AttachmentsPanel({ s }) {
   return (
     <Section id="define-files" title="Upload documents" icon={Paperclip}
       actions={<UploadGuide maxSize={info ? mb(info.maxBytes) : '20 MB'} />}
-      description="Interview notes, survey results, support tickets, figures or competitor research: anything that shows the problem through the people who have it. For each file you choose whether Copilot may read it.">
+      description="Interview notes, survey results, support tickets, figures or competitor research: anything that shows the problem through the people who have it. For each file you choose whether Agent .0 may read it.">
       {/* Drag and drop, or browse (user, 2026-12-03). */}
       {!pending && (
         <FileDropZone pzId="define.files.attach" onFiles={choose} onBrowse={() => input.current?.click()} disabled={busy}
@@ -208,11 +208,11 @@ export default function AttachmentsPanel({ s }) {
 
       {pending && (
         <div role="group" aria-label="Choose for each file" className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3">
-          <p className="text-body text-ink">Choose what Copilot may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
+          <p className="text-body text-ink">Choose what Agent .0 may do with {pending.length === 1 ? 'this file' : 'each file'}.</p>
           <p className="text-caption font-normal text-ink">Readable: PDF, DOCX, TXT, Markdown, CSV, up to {info ? mb(info.maxBytes) : '20 MB'} each. Other files are stored only.</p>
           {info?.ollamaRemote && (
             <p className="flex items-start gap-1.5 text-caption font-normal text-ink" role="alert"><AlertTriangle size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
-              Your model server is on another computer. When Copilot reads a file, passages from it are sent there.</p>
+              Your model server is on another computer. When Agent .0 reads a file, passages from it are sent there.</p>
           )}
           {pending.map((p, i) => (
             <fieldset key={`${p.file.name}-${i}`} className="flex flex-col gap-1 border-t border-line pt-2">
@@ -241,7 +241,7 @@ export default function AttachmentsPanel({ s }) {
         </div>
       )}
 
-      {busy && <Generating label="Uploading. For each file Copilot may read, it then writes a short summary for you to check…" lines={2} />}
+      {busy && <Generating label="Uploading. For each file Agent .0 may read, it then writes a short summary for you to check…" lines={2} />}
 
       {error && <p className="text-body text-ink" role="alert">{error}</p>}
 
@@ -258,12 +258,12 @@ export default function AttachmentsPanel({ s }) {
                 </div>
                 <p className="text-caption font-normal text-ink">
                   {a.ext.toUpperCase() || 'File'} · {mb(a.size)}{a.pages ? ` · ${a.pages} ${a.pages === 1 ? 'page' : 'pages'}` : ''} · uploaded {String(a.uploadedAt).slice(0, 10)}
-                  {a.lastReadAt ? ` · last read by Copilot ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by Copilot'}
+                  {a.lastReadAt ? ` · last read by Agent .0 ${String(a.lastReadAt).slice(0, 10)}` : ' · not read by Agent .0'}
                 </p>
                 {a.message && <p className="text-caption font-normal text-ink">{a.message}</p>}
                 {sum && (
                   <div className="flex flex-col gap-1 rounded-md bg-subtle px-2 py-1.5">
-                    <span className="flex items-center gap-2 text-caption text-ink">Copilot's summary {['pending', 'skipped', 'stale'].includes(sum.state) && <PendingReview />}</span>
+                    <span className="flex items-center gap-2 text-caption text-ink">Agent .0's summary {['pending', 'skipped', 'stale'].includes(sum.state) && <PendingReview />}</span>
                     <p className="text-caption font-normal text-ink">{sum.text}</p>
                   </div>
                 )}

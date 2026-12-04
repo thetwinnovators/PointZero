@@ -90,7 +90,7 @@ export function unavailableReason(anchorId, ctx = {}) {
   if (id === 'analyse.run.cancel' && !running) return 'Cancel appears only while the analysis is running.'
   if (id === 'analyse.run.start' && running) return 'The analysis is already running; Cancel is shown instead.'
   if (id === 'ideas.card.retry') return 'Retry appears only on a project whose run failed.'
-  if (id.startsWith('copilot.draft.')) return 'Draft buttons appear on a Copilot draft in the Copilot panel; ask Copilot for one first.'
+  if (id.startsWith('copilot.draft.')) return 'Draft buttons appear on an Agent .0 draft in the Agent .0 panel; ask Agent .0 for one first.'
   if (id.startsWith('shell.health.')) return 'This banner appears only when the model is not ready.'
   return null
 }
@@ -177,10 +177,10 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
   const c = anchorId ? manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId)) : null
   const groups = []
   if (anchorId) {
-    groups.push({ group: 'Copilot', items: [
+    groups.push({ group: 'Agent .0', items: [
       { id: 'explain', label: c ? `Explain this: ${c.label}` : 'Explain this', shortcut: 'Mod+Shift+E' },
       { id: 'show-how', label: toursFor.length ? `Show me how this works (${toursFor[0].title})` : 'Show me where this is', shortcut: 'Mod+Shift+S' },
-      { id: 'ask', label: 'Ask Copilot about this' },
+      { id: 'ask', label: 'Ask Agent .0 about this' },
     ] })
     const quick = (c?.menu ?? []).filter((k) => QUICK_ACTIONS[k]).map((k) => ({ id: k, label: QUICK_ACTIONS[k].label, disabledReason: QUICK_ACTIONS[k].needs({ entityId, item }) }))
     if (quick.length) groups.push({ group: 'Quick actions', items: quick })

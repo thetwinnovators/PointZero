@@ -62,7 +62,7 @@ function ProblemCard({ s }) {
           <OriginChip origin={originOf(item, 'problemStatement')} />
           {!s.running && (
             <>
-              <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={Sparkles} onClick={() => askCopilot('/improve')}>Improve with Copilot</Button>
+              <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={Sparkles} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
               <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
                 Edit
               </Button>

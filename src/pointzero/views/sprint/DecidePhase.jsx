@@ -75,7 +75,7 @@ function PillarRow({ s, row, now }) {
   )
 }
 
-const ORIGIN = { assumed: 'Copilot assumed', skipped: 'You skipped the question', 'copilot-draft': 'Copilot drafted' }
+const ORIGIN = { assumed: 'Agent .0 assumed', skipped: 'You skipped the question', 'copilot-draft': 'Agent .0 drafted' }
 
 /** The assumptions ledger (CF-4): review each to make the verdict final (UA-4). */
 function Assumptions({ s }) {

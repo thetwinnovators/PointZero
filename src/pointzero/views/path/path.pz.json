@@ -977,9 +977,9 @@
     },
     {
       "id": "path.copilot",
-      "label": "Copilot suggestion",
-      "description": "Under the presets in the picker, in Copilot's colour.",
-      "does": "Holds Ask Copilot to recommend and what it says.",
+      "label": "Agent .0 suggestion",
+      "description": "Under the presets in the picker, in Agent .0's colour.",
+      "does": "Holds Ask Agent .0 to recommend and what it says.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -993,15 +993,15 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Ask Copilot, then change what it fills in.",
-      "explain": "Copilot reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
+      "help": "Ask Agent .0, then change what it fills in.",
+      "explain": "Agent .0 reads what you wrote and your answers on this computer. Anonymize masks the client's name first.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.recommend",
-      "label": "Ask Copilot to recommend",
+      "label": "Ask Agent .0 to recommend",
       "description": "Button under the presets in the picker.",
-      "does": "Asks Copilot which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
+      "does": "Asks Agent .0 which outputs fit what you wrote and your answers, and fills the picker with them. Undo puts back what you had.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -1016,14 +1016,14 @@
         "page.client.validate"
       ],
       "help": "Select it, then check the outputs it chose.",
-      "explain": "Copilot only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
+      "explain": "Agent .0 only suggests outputs. PointZero checks each against the catalog, adds what they need and orders the steps. Without a model it uses its own rules and says so.",
       "demoRoute": "/?sample=path"
     },
     {
       "id": "path.copilot.stop",
       "label": "Stop",
-      "description": "Next to Ask Copilot to recommend while Copilot is reading.",
-      "does": "Stops Copilot. Your outputs stay as they were.",
+      "description": "Next to Ask Agent .0 to recommend while Agent .0 is reading.",
+      "does": "Stops Agent .0. Your outputs stay as they were.",
       "appearsOn": [
         "page.home",
         "page.sprint.define",
@@ -1041,7 +1041,7 @@
       "explain": "Nothing is changed.",
       "instead": {
         "anchor": "path.copilot.recommend",
-        "when": "beside this button while Copilot is reading."
+        "when": "beside this button while Agent .0 is reading."
       }
     },
     {

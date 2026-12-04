@@ -47,7 +47,7 @@ const finished = () => ({
 /** Click a control as a person would, and fail if study mode would have hidden it. */
 function use(el) {
   const anchor = el.closest('[data-pz-id]')?.dataset.pzId
-  expect(HIDDEN.has(anchor), `the task used "${anchor}", which needs Copilot or help`).toBe(false)
+  expect(HIDDEN.has(anchor), `the task used "${anchor}", which needs Agent .0 or help`).toBe(false)
   fireEvent.click(el)
 }
 
@@ -64,8 +64,8 @@ const app = (path) => render(
 
 beforeEach(() => { store.items = []; store.saved = []; runSprint.mockClear(); pdf.mockClear() })
 
-describe('core tasks with no Copilot and no help', () => {
-  it('study mode hides Copilot and help, and nothing the tasks below need', () => {
+describe('core tasks with no Agent .0 and no help', () => {
+  it('study mode hides Agent .0 and help, and nothing the tasks below need', () => {
     for (const id of ['shell.copilot', 'home.composer.do-it', 'home.composer.improve', 'shell.help', 'help.show-me']) expect(HIDDEN.has(id)).toBe(true)
     for (const id of ['home.composer.start', 'analyse.run.start', 'decide.evidence.confirm', 'decide.disposition.save', 'build.export.pdf']) expect(HIDDEN.has(id)).toBe(false)
   })

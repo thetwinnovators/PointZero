@@ -100,7 +100,7 @@ function Detail({ s, r, onDone }) {
         <PendingReview label={STATE_WORD[r.state] ?? 'Pending review'} />
       </div>
       <dl className="flex flex-col gap-1.5 text-body text-ink">
-        {r.what && <div><dt className="text-caption">What Copilot did or assumed</dt><dd>{r.what}</dd></div>}
+        {r.what && <div><dt className="text-caption">What Agent .0 did or assumed</dt><dd>{r.what}</dd></div>}
         {r.why && <div><dt className="text-caption">Why</dt><dd>{r.why}</dd></div>}
         {r.alternatives && <div><dt className="text-caption">Alternatives</dt><dd>{r.alternatives}</dd></div>}
         {(r.sources ?? []).length > 0 && <div><dt className="text-caption">Sources</dt><dd>{r.sources.map((x) => `${x.name}${x.date ? ` (${x.date})` : ''}`).join('; ')}</dd></div>}
@@ -133,7 +133,7 @@ function Detail({ s, r, onDone }) {
           {editable && <Button pzId="review.item.edit" variant="secondary" size="sm" icon={Pencil} disabled={busy} onClick={() => { setText(isField ? current : r.text ?? ''); setMode('edit') }}>Edit</Button>}
           {r.source !== 'assumption' && <Button pzId="review.item.reject" variant="secondary" size="sm" icon={RotateCcw} disabled={busy} onClick={rejectAndRedo}>{isStage ? 'Reject and re-run' : isHypothesis ? 'Reject' : 'Reject and redo'}</Button>}
           {isField && <Button pzId="review.item.replace" variant="tertiary" size="sm" icon={Replace} disabled={busy} onClick={() => { setText(''); setMode('replace') }}>Replace with my own</Button>}
-          {(isField || isStage) && <Button pzId="review.item.fix" variant="tertiary" size="sm" icon={Sparkles} disabled={busy} onClick={() => askCopilot(`/fix ${r.id}`)}>Ask Copilot to fix</Button>}
+          {(isField || isStage) && <Button pzId="review.item.fix" variant="tertiary" size="sm" icon={Sparkles} disabled={busy} onClick={() => askCopilot(`/fix ${r.id}`)}>Ask Agent .0 to fix</Button>}
           {r.source !== 'assumption' && r.state !== 'skipped' && <Button pzId="review.item.skip" variant="tertiary" size="sm" icon={SkipForward} disabled={busy} onClick={() => run('skip')}>Skip for now</Button>}
           {r.anchor && <Button pzId="review.item.show-me" variant="tertiary" size="sm" icon={Crosshair} onClick={() => showMe(r.anchor, { entity: r.entity })}>Show me</Button>}
         </div>

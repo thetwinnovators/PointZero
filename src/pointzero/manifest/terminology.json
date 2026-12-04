@@ -1,5 +1,5 @@
 {
-  "about": "PointZero's terminology (Client Discovery update UX-18): one name per concept across the UI, Help, Copilot and reports. `use` is the name; `avoid` are words that must not stand in for it in anything a person reads (checked by scripts/pointzero/check-terms.mjs, which also stops existing uses from growing). `open` marks a naming decision still to be made.",
+  "about": "PointZero's terminology (Client Discovery update UX-18): one name per concept across the UI, Help, Agent .0 and reports. `use` is the name; `avoid` are words that must not stand in for it in anything a person reads (checked by scripts/pointzero/check-terms.mjs, which also stops existing uses from growing). `open` marks a naming decision still to be made.",
   "terms": [
     {
       "id": "term.project",
@@ -52,7 +52,7 @@
     {
       "id": "term.verdict",
       "use": "verdict",
-      "definition": "PointZero's call from the score and the evidence: Build, Validate, Park or Drop. Computed by code; never set by Copilot.",
+      "definition": "PointZero's call from the score and the evidence: Build, Validate, Park or Drop. Computed by code; never set by Agent .0.",
       "avoid": [
         "recommendation"
       ]
@@ -77,7 +77,7 @@
     },
     {
       "id": "term.copilot",
-      "use": "Copilot",
+      "use": "Agent .0",
       "definition": "PointZero's built-in helper. It drafts, explains and can do tasks with your approval; it never sets scores or verdicts.",
       "avoid": [
         "AI assistant",
@@ -87,7 +87,7 @@
     {
       "id": "term.do-it-for-me",
       "use": "Do it for me",
-      "definition": "Copilot doing a whole task while you watch and approve each decision.",
+      "definition": "Agent .0 doing a whole task while you watch and approve each decision.",
       "avoid": [
         "Do It For Me"
       ]
@@ -95,7 +95,7 @@
     {
       "id": "term.show-me",
       "use": "Show me",
-      "definition": "Copilot's cursor guiding you to a control, the way you would get there yourself.",
+      "definition": "Agent .0's cursor guiding you to a control, the way you would get there yourself.",
       "avoid": [
         "Show Me"
       ]
@@ -103,7 +103,7 @@
     {
       "id": "term.review",
       "use": "Review",
-      "definition": "Where things Copilot made or assumed wait for you before they are final (Pending review).",
+      "definition": "Where things Agent .0 made or assumed wait for you before they are final (Pending review).",
       "avoid": []
     },
     {

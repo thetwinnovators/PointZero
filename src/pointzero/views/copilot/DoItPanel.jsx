@@ -110,11 +110,11 @@ function Questions({ s, questions }) {
         )}
         {!q.mustAnswer && (
           <div className="flex gap-1">
-            {!q.probe && <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => choose({ assume: true })}>Let Copilot assume</Button>}
+            {!q.probe && <Button pzId="doit.answer.assume" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.assume} onClick={() => choose({ assume: true })}>Let Agent .0 assume</Button>}
             <Button pzId="doit.answer.skip" data-pz-entity-id={q.id} variant="tertiary" size="sm" aria-pressed={!!a?.skip} onClick={() => choose({ skip: true })}>Skip</Button>
           </div>
         )}
-        {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Copilot will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
+        {(a?.assume || a?.skip) && <p className="text-caption font-normal text-ink">{a.assume ? 'Agent .0 will assume a sensible answer and list it for review.' : 'Skipped; listed as an assumption for review.'}</p>}
       </fieldset>
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {i > 0 && <Button pzId="doit.answer.back" variant="tertiary" size="sm" icon={ChevronLeft} onClick={() => { clearTimeout(timer.current); setI(i - 1) }}>Back</Button>}
@@ -149,19 +149,19 @@ function Preauth({ s, pre }) {
   )
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-      <p className="text-body font-medium text-ink">What Copilot may do without asking</p>
+      <p className="text-body font-medium text-ink">What Agent .0 may do without asking</p>
       <p className="text-caption font-normal text-ink">Anything you do not allow here waits for you in Review. Everything the run makes is marked Pending review, and the verdict stays Provisional until you review it.</p>
       {gate('approve-path') && p.path && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="approve-path" label={`Use this path: ${p.path.steps.map((x) => x.name).join(', ')}`} description="Without it, the run stops before the project is created." checked={pre.allow.includes('approve-path')} onChange={(e) => toggle('allow', 'approve-path', e.target.checked)} />}
       {gate('start-run') && <Checkbox pzId="doit.preauth.allow" data-pz-entity-id="start-run" label={`Run the analysis (${analysisLabel(p.path).n} ${analysisLabel(p.path).n === 1 ? 'stage' : 'stages'}) with ${pre.model}`} checked={pre.allow.includes('start-run')} onChange={(e) => toggle('allow', 'start-run', e.target.checked)} />}
-      {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Copilot's draft of the problem statement, marked provisional" description="Without it, the run stops before the project is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
-      {gate('discovery-answers') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="discovery-answers" label="Use Copilot's drafted discovery answers, marked provisional" description="Without them, the analysis cannot run." checked={pre.provisional.includes('discovery-answers')} onChange={(e) => toggle('provisional', 'discovery-answers', e.target.checked)} />}
+      {gate('problem-statement') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="problem-statement" label="Use Agent .0's draft of the problem statement, marked provisional" description="Without it, the run stops before the project is created." checked={pre.provisional.includes('problem-statement')} onChange={(e) => toggle('provisional', 'problem-statement', e.target.checked)} />}
+      {gate('discovery-answers') && <Checkbox pzId="doit.preauth.provisional" data-pz-entity-id="discovery-answers" label="Use Agent .0's drafted discovery answers, marked provisional" description="Without them, the analysis cannot run." checked={pre.provisional.includes('discovery-answers')} onChange={(e) => toggle('provisional', 'discovery-answers', e.target.checked)} />}
       {pre.researchOffered && <Checkbox pzId="doit.preauth.research" label="Search the web for recent sources" description="Queries leave this computer and go to your search service. Results arrive as drafts; only you can confirm them." checked={pre.research} onChange={(e) => setPreauth({ research: e.target.checked })} />}
       <div className="flex flex-wrap gap-3">
         {limit('maxMinutes', 'At most', [30, 60, 120], 'minutes')}
         {limit('maxSteps', 'and', [20, 40, 80], 'steps')}
         {limit('maxModelCalls', 'and', [15, 30, 60], 'model calls')}
       </div>
-      <p className="text-caption font-normal text-ink">Always waits for you: confirming sources, and making the report. Copilot never confirms evidence, records your decision or changes the model.</p>
+      <p className="text-caption font-normal text-ink">Always waits for you: confirming sources, and making the report. Agent .0 never confirms evidence, records your decision or changes the model.</p>
       <p className="flex items-start gap-1.5 text-caption font-normal text-ink" role="note"><Moon size={14} strokeWidth={1.5} className="mt-0.5 flex-shrink-0" aria-hidden="true" />Keep this window open and your computer awake until it finishes. In this version the run stops if the window is closed or the computer sleeps.</p>
     </div>
   )
@@ -231,7 +231,7 @@ function Plan({ s, health, exclude, pre }) {
         </p>
       )}
       <div role="radiogroup" aria-label="How to run it" className="flex flex-wrap gap-3">
-        {[['watch', 'Watch me', 'You watch and approve each decision.'], ['unattended', 'Run unattended', 'Copilot works on its own; decisions wait for you.']].map(([id, label, hint]) => (
+        {[['watch', 'Watch me', 'You watch and approve each decision.'], ['unattended', 'Run unattended', 'Agent .0 works on its own; decisions wait for you.']].map(([id, label, hint]) => (
           <label key={id} className="flex items-start gap-2 text-body text-ink">
             <input type="radio" name="doit-mode" data-pz-id="doit.plan.mode" data-pz-entity-id={id} checked={mode === id} onChange={() => setMode(id)} className="mt-1 accent-primary" />
             <span><span className="font-medium">{label}</span><span className="block text-caption font-normal">{hint}</span></span>
@@ -346,7 +346,7 @@ function Gate({ s }) {
       )}
       {content.length > 0 && (
         <div className="flex flex-col gap-2 border-t border-line pt-2">
-          <h4 className="text-caption font-medium text-ink">What Copilot has written so far</h4>
+          <h4 className="text-caption font-medium text-ink">What Agent .0 has written so far</h4>
           {!editing && content.map((c) => (
             <div key={c.field} className="flex flex-col gap-0.5">
               <p className="text-caption font-medium text-ink">{c.label}</p>
@@ -357,7 +357,7 @@ function Gate({ s }) {
             <TextArea key={c.field} pzId="doit.gate.content" data-pz-entity-id={c.field} label={c.label} rows={6}
               value={drafts[c.field] ?? c.value} onChange={(e) => setDrafts((d) => ({ ...d, [c.field]: e.target.value }))} />
           ))}
-          <p className="text-caption font-normal text-ink">Change anything here, or on the page while Copilot waits. Copilot continues from your version, marked as its draft edited by you.</p>
+          <p className="text-caption font-normal text-ink">Change anything here, or on the page while Agent .0 waits. Agent .0 continues from your version, marked as its draft edited by you.</p>
         </div>
       )}
       {problem && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{problem}</p>}
@@ -375,7 +375,7 @@ function Pause({ s }) {
   const p = s.pause
   if (!p) return null
   return (
-    <Card title={p.reason === 'error' ? 'A step did not work' : p.reason === 'limit' ? 'Session limit' : 'Copilot paused'} tone={p.reason === 'error' ? 'error' : 'copilot'}>
+    <Card title={p.reason === 'error' ? 'A step did not work' : p.reason === 'limit' ? 'Session limit' : 'Agent .0 paused'} tone={p.reason === 'error' ? 'error' : 'copilot'}>
       <p className="flex items-start gap-1.5 text-body text-ink" role="alert">
         {p.reason === 'error' ? <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" /> : <PauseCircle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-copilot" aria-hidden="true" />}
         <span>{p.message}</span>
@@ -412,7 +412,7 @@ function Summary({ s, notice }) {
     <Card title={s.state === 'completed' ? (s.mode === 'dry' ? 'Walk-through finished' : s.mode === 'unattended' ? 'Unattended run finished' : 'Done') : s.state === 'waiting' ? 'Waiting for you' : s.state === 'failed' ? 'Do it for me failed' : 'Do it for me stopped'}>
       {s.mode === 'unattended' && <p className="text-caption font-normal text-ink">Everything this run made is pending your review{s.limitMessage ? `. ${s.limitMessage}` : ''}.</p>}
       {sum.queued.length > 0 && <p className="text-caption font-normal text-ink">Decisions waiting for you: {sum.queued.map((x) => x.label).join('; ')}.</p>}
-      {s.state === 'stopped' && <p className="text-caption font-normal text-ink">{STOP_WHY[s.stopReason] ?? 'Stopped.'} Copilot finished the step it was on and released control.</p>}
+      {s.state === 'stopped' && <p className="text-caption font-normal text-ink">{STOP_WHY[s.stopReason] ?? 'Stopped.'} Agent .0 finished the step it was on and released control.</p>}
       {s.mode === 'dry' && <p className="text-caption font-normal text-ink">Nothing was changed.</p>}
       <div className="flex flex-col gap-0.5 text-caption font-normal text-ink">
         <p className="font-medium">Done ({sum.done.length})</p>
@@ -431,7 +431,7 @@ function Summary({ s, notice }) {
         {s.state === 'waiting' && s.sprintId && <Button pzId="doit.summary.review" variant="primary" size="sm" to={`/sprints/${s.sprintId}?view=review`}>Open Review</Button>}
         {s.state === 'waiting' && <Button pzId="doit.summary.continue" variant="secondary" size="sm" onClick={continueWatched}>Continue, watched</Button>}
         {s.mode !== 'dry' && replayTour(s, manifest.components) && (
-          <Button pzId="doit.summary.replay" variant="secondary" size="sm" icon={PlayCircle} onClick={() => replayRun(s)} title="Step through what Copilot did, so you can do it yourself next time">Replay as a guided tour</Button>
+          <Button pzId="doit.summary.replay" variant="secondary" size="sm" icon={PlayCircle} onClick={() => replayRun(s)} title="Step through what Agent .0 did, so you can do it yourself next time">Replay as a guided tour</Button>
         )}
         <Button pzId="doit.summary.close" variant="tertiary" size="sm" onClick={closeSummary}>Close</Button>
       </div>

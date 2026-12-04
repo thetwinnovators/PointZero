@@ -103,7 +103,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
   const id = useId()
   const set = (value, by = 'you') => onAnswer(q.key, { value, by })
   const state = answer?.by === 'skipped' ? 'Skipped. You can answer it later.'
-    : answer?.by === 'copilot' ? `Assumed by Copilot: ${q.options ? optionLabel(q.key, answer.value) : answer.value || q.none}. Pick an answer to replace it.`
+    : answer?.by === 'copilot' ? `Assumed by Agent .0: ${q.options ? optionLabel(q.key, answer.value) : answer.value || q.none}. Pick an answer to replace it.`
       : null
   return (
     <PeekPanel mark={number}>
@@ -129,7 +129,7 @@ export function Question({ q, answer, answers, onAnswer, extra = null, number = 
       {extra}
       <div className="flex flex-wrap items-center gap-2">
         <Button pzId="home.questions.skip" size="sm" variant="tertiary" onClick={() => onAnswer(q.key, { value: null, by: 'skipped' })} aria-label={`Skip: ${q.title}`}>Skip</Button>
-        <Button pzId="home.questions.decide" size="sm" variant="tertiary" onClick={() => set(decideFor(q.key, answers), 'copilot')} aria-label={`Let Agent 0 decide: ${q.title}`}>
+        <Button pzId="home.questions.decide" size="sm" variant="tertiary" onClick={() => set(decideFor(q.key, answers), 'copilot')} aria-label={`Let Agent .0 decide: ${q.title}`}>
           {/* "Let Agent .0 decide", the .0 as the mark (user, 2026-12-04). */}
           <span aria-hidden="true" className="inline-flex items-center gap-1">Let Agent<LogoMark size={16} className="-ml-0.5" />decide</span>
         </Button>
@@ -168,7 +168,7 @@ export function ChoiceGroup({ pzId, legend, options, value, onChange, describedB
             </span>
             {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" className={`mt-0.5 shrink-0 ${on ? 'text-primary' : 'text-ink'}`} />}
             <span className="flex min-w-0 flex-col">
-              <span className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">{o.label}{on && <span className="text-caption font-semibold text-primary">Selected</span>}{on && aiPicked && <AiPill detail="Chosen by Copilot. Pick an answer to replace it." />}</span>
+              <span className="flex flex-wrap items-center gap-x-2 text-body font-semibold text-ink">{o.label}{on && <span className="text-caption font-semibold text-primary">Selected</span>}{on && aiPicked && <AiPill detail="Chosen by Agent .0. Pick an answer to replace it." />}</span>
               {o.text && <span className="text-caption text-ink">{o.text}</span>}
             </span>
           </label>

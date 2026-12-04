@@ -59,9 +59,9 @@ describe('Explain this (EX-1 to EX-6)', () => {
 })
 
 describe('the right-click menu (§5.1)', () => {
-  it('has Copilot items, the control\'s own quick actions, and Go to', () => {
+  it('has Agent .0 items, the control\'s own quick actions, and Go to', () => {
     const g = menuGroups({ manifest, anchorId: 'decide.pillar.toggle', entityId: 'Viability', item: sprint(), inSprint: true })
-    expect(g.map((x) => x.group)).toEqual(['Copilot', 'Quick actions', 'Go to'])
+    expect(g.map((x) => x.group)).toEqual(['Agent .0', 'Quick actions', 'Go to'])
     const quick = g[1].items
     expect(quick.map((i) => i.id)).toEqual(['draft-evidence', 'research-pillar'])
     expect(quick[1].disabledReason).toMatch(/Web research is off/)          // shown, with why

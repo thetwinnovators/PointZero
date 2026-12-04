@@ -71,7 +71,7 @@ describe('the action registry', () => {
     expect(h.current.prdNotes).toBe('')
   })
 
-  it('a Copilot evidence draft is llm, has no link, cannot be confirmed and never counts; undo marks it rejected', async () => {
+  it('an Agent .0 evidence draft is llm, has no link, cannot be confirmed and never counts; undo marks it rejected', async () => {
     const h = host(sprint())
     const { plan } = planAction(h.item, { action: 'addEvidenceDraft', args: { pillar: 'Viability', claim: 'Owners would pay 30/month', howToCheck: 'Ask 10 owners' } })
     const r = await applyAction(h, plan)

@@ -48,7 +48,7 @@ describe('origin records', () => {
   })
 })
 
-describe('Copilot applies record the origin', () => {
+describe('Agent .0 applies record the origin', () => {
   it('Apply marks the field AI, or "AI, edited by you" if you changed the draft; Undo restores the previous origin', async () => {
     let item = markYou({ ...base }, 'problemStatement')
     const host = { latest: () => item, env: {}, updateField: vi.fn(async (f, v, meta) => { item = applyOrigin({ ...item, [f]: v }, f, meta, 'm') }) }

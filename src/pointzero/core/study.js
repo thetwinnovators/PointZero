@@ -24,7 +24,7 @@ export const copilotHidden = () => studyMode() !== null
 export const helpHidden = () => studyMode() === 'unassisted'
 
 const COPILOT = /^(copilot\.|doit\.|shell\.copilot$)/
-const COPILOT_WORDS = /\b(Copilot|Do it for me|Explain this)\b/
+const COPILOT_WORDS = /\b(Agent .0|Do it for me|Explain this)\b/
 const HELP = /^(help\.|guide\.|whatsnew\.|shell\.help$|shortcut\.)/
 
 /** The guide entries a study mode hides. */

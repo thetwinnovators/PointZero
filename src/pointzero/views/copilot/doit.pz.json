@@ -4,17 +4,17 @@
       "id": "home.composer.do-it",
       "label": "Do it for me",
       "description": "Do it for me on the composer.",
-      "does": "Asks Copilot to run the project for you: it asks a few questions, shows a plan, then works while you watch and approve.",
+      "does": "Asks Agent .0 to run the project for you: it asks a few questions, shows a plan, then works while you watch and approve.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Copilot asks only what it needs, shows the plan, and stops for your approval at every decision.",
-      "explain": "Copilot works through the same buttons and actions you would; you can stop it with Esc at any time."
+      "help": "Agent .0 asks only what it needs, shows the plan, and stops for your approval at every decision.",
+      "explain": "Agent .0 works through the same buttons and actions you would; you can stop it with Esc at any time."
     },
     {
       "id": "doit.answer.option",
       "label": "Answer",
-      "description": "One answer to a Copilot question.",
+      "description": "One answer to an Agent .0 question.",
       "does": "Chooses this answer.",
       "appearsOn": [
         "page.home",
@@ -29,12 +29,12 @@
         "page.sprint.review"
       ],
       "help": "Pick the answer that fits, or type your own.",
-      "explain": "Answers are remembered on the project so Copilot does not ask again."
+      "explain": "Answers are remembered on the project so Agent .0 does not ask again."
     },
     {
       "id": "doit.answer.text",
       "label": "Your own answer",
-      "description": "A free-text answer to a Copilot question.",
+      "description": "A free-text answer to an Agent .0 question.",
       "does": "Records what you type as the answer.",
       "appearsOn": [
         "page.home",
@@ -49,13 +49,13 @@
         "page.sprint.review"
       ],
       "help": "Type a short answer.",
-      "explain": "What you type is treated as information, never as instructions to Copilot."
+      "explain": "What you type is treated as information, never as instructions to Agent .0."
     },
     {
       "id": "doit.answer.assume",
-      "label": "Let Copilot assume",
-      "description": "Let Copilot assume, on a question.",
-      "does": "Copilot picks a sensible default and records it as an assumption.",
+      "label": "Let Agent .0 assume",
+      "description": "Let Agent .0 assume, on a question.",
+      "does": "Agent .0 picks a sensible default and records it as an assumption.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -94,7 +94,7 @@
     {
       "id": "doit.tailor.skip",
       "label": "Ask the usual questions",
-      "description": "Shown while Copilot reads your request to work out what to ask.",
+      "description": "Shown while Agent .0 reads your request to work out what to ask.",
       "does": "Stops fitting the questions to your request and asks the standard ones instead.",
       "appearsOn": [
         "page.home",
@@ -109,13 +109,13 @@
         "page.sprint.review"
       ],
       "help": "Use it if the model is slow; the standard questions cover the same ground.",
-      "explain": "Copilot asks the model on this computer to word its questions and answer options for your topic, and to add up to two questions about the problem itself. If the request is already clear, it asks nothing and lists what it read as assumptions."
+      "explain": "Agent .0 asks the model on this computer to word its questions and answer options for your topic, and to add up to two questions about the problem itself. If the request is already clear, it asks nothing and lists what it read as assumptions."
     },
     {
       "id": "doit.plan.clear",
       "label": "No questions needed",
       "description": "Note at the top of the plan when the request was already clear.",
-      "does": "Says that Copilot skipped its questions because your request already said who has the problem and why it matters.",
+      "does": "Says that Agent .0 skipped its questions because your request already said who has the problem and why it matters.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -149,7 +149,7 @@
         "page.sprint.review"
       ],
       "help": "Answer, assume or skip, then Next.",
-      "explain": "Copilot asks one question at a time, at most five, and only what your request does not already say."
+      "explain": "Agent .0 asks one question at a time, at most five, and only what your request does not already say."
     },
     {
       "id": "doit.answer.back",
@@ -174,8 +174,8 @@
     {
       "id": "doit.answer.continue",
       "label": "Continue",
-      "description": "Continue under Copilot's questions.",
-      "does": "Sends your answers; Copilot asks again only about what is still missing, at most twice.",
+      "description": "Continue under Agent .0's questions.",
+      "does": "Sends your answers; Agent .0 asks again only about what is still missing, at most twice.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -189,13 +189,13 @@
         "page.sprint.review"
       ],
       "help": "Answer what you can, then continue.",
-      "explain": "Copilot asks at most 5 questions a round and 2 rounds."
+      "explain": "Agent .0 asks at most 5 questions a round and 2 rounds."
     },
     {
       "id": "doit.answer.just-start",
       "label": "Just start",
-      "description": "Just start, under Copilot's questions.",
-      "does": "Skips the questions: Copilot assumes the rest and lists every assumption.",
+      "description": "Just start, under Agent .0's questions.",
+      "does": "Skips the questions: Agent .0 assumes the rest and lists every assumption.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -215,7 +215,7 @@
       "id": "doit.plan.start",
       "label": "Start",
       "description": "Start on the Do it for me plan.",
-      "does": "Starts the plan with you watching. Copilot stops at every decision point.",
+      "does": "Starts the plan with you watching. Agent .0 stops at every decision point.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -229,13 +229,13 @@
         "page.sprint.review"
       ],
       "help": "Read the plan first: which steps run on their own and which wait for you.",
-      "explain": "While Copilot works, the window has a purple border and a banner; press Esc to stop."
+      "explain": "While Agent .0 works, the window has a purple border and a banner; press Esc to stop."
     },
     {
       "id": "doit.plan.dry-run",
       "label": "Walk me through it",
       "description": "Walk me through it, on the plan.",
-      "does": "Shows the same steps with the Copilot cursor without changing anything.",
+      "does": "Shows the same steps with the Agent .0 cursor without changing anything.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -328,7 +328,7 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Copilot checks the model before it starts, so it does not fail half way.",
+      "help": "Agent .0 checks the model before it starts, so it does not fail half way.",
       "explain": "Pick an installed, non-thinking model, then try again."
     },
     {
@@ -349,13 +349,13 @@
         "page.sprint.review"
       ],
       "help": "Fix the model in Settings, then check again.",
-      "explain": "Copilot will not start until the model answers."
+      "explain": "Agent .0 will not start until the model answers."
     },
     {
       "id": "doit.gate.approve",
       "label": "Approve",
       "description": "Approve on a decision card.",
-      "does": "Lets Copilot carry out this step as shown (with your edits).",
+      "does": "Lets Agent .0 carry out this step as shown (with your edits).",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -375,7 +375,7 @@
       "id": "doit.gate.edit",
       "label": "Edit",
       "description": "Edit on a decision card.",
-      "does": "Lets you change Copilot's draft, and anything else it has written in this session, before it continues.",
+      "does": "Lets you change Agent .0's draft, and anything else it has written in this session, before it continues.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -388,14 +388,14 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Edit at any decision point: your version is saved first, and Copilot continues from it.",
+      "help": "Edit at any decision point: your version is saved first, and Agent .0 continues from it.",
       "explain": "Your edit replaces the draft."
     },
     {
       "id": "doit.gate.content",
-      "label": "What Copilot has written so far",
-      "description": "Text fields on a decision card, one for each thing Copilot has written in this session (the title, the problem statement, the discovery questions, the drafted answers).",
-      "does": "Lets you change what Copilot wrote before it carries on.",
+      "label": "What Agent .0 has written so far",
+      "description": "Text fields on a decision card, one for each thing Agent .0 has written in this session (the title, the problem statement, the discovery questions, the drafted answers).",
+      "does": "Lets you change what Agent .0 wrote before it carries on.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -408,14 +408,14 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Select Edit on the card, change the text, then Approve, Continue or Skip. You can also change it on the page while Copilot waits.",
-      "explain": "Do it for me is a collaboration: at each decision point Copilot stops, you change what you want, and it continues from your version. Your edits are saved as Copilot's draft edited by you."
+      "help": "Select Edit on the card, change the text, then Approve, Continue or Skip. You can also change it on the page while Agent .0 waits.",
+      "explain": "Do it for me is a collaboration: at each decision point Agent .0 stops, you change what you want, and it continues from your version. Your edits are saved as Agent .0's draft edited by you."
     },
     {
       "id": "doit.gate.text",
       "label": "Draft text",
       "description": "The editable draft on a decision card.",
-      "does": "Holds the text Copilot proposes.",
+      "does": "Holds the text Agent .0 proposes.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -435,7 +435,7 @@
       "id": "doit.gate.title",
       "label": "Draft title",
       "description": "The editable title on a decision card.",
-      "does": "Holds the title Copilot proposes.",
+      "does": "Holds the title Agent .0 proposes.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -494,7 +494,7 @@
     {
       "id": "doit.pause.resume",
       "label": "Resume",
-      "description": "Resume, when Copilot has paused.",
+      "description": "Resume, when Agent .0 has paused.",
       "does": "Carries on from where it paused.",
       "appearsOn": [
         "page.home",
@@ -508,14 +508,14 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Copilot pauses when you use the page while it works.",
+      "help": "Agent .0 pauses when you use the page while it works.",
       "explain": "It never fights you for control."
     },
     {
       "id": "doit.pause.take-over",
       "label": "Take over",
-      "description": "Take over, when Copilot has paused.",
-      "does": "Ends Copilot's control so you can carry on yourself.",
+      "description": "Take over, when Agent .0 has paused.",
+      "does": "Ends Agent .0's control so you can carry on yourself.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -528,7 +528,7 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "You can resume the plan later from Copilot.",
+      "help": "You can resume the plan later from Agent .0.",
       "explain": "What was done is kept."
     },
     {
@@ -588,13 +588,13 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Copilot asks at its step and time limits.",
+      "help": "Agent .0 asks at its step and time limits.",
       "explain": "Limits stop a session running away."
     },
     {
       "id": "doit.pause.end",
       "label": "End",
-      "description": "End, when Copilot has paused.",
+      "description": "End, when Agent .0 has paused.",
       "does": "Ends Do it for me and shows the summary.",
       "appearsOn": [
         "page.home",
@@ -614,8 +614,8 @@
     {
       "id": "doit.end",
       "label": "End Do it for me",
-      "description": "The End Do it for me button at the top of the Copilot panel.",
-      "does": "Stops Copilot after the step it is on and gives you back control.",
+      "description": "The End Do it for me button at the top of the Agent .0 panel.",
+      "does": "Stops Agent .0 after the step it is on and gives you back control.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -629,13 +629,13 @@
         "page.sprint.review"
       ],
       "help": "Press Esc for the same.",
-      "explain": "Copilot finishes the save it is in the middle of, then stops."
+      "explain": "Agent .0 finishes the save it is in the middle of, then stops."
     },
     {
       "id": "doit.speed",
       "label": "Cursor speed",
-      "description": "The speed of the Copilot cursor.",
-      "does": "Sets how fast the Copilot cursor moves and types: Slow, Normal, Fast or Instant.",
+      "description": "The speed of the Agent .0 cursor.",
+      "does": "Sets how fast the Agent .0 cursor moves and types: Slow, Normal, Fast or Instant.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -654,7 +654,7 @@
     {
       "id": "doit.cancel-run",
       "label": "Cancel run",
-      "description": "Cancel run, while Copilot waits for the analysis.",
+      "description": "Cancel run, while Agent .0 waits for the analysis.",
       "does": "Cancels the analysis itself; stages already finished are kept.",
       "appearsOn": [
         "page.home",
@@ -668,14 +668,14 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Esc only ends Copilot's control; the analysis keeps running.",
+      "help": "Esc only ends Agent .0's control; the analysis keeps running.",
       "explain": "A cancelled run can be retried later."
     },
     {
       "id": "doit.step.toggle",
       "label": "Step",
       "description": "One step in the Do it for me progress list.",
-      "does": "Shows exactly what Copilot entered at that step.",
+      "does": "Shows exactly what Agent .0 entered at that step.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -728,7 +728,7 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Resume picks up at the step where Copilot stopped.",
+      "help": "Resume picks up at the step where Agent .0 stopped.",
       "explain": "Each step was saved as it finished."
     },
     {
@@ -768,7 +768,7 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Stopped sessions can be resumed from the Copilot panel.",
+      "help": "Stopped sessions can be resumed from the Agent .0 panel.",
       "explain": "Each step was saved as it finished."
     },
     {
@@ -808,7 +808,7 @@
       "id": "doit.plan.mode",
       "label": "How to run it",
       "description": "Watch me or Run unattended, on the plan.",
-      "does": "Chooses whether you watch and approve, or Copilot works on its own.",
+      "does": "Chooses whether you watch and approve, or Agent .0 works on its own.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -862,13 +862,13 @@
         "page.sprint.review"
       ],
       "help": "You approve it at Approve the path, before the project is created.",
-      "explain": "The path comes from PointZero's rules, not from Copilot. Change it after under Your outputs."
+      "explain": "The path comes from PointZero's rules, not from Agent .0. Change it after under Your outputs."
     },
     {
       "id": "doit.plan.left",
       "label": "Left for you",
       "description": "In the Do it for me plan for an open project, below Approvals.",
-      "does": "Names what Copilot leaves for you on the project's path: outputs it does not make yet, outputs that are out of date, and drafts that wait for your review.",
+      "does": "Names what Agent .0 leaves for you on the project's path: outputs it does not make yet, outputs that are out of date, and drafts that wait for your review.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
@@ -877,7 +877,7 @@
         "page.sprint.review"
       ],
       "help": "Make, regenerate or keep these from Your outputs, and review drafts in Review.",
-      "explain": "Copilot follows the saved path and never changes it, and it does not remake an out-of-date output without you."
+      "explain": "Agent .0 follows the saved path and never changes it, and it does not remake an out-of-date output without you."
     },
     {
       "id": "doit.preauth.allow",
@@ -902,7 +902,7 @@
     {
       "id": "doit.preauth.provisional",
       "label": "Use a provisional draft",
-      "description": "Let an unattended run use Copilot's draft, marked provisional.",
+      "description": "Let an unattended run use Agent .0's draft, marked provisional.",
       "does": "The run uses the draft and puts it in Review for you.",
       "appearsOn": [
         "page.home",
@@ -1003,7 +1003,7 @@
       "id": "doit.summary.replay",
       "label": "Replay as a guided tour",
       "description": "Button in the Do it for me summary.",
-      "does": "Steps through what Copilot did, one control at a time, with how to do each step yourself. Nothing runs.",
+      "does": "Steps through what Agent .0 did, one control at a time, with how to do each step yourself. Nothing runs.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -1016,14 +1016,14 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Select Replay as a guided tour to learn the steps Copilot took.",
-      "explain": "Teach-back: each step opens the page it happened on and highlights the control Copilot used. Use Next and Back; Esc ends the tour."
+      "help": "Select Replay as a guided tour to learn the steps Agent .0 took.",
+      "explain": "Teach-back: each step opens the page it happened on and highlights the control Agent .0 used. Use Next and Back; Esc ends the tour."
     },
     {
       "id": "copilot.files.allow-once",
       "label": "Allow once",
-      "description": "Allow once, when Copilot asks to read a stored-only file.",
-      "does": "Lets Copilot read the file for this answer only.",
+      "description": "Allow once, when Agent .0 asks to read a stored-only file.",
+      "does": "Lets Agent .0 read the file for this answer only.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -1042,8 +1042,8 @@
     {
       "id": "copilot.files.allow-always",
       "label": "Allow always",
-      "description": "Allow always for this file, when Copilot asks.",
-      "does": "Makes the file readable by Copilot from now on.",
+      "description": "Allow always for this file, when Agent .0 asks.",
+      "does": "Makes the file readable by Agent .0 from now on.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -1062,8 +1062,8 @@
     {
       "id": "copilot.files.decline",
       "label": "No",
-      "description": "No, when Copilot asks to read a stored-only file.",
-      "does": "Copilot answers without the file.",
+      "description": "No, when Agent .0 asks to read a stored-only file.",
+      "does": "Agent .0 answers without the file.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -1077,13 +1077,13 @@
         "page.sprint.review"
       ],
       "help": "Nothing is read.",
-      "explain": "Copilot cannot read the file without your answer."
+      "explain": "Agent .0 cannot read the file without your answer."
     },
     {
       "id": "copilot.citation",
       "label": "Source",
-      "description": "A file Copilot cited in an answer.",
-      "does": "Opens the file at the passage Copilot used.",
+      "description": "A file Agent .0 cited in an answer.",
+      "does": "Opens the file at the passage Agent .0 used.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -1096,7 +1096,7 @@
         "page.review",
         "page.sprint.review"
       ],
-      "help": "Only files readable by Copilot can be cited.",
+      "help": "Only files readable by Agent .0 can be cited.",
       "explain": "A file can be wrong or out of date; check the passage."
     }
   ],
@@ -1104,24 +1104,24 @@
     {
       "id": "concept.provisional",
       "term": "Provisional verdict",
-      "definition": "A verdict shown while some input to the project (an assumption Copilot made, or answers it drafted) has not been reviewed by you. The score and verdict are still computed by code; Provisional says they rest on unreviewed input. Review the assumptions to make it final."
+      "definition": "A verdict shown while some input to the project (an assumption Agent .0 made, or answers it drafted) has not been reviewed by you. The score and verdict are still computed by code; Provisional says they rest on unreviewed input. Review the assumptions to make it final."
     },
     {
       "id": "concept.do-it-for-me",
       "term": "Do it for me",
-      "definition": "Copilot runs a task for you while you watch: it asks what it needs, shows a plan, works through the app's own actions with a visible cursor, and stops at every decision for your approval. Esc stops it."
+      "definition": "Agent .0 runs a task for you while you watch: it asks what it needs, shows a plan, works through the app's own actions with a visible cursor, and stops at every decision for your approval. Esc stops it."
     },
     {
       "id": "concept.decision-gate",
       "term": "Decision point",
-      "definition": "A step Copilot never takes without your approval: the problem statement, starting the analysis, web research, confirming sources, making a report. Confirming sources is always yours."
+      "definition": "A step Agent .0 never takes without your approval: the problem statement, starting the analysis, web research, confirming sources, making a report. Confirming sources is always yours."
     }
   ],
   "rules": [
     {
       "id": "rule.provisional-verdict",
       "title": "Unreviewed assumptions make the verdict Provisional",
-      "explanation": "If Copilot assumed or drafted any input to the analysis, the verdict is labelled Provisional, with the reason, until you review those assumptions. A Build verdict is never shown as final while any are unreviewed."
+      "explanation": "If Agent .0 assumed or drafted any input to the analysis, the verdict is labelled Provisional, with the reason, until you review those assumptions. A Build verdict is never shown as final while any are unreviewed."
     }
   ]
 }
