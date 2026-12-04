@@ -61,12 +61,21 @@ export function Meter({ value, label, valueText }) {
 
 export function EmptyState({ icon: Icon, title, children, action }) {
   return (
-    // A very light teal behind every empty state (user, 2026-12-04).
-    <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-ink-muted bg-primary-tint px-6 py-12 text-center">
-      {Icon && <Icon size={24} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
-      <h2 className="text-h3 text-ink">{title}</h2>
-      {children && <p className="max-w-md text-body text-ink">{children}</p>}
-      {action}
+    // A very light teal behind every empty state (user, 2026-12-04). No dashed
+    // border and not a tall centred box: that read as a drag-and-drop file
+    // uploader (user, 2026-12-04). A quiet note instead: the icon on the left,
+    // the words beside it.
+    <div className="flex items-start gap-4 rounded-md bg-primary-tint px-5 py-4">
+      {Icon && (
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-page">
+          <Icon size={20} strokeWidth={1.5} className="text-primary" />
+        </span>
+      )}
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <h2 className="text-h3 text-ink">{title}</h2>
+        {children && <p className="max-w-[70ch] text-body text-ink">{children}</p>}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
     </div>
   )
 }
