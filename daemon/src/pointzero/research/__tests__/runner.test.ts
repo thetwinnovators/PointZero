@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SprintService } from '../../sprints/service.js'
 import { ResearchRunner, ResearchError } from '../runner.js'
-import { parseClaims, validateClaims, summaryPrompt, sanitiseSnippet, budgetSources, toSources, parseQueries } from '../grounding.js'
+import { parseClaims, validateClaims, summaryPrompt, sanitiseSnippet, budgetSources, toSources, parseQueries , CLAIMS_SCHEMA } from '../grounding.js'
 import { SearchError } from '../searxng.js'
 
 const NOW = new Date('2026-12-01T12:00:00Z')
@@ -49,13 +49,14 @@ afterEach(() => { svc.close(); rmSync(tmp, { recursive: true, force: true }) })
 
 function runner(research: any, generate: (p: string) => string | Promise<string>) {
   const prompts: string[] = []
+  const options: any[] = []
   const r = new ResearchRunner({
     sprints: svc, research,
-    generate: async (p) => { prompts.push(p); return generate(p) },
+    generate: async (p, o) => { prompts.push(p); options.push(o); return generate(p) },
     pageDate: async () => ({ publishedDate: null, reason: 'test' }),
     now: () => NOW,
   })
-  return Object.assign(r, { prompts })
+  return Object.assign(r, { prompts, options })
 }
 
 describe('claim validation (§5.3)', () => {
@@ -192,6 +193,9 @@ describe('ResearchRunner', () => {
       snippet: 'Waiting lists average 4 years in UK towns (2026 survey).',
     })
     expect(e.retrievedAt).toBe(NOW.toISOString())
+    // The summary asks through the model-call layer: the claims schema, named for its step (F-2).
+    const i = r.prompts.findIndex((p) => p.includes('<<<SOURCES'))
+    expect(r.options[i]).toMatchObject({ schema: CLAIMS_SCHEMA, label: 'Research summary (Desirability)', maxTokens: 700 })
   })
 
   it('is off unless the sprint opts in', () => {

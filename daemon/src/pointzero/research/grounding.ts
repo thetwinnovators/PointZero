@@ -229,6 +229,22 @@ export function summaryPrompt(brief: SprintBrief, pillar: Pillar, sources: Sourc
   ].join('\n')
 }
 
+/** The summary's shape, for the model's structured output (llm/callModel.ts). */
+export const CLAIMS_SCHEMA = {
+  type: 'object',
+  required: ['claims'],
+  properties: {
+    claims: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['text', 'sources'],
+        properties: { text: { type: 'string' }, sources: { type: 'array', items: { type: 'string' } } },
+      },
+    },
+  },
+}
+
 export interface Claim { text: string; sources: string[] }
 
 export function parseClaims(text: string): Claim[] {

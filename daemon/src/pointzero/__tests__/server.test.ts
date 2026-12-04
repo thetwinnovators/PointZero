@@ -149,6 +149,25 @@ describe('web research routes', () => {
   })
 })
 
+describe('the one model setting (F-2)', () => {
+  it('requires the token', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/model', headers: H })).statusCode).toBe(401)
+    expect((await app.inject({ method: 'PUT', url: '/api/model', headers: H, payload: { model: 'x:1b' } })).statusCode).toBe(401)
+  })
+
+  it('keeps the model chosen in Settings, refuses a bad name, and clears back to the default', async () => {
+    const before = (await app.inject({ method: 'GET', url: '/api/model', headers: auth() })).json()
+    expect(before.saved).toBeNull()
+    expect(before.model).toBe(before.fallback)
+    const put = await app.inject({ method: 'PUT', url: '/api/model', headers: auth(), payload: { model: 'qwen3:8b' } })
+    expect(put.json()).toMatchObject({ model: 'qwen3:8b', saved: 'qwen3:8b' })
+    const bad = await app.inject({ method: 'PUT', url: '/api/model', headers: auth(), payload: { model: 'two words' } })
+    expect(bad.statusCode).toBe(400)
+    const cleared = await app.inject({ method: 'PUT', url: '/api/model', headers: auth(), payload: { model: '' } })
+    expect(cleared.json()).toMatchObject({ saved: null, model: before.fallback })
+  })
+})
+
 describe('isAppRoute', () => {
   it('matches only the PointZero routes', () => {
     expect(isAppRoute('/sprints/abc/print/sprint')).toBe(true)

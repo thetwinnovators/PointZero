@@ -22,7 +22,7 @@ import type { ResearchService } from './service.js'
 import { SearchError, type TimeRange, type EngineFailure } from './searxng.js'
 import {
   PILLARS, type Pillar, type PlannedQuery, type FoundResult, type SourceRecord,
-  queryPrompt, parseQueries, fallbackQueries, toSources, budgetSources, summaryPrompt, parseClaims, validateClaims,
+  queryPrompt, parseQueries, fallbackQueries, toSources, budgetSources, summaryPrompt, parseClaims, validateClaims, CLAIMS_SCHEMA,
 } from './grounding.js'
 import { estimateTokens } from './text.js'
 import type { PageDateResult } from './pageDate.js'
@@ -78,7 +78,11 @@ export interface RunRecord {
 export interface RunnerDeps {
   sprints: SprintService
   research: ResearchService
-  generate(prompt: string, opts: { maxTokens: number; temperature: number }): Promise<string>
+  /**
+   * The model's answer. With `schema`, the server asks through callModel
+   * (structured output, checked, one repair) and returns the usable text.
+   */
+  generate(prompt: string, opts: { maxTokens: number; temperature: number; schema?: Record<string, unknown>; label?: string }): Promise<string>
   pageDate(url: string, signal: AbortSignal): Promise<PageDateResult>
   now?: () => Date
 }
@@ -274,7 +278,9 @@ export class ResearchRunner {
       this.save(sprintId, run, { raw })
       let modelText = ''
       try {
-        modelText = await this.d.generate(summaryPrompt(brief, pillar, kept, this.now()), { maxTokens: 700, temperature: 0.2 })
+        modelText = await this.d.generate(summaryPrompt(brief, pillar, kept, this.now()), {
+          maxTokens: 700, temperature: 0.2, schema: CLAIMS_SCHEMA, label: `Research summary (${pillar})`,
+        })
       } catch (err) {
         pr.status = 'failed'
         pr.error = `The model did not answer: ${String((err as Error)?.message ?? err)}`
