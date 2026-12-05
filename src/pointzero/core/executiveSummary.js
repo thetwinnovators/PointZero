@@ -14,6 +14,33 @@ const list = (v) => (Array.isArray(v) ? v : [])
 const SEVERITY = { critical: 0, significant: 1, moderate: 2, minor: 3 }
 const num = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null)
 
+const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1)
+const weak = (v) => (v?.weakest ? ` The open question is ${v.weakest.name.toLowerCase()} (${v.weakest.score}/10).` : '')
+
+/** The call for each verdict, in leadership terms, with the decision it asks for. */
+export const RECOMMEND = {
+  BUILD: {
+    headline: 'Proceed to build',
+    why: (v) => `The case is strong enough to commit${v.score != null ? `, at ${v.score} of 100` : ''}.${weak(v)}`,
+    ask: 'Approve the scope and budget for a first version.',
+  },
+  VALIDATE: {
+    headline: 'Validate before committing to build',
+    why: (v, p) => `The opportunity looks real${p.who ? ` for ${lower(p.who).replace(/\.$/, '')}` : ''}, but the evidence is not yet strong enough to fund a build${v.score != null ? ` (score ${v.score} of 100)` : ''}.${weak(v)}`,
+    ask: 'Approve a 30-day validation, the three steps below, before any build budget.',
+  },
+  PARK: {
+    headline: 'Park for now',
+    why: (v) => `The case does not justify investment yet${v.score != null ? ` (score ${v.score} of 100)` : ''}.${weak(v)}`,
+    ask: 'Agree to pause, and to revisit when the conditions below change.',
+  },
+  DROP: {
+    headline: 'Do not pursue',
+    why: (v) => `The case is too weak to justify further effort${v.score != null ? ` (score ${v.score} of 100)` : ''}.${weak(v)}`,
+    ask: 'Agree to stop here and redirect the effort.',
+  },
+}
+
 /** "Validate X by Y — success = Z" → { action, success }. */
 export function splitStep(s) {
   const t = str(s)
@@ -68,9 +95,22 @@ export function executiveSummary(item, now = new Date()) {
     .sort((a, b) => b.score - a.score)
   const feasibility = factors.length > 1 ? { best: factors[0], worst: factors.at(-1) } : null
 
+  // For leadership (user, 2026-12-05: "should sound executive leadership-facing"):
+  // the recommendation and the decision asked for come first. The analysis
+  // writes them on newer runs; older ones get them from the verdict.
+  const call = RECOMMEND[verdict?.verdict] ?? null
+  const recommendation = call ? {
+    headline: call.headline,
+    why: str(s6.recommendation) || call.why(verdict, problem),
+    ask: str(s6.decisionNeeded) || call.ask,
+  } : null
+
   return {
     title: str(s6.conceptTitle),
-    summary: str(item?.shortSummary) || str(s6.shortSummary),
+    summary: str(s6.executiveSummary) || str(item?.shortSummary) || str(s6.shortSummary),
+    impact: str(s6.businessImpact),
+    risks: list(s6.keyRisks).map(str).filter(Boolean).slice(0, 3),
+    recommendation,
     problem,
     verdict,
     pains,

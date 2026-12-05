@@ -227,10 +227,15 @@ function stage6Messages(item, prior) {
   return [
     { role: 'system', content: `${BASE_SYSTEM}
 
-Produce a JSON report object:
+Produce a JSON report object for an executive leadership audience:
 {
   "conceptTitle": "product name or working title",
   "shortSummary": "1-2 sentence description — what it does for who, the core differentiator",
+  "executiveSummary": "2-3 sentences for a senior leader: the opportunity, who it serves, and why it matters to the business now",
+  "businessImpact": "1-2 sentences on the expected effect on cost, revenue, risk or customers; use only figures from the input",
+  "recommendation": "1-2 sentences: what you recommend (build, validate first, park or stop) and the main reason",
+  "decisionNeeded": "one sentence: what leadership is asked to approve or decide now",
+  "keyRisks": ["the main risk to the case, and its consequence", "risk 2"],
   "next30Days": [
     "Validate [specific assumption] by [specific action] — success = [measurable outcome]",
     "Build [specific capability] to test [specific hypothesis]",
@@ -243,7 +248,8 @@ Produce a JSON report object:
   "wedge": "ONE_ALL_CAPS_TAG from: PERSONAL_FINANCE, LOGISTICS_OPS, CREATOR_ECONOMY, B2B_SAAS, HEALTH_WELLNESS, LEGAL_COMPLIANCE, HR_PRODUCTIVITY, REAL_ESTATE, EDTECH, ECOMMERCE"
 }
 
-next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.` },
+next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.
+Write for executives: lead with the business outcome, use plain business language, no technical jargon or tool names unless essential, short confident sentences. keyRisks has 2 or 3 items.` },
     { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
   ]
 }
