@@ -178,8 +178,8 @@ export default function FramePhase({ s }) {
             <p className="max-w-[80ch] text-body text-ink">{offer.text}</p>
             <p className="text-caption font-normal text-ink-soft">From {offer.names.join(', ')}. Use it as the problem in your words, or keep yours.</p>
             <div className="flex flex-wrap gap-2">
-              <Button pzId="frame.brief-problem.use" variant="primary" size="sm" onClick={() => { s.save(takeBriefProblem(s.latest.current, offer.text, offer.names)); setOffer(null) }}>Use it</Button>
-              <Button pzId="frame.brief-problem.keep" variant="tertiary" size="sm" onClick={() => setOffer(null)}>Keep mine</Button>
+              <Button pzId="frame.brief-problem.use" variant="primary" size="inner" onClick={() => { s.save(takeBriefProblem(s.latest.current, offer.text, offer.names)); setOffer(null) }}>Use it</Button>
+              <Button pzId="frame.brief-problem.keep" variant="tertiary" size="inner" onClick={() => setOffer(null)}>Keep mine</Button>
             </div>
           </div>
         )}
@@ -191,9 +191,11 @@ export default function FramePhase({ s }) {
 
         {INTAKE_GROUPS.map((g) => (
           <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
-            <div className="flex flex-col gap-5">
+            {/* Three columns on wide screens (user, 2026-12-05: "3column layout"),
+                two on medium, one on narrow; long answers and notes take the full row. */}
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
               {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
-                <p data-pz-id="frame.intake.guessed" role="note" className="flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
+                <p data-pz-id="frame.intake.guessed" role="note" className="col-span-full flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
                   <PointIcon size={16} className="mt-1 shrink-0 text-primary" />
                   <span>Fields marked Assumed by AI were guessed by the model. Check each one with the client, then say where it came from.</span>
                 </p>
@@ -204,7 +206,7 @@ export default function FramePhase({ s }) {
                 const Input = f.multiline ? TextArea : TextField
                 const empty = !value.trim()
                 return (
-                  <div key={f.key} className="flex flex-col gap-2">
+                  <div key={f.key} className={`flex min-w-0 flex-col gap-2 ${f.multiline ? 'col-span-full' : ''}`}>
                     <Input
                       pzId="frame.intake.field"
                       data-pz-entity-id={f.key}
@@ -255,7 +257,7 @@ export default function FramePhase({ s }) {
               })}
 
               {g.key === 'client' && (
-                <div className="flex flex-col gap-3 border-t border-line pt-4">
+                <div className="col-span-full flex flex-col gap-3 border-t border-line pt-4">
                   <Checkbox
                     pzId="frame.anonymize"
                     label="Anonymize client"

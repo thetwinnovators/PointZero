@@ -40,8 +40,8 @@ export default function FlagDialog({ s, onFlagged }) {
         <TextArea pzId="review.flag.correction" label="What is right instead (optional)" rows={3} value={correction} onChange={(e) => setCorrection(e.target.value)} />
         <p className="text-caption font-normal text-ink-soft">What depends on it: {impactText(f.target)}</p>
         <div className="flex flex-wrap gap-2">
-          <Button pzId="review.flag.save" variant="primary" size="sm" onClick={flag}>Mark as incorrect</Button>
-          <Button pzId="review.flag.cancel" variant="tertiary" size="sm" onClick={closeFlag}>Cancel</Button>
+          <Button pzId="review.flag.save" variant="primary" size="inner" onClick={flag}>Mark as incorrect</Button>
+          <Button pzId="review.flag.cancel" variant="tertiary" size="inner" onClick={closeFlag}>Cancel</Button>
         </div>
       </div>
     </div>

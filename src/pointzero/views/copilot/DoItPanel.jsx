@@ -142,7 +142,7 @@ function Preauth({ s, pre }) {
   const toggle = (key, id, on) => setPreauth({ [key]: on ? [...new Set([...(pre[key] ?? []), id])] : (pre[key] ?? []).filter((x) => x !== id) })
   const limit = (key, label, options, unit) => (
     <label className="inline-flex items-center gap-1 text-caption font-normal text-ink-soft">{label}
-      <select data-pz-id="doit.preauth.limit" data-pz-entity-id={key} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink-soft">
+      <select data-pz-id="doit.preauth.limit" data-pz-entity-id={key} value={pre[key]} onChange={(e) => setPreauth({ [key]: Number(e.target.value) })} className="h-7 rounded-none border border-line-field bg-page px-1 text-caption text-ink-soft">
         {options.map((o) => <option key={o} value={o}>{o} {unit}</option>)}
       </select>
     </label>
@@ -482,7 +482,7 @@ export default function DoItPanel() {
           {waitingOnRun && <Button pzId="doit.cancel-run" variant="destructive" size="sm" icon={Square} onClick={() => host.cancelRun()}>Cancel run</Button>}
           <label className="ml-auto inline-flex items-center gap-1 text-caption font-normal text-ink-soft">
             Cursor
-            <select data-pz-id="doit.speed" value={st.speed} onChange={(e) => setSpeed(e.target.value)} className="h-7 rounded-sm border border-ink-muted bg-page px-1 text-caption text-ink-soft">
+            <select data-pz-id="doit.speed" value={st.speed} onChange={(e) => setSpeed(e.target.value)} className="h-7 rounded-none border border-line-field bg-page px-1 text-caption text-ink-soft">
               {Object.keys(SPEEDS).map((k) => <option key={k} value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>)}
             </select>
           </label>

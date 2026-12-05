@@ -10,7 +10,7 @@
 import { Sparkles, HelpCircle } from 'lucide-react'
 import { originText, isAI } from '../../core/provenance.js'
 
-const CHIP = 'inline-flex h-6 w-fit items-center gap-1 whitespace-nowrap rounded-pill border border-transparent px-2 text-caption text-ink'
+const CHIP = 'inline-flex h-5 w-fit items-center gap-1 whitespace-nowrap rounded-pill border border-transparent px-2 text-chip text-ink'
 
 /**
  * The one AI pill (user, 2026-12-03: "use this pill wherever AI has generated

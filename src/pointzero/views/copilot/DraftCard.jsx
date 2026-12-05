@@ -28,7 +28,7 @@ function ImagePreview({ p, editing, value, setValue, done }) {
       {editing ? (
         <textarea data-pz-id="copilot.image.edit-prompt" aria-label="Edit the image prompt" value={value} maxLength={1000}
           onChange={(e) => setValue(e.target.value)} rows={Math.min(8, Math.max(3, Math.ceil(value.length / 50)))}
-          className="w-full rounded-md border border-ink-muted bg-page px-2 py-1 text-body text-ink" />
+          className="w-full rounded-none border border-line-field bg-page px-2 py-1 text-body text-ink" />
       ) : (
         <p className="whitespace-pre-wrap rounded-sm pz-ai-wash p-2 text-body text-ink">{value}</p>
       )}

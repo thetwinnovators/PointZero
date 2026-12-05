@@ -20,8 +20,11 @@ import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 export function Section({ title, icon: Icon, actions, children, description, id }) {
   const body = useRef(null)
   return (
-    <section id={id} className="scroll-mt-20 rounded-md border border-line bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
-      <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
+    // Panel and tray (user, 2026-12-05: more polish, lighter outlines): a white
+    // panel with a hairline; the title sits in the panel with no rule under it;
+    // the content is a tinted tray inset by 8 px, with no outline.
+    <section id={id} className="scroll-mt-20 rounded-xl border border-line bg-page p-2" aria-labelledby={id ? `${id}-h` : undefined}>
+      <header className="flex flex-wrap items-center gap-3 px-4 pb-3 pt-2">
         <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
           {title}
@@ -33,7 +36,7 @@ export function Section({ title, icon: Icon, actions, children, description, id 
             target={body} />
         </div>
       </header>
-      <div ref={body} className="flex flex-col gap-5 px-6 py-5">
+      <div ref={body} className="flex flex-col gap-5 rounded-lg bg-tray px-5 py-5">
         {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
         {children}
       </div>

@@ -473,7 +473,7 @@ function QuestionsAndAnswers({ s }) {
         options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
       {/* In Live interview too (user, 2026-12-02): the simulated answers are one click away. */}
       {mode === 'live' && (
-        <Button pzId="define.answers.simulate" variant="primary" size="sm" icon={PointIcon}
+        <Button pzId="define.answers.simulate" variant="primary" size="inner" icon={PointIcon}
           disabled={!questions.trim() || !!s.generating}
           onClick={() => { setMode('simulated'); simulate() }}>
           Answer as the target user

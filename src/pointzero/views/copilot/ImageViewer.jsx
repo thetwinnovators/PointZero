@@ -130,7 +130,7 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
             <label htmlFor={`alt-${image.id}`} className="text-caption text-ink-soft">Alt text</label>
             <textarea id={`alt-${image.id}`} data-pz-id="image.viewer.alt" rows={3} maxLength={300} value={alt.text}
               onChange={(e) => setAlt({ text: e.target.value })} aria-describedby={`alt-${image.id}-hint`}
-              className={`w-full rounded-md border border-ink-muted px-2 py-1.5 text-body text-ink ${alt.suggested && alt.text === alt.suggested ? 'pz-ai-wash' : 'bg-page'}`} />
+              className={`w-full rounded-none border border-line-field px-2 py-1.5 text-body text-ink ${alt.suggested && alt.text === alt.suggested ? 'pz-ai-wash' : 'bg-page'}`} />
             <p id={`alt-${image.id}-hint`} className="text-caption font-normal text-ink-soft">
               {alt.suggested && alt.text === alt.suggested
                 ? `Suggested by ${OLLAMA_CONFIG.visionModel}: AI-written, check it describes the image.`
@@ -149,11 +149,11 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
           )}
 
           <div className="flex flex-col gap-2">
-            <Button pzId="image.viewer.save" variant="primary" size="sm" icon={Save} loading={busy === 'save'} disabled={!!busy || image.saved} onClick={save}>{image.saved ? 'Saved to Media' : 'Save to Media'}</Button>
-            <Button pzId="image.viewer.download" variant="secondary" size="sm" icon={Download} disabled={!url} onClick={download}>Download</Button>
+            <Button pzId="image.viewer.save" variant="primary" size="inner" icon={Save} loading={busy === 'save'} disabled={!!busy || image.saved} onClick={save}>{image.saved ? 'Saved to Media' : 'Save to Media'}</Button>
+            <Button pzId="image.viewer.download" variant="secondary" size="inner" icon={Download} disabled={!url} onClick={download}>Download</Button>
             {(onRegenerate || onEditPrompt) && (
               <div className="flex flex-wrap gap-2">
-                {onRegenerate && <Button pzId="image.viewer.regenerate" variant="tertiary" size="sm" icon={RefreshCw} onClick={() => onRegenerate(image)}>Regenerate</Button>}
+                {onRegenerate && <Button pzId="image.viewer.regenerate" variant="tertiary" size="inner" icon={RefreshCw} onClick={() => onRegenerate(image)}>Regenerate</Button>}
                 {onEditPrompt && <Button pzId="image.viewer.edit-prompt" variant="tertiary" size="sm" icon={Pencil} onClick={() => onEditPrompt(image)}>Edit prompt</Button>}
               </div>
             )}

@@ -129,7 +129,7 @@ function DiscoveryForm({ s, pillar, f, setF, setOpen }) {
     >
       <p className="text-caption font-normal text-ink-soft">Evidence you gathered yourself counts toward BUILD. Record what you actually found.</p>
       <label className="flex flex-col gap-1.5 text-caption text-ink-soft">Kind
-        <select data-pz-id="decide.evidence.add-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="h-9 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink">
+        <select data-pz-id="decide.evidence.add-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="h-9 rounded-none border border-line-field bg-page px-2 text-body font-normal text-ink">
           {DISCOVERY_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
       </label>

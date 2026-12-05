@@ -34,10 +34,10 @@ export const CD_PHASES = [
 
 /** Where a fact came from (§3.1). Icon names are lucide's; the label is always shown with the icon. */
 export const BASIS = {
-  'known-client': { label: 'Known (from client)', short: 'From client', icon: 'MessageSquareQuote', known: true, cls: 'border-build-accent bg-build-tint' },
-  'known-public': { label: 'Known (public source)', short: 'Public source', icon: 'Globe', known: true, cls: 'border-primary bg-primary-tint' },
-  assumed: { label: 'Assumed', short: 'Assumed', icon: 'CircleHelp', known: false, cls: 'border-park-accent bg-provisional-tint' },
-  unknown: { label: 'Unknown', short: 'Unknown', icon: 'CircleDashed', known: false, cls: 'border-ink-muted bg-page' },
+  'known-client': { label: 'Known (from client)', short: 'From client', icon: 'MessageSquareQuote', known: true, cls: 'border-transparent bg-build-tint' },
+  'known-public': { label: 'Known (public source)', short: 'Public source', icon: 'Globe', known: true, cls: 'border-transparent bg-primary-tint' },
+  assumed: { label: 'Assumed', short: 'Assumed', icon: 'CircleHelp', known: false, cls: 'border-transparent bg-provisional-tint' },
+  unknown: { label: 'Unknown', short: 'Unknown', icon: 'CircleDashed', known: false, cls: 'border-line-field bg-page' },
 }
 export const BASIS_ORDER = ['known-client', 'known-public', 'assumed', 'unknown']
 

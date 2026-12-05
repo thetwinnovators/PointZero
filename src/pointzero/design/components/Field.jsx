@@ -9,7 +9,8 @@ import { AlertCircle } from 'lucide-react'
 import { AiPill } from './Origin.jsx'
 import DictateButton from '../../ui/DictateButton.jsx'
 
-const CONTROL = 'w-full rounded-md border px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
+// Square corners on text fields (user, 2026-12-05: "should have a 0px curve radius").
+const CONTROL = 'w-full rounded-none border px-3 text-body text-ink shadow-[inset_0_1px_2px_var(--color-subtle)] transition-colors duration-150 ease-out-soft hover:border-ink focus-visible:outline-2 focus-visible:outline-focus focus-visible:outline-offset-0 disabled:bg-subtle disabled:text-ink-muted'
 
 /**
  * Border and fill (user, 2026-12-02): empty is white with the usual border; a
@@ -29,7 +30,7 @@ function tone({ error, value }) {
   if (error) return 'border-drop-accent bg-page'
   const filled = value != null && String(value).trim() !== ''
   if (filled) return 'border-primary pz-field-filled'
-  return 'border-ink-muted bg-page'
+  return 'border-line-field bg-page'
 }
 
 // `action` (optional) sits at the right end of the label row. A text area
@@ -119,7 +120,7 @@ export function TextArea({ pzId, label, hint, error, counter, required, action, 
           {...rest}
         />
         {showAi(aiFilled, rest.value) && <FieldAiPill className="right-3 top-2" />}
-        {action && <span className="absolute bottom-2 right-5 rounded-md bg-page">{action}</span>}
+        {action && <span className="absolute bottom-2 right-5 rounded-none bg-page">{action}</span>}
       </div>
     </Frame>
   )
@@ -136,7 +137,7 @@ export function SelectField({ pzId, label, hint, error, required, options, class
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? `${id}-msg` : undefined}
         aria-required={required || undefined}
-        className={`${CONTROL} h-9 cursor-pointer bg-page ${error ? 'border-drop-accent' : 'border-ink-muted'} ${className}`}
+        className={`${CONTROL} h-9 cursor-pointer bg-page ${error ? 'border-drop-accent' : 'border-line-field'} ${className}`}
         {...rest}
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

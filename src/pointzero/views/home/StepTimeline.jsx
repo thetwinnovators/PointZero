@@ -10,7 +10,7 @@ import { User, Cpu } from 'lucide-react'
  * steps: [{ n, phase, who: 'You' | 'PointZero', text, off?, offText? }]
  */
 /** Who does a step, in colour: the number and the pill under it match (user, 2026-12-02). */
-const tone = (who) => (who === 'You' ? 'border-primary-soft bg-primary-tint text-primary' : 'border-copilot bg-copilot-tint text-copilot')
+const tone = (who) => (who === 'You' ? 'border-transparent bg-primary-tint text-primary' : 'border-transparent bg-copilot-tint text-copilot')
 
 export default function StepTimeline({ steps, label }) {
   return (
@@ -31,8 +31,8 @@ export default function StepTimeline({ steps, label }) {
               {s.n}
             </span>
             {/* Who does it (user, 2026-12-02): You in teal, PointZero in magenta. */}
-            <span className={`inline-flex items-center gap-1 rounded-pill border px-2 py-0.5 text-caption font-normal ${tone(s.who)}`}>
-              <Who size={12} strokeWidth={1.5} aria-hidden="true" />{s.who}
+            <span className={`inline-flex items-center gap-1 rounded-pill border h-5 px-2 text-chip font-normal ${tone(s.who)}`}>
+              <Who size={11} strokeWidth={1.5} aria-hidden="true" />{s.who}
             </span>
             <span className="text-h3 font-semibold text-heading">
               <span className="sr-only">{`Step ${s.n}: `}</span>{s.phase}{s.off && <span className="font-normal"> (off)</span>}

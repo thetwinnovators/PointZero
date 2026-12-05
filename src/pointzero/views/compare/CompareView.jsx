@@ -92,7 +92,7 @@ export default function CompareView() {
         <label className="flex flex-wrap items-center gap-2 text-body text-ink">
           Add a project
           <select data-pz-id="compare.add" value="" onChange={(e) => e.target.value && setIds([...ids, e.target.value])}
-            className="h-9 min-w-[16rem] rounded-md border border-ink-muted bg-page px-2 text-body text-ink">
+            className="h-9 min-w-[16rem] rounded-none border border-line-field bg-page px-2 text-body text-ink">
             <option value="">Choose…</option>
             {others.map((x) => <option key={x.id} value={x.id}>{projectName(x)}</option>)}
           </select>

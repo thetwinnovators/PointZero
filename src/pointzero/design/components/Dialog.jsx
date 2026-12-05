@@ -38,15 +38,15 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
   return createPortal(
     <div data-pz-id="dialog.backdrop" className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/30 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} aria-describedby={description ? `${id}-d` : undefined} data-pz-id={pzId} tabIndex={-1} onKeyDown={keys}
-        className={`flex max-h-full w-full ${width} flex-col overflow-hidden rounded-md border border-line bg-page shadow-raised outline-none`}>
-        <header className="flex items-start gap-3 border-b border-line px-6 py-4">
+        className={`flex max-h-full w-full ${width} flex-col overflow-hidden rounded-xl border border-line bg-page shadow-raised outline-none`}>
+        <header className="flex items-start gap-3 px-6 pb-3 pt-5">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 id={`${id}-h`} className="text-h3 text-heading">{title}</h2>
             {description && <p id={`${id}-d`} className="text-caption font-normal text-ink-soft">{description}</p>}
           </div>
           {close}
         </header>
-        <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="flex flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2">{children}</div>
       </div>
     </div>,
     document.body,

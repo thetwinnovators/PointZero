@@ -107,7 +107,7 @@ function ModelSettings() {
         Model for screenshots
         <select data-pz-id="settings.model.vision" value={vision}
           onChange={(e) => { setOllamaVisionModel(e.target.value); setVision(OLLAMA_CONFIG.visionModel) }}
-          className="h-9 w-72 rounded-md border border-ink-muted bg-page px-2 text-body font-normal text-ink">
+          className="h-9 w-72 rounded-none border border-line-field bg-page px-2 text-body font-normal text-ink">
           <option value="">None: screenshots off</option>
           {(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
         </select>

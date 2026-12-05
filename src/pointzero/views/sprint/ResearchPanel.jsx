@@ -255,7 +255,7 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
                   {list.map((q, i) => (
                     <div key={i} className="flex items-center gap-2">
                       <label className="sr-only" htmlFor={`q-${p}-${i}`}>{p} query {i + 1}</label>
-                      <input id={`q-${p}-${i}`} data-pz-id="decide.research.query" data-pz-entity-id={`${p}:${i}`} value={q.query} onChange={(e) => editQuery(p, i, e.target.value)} maxLength={200} className="h-9 flex-1 rounded-md border border-ink-muted bg-page px-3 text-body text-ink" />
+                      <input id={`q-${p}-${i}`} data-pz-id="decide.research.query" data-pz-entity-id={`${p}:${i}`} value={q.query} onChange={(e) => editQuery(p, i, e.target.value)} maxLength={200} className="h-9 flex-1 rounded-none border border-line-field bg-page px-3 text-body text-ink" />
                       <Button pzId="decide.research.remove-query" data-pz-entity-id={`${p}:${i}`} variant="tertiary" size="icon" icon={Trash2} aria-label={`Remove ${p} query ${i + 1}`} onClick={() => dropQuery(p, i)} />
                     </div>
                   ))}

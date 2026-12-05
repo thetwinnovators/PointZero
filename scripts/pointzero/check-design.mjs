@@ -6,7 +6,7 @@
 //
 //   colour     no literal colours (hex, rgb(), hsl()) and no Tailwind default
 //              palette classes (text-white, bg-slate-100 …) outside tokens.css;
-//   radius     only 0, 2, 3 or 4 px (user rule), in classes, inline styles,
+//   radius     on the scale 0–24 px (user, 2026-12-05; was 0–4 px), in classes, inline styles,
 //              CSS, and every --radius-* token; the one exception is the
 //              named token --radius-pill (rounded-pill), for chips, badges and
 //              radio marks (user, 2026-12-03);
@@ -48,7 +48,10 @@ const SCAN_FILES = ['src/pointzero/PointZeroApp.jsx', 'src/pointzero/NotFound.js
 
 const PALETTE = 'white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 const UTIL = 'text|bg|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow'
-const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4])
+// The app's radius scale (user, 2026-12-05: softer corners for polish; was 0–4 px).
+// Exports (PDF, PPTX, print) keep 0–4 px below.
+const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4, 6, 10, 14, 18, 22, 24])
+const RADIUS_MSG = 'radius is on the scale: 0, 2, 3, 4, 6, 10, 14, 18, 22 or 24 px'
 
 // ── Exports (PDF, PPTX, HTML, SVG, print views) ─────────────────────────────
 // Files that write documents outside the app's stylesheet, so they may hold
@@ -262,20 +265,20 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
     for (const m of line.matchAll(/\brounded(?:-[trblse]{1,2})?-(full|\[[^\]]+\])/g)) {
       const v = m[1]
       const px = v === 'full' ? Infinity : parsePx(v.slice(1, -1))
-      if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+      if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0]}: ${RADIUS_MSG}`)
     }
     for (const m of line.matchAll(/border-?[a-z-]*radius\s*:\s*([^;}{]+)/gi)) {
       for (const part of m[1].trim().split(/\s+/)) {
         if (part.startsWith('var(') || part === '0') continue
         const px = parsePx(part.replace(/[,'"]/g, ''))
-        if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0].trim()}: radius is 0, 2, 3 or 4 px`)
+        if (!ALLOWED_RADIUS_PX.has(px)) hit('radius', i, `${m[0].trim()}: ${RADIUS_MSG}`)
       }
     }
     if (tokens) {
       for (const m of line.matchAll(/--radius-([\w-]+)\s*:\s*([^;]+);/g)) {
         // --radius-pill is the one named exception (user, 2026-12-02): chips and badges are round.
         if (m[1] === 'pill') continue
-        if (!ALLOWED_RADIUS_PX.has(parsePx(m[2].trim()))) hit('radius', i, `${m[0]}: radius is 0, 2, 3 or 4 px`)
+        if (!ALLOWED_RADIUS_PX.has(parsePx(m[2].trim()))) hit('radius', i, `${m[0]}: ${RADIUS_MSG}`)
       }
     }
 
@@ -414,7 +417,7 @@ function main() {
     console.error(`\nFAIL — ${findings.length} finding(s).`)
     process.exit(1)
   }
-  console.log(`PASS — tokens only, radius 0–4 px, weight 300–700, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
+  console.log(`PASS — tokens only, radius on the scale, weight 300–700, light only, contrast met, Public Sans and Hanken Grotesk only${existsSync(dist) ? ' (built app included)' : ' (no build to scan)'}.`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main()

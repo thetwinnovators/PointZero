@@ -209,7 +209,7 @@ export default function DecidePhase({ s, next }) {
                   Provisional: {prov.count} {prov.count === 1 ? 'item needs' : 'items need'} your review.
                   <span className="block text-caption font-normal">{prov.reason}</span>
                 </span>
-                <Button pzId="decide.review-now" variant="primary" size="sm" to={`/sprints/${item.id}?view=review`}>Review now</Button>
+                <Button pzId="decide.review-now" variant="primary" size="inner" to={`/sprints/${item.id}?view=review`}>Review now</Button>
               </div>
             )}
             {Array.isArray(item.verdictHistory) && item.verdictHistory.length > 0 && (

@@ -228,8 +228,8 @@ export default function AttachmentsPanel({ s }) {
           )}
           <Checkbox pzId="define.files.remember" label="Remember my choice" description="Next time, start with the same choice selected. You still confirm each upload." checked={remember} onChange={(e) => setRemember(e.target.checked)} />
           <div className="flex flex-wrap items-center gap-2">
-            <Button pzId="define.files.upload" variant="primary" size="sm" loading={busy} disabled={busy || pending.some((p) => !p.choice)} onClick={upload}>Upload</Button>
-            <Button pzId="define.files.cancel" variant="tertiary" size="sm" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
+            <Button pzId="define.files.upload" variant="primary" size="inner" loading={busy} disabled={busy || pending.some((p) => !p.choice)} onClick={upload}>Upload</Button>
+            <Button pzId="define.files.cancel" variant="tertiary" size="inner" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
             {pending.some((p) => !p.choice) && <span className="text-caption font-normal text-ink-soft">Choose for every file to upload.</span>}
           </div>
         </div>

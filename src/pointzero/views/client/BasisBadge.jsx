@@ -11,8 +11,8 @@ export default function BasisBadge({ state, short = false }) {
   const b = BASIS[state] ?? BASIS.unknown
   const Icon = BASIS_ICON[state] ?? CircleDashed
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border px-2 py-0.5 text-caption font-normal text-ink-soft ${b.cls}`}>
-      <Icon size={12} strokeWidth={1.5} aria-hidden="true" />
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border h-5 px-2 text-chip font-normal text-ink-soft ${b.cls}`}>
+      <Icon size={11} strokeWidth={1.5} aria-hidden="true" />
       {short ? b.short : b.label}
     </span>
   )

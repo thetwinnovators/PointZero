@@ -49,7 +49,7 @@ export function TechFrame({ children, className = '', backdrop = null, wide = fa
 /** A data value (Hanken Grotesk, like all data), with an optional plain label before it. */
 export function DataChip({ label, children, title }) {
   return (
-    <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-pill border border-line bg-page px-2 text-caption font-normal text-ink-soft" title={title}>
+    <span className="inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-pill border border-line bg-page px-2 text-chip font-normal text-ink-soft" title={title}>
       {label && <span>{label}</span>}
       <span className="font-data">{children}</span>
     </span>

@@ -123,17 +123,17 @@ function Detail({ s, r, onDone }) {
         <div className="flex flex-col gap-2">
           <TextArea pzId="review.item.text" label={mode === 'edit' ? 'Edit' : 'Your own version'} rows={8} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="flex gap-2">
-            <Button pzId="review.item.save" variant="primary" size="sm" disabled={busy || !text.trim()} onClick={() => run(mode, { text: text.trim() })}>Save</Button>
-            <Button pzId="review.item.cancel" variant="tertiary" size="sm" onClick={() => setMode(null)}>Cancel</Button>
+            <Button pzId="review.item.save" variant="primary" size="inner" disabled={busy || !text.trim()} onClick={() => run(mode, { text: text.trim() })}>Save</Button>
+            <Button pzId="review.item.cancel" variant="tertiary" size="inner" onClick={() => setMode(null)}>Cancel</Button>
           </div>
         </div>
       )}
       {!mode && (
         <div className="flex flex-wrap gap-2">
-          <Button pzId="review.item.approve" variant="primary" size="sm" icon={CheckCircle2} disabled={busy} onClick={() => run('approve')}>{r.kind === 'decision' ? 'Approve and continue' : 'Approve'}</Button>
-          {editable && <Button pzId="review.item.edit" variant="secondary" size="sm" icon={Pencil} disabled={busy} onClick={() => { setText(isField ? current : r.text ?? ''); setMode('edit') }}>Edit</Button>}
-          {r.source !== 'assumption' && <Button pzId="review.item.reject" variant="secondary" size="sm" icon={RotateCcw} disabled={busy} onClick={rejectAndRedo}>{isStage ? 'Reject and re-run' : isHypothesis ? 'Reject' : 'Reject and redo'}</Button>}
-          {isField && <Button pzId="review.item.replace" variant="tertiary" size="sm" icon={Replace} disabled={busy} onClick={() => { setText(''); setMode('replace') }}>Replace with my own</Button>}
+          <Button pzId="review.item.approve" variant="primary" size="inner" icon={CheckCircle2} disabled={busy} onClick={() => run('approve')}>{r.kind === 'decision' ? 'Approve and continue' : 'Approve'}</Button>
+          {editable && <Button pzId="review.item.edit" variant="secondary" size="inner" icon={Pencil} disabled={busy} onClick={() => { setText(isField ? current : r.text ?? ''); setMode('edit') }}>Edit</Button>}
+          {r.source !== 'assumption' && <Button pzId="review.item.reject" variant="secondary" size="inner" icon={RotateCcw} disabled={busy} onClick={rejectAndRedo}>{isStage ? 'Reject and re-run' : isHypothesis ? 'Reject' : 'Reject and redo'}</Button>}
+          {isField && <Button pzId="review.item.replace" variant="tertiary" size="inner" icon={Replace} disabled={busy} onClick={() => { setText(''); setMode('replace') }}>Replace with my own</Button>}
           {(isField || isStage) && <Button pzId="review.item.fix" variant="tertiary" size="sm" icon={PointIcon} disabled={busy} onClick={() => askCopilot(`/fix ${r.id}`)}>Ask Agent .0 to fix</Button>}
           {r.source !== 'assumption' && r.state !== 'skipped' && <Button pzId="review.item.skip" variant="tertiary" size="sm" icon={SkipForward} disabled={busy} onClick={() => run('skip')}>Skip for now</Button>}
           {r.anchor && <Button pzId="review.item.show-me" variant="tertiary" size="sm" icon={Crosshair} onClick={() => showMe(r.anchor, { entity: r.entity })}>Show me</Button>}
@@ -198,7 +198,7 @@ export default function ReviewView({ s }) {
         {!signed && canSignOff(item) && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-body text-ink">Everything is reviewed.</span>
-            <Button pzId="review.signoff" variant="primary" size="sm" icon={BadgeCheck} onClick={async () => { await s.save(signOff(s.latest.current)); auditCopilot({ sprintId: item.id, action: 'review', outcome: 'signed-off' }) }}>Sign off the review</Button>
+            <Button pzId="review.signoff" variant="primary" size="inner" icon={BadgeCheck} onClick={async () => { await s.save(signOff(s.latest.current)); auditCopilot({ sprintId: item.id, action: 'review', outcome: 'signed-off' }) }}>Sign off the review</Button>
           </div>
         )}
         {q.length > 0 && (

@@ -122,8 +122,8 @@ export default function ReportButton({ item, latest }) {
             <span>Always included: {ALWAYS.join(', ')}. The unreviewed-content label on the cover cannot be turned off.</span>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button pzId="report.pdf" variant="primary" size="sm" icon={Download} loading={busy} onClick={pdf}>Download PDF</Button>
-            <Button pzId="report.markdown" variant="secondary" size="sm" icon={FileDown} onClick={markdown}>Download Markdown</Button>
+            <Button pzId="report.pdf" variant="primary" size="inner" icon={Download} loading={busy} onClick={pdf}>Download PDF</Button>
+            <Button pzId="report.markdown" variant="secondary" size="inner" icon={FileDown} onClick={markdown}>Download Markdown</Button>
           </div>
         </div>
       )}
