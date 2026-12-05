@@ -7,7 +7,7 @@
 import { STAGE_KEYS, STAGE_LABELS, pathStagesOf } from './stageMeta.js'
 import { coverageSummary, outsideEvidence } from './coverage.js'
 import { computeVerdict, computeCompositeScore } from './shared.js'
-import { hasLiveAnswers } from './interviewAnswers.js'
+import { hasLiveAnswers, interviewView } from './interviewAnswers.js'
 
 export const PHASES = ['define', 'analyse', 'decide', 'build']
 export const PHASE_LABELS = { define: 'Define', analyse: 'Analyse', decide: 'Decide', build: 'Build' }
@@ -71,13 +71,15 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
   const isRunning = running || item?.status === 'running'
   const verdict = itemVerdict(item, now)
 
+  // Each stage's line says what it is waiting for, in its own terms (user, 2026-12-04: "These need to be contextual").
+  const asked = interviewView(item).rows.length
   const define = discoveryDone(item) || out
     ? { state: 'done', note: discoveryDone(item) ? 'Discovery answered' : 'Problem stated' }
-    : { state: 'open', note: text(item?.followUpQuestions) ? 'Answer the discovery questions' : 'Start with discovery questions' }
+    : { state: 'open', note: asked ? `${asked} ${asked === 1 ? 'question' : 'questions'} to answer` : 'Generate the discovery questions' }
 
   let analyse
   if (isRunning) analyse = { state: 'current', note: 'Running' }
-  else if (!discoveryDone(item) && !out) analyse = { state: 'locked', note: 'Answer the discovery questions first' }
+  else if (!discoveryDone(item) && !out) analyse = { state: 'locked', note: asked ? 'Runs once Define has an answer' : 'Runs on your discovery answers' }
   else if (inPath.length && inPath.every((s) => s.state === 'done')) analyse = { state: 'done', note: `${inPath.length} of ${inPath.length} stages` }
   else if (!inPath.length) analyse = { state: 'done', note: 'No stages in your path' }
   else if (inPath.some((s) => s.state === 'failed' || s.state === 'empty')) analyse = { state: 'attention', note: `${inPath.filter((s) => s.state === 'done').length} of ${inPath.length} stages` }
@@ -85,13 +87,13 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
 
   let decide
   // Decide opens once the questions are answered (user, 2026-12-03); Build once there is a verdict.
-  if (!discoveryDone(item) && !out) decide = { state: 'locked', note: 'Answer the discovery questions first' }
+  if (!discoveryDone(item) && !out) decide = { state: 'locked', note: 'Scores the analysis for a verdict' }
   else if (!item?.stage5?.pillars) decide = { state: 'open', note: 'No scorecard yet (stage 5)' }
   else if (item?.disposition?.value) decide = { state: 'done', note: `Marked ${item.disposition.value}` }
   else decide = { state: 'open', note: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'Review the score' }
 
   let build
-  if (!verdict) build = { state: 'locked', note: 'Needs a verdict' }
+  if (!verdict) build = { state: 'locked', note: 'Opens when Decide gives a verdict' }
   else if (text(item?.prdNotes)) build = { state: 'done', note: 'Artefacts started' }
   else build = { state: 'open', note: 'Nothing generated yet' }
 

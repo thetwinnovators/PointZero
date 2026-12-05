@@ -17,6 +17,7 @@ import { Dialog } from '../../design/components/Dialog.jsx'
 import { Section, GeneratedField } from './parts.jsx'
 import PainSolutionMap from '../components/PainSolutionMap.jsx'
 import FeasibilityTable from '../components/FeasibilityTable.jsx'
+import ExecutiveSummary from './ExecutiveSummary.jsx'
 import { stageStates } from '../../core/sprintFlow.js'
 import { STAGE_EXPECTED, STAGE_ERROR_TEXT } from '../../core/stageMeta.js'
 import { discoveryDone, hasOutput } from '../../core/sprintFlow.js'
@@ -148,10 +149,6 @@ function RunBar({ s, tab, onView, next }) {
   )
 }
 
-function Field({ label, children }) {
-  return <div><h3 className="text-caption text-ink-soft">{label}</h3><div className="text-body text-ink">{children}</div></div>
-}
-
 /** A stage's slot: its content, or why it is empty and a retry. */
 function StageSlot({ s, keys, children }) {
   const { item } = s
@@ -187,8 +184,6 @@ const TABS = [
 export default function AnalysePhase({ s, next }) {
   const { item } = s
   const [tab, setTab] = useState('ideation')
-  const s6 = item.stage6
-  const assumptions = Array.isArray(s6?.assumptions) && s6.assumptions.length ? s6.assumptions : (item.assumptions || [])
 
   async function addTo(key, entry) {
     const base = s.latest.current
@@ -251,13 +246,7 @@ export default function AnalysePhase({ s, next }) {
           {tab === 'report' && (
             <StageSlot s={s} keys={['stage6']}>
               <Section title="Executive summary" icon={ScrollText}>
-                {item.shortSummary && <Field label="Summary">{item.shortSummary}</Field>}
-                {Array.isArray(s6?.next30Days) && s6.next30Days.length > 0 && (
-                  <Field label="Next 30 days"><ol className="list-decimal pl-5">{s6.next30Days.map((x, i) => <li key={i}>{x}</li>)}</ol></Field>
-                )}
-                {assumptions.length > 0 && (
-                  <Field label="Assumptions PointZero made"><ul className="list-disc pl-5">{assumptions.map((a, i) => <li key={i}>{a}</li>)}</ul></Field>
-                )}
+                <ExecutiveSummary item={item} />
               </Section>
             </StageSlot>
           )}

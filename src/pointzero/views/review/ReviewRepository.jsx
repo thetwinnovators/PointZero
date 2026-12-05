@@ -121,7 +121,8 @@ function Card({ e, project, busy, onDecide, onOpen, onShow }) {
       <div className="flex flex-wrap justify-end gap-2">
         {/* Show me: the project, at the place this is about (user, 2026-12-04). */}
         {(e.source === 'claude' || e.r.anchor) && (
-          <Button pzId="review.hub.item.show-me" variant="tertiary" size="sm" icon={Crosshair} onClick={() => onShow(e)}>Show me</Button>
+          <Button pzId="review.hub.item.show-me" variant="tertiary" size="sm" icon={Crosshair} onClick={() => onShow(e)}
+            className="!text-copilot hover:!bg-copilot-tint active:!bg-copilot-soft">{/* Magenta (user, 2026-12-04). */}Show me</Button>
         )}
         {e.source === 'agent' && (
           <Button pzId="review.hub.item.open" variant="tertiary" size="sm" icon={ArrowUpRight} onClick={() => onOpen(e)}>
