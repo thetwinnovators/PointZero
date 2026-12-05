@@ -68,7 +68,11 @@ describe('personas (D4: phase 3, linked to user intents)', () => {
   it('a drafted persona carries its empathy map, and the card lists the map apart from the other facts', () => {
     const { it } = withPersona()
     const { refs } = draftContext(it, 'personas')
-    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/"says":"...","thinks":"...","feels"/)
+    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/"says":\["\.\.\.","\.\.\."\],"thinks":\[/)
+    // In the persona's own voice: entries in the first person (user, 2026-12-05).
+    expect(sectionMessages('personas', { facts: 'x' })[0].content).toMatch(/first person/)
+    const listed = parseSection('personas', JSON.stringify({ personas: [{ who: 'Night-shift nurse', says: ['I just need to know it is ready before my shift.', 'Can you text me instead?'] }] }), { refs }).drafts[0]
+    expect(listed.says).toBe('I just need to know it is ready before my shift.\nCan you text me instead?')
     const raw = JSON.stringify({ personas: [{ who: 'Carer collecting for a parent', goals: 'One trip', frustrations: 'No word when it is ready', behaviours: 'Phones first', says: 'Is it ready yet?', thinks: 'They have lost it again', feels: 'Anxious' }] })
     const d = parseSection('personas', raw, { refs }).drafts[0]
     expect(d).toMatchObject({ says: 'Is it ready yet?', thinks: 'They have lost it again', feels: 'Anxious' })
@@ -100,6 +104,25 @@ describe('journey maps (CD-8)', () => {
     expect(painMap(item, p.id).total).toBe(0)
     expect(researchSummary(item).journeys).toBe(1)   // a persona with stages, even drafted
     expect(researchSummary(item).stages).toBe(0)
+  })
+
+  it('a detailed draft keeps up to three points per lane and one emotion per stage', () => {
+    const { p } = withPersona()
+    const raw = JSON.stringify({ stages: [{
+      stage: 'Asks for a refill',
+      actions: ['Phones the store during their lunch break to ask whether the refill is ready', 'Checks the pharmacy app for a status that never updates', 'Drives over after work hoping it is ready', 'A fourth one too many'],
+      thoughts: ['Wonders whether the doctor sent the prescription at all', 'Wonders whether the doctor sent the prescription at all'],
+      emotion: ['Anxious about running out before the weekend', 'Second emotion ignored'],
+      feeling: 2,
+      pain: [],
+      opportunities: 'Send a text when the refill is ready to collect',
+    }] })
+    const d = parseSection('journeys', raw, { personaId: p.id }).drafts
+    expect(d.filter((x) => x.lane === 'actions')).toHaveLength(3)
+    expect(d.filter((x) => x.lane === 'thoughts')).toHaveLength(1)
+    expect(d.filter((x) => x.lane === 'emotions')).toEqual([expect.objectContaining({ text: 'Anxious about running out before the weekend', emotion: '2' })])
+    expect(d.filter((x) => x.lane === 'pain')).toHaveLength(0)
+    expect(d.filter((x) => x.lane === 'opportunities')).toHaveLength(1)
   })
 
   it('stages move among their persona\'s stages only', () => {

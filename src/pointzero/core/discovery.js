@@ -708,6 +708,23 @@ export function discoveryFacts(item, { limit = 6 } = {}) {
 
 // ── Model drafts (same rules as the register, CD-20) ──────────────────────────
 
+/**
+ * How detailed a persona and its empathy map are, shared with a product
+ * project's personas (core/sprintPersonas.js). In the persona's own voice
+ * (user, 2026-12-05: "needs to reflect what an actual persona would say").
+ */
+export const PERSONA_SHAPE = '{"personas":[{"who":"...","goals":"...","frustrations":"...","behaviours":"...","context":"...","says":["...","..."],"thinks":["...","..."],"feels":["...","..."]}]}'
+export const PERSONA_NOTE = [
+  'Make each one detailed and specific, so a designer could picture their day and hear them talk.',
+  'who: one sentence on the kind of person, their role and situation.',
+  'goals, frustrations, behaviours and context: 2 or 3 specific sentences each, with the tools, people, times and trade-offs in their day.',
+  'says, thinks and feels complete the empathy map, 2 or 3 entries each, in the first person as this persona would put it, in plain everyday words.',
+  'says: what they would say out loud to a colleague, a friend or the provider.',
+  'thinks: what they would think but not say, including doubts, guilt and workarounds.',
+  'feels: the feeling and what causes it.',
+  'These illustrate a hypothesis; they are not quotes from real people. No names, ages, company names or figures that are not in the facts.',
+]
+
 const ASK = {
   canvas: {
     task: `Draft a Business Model Canvas of how the client's business works today, as 9 to 16 short cards, one or two per block. Blocks: ${BLOCK_KEYS.join(', ')}. Describe their existing business, not a product, fix or project to build for them. For ${MONEY_BLOCKS.join(' and ')}, write a card only when the facts or files state it, and never estimate a figure: leave those blocks out otherwise, and the consultant will ask the client.`,
@@ -735,14 +752,34 @@ const ASK = {
     note: 'block is one of the block names given. text: one short belief, a hypothesis, not a fact. wants are emotional, needs are rational, fears include the cost of switching, substitutes are what customers do today instead.',
   },
   personas: {
-    task: "Draft 2 to 4 hypothesis personas for the client's users: the main kinds of people the user intents and the value proposition in CONTEXT describe. Each is a kind of person, never a named or real individual.",
-    shape: '{"personas":[{"who":"...","goals":"...","frustrations":"...","behaviours":"...","context":"...","says":"...","thinks":"...","feels":"...","intents":["U1"]}]}',
-    note: 'who: a short description of the kind of person. says, thinks and feels complete an empathy map with goals (gains), frustrations (pains) and behaviours (does): says is the kind of thing they might say, in your own words; thinks is what they may think but not say; feels is how they may feel. intents: the ids of the user intents in CONTEXT that this persona has, or []. No names, ages or quotes.',
+    // Detailed, in the persona's own voice (user, 2026-12-05: "needs to reflect
+    // what an actual persona would say"). Each part is a short string, joined.
+    task: [
+      "Draft 2 to 4 hypothesis personas for the client's users: the main kinds of people the user intents and the value proposition in CONTEXT describe.",
+      'Each is a kind of person, never a named or real individual.',
+    ].join(' '),
+    shape: PERSONA_SHAPE.replace('}]}', ',"intents":["U1"]}]}'),
+    note: [...PERSONA_NOTE, 'intents: the ids of the user intents in CONTEXT that this persona has, or [].'].join(' '),
   },
   journeys: {
-    task: 'Draft a journey map for the persona in CONTEXT: 4 to 6 stages in order, from first noticing the need to after it is done. For each stage write one short line per lane: actions, thoughts, emotion, touchpoints, pain and opportunities.',
-    shape: '{"stages":[{"stage":"...","actions":"...","thoughts":"...","emotion":"...","feeling":3,"touchpoints":"...","pain":"...","opportunities":"..."}]}',
-    note: 'stage: 2 to 5 words. emotion: a few words for how they feel. feeling: 1 very negative to 5 very positive. Write "" for a lane the facts give no reason for. Never quotes.',
+    // In detail (user, 2026-12-05: "elaborate the details for the journey maps"):
+    // two or three specific points per lane, each a full sentence, not one short line.
+    task: [
+      'Draft a detailed journey map for the persona in CONTEXT: 4 to 6 stages in order, from first noticing the need to after it is done.',
+      'For each stage give 2 or 3 points per lane (actions, thoughts, touchpoints, pain, opportunities), each one full, specific sentence:',
+      'who does what, with which channel, tool or person, and why it matters to them.',
+      'Use the persona, their goals and frustrations, and the client steps in CONTEXT.',
+    ].join(' '),
+    shape: '{"stages":[{"stage":"...","actions":["...","..."],"thoughts":["...","..."],"emotion":"...","feeling":3,"touchpoints":["...","..."],"pain":["...","..."],"opportunities":["...","..."]}]}',
+    note: [
+      'stage: 2 to 5 words. Each point: one sentence of 10 to 25 words, concrete to this persona, not generic.',
+      'actions: what they do, step by step. thoughts: what they ask themselves or weigh up, in the first person.',
+      'touchpoints: the channel, screen, document or person they deal with, and what happens there.',
+      'pain: what goes wrong, slows them down or costs them, and the effect.',
+      'opportunities: what the client could change at this stage and what it would fix.',
+      'emotion: one sentence on how they feel and why. feeling: 1 very negative to 5 very positive.',
+      'Use [] for a lane the facts give no reason for.',
+    ].join(' '),
   },
   heuristics: {
     task: "Review the interface described in CONTEXT (and the screenshots, if any) against Jakob Nielsen's 10 usability heuristics. List 4 to 10 likely usability issues, each a hypothesis to check with real users, not a verdict.",
@@ -811,6 +848,12 @@ export function sectionMessages(section, { facts, files = [], existing = [], con
 function own(v, max = 300) {
   const t = str(v, max)
   return /^(\.{3}|…|n\/?a|none|-)?$/i.test(t) || /^(one short belief|a short verb phrase|the role that does it|tools likely used|why it may be slow|what the user wants|what the screen must)/i.test(t) ? '' : t
+}
+
+/** A persona or empathy-map field: a list of entries (one per line) or one text, up to 600 characters. */
+function voice(v) {
+  const parts = (Array.isArray(v) ? v : [v]).map((x) => own(x, 300)).filter((x) => x.length >= 3)
+  return parts.join('\n').slice(0, 600)
 }
 
 function firstJson(text) {
@@ -912,7 +955,7 @@ export function parseSection(section, text, { existing = [], source = '', known 
       const t = own(x?.who, 160)
       if (!fresh(t)) continue
       const intentIds = (Array.isArray(x?.intents) ? x.intents : []).map((r) => refs[str(r, 12)]).filter(Boolean)
-      drafts.push({ kind: 'personas', text: t, goals: own(x?.goals, 200), frustrations: own(x?.frustrations, 200), behaviours: own(x?.behaviours, 200), context: own(x?.context, 200), says: own(x?.says, 200), thinks: own(x?.thinks, 200), feels: own(x?.feels, 200), intentIds, fields: basedOn(x) })
+      drafts.push({ kind: 'personas', text: t, goals: voice(x?.goals), frustrations: voice(x?.frustrations), behaviours: voice(x?.behaviours), context: voice(x?.context), says: voice(x?.says), thinks: voice(x?.thinks), feels: voice(x?.feels), intentIds, fields: basedOn(x) })
       if (drafts.length === 6) break
     }
   } else if (section === 'journeys') {
@@ -922,11 +965,17 @@ export function parseSection(section, text, { existing = [], source = '', known 
       if (!fresh(name)) continue
       const ref = `st${n++}`
       drafts.push({ kind: 'stage', ref, text: name, personaId })
+      // A lane holds up to three points (a list), or one line from an older answer.
+      const feel = Math.round(Number(x?.feeling))
       for (const lane of LANES) {
-        const v = own(lane.key === 'emotions' ? x?.emotion : x?.[lane.key], 200)
-        if (!v || v.length < 3) continue
-        const feel = Math.round(Number(x?.feeling))
-        drafts.push({ kind: 'cell', stageRef: ref, lane: lane.key, text: v, emotion: lane.key === 'emotions' && feel >= 1 && feel <= 5 ? String(feel) : '', severity: '' })
+        const raw = lane.key === 'emotions' ? x?.emotion : x?.[lane.key]
+        const points = (Array.isArray(raw) ? raw : [raw]).map((v) => own(v, 320)).filter((v) => v && v.length >= 3)
+        const seenHere = new Set()
+        for (const v of points.slice(0, lane.key === 'emotions' ? 1 : 3)) {
+          if (seenHere.has(v.toLowerCase())) continue
+          seenHere.add(v.toLowerCase())
+          drafts.push({ kind: 'cell', stageRef: ref, lane: lane.key, text: v, emotion: lane.key === 'emotions' && feel >= 1 && feel <= 5 ? String(feel) : '', severity: '' })
+        }
       }
       if (n === 8) break
     }

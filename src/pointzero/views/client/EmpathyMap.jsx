@@ -34,13 +34,19 @@ export default function EmpathyMap({ e }) {
 function Quadrant({ q, value, tone = 'bg-page' }) {
   const Icon = ICON[q.key]
   const v = String(value ?? '').trim()
+  // Several entries, one per line (user, 2026-12-05); Says and Thinks read as the persona's voice.
+  const lines = v.split(/\n+/).map((l) => l.trim()).filter(Boolean)
+  const voiced = q.key === 'says' || q.key === 'thinks'
+  const say = (l) => (voiced ? `\u201C${l.replace(/^["\u201C]|["\u201D]$/g, '')}\u201D` : l)
   return (
     <div className={`flex min-h-[84px] flex-col gap-1 p-3 ${tone}`}>
       <span className="inline-flex items-center gap-1.5 text-caption font-semibold text-ink" title={q.hint}>
         <Icon size={14} strokeWidth={1.5} aria-hidden="true" className="text-primary" />
         {q.label}
       </span>
-      {v ? <p className="text-body text-ink">{v}</p> : <p className="text-caption font-normal text-ink-soft">Not known yet: {q.hint.toLowerCase()}.</p>}
+      {lines.length > 1
+        ? <ul className={`flex flex-col gap-1.5 text-body text-ink ${voiced ? '' : 'list-disc pl-5'}`}>{lines.map((l, i) => <li key={i}>{say(l)}</li>)}</ul>
+        : v ? <p className="text-body text-ink">{say(v)}</p> : <p className="text-caption font-normal text-ink-soft">Not known yet: {q.hint.toLowerCase()}.</p>}
     </div>
   )
 }
