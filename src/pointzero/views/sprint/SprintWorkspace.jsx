@@ -233,7 +233,7 @@ export default function SprintWorkspace() {
                 <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
               </nav>
               <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
-                className="min-w-[12rem] max-w-full flex-1 truncate text-h3 font-semibold text-heading" />
+                className="min-w-[12rem] max-w-full flex-1 truncate text-h2 text-heading" />
               {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
               {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
               <StatusChip status={s.running ? 'running' : item.status} />

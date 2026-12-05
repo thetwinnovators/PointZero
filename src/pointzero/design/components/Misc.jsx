@@ -8,7 +8,7 @@ import { lookup } from '../../manifest/index.js'
 /** A white surface with a soft shadow. `interactive` cards (ones you open) lift on hover. */
 export function Card({ as: Tag = 'div', interactive = false, className = '', children, ...rest }) {
   const lift = interactive ? 'transition-[box-shadow,transform,border-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary-soft hover:shadow-raised' : ''
-  return <Tag className={`rounded-md border border-line bg-page shadow-card ${lift} ${className}`} {...rest}>{children}</Tag>
+  return <Tag className={`rounded-xl bg-page shadow-card ${lift} ${className}`} {...rest}>{children}</Tag>
 }
 
 /** A row of mutually exclusive options (e.g. Cards / Table). */

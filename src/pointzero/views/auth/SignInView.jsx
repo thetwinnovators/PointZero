@@ -62,7 +62,7 @@ export default function SignInView() {
   const welcome = provider && step >= 3
 
   return (
-    <TechFrame wide backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
+    <TechFrame wide classic backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
       <main id="main" className="relative flex min-h-screen items-center justify-center px-4 py-10">
         <div className="grid w-full max-w-[980px] overflow-hidden rounded-md border border-line bg-page shadow-raised md:grid-cols-[1fr_1.1fr]">
           {/* The brand side: who you are signing in to, and the hand-off. */}

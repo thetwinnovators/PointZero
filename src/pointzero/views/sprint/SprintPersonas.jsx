@@ -77,7 +77,7 @@ export default function SprintPersonas({ s }) {
         {drafting && <Generating label="Drafting personas from the problem, the answers and the discovery…" />}
 
         {adding && (
-          <div className="rounded-md border border-line bg-page p-4 shadow-card">
+          <div className="rounded-xl bg-page p-4 shadow-card">
             <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona"
               onSave={async (fields) => { await save((it) => addEntry(it, 'personas', fields).item); setAdding(false) }} />
           </div>

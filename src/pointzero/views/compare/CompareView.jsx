@@ -100,7 +100,7 @@ export default function CompareView() {
       )}
       {items && chosen.length < 2 && <p className="text-body text-ink">Choose at least two projects to compare.</p>}
       {cols.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
+        <div className="overflow-x-auto rounded-xl bg-page shadow-card">
           <table className="w-full min-w-[560px] border-collapse">
             <thead>
               <tr className="border-b border-line bg-subtle">

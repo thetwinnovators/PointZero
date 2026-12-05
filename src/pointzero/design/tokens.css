@@ -93,7 +93,10 @@
   --color-line-field: #D3D8DC;
   --color-subtle: #F3F2F4;       /* subtle panels, table stripes */
   --color-canvas: #F3F7F7;       /* the page behind the white cards: a light teal-grey */
-  --color-tray: #F9FBFB;         /* a section's content tray, lighter than the canvas (user, 2026-12-05) */
+  --color-tray: #F9FBFB;
+  /* Secondary buttons are filled, not outlined (user, 2026-12-05: not a wireframe). */
+  --color-control: #E9ECEE;
+  --color-control-hover: #DDE2E5;         /* a section's content tray, lighter than the canvas (user, 2026-12-05) */
 
   --color-primary: #006E74;
   --color-primary-hover: #005974;
@@ -171,7 +174,8 @@
   --shadow-pop: 0 2px 8px rgba(35, 31, 32, 0.08);   /* popovers, menus, the Copilot panel */
   /* Elevation (2026-12-02: cards, buttons and tabs must read as distinct
      objects on the neutral page). Every shadow is ink at low opacity. */
-  --shadow-card: 0 1px 2px rgba(35, 31, 32, 0.03);   /* barely there: hairlines and tone do the work (user, 2026-12-05) */
+  /* Soft depth instead of outlines (user, 2026-12-05: "it shouldn't feel like a wireframe"). */
+  --shadow-card: var(--pz-shadow-card);
   --shadow-bar: 0 -6px 16px -8px rgba(35, 31, 32, 0.16);   /* a bar floating at the bottom of the screen */
   --shadow-raised: 0 8px 20px -6px rgba(35, 31, 32, 0.14), 0 2px 6px rgba(35, 31, 32, 0.06);
   --shadow-button: 0 1px 2px rgba(35, 31, 32, 0.12), inset 0 -1px 0 rgba(35, 31, 32, 0.12);
@@ -193,3 +197,10 @@
      the window with a soft glow. */
   --shadow-control: inset 0 0 0 3px #881E87, inset 0 0 24px rgba(136, 30, 135, 0.28);
 }
+
+/* Card depth, read through --shadow-card. Soft depth instead of outlines on the
+   project pages (user, 2026-12-05: "it shouldn't feel like a wireframe"); home
+   and sign-in keep their barely-there shadow (user, 2026-12-05: "do not change
+   the landing/homepage"; see components/classic.js). */
+:root { --pz-shadow-card: 0 1px 2px rgba(35, 31, 32, 0.04), 0 4px 12px -4px rgba(35, 31, 32, 0.06); }
+.pz-classic { --pz-shadow-card: 0 1px 2px rgba(35, 31, 32, 0.03); }

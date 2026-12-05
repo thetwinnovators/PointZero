@@ -6,8 +6,10 @@
 // (PRD §7.7). `to` renders a router link styled as a button. `pzId` is the
 // Copilot anchor (required by lint at every call site).
 
+import { useContext } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
+import { ClassicContext } from './classic.js'
 
 // Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
 // Button text is semibold (user, 2026-12-03). Square corners (user, 2026-12-05).
@@ -17,9 +19,15 @@ const VARIANTS = {
   // Not ready yet: an outline, no grey fill (user, 2026-12-02).
   // The action fill (tokens.css) with white text (user, 2026-12-04).
   primary: 'border border-action bg-action text-page shadow-button hover:bg-action-hover hover:shadow-raised active:bg-action-pressed active:shadow-button disabled:border-ink-muted disabled:bg-transparent disabled:text-ink-muted aria-disabled:border-ink-muted aria-disabled:bg-transparent aria-disabled:text-ink-muted',
-  // A hairline edge, teal text (user, 2026-12-05: lighter outlines, more polish).
-  secondary: 'border border-line text-primary bg-page shadow-card hover:border-primary-soft hover:bg-primary-tint active:bg-primary-soft disabled:border-line disabled:text-ink-muted disabled:bg-page',
+  // Filled grey, dark text, no outline (user, 2026-12-05: "it shouldn't feel like a wireframe").
+  secondary: 'border border-transparent bg-control text-heading hover:bg-control-hover active:bg-control-hover disabled:bg-subtle disabled:text-ink-muted',
   tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
+  destructive: 'border border-transparent bg-drop-tint text-ink hover:border-drop-accent disabled:bg-subtle disabled:text-ink-muted',
+}
+
+// Home and sign-in keep the outline look (user, 2026-12-05: "do not change the landing/homepage").
+const CLASSIC = {
+  secondary: 'border border-line text-primary bg-page shadow-card hover:border-primary-soft hover:bg-primary-tint active:bg-primary-soft disabled:border-line disabled:text-ink-muted disabled:bg-page',
   destructive: 'border border-line text-ink bg-page shadow-card hover:border-drop-accent hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
 }
 
@@ -35,15 +43,17 @@ const SIZES = {
   icon: 'h-8 w-8 text-body',
 }
 
-function buttonClass({ variant = 'secondary', size = 'md', className = '' } = {}) {
-  return `${BASE} ${VARIANTS[variant] ?? VARIANTS.secondary} ${SIZES[size] ?? SIZES.md} ${className}`
+function buttonClass({ variant = 'secondary', size = 'md', className = '', classic = false } = {}) {
+  const look = (classic && CLASSIC[variant]) || VARIANTS[variant] || VARIANTS.secondary
+  return `${BASE} ${look} ${SIZES[size] ?? SIZES.md} ${className}`
 }
 
 export default function Button({
   pzId, variant = 'secondary', size = 'md', icon: Icon, iconRight: IconRight, loading = false,
   to, type = 'button', disabled, className = '', children, ...rest
 }) {
-  const cls = buttonClass({ variant, size, className })
+  const classic = useContext(ClassicContext)
+  const cls = buttonClass({ variant, size, className, classic })
   const content = (
     <>
       {loading

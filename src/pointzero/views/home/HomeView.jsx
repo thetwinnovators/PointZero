@@ -382,7 +382,7 @@ export default function HomeView() {
   }
 
   return (
-    <TechFrame backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
+    <TechFrame classic backdrop={<Suspense fallback={null}><LandingWaves className="absolute inset-0" /></Suspense>}>
     <div className="mx-auto flex max-w-[1280px] flex-col gap-4 px-6 pb-16 pt-[68px] md:pt-[72px]">
       {/* Centred above the panel (user, 2026-12-02). */}
       <div className="flex flex-col items-center gap-3 text-center">

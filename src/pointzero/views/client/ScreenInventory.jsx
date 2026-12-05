@@ -31,7 +31,7 @@ export default function ScreenInventory({ item }) {
         <Button pzId="users.inventory.md" variant="secondary" size="sm" icon={FileDown} onClick={() => saveBlob(new Blob([inventoryMarkdown(item)], { type: 'text/markdown' }), `${base}.md`)}>Markdown</Button>
         <Button pzId="users.inventory.csv" variant="secondary" size="sm" icon={FileDown} onClick={() => saveBlob(new Blob([inventoryCsv(item)], { type: 'text/csv' }), `${base}.csv`)}>CSV</Button>
       </div>
-      <div className="overflow-x-auto rounded-md border border-line bg-page shadow-card">
+      <div className="overflow-x-auto rounded-xl bg-page shadow-card">
         <table className="w-full min-w-[760px] border-collapse text-left text-body text-ink">
           <thead className="bg-subtle text-caption">
             <tr>{['Screen or step', 'Must let the user', 'Must tell them', 'Serves', 'Tested by', 'Label'].map((h) => <th key={h} scope="col" className="border-b border-line px-3 py-2 font-medium">{h}</th>)}</tr>

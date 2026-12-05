@@ -20,11 +20,10 @@ import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 export function Section({ title, icon: Icon, actions, children, description, id }) {
   const body = useRef(null)
   return (
-    // Panel and tray (user, 2026-12-05: more polish, lighter outlines): a white
-    // panel with a hairline; the title sits in the panel with no rule under it;
-    // the content is a tinted tray inset by 8 px, with no outline.
-    <section id={id} className="scroll-mt-20 rounded-xl border border-line bg-page p-2" aria-labelledby={id ? `${id}-h` : undefined}>
-      <header className="flex flex-wrap items-center gap-3 px-4 pb-3 pt-2">
+    // A white card with soft depth and no outline, the title inside it with no
+    // rule (user, 2026-12-05: "it shouldn't feel like a wireframe").
+    <section id={id} className="scroll-mt-20 rounded-xl bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
+      <header className="flex flex-wrap items-center gap-3 px-6 pb-1 pt-5">
         <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
           {title}
@@ -36,7 +35,7 @@ export function Section({ title, icon: Icon, actions, children, description, id 
             target={body} />
         </div>
       </header>
-      <div ref={body} className="flex flex-col gap-5 rounded-lg bg-tray px-5 py-5">
+      <div ref={body} className="flex flex-col gap-5 px-6 pb-6 pt-4">
         {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
         {children}
       </div>
@@ -242,7 +241,7 @@ export function Stepper({ phases, states, current, onSelect, extra }) {
                 data-pz-entity-id={p.id}
                 aria-disabled={shut || undefined}
                 onClick={() => { if (!shut) onSelect(p.id) }}
-                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden rounded-none border px-3 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'border-line border-b-canvas bg-canvas before:bg-primary' : shut ? 'cursor-not-allowed border-transparent border-b-line before:bg-transparent' : 'border-transparent border-b-line before:bg-transparent hover:bg-canvas hover:before:bg-primary-soft'}`}
+                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden border px-4 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'rounded-t-lg border-transparent border-b-canvas bg-canvas before:bg-primary' : shut ? 'cursor-not-allowed border-transparent border-b-line before:bg-transparent' : 'rounded-t-lg border-transparent border-b-line before:bg-transparent hover:bg-tray'}`}
               >
                 {/* Titles semibold; the number and icon sit on the first line when a title wraps (user, 2026-12-04). */}
                 <span className="flex items-start gap-2 text-body font-semibold text-ink">

@@ -65,7 +65,10 @@ describe('CX and UX research (phase 4)', () => {
     chat.reply = JSON.stringify({ stages: [{ stage: 'Asks for a refill', actions: 'Phones the store', emotion: 'Worried', feeling: 2, pain: 'Nobody answers' }] })
     at('/sprints/c1?phase=research')
     const draft = await screen.findByRole('button', { name: 'Draft the journey' })
-    expect(draft.className).toMatch(/primary/)   // the next step: a persona with no journey
+    // The project's next step is elsewhere (the business model), so the action bar keeps the one
+    // primary and this draft button stays secondary (PZ-UX-011: one primary per screen).
+    expect(screen.getByRole('button', { name: 'Draft the business model' }).className).toMatch(/bg-action/)
+    expect(draft.className).not.toMatch(/bg-action/)
     fireEvent.click(draft)
     await waitFor(() => expect(store.items[0].journeys).toHaveLength(4))
     expect(chat.calls[0].messages[1].content).toMatch(/Persona: Shift worker/)

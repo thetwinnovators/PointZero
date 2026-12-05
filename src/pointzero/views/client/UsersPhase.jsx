@@ -81,7 +81,7 @@ export default function UsersPhase({ s, next }) {
     )
   }
   const valueForm = (initial) => (
-    <div className="rounded-md border border-line bg-page p-3 shadow-card">
+    <div className="rounded-xl bg-page p-3 shadow-card">
       <EntryForm item={item} section="valueProp" initial={initial} onCancel={() => setAddingBlock(null)}
         onSave={async (fields) => { await save((it) => addEntry(it, 'valueProp', fields).item); setAddingBlock(null) }} />
     </div>
@@ -115,7 +115,7 @@ export default function UsersPhase({ s, next }) {
         )}
 
 
-        {section === 'intents' && <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-md border border-line bg-page px-6 py-5 shadow-card">
+        {section === 'intents' && <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-xl bg-page px-6 py-5 shadow-card">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h3 className="text-h3 text-heading">Gaps and conflicts</h3>
             <p className="text-caption font-normal text-ink-soft">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
@@ -146,14 +146,14 @@ export default function UsersPhase({ s, next }) {
         </aside>}
 
         {adding && section === 'intents' && (
-          <div className="rounded-md border border-line bg-page p-4 shadow-card">
+          <div className="rounded-xl bg-page p-4 shadow-card">
             <EntryForm item={item} section="intents" onCancel={() => setAdding(false)} saveLabel="Add intent"
               onSave={async (fields) => { await save((it) => addEntry(it, 'intents', fields).item); setAdding(false) }} />
           </div>
         )}
 
         {adding && section === 'personas' && (
-          <div className="rounded-md border border-line bg-page p-4 shadow-card">
+          <div className="rounded-xl bg-page p-4 shadow-card">
             <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona"
               onSave={async (fields) => { await save((it) => addEntry(it, 'personas', fields).item); setAdding(false) }} />
           </div>

@@ -81,7 +81,7 @@ export default function BusinessPhase({ s, next }) {
       onToRegister={(fields) => addToRegister(s, section, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
   )
   const form = (initial) => (
-    <div className="rounded-md border border-line bg-page p-3 shadow-card">
+    <div className="rounded-xl bg-page p-3 shadow-card">
       <EntryForm item={item} section={section} initial={initial} onCancel={() => setAdding(null)}
         onSave={async (fields) => { await save((it) => addEntry(it, section, fields).item); setAdding(null) }} />
     </div>
@@ -138,7 +138,7 @@ export default function BusinessPhase({ s, next }) {
               const cards = list.filter((e) => e.block === b.key)
               return (
                 <section key={b.key} role="listitem" aria-labelledby={`blk-${b.key}`} data-pz-id="business.canvas.block" data-pz-entity-id={b.key}
-                  className={`flex min-h-[10rem] flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card ${AREA[b.key]}`}>
+                  className={`flex min-h-[10rem] flex-col gap-3 rounded-xl bg-page p-4 shadow-card ${AREA[b.key]}`}>
                   <div className="flex items-start gap-2">
                     <span className="mt-0.5 flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-sm border border-primary bg-primary-tint px-1 font-data text-caption text-ink-soft"
                       title={`Fill in step ${b.n} of ${CANVAS.blocks.length}`}><span className="sr-only">Step </span>{b.n}</span>

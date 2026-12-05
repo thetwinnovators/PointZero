@@ -7,6 +7,8 @@
 // (a model name, an id, a count) in the monospace face. Decoration only: no
 // clicks, nothing read aloud.
 
+import { ClassicContext } from './classic.js'
+
 const CORNER = {
   'top-left': '-left-1.5 -top-1.5',
   'top-right': '-right-1.5 -top-1.5',
@@ -25,14 +27,20 @@ function CornerMark({ corner }) {
 
 /** backdrop: what fills the window behind the page (the landing page's waves, full width and height, user 2026-12-02); the faint grid otherwise. */
 /** wide: the page spans the window with no frame or corner marks (Review, user 2026-12-04: full width). */
-export function TechFrame({ children, className = '', backdrop = null, wide = false }) {
+export function TechFrame({ children, className = '', backdrop = null, wide = false, classic = false }) {
   // overflow-clip, not hidden: it still clips the waves, and sticky bars
-  // inside keep working (user, 2026-12-03).
+  // inside keep working (user, 2026-12-03). `classic` keeps the landing look
+  // on home and sign-in (see classic.js).
   return (
-    <div className="relative isolate overflow-clip">
-      <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'absolute inset-x-0 top-0 -z-10 h-[640px]'}>
-        {backdrop ?? <div className="pz-grid absolute inset-0" />}
-      </div>
+    <ClassicContext.Provider value={classic}>
+    <div className={`relative isolate overflow-clip${classic ? ' pz-classic' : ''}`}>
+      {/* Full-width pages (projects, Ideas, Settings) sit on the plain canvas, no
+          graph-paper grid (user, 2026-12-05: "it shouldn't feel like a wireframe"). */}
+      {(backdrop || !wide) && (
+        <div aria-hidden="true" className={backdrop ? 'fixed inset-0 -z-10 pz-fade-bottom' : 'absolute inset-x-0 top-0 -z-10 h-[640px]'}>
+          {backdrop ?? <div className="pz-grid absolute inset-0" />}
+        </div>
+      )}
       {wide ? <div className={`relative w-full ${className}`}>{children}</div> : (
         <div className={`relative mx-auto max-w-[1280px] md:my-4 md:border md:border-page ${className}`}>
           <CornerMark corner="top-left" />
@@ -43,6 +51,7 @@ export function TechFrame({ children, className = '', backdrop = null, wide = fa
         </div>
       )}
     </div>
+    </ClassicContext.Provider>
   )
 }
 

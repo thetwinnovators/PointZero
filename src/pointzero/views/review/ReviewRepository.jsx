@@ -94,7 +94,7 @@ function Card({ e, project, busy, onDecide, onOpen, onShow }) {
   const canApprove = inline(e, 'approve')
   const canDismiss = inline(e, 'dismiss')
   return (
-    <li data-pz-id="review.hub.item" data-pz-entity-id={e.key} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4 shadow-card">
+    <li data-pz-id="review.hub.item" data-pz-entity-id={e.key} className="flex flex-col gap-3 rounded-xl bg-page p-4 shadow-card">
       {/* Which project it belongs to, on every card (user, 2026-12-04). */}
       <p className="flex items-center gap-1.5 text-caption font-semibold text-primary">
         <FolderOpen size={14} strokeWidth={1.5} aria-hidden="true" /><span className="sr-only">Project: </span>{project}

@@ -264,7 +264,7 @@ function AddPainCard({ onAdd }) {
         type="button"
         data-pz-id="analyse.ideation.add-pain"
         onClick={() => setOpen(true)}
-        className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-sm border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:border-primary hover:bg-primary-tint"
+        className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:border-primary hover:bg-primary-tint"
       >
         <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         <span className="text-caption font-medium">Add pain point</span>

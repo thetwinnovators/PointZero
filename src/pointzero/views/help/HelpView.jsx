@@ -25,7 +25,7 @@ export default function HelpView() {
             <DataChip label="Agent .0 actions">{manifest.actions.length}</DataChip>
           </div>
         </div>
-        <div className="rounded-md border border-line bg-page p-4 shadow-card">
+        <div className="rounded-xl bg-page p-4 shadow-card">
           <HelpBrowser initialQuery={params.get('q') ?? ''} />
         </div>
       </div>

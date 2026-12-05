@@ -87,7 +87,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
         data-pain-id={id}
         onClick={handleClick}
         className={[
-          'relative flex min-h-[100px] flex-col items-start gap-1 rounded-sm p-3 text-left text-ink shadow-raised transition-[box-shadow,opacity,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-pop',
+          'relative flex min-h-[100px] flex-col items-start gap-1 rounded-[2px] p-3 text-left text-ink shadow-raised transition-[box-shadow,opacity,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-pop',
           noteColor ? '' : bg,
           stateClasses,
         ].join(' ')}
@@ -122,7 +122,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={['relative w-full max-w-lg rounded-md p-7 text-ink shadow-pop', noteColor ? '' : bg].join(' ')}
+            className={['relative w-full max-w-lg rounded-[2px] p-7 text-ink shadow-pop', noteColor ? '' : bg].join(' ')}
             style={noteStyle}
           >
             <div className="absolute right-3 top-3">

@@ -173,7 +173,7 @@ export default function FramePhase({ s }) {
         )}
 
         {offer && (
-          <div data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 rounded-md border border-line bg-page px-4 py-4 shadow-card">
+          <div data-pz-id="frame.brief-problem" role="region" aria-label="The problem, as the brief describes it" className="flex flex-col gap-3 rounded-xl bg-page px-4 py-4 shadow-card">
             <p className="text-body font-semibold text-heading">The problem, as the brief describes it</p>
             <p className="max-w-[80ch] text-body text-ink">{offer.text}</p>
             <p className="text-caption font-normal text-ink-soft">From {offer.names.join(', ')}. Use it as the problem in your words, or keep yours.</p>
