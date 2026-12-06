@@ -46,7 +46,11 @@ export function locate(anchor, entity = null) {
   if (!anchor || typeof document === 'undefined') return null
   const all = [...document.querySelectorAll(`[data-pz-id="${css(anchor)}"]`)].filter((e) => !e.closest('[data-pz-guide]'))
   const pick = entity ? all.filter((e) => e.dataset.pzEntityId === String(entity)) : all
-  return pick.find((e) => e.getClientRects().length > 0) ?? pick[0] ?? null
+  const seen = pick.find((e) => e.getClientRects().length > 0)
+  if (seen) return seen
+  // On a page part that is hidden (a Define tab): ask it to open (user, 2026-12-06).
+  pick[0]?.dispatchEvent(new CustomEvent('pz:reveal', { bubbles: true }))
+  return pick[0] ?? null
 }
 
 /**

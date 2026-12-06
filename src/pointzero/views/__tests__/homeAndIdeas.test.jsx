@@ -152,7 +152,7 @@ describe('IdeasView', () => {
     const card = (await screen.findByRole('link', { name: 'Alpha' })).closest('article')
     expect(within(card).getByText('80')).toBeTruthy()
     expect(within(card).getByLabelText('5 of 5 pillars scored')).toBeTruthy()
-    expect(within(card).getByRole('meter', { name: 'Evidence coverage' }).getAttribute('aria-valuetext')).toBe('0 of 5 pillars backed')
+    expect(within(card).getByLabelText('0 of 5 pillars backed')).toBeTruthy()   // the number only, no bar (user, 2026-12-05)
     expect(within(card).getByText('Validate')).toBeTruthy()     // capped: no evidence
     expect(screen.queryByText(/Suggested by Agent .0/)).toBeNull()                // Scout's ideas wait on Review (user, 2026-12-04)
     expect(screen.getAllByRole('article').filter((a) => a.dataset.pzEntity === 'sprint')).toHaveLength(2)

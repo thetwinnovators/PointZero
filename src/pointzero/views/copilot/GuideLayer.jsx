@@ -487,7 +487,7 @@ export default function GuideLayer() {
       )}
 
       {g.sheet && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/30 p-4" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/60 p-4" data-pz-id="guide.sheet.backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSheet() }}>
           {/* Wider, with the keys drawn as keys and a Mac / Windows switch (user, 2026-12-03). */}
           <div ref={sheetRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sheet-title" className="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-md border border-line bg-page p-6 shadow-pop">
             <div className="mb-5 flex flex-wrap items-center gap-3">

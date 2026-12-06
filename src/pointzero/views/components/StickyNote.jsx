@@ -18,7 +18,7 @@ const CATEGORY_ICONS = {
 // Pastel paper with no outline, in four colours shared out by the note's id so
 // a note keeps its colour. Severity is the icon and the word, never the colour.
 
-const NOTE_BG = ['bg-note-yellow', 'bg-note-teal', 'bg-note-magenta', 'bg-note-blush']
+const NOTE_BG = ['bg-note-teal', 'bg-note-magenta', 'bg-note-aqua', 'bg-note-lilac', 'bg-note-yellow', 'bg-note-sky', 'bg-note-blush', 'bg-note-coral']
 function noteBg(id) {
   let h = 0
   for (const ch of String(id ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -87,34 +87,38 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
         data-pain-id={id}
         onClick={handleClick}
         className={[
-          'relative flex min-h-[100px] flex-col items-start gap-1 rounded-[2px] p-3 text-left text-ink shadow-raised transition-[box-shadow,opacity,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-pop',
+          // Two states (user, 2026-12-05, mockup): a flat rounded note; on hover
+          // or focus its body lifts off the paper as a lighter inner card.
+          'group/note relative flex aspect-square flex-col items-stretch gap-0.5 overflow-hidden rounded-xs p-1.5 text-left text-ink shadow-card outline-none transition-[box-shadow,opacity] duration-200 ease-out-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
           noteColor ? '' : bg,
           stateClasses,
         ].join(' ')}
         style={noteStyle}
       >
-        {/* Severity + category — top row */}
-        <span className="flex w-full items-center gap-1.5 text-caption font-medium text-ink">
+        {/* Severity + category — top row, on the paper */}
+        <span className="flex w-full items-center gap-1.5 px-2.5 pb-0.5 pt-1.5 text-caption font-medium text-ink">
           <SevIcon size={14} strokeWidth={1.5} aria-hidden="true" />
           {sevLabel}
           {Icon && <Icon size={14} strokeWidth={1.5} className="ml-auto" aria-label={category} />}
         </span>
 
-        <span className="block text-body font-semibold text-ink">{title}</span>
+        <span className="flex min-h-0 flex-1 flex-col gap-1 rounded-xs px-2.5 pb-2.5 pt-1.5 transition-[background-color,box-shadow,transform,translate] duration-300 ease-out-soft group-hover/note:-translate-y-1 group-hover/note:bg-page/45 group-hover/note:shadow-lift group-focus-visible/note:bg-page/45 group-focus-visible/note:shadow-lift motion-reduce:transform-none">
+          <span className="line-clamp-3 block text-body font-semibold text-ink">{title}</span>
 
-        {description && (
-          <span className="line-clamp-2 block text-caption font-normal text-ink-soft">{description}</span>
-        )}
+          {description && (
+            <span className="line-clamp-3 block text-caption font-normal text-ink/80">{description}</span>
+          )}
 
-        {affectedPersona && (
-          <span className="mt-auto block text-caption font-normal text-ink-soft">{affectedPersona}</span>
-        )}
+          {affectedPersona && (
+            <span className="mt-auto block truncate text-caption font-normal text-ink">{affectedPersona}</span>
+          )}
+        </span>
       </button>
 
       {/* ── Expanded overlay ───────────────────────────────────────────────────── */}
       {expanded && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-6"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-6"
           data-pz-id="analyse.ideation.note-backdrop"
           onClick={(e) => { if (e.target === e.currentTarget) handleClose(e) }}
         >
@@ -122,8 +126,9 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={['relative w-full max-w-lg rounded-[2px] p-7 text-ink shadow-pop', noteColor ? '' : bg].join(' ')}
-            style={noteStyle}
+            className="relative w-full max-w-lg rounded-xs border-t-8 bg-page p-7 text-ink shadow-pop"
+            // The note's own colour: its token (bg-note-yellow → --color-note-yellow) or the colour picked for it.
+            style={{ borderTopColor: noteColor ?? `var(--color-${bg.slice(3)})` }}
           >
             <div className="absolute right-3 top-3">
               <Button pzId="analyse.ideation.note-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={handleClose} data-pz-entity-id={id} />
@@ -145,12 +150,12 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
             )}
 
             {affectedPersona && (
-              <div className="mt-1 border-t border-line pt-4 text-caption font-normal text-ink-soft">
+              <div className="mt-1 border-t border-line pt-4 text-caption font-normal text-ink">
                 Affected persona: <span className="font-semibold">{affectedPersona}</span>
               </div>
             )}
 
-            <div className="mt-3 text-caption font-normal text-ink-soft"><span className="pz-code">{id}</span></div>
+            <div className="mt-3 text-caption font-normal text-ink"><span className="pz-code">{id}</span></div>
 
             {/* Edit what the AI wrote (user, 2026-12-03). */}
             {onEdit && (
@@ -160,7 +165,7 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
               </div>
             )}
 
-            <div className="mt-4 text-center text-caption font-normal text-ink-soft">
+            <div className="mt-4 text-center text-caption font-normal text-ink">
               Press <kbd className="rounded-xs border border-line bg-page px-1 py-0.5 text-caption">Esc</kbd> or click outside to close
             </div>
           </div>

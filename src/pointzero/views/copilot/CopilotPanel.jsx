@@ -34,17 +34,10 @@ import { loadImageSettings } from '../../core/imageGen.js'
 import { FileText, ExternalLink } from 'lucide-react'
 import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { manifest } from '../../manifest/index.js'
+import { quickReplies } from '../../core/copilot/quickReplies.js'
 
-const QUICK = {
-  none: ['/do', 'How do I start a project?', 'What does the verdict mean?'],
-  composer: ['/do', '/improve', '/improve title'],
-  define: ['/improve', '/improve title', 'What makes a good problem statement?'],
-  analyse: ['/retry', '/explain stage 4', 'Summarise the analysis'],
-  decide: ['Why this verdict?', 'What would make this Build?', '/evidence Viability'],
-  build: ['/prd', '/export'],
-}
 
-const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review', compare: '/compare' }
+const ROUTES = { ideas: '/ideas', home: '/', settings: '/settings', help: '/help', review: '/review' }
 
 /** Controls an answer mentions, as Show me buttons (SM-1): explicit targets, then referenced controls. */
 function showMeTargets(m) {
@@ -128,8 +121,7 @@ export default function CopilotPanel() {
     navigate: (to) => ROUTES[to] && routerNavigate(ROUTES[to]),
   }, [host, routerNavigate])
 
-  const navigateAnywhere = useCallback((to, args = {}) => {
-    if (to === 'compare' && Array.isArray(args.ids) && args.ids.length) { routerNavigate(`/compare?ids=${args.ids.map(encodeURIComponent).join(',')}`); return }
+  const navigateAnywhere = useCallback((to) => {
     if (ROUTES[to]) { routerNavigate(ROUTES[to]); return }
     adapter.navigate?.(to)
   }, [adapter, routerNavigate])
@@ -305,7 +297,8 @@ export default function CopilotPanel() {
   }, [open, shown])
 
   if (!open && !shown) return null
-  const quick = QUICK[host?.kind === 'composer' ? 'composer' : host?.phase ?? 'none'] ?? QUICK.none
+  // From the last answer, the project and what you already asked (user, 2026-12-06).
+  const quick = quickReplies({ kind: host?.kind ?? null, phase: host?.phase ?? null, item: host?.kind === 'sprint' ? host.latest?.() : null, messages, running: busy })
 
   return (
     <aside
@@ -314,19 +307,19 @@ export default function CopilotPanel() {
       data-pz-id="copilot.panel"
       data-state={open ? 'open' : 'closed'}
       inert={!open || undefined}
-      className="pz-panel fixed bottom-0 right-0 top-0 z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-copilot bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-screen lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
+      className="pz-panel fixed bottom-0 right-0 top-0 z-40 flex w-full max-w-[420px] flex-col overflow-hidden border-l border-line bg-page shadow-raised lg:sticky lg:bottom-auto lg:right-auto lg:z-10 lg:h-screen lg:w-[400px] lg:max-w-none lg:flex-shrink-0 lg:flex-row lg:justify-end"
       onKeyDown={(e) => { if (e.key === 'Escape' && !busy && !inControl) setPanelOpen(false) }}
     >
       {/* Fixed width beside the page, so the content slides rather than squeezes while the panel grows. */}
       <div className="pz-panel-body flex min-h-0 w-full flex-1 flex-col lg:w-[400px] lg:flex-none">
       {/* Tabs (user, 2026-12-02): Ask Agent .0 and Help; Project audit next to Help (user, 2026-12-04). */}
-      <header className="flex items-end gap-1 border-b border-line px-3 pt-2">
+      <header className="flex items-end gap-1 border-b border-line px-4 pt-3">
         <div role="tablist" aria-label="Agent .0 window" className="-mb-px flex">
           {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp], ['audit', 'Project audit', History]].map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
               data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
-              className={`inline-flex h-10 items-center gap-1.5 border-b-2 px-3 text-body transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot font-semibold text-ink' : 'border-transparent text-ink hover:border-ink-muted'}`}>
-              {Icon ? <><Icon size={16} strokeWidth={1.5} className={tab === id ? 'text-copilot' : ''} aria-hidden="true" />{label}</> : (
+              className={`inline-flex h-12 items-center gap-1.5 border-b-4 px-4 text-body font-semibold text-heading transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot' : 'border-transparent hover:border-line-field'}`}>
+              {Icon ? label : (
                 // "Agent" and then the .0 mark, as on the header button (user, 2026-12-04).
                 <><span aria-hidden="true">Ask Agent</span><LogoMark size={18} className="-ml-0.5" /><span className="sr-only">{label}</span></>
               )}
@@ -354,7 +347,7 @@ export default function CopilotPanel() {
         </div>
       )}
 
-      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" aria-live="polite">
+      <div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-subtle/60 px-4 py-3" aria-live="polite">
         {messages.length === 0 && (
           <div className="flex flex-col gap-2 text-body text-ink">
             <p>Ask how to do something, why the verdict is what it is, or have Agent .0 draft text for you to review. It never sets the score or the verdict, and nothing changes until you apply it.</p>
@@ -362,7 +355,7 @@ export default function CopilotPanel() {
           </div>
         )}
         {messages.map((m) => (m.role === 'user' ? (
-          <p key={m.id} className="self-end rounded-md bg-subtle px-3 py-2 text-body text-ink">{m.text}</p>
+          <p key={m.id} className="self-end rounded-md bg-page px-3 py-2 text-body text-ink shadow-card">{m.text}</p>
         ) : (
           <div key={m.id} className="flex flex-col gap-2">
             {m.text && <p className="whitespace-pre-wrap text-body text-ink">{m.text}</p>}
@@ -394,7 +387,7 @@ export default function CopilotPanel() {
                 {showMeTargets(m).map((t) => (
                   <button key={`${t.anchor}|${t.entity ?? ''}`} type="button" data-pz-id="copilot.show-me" data-pz-entity-id={t.anchor}
                     onClick={() => showMe(t.anchor, { entity: t.entity })}
-                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot px-2 text-caption text-ink-soft hover:bg-copilot-tint">
+                    className="inline-flex h-7 items-center gap-1 rounded-sm border border-copilot/30 px-2 text-caption text-ink-soft hover:bg-copilot-tint">
                     <Crosshair size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />Show me: {t.label}
                   </button>
                 ))}
@@ -444,30 +437,32 @@ export default function CopilotPanel() {
         <DoItPanel />
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
-        <div className="flex flex-wrap gap-1">
+      <div className="flex flex-col gap-3 border-t border-line bg-page px-4 py-4">
+        <div className="flex flex-wrap gap-2">
           {quick.map((q) => (
             <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
-              className="h-7 rounded-pill border border-copilot bg-copilot-tint px-2.5 text-caption text-ink-soft transition-colors duration-150 hover:bg-page disabled:opacity-60">{q}</button>
+              className="h-8 rounded-pill border border-copilot bg-page px-3 text-caption text-ink transition-colors duration-150 hover:bg-copilot-tint disabled:opacity-60">{q}</button>
           ))}
-        </div>
-        {/* Speak the message instead of typing it (user, 2026-12-03); added after what is already there. */}
-        <div className="flex justify-end">
-          <DictateButton pzId="copilot.dictate" name="Dictate a message to Agent .0" disabled={busy}
-            onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>
           <label htmlFor="copilot-input" className="sr-only">Message Agent .0</label>
+          {/* The box holds the message and, bottom right, Dictate (user, 2026-12-05, mockup). */}
+          <div className="flex min-w-0 flex-1 flex-col rounded-xs border border-line-field bg-page focus-within:border-primary focus-within:ring-2 focus-within:ring-focus">
           <textarea
             id="copilot-input" ref={inputRef} data-pz-id="copilot.input" rows={2} value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input) } }}
             placeholder="Ask, or type / for commands"
-            className="min-h-9 flex-1 resize-none rounded-md border border-ink-muted bg-page px-2 py-1.5 text-body text-ink"
+            className="min-h-9 w-full resize-none bg-transparent px-3 pt-2 text-body text-ink outline-none"
           />
+          <div className="flex justify-end px-2 pb-1">
+            <DictateButton pzId="copilot.dictate" name="Dictate a message to Agent .0" disabled={busy}
+              onText={(t) => { setInput((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t)); inputRef.current?.focus() }} />
+          </div>
+          </div>
           {busy
-            ? <Button pzId="copilot.stop" variant="destructive" size="icon" icon={Square} aria-label="Stop" onClick={() => abortRef.current?.abort()} />
-            : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} />}
+            ? <Button pzId="copilot.stop" variant="destructive" size="icon" icon={Square} aria-label="Stop" onClick={() => abortRef.current?.abort()} className="h-12! w-12! rounded-xs!" />
+            : <Button pzId="copilot.send" type="submit" variant="primary" size="icon" icon={Send} aria-label="Send" disabled={!input.trim()} className="h-12! w-12! rounded-xs! border-transparent! bg-bar! text-page! hover:bg-bar/85!" />}
         </form>
       </div>
       </div>

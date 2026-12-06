@@ -19,22 +19,27 @@ import { outputRows, outputCounts, planOf, selectionOf, changePath, keepAsIs, de
 import { recommend } from '../../core/questionnaire.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 
+// Each status: an icon, a word, a tinted pill and the card's edge, so done,
+// stale and not started tell apart at a glance (user, 2026-12-06), never by
+// colour alone.
 const MARK = {
-  'not-started': { icon: Circle, cls: 'text-ink' },
-  'in-progress': { icon: Loader2, cls: 'text-primary animate-spin' },
-  done: { icon: CheckCircle2, cls: 'text-build' },
-  'needs-review': { icon: ClipboardCheck, cls: 'text-park-accent' },
-  stale: { icon: AlertTriangle, cls: 'text-drop-accent' },
+  'not-started': { icon: Circle, cls: 'text-ink-soft', pill: 'bg-subtle', edge: 'var(--color-line)' },
+  'in-progress': { icon: Loader2, cls: 'text-primary animate-spin', pill: 'bg-primary-tint', edge: 'var(--color-primary)' },
+  done: { icon: CheckCircle2, cls: 'text-build', pill: 'bg-build-tint', edge: 'var(--color-build)' },
+  'needs-review': { icon: ClipboardCheck, cls: 'text-park-accent', pill: 'bg-park-tint', edge: 'var(--color-park-accent)' },
+  stale: { icon: AlertTriangle, cls: 'text-drop-accent', pill: 'bg-drop-tint', edge: 'var(--color-drop-accent)' },
+  skipped: { icon: CircleDashed, cls: 'text-ink-soft', pill: 'bg-subtle', edge: 'var(--color-line)' },
 }
+const ORDER = ['stale', 'needs-review', 'in-progress', 'not-started', 'done']
 
-/** The status as an icon and a word, never colour alone. */
-function StatusMark({ status }) {
+/** The status as an icon and a word on a tinted pill. */
+function StatusMark({ status, label }) {
   const m = MARK[status] ?? MARK['not-started']
   const Icon = m.icon
   return (
-    <span className="inline-flex items-center gap-1.5 text-caption font-medium text-ink">
-      <Icon size={14} strokeWidth={1.5} className={m.cls} aria-hidden="true" />
-      {STATUS[status]?.label ?? status}
+    <span className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-pill px-2.5 text-caption font-semibold text-heading ${m.pill}`}>
+      <Icon size={14} strokeWidth={2} className={m.cls} aria-hidden="true" />
+      {label ?? STATUS[status]?.label ?? status}
     </span>
   )
 }
@@ -47,11 +52,15 @@ const PHASE_NAME = {
 function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
   const stageOut = row.kind === 'stage'
   const canRegenerate = !!onRegenerate && stageOut && row.home && (row.status === 'stale' || row.status === 'done') && !busy
+  const mark = row.skip ? 'skipped' : row.status
   return (
-    <li data-pz-id="outputs.row" data-output={row.key} className="flex flex-col gap-2 border-b border-line px-6 py-4 last:border-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="text-body font-medium text-ink">{row.name}</span>
-        {row.skip ? <span className="inline-flex items-center gap-1.5 text-caption font-medium text-ink"><CircleDashed size={14} strokeWidth={1.5} aria-hidden="true" />Skipped for now</span> : <StatusMark status={row.status} />}
+    // Its own white card, its top edge in the status colour (user, 2026-12-06).
+    <li data-pz-id="outputs.row" data-output={row.key} data-status={mark}
+      className="flex flex-col gap-3 rounded-xs border-t-4 bg-page px-5 py-4 shadow-card"
+      style={{ borderTopColor: (MARK[mark] ?? MARK['not-started']).edge }}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-body font-semibold text-heading">{row.name}</span>
+        {row.skip ? <StatusMark status="skipped" label="Skipped for now" /> : <StatusMark status={row.status} />}
       </div>
       {row.note && <p className="text-caption font-normal text-ink-soft">{row.note}</p>}
       {row.autoAdded && row.reason && <p className="text-caption font-normal text-ink-soft">Added for you: {row.reason}</p>}
@@ -63,13 +72,13 @@ function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
       {(row.home || canRegenerate || row.status === 'stale') && (
         <div className="flex flex-wrap gap-2">
           {row.home && (
-            <Button pzId="outputs.show" data-pz-entity-id={row.key} size="sm" variant="secondary" onClick={() => onShow(row.home)}>
+            <Button pzId="outputs.show" data-pz-entity-id={row.key} size="sm" variant="tertiary" onClick={() => onShow(row.home)}>
               Show me: {PHASE_NAME[row.home] ?? row.home}
             </Button>
           )}
           {canRegenerate && (
-            <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant={row.status === 'stale' ? 'secondary' : 'tertiary'} onClick={() => onRegenerate(row.ref)}>
-              Regenerate {row.name}
+            <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant={row.status === 'stale' ? 'secondary' : 'tertiary'} aria-label={`Regenerate ${row.name}`} onClick={() => onRegenerate(row.ref)}>
+              Regenerate
             </Button>
           )}
           {row.status === 'stale' && (
@@ -143,7 +152,7 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
       <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Your outputs: {summary}
       </Button>
-      <Dialog open={open} onClose={close} pzId="outputs.panel" width="max-w-[760px]" title={editing ? 'Edit your path' : 'Your outputs'}
+      <Dialog open={open} onClose={close} pzId="outputs.panel" width={editing ? 'max-w-[760px]' : 'max-w-[1100px]'} surface="bg-canvas" title={editing ? 'Edit your path' : 'Your outputs'}
         description={editing
           ? 'Add or remove outputs. What is already made stays on the project; only new steps start from the beginning.'
           : 'What your path makes, and where each output stands. Statuses are worked out by PointZero from the project.'}
@@ -152,16 +161,21 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
           <EditPath item={item} onCancel={() => setEditing(false)} onSave={save} />
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3">
-              <p className="text-body text-ink">
-                {summary}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`}
-              </p>
-              {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
-              <div className="flex flex-wrap gap-2">
-                <Button pzId="outputs.edit" variant="secondary" size="sm" onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* A count per status, in the cards' colours. */}
+              <ul aria-label="Outputs by status" className="flex flex-wrap gap-2">
+                {ORDER.map((st) => {
+                  const n = rows.filter((r) => !r.skip && r.status === st).length
+                  return n ? <li key={st}><StatusMark status={st} label={`${STATUS[st]?.label ?? st}: ${n}`} /></li> : null
+                })}
+              </ul>
+              <Button pzId="outputs.edit" variant="secondary" size="sm" className="ml-auto" onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
             </div>
-            <ol className="-mx-6 flex flex-col border-t border-line">
+            <p className="text-caption font-normal text-ink-soft">
+              {summary}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`}
+            </p>
+            {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
+            <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {rows.map((r) => (
                 <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating}
                   onShow={(phase) => { close(); onShow(phase) }}

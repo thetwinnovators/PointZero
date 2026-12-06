@@ -1,0 +1,33 @@
+{
+  "components": [
+    {
+      "id": "decide.whatif.pillar",
+      "label": "What if: pillar score",
+      "description": "A pillar slider in What if, in Decide.",
+      "does": "Tries another score for that pillar and shows the score and verdict PointZero's code would give.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Move it, read the result, Reset to go back. Nothing is saved.",
+      "explain": "Evidence is not simulated: Build still needs backed evidence on 60% of the pillars."
+    },
+    {
+      "id": "decide.whatif.reset",
+      "label": "Reset",
+      "description": "Reset, in What if.",
+      "does": "Puts every slider back to the project's real scores.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Nothing was saved anyway.",
+      "explain": "The project's own score and verdict never changed."
+    }
+  ],
+  "concepts": [
+    {
+      "id": "concept.what-if",
+      "term": "What if",
+      "definition": "A simulation in Decide: try other pillar scores and see the score and verdict PointZero's own calculation would give. Nothing is saved, and evidence is not simulated."
+    }
+  ]
+}

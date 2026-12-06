@@ -25,13 +25,14 @@ import CopyButton from '../../ui/CopyButton.jsx'
  * should see which project tab the invited user is on"). Inside the tab's
  * button, so plain marks, not buttons; the tab's name says who for screen readers.
  */
-export function PhaseTeam({ members, phase }) {
+export function PhaseTeam({ members, phase, tab = null, firstTab = null }) {
   const presence = usePresence()
-  const on = members.filter((m) => presence.people[m.id]?.here && presence.people[m.id]?.phase === phase)
+  // With `tab`: only those on that tab of the phase (they start on `firstTab`).
+  const on = members.filter((m) => { const p = presence.people[m.id]; return p?.here && p.phase === phase && (tab == null || (p.tab ?? firstTab) === tab) })
   if (!on.length) return null
   const shown = on.slice(0, 4)
   return (
-    <span data-pz-id="team.phase.avatars" className="flex shrink-0 items-center -space-x-1.5" title={`On this phase: ${on.map((m) => m.name).join(', ')}`}>
+    <span data-pz-id="team.phase.avatars" className="flex shrink-0 items-center -space-x-1.5" title={`On this ${tab ? 'tab' : 'phase'}: ${on.map((m) => m.name).join(', ')}`}>
       {shown.map((m) => {
         const c = colourOf(m)
         const followed = presence.following === m.id
@@ -42,7 +43,7 @@ export function PhaseTeam({ members, phase }) {
         )
       })}
       {on.length > shown.length && <span aria-hidden="true" className="pl-2 text-caption text-ink-soft">+{on.length - shown.length}</span>}
-      <span className="sr-only">On this phase: {on.map((m) => m.name).join(', ')}</span>
+      <span className="sr-only">On this {tab ? 'tab' : 'phase'}: {on.map((m) => m.name).join(', ')}</span>
     </span>
   )
 }
@@ -267,10 +268,15 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             {picked && (
               <>
                 <p className="text-caption font-normal text-ink">Tools for {roleLabel(picked.role).toLowerCase()}: {toolsFor(picked.role).map((t) => t.name).join(', ')}.</p>
-                <div className="flex items-start gap-2 rounded-md border border-line bg-subtle px-3 py-2">
-                  <pre className="min-w-0 flex-1 overflow-x-auto font-data text-caption text-ink">{configFor(picked)}</pre>
-                  <CopyButton pzId="team.claude.config.copy" text={configFor(picked)} label="Copy connector settings" />
-                </div>
+                <details className="group rounded-xs border border-line bg-subtle">
+                  <summary className="cursor-pointer list-none px-3 py-2 text-caption font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">Show connector settings</span><span className="hidden group-open:inline">Hide connector settings</span>
+                  </summary>
+                  <div className="flex items-start gap-2 border-t border-line px-3 py-2">
+                    <pre className="min-w-0 flex-1 overflow-x-auto font-data text-caption text-ink">{configFor(picked)}</pre>
+                    <CopyButton pzId="team.claude.config.copy" text={configFor(picked)} label="Copy connector settings" />
+                  </div>
+                </details>
                 <p className="text-caption font-normal text-ink-soft">{CONNECTOR.transport} at {CONNECTOR.url} (simulated).</p>
               </>
             )}

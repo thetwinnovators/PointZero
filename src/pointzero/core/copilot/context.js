@@ -60,7 +60,6 @@ const PAGES = [
   [/^\/settings/, 'Settings (the local model and web research)'],
   [/^\/help/, 'Help, the guide to every part of PointZero'],
   [/^\/review/, 'Review, the items waiting for the person across projects'],
-  [/^\/compare/, 'Compare, projects side by side'],
 ]
 
 /**

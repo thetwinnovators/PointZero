@@ -76,6 +76,9 @@
   --text-chip: 13px;
   --text-chip--line-height: 18px;
   --text-chip--font-weight: 500;
+  --text-eyebrow: 10px;               /* the project card's label, e.g. LOCAL RESEARCH ONLY (user, 2026-12-05) */
+  --text-eyebrow--line-height: 14px;
+  --text-eyebrow--font-weight: 600;
 
   /* ── Colour: brand and neutrals (PRD §7.3–7.4) ────────────────────────── */
   --color-page: #FFFFFF;
@@ -93,10 +96,10 @@
   --color-line-field: #D3D8DC;
   --color-subtle: #F3F2F4;       /* subtle panels, table stripes */
   --color-canvas: #F3F7F7;       /* the page behind the white cards: a light teal-grey */
-  --color-tray: #F9FBFB;
-  /* Secondary buttons are filled, not outlined (user, 2026-12-05: not a wireframe). */
-  --color-control: #E9ECEE;
-  --color-control-hover: #DDE2E5;         /* a section's content tray, lighter than the canvas (user, 2026-12-05) */
+  --color-bar: #171D2E;          /* the app bar (user, 2026-12-05, mockup) */
+  --color-bar-control: #2E3341;  /* square buttons and search on the bar */
+  --color-open: #038EA1;         /* "Open project" on the project cards (user, 2026-12-05); 3.9:1 on white */
+  --color-tray: #F9FBFB;         /* a soft hover and inset fill, lighter than the canvas (user, 2026-12-05) */
 
   --color-primary: #006E74;
   --color-primary-hover: #005974;
@@ -134,10 +137,14 @@
   --color-drop-accent: #F92C1F;  /* also errors and the destructive action */
 
   /* ── Colour: sticky notes (user, 2026-12-03: pastel teal, yellow, magenta, blush) ── */
-  --color-note-teal: #D4EFEF;
-  --color-note-yellow: #FFF3BF;
-  --color-note-magenta: #F6DCF1;
-  --color-note-blush: #FCE5E0;
+  --color-note-teal: #CEFFF1;      /* mint */
+  --color-note-yellow: #FFF1D0;    /* sand */
+  --color-note-magenta: #FFD0EC;   /* pink */
+  --color-note-blush: #FFD8CA;     /* peach */
+  --color-note-aqua: #CDFDFE;
+  --color-note-lilac: #E7D5FF;
+  --color-note-sky: #CBEDFE;
+  --color-note-coral: #FECACB;
 
   /* ── Colour: teammates' cursors and avatar outlines (team simulation, user, 2026-12-04).
      Five clearly different hues, each dark enough for white name tags. ── */
@@ -178,6 +185,7 @@
   --shadow-card: var(--pz-shadow-card);
   --shadow-bar: 0 -6px 16px -8px rgba(35, 31, 32, 0.16);   /* a bar floating at the bottom of the screen */
   --shadow-raised: 0 8px 20px -6px rgba(35, 31, 32, 0.14), 0 2px 6px rgba(35, 31, 32, 0.06);
+  --shadow-lift: 0 22px 40px -16px rgba(35, 31, 32, 0.30), 0 6px 14px -6px rgba(35, 31, 32, 0.12);   /* a card's inner panel lifted on hover */
   --shadow-button: 0 1px 2px rgba(35, 31, 32, 0.12), inset 0 -1px 0 rgba(35, 31, 32, 0.12);
   --shadow-tab: 0 1px 2px rgba(35, 31, 32, 0.12), 0 0 0 1px rgba(35, 31, 32, 0.04);
 

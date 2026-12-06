@@ -7,14 +7,15 @@ import { lookup } from '../../manifest/index.js'
 
 /** A white surface with a soft shadow. `interactive` cards (ones you open) lift on hover. */
 export function Card({ as: Tag = 'div', interactive = false, className = '', children, ...rest }) {
-  const lift = interactive ? 'transition-[box-shadow,transform,border-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary-soft hover:shadow-raised' : ''
+  const lift = interactive ? 'transition-[box-shadow,transform,border-color,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-primary-soft hover:shadow-raised' : ''
   return <Tag className={`rounded-xl bg-page shadow-card ${lift} ${className}`} {...rest}>{children}</Tag>
 }
 
 /** A row of mutually exclusive options (e.g. Cards / Table). */
-export function Segmented({ pzId, label, value, options, onChange }) {
+export function Segmented({ pzId, label, value, options, onChange, size = 'md' }) {
+  const lg = size === 'lg' // 40px, beside the 40px buttons
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md bg-line p-0.5">
+    <div role="radiogroup" aria-label={label} className={`inline-flex bg-line p-0.5 ${lg ? 'rounded-xs' : 'rounded-md'}`}>
       {options.map((o) => {
         const Icon = o.icon
         const on = o.value === value
@@ -27,7 +28,7 @@ export function Segmented({ pzId, label, value, options, onChange }) {
             data-pz-id={pzId}
             data-pz-entity-id={o.value}
             onClick={() => onChange(o.value)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
+            className={`inline-flex items-center gap-1.5 ${lg ? 'h-9 rounded-xs px-3' : 'h-7 rounded-sm px-2.5'} text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
           >
             {Icon && <Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
             {o.label}
@@ -50,7 +51,7 @@ export function Meter({ value, label, valueText }) {
         aria-valuemax={100}
         aria-valuenow={pct}
         aria-valuetext={valueText}
-        className="h-1.5 w-16 overflow-hidden rounded-xs bg-line"
+        className="h-1.5 w-16 overflow-hidden rounded-xs bg-line-field"
       >
         <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
@@ -117,9 +118,10 @@ export function Term({ concept, children }) {
         <span
           id={id}
           role="tooltip"
-          className="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-page p-3 text-caption font-normal text-ink-soft shadow-pop"
+          // Dark, so it stands out from the cards (user, 2026-12-05).
+          className="absolute left-0 top-full z-30 mt-1 w-64 rounded-xs bg-bar p-3 text-caption font-normal text-page shadow-raised"
         >
-          <span className="block font-medium">{entry.term}</span>
+          <span className="block font-semibold">{entry.term}</span>
           {entry.definition}
         </span>
       )}

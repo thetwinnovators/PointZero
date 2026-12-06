@@ -5,15 +5,22 @@
 // true, and the 30-day plan with how success is measured. The analysis
 // behind it (scores, pains, the solution, feasibility) follows as supporting
 // detail. core/executiveSummary.js puts it together from the stages.
+// Layout (user, 2026-12-06 mockup): two white panels, Executive summary and
+// Supporting detail, each a grey tray of white cards, one card per part.
 
 import { executiveSummary } from '../../core/executiveSummary.js'
+import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
 
+/** The shared container (user, 2026-12-06): a white panel over a grey tray of cards. */
+const Panel = ({ title, children }) => <TrayPanel as="h3" title={title} aria-label={title}>{children}</TrayPanel>
+
+/** One part as a white card on the tray. */
 function Part({ label, children }) {
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="text-body font-semibold text-heading">{label}</h3>
-      <div className="flex flex-col gap-2 text-body text-ink">{children}</div>
-    </div>
+    <TrayCard className="gap-4">
+      <h4 className="text-lead text-heading">{label}</h4>
+      <div className="flex max-w-[110ch] flex-col gap-4 text-body text-ink">{children}</div>
+    </TrayCard>
   )
 }
 
@@ -36,17 +43,20 @@ export default function ExecutiveSummary({ item }) {
   const truths = x.assumptions.slice(0, 3)
 
   return (
-    <div className="flex max-w-[90ch] flex-col gap-6">
+    <div className="flex flex-col gap-6">
+      <Panel title="Executive summary">
       {rec && (
-        <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-4">
-          <p className="text-caption text-ink-soft">Recommendation</p>
-          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-h3 text-heading">{rec.headline}</span>
-            {verdict?.score != null && <span className="rounded-pill border border-line bg-page px-2 text-caption text-ink">Score {verdict.score} of 100</span>}
-          </p>
-          <p className="text-body text-ink">{rec.why}</p>
-          <p className="text-body text-ink"><span className="font-semibold text-heading">Decision needed: </span>{rec.ask}</p>
-        </div>
+        <TrayCard className="gap-4">
+          <div className="flex flex-col gap-1">
+            <p className="text-caption font-semibold text-heading">Recommendation</p>
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-h3 text-heading">{rec.headline}</span>
+              {verdict?.score != null && <span className="rounded-pill border border-line bg-page px-2 text-caption text-ink">Score {verdict.score} of 100</span>}
+            </p>
+          </div>
+          <p className="max-w-[110ch] text-body text-ink">{rec.why}</p>
+          <p className="max-w-[110ch] text-body text-ink"><span className="font-semibold text-heading">Decision needed: </span>{rec.ask}</p>
+        </TrayCard>
       )}
 
       {(x.title || x.summary || x.impact) && (
@@ -88,17 +98,17 @@ export default function ExecutiveSummary({ item }) {
           </ol>
         </Part>
       )}
+      </Panel>
 
       {(verdict?.pillars.length > 0 || x.pains.length > 0 || solution || feasibility) && (
-        <div className="flex flex-col gap-6 border-t border-line pt-6">
-          <h3 className="text-caption text-ink-soft">Supporting detail</h3>
+        <Panel title="Supporting detail">
 
           {verdict?.pillars.length > 0 && (
             <Part label="How the case scores">
               {verdict.rationale && <p>{verdict.rationale}</p>}
               <ul aria-label="Scores by pillar" className="flex flex-wrap gap-2">
                 {verdict.pillars.map((p) => (
-                  <li key={p.name} className="rounded-pill border border-line bg-subtle px-3 py-0.5 text-caption text-ink">{p.name} <span className="font-semibold text-heading">{p.score}/10</span></li>
+                  <li key={p.name} className="rounded-xs bg-tray px-3 py-1 text-caption text-ink">{p.name} <span className="font-semibold text-heading">{p.score}/10</span></li>
                 ))}
               </ul>
             </Part>
@@ -123,7 +133,7 @@ export default function ExecutiveSummary({ item }) {
               <p><span className="font-semibold text-heading">{solution.title}</span>{solution.pitch && <>: {solution.pitch}</>}</p>
               {solution.scope.length > 0 && <Line term="First version">{solution.scope.join('; ')}</Line>}
               <Line term="Success looks like">{solution.signal}</Line>
-              {solution.others > 0 && <p className="text-ink-soft">{solution.others} other {solution.others === 1 ? 'option was' : 'options were'} considered; see Ideation.</p>}
+              {solution.others > 0 && <p className="text-ink-soft">{solution.others} other {solution.others === 1 ? 'option was' : 'options were'} considered; see Pain points & solutions.</p>}
             </Part>
           )}
 
@@ -133,7 +143,7 @@ export default function ExecutiveSummary({ item }) {
               <Line term={`Weakest: ${feasibility.worst.name} (${feasibility.worst.score}/10)`}>{feasibility.worst.rationale || ' '}</Line>
             </Part>
           )}
-        </div>
+        </Panel>
       )}
     </div>
   )

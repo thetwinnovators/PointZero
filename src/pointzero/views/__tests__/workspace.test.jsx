@@ -68,6 +68,7 @@ describe('workspace', () => {
   it('Define has an answer box under each follow-up question, in two columns, saved as you type', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?\n2. COST: What does it cost them?' })]
     open('/sprints/s1?phase=define')
+    fireEvent.click(await screen.findByRole('tab', { name: 'User interview' }))   // its own page (user, 2026-12-06)
     fireEvent.click(await screen.findByRole('radio', { name: 'Live interview' }))
     const list = await screen.findByRole('list', { name: 'Questions and answers' })
     expect(list.className).toMatch(/md:grid-cols-2/)
@@ -80,6 +81,7 @@ describe('workspace', () => {
   it('Define keeps questions, live answers and simulated answers in one card, with a switch between the answers', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?', problemDiscovery: 'Q1: Mostly carers of older patients.' })]
     open('/sprints/s1?phase=define')
+    fireEvent.click(await screen.findByRole('tab', { name: 'User interview' }))   // its own page (user, 2026-12-06)
     const card = (await screen.findByRole('heading', { name: 'Target user questionnaire' })).closest('section')
     // The questions have no heading of their own; their buttons are in the card's title bar (user, 2026-12-03).
     expect(within(card).queryByRole('heading', { name: 'Follow-up questions' })).toBeNull()

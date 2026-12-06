@@ -4,19 +4,10 @@ import { Plus, X, Lightbulb, MapPin, Target, Check, Pencil } from 'lucide-react'
 import StickyNote from './StickyNote.jsx'
 import Button from '../../design/components/Button.jsx'
 import { TextField, TextArea } from '../../design/components/Field.jsx'
+import TrayPanel from '../../design/components/TrayPanel.jsx'
 
 const SELECT_CLASS = 'h-9 w-full rounded-md border border-ink-muted bg-page px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-focus'
 
-// ── Column section header (Pain Points / Solutions) ─────────────────────────────
-function SectionHeader({ icon: Icon, label, count }) {
-  return (
-    <div className="mb-3 flex items-center gap-2">
-      <Icon size={14} strokeWidth={1.5} className="text-ink" aria-hidden="true" />
-      <span className="text-caption font-semibold text-primary">{label}</span>
-      {count > 0 && <span className="text-caption font-normal text-ink-soft">{count}</span>}
-    </div>
-  )
-}
 
 // ── Arrow SVG overlay ─────────────────────────────────────────────────────────
 
@@ -146,7 +137,7 @@ function PainDialog({ initial = null, onSave, onClose }) {
   const heading = editing ? 'Edit pain point' : 'New pain point'
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-6"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-6"
       data-pz-id="analyse.ideation.pain-backdrop"
       onClick={backdropClose(onClose)}
     >
@@ -264,7 +255,7 @@ function AddPainCard({ onAdd }) {
         type="button"
         data-pz-id="analyse.ideation.add-pain"
         onClick={() => setOpen(true)}
-        className="flex min-h-[100px] flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:border-primary hover:bg-primary-tint"
+        className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xs border border-dashed border-ink-muted bg-page p-3 text-ink transition-colors hover:border-primary hover:bg-primary-tint"
       >
         <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
         <span className="text-caption font-medium">Add pain point</span>
@@ -285,7 +276,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
     <div
       data-solution-id={id}
       // Hover state (user, 2026-12-03): a teal edge and a lift.
-      className="group/sol relative mb-3 cursor-default rounded-md border border-line bg-page p-4 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised"
+      className="group/sol relative h-full cursor-default rounded-xs border border-line bg-page p-5 shadow-card transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised"
       onMouseEnter={() => onMouseEnter && onMouseEnter(id)}
       onMouseLeave={() => onMouseLeave && onMouseLeave()}
     >
@@ -295,12 +286,12 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
             aria-label={`Edit ${title}`} title="Edit this solution" onClick={() => onEdit(solution)} />
         </div>
       )}
-      <div className={`mb-1 text-body font-semibold text-ink ${onEdit ? 'pr-10' : ''}`}>{title}</div>
+      <div className={`mb-1 text-lead text-heading ${onEdit ? 'pr-10' : ''}`}>{title}</div>
       {pitch && (
         <div className="mb-2 text-body font-normal text-ink">{pitch}</div>
       )}
       {mechanism && (
-        <div className="mb-2 text-caption font-normal text-ink-soft">{mechanism}</div>
+        <div className="mb-2 text-caption font-normal text-ink-soft/80">{mechanism}</div>
       )}
       {v1Scope && (
         <div className="flex items-start gap-1.5 text-caption font-medium text-ink">
@@ -376,7 +367,7 @@ function SolutionDialog({ initial = null, onSave, onClose, existingPainIds = [] 
   const heading = editing ? 'Edit solution' : 'New solution concept'
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 p-6"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 p-6"
       data-pz-id="analyse.ideation.solution-backdrop"
       onClick={backdropClose(onClose)}
     >
@@ -481,7 +472,7 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
         type="button"
         data-pz-id="analyse.ideation.add-solution"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-md border border-dashed border-ink-muted bg-page p-4 text-left text-ink transition-colors hover:border-primary hover:bg-primary-tint"
+        className="flex w-full items-center gap-3 rounded-xs border border-dashed border-ink-muted bg-page p-4 text-left text-ink transition-colors hover:border-primary hover:bg-primary-tint"
       >
         <Plus size={16} strokeWidth={1.5} className="flex-shrink-0" aria-hidden="true" />
         <span>
@@ -571,16 +562,17 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
       {/* Two-column map */}
       <div
         ref={containerRef}
-        className="relative flex flex-col gap-14 md:flex-row"
+        className="relative flex flex-col gap-5 md:flex-row md:items-start"
       >
         {/* Arrow overlay — absolutely positioned over the container */}
         <ArrowOverlay paths={arrowPaths} />
 
         {/* Left column: pain notes grid (40%) */}
         {showPainCol && (
-          <div className="w-full md:w-[40%]">
-            <SectionHeader icon={MapPin} label="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} />
-            <div className="grid grid-cols-2 gap-3">
+          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} className="w-full md:w-[40%]"
+            trayClassName="grid grid-cols-2 gap-3 xl:grid-cols-3">
+            <>
+              {onAddPain && <AddPainCard onAdd={onAddPain} />}
               {(Array.isArray(stage2) ? stage2 : []).map((painPoint) => (
                 <StickyNote
                   data-pz-id="analyse.ideation.note"
@@ -592,14 +584,18 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
                   onEdit={onEditPain ? (p) => setEditPain(p) : null}
                 />
               ))}
-              {onAddPain && <AddPainCard onAdd={onAddPain} />}
-            </div>
-          </div>
+            </>
+          </TrayPanel>
         )}
 
         {/* Right column: solution cards (60%) */}
-        <div className="w-full md:w-[60%]">
-          <SectionHeader icon={Lightbulb} label="Solutions" count={hasSolutions ? stage3.length : 0} />
+        <TrayPanel as="h4" icon={Lightbulb} title="Solutions" count={hasSolutions ? stage3.length : 0} className="w-full md:w-[60%]"
+          trayClassName="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+          {onAddSolution && (
+            <div className="xl:col-span-2">
+              <AddSolutionCard onAdd={onAddSolution} existingPainIds={painIds} />
+            </div>
+          )}
           {hasSolutions ? (
             stage3.map((solution) => (
               <SolutionCard
@@ -612,20 +608,14 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
             ))
           ) : (
             !onAddSolution && (
-              <div className="py-8 text-center text-body text-ink">
+              <div className="py-8 text-center text-body text-ink xl:col-span-2">
                 No solutions defined yet.
               </div>
             )
           )}
-          {onAddSolution && (
-            <AddSolutionCard
-              onAdd={onAddSolution}
-              existingPainIds={painIds}
-            />
-          )}
           {editPain && <PainDialog initial={editPain} onSave={onEditPain} onClose={() => setEditPain(null)} />}
           {editSolution && <SolutionDialog initial={editSolution} onSave={onEditSolution} onClose={() => setEditSolution(null)} existingPainIds={painIds} />}
-        </div>
+        </TrayPanel>
       </div>
 
       {/* Buildable Concept summary — shown only when solutions exist */}

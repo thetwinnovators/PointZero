@@ -16,7 +16,6 @@ export const PAGE_TARGETS = {
   'page.settings': { route: '/settings' },
   'page.help': { route: '/help' },
   'page.review': { route: '/review' },
-  'page.compare': { route: '/compare' },
   'page.sprint.review': null,
   'page.not-found': null,
   'page.sprint.define': { phase: 'define' },

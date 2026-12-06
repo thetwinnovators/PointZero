@@ -9,7 +9,6 @@
 //   /settings                  the model and web research
 //   /help                      the Help center, from the manifest
 //   /review                    everything waiting for your review, by sprint
-//   /compare?ids=a,b           sprints side by side
 //   anything else              NotFound (the server also answers it with 404)
 
 import { WhatsNewBanner } from './views/help/WhatsNew.jsx'
@@ -64,7 +63,6 @@ const SprintPrint = lazy(() => import('./views/SprintPrint.jsx'))
 const SettingsView = lazy(PAGES.settings)
 const HelpView = lazy(PAGES.help)
 const ReviewIndex = lazy(PAGES.review)
-const CompareView = lazy(() => import('./views/compare/CompareView.jsx'))
 
 /** How many items wait for review across sprints (the header badge, UA-9). Re-read on every page change and when a run ends. */
 function useReviewCount() {
@@ -84,42 +82,40 @@ function useReviewCount() {
 
 /** Help and Settings on the dark bar: quiet until hovered; Settings underlined while open. */
 const barButton = ({ isActive }) =>
-  `inline-flex h-9 items-center rounded-md border text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus' : 'border-transparent hover:border-ink-muted'}`
+  `inline-flex h-10 items-center rounded-xs border bg-bar-control text-body text-page transition-[border-color,background-color] duration-200 ease-out-soft ${isActive ? 'border-focus' : 'border-transparent hover:border-page/40'}`
 
 const navClass = ({ isActive }) =>
-  `inline-flex h-14 items-center border-b-4 px-1 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-semibold' : 'border-transparent hover:border-ink-muted'}`
+  `inline-flex h-16 items-center border-b-4 px-4 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-semibold' : 'border-transparent hover:border-ink-muted'}`
 
 function Header() {
   const review = useReviewCount()
   const reviewHub = useReviewHub()
   return (
-    <header className="sticky top-0 z-30 bg-ink">
-      <div className="flex h-14 w-full items-center gap-4 px-4 md:gap-8 md:px-10">
+    <header className="sticky top-0 z-30 bg-bar">
+      <div className="flex h-16 w-full items-center gap-4 px-4 md:gap-8 md:px-10">
         <Link to="/" data-pz-id="shell.home" className="flex flex-shrink-0 items-center" aria-label="PointZero home">
           <LogoLockup height={32} tone="light" className="hidden sm:block" />
           <LogoMark size={28} tone="light" className="sm:hidden" />
         </Link>
         {/* On a narrow screen the links scroll sideways instead of wrapping. */}
-        <nav aria-label="Primary" className="flex min-w-0 items-center gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:gap-6">
+        <nav aria-label="Primary" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:justify-center md:gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New project</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Projects</NavLink>
           {/* Review opens the one Review modal, every project (user, 2026-12-04). */}
           <button type="button" data-pz-id="shell.nav.review" className={navClass({ isActive: reviewHub.open && !reviewHub.projectId })} onClick={() => openReview()} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
-            Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill border border-copilot bg-copilot-tint px-1.5 text-caption tabular-nums text-ink-soft">{review}</span>}
+            Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-copilot px-1.5 text-caption font-semibold tabular-nums text-page">{review}</span>}
           </button>
         </nav>
         {/* Search your projects and Help (user, 2026-12-03); from a tablet up. */}
-        <div className="hidden min-w-0 flex-1 justify-center md:flex">
-          <GlobalSearch />
-        </div>
         {/* Help and Settings sit beside Copilot (user, 2026-12-02): Help opens
             the Agent .0 window on its Help tab; Settings is an icon. */}
-        <div className="ml-auto flex flex-shrink-0 items-center gap-1">
-          <button type="button" data-pz-id="shell.help" onClick={toggleHelp} title="Help: search, and Show me on any control"
-            className={`${barButton({ isActive: false })} gap-1.5 px-2.5`}>
-            <CircleHelp size={18} strokeWidth={1.5} aria-hidden="true" /><span className="hidden sm:inline">Help</span>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <div className="hidden md:block"><GlobalSearch /></div>
+          <button type="button" data-pz-id="shell.help" onClick={toggleHelp} aria-label="Help" title="Help: search, and Show me on any control"
+            className={`${barButton({ isActive: false })} w-10 justify-center`}>
+            <CircleHelp size={18} strokeWidth={1.5} aria-hidden="true" />
           </button>
-          <NavLink to="/settings" data-pz-id="shell.settings" aria-label="Settings" title="Settings" className={(a) => `${barButton(a)} w-9 justify-center`} onMouseEnter={preload('settings')} onFocus={preload('settings')}>
+          <NavLink to="/settings" data-pz-id="shell.settings" aria-label="Settings" title="Settings" className={(a) => `${barButton(a)} w-10 justify-center`} onMouseEnter={preload('settings')} onFocus={preload('settings')}>
             <SettingsIcon size={18} strokeWidth={1.5} aria-hidden="true" />
           </NavLink>
         </div>
@@ -129,15 +125,13 @@ function Header() {
           onClick={togglePanel}
           aria-keyshortcuts="Control+K Meta+K"
           title="Ask Agent .0 (Ctrl+K or Cmd+K)"
-          className="pz-copilot-button group inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-md px-3 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
+          className="pz-copilot-button group inline-flex h-10 flex-shrink-0 items-center gap-1.5 rounded-xs px-4 text-body font-medium text-page shadow-button hover:shadow-raised active:translate-y-px"
         >
           {/* "Agent" and then the .0 mark, read together as Agent 0 (user, 2026-12-04). */}
           {/* "Ask Agent .0" (user, 2026-12-04). */}
           <span aria-hidden="true">Ask Agent</span>
           <LogoMark size={20} tone="light" className="-ml-0.5 transition-transform duration-300 ease-out-soft group-hover:scale-110" />
-          <span className="sr-only">Ask Agent .0</span>
-          <kbd className="hidden text-caption font-normal sm:inline">Ctrl K</kbd>
-        </button>
+          <span className="sr-only">Ask Agent .0</span>        </button>
         {/* You, at the end of the bar: your account and Sign out (user, 2026-12-04). */}
         <UserMenu />
       </div>
@@ -229,7 +223,6 @@ export default function PointZeroApp() {
             <Route path="/settings" element={<SettingsView />} />
             <Route path="/help" element={<HelpView />} />
             <Route path="/review" element={<ReviewIndex />} />
-            <Route path="/compare" element={<CompareView />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

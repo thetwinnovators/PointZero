@@ -41,10 +41,11 @@ describe('AI or you, on screen', () => {
     open('/sprints/s1?phase=define')
     await screen.findByText('Gym churn', { selector: 'h1' })
     expect(chips()).toEqual([])                                                              // all yours so far
+    fireEvent.click(await screen.findByRole('tab', { name: 'User interview' }))   // its own page (user, 2026-12-06)
     fireEvent.click(screen.getByRole('button', { name: 'Generate questions' }))
     await waitFor(() => expect(store.items[0].provenance.followUpQuestions).toMatchObject({ by: 'ai', via: 'generate' }))
     await waitFor(() => expect(chips()).toContain('ai'))
-    expect(document.querySelector('div[data-origin="ai"]').className).toMatch(/pz-ai-wash/)          // the slight highlight: a light teal-to-magenta wash, never a left border
+    expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/pz-ai-wash/)      // no wash: the AI pill is the label (user, 2026-12-05)
     expect(document.querySelector('div[data-origin="ai"]').className).not.toMatch(/border-l/)
     // Read first (user, 2026-12-03): Edit opens the text box.
     fireEvent.click(document.querySelector('[data-pz-id="sprint.generated.edit"][data-pz-entity-id="define.questions.generate"]'))

@@ -330,6 +330,17 @@
       "explain": "Goes forward one page."
     },
     {
+      "id": "ideas.page.number",
+      "label": "Page number",
+      "description": "A numbered button under the list; the current page is filled.",
+      "does": "Shows that page of projects.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Pick a page number under the list to jump to it.",
+      "explain": "Jumps straight to that page."
+    },
+    {
       "id": "ideas.card.photo-credit",
       "label": "Photo credit",
       "description": "The photographer's name over a card's Unsplash photo.",

@@ -45,7 +45,7 @@ beforeEach(() => {
 
 describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
   it('every file needs a choice before it uploads; a file to read gets a summary pending review', async () => {
-    open('/sprints/s1?phase=define')
+    open('/sprints/s1?phase=define&part=documents')
     await screen.findByText('No files yet.')
     api.upload.mockImplementation(async (id, body) => { const a = file({ id: 'at_0000000002', name: body.name, permission: body.permission }); store.files.push(a); return { attachment: a } })
     const input = document.querySelector('[data-pz-id="define.files.input"]')
@@ -71,7 +71,7 @@ describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
     store.files = [file(), file({ id: 'at_0000000003', name: 'scan.png', ext: 'png', permission: 'stored_only', status: 'unsupported', readable: false, message: 'PointZero cannot read .png files; it is kept as stored only.' })]
     api.permission.mockImplementation(async (id, aid, p) => { store.files = store.files.map((f) => (f.id === aid ? { ...f, permission: p } : f)); return {} })
     api.del.mockImplementation(async (id, aid) => { store.files = store.files.filter((f) => f.id !== aid); return {} })
-    open('/sprints/s1?phase=define')
+    open('/sprints/s1?phase=define&part=documents')
     const access = await screen.findByRole('radiogroup', { name: 'Agent .0 access to notes.txt' })
     expect(within(access).getByRole('radio', { name: 'Readable by Agent .0' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(within(access).getByRole('radio', { name: 'Stored only' }))

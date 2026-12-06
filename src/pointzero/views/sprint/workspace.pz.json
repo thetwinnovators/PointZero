@@ -431,6 +431,18 @@
       "explain": "Six model calls, one per stage; each is saved as soon as it finishes. A failed stage does not stop the others."
     },
     {
+      "id": "analyse.run.retry",
+      "label": "Retry failed stages",
+      "description": "Button beside Re-run all stages, shown when a stage failed or has not run.",
+      "does": "Runs again only the stages that failed or produced nothing usable; the other results stay.",
+      "affects": "Replaces the output of those stages only.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Use it when a stage failed. Re-run all stages redoes everything instead.",
+      "explain": "The same stages as the run, limited to the ones that need work."
+    },
+    {
       "id": "analyse.run.cancel",
       "label": "Cancel",
       "description": "Button shown while the analysis runs.",
@@ -471,7 +483,7 @@
       "id": "analyse.run.view",
       "label": "Stage name",
       "description": "Each stage's name in the Analysis stages dialog.",
-      "does": "Closes the dialog and opens the result that stage produced (Problem, Ideation, Feasibility or Report).",
+      "does": "Closes the dialog and opens the result that stage produced (Problem, Pain points & solutions, Feasibility or Report).",
       "appearsOn": [
         "page.sprint.analyse"
       ],
@@ -514,7 +526,7 @@
     {
       "id": "analyse.results.tab",
       "label": "Results tab",
-      "description": "The tabs under Analysis results: Problem, Ideation, Feasibility, Report, Competitors.",
+      "description": "The tabs under Analysis results: Problem, Pain points & solutions, Feasibility, Report, Competitors.",
       "does": "Shows that part of the analysis.",
       "appearsOn": [
         "page.sprint.analyse"

@@ -344,7 +344,7 @@ function PainMap({ item, personaId, save }) {
         </div>
         <dl className="grid grid-cols-3 gap-3 text-center sm:grid-cols-6">
           {[['All', m.total], ...SEVERITIES.slice().reverse().map((o) => [o.label, m.counts[o.value]]), ['Not rated', m.unrated]].map(([k, v]) => (
-            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
+            <div key={k} className="flex flex-col gap-1 rounded-sm border border-line px-3 py-2 bg-page"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
           ))}
         </dl>
         <p className="text-body text-ink">{m.hottest ? `Worst stage: ${m.hottest.stage} (${sevLabel(m.hottest.worst)}).` : m.total ? 'Rate the pain points to see the worst stage.' : 'No accepted pain points yet. Add them in the Pain points lane of the journey map.'}</p>

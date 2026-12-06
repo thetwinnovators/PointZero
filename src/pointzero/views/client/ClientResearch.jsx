@@ -111,7 +111,7 @@ export default function ClientResearch({ s }) {
               {open.map((x) => {
                 const keep = fromClient(item, x.field)
                 return (
-                  <li key={x.id} className="flex flex-col gap-2 rounded-md border border-line p-4" data-pz-entity="client-fact" data-pz-entity-id={x.id}>
+                  <li key={x.id} className="flex flex-col gap-2 rounded-md border border-line p-4 bg-page" data-pz-entity="client-fact" data-pz-entity-id={x.id}>
                     <span className="text-caption font-semibold text-primary">{fieldLabel(x.field)}</span>
                     <p className="text-body text-ink">{x.value}</p>
                     <div className="flex flex-col gap-1">
@@ -136,7 +136,7 @@ export default function ClientResearch({ s }) {
             </p>
           )}
           {cr.results.length > 0 && (
-            <details className="rounded-md border border-line">
+            <details className="rounded-md border border-line bg-page">
               <summary data-pz-id="frame.research.pages" className="cursor-pointer px-3 py-2 text-body font-semibold text-primary">Every page the search found ({cr.results.length})</summary>
               <ul className="flex flex-col px-3 pb-2">
                 {cr.results.map((r) => (

@@ -11,7 +11,7 @@ import { isPractice } from '../../core/practice.js'
 import { useEffect, useRef } from 'react'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, AlertOctagon, X, ChevronRight } from 'lucide-react'
+import { ArrowRight, AlertOctagon, X, LayoutGrid } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
@@ -24,7 +24,7 @@ import FlagDialog from '../review/FlagDialog.jsx'
 import { ClipboardList } from 'lucide-react'
 import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
-import { Stepper } from './parts.jsx'
+import { PhaseTabs, WorkspaceBody } from './parts.jsx'
 import { useSprint } from './useSprint.js'
 import DefinePhase from './DefinePhase.jsx'
 import AnalysePhase from './AnalysePhase.jsx'
@@ -61,7 +61,8 @@ const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecideP
  * kit) keeps the primary, so the header's step is secondary there.
  */
 // Define's questions and answers are their own controls on the page (user, 2026-12-03).
-const ON_SCREEN = { define: ['generate-questions', 'answer-questions'], analyse: ['run'], decide: ['gather-evidence'] }
+// Analyse shows Retry beside Re-run, and the run's progress, on the page (user, 2026-12-05).
+const ON_SCREEN = { define: ['generate-questions', 'answer-questions'], analyse: ['run', 'retry-failed', 'watch'], decide: ['gather-evidence'] }
 function headerAction(nba, phase, item) {
   if (!nba) return 'none'
   if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
@@ -168,7 +169,7 @@ export default function SprintWorkspace() {
   useEffect(() => {
     const el = headRef.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const set = () => document.documentElement.style.setProperty('--pz-sprint-top', `${Math.round(el.getBoundingClientRect().height) + 56 + 16}px`)
+    const set = () => document.documentElement.style.setProperty('--pz-sprint-top', `${Math.round(el.getBoundingClientRect().height) + 64 + 16}px`)
     set()
     const ro = new ResizeObserver(set)
     ro.observe(el)
@@ -220,20 +221,26 @@ export default function SprintWorkspace() {
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <div className="flex flex-col">
-        <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
+        <div ref={headRef} className="sticky top-16 z-20 border-b border-line bg-page">
           {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
           {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
               name, its status, then Outputs and the PDF. The next step is not up
               here; it sits at the end of the phase, by the work it follows. */}
           {/* 24 px above the row and 24 px below it (16 + the 8 px gap) (user, 2026-12-03). */}
-          <div className="flex w-full flex-col gap-2 px-10">
-            <div className="my-10 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
-                <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
-                <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
+          {/* A white band (user, 2026-12-05: "reimagine the design"): Projects above
+              the name, the status and outputs on the right; the phases are in the rail. */}
+          {/* The mockup's header (user, 2026-12-05): the name on one row with its
+              status and actions, the phases as tabs below it. */}
+          <div className="flex w-full flex-col gap-2 px-10 pt-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <nav aria-label="Breadcrumb" className="flex">
+                <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" aria-label="Projects" title="All projects"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink hover:bg-tray hover:text-primary">
+                  <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
               </nav>
               <EditableTitle pzId="sprint.title" value={projectName(item)} onSave={(t) => s.save(renameProject(s.latest.current, t))}
-                className="min-w-[12rem] max-w-full flex-1 truncate text-h2 text-heading" />
+                className="min-w-[12rem] max-w-full flex-1 truncate text-h3 text-heading" />
               {/* The AI named it: the shared AI pill (user, 2026-12-03). */}
               {nameIsSuggested(item) && <AiPill label="Suggested name" detail="Named by the AI from the analysis. Rename it any time." />}
               <StatusChip status={s.running ? 'running' : item.status} />
@@ -256,13 +263,15 @@ export default function SprintWorkspace() {
                 <Button pzId="sprint.name.keep" variant="tertiary" size="sm" onClick={() => s.save(keepOwnName(s.latest.current))}>Keep mine</Button>
               </div>
             )}
-            <Stepper phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
+          </div>
+          <div className="px-8 pt-2">
+            <PhaseTabs phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
               extra={(p) => <PhaseTeam members={team} phase={p} />} />
           </div>
         </div>
 
         {isPractice(item) && <PracticeBanner />}
-        <div ref={phaseRegion} role="region" className="w-full px-10 py-8 outline-none" aria-label={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
+        <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${PHASE_LABELS[phase]} phase`}>
           {s.generateError && (
             <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
               <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
@@ -283,7 +292,7 @@ export default function SprintWorkspace() {
           {!reviewing && phase === 'define' ? (
             <>
               <div aria-hidden="true" className="h-8" />
-              <StickyActionBar>
+              <StickyActionBar full>
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   <span className="text-caption font-normal text-ink-soft" id="define-next-reason">
                     {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
@@ -298,7 +307,7 @@ export default function SprintWorkspace() {
           ) : headerKind !== 'none' && (
             <>
               <div aria-hidden="true" className="h-8" />
-              <StickyActionBar>
+              <StickyActionBar full>
                 <div className="flex flex-wrap items-center justify-end gap-3">
                   <span className="text-caption font-normal text-ink-soft" id="nba-reason">{nba.reason}</span>
                   <Button pzId="sprint.next-best-action" variant={headerKind} iconRight={ArrowRight} onClick={doNext} disabled={nbaBusy} aria-describedby="nba-reason">
@@ -310,7 +319,7 @@ export default function SprintWorkspace() {
           )}
           <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASES.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} projectId={id} />
           <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
-        </div>
+        </WorkspaceBody>
       </div>
     </TechFrame>
   )

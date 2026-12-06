@@ -254,7 +254,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       : null
 
     // Deterministic verdict (spec §3.2) — stored on the item so cards and the
-    // Compare view don't have to recompute it on every render.
+    // views don't have to recompute it on every render.
     // Score, verdict, rationale and pillar coverage, by code, with the
     // sprint's evidence and freshness settings (so a re-run does not forget
     // confirmed evidence); a changed verdict is recorded with why (FR-10).

@@ -204,6 +204,21 @@ function Teammate({ member, myPhase, ctx, projectId }) {
     async function act() {
       const { region } = ctx.current
       const root = region ?? document.body
+      // Now and then, another of the analysis results (user, 2026-12-05).
+      const results = [...document.querySelectorAll('[data-pz-id="analyse.results.tab"]')]
+      if (results.length && rand() < 0.2) {
+        const t = results[Math.floor(rand() * results.length)]
+        const tid = t.getAttribute('data-pz-entity-id')
+        const was = getPresence().people[id]?.tab ?? results[0].getAttribute('data-pz-entity-id')
+        if (tid && tid !== was) {
+          await moveTo(middle(pageRect(t)))
+          click()
+          await wait(300, signal)
+          setPerson(id, { tab: tid })
+          note(`Opened ${t.textContent.trim()}`, '', undefined, 'navigate')
+          return
+        }
+      }
       const action = nextAction(rand, role.current)
       if (action === 'rest') { await idle(1200 + rand() * 2000); return }
 

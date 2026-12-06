@@ -38,7 +38,7 @@ function StateLabel({ state }) {
 function RunView({ run, onRetryQuery, busy }) {
   if (!run) return null
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-line p-3" aria-live="polite">
+    <div className="flex flex-col gap-3 rounded-md border border-line p-3 bg-page" aria-live="polite">
       <div className="flex flex-wrap items-center gap-3">
         <StateLabel state={run.status} />
         <span className="text-caption font-normal text-ink-soft">Started {new Date(run.startedAt).toLocaleString()}</span>
@@ -247,7 +247,7 @@ export default function ResearchPanel({ s, suggestPillars = [] }) {
           </div>
 
           {queries && !active && (
-            <div className="flex flex-col gap-3 rounded-md border border-line p-3">
+            <div className="flex flex-col gap-3 rounded-md border border-line p-3 bg-page">
               <p className="text-caption font-normal text-ink-soft">These are the exact queries that will be sent. Edit or remove any before running.</p>
               {Object.entries(queries).filter(([p]) => pillars.has(p)).map(([p, list]) => (
                 <div key={p} className="flex flex-col gap-1.5">

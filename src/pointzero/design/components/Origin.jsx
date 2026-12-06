@@ -41,12 +41,11 @@ export function OriginChip({ origin, prefix = '' }) {
   )
 }
 
-/** A slight highlight around AI content (a tinted box; dashed when you edited it); plain for yours. Never a coloured left border. */
+/** AI content, unboxed: the AI pill above it is the label (user, 2026-12-05: "remove the gradient background"). */
 export function AIContent({ origin, children, className = '' }) {
-  const ai = isAI(origin)
   const edited = origin?.by === 'ai-edited'
   return (
-    <div className={`${ai ? `rounded-md border p-4 ${edited ? 'border-dashed border-copilot' : 'border-copilot-tint pz-ai-wash'}` : ''} ${className}`} data-origin={origin?.by ?? undefined}>
+    <div className={className} data-origin={origin?.by ?? undefined} data-origin-edited={edited || undefined}>
       {children}
     </div>
   )

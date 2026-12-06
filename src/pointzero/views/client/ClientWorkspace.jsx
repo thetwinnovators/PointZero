@@ -15,7 +15,7 @@ import { requestDraft } from './requestedDraft.js'
 import { useArrival } from '../../ui/arrival.js'
 import { usePageWidth } from '../../ui/fullBleed.js'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Building2, ChevronRight, ClipboardList, EyeOff, Lock } from 'lucide-react'
+import { ArrowRight, Building2, ClipboardList, EyeOff, LayoutGrid, Lock } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
 import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import StickyActionBar from '../../ui/StickyActionBar.jsx'
@@ -24,7 +24,7 @@ import { renameProject } from '../../core/projectName.js'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
-import { Stepper } from '../sprint/parts.jsx'
+import { PhaseTabs, WorkspaceBody } from '../sprint/parts.jsx'
 import ReviewView from '../review/ReviewView.jsx'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { pendingCount } from '../../core/review.js'
@@ -119,16 +119,17 @@ export default function ClientWorkspace({ s, headRef }) {
 
   return (
     <div ref={pageRef} className="flex flex-col">
-      <div ref={headRef} className="sticky top-14 z-20 border-b border-line bg-page">
-        <div className="flex w-full flex-col gap-3 px-10 pt-3">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-caption text-ink-soft">
-            <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" className="text-primary hover:underline">Projects</Link>
-            <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
-            <span aria-current="page" className="truncate">{title}</span>
-          </nav>
+      <div ref={headRef} className="sticky top-16 z-20 border-b border-line bg-page">
+        <div className="flex w-full flex-col gap-2 px-10 pt-4">
           <div className="flex flex-wrap items-center gap-3">
+            <nav aria-label="Breadcrumb" className="flex">
+              <Link to="/ideas" data-pz-id="sprint.breadcrumb.link" aria-label="Projects" title="All projects"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xs text-ink hover:bg-tray hover:text-primary">
+                <LayoutGrid size={16} strokeWidth={1.75} aria-hidden="true" />
+              </Link>
+            </nav>
             <EditableTitle pzId="client.title" value={title} onSave={(t) => s.save(renameProject(s.latest.current, t))}
-              className="line-clamp-2 min-w-[12rem] flex-1 text-h2 text-heading" />
+              className="line-clamp-2 min-w-[12rem] flex-1 text-h3 text-heading" />
             <Chip icon={Building2} tone="primary">{MODES.client_discovery.title}</Chip>
             {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
             {pending > 0 && !reviewing && (
@@ -137,12 +138,14 @@ export default function ClientWorkspace({ s, headRef }) {
             <OutputsPanel s={s} onShow={goTo} />
             <ReportButton item={item} latest={s.latest} />
           </div>
-          <Stepper phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo} />
+        </div>
+        <div className="px-8 pt-2">
+          <PhaseTabs phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo} />
         </div>
       </div>
 
       {isPractice(item) && <PracticeBanner client />}
-      <div ref={phaseRegion} role="region" className="w-full px-10 py-8 outline-none" aria-label={reviewing ? 'Review' : `${current.label} phase`}>
+      <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}>
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}
@@ -162,7 +165,7 @@ export default function ClientWorkspace({ s, headRef }) {
             </StickyActionBar>
           </>
         )}
-      </div>
+      </WorkspaceBody>
     </div>
   )
 }

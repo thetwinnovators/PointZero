@@ -228,7 +228,7 @@ export default function ReviewRepository() {
       <p className="text-body text-ink">Everything that needs you before it is final: what Agent .0 did or assumed, and what Claude proposed. Nothing Claude proposes changes a project until you approve it.</p>
 
       <div className="flex flex-wrap items-end gap-4">
-        <div role="group" aria-label="From" className="flex rounded-md border border-line">
+        <div role="group" aria-label="From" className="flex rounded-md border border-line bg-page">
           {SOURCES.map((s) => (
             <button key={s.id} type="button" data-pz-id="review.hub.filter" data-pz-entity-id={s.id} aria-pressed={source === s.id} onClick={() => setSource(s.id)}
               className={`inline-flex h-9 items-center gap-1.5 px-3 text-caption font-semibold first:rounded-l-md last:rounded-r-md ${source === s.id ? 'bg-primary-tint text-primary' : 'text-ink hover:bg-subtle'}`}>

@@ -80,7 +80,7 @@ export default function InterviewAnswers({ s, actions = null }) {
           <p className="text-caption font-normal text-ink-soft">Their question was edited or removed above. They are kept so nothing said is lost.</p>
           <ul className="flex flex-col gap-3">
             {v.orphans.map((a) => (
-              <li key={a.question} className="flex flex-col gap-1 rounded-md border border-line px-4 py-3">
+              <li key={a.question} className="flex flex-col gap-1 rounded-md border border-line px-4 py-3 bg-page">
                 <span className="text-caption font-normal text-ink-soft">{a.question}</span>
                 <span className="whitespace-pre-wrap text-body text-ink">{a.answer}</span>
               </li>

@@ -36,6 +36,32 @@ export function placeFactors(factors) {
   })
 }
 
+/**
+ * The board in figures (user, 2026-12-05): the weighted score, how many
+ * factors and how much weight sit in each quadrant, and the factors that
+ * help and hurt the total most. Only reads the notes; changes nothing.
+ */
+export function boardReading(notes) {
+  const n = Math.max(1, notes.length)
+  const fair = 100 / n
+  const byQuadrant = Object.fromEntries(Object.keys(QUADRANTS).map((q) => [q, { count: 0, weight: 0 }]))
+  let total = 0, weightSum = 0
+  for (const note of notes) {
+    const w = note.f.weightPct ?? 0
+    byQuadrant[note.quadrant].count += 1
+    byQuadrant[note.quadrant].weight += w
+    total += note.score * w
+    weightSum += w
+  }
+  const weighted = weightSum > 0 ? total / weightSum : 0
+  const feasibleShare = weightSum > 0 ? ((byQuadrant.strength.weight + byQuadrant.easy.weight) / weightSum) * 100 : 0
+  // Most help: the highest score × weight; most drag: the most weight lost below a 10.
+  const by = (fn) => notes.reduce((best, x) => (best == null || fn(x) > fn(best) ? x : best), null)
+  const strongest = by((x) => x.score * (x.f.weightPct ?? 0))
+  const riskiest = by((x) => (10 - x.score) * (x.f.weightPct ?? 0))
+  return { n: notes.length, fair, mid: 5.5, weighted, feasibleShare, byQuadrant, strongest, riskiest: riskiest === strongest && notes.length > 1 ? null : riskiest }
+}
+
 /** What a note dropped at (x, y) on the board means: a score of 1–10 and a weight in whole percent. */
 export function valuesAt(factors, x, y) {
   const n = Math.max(1, factors.length)

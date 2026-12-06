@@ -8,6 +8,7 @@ import { useState } from 'react'
 import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, FileDown } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Section, GeneratedField } from './parts.jsx'
+import { SectionLook } from './sectionLook.js'
 import Handoff from './Handoff.jsx'
 import { buildEnhancePayload, buildVirtualUserTestingPayload, buildGeneratePRDPayload, buildGenerateTechSpecPayload } from '../../core/sprintChatBridge.js'
 import { buildMarkdownSummary } from '../../core/sprintDocs.js'
@@ -108,7 +109,9 @@ export default function BuildPhase({ s }) {
   )
 
   return (
-    <div className="flex flex-col gap-8">
+    // Each section is the shared panel (user, 2026-12-06).
+    <SectionLook.Provider value="panel">
+    <div className="flex flex-col gap-4">
       <Readiness item={item} />
 
       {field('prdNotes', {
@@ -141,5 +144,6 @@ export default function BuildPhase({ s }) {
 
       <Exports s={s} />
     </div>
+    </SectionLook.Provider>
   )
 }

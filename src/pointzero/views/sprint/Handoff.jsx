@@ -51,7 +51,7 @@ function Prompts({ item }) {
       </div>
       <ol className="flex flex-col gap-4" aria-label="Implementation prompts">
         {r.prompts.map((p, i) => (
-          <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col gap-3 rounded-md border border-line px-4 py-4">
+          <li key={p.id} data-pz-id="build.handoff.prompt" data-pz-entity-id={p.id} className="flex flex-col gap-3 rounded-md border border-line px-4 py-4 bg-page">
             <div className="flex items-start gap-3">
               <span className="pt-0.5 font-data text-caption font-normal text-ink-soft" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">

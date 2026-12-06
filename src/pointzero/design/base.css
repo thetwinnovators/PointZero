@@ -159,6 +159,11 @@
   @keyframes pz-note-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
   .pz-note { animation: pz-note-in 360ms var(--ease-out-soft) both; }
 
+  /* Project cards arrive one after another (user, 2026-12-05); the delay is
+     set per card. backwards, so no transform stays on a card once it has
+     settled (a transform would trap its help tips under the next card). */
+  .pz-cascade { animation: pz-rise 420ms var(--ease-out-soft) backwards; }
+
   /* The board behind the notes (user, 2026-12-02): a slight wash of each
      quadrant's own tint from its corner, fading to the page colour. */
   .pz-matrix {
@@ -288,6 +293,7 @@
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }
+    .pz-cascade { animation: none; }
     .pz-sso-pulse { animation: none; left: 33%; }
     .pz-cascade, .pz-peek-point, .pz-peek-zero, .pz-cascade > fieldset, .pz-cascade > form > *, .pz-stagger { animation: none; }
     .pz-splash-zero { stroke-dashoffset: 0; fill-opacity: 1; }

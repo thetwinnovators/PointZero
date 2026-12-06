@@ -7,7 +7,11 @@ import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
 import { combinedOrigin, originOf } from '../../core/provenance.js'
 import { markEdited } from '../../core/provenance.js'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Skeleton } from '../../design/components/Misc.jsx'
+import { useParams } from 'react-router-dom'
+import { PhaseTeam } from '../team/TeamBar.jsx'
+import { useTeam } from '../team/presence.js'
 import {
   Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle, CircleDashed,
   ListChecks, Lightbulb, Scale, ScrollText, Swords, X,
@@ -18,7 +22,7 @@ import { Section, GeneratedField } from './parts.jsx'
 import PainSolutionMap from '../components/PainSolutionMap.jsx'
 import FeasibilityTable from '../components/FeasibilityTable.jsx'
 import ExecutiveSummary from './ExecutiveSummary.jsx'
-import { stageStates } from '../../core/sprintFlow.js'
+import { stageStates, needsWork, nextBestAction } from '../../core/sprintFlow.js'
 import { STAGE_EXPECTED, STAGE_ERROR_TEXT } from '../../core/stageMeta.js'
 import { discoveryDone, hasOutput } from '../../core/sprintFlow.js'
 import { outputOf } from '../../core/outputs.js'
@@ -43,7 +47,7 @@ const STAGE_TAB = { stage2: 'ideation', stage3: 'ideation', stage4: 'feasibility
  * (user, 2026-12-02), so the results get the full width. Each stage name in
  * the dialog opens its result; the stages shown in the open tab are marked.
  */
-function RunBar({ s, tab, onView, next }) {
+function RunBar({ s, tab, onView, next, part = 'all' }) {
   const { item } = s
   const [open, setOpen] = useState(false)
   const isRunning = s.running || item.status === 'running'
@@ -57,27 +61,43 @@ function RunBar({ s, tab, onView, next }) {
   const elsewhere = (Array.isArray(item.desiredOutputs) ? item.desiredOutputs : [])
     .map((o) => outputOf(typeof o === 'string' ? o : o?.key)).filter((o) => o && o.makes.kind !== 'stage').map((o) => o.name)
 
+  // part 'status': only the progress and errors, under the title row.
+  if (part === 'status') {
+    if (ready && !isRunning && !(item.status === 'failed' && item.error)) return null
+    return (
+      <div className="flex flex-col gap-4">
+        {!ready && <p className="text-body text-ink">Answer the discovery questions in Define first; the analysis reads them.</p>}
+        {isRunning && <Generating label={lastLog || 'Starting…'} follow={lastLog} since={s.runStartedAt} lines={0} className="p-3" />}
+        {!isRunning && item.status === 'failed' && item.error && (
+          <p role="alert" className="rounded-xs border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{item.error}</p>
+        )}
+      </div>
+    )
+  }
+  const retry = next === 'retry-failed' && !isRunning ? nextBestAction(item) : null
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {retry && (
+          <>
+            <span id="analyse-retry-reason" className="text-caption font-normal text-ink-soft">{retry.reason}</span>
+            <Button pzId="analyse.run.retry" variant="primary" size="inner" icon={RotateCcw} aria-describedby="analyse-retry-reason"
+              onClick={() => s.run({ only: stageStates(item).filter(needsWork).map((x) => x.key) })} disabled={!ready || !!s.generating}>
+              {retry.label}
+            </Button>
+          </>
+        )}
         {isRunning ? (
-          <Button pzId="analyse.run.cancel" variant="destructive" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
+          <Button pzId="analyse.run.cancel" variant="destructive" size="inner" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
         ) : (
-          <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
+          <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} size="inner" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
             {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
           </Button>
         )}
-        <Button pzId="analyse.stages.open" variant="secondary" icon={ListChecks} aria-haspopup="dialog" onClick={() => setOpen(true)} title="The analysis stages and how each went">
+        <Button pzId="analyse.stages.open" variant="secondary" size="inner" icon={ListChecks} aria-haspopup="dialog" onClick={() => setOpen(true)} title="The analysis stages and how each went">
           Stages: {done} of {inPath.length} done{failed ? `, ${failed} failed` : ''}
         </Button>
       </div>
-      {!ready && <p className="text-body text-ink">Answer the discovery questions in Define first; the analysis reads them.</p>}
-      {isRunning && (
-        <Generating label={lastLog || 'Starting…'} follow={lastLog} since={s.runStartedAt} lines={0} className="p-3" />
-      )}
-      {!isRunning && item.status === 'failed' && item.error && (
-        <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{item.error}</p>
-      )}
 
       <Dialog open={open} onClose={() => setOpen(false)} pzId="analyse.stages.dialog" width="max-w-[560px]" title="Analysis stages"
         description={`PointZero runs ${inPath.length === stages.length ? 'six stages' : `the ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'} your path needs`}, in order.${elsewhere.length ? ` Your path's other ${elsewhere.length === 1 ? 'step' : `${elsewhere.length} steps`} (${elsewhere.join(', ')}) ${elsewhere.length === 1 ? 'is' : 'are'} made outside the analysis.` : ''} Select a stage's name to read what it produced.`}
@@ -175,15 +195,45 @@ function StageSlot({ s, keys, children }) {
 }
 
 const TABS = [
-  { id: 'ideation', label: 'Ideation', icon: Lightbulb },
+  { id: 'ideation', label: 'Pain points & solutions', icon: Lightbulb },
   { id: 'feasibility', label: 'Feasibility', icon: Scale },
   { id: 'report', label: 'Report', icon: ScrollText },
   { id: 'competitors', label: 'Competitors', icon: Swords },
 ]
 
+/** The page's shape while it loads: title, actions, switcher and the two panels. */
+function AnalyseSkeleton() {
+  return (
+    <div className="flex min-w-0 flex-col gap-4" aria-busy="true" aria-label="Loading the analysis">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-2"><Skeleton className="h-8 w-64" /><Skeleton className="h-5 w-[28rem] max-w-full" /></div>
+        <div className="flex gap-2"><Skeleton className="h-10 w-44" /><Skeleton className="h-10 w-56" /></div>
+      </div>
+      <Skeleton className="mx-auto h-12 w-[36rem] max-w-full" />
+      <div className="flex flex-col gap-5 md:flex-row">
+        <div className="grid w-full grid-cols-2 gap-3 rounded-xs bg-page p-5 shadow-card md:w-[40%]">
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-36" />)}
+        </div>
+        <div className="flex w-full flex-col gap-3 rounded-xs bg-page p-5 shadow-card md:w-[60%]">
+          {Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-40" />)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function AnalysePhase({ s, next }) {
+  const { id: projectId } = useParams()
+  const [team] = useTeam(projectId)
   const { item } = s
   const [tab, setTab] = useState('ideation')
+  // A short skeleton while the page settles; none in tests or with reduced motion.
+  const [settled, setSettled] = useState(() => import.meta.env.MODE === 'test' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    if (settled) return
+    const t = setTimeout(() => setSettled(true), 380)
+    return () => clearTimeout(t)
+  }, [settled])
 
   async function addTo(key, entry) {
     const base = s.latest.current
@@ -196,17 +246,22 @@ export default function AnalysePhase({ s, next }) {
     await s.save({ ...markEdited(base, key), [key]: list.map((x) => (x?.id === entry.id ? entry : x)), updatedAt: new Date().toISOString() })
   }
 
+  if (!settled) return <AnalyseSkeleton />
+  const rise = (i) => ({ className: 'pz-cascade', style: { animationDelay: `${i * 70}ms` } })
   return (
     // One column: Run analysis and the progress above the results; the stages open in a dialog.
-    <div className="flex min-w-0 flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <h2 className="text-h2 text-heading">Analysis results</h2>
-        <p className="max-w-[80ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each stage went.</p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className={`flex flex-wrap items-start justify-between gap-4 ${rise(0).className}`} style={rise(0).style}>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-h2 text-heading">Analysis results</h2>
+          <p className="max-w-[80ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each stage went.</p>
+        </div>
+        <RunBar s={s} tab={tab} onView={setTab} next={next} part="buttons" />
       </div>
-      <RunBar s={s} tab={tab} onView={setTab} next={next} />
+      <RunBar s={s} tab={tab} onView={setTab} next={next} part="status" />
 
-      <div className="flex min-w-0 flex-col gap-3">
-        <div role="tablist" aria-label="Analysis results" className="flex flex-wrap gap-1 border-b border-line">
+      <div className="flex min-w-0 flex-col gap-4">
+        <div role="tablist" aria-label="Analysis results" className={`sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-10 mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-page p-1 shadow-card ${rise(1).className}`} style={rise(1).style}>
           {TABS.map((t) => {
             const Icon = t.icon
             const on = tab === t.id
@@ -219,35 +274,38 @@ export default function AnalysePhase({ s, next }) {
                 data-pz-id="analyse.results.tab"
                 data-pz-entity-id={t.id}
                 onClick={() => setTab(t.id)}
-                className={`-mb-px inline-flex h-10 items-center gap-1.5 rounded-t-sm border-b-2 px-3 text-body transition-[background-color,border-color,color] duration-150 ease-out-soft ${on ? 'border-primary bg-page font-medium text-ink [&>svg]:text-primary' : 'border-transparent text-ink hover:border-ink-muted hover:bg-page/70'}`}
+                className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading [&>svg]:text-primary' : 'text-ink hover:bg-tray hover:text-heading'}`}
               >
                 <Icon size={16} strokeWidth={1.5} aria-hidden="true" />{t.label}
+                <PhaseTeam members={team} phase="analyse" tab={t.id} firstTab={TABS[0].id} />
               </button>
             )
           })}
         </div>
 
-        <div role="tabpanel" data-pz-review-target={{ ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
+        <div role="tabpanel" className={rise(2).className} style={rise(2).style} data-pz-review-target={{ ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
           {tab === 'ideation' && (
             <StageSlot s={s} keys={['stage2', 'stage3']}>
-              <Section title="Pain points and solutions" icon={Lightbulb}>
-                <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onAddSolution={(x) => addTo('stage3', x)}
-                  onEditPain={(p) => replaceIn('stage2', p)} onEditSolution={(x) => replaceIn('stage3', x)} />
-              </Section>
+              {/* No section box: the two panels are the boxes (user, 2026-12-05, mockup). */}
+              <h3 className="sr-only">Pain points and solutions</h3>
+              <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onAddSolution={(x) => addTo('stage3', x)}
+                onEditPain={(p) => replaceIn('stage2', p)} onEditSolution={(x) => replaceIn('stage3', x)} />
             </StageSlot>
           )}
           {tab === 'feasibility' && (
             <StageSlot s={s} keys={['stage4']}>
-              <Section title="Feasibility" icon={Scale}>
-                <FeasibilityTable factors={item.stage4} item={item} onChange={(f) => s.editField('stage4', f)} />
-              </Section>
+              {/* On a white panel, like the pain points and solutions (user, 2026-12-05). */}
+              <div className="rounded-xs bg-page p-6 shadow-card">
+                <Section title="Feasibility" icon={Scale}>
+                  <FeasibilityTable factors={item.stage4} item={item} onChange={(f) => s.editField('stage4', f)} />
+                </Section>
+              </div>
             </StageSlot>
           )}
           {tab === 'report' && (
             <StageSlot s={s} keys={['stage6']}>
-              <Section title="Executive summary" icon={ScrollText}>
-                <ExecutiveSummary item={item} />
-              </Section>
+              {/* Its own panels, Executive summary and Supporting detail (user, 2026-12-06 mockup). */}
+              <ExecutiveSummary item={item} />
             </StageSlot>
           )}
           {tab === 'competitors' && (

@@ -15,8 +15,7 @@
         "page.settings",
         "page.help",
         "page.review",
-        "page.sprint.review",
-        "page.compare"
+        "page.sprint.review"
       ],
       "help": "The banner shows once per update.",
       "explain": "The list is generated from the app guide."
@@ -36,8 +35,7 @@
         "page.settings",
         "page.help",
         "page.review",
-        "page.sprint.review",
-        "page.compare"
+        "page.sprint.review"
       ],
       "help": "What's new stays in Help.",
       "explain": "Remembered in this browser only."
@@ -76,6 +74,26 @@
       "explain": "Esc ends the highlight."
     },
     {
+      "id": "copilot.answer.copy",
+      "label": "Copy",
+      "description": "Copy, beside the feedback under an Agent .0 answer.",
+      "does": "Copies the answer's text to the clipboard.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Select Copy; it says Copied for a moment.",
+      "explain": "Only the answer's text is copied, nothing is sent anywhere."
+    },
+    {
       "id": "copilot.feedback",
       "label": "Was this right?",
       "description": "Helpful, Not helpful, or Doesn't match what I see, under an Agent .0 answer.",
@@ -90,8 +108,7 @@
         "page.settings",
         "page.help",
         "page.review",
-        "page.sprint.review",
-        "page.compare"
+        "page.sprint.review"
       ],
       "help": "“Doesn't match what I see” tells PointZero its guide is out of date there.",
       "explain": "Feedback stays on this computer and is added up in Help, Guide health."

@@ -1,5 +1,5 @@
 // src/pointzero/design/components/Frame.jsx — the technical surface for the
-// home page and the reference pages (Help, Review, Compare): the user's Sketch
+// home page and the reference pages (Help, Review): the user's Sketch
 // and Supernova references, 2026-12-01, kept in light mode and in the palette.
 //
 // TechFrame: a hairline frame with "+" marks on its corners, over a faint

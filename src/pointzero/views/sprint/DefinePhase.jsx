@@ -11,12 +11,15 @@ import AttachmentsPanel from './AttachmentsPanel.jsx'
 import InterviewAnswers from './InterviewAnswers.jsx'
 import SprintPersonas from './SprintPersonas.jsx'
 import ProblemFraming from './ProblemFraming.jsx'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
+import { SectionLook } from './sectionLook.js'
+import { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { Section, GeneratedField, GeneratedActions, SubBlock } from './parts.jsx'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { interviewView } from '../../core/interviewAnswers.js'
@@ -45,31 +48,41 @@ function ProblemCard({ s }) {
     if (andRun) s.run()
   }
 
-  // Compact (user, 2026-12-03): by now the problem is set, so it is a short
-  // strip: the label, the statement, its marks, and Improve and Edit beside it.
+  // A panel (user, 2026-12-06 mockup): the marks, Improve and Edit on its
+  // header; one white card per block of the statement, split where the writer
+  // drew a dashed line, a later block's first line its heading.
   if (!editing) {
+    const blocks = (item.problemStatement || '').split(/\n\s*-{3,}\s*\n/).map((b) => b.trim()).filter(Boolean)
+    const actions = (
+      <>
+        <ReviewBadge item={item} target="problemStatement" />
+        <OriginChip origin={originOf(item, 'problemStatement')} />
+        {!s.running && (
+          <>
+            <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
+            <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
+              Edit
+            </Button>
+          </>
+        )}
+      </>
+    )
     return (
-      <section id="define-problem" aria-labelledby="define-problem-h"
-        className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-md border border-line px-5 py-3">
-        <h2 id="define-problem-h" className="flex shrink-0 items-center gap-2 pt-0.5 text-body font-semibold text-heading">
-          <FileText size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Problem
-        </h2>
-        <p className="min-w-[16rem] flex-1 whitespace-pre-wrap text-body text-ink" data-pz-review-target="problemStatement">
-          {item.problemStatement || 'No problem statement yet. Select Edit to add one.'}
-        </p>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <ReviewBadge item={item} target="problemStatement" />
-          <OriginChip origin={originOf(item, 'problemStatement')} />
-          {!s.running && (
-            <>
-              <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
-              <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
-                Edit
-              </Button>
-            </>
-          )}
+      <Section id="define-problem" title="Problem discovery" actions={actions} cards>
+        {/* Two columns on wide screens (user, 2026-12-06); a lone card spans both. */}
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
+          {(blocks.length ? blocks : ['No problem statement yet. Select Edit to add one.']).map((b, i, all) => {
+            const [head, ...rest] = b.split('\n')
+            const titled = i > 0 && rest.length > 0
+            return (
+              <TrayCard key={i} className={all.length === 1 || (all.length % 2 === 1 && i === all.length - 1) ? 'xl:col-span-2' : ''}>
+                {titled && <h3 className="text-h3 text-heading">{head}</h3>}
+                <p className="max-w-[110ch] whitespace-pre-wrap text-body text-ink">{titled ? rest.join('\n').trim() : b}</p>
+              </TrayCard>
+            )
+          })}
         </div>
-      </section>
+      </Section>
     )
   }
 
@@ -422,7 +435,7 @@ function DiscoveryReads({ parsed }) {
             <div className="flex flex-col gap-2">
               <h3 className="text-caption text-ink-soft">Anti-goals and their guardrails ({parsed.antiGoalPairs.length})</h3>
               {parsed.antiGoalPairs.map((a, i) => (
-                <div key={i} className="grid overflow-hidden rounded-md border border-line md:grid-cols-2">
+                <div key={i} className="grid overflow-hidden rounded-md border border-line md:grid-cols-2 bg-page">
                   <div className="border-b border-line bg-drop-tint/35 px-3 py-2 md:border-b-0 md:border-r">
                     <div className="text-caption text-ink-soft">{a.n && /^AG-/i.test(a.n) ? a.n : `AG-${i + 1}`}: must not happen</div>
                     <p className="text-body text-ink">{mdText(a.antiGoal)}</p>
@@ -562,30 +575,87 @@ function QuestionsAndAnswers({ s }) {
   )
 }
 
+/*
+ * Define in the concept's format (user, 2026-12-06): the page title, a
+ * centred switcher, and each part as its own page (not anchors on one long
+ * page): the part's title, then its content as white cards on a grey tray.
+ */
+const DEFINE_PARTS = [
+  { id: 'problem', label: 'Problem discovery' },
+  { id: 'interview', label: 'User interview' },
+  { id: 'intent', label: 'Intent discovery' },
+  { id: 'documents', label: 'Upload documents' },
+]
+
+/** One part's page: its sections, each a white panel. Hidden unless chosen. */
+function Page({ id, part, children }) {
+  const on = id === part
+  return (
+    <div id={`define-part-${id}`} data-define-part={id} role="tabpanel" aria-labelledby={`define-tab-${id}`} hidden={!on}
+      className={on ? 'pz-cascade flex flex-col gap-4' : undefined}>
+      {children}
+    </div>
+  )
+}
+
 export default function DefinePhase({ s }) {
   const { item } = s
+  const [params] = useSearchParams()
+  const [part, setPart] = useState(() => DEFINE_PARTS.some((p) => p.id === params.get('part')) ? params.get('part') : params.get('file') ? 'documents' : DEFINE_PARTS[0].id)
+  const root = useRef(null)
+  // The guide or Agent .0 reached a control on another part: open that part.
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const onReveal = (e) => { const id = e.target.closest?.('[data-define-part]')?.dataset.definePart; if (id) setPart(id) }
+    el.addEventListener('pz:reveal', onReveal)
+    return () => el.removeEventListener('pz:reveal', onReveal)
+  }, [])
+  const choose = (id) => {
+    setPart(id)
+    // A new page starts at its top.
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo?.({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  }
   return (
-    <div className="flex flex-col gap-8">
+    <SectionLook.Provider value="panel">
+    <div className="flex flex-col gap-4">
+      <h2 className="text-h2 text-heading">Define</h2>
+      <div role="tablist" aria-label="Parts of Define" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-10 mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-page p-1 shadow-card">
+        {DEFINE_PARTS.map((p) => {
+          const on = part === p.id
+          return (
+            <button key={p.id} type="button" role="tab" id={`define-tab-${p.id}`} aria-selected={on} aria-controls={`define-part-${p.id}`}
+              data-pz-id="define.part.tab" data-pz-entity-id={p.id} onClick={() => choose(p.id)}
+              className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center rounded-xs px-6 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-ink hover:bg-tray hover:text-heading'}`}>
+              {p.label}
+            </button>
+          )
+        })}
+      </div>
       {item.legacy && (
         <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
-          {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4"><ChatMessage content={item.legacy.markdownOutput} /></div>}
+          {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4 bg-page"><ChatMessage content={item.legacy.markdownOutput} /></div>}
         </Section>
       )}
 
-      <ProblemCard s={s} />
-
-      {/* The framing, moved from Analyse to sit with the earlier steps (user, 2026-12-03). */}
-      <ProblemFraming s={s} />
-
-      <QuestionsAndAnswers s={s} />
-
-      {/* Intent-driven discovery before Upload documents (user, 2026-12-03). */}
-      <IntentDiscovery s={s} />
-
-      {/* Personas with their empathy maps (user, 2026-12-03). */}
-      <SprintPersonas s={s} />
-
-      <AttachmentsPanel s={s} />
+      {/* Every part stays mounted, the others hidden, so the guide, Show me and
+          Agent .0 still reach their controls; reaching one opens its page. */}
+      <div ref={root} className="contents">
+        <Page id="problem" part={part}>
+          <ProblemCard s={s} />
+          {/* The framing, moved from Analyse to sit with the earlier steps (user, 2026-12-03). */}
+          <ProblemFraming s={s} />
+        </Page>
+        <Page id="interview" part={part}>
+          <QuestionsAndAnswers s={s} />
+          {/* Personas with their empathy maps (user, 2026-12-03). */}
+          <SprintPersonas s={s} />
+        </Page>
+        <Page id="intent" part={part}><IntentDiscovery s={s} /></Page>
+        <Page id="documents" part={part}><AttachmentsPanel s={s} /></Page>
+      </div>
     </div>
+    </SectionLook.Provider>
   )
 }

@@ -65,7 +65,7 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
 
   return (
     <article
-      className="flex h-full min-h-[240px] w-full flex-col gap-3 rounded-sm bg-page p-5 shadow-raised transition-[box-shadow,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-pop"
+      className="flex h-full min-h-[240px] w-full flex-col gap-3 rounded-sm bg-page p-5 shadow-raised transition-[box-shadow,transform,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-pop"
       data-pz-entity="proposal" data-pz-entity-id={item.id}
     >
       {TAGS}

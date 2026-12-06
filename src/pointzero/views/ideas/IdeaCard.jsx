@@ -10,7 +10,7 @@
 import { GraduationCap, Building2 } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
 import { Link } from 'react-router-dom'
-import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight } from 'lucide-react'
+import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight, Globe, Laptop } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Card, Meter, Term } from '../../design/components/Misc.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
@@ -88,7 +88,7 @@ function OwnCover({ id, title, own }) {
   )
 }
 
-export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
+export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 }) {
   const { item } = row
   const pc = row.coverage?.pillars
   const ev = row.coverage?.evidence
@@ -99,11 +99,29 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
   // it is already on another card.
   const src = photo.cover?.url ?? photo.own?.src ?? photo.bundled?.src ?? null
   return (
-    <Card as="article" interactive className="group/card relative flex flex-col gap-3 p-4 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-offset-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-focus" data-pz-entity="sprint" data-pz-entity-id={row.id}>
+    <Card as="article" style={{ animationDelay: `${Math.min(index, 14) * 45}ms` }} className="pz-cascade group/card relative flex flex-col gap-1.5 rounded-xs! hover:z-20 focus-within:z-20 p-2 transition-colors duration-200 ease-out-soft hover:bg-tray has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-offset-2 has-[a[data-pz-id='ideas.card.open']:focus-visible]:outline-focus" data-pz-entity="sprint" data-pz-entity-id={row.id}>
+      {/* Two states (user, 2026-12-05, mockup): at rest one flat card; on hover
+          its body lifts off the frame as a raised card, the label row above
+          and the time and Open below stay on the frame. */}
+      <div className="flex min-h-5 items-center gap-2 px-2 pt-1.5">
+        {row.client ? <Building2 size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : item.researchSettings?.enabled ? <Globe size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : <Laptop size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" />}
+        <span className="text-eyebrow uppercase tracking-wider text-ink-soft">
+          {row.client ? 'Understand a client' : item.researchSettings?.enabled ? 'Web research included' : 'Local research only'}
+        </span>
+        <div className="relative z-10 -my-1.5 ml-auto flex items-center gap-1">
+          {row.status === 'failed' && (
+            <Button pzId="ideas.card.retry" data-pz-entity-id={row.id} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => onRetry(item)} disabled={retryBusy}>
+              Retry
+            </Button>
+          )}
+          <Button pzId="ideas.card.delete" data-pz-entity-id={row.id} variant="tertiary" size="icon" icon={Trash2} onClick={() => onDelete(row)} aria-label={`Delete ${row.title}`} title="Delete" />
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col gap-2.5 rounded-xs bg-page p-1.5 pb-2.5 transition-[box-shadow,transform,translate] duration-200 ease-out-soft group-hover/card:-translate-y-1 group-hover/card:shadow-lift group-has-[a:focus-visible]/card:shadow-lift motion-reduce:transform-none">
       {/* The cover: an Unsplash photo found for the topic (core/coverStore.js),
           credited as Unsplash asks; or, without one, a bundled photo matched on
           this machine (core/covers.js). Decorative either way. */}
-      <div className="relative -mx-4 -mt-4 mb-1 h-32 w-[calc(100%+2rem)] max-w-none overflow-hidden rounded-t-md bg-subtle">
+      <div className="relative h-28 w-full overflow-hidden rounded-xs bg-subtle">
         {src
           ? <img src={src} alt="" aria-hidden="true" loading="lazy" decoding="async"
               data-pz-cover={photo.cover ? `unsplash:${photo.cover.id}` : photo.own ? `own:${photo.own.kind}` : photo.bundled.key}
@@ -135,26 +153,26 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
           </span>
         )}
       </div>
-      <div className="flex items-start gap-3">
-        <h3 className="min-w-0 flex-1 text-h3">
-          {/* The whole card is this link: its ::after covers the card. */}
-          <Link to={`/sprints/${row.id}`} data-pz-id="ideas.card.open" data-pz-entity-id={row.id}
-            className="line-clamp-2 text-ink outline-none after:absolute after:inset-0 after:content-[''] group-hover/card:text-primary">
-            {row.title}
-          </Link>
-        </h3>
-        <span className="flex-shrink-0 pt-1 font-data text-caption font-normal text-ink-soft">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
-      </div>
-
+      <div className="flex flex-col gap-3 px-2">
+      {/* Status and verdict above the title (user, 2026-12-05). */}
       <div className="flex flex-wrap items-center gap-1.5">
         <StatusChip status={row.status} />
         {row.verdict && <VerdictBadge verdict={row.verdict.verdict} title={row.verdict.rationale} provisional={provisional(item)?.reason} />}
-        {row.client && <Chip icon={Building2} tone="primary">Understand a client</Chip>}
         {isPractice(item) && <Chip icon={GraduationCap}>Practice</Chip>}
         {row.disposition && <Chip>Decision: {row.disposition.charAt(0).toUpperCase() + row.disposition.slice(1)}</Chip>}
       </div>
 
-      {row.summary && <p className="line-clamp-2 text-body text-ink/80">{row.summary}</p>}
+      <div className="-mt-1 flex items-start gap-3">
+        <h3 className="min-w-0 flex-1 text-body font-semibold">
+          {/* The whole card is this link: its ::after covers the card. */}
+          <Link to={`/sprints/${row.id}`} data-pz-id="ideas.card.open" data-pz-entity-id={row.id}
+            className="line-clamp-2 text-heading outline-none after:absolute after:inset-0 after:content-['']">
+            {row.title}
+          </Link>
+        </h3>
+      </div>
+
+      {row.summary && <p className="line-clamp-2 text-[15px]/[22px] font-normal text-ink/80">{row.summary}</p>}
 
       {row.status === 'running' && item.runLogs?.length > 0 && (
         <p className="flex items-center gap-1.5 text-caption font-normal text-ink-soft" aria-live="polite">
@@ -171,7 +189,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
 
       {/* The three numbers, in a row. The help buttons sit above the card's link. */}
       {row.client ? (
-        <div className="mt-auto flex flex-col gap-1.5 border-t border-line pt-3">
+        <div className="mt-auto flex flex-col gap-1.5 pt-1">
           <span className="flex items-baseline justify-between text-caption font-normal text-ink-soft">What you know<span className="font-data text-body text-ink">{row.known}%</span></span>
           <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
             <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />
@@ -181,49 +199,38 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy }) {
           </span>
         </div>
       ) : (
-      <div className="mt-auto grid grid-cols-3 gap-4 border-t border-line pt-3">
+      <div className="mt-auto grid grid-cols-3 gap-4 pt-1">
         <Metric label="Score">
           {row.score == null
-            ? <span className="text-body text-ink">Not scored yet</span>
-            : <span className="flex items-baseline gap-0.5" data-numeric><span className="text-h2 text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
+            ? <span className="text-h3 text-heading" aria-label="Not scored yet">—</span>
+            : <span className="flex items-baseline gap-0.5" data-numeric><span className="text-h3 text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
         </Metric>
         <Metric label={<span className="relative z-10"><Term concept="concept.pillar-coverage">Pillars</Term></span>}>
           {pc ? (
             <span className="flex flex-col" aria-label={`${pc.scored} of ${pc.total} pillars scored${incomplete ? ', not comparable with other projects' : ''}`}>
-              <span className="inline-flex items-center gap-1 font-data text-body text-ink">
+              <span className="inline-flex items-center gap-1 text-h3 text-heading" data-numeric>
                 {incomplete && <AlertTriangle size={12} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
                 {pc.scored}/{pc.total}
               </span>
-              {incomplete && <span className="text-caption font-normal text-ink-soft">not comparable</span>}
             </span>
           ) : <span className="text-body text-ink">—</span>}
         </Metric>
         <Metric label={<span className="relative z-10"><Term concept="concept.evidence-coverage">Evidence</Term></span>}>
           {ev ? (
-            <span className="flex flex-col gap-1.5">
-              <span className="font-data text-body text-ink">{ev.backed}/{ev.total}</span>
-              <span role="meter" aria-label="Evidence coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((ev.fraction ?? 0) * 100)} aria-valuetext={`${ev.backed} of ${ev.total} pillars backed`}
-                className="block h-1 w-full overflow-hidden rounded-xs bg-line">
-                <span className="block h-full bg-primary" style={{ width: `${Math.round((ev.fraction ?? 0) * 100)}%` }} />
-              </span>
-            </span>
+            // The number only, no bar under it (user, 2026-12-05).
+            <span className="text-h3 text-heading" data-numeric aria-label={`${ev.backed} of ${ev.total} pillars backed`}>{ev.backed}/{ev.total}</span>
           ) : <span className="text-body text-ink">—</span>}
         </Metric>
       </div>
       )}
+      </div>
+      </div>
 
-      <div className="flex items-center gap-1">
-        <span className="inline-flex items-center gap-1 text-caption text-primary" aria-hidden="true">
-          Open project<ArrowRight size={14} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover/card:translate-x-0.5" />
+      <div className="flex items-center gap-2 px-4 pb-2 pt-1">
+        <span className="font-data text-eyebrow font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
+        <span className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-open" aria-hidden="true">
+          Open project<ArrowRight size={16} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover/card:translate-x-0.5" />
         </span>
-        <div className="relative z-10 ml-auto flex items-center gap-1">
-          {row.status === 'failed' && (
-            <Button pzId="ideas.card.retry" data-pz-entity-id={row.id} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => onRetry(item)} disabled={retryBusy}>
-              Retry
-            </Button>
-          )}
-          <Button pzId="ideas.card.delete" data-pz-entity-id={row.id} variant="tertiary" size="icon" icon={Trash2} onClick={() => onDelete(row)} aria-label={`Delete ${row.title}`} title="Delete" />
-        </div>
       </div>
     </Card>
   )

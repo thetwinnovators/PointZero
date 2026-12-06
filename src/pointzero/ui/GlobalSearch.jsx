@@ -54,8 +54,8 @@ export default function GlobalSearch() {
   }
 
   return (
-    <div ref={box} className="relative w-full max-w-[360px]">
-      <Search size={16} strokeWidth={1.5} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-page" />
+    <div ref={box} className="relative">
+      <Search size={16} strokeWidth={1.5} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-page" />
       <input
         ref={input}
         type="search"
@@ -72,11 +72,11 @@ export default function GlobalSearch() {
         onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true) }}
         onFocus={() => { refresh(); setOpen(true) }}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-md border border-page/20 bg-heading pl-9 pr-3 text-body text-page placeholder:text-page/50 transition-colors duration-150 ease-out-soft hover:border-page/50 focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus [&::-webkit-search-cancel-button]:hidden"
+        className={`h-10 cursor-pointer rounded-xs border border-transparent bg-bar-control pl-10 pr-3 text-body transition-[width,border-color] duration-200 ease-out-soft hover:border-page/40 focus:w-72 focus:cursor-text focus:text-page focus:placeholder:text-page/60 ${q ? 'w-72 text-page' : 'w-10 text-transparent placeholder:text-transparent'} focus-visible:border-focus focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus [&::-webkit-search-cancel-button]:hidden`}
       />
       {shown && (
         <ul id={listId} role="listbox" aria-label="Search results"
-          className="absolute left-0 right-0 top-full z-40 mt-1 overflow-hidden rounded-md border border-line bg-page py-1 shadow-raised md:right-auto md:w-[440px]">
+          className="absolute right-0 top-full z-40 mt-1 w-[min(440px,90vw)] overflow-hidden rounded-xs border border-line bg-page py-1 shadow-raised">
           {projects.length === 0 && (
             <li role="presentation" className="px-3 py-2 text-caption text-ink-soft">No projects match.</li>
           )}

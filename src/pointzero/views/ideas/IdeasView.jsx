@@ -7,7 +7,6 @@
 // Deleting hides the sprint at once and deletes it after 10 seconds unless
 // Undo is pressed (PRD §6.3).
 
-import { Columns3 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
@@ -34,32 +33,49 @@ const GROUPS = [
 ]
 
 /** One kind of project: its heading, then its cards or table, paged on its own. Hidden when it has none. */
-function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retryBusy }) {
+function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retryBusy, actions = null }) {
   const paged = usePaged(rows, PAGE[view])
   if (!rows.length) return null
   const id = `projects-${group.key}`
   return (
     <section aria-labelledby={`${id}-h`} data-pz-id="ideas.group" data-pz-entity-id={group.key} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-heading">
-          {group.title}<span className="font-data text-body font-normal text-ink">{rows.length}</span>
-        </h2>
-        <p className="max-w-[80ch] text-body text-ink">{group.description}</p>
+      {/* The first group's heading shares its row with the page's actions (user, 2026-12-05). */}
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-1">
+          <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-heading">
+            {group.title}<span className="font-data text-body font-normal text-ink">{rows.length}</span>
+          </h2>
+          <p className="max-w-[80ch] text-body text-ink">{group.description}</p>
+        </div>
+        {actions}
       </div>
       {view === 'cards' ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]">
-          {paged.slice.map((r) => <IdeaCard key={r.id} row={r} onDelete={onDelete} onRetry={onRetry} retryBusy={retryBusy} />)}
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
+          {paged.slice.map((r, i) => <IdeaCard key={r.id} index={i} row={r} onDelete={onDelete} onRetry={onRetry} retryBusy={retryBusy} />)}
         </div>
       ) : (
         <IdeaTable rows={paged.slice} sort={sort} onSort={onSort} onDelete={onDelete} client={group.client} />
       )}
       {paged.pageCount > 1 && (
-        <nav aria-label={`Pages of ${group.title}`} className="flex items-center justify-between gap-3">
-          <span className="text-caption font-normal text-ink-soft tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
-          <div className="flex items-center gap-1">
-            <Button pzId="ideas.page.prev" variant="tertiary" size="icon" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} aria-label="Previous page" />
-            <Button pzId="ideas.page.next" variant="tertiary" size="icon" icon={ChevronRight} onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} aria-label="Next page" />
+        <nav aria-label={`Pages of ${group.title}`} className="flex flex-col items-center gap-2 pt-2">
+          <div className="flex items-center gap-2">
+            <Button pzId="ideas.page.prev" size="inner" icon={ChevronLeft} onClick={() => paged.setPage(paged.page - 1)} disabled={paged.page <= 1} className="border-transparent!">Previous</Button>
+            <ol className="flex items-center gap-1">
+              {Array.from({ length: paged.pageCount }, (_, i) => i + 1).map((n) => (
+                <li key={n}>
+                  <button type="button" data-pz-id="ideas.page.number" data-pz-entity-id={n} onClick={() => paged.setPage(n)}
+                    aria-label={`Page ${n}`} aria-current={n === paged.page ? 'page' : undefined}
+                    className={`inline-flex h-10 min-w-10 items-center justify-center rounded-xs px-3 text-body font-semibold tabular-nums transition-colors duration-150 ${n === paged.page ? 'bg-primary text-page' : 'bg-page text-heading shadow-card hover:bg-primary-tint'}`}>
+                    {n}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <Button pzId="ideas.page.next" size="inner" onClick={() => paged.setPage(paged.page + 1)} disabled={paged.page >= paged.pageCount} className="border-transparent!">
+              Next<ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Button>
           </div>
+          <span className="text-caption font-normal text-ink-soft tabular-nums">Page {paged.page} of {paged.pageCount} · {rows.length} project{rows.length === 1 ? '' : 's'}</span>
         </nav>
       )}
     </section>
@@ -84,7 +100,7 @@ function Select({ filterKey, label, value, options, onChange }) {
         data-pz-entity-id={filterKey}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-md border border-ink-muted bg-page pl-2 pr-4 text-body font-normal text-ink"
+        className="h-9 rounded-xs border border-line-field bg-page pl-2 pr-4 text-body font-normal text-ink transition-colors duration-150 ease-out-soft hover:border-primary-soft"
       >
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -219,21 +235,44 @@ export default function IdeasView() {
     } finally { setScouting(false) }
   }
 
+  // New project, Suggest ideas and Cards/Table: beside the first group's heading, or on their own when no group shows.
+  const actions = (
+    <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <Button pzId="ideas.new-sprint" variant="primary" size="inner" icon={Plus} to="/">New project</Button>
+        <Button pzId="ideas.scout" size="inner" icon={Telescope} onClick={scout} loading={scouting} className="border-transparent!">
+          {scouting ? 'Scouting…' : 'Suggest ideas'}
+        </Button>
+        <div className="ml-2">
+          <Segmented
+            pzId="ideas.view-toggle"
+            size="lg"
+            label="Show as"
+            value={view}
+            onChange={changeView}
+            options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
+          />
+        </div>
+    </div>
+  )
+  const showGroups = items !== null && total > 0 && rows.length > 0
+  const firstGroup = GROUPS.find((g) => rows.some((r) => !!r.client === g.client))?.key
+
   return (
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <div className="flex w-full flex-col gap-6 px-10 py-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-h1 text-heading">Projects</h1>
             <p className="text-body text-ink">Every project, its score, the evidence behind it and its verdict.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button pzId="ideas.compare" variant="tertiary" icon={Columns3} to="/compare">Compare projects</Button>
-            <Button pzId="ideas.scout" icon={Telescope} onClick={scout} loading={scouting}>
-              {scouting ? 'Scouting…' : 'Suggest ideas'}
-            </Button>
-            <Button pzId="ideas.new-sprint" variant="primary" icon={Plus} to="/">New project</Button>
+          <div className="flex flex-1 flex-wrap items-end justify-end gap-3">
+            <div className="w-full sm:w-72">
+              <TextField pzId="ideas.search" label="Search by title" type="search" className="rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Title contains…" />
+            </div>
+            {FILTERS.map((f) => (
+              <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
+            ))}
           </div>
         </div>
 
@@ -246,23 +285,7 @@ export default function IdeasView() {
 
         {scouting && <Generating label="Agent .0 is suggesting ideas from your projects…" />}
 
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-full sm:w-72">
-            <TextField pzId="ideas.search" label="Search by title" type="search" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Title contains…" />
-          </div>
-          {FILTERS.map((f) => (
-            <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
-          ))}
-          <div className="ml-auto">
-            <Segmented
-              pzId="ideas.view-toggle"
-              label="Show as"
-              value={view}
-              onChange={changeView}
-              options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
-            />
-          </div>
-        </div>
+        {!showGroups && actions}
 
         {items === null && !loadError ? (
           <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading projects">
@@ -280,7 +303,7 @@ export default function IdeasView() {
           <div className="flex flex-col gap-8">
             {GROUPS.map((g) => (
               <ProjectGroup key={g.key} group={g} rows={rows.filter((r) => !!r.client === g.client)} view={view}
-                sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} />
+                sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} actions={g.key === firstGroup ? actions : null} />
             ))}
           </div>
         )}

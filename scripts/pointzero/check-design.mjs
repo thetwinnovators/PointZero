@@ -253,7 +253,9 @@ export function checkSource(file, text, { legacy = false, tokens = false } = {})
       if (Number(m[1]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
     for (const m of line.matchAll(/--text-([a-z0-9]+)\s*:\s*(\d+(?:\.\d+)?)px/g)) {
-      if (m[1] === 'chip' ? Number(m[2]) !== 13 : Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
+      // Named exceptions: starter chips 13 px; the project card's label 10 px (user, 2026-12-05).
+      const fixed = { chip: 13, eyebrow: 10 }[m[1]]
+      if (fixed != null ? Number(m[2]) !== fixed : Number(m[2]) < 14) hit('text size', i, `${m[0]}: text is 14 px or more`)
     }
 
     // No thick or coloured left border (user rule, 2026-12-02: "AI slop").

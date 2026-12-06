@@ -3,8 +3,11 @@
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
-import { useId, useRef, useState } from 'react'
+import { useContext, useId, useRef, useState } from 'react'
+import { SectionLook } from './sectionLook.js'
 import CopyButton from '../../ui/CopyButton.jsx'
+import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
+
 import {
   Square, CheckCircle2, CircleDot, AlertTriangle, Lock, Circle, ExternalLink,
   Leaf, Clock, CalendarX, HelpCircle, ChevronDown, ChevronRight, Pencil, Check,
@@ -16,14 +19,43 @@ import { questionBlocks } from '../../core/answerBlocks.js'
 import { classifyFreshness } from '../../core/freshness.js'
 import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 
+/**
+ * How Sections look on a page. 'panel' (Define, user, 2026-12-06 mockup): a
+ * white panel, its title with the pills and actions on the header, then a grey
+ * tray of white cards. With `cards` the children are the cards (TrayCard);
+ * otherwise the content sits on one card.
+ */
 /** A titled section of a phase. */
-export function Section({ title, icon: Icon, actions, children, description, id }) {
+export function Section({ title, icon: Icon, actions, children, description, id, cards = false }) {
   const body = useRef(null)
+  const look = useContext(SectionLook)
+  if (look === 'panel') {
+    return (
+      <TrayPanel id={id} title={title} trayRef={body} className="scroll-mt-[var(--pz-sprint-top,8rem)]"
+        actions={<>{actions}<CopyButton pzId="sprint.section.copy" label={`Copy ${typeof title === 'string' ? title : 'this section'}`} target={body} /></>}>
+        {/* Sections inside this one keep the open look. */}
+        <SectionLook.Provider value="open">
+            {cards ? (
+              <>
+                {description && <TrayCard><p className="max-w-[80ch] text-body text-ink">{description}</p></TrayCard>}
+                {children}
+              </>
+            ) : (
+              <TrayCard>
+                {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
+                {children}
+              </TrayCard>
+            )}
+        </SectionLook.Provider>
+      </TrayPanel>
+    )
+  }
   return (
-    // A white card with soft depth and no outline, the title inside it with no
-    // rule (user, 2026-12-05: "it shouldn't feel like a wireframe").
-    <section id={id} className="scroll-mt-20 rounded-xl bg-page shadow-card" aria-labelledby={id ? `${id}-h` : undefined}>
-      <header className="flex flex-wrap items-center gap-3 px-6 pb-1 pt-5">
+    // Open on the canvas, not boxed: a heading row over the content, sections
+    // parted by a hairline; the white cards inside are the objects (user,
+    // 2026-12-05: "it shouldn't feel like a wireframe", "reimagine the design").
+    <section id={id} className="scroll-mt-[var(--pz-sprint-top,8rem)] border-t border-line pt-8 first:border-t-0 first:pt-0" aria-labelledby={id ? `${id}-h` : undefined}>
+      <header className="flex min-h-8 flex-wrap items-center gap-3">
         <h2 id={id ? `${id}-h` : undefined} className="flex items-center gap-2 text-h3 text-heading">
           {Icon && <Icon size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />}
           {title}
@@ -35,7 +67,7 @@ export function Section({ title, icon: Icon, actions, children, description, id 
             target={body} />
         </div>
       </header>
-      <div ref={body} className="flex flex-col gap-5 px-6 pb-6 pt-4">
+      <div ref={body} className="flex flex-col gap-5 pt-5">
         {description && <p className="max-w-[80ch] text-body text-ink">{description}</p>}
         {children}
       </div>
@@ -217,21 +249,22 @@ const STEP_ICON = { done: CheckCircle2, current: CircleDot, attention: AlertTria
 const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs attention', open: 'To do', locked: 'Locked' }
 
 /**
- * The four-phase stepper (PRD §6.1, FR-1). Each step is a tab: a connected
- * strip on the header's bottom edge, where the selected tab opens into the
- * page below it (same grey, no line between them), with a teal bar on top.
+ * The phases as tabs along the bottom of the project header (user,
+ * 2026-12-05, mockup): the state icon and the name; the current tab has a
+ * magenta bar on top and opens onto the page below. The phase's note is in
+ * the tab's tooltip and read out with it.
  */
-export function Stepper({ phases, states, current, onSelect, extra }) {
+export function PhaseTabs({ phases, states, current, onSelect, extra }) {
   return (
     <nav aria-label="Project phases">
-      <ol role="tablist" className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
-        {phases.map((p, i) => {
+      <ol role="tablist" className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+        {phases.map((p) => {
           const s = states[p.id]
           const Icon = STEP_ICON[s.state]
           const on = current === p.id
           const shut = s.state === 'locked' && !on
           return (
-            <li key={p.id} className="flex min-w-[11rem] flex-1">
+            <li key={p.id} className="flex">
               <button
                 type="button"
                 role="tab"
@@ -240,28 +273,46 @@ export function Stepper({ phases, states, current, onSelect, extra }) {
                 data-pz-id="sprint.stepper.phase"
                 data-pz-entity-id={p.id}
                 aria-disabled={shut || undefined}
+                title={s.note}
                 onClick={() => { if (!shut) onSelect(p.id) }}
-                className={`group relative flex w-full flex-col gap-0.5 overflow-hidden border px-4 pb-2.5 pt-2 text-left transition-[background-color,border-color,color] duration-200 ease-out-soft before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:transition-colors before:duration-200 ${on ? 'rounded-t-lg border-transparent border-b-canvas bg-canvas before:bg-primary' : shut ? 'cursor-not-allowed border-transparent border-b-line before:bg-transparent' : 'rounded-t-lg border-transparent border-b-line before:bg-transparent hover:bg-tray'}`}
+                className={`flex h-16 min-w-[11rem] items-center justify-center gap-2 whitespace-nowrap border-t-4 px-10 text-body transition-colors duration-200 ease-out-soft ${on ? 'border-copilot bg-canvas font-semibold text-heading' : shut ? 'cursor-not-allowed border-transparent text-ink-muted' : 'border-transparent text-ink hover:bg-tray hover:text-heading'}`}
               >
-                {/* Titles semibold; the number and icon sit on the first line when a title wraps (user, 2026-12-04). */}
-                <span className="flex items-start gap-2 text-body font-semibold text-ink">
-                  <span className={`font-data text-caption font-normal leading-6 ${on ? 'text-primary' : 'text-ink-soft'}`}>{String(i + 1).padStart(2, '0')}</span>
-                  <span className="min-w-0">{p.label}</span>
-                  {/* 20 px at a heavier stroke so the state reads at a glance (user, 2026-12-04: "make the icon legible and clear"). */}
-                  <Icon size={20} strokeWidth={2.25} className={`ml-auto mt-0.5 shrink-0 ${s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : 'text-ink'}`} aria-hidden="true" />
-                  <span className="sr-only">({STEP_WORD[s.state]})</span>
-                </span>
-                {/* Teammates on this phase, beside its note (team simulation, user, 2026-12-04). */}
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-caption font-normal text-ink-soft">{s.note}</span>
-                  {extra?.(p.id)}
-                </span>
+                <Icon size={16} strokeWidth={2} className={s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
+                {p.label}
+                <span className="sr-only">({STEP_WORD[s.state]}: {s.note})</span>
+                {extra?.(p.id)}
               </button>
             </li>
           )
         })}
       </ol>
     </nav>
+  )
+}
+
+/**
+ * The project's body under its header: the work, full width on the canvas.
+ * With a rail (no longer used by the project pages) it sits on the left.
+ */
+export function WorkspaceBody({ rail = null, regionRef, regionLabel, children }) {
+  if (!rail) {
+    return (
+      <div ref={regionRef} role="region" data-pz-bar-span="" className="w-full min-w-0 px-10 py-8 outline-none" aria-label={regionLabel}>
+        {children}
+      </div>
+    )
+  }
+  return (
+    <div className="grid w-full lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside className="border-b border-line bg-page px-10 pt-3 lg:border-b-0 lg:border-r lg:px-0 lg:pt-0">
+        <div className="lg:sticky lg:top-[calc(var(--pz-sprint-top,8rem)-1rem)] lg:max-h-[calc(100vh-var(--pz-sprint-top,8rem))] lg:overflow-y-auto lg:px-4 lg:py-6">
+          {rail}
+        </div>
+      </aside>
+      <div ref={regionRef} role="region" data-pz-bar-span="" className="w-full min-w-0 px-10 py-8 outline-none" aria-label={regionLabel}>
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -312,10 +363,10 @@ export function SourceChip({ evidence, now, thresholds }) {
 }
 
 const BANDS = [
-  { from: 0, to: 45, label: 'Drop', cls: 'bg-drop-tint' },
-  { from: 45, to: 55, label: 'Park', cls: 'bg-park-tint' },
-  { from: 55, to: 70, label: 'Validate', cls: 'bg-validate-tint' },
-  { from: 70, to: 100, label: 'Build', cls: 'bg-build-tint' },
+  { from: 0, to: 45, label: 'Drop', cls: 'bg-drop-accent/35' },
+  { from: 45, to: 55, label: 'Park', cls: 'bg-park-accent/70' },
+  { from: 55, to: 70, label: 'Validate', cls: 'bg-validate-accent/45' },
+  { from: 70, to: 100, label: 'Build', cls: 'bg-build-accent/45' },
 ]
 
 /** The 0–100 score on the verdict bands, with the number written out. */
@@ -329,10 +380,10 @@ export function ScoreGauge({ score }) {
         <span className="text-body text-ink">/ 100</span>
       </div>
       <div className="relative" role="img" aria-label={`Score ${Math.round(s)} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
-        <div className="flex h-3 overflow-hidden rounded-xs border border-line">
+        <div className="flex h-3 gap-px overflow-hidden rounded-xs">
           {BANDS.map((b) => <div key={b.label} className={b.cls} style={{ width: `${b.to - b.from}%` }} />)}
         </div>
-        <div className="absolute -top-1 h-5 w-0.5 bg-ink" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
+        <div className="absolute -top-1 h-5 w-[3px] rounded-xs bg-heading ring-2 ring-page" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
         {/* The band edges as numbers (they fit at any width; band names did not). */}
         <div className="relative mt-1 h-4 font-data text-caption font-normal text-ink-soft" aria-hidden="true">
           {BANDS.slice(1).map((b) => <span key={b.label} className="absolute -translate-x-1/2" style={{ left: `${b.from}%` }}>{b.from}</span>)}

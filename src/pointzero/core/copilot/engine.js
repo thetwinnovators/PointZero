@@ -51,7 +51,6 @@ export const COMMANDS = [
   { cmd: '/image', hint: 'make images from a prompt you approve, e.g. /image 2 landscape a quiet cafe at dawn, style: watercolour' },
   { cmd: '/go', hint: 'go to define, analyse, decide, build, projects, settings or help' },
   { cmd: '/help', hint: 'how to do something, e.g. /help confirm a source' },
-  { cmd: '/compare', hint: 'compare this project with others' },
   { cmd: '/whatif', hint: 'the verdict with other pillar scores, e.g. /whatif Viability 7 Desirability 8' },
 ]
 
@@ -222,7 +221,6 @@ export async function respond(o) {
         const to = cmd.arg.toLowerCase().split(/\s+/)[0] || 'ideas'
         return propose(reply('', 'none'), item, { action: 'navigate', args: { to } }, env)
       }
-      case 'compare': return propose(reply('Compare opens up to three projects side by side; this one is added for you.', 'manifest', { refs: ['page.compare'] }), item, { action: 'navigate', args: { to: 'compare', ...(item ? { ids: [item.id] } : {}) } }, env)
       case 'whatif': {
         // CP-10: computed by PointZero's own code on a copy; nothing is saved.
         if (!item?.stage5?.pillars) return reply('There is no scorecard yet, so there is nothing to simulate.', 'code')

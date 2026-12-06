@@ -193,7 +193,7 @@ export default function FramePhase({ s }) {
           <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
             {/* Three columns on wide screens (user, 2026-12-05: "3column layout"),
                 two on medium, one on narrow; long answers and notes take the full row. */}
-            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 2xl:grid-cols-3">
               {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
                 <p data-pz-id="frame.intake.guessed" role="note" className="col-span-full flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
                   <PointIcon size={16} className="mt-1 shrink-0 text-primary" />

@@ -163,7 +163,7 @@ export const ACTIONS = {
     risk: 'low',
     gates: [],
     reversible: true,
-    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'compare', 'review'].includes(to)) ? null : 'Agent .0 can go to Define, Analyse, Decide, Build, Projects, Home, Settings, Help, Compare or Review.'),
+    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'review'].includes(to)) ? null : 'Agent .0 can go to Define, Analyse, Decide, Build, Projects, Home, Settings, Help or Review.'),
     preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
   },
   // Do it for me (Copilot update §4). Each runs through the page's own

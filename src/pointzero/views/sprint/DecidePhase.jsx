@@ -14,6 +14,7 @@ import { TextField } from '../../design/components/Field.jsx'
 import { VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { Meter, Term } from '../../design/components/Misc.jsx'
 import { Section, ScoreGauge } from './parts.jsx'
+import { SectionLook } from './sectionLook.js'
 import EvidencePanel from './EvidencePanel.jsx'
 import ResearchPanel from './ResearchPanel.jsx'
 import AllSources from './AllSources.jsx'
@@ -162,7 +163,9 @@ export default function DecidePhase({ s, next }) {
 
   return (
     // The score and verdict fixed on the right, the rest of Decide on the left
-    // (user, 2026-12-02); below 1024 px the verdict comes first.
+    // (user, 2026-12-02); below 1024 px the verdict comes first. Each section
+    // is the shared panel (user, 2026-12-06).
+    <SectionLook.Provider value="panel">
     <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
       <aside aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
       <Section id="decide-verdict" title="Score and verdict" icon={Gauge}>
@@ -241,7 +244,7 @@ export default function DecidePhase({ s, next }) {
 
       <div className="flex min-w-0 flex-col gap-5 lg:order-1">
       <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Open a pillar to review its sources, confirm or reject them, or add your own discovery evidence. Only evidence that is not the model's own counts.">
-        <ul className="rounded-md border border-line">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
+        <ul className="rounded-md border border-line bg-page">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
       </Section>
 
       <AllSources item={item} />
@@ -266,5 +269,6 @@ export default function DecidePhase({ s, next }) {
       <Disposition s={s} />
       </div>
     </div>
+    </SectionLook.Provider>
   )
 }

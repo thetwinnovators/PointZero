@@ -284,6 +284,17 @@
       "explain": "Agent .0 keeps your facts and adds none; you choose whether to apply its version."
     },
     {
+      "id": "define.part.tab",
+      "label": "Define part",
+      "description": "The switcher under the Define title: Problem discovery, User interview, Intent discovery, Upload documents.",
+      "does": "Takes you to that part of Define; the part you are reading is marked.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select a part to jump to it, or scroll; the switcher follows.",
+      "explain": "Every part stays on the page; the switcher only moves you."
+    },
+    {
       "id": "define.problem.improve",
       "label": "Improve with Agent .0",
       "description": "Button on the Problem section in Define.",

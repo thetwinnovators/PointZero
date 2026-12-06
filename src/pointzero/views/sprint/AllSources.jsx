@@ -55,7 +55,7 @@ export default function AllSources({ item }) {
         </ol>
       )}
       {searched.length > 0 && (
-        <details className="rounded-md border border-line">
+        <details className="rounded-md border border-line bg-page">
           <summary data-pz-id="decide.sources.searched" className="cursor-pointer px-3 py-2 text-body font-semibold text-primary">
             Found by the searches but not used ({searched.length})
           </summary>

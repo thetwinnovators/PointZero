@@ -13,16 +13,17 @@ import { ClassicContext } from './classic.js'
 
 // Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
 // Button text is semibold (user, 2026-12-03). Square corners (user, 2026-12-05).
-const BASE = 'inline-flex items-center justify-center gap-2 rounded-none font-semibold whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out-soft active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none disabled:active:translate-y-0 aria-disabled:cursor-not-allowed'
+const BASE = 'inline-flex items-center justify-center gap-2 rounded-none font-semibold whitespace-nowrap select-none transition-[background-color,border-color,color,box-shadow,transform,translate] duration-150 ease-out-soft active:translate-y-px disabled:cursor-not-allowed disabled:shadow-none disabled:active:translate-y-0 aria-disabled:cursor-not-allowed'
 
 const VARIANTS = {
   // Not ready yet: an outline, no grey fill (user, 2026-12-02).
   // The action fill (tokens.css) with white text (user, 2026-12-04).
   primary: 'border border-action bg-action text-page shadow-button hover:bg-action-hover hover:shadow-raised active:bg-action-pressed active:shadow-button disabled:border-ink-muted disabled:bg-transparent disabled:text-ink-muted aria-disabled:border-ink-muted aria-disabled:bg-transparent aria-disabled:text-ink-muted',
-  // Filled grey, dark text, no outline (user, 2026-12-05: "it shouldn't feel like a wireframe").
-  secondary: 'border border-transparent bg-control text-heading hover:bg-control-hover active:bg-control-hover disabled:bg-subtle disabled:text-ink-muted',
+  // White with a defined edge and dark text: clearly live, quieter than the one
+  // primary (user, 2026-12-05: the grey fill "look[s] disabled").
+  secondary: 'border border-line-field bg-page text-heading shadow-card hover:border-ink-muted hover:bg-tray active:bg-subtle disabled:border-line disabled:bg-page disabled:text-ink-muted',
   tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
-  destructive: 'border border-transparent bg-drop-tint text-ink hover:border-drop-accent disabled:bg-subtle disabled:text-ink-muted',
+  destructive: 'border border-line-field bg-page text-ink shadow-card hover:border-drop-accent hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
 }
 
 // Home and sign-in keep the outline look (user, 2026-12-05: "do not change the landing/homepage").

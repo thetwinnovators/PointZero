@@ -433,17 +433,78 @@
       "id": "analyse.feasibility.note",
       "label": "Factor note",
       "description": "A note on the feasibility board, one per factor.",
-      "does": "Opens that factor's row in the table, with its score ready to edit.",
-      "affects": "Nothing until you change the score in the table.",
+      "does": "Opens the factor: its score, weight, what it adds to the total and why it scored what it did.",
+      "affects": "Nothing; Edit in the table there changes the score.",
       "appearsOn": [
         "page.sprint.analyse"
       ],
-      "help": "Select a note to edit its score.",
+      "help": "Select a note to read it; drag it to change its score or weight.",
       "explain": "A note's place shows its weight (across) and score (up); the quadrant name and colour say the same thing. Hover to read the reason for the score.",
       "reveal": {
         "click": "analyse.results.tab",
         "entity": "feasibility"
       }
+    },
+    {
+      "id": "analyse.feasibility.note-dialog",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Factor details",
+      "description": "A window over the feasibility board for one factor.",
+      "does": "Shows the factor's score, weight, what it adds to the total, and why it scored what it did.",
+      "help": "Select a note on the board to open it.",
+      "explain": "Read-only; Edit in the table changes the score."
+    },
+    {
+      "id": "analyse.feasibility.note-close",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Close",
+      "description": "The X at the top of the factor window.",
+      "does": "Closes the factor window.",
+      "help": "Press Esc or select Close.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "analyse.feasibility.note-edit",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Edit in the table",
+      "description": "Button in the factor window.",
+      "does": "Opens that factor's row in the table, with its score ready to edit.",
+      "affects": "Nothing until you change the score in the table.",
+      "help": "Use it to change a score by typing.",
+      "explain": "Switches the board to the table."
+    },
+    {
+      "id": "analyse.feasibility.reading-factor",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "reveal": {
+        "click": "analyse.results.tab",
+        "entity": "feasibility"
+      },
+      "label": "Factor name in the reading",
+      "description": "A factor named in What the board shows, beside the board.",
+      "does": "Opens that factor's details.",
+      "help": "Select a name to see why it helps or hurts the total.",
+      "explain": "The same window as selecting its note."
     },
     {
       "id": "analyse.feasibility.reevaluate",
