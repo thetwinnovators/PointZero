@@ -17,9 +17,13 @@ import { TrayCard } from '../../design/components/TrayPanel.jsx'
 
 function Field({ label, children, big = false }) {
   // Sub-headings 18 px, semibold (user, 2026-12-04); on cards, card headings (user, 2026-12-06).
-  if (big) return <div className="flex flex-col gap-2"><h3 className="text-h3 text-heading">{label}</h3><div className="text-body text-ink">{children}</div></div>
+  if (big) return <div className="flex flex-col gap-2"><h3 className="text-h2 text-title">{label}</h3><div className="text-body text-ink/80">{children}</div></div>
+
   return <div><h3 className="text-lead font-semibold text-primary">{label}</h3><div className="text-body text-ink">{children}</div></div>
 }
+
+/** A subheader on a card: medium, with its body at 80% (user, 2026-12-06). */
+const Sub = ({ label, children }) => <div className="flex flex-col gap-1.5"><h4 className="text-lead text-heading">{label}</h4><div className="text-body text-ink/80">{children}</div></div>
 
 /** The five whys' note: who they are for (user, 2026-12-06). */
 const WHYS_FOR = 'For your team, not the target users: the questions to ask yourselves, each one a level below the last, down to the root cause. Check the answers with the people who run the process.'
@@ -40,13 +44,13 @@ export function ProblemBreakdown({ stage1, cards = false }) {
             {stage1.what && <Field big label="What is broken">{stage1.what}</Field>}
             <div className="grid gap-6 md:grid-cols-3">
               {who.primary && (
-                <Field big label="Who (first users)">
+                <Sub label="Who (first users)">
                   {who.primary}
                   {Array.isArray(who.adjacent) && who.adjacent.length > 0 && <p className="text-caption font-normal">Also: {who.adjacent.map(String).join(', ')}</p>}
-                </Field>
+                </Sub>
               )}
-              {stage1.when && <Field big label="When">{stage1.when}</Field>}
-              {stage1.where && <Field big label="Where">{stage1.where}</Field>}
+              {stage1.when && <Sub label="When">{stage1.when}</Sub>}
+              {stage1.where && <Sub label="Where">{stage1.where}</Sub>}
             </div>
           </TrayCard>
         )}
@@ -54,9 +58,9 @@ export function ProblemBreakdown({ stage1, cards = false }) {
           <TrayCard className="gap-8">
             {whys.length > 0 && (
               <div className="flex flex-col gap-2">
-                <h3 className="text-h3 text-heading">Five whys</h3>
+                <h3 className="text-h2 text-title">Five whys</h3>
                 <p className="text-caption font-normal text-ink-soft">{WHYS_FOR}</p>
-                <ol className="list-decimal pl-5 text-body text-ink">{whys.map((w, i) => <li key={i}>{String(w)}</li>)}</ol>
+                <ol className="list-decimal space-y-1 pl-5 text-body text-ink/80">{whys.map((w, i) => <li key={i}>{String(w)}</li>)}</ol>
               </div>
             )}
             {root && <Field big label="Root cause">{root}</Field>}

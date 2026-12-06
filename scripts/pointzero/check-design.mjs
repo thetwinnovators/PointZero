@@ -339,6 +339,7 @@ export const PAIRS = [
   ['primary', 'page', 4.5, 'link text'],
   ['ink', 'canvas', 4.5, 'text on the page background'],
   ['primary', 'canvas', 4.5, 'links on the page background'],
+  ['title', 'page', 3, 'teal headings and titles (user, 2026-12-06)'],
   ['primary', 'primary-tint', 4.5, 'selected-row text'],
   ['build', 'build-tint', 4.5, 'BUILD label'],
   ['validate', 'validate-tint', 4.5, 'VALIDATE label'],

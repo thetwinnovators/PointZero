@@ -14,7 +14,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * `pzId` names the dialog. `close` is its Close button, made by the caller so
  * the button carries the caller's own anchor (an X icon button calling onClose).
  */
-export function Dialog({ open, title, description, onClose, pzId, close, width = 'max-w-[560px]', surface = 'bg-page', children }) {
+export function Dialog({ open, title, description, onClose, pzId, close, width = 'max-w-[560px]', surface = 'bg-page', footer = null, height = '', children }) {
   const box = useRef(null)
   const id = useId()
   useEffect(() => {
@@ -38,7 +38,7 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
   return createPortal(
     <div data-pz-id="dialog.backdrop" className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/60 px-4 py-8" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div ref={box} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} aria-describedby={description ? `${id}-d` : undefined} data-pz-id={pzId} tabIndex={-1} onKeyDown={keys}
-        className={`flex max-h-full w-full ${width} flex-col overflow-hidden rounded-xl border border-line ${surface} shadow-raised outline-none`}>
+        className={`flex max-h-full w-full ${width} ${height} flex-col overflow-hidden rounded-xl border border-line ${surface} shadow-raised outline-none`}>
         <header className="flex items-start gap-3 px-6 pb-3 pt-5">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h2 id={`${id}-h`} className="text-h3 text-heading">{title}</h2>
@@ -46,7 +46,9 @@ export function Dialog({ open, title, description, onClose, pzId, close, width =
           </div>
           {close}
         </header>
-        <div className="flex flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2">{children}</div>
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 pb-6 pt-2">{children}</div>
+        {/* A bar under the scrolling content, for the dialog's own buttons (user, 2026-12-06). */}
+        {footer && <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line bg-page px-6 py-3">{footer}</footer>}
       </div>
     </div>,
     document.body,

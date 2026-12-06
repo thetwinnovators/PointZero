@@ -144,7 +144,7 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
   generating, busyText, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
-  headless = false, editing: editingProp, onEditing, readAsDocument = false,
+  headless = false, editing: editingProp, onEditing, readAsDocument = false, formatted = false,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
@@ -155,6 +155,8 @@ export function GeneratedField({
   const has = typeof value === 'string' && value.trim().length > 0
   const reading = readFirst && has && !editing && !generating
   const blocks = reading ? questionBlocks(value) : []
+  // `formatted` (user, 2026-12-06): the text box only while the model writes or you edit; otherwise the formatted text.
+  const showFormatted = formatted && has && !editing && !generating
   const Wrap = bare ? SubBlock : Section
   return (
     <Wrap
@@ -165,13 +167,18 @@ export function GeneratedField({
         <GeneratedActions pzId={pzId} value={value} origin={origin} generating={generating} disabled={disabled} onGenerate={onGenerate}
           generateLabel={generateLabel} regenerateLabel={regenerateLabel} editLabel={editLabel}
           // A document's edit icon is on the document; the header keeps Done editing while the text box is open.
-          readFirst={readFirst && (!readAsDocument || editing)}
+          readFirst={(readFirst && (!readAsDocument || editing)) || formatted}
           editing={editing} onEditing={setEditing} extraActions={extraActions} />
       )}
     >
       <label htmlFor={id} className="sr-only">{title}</label>
       <AIContent origin={generating ? null : origin} className="flex flex-col gap-4">
-      {reading && readAsDocument ? (
+      {showFormatted ? (
+        <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
+          className={`rounded-md border border-line bg-page px-10 py-8 ${previewColumns ? TWO_COLUMNS : ''}`}>
+          <ChatMessage content={value} document />
+        </div>
+      ) : reading && readAsDocument ? (
         // Shown once (user, 2026-12-03: "the result appears in 3 different formats"):
         // the page lays the result out below, so here only a line, with an edit
         // icon that opens the text box.
@@ -188,9 +195,9 @@ export function GeneratedField({
       ) : reading ? (
         // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
-          className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2' : previewColumns ? TWO_COLUMNS : ''}`}>
+          className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2 2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
           {blocks.map((b, i) => (
-            <div key={i} className="min-w-0 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none">
+            <div key={i} className="min-w-0 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none [&_li]:text-ink/80 [&_p]:text-ink/80 [&_p>strong:only-child]:text-lead [&_p>strong:only-child]:text-title [&_li>strong]:text-heading">
               <ChatMessage content={b} />
             </div>
           ))}
@@ -221,7 +228,7 @@ export function GeneratedField({
         <Generating label={busyText} follow={value} lines={has ? 0 : 3}
           action={<Button pzId="sprint.generated.stop" data-pz-entity-id={pzId} variant="destructive" size="sm" icon={Square} onClick={onStop}>Stop</Button>} />
       )}
-      {has && !generating && !readFirst && (
+      {has && !generating && !readFirst && !showFormatted && (
         <div className="flex flex-col gap-3">
           <button
             type="button"
@@ -234,7 +241,7 @@ export function GeneratedField({
             {preview ? <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />}
             Formatted view
           </button>
-          {preview && <div className={`rounded-md border border-line bg-page px-6 py-5 ${previewColumns ? TWO_COLUMNS : ''}`} data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} /></div>}
+          {preview && <div className={`rounded-md border border-line bg-page ${formatted ? 'px-10 py-8' : 'px-6 py-5'} ${previewColumns ? TWO_COLUMNS : ''}`} data-pz-review-target={reviewTarget ?? undefined}><ChatMessage content={value} document={formatted} /></div>}
         </div>
       )}
       </AIContent>
@@ -275,9 +282,9 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
                 aria-disabled={shut || undefined}
                 title={s.note}
                 onClick={() => { if (!shut) onSelect(p.id) }}
-                className={`flex h-16 min-w-[11rem] items-center justify-center gap-2 whitespace-nowrap border-t-4 px-10 text-body transition-colors duration-200 ease-out-soft ${on ? 'border-copilot bg-canvas font-semibold text-heading' : shut ? 'cursor-not-allowed border-transparent text-ink-muted' : 'border-transparent text-ink hover:bg-tray hover:text-heading'}`}
+                className={`flex h-16 min-w-[11rem] items-center justify-center gap-2 whitespace-nowrap border-t-4 px-10 text-lead font-semibold transition-colors duration-200 ease-out-soft ${on ? 'border-copilot bg-canvas font-bold text-heading' : shut ? 'cursor-not-allowed border-transparent text-ink-muted' : 'border-transparent text-ink hover:bg-tray hover:text-heading'}`}
               >
-                <Icon size={16} strokeWidth={2} className={s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
+                <Icon size={18} strokeWidth={2} className={s.state === 'attention' ? 'text-drop-accent' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
                 {p.label}
                 <span className="sr-only">({STEP_WORD[s.state]}: {s.note})</span>
                 {extra?.(p.id)}
@@ -377,11 +384,12 @@ export function ScoreGauge({ score }) {
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline gap-1" data-numeric>
         <span className="font-heading text-display text-heading" data-pz-role="score">{Math.round(s)}</span>
-        <span className="text-body text-ink">/ 100</span>
+        <span className="text-h3 text-heading">%</span>
       </div>
       <div className="relative" role="img" aria-label={`Score ${Math.round(s)} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
-        <div className="flex h-3 gap-px overflow-hidden rounded-xs">
-          {BANDS.map((b) => <div key={b.label} className={b.cls} style={{ width: `${b.to - b.from}%` }} />)}
+        {/* One bar from magenta to teal, the band edges as thin breaks (user, 2026-12-06). */}
+        <div className="relative h-3 overflow-hidden rounded-xs" style={{ background: 'linear-gradient(90deg, var(--color-copilot), var(--color-primary))' }}>
+          {BANDS.slice(1).map((b) => <span key={b.label} className="absolute inset-y-0 w-px bg-page" style={{ left: `${b.from}%` }} />)}
         </div>
         <div className="absolute -top-1 h-5 w-[3px] rounded-xs bg-heading ring-2 ring-page" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
         {/* The band edges as numbers (they fit at any width; band names did not). */}

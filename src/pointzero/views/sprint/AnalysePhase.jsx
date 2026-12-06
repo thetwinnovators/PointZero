@@ -175,12 +175,9 @@ function StageSlot({ s, keys, children }) {
   const has = keys.some((k) => item[k] != null)
   if (has) {
     const origin = combinedOrigin(item, keys)
-    return (
-      <div className="flex flex-col gap-2">
-        <OriginChip origin={origin} />
-        <AIContent origin={origin}>{children}</AIContent>
-      </div>
-    )
+    // The pill sits inside the panels it labels (user, 2026-12-06), so StageSlot
+    // passes it down instead of drawing it above them.
+    return <AIContent origin={origin}>{typeof children === 'function' ? children(<OriginChip origin={origin} />) : (<div className="flex flex-col gap-2"><OriginChip origin={origin} />{children}</div>)}</AIContent>
   }
   const isRunning = s.running || item.status === 'running'
   const st = stageStates(item, { running: isRunning }).find((x) => x.key === keys.at(-1))
@@ -261,7 +258,7 @@ export default function AnalysePhase({ s, next }) {
       <RunBar s={s} tab={tab} onView={setTab} next={next} part="status" />
 
       <div className="flex min-w-0 flex-col gap-4">
-        <div role="tablist" aria-label="Analysis results" className={`sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-10 mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-page p-1 shadow-card ${rise(1).className}`} style={rise(1).style}>
+        <div role="tablist" aria-label="Analysis results" className={`sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-raised ${rise(1).className}`} style={rise(1).style}>
           {TABS.map((t) => {
             const Icon = t.icon
             const on = tab === t.id
@@ -274,7 +271,7 @@ export default function AnalysePhase({ s, next }) {
                 data-pz-id="analyse.results.tab"
                 data-pz-entity-id={t.id}
                 onClick={() => setTab(t.id)}
-                className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading [&>svg]:text-primary' : 'text-ink hover:bg-tray hover:text-heading'}`}
+                className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading [&>svg]:text-primary' : 'text-page hover:bg-page/10'}`}
               >
                 <Icon size={16} strokeWidth={1.5} aria-hidden="true" />{t.label}
                 <PhaseTeam members={team} phase="analyse" tab={t.id} firstTab={TABS[0].id} />
@@ -286,10 +283,14 @@ export default function AnalysePhase({ s, next }) {
         <div role="tabpanel" className={rise(2).className} style={rise(2).style} data-pz-review-target={{ ideation: 'stage2', feasibility: 'stage4', report: 'stage6' }[tab]}>
           {tab === 'ideation' && (
             <StageSlot s={s} keys={['stage2', 'stage3']}>
-              {/* No section box: the two panels are the boxes (user, 2026-12-05, mockup). */}
-              <h3 className="sr-only">Pain points and solutions</h3>
-              <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onAddSolution={(x) => addTo('stage3', x)}
-                onEditPain={(p) => replaceIn('stage2', p)} onEditSolution={(x) => replaceIn('stage3', x)} />
+              {(chip) => (
+                <>
+                  {/* No section box: the two panels are the boxes (user, 2026-12-05, mockup). */}
+                  <h3 className="sr-only">Pain points and solutions</h3>
+                  <PainSolutionMap stage2={item.stage2} stage3={item.stage3} onAddPain={(p) => addTo('stage2', p)} onAddSolution={(x) => addTo('stage3', x)}
+                    onEditPain={(p) => replaceIn('stage2', p)} onEditSolution={(x) => replaceIn('stage3', x)} badge={chip} />
+                </>
+              )}
             </StageSlot>
           )}
           {tab === 'feasibility' && (

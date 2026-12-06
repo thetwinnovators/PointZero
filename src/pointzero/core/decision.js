@@ -60,7 +60,7 @@ export function whyNotBuild(item, now = new Date()) {
   const th = item?.researchSettings ?? DEFAULT_FRESHNESS
   const composite = computeCompositeScore(item.stage5.pillars) ?? Number(item?.compositeScore)
   const out = []
-  if (composite < 70) out.push({ kind: 'score', text: `The score is ${composite}; BUILD needs 70 or more.` })
+  if (composite < 70) out.push({ kind: 'score', text: `The score is ${composite}%; BUILD needs 70% or more.` })
   for (const p of entries.filter((x) => x.score < 4)) out.push({ kind: 'pillar', text: `${p.name} scores ${p.score}/10; BUILD needs every pillar at 4 or more.` })
   const cov = evidenceCoverage(entries, now, th)
   if (cov.fraction < 0.6) {

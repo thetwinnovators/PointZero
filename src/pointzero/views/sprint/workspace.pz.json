@@ -1066,17 +1066,6 @@
       "explain": "Starts a small run for that pillar and query only."
     },
     {
-      "id": "decide.scorecard.toggle",
-      "label": "Scorecard detail",
-      "description": "Show or Hide on Scorecard detail.",
-      "does": "Shows the full pillar breakdown, drivers and detractors, and the model's score audit.",
-      "appearsOn": [
-        "page.sprint.decide"
-      ],
-      "help": "Open it to see why each pillar scored as it did.",
-      "explain": "Detail from stage 5. The score itself is computed by PointZero, not taken from the model."
-    },
-    {
       "id": "decide.disposition.choice",
       "label": "Decision",
       "description": "Validated, Parked or Dropped.",
@@ -1101,7 +1090,7 @@
     {
       "id": "decide.disposition.save",
       "label": "Save decision",
-      "description": "Button in Your decision.",
+      "description": "Button in Leadership decision.",
       "does": "Records the decision and today's date.",
       "appearsOn": [
         "page.sprint.decide"
@@ -1112,13 +1101,24 @@
     {
       "id": "decide.disposition.clear",
       "label": "Clear",
-      "description": "Button in Your decision.",
+      "description": "Button in Leadership decision.",
       "does": "Removes the recorded decision.",
       "appearsOn": [
         "page.sprint.decide"
       ],
       "help": "Use it to undecide.",
       "explain": "The verdict is unaffected."
+    },
+    {
+      "id": "build.readiness.item",
+      "label": "Readiness check",
+      "description": "A line in Readiness on Build: the verdict, evidence, decision, PRD or specification, done or not.",
+      "does": "Takes you to where that check is done: Decide for the verdict, evidence and decision; the document on Build.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Select a check to go to it.",
+      "explain": "The check mark is worked out from the project; going there changes nothing."
     },
     {
       "id": "build.export.pdf",

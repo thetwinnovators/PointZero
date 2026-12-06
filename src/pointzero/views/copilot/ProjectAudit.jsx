@@ -42,15 +42,15 @@ function Event({ e }) {
           <Icon size={13} strokeWidth={1.5} />
         </span>
       )}
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="flex flex-wrap items-center gap-1.5 text-body font-semibold text-heading">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <p className="flex flex-wrap items-center gap-1.5 text-caption font-semibold text-heading">
           <span>{e.title}</span>
           {e.actor === 'agent' && <span className="rounded-pill border border-copilot bg-copilot-tint px-2 text-caption font-semibold text-ink">Agent .0</span>}
           {KIND_TAG[e.kind] && <span className="rounded-pill border border-line bg-subtle px-2 text-caption font-normal text-ink-soft">{KIND_TAG[e.kind]}</span>}
         </p>
-        {e.body && <p className={`break-words text-body text-ink ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
-        {e.tool && <p className="text-caption font-normal text-ink">MCP tool: <code className="font-data">{e.tool}</code></p>}
-        <p className="flex flex-wrap items-center gap-1 text-caption font-normal text-ink-soft">
+        {e.body && <p className={`break-words text-caption font-normal text-ink/80 ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
+        {e.tool && <p className="text-caption font-normal text-ink-soft">MCP tool: <code className="font-data">{e.tool}</code></p>}
+        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-caption font-normal text-ink-soft">
           {e.actor === 'team' ? e.who : ACTORS[e.actor]}
           {/* Claude, through this person's account (core/claudeConnector.js). */}
           {e.via === 'claude' && <><ClaudeMark size={14} label="Claude" /><span>via Claude</span></>} · <time dateTime={e.at}>{time(e.at)}</time>{e.where ? ` · ${e.where}` : ''}

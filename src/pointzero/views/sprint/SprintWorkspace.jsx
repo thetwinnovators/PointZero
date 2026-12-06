@@ -221,7 +221,7 @@ export default function SprintWorkspace() {
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <div className="flex flex-col">
-        <div ref={headRef} className="sticky top-16 z-20 border-b border-line bg-page">
+        <div ref={headRef} className="sticky top-16 z-20 bg-page">
           {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
           {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
               name, its status, then Outputs and the PDF. The next step is not up

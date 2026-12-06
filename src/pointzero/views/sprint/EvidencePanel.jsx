@@ -124,19 +124,19 @@ function DiscoveryForm({ s, pillar, f, setF, setOpen }) {
   return (
     <form
       ref={opened}
-      className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3"
+      className="grid grid-cols-1 gap-3 rounded-md bg-tray p-4 md:grid-cols-2"
       onSubmit={async (ev) => { ev.preventDefault(); if (!f.claim.trim()) return; await s.apply(addDiscoveryEvidence(s.latest.current, pillar, f)); setF({ kind: 'interview', claim: '', date: '', detail: '' }); setOpen(false) }}
     >
-      <p className="text-caption font-normal text-ink-soft">Evidence you gathered yourself counts toward BUILD. Record what you actually found.</p>
-      <label className="flex flex-col gap-1.5 text-caption text-ink-soft">Kind
+      <p className="text-caption font-normal text-ink-soft md:col-span-2">Evidence you gathered yourself counts toward BUILD. Record what you actually found.</p>
+      <label className="flex flex-col gap-1.5 text-body font-semibold text-ink">Kind
         <select data-pz-id="decide.evidence.add-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className="h-9 rounded-none border border-line-field bg-page px-2 text-body font-normal text-ink">
           {DISCOVERY_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
       </label>
-      <TextArea pzId="decide.evidence.add-claim" label="What you found" required rows={2} value={f.claim} onChange={(e) => setF({ ...f, claim: e.target.value })} placeholder="Example: 14 of 20 gym owners we interviewed track lapsed members by hand." />
       <TextField pzId="decide.evidence.add-date" label="When" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
-      <TextArea pzId="decide.evidence.add-detail" label="Details (optional)" rows={2} value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} />
-      <div className="flex gap-2">
+      <TextArea pzId="decide.evidence.add-claim" label="What you found" required rows={3} value={f.claim} onChange={(e) => setF({ ...f, claim: e.target.value })} placeholder="Example: 14 of 20 gym owners we interviewed track lapsed members by hand." />
+      <TextArea pzId="decide.evidence.add-detail" label="Details (optional)" rows={3} value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} />
+      <div className="flex gap-2 md:col-span-2">
         <Button pzId="decide.evidence.add-save" type="submit" variant="secondary" size="sm" disabled={!f.claim.trim()}>Add evidence</Button>
         <Button pzId="decide.evidence.add-cancel" variant="tertiary" size="sm" onClick={() => setOpen(false)}>Cancel</Button>
       </div>

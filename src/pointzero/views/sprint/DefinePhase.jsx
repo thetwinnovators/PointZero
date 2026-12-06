@@ -76,8 +76,8 @@ function ProblemCard({ s }) {
             const titled = i > 0 && rest.length > 0
             return (
               <TrayCard key={i} className={all.length === 1 || (all.length % 2 === 1 && i === all.length - 1) ? 'xl:col-span-2' : ''}>
-                {titled && <h3 className="text-h3 text-heading">{head}</h3>}
-                <p className="max-w-[110ch] whitespace-pre-wrap text-body text-ink">{titled ? rest.join('\n').trim() : b}</p>
+                {titled && <h3 className="text-h2 text-title">{head.replace(/:\s*$/, '')}</h3>}
+                <Formatted text={titled ? rest.join('\n').trim() : b} />
               </TrayCard>
             )
           })}
@@ -587,6 +587,25 @@ const DEFINE_PARTS = [
   { id: 'documents', label: 'Upload documents' },
 ]
 
+/**
+ * The problem statement laid out like a slide (user, 2026-12-06): a line on
+ * its own that ends in a colon is a subheader; "Label: text" lines put the
+ * label in bold; the rest is body text, 16 px at 80%.
+ */
+function Formatted({ text }) {
+  const paras = String(text).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  return (
+    <div className="flex max-w-[110ch] flex-col gap-3">
+      {paras.map((p, i) => {
+        if (!p.includes('\n') && /:\s*$/.test(p)) return <h4 key={i} className="mt-2 text-lead text-heading">{p.replace(/:\s*$/, '')}</h4>
+        const m = !p.includes('\n') && p.match(/^([^:]{2,40}):\s+(.+)$/)
+        if (m) return <p key={i} className="text-body text-ink/80"><span className="font-semibold text-heading">{m[1]}:</span> {m[2]}</p>
+        return <p key={i} className="whitespace-pre-wrap text-body text-ink/80">{p}</p>
+      })}
+    </div>
+  )
+}
+
 /** One part's page: its sections, each a white panel. Hidden unless chosen. */
 function Page({ id, part, children }) {
   const on = id === part
@@ -621,13 +640,13 @@ export default function DefinePhase({ s }) {
     <SectionLook.Provider value="panel">
     <div className="flex flex-col gap-4">
       <h2 className="text-h2 text-heading">Define</h2>
-      <div role="tablist" aria-label="Parts of Define" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-10 mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-page p-1 shadow-card">
+      <div role="tablist" aria-label="Parts of Define" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-raised">
         {DEFINE_PARTS.map((p) => {
           const on = part === p.id
           return (
             <button key={p.id} type="button" role="tab" id={`define-tab-${p.id}`} aria-selected={on} aria-controls={`define-part-${p.id}`}
               data-pz-id="define.part.tab" data-pz-entity-id={p.id} onClick={() => choose(p.id)}
-              className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center rounded-xs px-6 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-ink hover:bg-tray hover:text-heading'}`}>
+              className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center rounded-xs px-6 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-page hover:bg-page/10'}`}>
               {p.label}
             </button>
           )

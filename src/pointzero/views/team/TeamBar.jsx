@@ -5,7 +5,7 @@
 // permission, change it, or remove them.
 
 import { useRef, useState } from 'react'
-import { UserPlus, X, Eye, Info, Camera } from 'lucide-react'
+import { UserPlus, X, Eye, Info, Camera, ChevronDown } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField, SelectField } from '../../design/components/Field.jsx'
@@ -139,7 +139,7 @@ export default function TeamBar({ projectId, members, onSave, myPhase }) {
           })}
         </ul>
       )}
-      <Button pzId="team.share.open" variant="secondary" size="sm" icon={UserPlus} onClick={() => setOpen(true)}>
+      <Button pzId="team.share.open" variant="secondary" size="sm" icon={UserPlus} className="border-transparent! bg-bar! text-page! hover:bg-bar/85!" onClick={() => setOpen(true)}>
         Share{members.length ? ` (${members.length})` : ''}
       </Button>
       <TeamPanel open={open} onClose={() => setOpen(false)} projectId={projectId} members={members} onSave={onSave} presence={presence} />
@@ -188,30 +188,34 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
   return (
     <Dialog open={open} onClose={onClose} pzId="team.panel" width="max-w-[640px]" title="Share this project"
       close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}>
-      <p className="flex items-start gap-2 rounded-md bg-primary-tint px-4 py-3 text-caption font-normal text-ink">
-        <Info size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-        <span>A simulation. Nobody is emailed and nothing leaves this computer. People you invite join a moment later; watch their cursors, or click their avatar to follow them. They never change anything.</span>
-      </p>
+      {/* Collapsed (user, 2026-12-06): one line until opened. */}
+      <details className="group rounded-md bg-primary-tint px-4 py-2 text-caption font-normal text-ink">
+        <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-heading [&::-webkit-details-marker]:hidden">
+          <Info size={16} strokeWidth={1.5} className="shrink-0 text-primary" aria-hidden="true" />
+          A simulation: nobody is emailed
+          <ChevronDown size={14} strokeWidth={1.5} className="ml-auto transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <p className="pb-1 pl-6 pt-1.5">Nothing leaves this computer. People you invite join a moment later; watch their cursors, or click their avatar to follow them. They never change anything.</p>
+      </details>
 
-      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); add(who) }}>
-        <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
+      <form className="flex flex-col gap-4 [&_label]:text-caption" onSubmit={(e) => { e.preventDefault(); add(who) }}>
+        {/* One row: who, permission, Invite (user, 2026-12-06). */}
+        <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem_auto]">
           <TextField pzId="team.invite.who" label="Name or email" placeholder="kel.a@example.com" value={who} error={error || undefined}
             onChange={(e) => { setWho(e.target.value); setError('') }} autoComplete="off" />
           <SelectField pzId="team.invite.role" label="Permission" options={ROLE_OPTIONS} value={role} onChange={(e) => setRoleChoice(e.target.value)} />
+          <Button pzId="team.invite.send" variant="primary" type="submit" icon={UserPlus} disabled={!who.trim()} className="h-9!">Invite</Button>
         </div>
-        <p className="text-caption font-normal text-ink-soft">{ROLES.find((r) => r.id === role)?.note}.</p>
-        <div className="flex justify-end">
-          <Button pzId="team.invite.send" variant="primary" type="submit" icon={UserPlus} disabled={!who.trim()}>Invite</Button>
-        </div>
+        <p className="-mt-2 text-caption font-normal text-ink-soft">{ROLES.find((r) => r.id === role)?.note}.</p>
       </form>
 
       {untried.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-body font-semibold text-heading">People to test with</h3>
+          <h3 className="text-caption font-semibold text-heading">People to test with</h3>
           <div className="flex flex-wrap gap-2">
             {untried.map((p) => (
               <button key={p.email} type="button" data-pz-id="team.invite.test" onClick={() => add(p.email)}
-                className="inline-flex items-center gap-1.5 rounded-pill border border-primary px-3 py-1 text-caption text-primary transition-colors duration-150 hover:bg-primary-tint">
+                className="inline-flex h-7 items-center gap-1.5 rounded-pill border border-primary px-2.5 text-caption text-primary transition-colors duration-150 hover:bg-primary-tint">
                 <UserPlus size={14} strokeWidth={1.5} aria-hidden="true" />{p.name}
               </button>
             ))}
@@ -220,12 +224,12 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
       )}
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-body font-semibold text-heading">People on this project</h3>
-        <ul className="flex flex-col divide-y divide-line rounded-md border border-line">
-          <li className="flex items-center gap-3 px-4 py-3">
+        <h3 className="text-caption font-semibold text-heading">People on this project</h3>
+        <ul className="flex flex-col divide-y divide-line rounded-xs border border-line">
+          <li className="flex items-center gap-3 px-3 py-2">
             <Avatar member={{ ...OWNER, photo: session?.photo }} />
             <div className="min-w-0 flex-1">
-              <p className="text-body font-semibold text-heading">{OWNER.name} <span className="font-normal text-ink-soft">(you)</span></p>
+              <p className="text-caption font-semibold text-heading">{OWNER.name} <span className="font-normal text-ink-soft">(you)</span></p>
               <p className="text-caption font-normal text-ink-soft">Project author</p>
             </div>
             <span className="text-caption text-ink">Owner</span>
@@ -234,10 +238,10 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             const p = presence.people[m.id]
             const status = p?.here ? `Here now, on ${PHASE_LABELS[p.phase] ?? 'the project'}` : 'Invited, joining…'
             return (
-              <li key={m.id} data-pz-id="team.member" className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <li key={m.id} data-pz-id="team.member" className="flex flex-wrap items-center gap-3 px-3 py-2">
                 <PhotoPicker member={m} onPhoto={(url) => onSave(setPhoto(members, m.id, url))} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-heading"><MemberName member={m} /></p>
+                  <p className="text-caption font-semibold text-heading"><MemberName member={m} /></p>
                   <p className="truncate text-caption font-normal text-ink-soft">{[m.email, status].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="w-40">
@@ -255,8 +259,8 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
         {!members.length && <p className="text-caption font-normal text-ink-soft">Nobody yet. Invite someone above.</p>}
       </div>
 
-      <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-3 border-t border-line pt-6">
-        <h3 id="team-claude-title" className="flex items-center gap-2 text-body font-semibold text-heading"><ClaudeMark size={18} />Connect Claude</h3>
+      <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-2 border-t border-line pt-4 [&_label]:text-caption">
+        <h3 id="team-claude-title" className="flex items-center gap-2 text-caption font-semibold text-heading"><ClaudeMark size={16} />Connect Claude</h3>
         <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do only what their permission allows. Nothing is served or sent.</p>
         {free.length > 0 ? (
           <div className="flex flex-col gap-3">
@@ -288,7 +292,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
               <li key={m.id} data-pz-id="team.claude.connected" className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Avatar member={m} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-body font-semibold text-heading"><MemberName member={m} /></p>
+                  <p className="text-caption font-semibold text-heading"><MemberName member={m} /></p>
                   <p className="text-caption font-normal text-ink-soft">{roleLabel(m.role)} · {toolsFor(m.role).length} tools</p>
                 </div>
                 <Button pzId="team.claude.disconnect" variant="tertiary" size="sm" icon={X} onClick={() => claude(m, false)}>Disconnect</Button>

@@ -8,10 +8,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, X, ArrowUpRight, FolderOpen, Crosshair } from 'lucide-react'
+import { Check, X, ArrowUpRight, FolderOpen, Crosshair, CheckCheck } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
-import { SelectField } from '../../design/components/Field.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { loadItems, saveItem, deleteItem } from '../../core/storage.js'
 import { auditCopilot } from '../../core/api.js'
@@ -94,28 +93,28 @@ function Card({ e, project, busy, onDecide, onOpen, onShow }) {
   const canApprove = inline(e, 'approve')
   const canDismiss = inline(e, 'dismiss')
   return (
-    <li data-pz-id="review.hub.item" data-pz-entity-id={e.key} className="flex flex-col gap-3 rounded-xl bg-page p-4 shadow-card">
-      {/* Which project it belongs to, on every card (user, 2026-12-04). */}
-      <p className="flex items-center gap-1.5 text-caption font-semibold text-primary">
-        <FolderOpen size={14} strokeWidth={1.5} aria-hidden="true" /><span className="sr-only">Project: </span>{project}
-      </p>
+    // Streamlined (user, 2026-12-06): one white card, smaller type; the project
+    // sits in the meta line instead of a line of its own.
+    <li data-pz-id="review.hub.item" data-pz-entity-id={e.key} className="flex flex-col gap-2.5 rounded-xs bg-page px-4 py-3 shadow-card">
       <div className="flex items-start gap-3">
         <Source e={e} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="flex flex-wrap items-center gap-1.5 text-body font-semibold text-heading">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="flex flex-wrap items-center gap-1.5 text-caption font-semibold text-heading">
             <span>{e.title}</span>
-            <span className="rounded-pill border border-line bg-subtle px-2 text-caption font-normal text-ink-soft">{e.label}</span>
+            <span className="rounded-pill bg-subtle px-2 text-caption font-normal text-ink-soft">{e.label}</span>
           </p>
           <p className="flex flex-wrap items-center gap-1 text-caption font-normal text-ink-soft">
-            {e.source === 'agent' ? <span>Agent .0</span> : <>{e.p.who}<ClaudeMark size={14} label="Claude" /><span>via Claude</span></>}
+            {e.source === 'agent' ? <span>Agent .0</span> : <>{e.p.who}<ClaudeMark size={12} label="Claude" /><span>via Claude</span></>}
             {e.at && <> · <time dateTime={e.at}>{time(e.at)}</time></>}{e.where ? ` · ${e.where}` : ''}
+            {/* Which project it belongs to, on every card (user, 2026-12-04). */}
+            <> · <FolderOpen size={12} strokeWidth={1.5} aria-hidden="true" /><span className="sr-only">Project: </span>{project}</>
           </p>
         </div>
       </div>
-      {e.detail && <p className="text-body text-ink">{e.detail}</p>}
+      {e.detail && <p className="text-caption font-normal text-ink">{e.detail}</p>}
       {e.text && (
-        <p className="flex items-start gap-2 whitespace-pre-wrap rounded-md border border-line bg-subtle px-4 py-3 text-body text-ink">
-          {e.source === 'claude' && <ClaudeMark size={16} className="mt-1" />}{e.text}
+        <p className="flex items-start gap-2 whitespace-pre-wrap rounded-xs bg-tray px-3 py-2 text-caption font-normal text-ink">
+          {e.source === 'claude' && <ClaudeMark size={14} className="mt-0.5" />}{e.text}
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -167,34 +166,56 @@ export default function ReviewRepository() {
     for (const e of shown) m.set(e.projectId, [...(m.get(e.projectId) ?? []), e])
     return [...m.entries()]
   }, [shown])
-  const projects = useMemo(() => [...new Set(entries.map((e) => e.projectId))], [entries])
   const byId = (id) => (items ?? []).find((it) => it.id === id)
+
+  /**
+   * One decision, saved and logged; no toast. `bases` carries each project's
+   * newest copy through Approve all, so a second decision on the same
+   * project builds on the first. Returns a summary for the toast, or null.
+   */
+  async function decide(e, action, bases = new Map()) {
+    if (e.source === 'claude') {
+      const d = decideClaude(e.projectId, e.p.id, action === 'approve' ? 'approved' : 'dismissed')
+      if (!d) return null
+      const verb = action === 'approve' ? 'Approved' : 'Dismissed'
+      recordTeam(e.projectId, { actor: 'you', title: `${verb} Claude's ${e.label.toLowerCase()}`, body: `${d.summary}, from ${d.who}'s account. Simulated: the project text is unchanged.`, where: d.where })
+      return { title: `${verb} Claude's ${e.label.toLowerCase()}`, body: d.summary }
+    }
+    const h = reviewHost()
+    const live = h?.projectId === e.projectId
+    const base = bases.get(e.projectId) ?? (live ? h.latest() : byId(e.projectId))
+    if (!base) return null
+    const next = applyAgent(base, e.r, action)
+    await (live ? h.save(next) : saveItem(next))
+    bases.set(e.projectId, next)
+    auditCopilot({ sprintId: e.projectId, action: 'review', outcome: action === 'approve' ? 'approved' : 'rejected', args: { id: e.r.id, target: e.r.target ?? null }, detail: e.r.title })
+    return { title: action === 'approve' ? 'Approved' : 'Dismissed', body: e.title }
+  }
 
   async function onDecide(e, action) {
     setBusy(true)
     try {
-      if (e.source === 'claude') {
-        const d = decideClaude(e.projectId, e.p.id, action === 'approve' ? 'approved' : 'dismissed')
-        if (d) {
-          const verb = action === 'approve' ? 'Approved' : 'Dismissed'
-          recordTeam(e.projectId, { actor: 'you', title: `${verb} Claude's ${e.label.toLowerCase()}`, body: `${d.summary}, from ${d.who}'s account. Simulated: the project text is unchanged.`, where: d.where })
-          showToast({ severity: 'success', title: `${verb} Claude's ${e.label.toLowerCase()}`, body: d.summary, durationMs: 3000 })
-        }
-      } else {
-        const h = reviewHost()
-        const live = h?.projectId === e.projectId
-        const base = live ? h.latest() : byId(e.projectId)
-        if (!base) return
-        const next = applyAgent(base, e.r, action)
-        await (live ? h.save(next) : saveItem(next))
-        auditCopilot({ sprintId: e.projectId, action: 'review', outcome: action === 'approve' ? 'approved' : 'rejected', args: { id: e.r.id, target: e.r.target ?? null }, detail: e.r.title })
-        showToast({ severity: 'success', title: action === 'approve' ? 'Approved' : 'Dismissed', body: e.title, durationMs: 3000 })
-      }
+      const done = await decide(e, action)
+      if (done) showToast({ severity: 'success', ...done, durationMs: 3000 })
       await refresh()
     } catch (err) {
       showToast({ severity: 'error', title: 'Could not save the decision', body: err?.message ?? String(err) })
     } finally { setBusy(false) }
   }
+  // Approve all (user, 2026-12-06): every item on screen that can be approved here.
+  const approvable = shown.filter((e) => inline(e, 'approve'))
+  async function approveAll() {
+    setBusy(true)
+    const bases = new Map()
+    let n = 0
+    try {
+      for (const e of approvable) if (await decide(e, 'approve', bases)) n++
+      showToast({ severity: 'success', title: `Approved ${n} ${n === 1 ? 'item' : 'items'}`, durationMs: 3000 })
+    } catch (err) {
+      showToast({ severity: 'error', title: `Approved ${n}; the rest could not be saved`, body: err?.message ?? String(err) })
+    } finally { setBusy(false); await refresh() }
+  }
+
   function onOpen(e) {
     closeReview()
     navigate(`/sprints/${e.projectId}?view=review&item=${encodeURIComponent(e.r.id)}`)
@@ -223,9 +244,20 @@ export default function ReviewRepository() {
 
   const total = entries.length + ideas.length
   return (
-    <Dialog open={hub.open} onClose={closeReview} pzId="review.hub" width="max-w-[760px]" title="Review"
-      close={<Button pzId="review.hub.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={closeReview} />}>
-      <p className="text-body text-ink">Everything that needs you before it is final: what Agent .0 did or assumed, and what Claude proposed. Nothing Claude proposes changes a project until you approve it.</p>
+    // On the pages' background, with Close in a footer bar (user, 2026-12-06).
+    <Dialog open={hub.open} onClose={closeReview} pzId="review.hub" width="max-w-[760px]" title="Review" surface="bg-canvas" height="h-[80vh]"
+      close={<Button pzId="review.hub.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={closeReview} />}
+      footer={(
+        <>
+          {approvable.length > 0 && (
+            <Button pzId="review.hub.approve-all" variant="primary" size="sm" icon={CheckCheck} disabled={busy} className="mr-auto" onClick={approveAll}>
+              Approve all ({approvable.length})
+            </Button>
+          )}
+          <Button pzId="review.hub.done" variant="secondary" size="sm" onClick={closeReview}>Close</Button>
+        </>
+      )}>
+      <p className="text-caption font-normal text-ink">Everything that needs you before it is final: what Agent .0 did or assumed, and what Claude proposed. Nothing Claude proposes changes a project until you approve it.</p>
 
       <div className="flex flex-wrap items-end gap-4">
         <div role="group" aria-label="From" className="flex rounded-md border border-line bg-page">
@@ -236,11 +268,6 @@ export default function ReviewRepository() {
             </button>
           ))}
         </div>
-        <div className="min-w-[16rem] flex-1">
-          <SelectField pzId="review.hub.project" label="Project" value={project} onChange={(ev) => setProject(ev.target.value)}
-            options={[{ value: 'all', label: 'All projects' }, ...[...new Set([...projects, ...(hub.projectId ? [hub.projectId] : [])])]
-              .map((id) => ({ value: id, label: byId(id) ? titleOf(byId(id)) : id }))]} />
-        </div>
       </div>
 
       {items === null && <p className="text-body text-ink" role="status">Loading…</p>}
@@ -249,15 +276,10 @@ export default function ReviewRepository() {
       )}
 
       {byProject.map(([pid, list]) => (
-        <section key={pid} aria-label={byId(pid) ? titleOf(byId(pid)) : pid} className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="flex-1 text-h3 text-heading">{byId(pid) ? titleOf(byId(pid)) : pid} <span className="text-body font-normal text-ink-soft">({list.length})</span></h3>
-            <Button pzId="review.hub.project.open" variant="tertiary" size="sm" icon={ArrowUpRight} onClick={() => { closeReview(); navigate(`/sprints/${pid}?view=review`) }}>
-              Open project review
-            </Button>
-          </div>
+        <section key={pid} aria-label={byId(pid) ? titleOf(byId(pid)) : pid} className="flex flex-col gap-2.5">
+          <h3 className="text-body font-semibold text-heading">{byId(pid) ? titleOf(byId(pid)) : pid} <span className="font-normal text-ink-soft">({list.length})</span></h3>
           {/* Cards with space between them (user, 2026-12-04). */}
-          <ul className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-2.5">
             {list.map((e) => <Card key={e.key} e={e} project={byId(pid) ? titleOf(byId(pid)) : pid} busy={busy} onDecide={onDecide} onOpen={onOpen} onShow={onShow} />)}
           </ul>
         </section>

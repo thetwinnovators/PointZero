@@ -15,6 +15,7 @@ import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Section } from '../sprint/parts.jsx'
+import { SectionLook } from '../sprint/sectionLook.js'
 import { OLLAMA_CONFIG, setOllamaModel, setOllamaNumCtx, setOllamaVisionModel, isVisionModel, MAX_NUM_CTX } from '../../lib/llm/ollamaConfig.js'
 import { listModels, isThinkingModel, subscribeHealth, refreshHealth } from '../../lib/llm/health.js'
 import { thinksUnlessTold } from '../../lib/llm/thinking.js'
@@ -335,7 +336,8 @@ export default function SettingsView() {
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <div className="mx-auto flex max-w-[1200px] items-start gap-10 px-6 py-8">
         <SettingsNav />
-        <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-5">
+        <SectionLook.Provider value="panel">
+        <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-h1 text-heading">Settings</h1>
             <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
@@ -348,6 +350,7 @@ export default function SettingsView() {
           <CopilotSettings />
           <BackupSettings />
         </div>
+        </SectionLook.Provider>
       </div>
     </TechFrame>
   )

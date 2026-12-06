@@ -5,7 +5,8 @@
 
 import { originOf } from '../../core/provenance.js'
 import { useState } from 'react'
-import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, FileDown } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { BookOpen, FileCode2, Users, Sparkles, Download, Presentation, Clipboard, Check, CheckCircle2, Circle, FileDown, ChevronRight } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Section, GeneratedField } from './parts.jsx'
 import { SectionLook } from './sectionLook.js'
@@ -67,23 +68,47 @@ function Exports({ s }) {
   )
 }
 
+/** The part of the page to go to: a phase and the element to scroll to there. */
+function useGoTo() {
+  const [, setParams] = useSearchParams()
+  return (phase, find) => {
+    if (phase) setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', phase); return n })
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    let tries = 0
+    const look = () => {
+      const el = find()
+      if (el) { el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }); return }
+      if (tries++ < 20) setTimeout(look, 100)
+    }
+    setTimeout(look, phase ? 150 : 0)
+  }
+}
+
 function Readiness({ item }) {
   const verdict = itemVerdict(item)
   const cov = coverageSummary(item)
+  const go = useGoTo()
+  const byId = (id) => () => document.getElementById(id)
+  const field = (pz) => () => document.querySelector(`[data-pz-entity-id="${pz}"]`)?.closest('section')
+  // Each check takes you to where it is done (user, 2026-12-06).
   const checks = [
-    { ok: !!verdict, text: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'No verdict yet' },
-    { ok: !!cov && cov.evidence.fraction >= 0.6, text: cov ? `Evidence on ${cov.evidence.backed} of ${cov.evidence.total} pillars` : 'No evidence yet' },
-    { ok: !!item.disposition?.value, text: item.disposition?.value ? `Decision recorded: ${item.disposition.value}` : 'No decision recorded (Decide)' },
-    { ok: !!item.prdNotes?.trim(), text: 'Product requirements document' },
-    { ok: !!item.techSpecNotes?.trim(), text: 'Technical specification' },
+    { key: 'verdict', ok: !!verdict, text: verdict ? `Verdict: ${verdict.verdict.toLowerCase()}` : 'No verdict yet', to: () => go('decide', byId('decide-verdict')) },
+    { key: 'evidence', ok: !!cov && cov.evidence.fraction >= 0.6, text: cov ? `Evidence on ${cov.evidence.backed} of ${cov.evidence.total} pillars` : 'No evidence yet', to: () => go('decide', byId('decide-pillars')) },
+    { key: 'decision', ok: !!item.disposition?.value, text: item.disposition?.value ? `Decision recorded: ${item.disposition.value}` : 'No decision recorded (Decide)', to: () => go('decide', byId('decide-disposition')) },
+    { key: 'prd', ok: !!item.prdNotes?.trim(), text: 'Product requirements document', to: () => go(null, field('build.prd.generate')) },
+    { key: 'spec', ok: !!item.techSpecNotes?.trim(), text: 'Technical specification', to: () => go(null, field('build.techspec.generate')) },
   ]
   return (
     <Section id="build-readiness" title="Readiness" icon={CheckCircle2}>
       <ul className="grid gap-1 md:grid-cols-2">
-        {checks.map((c, i) => (
-          <li key={i} className="flex items-center gap-2 text-body text-ink">
-            {c.ok ? <CheckCircle2 size={16} strokeWidth={1.5} className="text-build" aria-hidden="true" /> : <Circle size={16} strokeWidth={1.5} aria-hidden="true" />}
-            <span>{c.text}</span><span className="sr-only">{c.ok ? '(done)' : '(not done)'}</span>
+        {checks.map((c) => (
+          <li key={c.key}>
+            <button type="button" data-pz-id="build.readiness.item" data-pz-entity-id={c.key} onClick={c.to}
+              className="group flex w-full items-center gap-2 rounded-xs px-2 py-1.5 text-left text-body text-ink transition-colors duration-150 hover:bg-primary-tint hover:text-heading">
+              {c.ok ? <CheckCircle2 size={16} strokeWidth={1.5} className="text-build" aria-hidden="true" /> : <Circle size={16} strokeWidth={1.5} aria-hidden="true" />}
+              <span>{c.text}</span><span className="sr-only">{c.ok ? '(done)' : '(not done)'}. Go there.</span>
+              <ChevronRight size={16} strokeWidth={1.5} className="ml-auto text-primary opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
+            </button>
           </li>
         ))}
       </ul>
@@ -96,6 +121,7 @@ export default function BuildPhase({ s }) {
   const busyOther = (f) => !!s.generating && s.generating !== f
   const field = (key, props) => (
     <GeneratedField
+      formatted
       origin={originOf(item, key)}
       value={item[key] ?? ''}
       onChange={(v) => s.editField(key, v)}

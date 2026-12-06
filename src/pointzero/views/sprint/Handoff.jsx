@@ -55,7 +55,7 @@ function Prompts({ item }) {
             <div className="flex items-start gap-3">
               <span className="pt-0.5 font-data text-caption font-normal text-ink-soft" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h3 className="text-body font-semibold text-ink">{p.title}</h3>
+                <h3 className="text-body font-semibold text-primary">{p.title}</h3>
                 <p className="text-caption font-normal text-ink-soft">{p.purpose}</p>
               </div>
               <Button pzId="build.handoff.copy" data-pz-entity-id={p.id} variant="tertiary" size="sm" icon={copied === p.id ? Check : Clipboard}

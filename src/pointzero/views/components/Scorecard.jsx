@@ -46,7 +46,7 @@ function ScoreBar({ label, score, labelWidth = 'w-32' }) {
 function Panel({ title, children, ...rest }) {
   return (
     <section {...rest} className="rounded-xl bg-page p-4 shadow-card">
-      <h3 className="mb-3 text-body font-semibold text-ink">{title}</h3>
+      <h3 className="mb-3 text-body font-semibold text-title">{title}</h3>
       {children}
     </section>
   )
@@ -152,10 +152,12 @@ export default function Scorecard({ scorecard }) {
       </div>
 
       {hasSubFactors && (
-        <Panel data-pz-id="decide.scorecard.subfactors" title="Sub-factor scores">
-          <div className="space-y-5">
+        // One card per pillar (user, 2026-12-06), under one heading.
+        <section data-pz-id="decide.scorecard.subfactors" className="flex flex-col gap-3">
+          <h3 className="text-body font-semibold text-title">Sub-factor scores</h3>
+          <div className="flex flex-col gap-3">
             {pillarGroups.map((group) => (
-              <div key={group.name}>
+              <div key={group.name} className="rounded-xl bg-page p-4 shadow-card">
                 <div
                   className="mb-2 flex items-center gap-2 border-b border-line pb-1"
                   title={anchorTitle(group.score)}
@@ -175,7 +177,7 @@ export default function Scorecard({ scorecard }) {
               </div>
             ))}
           </div>
-        </Panel>
+        </section>
       )}
     </div>
   )

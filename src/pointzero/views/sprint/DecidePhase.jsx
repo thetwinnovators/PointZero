@@ -39,14 +39,15 @@ function PillarRow({ s, row, now }) {
   const [open, setOpen] = useState(false)
   const pct = row.score == null ? 0 : Math.max(0, Math.min(10, row.score)) * 10
   return (
-    <li className="border-b border-line last:border-0" data-pz-entity="pillar" data-pz-entity-id={row.name}>
+    // Very light teal while closed, white when opened (user, 2026-12-06).
+    <li className={`border-b border-line last:border-0 transition-colors duration-200 ${open ? "bg-page" : "bg-primary-tint/50"}`} data-pz-entity="pillar" data-pz-entity-id={row.name}>
       <button
         type="button"
         data-pz-id="decide.pillar.toggle"
         data-pz-entity-id={row.key}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="grid w-full grid-cols-[20px_1fr] items-center gap-x-2 gap-y-1 px-3 py-3 text-left hover:bg-subtle md:grid-cols-[20px_180px_1fr_auto]"
+        className="grid w-full grid-cols-[20px_1fr] items-center gap-x-2 gap-y-1 px-3 py-3 text-left hover:bg-primary-tint md:grid-cols-[20px_180px_1fr_auto]"
       >
         {open ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />}
         <span className="text-body font-medium text-ink">
@@ -56,14 +57,18 @@ function PillarRow({ s, row, now }) {
             : <span className="text-caption font-normal"> · {row.reason === 'duplicate' ? 'a second name for a pillar already scored' : 'not one of the five pillars'}; left out of the score</span>}
         </span>
         <span className="col-start-2 flex items-center gap-2 md:col-start-auto">
-          <span className="h-2 w-full max-w-60 overflow-hidden rounded-xs bg-subtle" aria-hidden="true"><span className="block h-full bg-primary" style={{ width: `${pct}%` }} /></span>
+          <span className="h-2 w-full max-w-60 overflow-hidden rounded-xs bg-ink-muted/30" aria-hidden="true"><span className="block h-full bg-primary" style={{ width: `${pct}%` }} /></span>
           <span className="w-12 text-body tabular-nums text-ink">{row.score == null ? '—' : `${row.score}/10`}</span>
         </span>
-        <span className="col-start-2 flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink-soft md:col-start-auto">
+        <span className="col-start-2 flex flex-wrap items-center gap-3 text-caption font-normal text-ink-soft md:col-start-auto">
           {row.qualifying
             ? <span className="inline-flex items-center gap-1 rounded-pill border border-build-accent bg-build-tint px-2 text-build">Backed</span>
-            : <span className="inline-flex items-center gap-1 rounded-sm border border-line bg-subtle px-1.5">Not backed</span>}
-          <span>{row.counts.discovery} yours · {row.counts.web} confirmed web · {row.counts.drafts} to review</span>
+            : <span className="inline-flex h-5 items-center rounded-pill bg-note-blush px-2 text-chip font-semibold text-heading">Not backed</span>}
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>{row.counts.discovery} yours</span>
+            <span>{row.counts.web} confirmed web</span>
+            <span>{row.counts.drafts} to review</span>
+          </span>
         </span>
       </button>
       {open && (
@@ -117,7 +122,7 @@ function Disposition({ s }) {
   const [reason, setReason] = useState(d?.reason ?? '')
   const changed = value !== (d?.value ?? null) || (reason.trim() || null) !== (d?.reason ?? null)
   return (
-    <Section id="decide-disposition" title="Your decision" icon={Flag} description="What you will do with this idea. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
+    <Section id="decide-disposition" title="Leadership decision" icon={Flag} description="What you will do with this idea. The verdict is PointZero's; this is yours. It does not change the score or the verdict.">
       <div role="radiogroup" aria-label="Decision" className="flex flex-wrap gap-2">
         {DISPOSITIONS.map((v) => (
           <button
@@ -141,7 +146,6 @@ function Disposition({ s }) {
 export default function DecidePhase({ s, next }) {
   const { item } = s
   const [now] = useState(() => new Date())
-  const [details, setDetails] = useState(false)
   if (!item.stage5?.pillars) {
     return (
       <Section title="Decision" icon={Gauge}>
@@ -198,13 +202,13 @@ export default function DecidePhase({ s, next }) {
         </div>
 
         {verdict && (
-          <div className="flex flex-col gap-2 rounded-md border border-line bg-subtle p-3" role="status" data-pz-id="decide.verdict">
+          <div className="flex flex-col gap-2 rounded-md bg-primary-tint p-3" role="status" data-pz-id="decide.verdict">
             <div className="flex flex-wrap items-center gap-2">
               <Term concept="concept.verdict"><span className="text-caption text-ink-soft">Verdict</span></Term>
               <VerdictBadge verdict={verdict.verdict} />
               {prov && <Term concept="concept.provisional"><Chip icon={Hourglass} tone="provisional">Provisional</Chip></Term>}
             </div>
-            <p className="text-body text-ink">{verdict.rationale}</p>
+            <p className="text-caption font-normal text-ink">{verdict.rationale}</p>
             {prov && (
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2" role="note">
                 <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -233,7 +237,7 @@ export default function DecidePhase({ s, next }) {
         {why.length > 0 && verdict?.verdict !== 'BUILD' && (
           <div className="flex flex-col gap-2">
             <h3 className="flex items-center gap-1.5 text-body font-medium text-ink"><HelpCircle size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Why not Build?</h3>
-            <ul className="list-disc pl-5 text-body text-ink">{why.map((w, i) => <li key={i}>{w.text}</li>)}</ul>
+            <ul className="list-disc space-y-1 pl-5 text-caption font-normal text-ink">{why.map((w, i) => <li key={i}>{w.text}</li>)}</ul>
             {why.some((w) => w.kind === 'evidence' || w.kind === 'age') && (
               <Button pzId="decide.gather-evidence" variant={next === 'gather-evidence' ? 'primary' : 'secondary'} size="sm" icon={Search} onClick={gather} className="self-start">Gather evidence</Button>
             )}
@@ -259,11 +263,9 @@ export default function DecidePhase({ s, next }) {
         id="decide-scorecard"
         title="Scorecard detail"
         icon={ListChecks}
-        actions={<Button pzId="decide.scorecard.toggle" variant="tertiary" size="sm" icon={details ? ChevronDown : ChevronRight} aria-expanded={details} onClick={() => setDetails((v) => !v)}>{details ? 'Hide' : 'Show'}</Button>}
       >
-        {details
-          ? <div className="flex flex-col gap-4"><Scorecard scorecard={item.stage5} /><ScoreAudit scoreAudit={item.stage5?.scoreAudit} /></div>
-          : <p className="text-body text-ink">The pillar breakdown, what drives the score up and down, and the model's own score audit.</p>}
+        {/* Always shown (user, 2026-12-06: "don't hide this"). */}
+        <div className="flex flex-col gap-4"><Scorecard scorecard={item.stage5} /><ScoreAudit scoreAudit={item.stage5?.scoreAudit} /></div>
       </Section>
 
       <Disposition s={s} />

@@ -37,7 +37,7 @@ export default function InterviewAnswers({ s, actions = null }) {
       description="Ask these questions in a live interview and write what the person says under each one. Saved as you type. Their words are evidence; keep them as close to what was said as you can. One answer is enough to unlock the analysis, which reads them all."
       actions={<>{actions}<span className="font-data text-caption font-normal text-ink-soft" data-pz-id="define.answers.count">{v.answered} of {v.rows.length} answered</span></>}
     >
-      <ol className="grid gap-5 md:grid-cols-2" aria-label="Questions and answers">
+      <ol className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3" aria-label="Questions and answers">
         {v.rows.map((r) => (
           <li key={r.n} data-pz-id="define.answers.question" data-pz-entity-id={String(r.n)} className="flex flex-col gap-3 rounded-md border border-line bg-page p-4 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised focus-within:border-primary-soft">
             {/* The card lifts on hover and keeps a teal edge while you type in it (user, 2026-12-03). */}

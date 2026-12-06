@@ -286,7 +286,7 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
             aria-label={`Edit ${title}`} title="Edit this solution" onClick={() => onEdit(solution)} />
         </div>
       )}
-      <div className={`mb-1 text-lead text-heading ${onEdit ? 'pr-10' : ''}`}>{title}</div>
+      <div className={`mb-1 text-lead text-title ${onEdit ? 'pr-10' : ''}`}>{title}</div>
       {pitch && (
         <div className="mb-2 text-body font-normal text-ink">{pitch}</div>
       )}
@@ -487,7 +487,7 @@ function AddSolutionCard({ onAdd, existingPainIds = [] }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution }) {
+export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain, onAddSolution, onEditPain, onEditSolution, badge = null }) {
   // Editing in a dialog (user, 2026-12-03): the AI's pain points and solutions can be changed.
   const [editPain, setEditPain]         = useState(null)
   const [editSolution, setEditSolution] = useState(null)
@@ -569,7 +569,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
         {/* Left column: pain notes grid (40%) */}
         {showPainCol && (
-          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} className="w-full md:w-[40%]"
+          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} actions={badge} className="w-full md:w-[40%]"
             trayClassName="grid grid-cols-2 gap-3 xl:grid-cols-3">
             <>
               {onAddPain && <AddPainCard onAdd={onAddPain} />}
@@ -589,7 +589,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
         )}
 
         {/* Right column: solution cards (60%) */}
-        <TrayPanel as="h4" icon={Lightbulb} title="Solutions" count={hasSolutions ? stage3.length : 0} className="w-full md:w-[60%]"
+        <TrayPanel as="h4" icon={Lightbulb} title="Solutions" count={hasSolutions ? stage3.length : 0} actions={badge} className="w-full md:w-[60%]"
           trayClassName="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
           {onAddSolution && (
             <div className="xl:col-span-2">

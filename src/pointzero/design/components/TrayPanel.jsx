@@ -17,7 +17,7 @@ export default function TrayPanel({ title, icon: Icon, count, actions, as: Headi
     <section id={id} aria-labelledby={headingId} className={`flex flex-col gap-4 rounded-xs bg-page p-5 shadow-card ${className}`} {...rest}>
       {(title || actions) && (
         <header className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
-          <Heading id={headingId} className="flex items-baseline gap-2 text-body font-semibold text-heading">
+          <Heading id={headingId} className="flex items-baseline gap-2 text-body font-semibold text-title">
             {Icon && <Icon size={16} strokeWidth={1.5} className="self-center text-primary" aria-hidden="true" />}
             {title}
             {count > 0 && <span className="font-data font-normal text-ink">{count}</span>}
@@ -32,5 +32,6 @@ export default function TrayPanel({ title, icon: Icon, count, actions, as: Headi
 
 /** One white card on a TrayPanel's tray. */
 export function TrayCard({ children, className = '', ...rest }) {
-  return <div className={`flex flex-col gap-5 rounded-xs bg-page px-8 py-7 in-[aside]:px-4 in-[aside]:py-5 ${className}`} {...rest}>{children}</div>
+  // A very light outline; on hover, the same lift as the solution cards (user, 2026-12-06).
+  return <div className={`flex flex-col gap-5 rounded-xs border border-line bg-page px-8 py-7 transition-[border-color,box-shadow] duration-200 ease-out-soft hover:border-primary-soft hover:shadow-raised in-[aside]:px-4 in-[aside]:py-5 ${className}`} {...rest}>{children}</div>
 }

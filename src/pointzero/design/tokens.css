@@ -102,6 +102,7 @@
   --color-tray: #F9FBFB;         /* a soft hover and inset fill, lighter than the canvas (user, 2026-12-05) */
 
   --color-primary: #006E74;
+  --color-title: #0193A9;             /* headings and titles (user, 2026-12-06); 3.6:1 on white, so headings only, never body text */
   --color-primary-hover: #005974;
   --color-primary-pressed: #002F35;
   --color-primary-tint: #E8F6F7; /* selected rows, active step */

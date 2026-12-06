@@ -69,6 +69,22 @@
       "explain": "The counts on Review stay up to date."
     },
     {
+      "id": "review.hub.done",
+      "label": "Close",
+      "description": "Close, in the bar at the bottom of Review.",
+      "does": "Closes Review; nothing you have not approved changes.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select Close, or press Esc.",
+      "explain": "It closes the window only; what is waiting for you stays in Review."
+    },
+    {
       "id": "review.hub.filter",
       "label": "From",
       "description": "The All, Agent .0 and Claude buttons at the top of the Review panel, each with a count.",
@@ -85,10 +101,10 @@
       "explain": "All shows everything for the chosen project."
     },
     {
-      "id": "review.hub.project",
-      "label": "Project",
-      "description": "The project list beside From in the Review panel.",
-      "does": "Shows the items for one project, or all projects.",
+      "id": "review.hub.approve-all",
+      "label": "Approve all",
+      "description": "Approve all, in the bar at the bottom of Review, with how many it approves.",
+      "does": "Approves every item on screen that can be approved here, under the filters you set.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -97,24 +113,8 @@
         "page.sprint.decide",
         "page.sprint.build"
       ],
-      "help": "Pick a project, or All projects.",
-      "explain": "Opening Review from a project starts on that project."
-    },
-    {
-      "id": "review.hub.project.open",
-      "label": "Open project review",
-      "description": "The link beside each project’s name in the Review panel.",
-      "does": "Opens that project’s full review, with sources, edits and Show me.",
-      "appearsOn": [
-        "page.home",
-        "page.ideas",
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build"
-      ],
-      "help": "Select it to work through that project in detail.",
-      "explain": "The full review also lets you sign off once nothing is waiting."
+      "help": "Set the filters first; Approve all takes only what is shown.",
+      "explain": "Items that need deciding in their project are left for you there."
     },
     {
       "id": "review.hub.item",
