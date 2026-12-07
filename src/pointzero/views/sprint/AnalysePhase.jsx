@@ -271,7 +271,7 @@ export default function AnalysePhase({ s, next }) {
                 data-pz-id="analyse.results.tab"
                 data-pz-entity-id={t.id}
                 onClick={() => setTab(t.id)}
-                className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading [&>svg]:text-primary' : 'text-page hover:bg-page/10'}`}
+                className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-page hover:bg-page/10'}`}
               >
                 <Icon size={16} strokeWidth={1.5} aria-hidden="true" />{t.label}
                 <PhaseTeam members={team} phase="analyse" tab={t.id} firstTab={TABS[0].id} />

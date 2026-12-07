@@ -264,7 +264,7 @@ const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs atte
 export function PhaseTabs({ phases, states, current, onSelect, extra }) {
   return (
     <nav aria-label="Project phases" className="flex justify-center">
-      {/* The light version of the dark section tabs (user, 2026-12-07: light teal, the active tab in the title teal with white text), wrapping so it stays inside the project header. */}
+      {/* The light version of the dark section tabs (user, 2026-12-07: light teal, the active tab dark like the section tabs, with white text), wrapping so it stays inside the project header. */}
       <ol role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-xs bg-primary-tint p-1">
         {phases.map((p) => {
           const s = states[p.id]
@@ -283,7 +283,7 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
                 aria-disabled={shut || undefined}
                 title={s.note}
                 onClick={() => { if (!shut) onSelect(p.id) }}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-title text-page' : shut ? 'cursor-not-allowed text-ink-muted' : 'text-ink hover:bg-page hover:text-heading'}`}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-bar text-page' : shut ? 'cursor-not-allowed text-ink-muted' : 'text-ink hover:bg-page hover:text-heading'}`}
               >
                 <Icon size={16} strokeWidth={2} className={on ? 'text-page' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
                 {p.label}

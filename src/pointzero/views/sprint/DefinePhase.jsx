@@ -656,7 +656,7 @@ export default function DefinePhase({ s }) {
           return (
             <button key={p.id} type="button" role="tab" id={`define-tab-${p.id}`} aria-selected={on} aria-controls={`define-part-${p.id}`}
               data-pz-id="define.part.tab" data-pz-entity-id={p.id} onClick={() => choose(p.id)}
-              className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center rounded-xs px-6 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-page hover:bg-page/10'}`}>
+              className={`inline-flex h-10 min-w-[9.5rem] items-center justify-center rounded-xs px-6 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-page hover:bg-page/10'}`}>
               {p.label}
             </button>
           )

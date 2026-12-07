@@ -31,7 +31,7 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
             data-pz-entity-id={o.value}
             onClick={() => onChange(o.value)}
             className={bar
-              ? `inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading [&>svg]:text-primary' : 'text-page hover:bg-page/10'}`
+              ? `inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-page hover:bg-page/10'}`
               : `inline-flex items-center gap-1.5 ${lg ? 'h-9 rounded-xs px-3' : 'h-7 rounded-sm px-2.5'} text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
           >
             {Icon && <Icon size={bar ? 16 : 14} strokeWidth={1.5} aria-hidden="true" />}
