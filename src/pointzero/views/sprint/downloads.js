@@ -31,6 +31,22 @@ export async function downloadSprintPdf(item, { skip = [] } = {}) {
   return name
 }
 
+/**
+ * A client report as HTML or Markdown, made by the server in the same order as
+ * the PDF: findings, evidence, what to do, then the records (user, 2026-12-07).
+ * Markdown falls back to the browser's own when the server cannot make it.
+ */
+export async function downloadClientReport(item, format, { skip = [] } = {}) {
+  const name = `${fileName(item)}-${suffix(item)}.${format}`
+  try {
+    saveBlob(await exportSprintPdf(item.id, { skip, format }), name)
+    return name
+  } catch (e) {
+    if (format === 'md') return downloadReportMarkdown(item)
+    throw e
+  }
+}
+
 /** The report as Markdown, made in the browser: works when the server is down. */
 export function downloadReportMarkdown(item) {
   const name = `${fileName(item)}-${suffix(item)}.md`

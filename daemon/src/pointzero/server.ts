@@ -59,6 +59,7 @@ import { importLegacySprints, type ImportReport } from './migrate/legacyImport.j
 import { ResearchService } from './research/service.js'
 import { ResearchRunner } from './research/runner.js'
 import { registerResearchRoutes } from './research/routes.js'
+import { registerPreferenceRoutes } from './preferences.js'
 import { fetchPageDate } from './research/pageDate.js'
 import { registerSpeechModelRoutes } from './speech/models.js'
 import { CoverService, registerCoverRoutes } from './covers/unsplash.js'
@@ -296,6 +297,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   await app.register(async (api) => {
     registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout, attachments: (id) => attachments.list(id) })
     registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
+    registerPreferenceRoutes(api, { home }, requireAuth)
     registerCopilotRoutes(api, copilotAudit, requireAuth)
     // Dictation's speech model: fetched once from huggingface.co, then served from <home>/models/.
     registerSpeechModelRoutes(api, { home, requireAuth })

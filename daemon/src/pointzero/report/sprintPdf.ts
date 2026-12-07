@@ -1079,7 +1079,7 @@ export function numberSections(sections: string[]): { html: string[]; toc: Array
   return { html, toc }
 }
 
-export function reportDocument(cover: string, sections: string[]): string {
+export function reportDocument(cover: string, sections: string[], extraCss = ''): string {
   const font = fontFace()
   const { html, toc } = numberSections(sections)
   const contents = `<section class="toc"><div class="sec-head"><h1 class="page-title">Contents</h1></div>
@@ -1270,6 +1270,7 @@ pre, code, kbd, samp { font-family: ${DATA_STACK}; }
 .addresses { margin-top: 3mm; display: flex; flex-wrap: wrap; gap: 2mm; }
 .pill { font-size: 8.2pt; background: ${WASH}; padding: 1.2mm 2.5mm; border-radius: 3px;
   color: ${INK_SECONDARY}; }
+${extraCss}
 </style></head><body>
 ${cover}
 ${contents}

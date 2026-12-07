@@ -297,6 +297,17 @@
       "explain": "The outcome is kept with the hypothesis's history."
     },
     {
+      "id": "validate.hypothesis.copy",
+      "label": "Copy this hypothesis",
+      "description": "The copy icon on a hypothesis card, beside the bin.",
+      "does": "Copies the hypothesis card's text to the clipboard, as it reads on the page, without its buttons.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select the copy icon, then paste where you capture your notes.",
+      "explain": "The copy leaves out the card's buttons, so what you paste reads like the card."
+    },
+    {
       "id": "validate.hypothesis.delete",
       "label": "Delete",
       "description": "The bin icon on a hypothesis.",

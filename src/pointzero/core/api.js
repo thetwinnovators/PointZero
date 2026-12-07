@@ -137,6 +137,9 @@ export const researchSearch = (query, { timeRange = 'any', categories } = {}) =>
   call('/research/search', { method: 'POST', body: { query, timeRange, ...(categories ? { categories } : {}) } })
 // ── Web research for one sprint (daemon/src/pointzero/research/routes.ts) ──
 /** Web research settings: { searxngUrl, freshMonths, agingMonths, engines }. */
+// The person's preferences, kept by the server so they follow them to every browser (user, 2026-12-07).
+export const getPreferences  = ()      => call('/preferences')
+export const savePreferences = (patch) => call('/preferences', { method: 'PUT', body: patch })
 export const getResearchSettings  = ()      => call('/research/settings')
 /** Save research settings; refused with the reason when invalid. */
 export const saveResearchSettings = (patch) => call('/research/settings', { method: 'PUT', body: patch })
@@ -162,12 +165,14 @@ export const scoutIdeas   = ()        => call('/sprints/scout',      { method: '
  * The sprint as a PDF, rendered by the server (Playwright). Not through
  * `call`, which parses JSON and would throw the bytes away.
  */
-export async function exportSprintPdf(id, { skip = [] } = {}) {
+export async function exportSprintPdf(id, { skip = [], format = 'pdf' } = {}) {
   const token = await getToken()
   const headers = {}
   if (token) headers['authorization'] = `Bearer ${token}`
-  // Sections left out in the report panel (user, 2026-12-03).
-  const q = skip.length ? `?skip=${encodeURIComponent(skip.join(','))}` : ''
+  // Sections left out in the report panel (user, 2026-12-03); a client report
+  // also comes as HTML or Markdown (user, 2026-12-07).
+  const params = [skip.length ? `skip=${encodeURIComponent(skip.join(','))}` : '', format !== 'pdf' ? `format=${format}` : ''].filter(Boolean)
+  const q = params.length ? `?${params.join('&')}` : ''
   let res = await fetch(`${BASE}/sprints/${id}/export-pdf${q}`, { headers })
   if (res.status === 401) {
     _tokenCache = null

@@ -65,7 +65,8 @@ export const INTAKE_FIELDS = [
   { key: 'deadlines', group: 'goals', label: 'Deadlines and constraints', weight: 2, example: 'Board meeting on 15 March; no new staff budget.' },
   { key: 'stakeholders', group: 'context', label: 'Known stakeholders', weight: 3, multiline: true, example: 'Operations director (sponsor), store managers, pharmacists.' },
   { key: 'channels', group: 'context', label: 'Existing products or channels', weight: 3, multiline: true, example: 'Phone, walk-in counter, a basic website; no app.' },
-  { key: 'links', group: 'context', label: 'Links', weight: 1, multiline: true, example: 'https://… (their website, public reports)' },
+  // Optional: the client may have no website or public reports (user, 2026-12-06).
+  { key: 'links', group: 'context', label: 'Links', weight: 1, optional: true, multiline: true, example: 'https://… (their website, public reports)' },
 ]
 const FIELD_BY_KEY = Object.fromEntries(INTAKE_FIELDS.map((f) => [f.key, f]))
 

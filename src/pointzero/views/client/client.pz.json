@@ -27,6 +27,76 @@
       "explain": "The next step is computed by PointZero's code from what you have entered. Agent .0 does not choose it."
     },
     {
+      "id": "client.run",
+      "label": "Drafting your outputs",
+      "description": "The bar under the project header while Agent .0 drafts the outputs, and when it is done.",
+      "does": "Shows which output is being drafted and how far the run is, then how many drafts wait for review.",
+      "help": "Keep working while it runs; select Review the drafts when it is done.",
+      "explain": "A new project starts this run on its own: the outputs were chosen when the project started.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.users"
+      ]
+    },
+    {
+      "id": "client.run.stop",
+      "label": "Stop",
+      "description": "On the drafting bar while it runs.",
+      "does": "Stops the run after the current draft; what was drafted is kept.",
+      "help": "Select Stop.",
+      "explain": "Draft everything not started, in Your outputs, picks up where it stopped.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.users"
+      ]
+    },
+    {
+      "id": "client.run.review",
+      "label": "Review the drafts",
+      "description": "On the drafting bar when it is done.",
+      "does": "Opens Review with the drafts the run made.",
+      "help": "Select it to accept, edit or reject each draft.",
+      "explain": "Drafts wait in Review; nothing is accepted for you.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.users"
+      ]
+    },
+    {
+      "id": "client.run.dismiss",
+      "label": "Close",
+      "description": "The close icon on the drafting bar when it is done.",
+      "does": "Hides the bar.",
+      "help": "Select the close icon.",
+      "explain": "The drafts stay in Review.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.users"
+      ]
+    },
+    {
+      "id": "client.run.need",
+      "label": "Describe the interface",
+      "description": "On the drafting bar when the usability review needs the interface described.",
+      "does": "Opens CX and UX research at Heuristic review, with the description box ready.",
+      "help": "Describe the interface or add screenshots, then select Draft findings.",
+      "explain": "The run skips this step rather than guess at an interface it has not seen.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.users"
+      ]
+    },
+    {
       "id": "frame.intake.field",
       "label": "Intake field",
       "description": "One fact about the client or the problem, in the Frame form.",

@@ -13,7 +13,14 @@
 
 import { htmlToPdf } from './htmlPdf.js'
 import { pathOrder } from './pathOrder.js'
-import { wordmark, TEXT_TERTIARY } from './brand.js'
+import { wordmark, TEXT_TERTIARY, BRAND, INK, BORDER_LIGHT, WASH, HEADING_STACK } from './brand.js'
+import {
+  findings as pickFindings, summary as storySummary, recommendations as storyRecs, risks as storyRisks, openQuestions,
+  CONFIDENCE_NOTE, type Confidence, type Finding,
+} from './clientStory.js'
+import {
+  briefChart, matrixChart, riskChart, journeyCharts, stakeholderChart, planChart, conflictChart, renderFigure,
+} from './charts.js'
 import {
   esc, rich, arr, str, pageHead, absent, dateOf, rec, plain, modelLine, CLIENT_LISTS,
   assumptionsSection, reviewSection, attachmentsSection, runSection, reportDocument,
@@ -158,8 +165,10 @@ function research(it: SprintItem): string {
     ? `Journey maps, with a label on every cell, and likely usability issues from a heuristic review.${pendingNote([...journeys, ...findings])}` : '')
   if (!journeys.length && !findings.length && !str(ui['text'])) return head + absent('Journeys and the heuristic review are drafted in CX and UX research.')
   const stages = journeys.filter((e) => e['kind'] === 'stage')
-  const cells = journeys.filter((e) => e['kind'] !== 'stage')
-  const groups = [...new Set(journeys.map((e) => str(e['personaId'])))]
+  // A cell names its stage, not its persona: it belongs to its stage's persona.
+  const stagePersona = new Map(stages.map((s) => [str(s['id']), str(s['personaId'])]))
+  const cells = journeys.filter((e) => e['kind'] !== 'stage').map((c) => ({ ...c, personaId: str(c['personaId']) || stagePersona.get(str(c['stageId'])) || '' }))
+  const groups = [...new Set([...stages, ...cells].map((e) => str(e['personaId'])))]
   return `${head}
     ${groups.map((g) => `<h2>Journey${persona.get(g) ? `: ${esc(persona.get(g))}` : ''}</h2>
       ${stages.filter((s) => str(s['personaId']) === g).length ? `<p class="sub">Stages: ${stages.filter((s) => str(s['personaId']) === g).map((s) => rich(str(s['text']))).join(' → ')}</p>` : ''}
@@ -200,6 +209,135 @@ function register(it: SprintItem): string {
   </tbody></table>`
 }
 
+// ── The story (report redesign, user 2026-12-07) ────────────────────────────
+// What we found, the evidence, why it matters and what to do, in that order;
+// the full records follow as an appendix.
+
+const CONF_CLASS: Record<Confidence, string> = { Verified: 'c-ver', Likely: 'c-lik', Unverified: 'c-unv', 'Ruled out': 'c-out' }
+const confBadge = (c: Confidence): string => `<span class="conf ${CONF_CLASS[c]}">${esc(c)}</span>`
+
+function summarySection(it: SprintItem, fs: Finding[]): string {
+  const s = storySummary(it, fs)
+  const key = (['Verified', 'Likely', 'Unverified', 'Ruled out'] as Confidence[]).map((c) => `<li>${confBadge(c)} ${esc(CONFIDENCE_NOTE[c])}</li>`).join('')
+  return `${pageHead('00', 'Summary', '')}
+    <div class="col lead">${s.paragraphs.map((p) => `<p>${rich(p)}</p>`).join('') || '<p class="dim">Not enough in the project yet to summarise.</p>'}</div>
+    ${s.fromStory ? '<p class="col origin">Wording drafted by Agent .0 and reviewed by you; the facts come from the project.</p>' : ''}
+    ${fs.length ? `<h2>The findings at a glance</h2><ol class="glance">${fs.map((f) => `<li><span class="gn">${f.n}</span><span class="gt">${rich(f.headline)}</span>${confBadge(f.confidence)}</li>`).join('')}</ol>` : ''}
+    <h2>How sure we are</h2><ul class="conf-key">${key}</ul>`
+}
+
+function backgroundSection(it: SprintItem): string {
+  const p = rec(it['clientProfile'])
+  const field = (k: string, label: string): string => (str(p[k]) && !/^n\/?a$/i.test(str(p[k]))
+    ? `<h3>${esc(label)}</h3><div class="col"><p>${rich(str(p[k]))}</p></div>`
+    : `<h3>${esc(label)}</h3><p class="col gap">Not recorded.</p>`)
+  return `${pageHead('00', 'Background and scope', '')}
+    ${field('problemClient', "The problem, in the client's words")}
+    ${field('asked', 'What the client asked for')}
+    ${field('success', 'What success looks like')}
+    ${field('deadlines', 'Timing and constraints')}
+    ${renderFigure(briefChart(it))}
+    ${renderFigure(stakeholderChart(it))}`
+}
+
+function findingsSection(it: SprintItem, fs: Finding[]): string {
+  if (!fs.length) return pageHead('00', 'What we found', '') + absent('Findings come from accepted hypotheses in Hypotheses and validation plan.')
+  const part = (k: string, l: string[], cls = ''): string =>
+    `<div class="f-part"><div class="f-k">${esc(k)}</div><div>${l.length ? l.map((e) => `<p${cls ? ` class="${cls}"` : ''}>${rich(e)}</p>`).join('') : '<p class="gap">Not recorded.</p>'}</div></div>`
+  const block = (f: Finding): string => `<article class="finding">
+      <div class="f-rail"><div class="f-n">${f.n}</div>${confBadge(f.confidence)}</div>
+      <div class="f-body"><h3 class="f-h">${rich(f.headline)}</h3>
+        ${part('Evidence', f.evidence)}${part('Why it matters', f.why)}${part('What to do', f.todo)}${f.gaps.length ? part('Gaps', f.gaps, 'gap') : ''}
+      </div></article>`
+  return `${pageHead('00', 'What we found', `The ${fs.length} findings with the most behind them and the most riding on them, picked from the accepted hypotheses. Each says how sure we are.`)}
+    ${fs.map(block).join('')}
+    ${renderFigure(riskChart(it, fs))}
+    ${renderFigure(matrixChart(it))}`
+}
+
+function journeysSection(it: SprintItem): string {
+  const figs = journeyCharts(it)
+  const conflicts = conflictChart(it)
+  if (!figs.length && !conflicts.points) return ''
+  return `${pageHead('00', 'Journeys and tensions', 'Where the experience is thought to dip, persona by persona, and where intents pull against each other.')}
+    ${figs.map(renderFigure).join('')}
+    ${renderFigure(conflicts)}`
+}
+
+function nextSection(it: SprintItem, fs: Finding[]): string {
+  const recs = storyRecs(it, fs)
+  return `${pageHead('00', 'What to do next', "One step per finding, with effort from the research plan's guidance. Effort is a guide, not a quote.")}
+    ${recs.length ? `<table class="grid recs"><thead><tr><th>Step</th><th style="width:34mm">Effort</th><th style="width:90mm">Based on</th></tr></thead><tbody>
+      ${recs.map((r) => `<tr><td>${rich(r.text)}</td><td>${esc(r.effort)}</td><td class="who">${rich(r.basis)}</td></tr>`).join('')}</tbody></table>` : '<p class="gap">No steps yet: accept some hypotheses first.</p>'}
+    ${renderFigure(planChart(it))}`
+}
+
+function risksSection(it: SprintItem): string {
+  const rs = storyRisks(it), qs = openQuestions(it)
+  return `${pageHead('00', 'Risks and open questions', '')}
+    <h2>Risks</h2>${rs.length ? `<ul class="col items">${rs.map((r) => `<li><strong>${rich(r.text)}</strong> <span class="dim">${rich(r.why)}</span></li>`).join('')}</ul>` : '<p class="col dim">No high risks are open.</p>'}
+    <h2>Open questions</h2>${qs.length ? `<ul class="col items">${qs.map((q) => `<li>${rich(q)}</li>`).join('')}</ul>` : '<p class="col dim">None recorded.</p>'}`
+}
+
+/** An appendix title: the record pages keep their own heading after it. */
+const appendix = (html: string): string => (/<h1 class="page-title">Appendix/.test(html) ? html : html.replace('<h1 class="page-title">', '<h1 class="page-title">Appendix: '))
+
+export const STORY_CSS = `
+.col { max-width: 72ch; }
+.col p { margin: 0 0 3.2mm; }
+.lead p { font-size: 11.6pt; line-height: 1.62; }
+.lead p:first-child { font-family: ${HEADING_STACK}; font-size: 14pt; line-height: 1.45; font-weight: 500; }
+.origin { font-size: 8.6pt; color: #5C6670; }
+.gap { color: #5C6670; font-style: italic; }
+h3 { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 11.4pt; margin: 6mm 0 2mm; break-after: avoid; }
+.conf { display: inline-block; font-size: 7.6pt; font-weight: 600; padding: .5mm 2mm; border: 1px solid ${BRAND}; white-space: nowrap; }
+.c-ver { background: ${BRAND}; color: #fff; }
+.c-lik { background: ${WASH}; color: ${INK}; }
+.c-unv { background: #fff; color: ${INK}; border-color: #5C6670; border-style: dashed; }
+.c-out { background: #fff; color: ${INK}; border-color: ${INK}; text-decoration: line-through; }
+ol.glance { list-style: none; padding: 0; margin: 0 0 4mm; max-width: 200mm; }
+ol.glance li { display: grid; grid-template-columns: 9mm 1fr auto; gap: 3mm; align-items: baseline; padding: 2.4mm 0; border-bottom: 1px solid ${BORDER_LIGHT}; break-inside: avoid; }
+.gn { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 13pt; color: ${BRAND}; }
+ul.conf-key { list-style: none; padding: 0; margin: 0; max-width: 72ch; }
+ul.conf-key li { padding: 1.4mm 0; font-size: 9.4pt; }
+ul.conf-key .conf { min-width: 22mm; text-align: center; margin-right: 2mm; }
+.finding { display: grid; grid-template-columns: 30mm 1fr; gap: 6mm; padding: 5mm 0; border-top: 2px solid ${INK}; break-inside: avoid; }
+.f-n { font-family: ${HEADING_STACK}; font-weight: 600; font-size: 28pt; line-height: 1; color: ${BRAND}; margin-bottom: 2mm; }
+.f-body { max-width: 80ch; }
+.f-h { font-size: 13pt; line-height: 1.4; margin: 0 0 3mm; }
+.f-part { display: grid; grid-template-columns: 30mm 1fr; gap: 4mm; padding: 1.6mm 0; }
+.f-part p { margin: 0 0 1.4mm; }
+.f-k { font-size: 8pt; font-weight: 600; color: #5C6670; padding-top: .6mm; }
+.fig { margin: 8mm 0 6mm; break-inside: avoid; }
+.fig h3 { margin-top: 0; }
+.takeaway { font-size: 10.6pt; max-width: 72ch; margin: 0 0 3mm; }
+.fig-svg { max-width: 190mm; }
+.fig figcaption { font-size: 8.4pt; color: #5C6670; margin: 2mm 0 3mm; max-width: 72ch; }
+.fig-k { font-size: 8pt; font-weight: 600; color: #5C6670; margin: 0 0 1mm; }
+table.grid.data { font-size: 8.4pt; max-width: 200mm; }
+table.grid.recs td { font-size: 9.6pt; }
+ul.items { padding-left: 4mm; }
+ul.items li { margin: 0 0 2.4mm; }
+@media screen {
+  body { max-width: 1100px; margin: 0 auto; padding: 0 24px 48px; }
+  section { padding-top: 32px; border-top: 1px solid ${BORDER_LIGHT}; margin-top: 40px; }
+  .cover { width: auto; height: auto; min-height: 520px; }
+  .cover .meta { position: static; margin: 32px -22mm -18mm; }
+  .score-box { position: static; margin-top: 24px; }
+  .fig-svg { overflow-x: auto; }
+}
+@media screen and (max-width: 760px) {
+  body { padding: 0 16px 40px; }
+  .finding, .f-part { grid-template-columns: 1fr; gap: 2mm; }
+  .cover h1 { font-size: 28pt; }
+  .cover .meta { grid-template-columns: 1fr 1fr; margin: 32px -16px 0; padding: 20px 16px; }
+  .cover { padding: 24px 16px 0; }
+  .toc-l { columns: 1; }
+  body { overflow-wrap: anywhere; }
+  table.grid { display: block; overflow-x: auto; }
+}
+`
+
 function cover(it: SprintItem, generatedAt: string): string {
   const title = str(it.title) || 'Client project'
   const hyp = list(it, 'hypotheses').filter((h) => !isPending(h))
@@ -210,7 +348,7 @@ function cover(it: SprintItem, generatedAt: string): string {
   return `<div class="cover">
     <div class="brandline">${wordmark(26)}<span class="name">PointZero</span><span class="sub">Client project</span></div>
     <div class="hr-dark"></div>
-    <div class="kicker">Understand a client: discovery report</div>
+    <div class="kicker">Discovery report</div>
     ${label ? `<div class="kicker flag">${esc(label)}</div>` : ''}
     <h1>${esc(title)}</h1>
     <p class="standfirst">This document contains hypotheses to validate. Each one says where it came from; none is a finding until the client or real users confirm it.${aliasOf(it) ? ` The client's name is replaced by "${esc(aliasOf(it))}".` : ''}</p>
@@ -239,10 +377,16 @@ export function renderClientHtml(raw: SprintItem, generatedAt = new Date().toISO
     ['research', () => research(it)], ['plan', () => researchPlan(it)], ['register', () => register(it)],
   ]
   const byKey = new Map(content)
+  // The story first (what we found, why, what to do), then every record as an appendix.
+  const fs = pickFindings(it)
+  const story = extras.skip?.has('story') ? [] : [
+    summarySection(it, fs), backgroundSection(it), findingsSection(it, fs), journeysSection(it), nextSection(it, fs), risksSection(it),
+  ].filter(Boolean)
   return reportDocument(cover(it, generatedAt), [
-    ...pathOrder(it, content.map(([k]) => k)).filter((k) => !extras.skip?.has(k)).map((k) => byKey.get(k)!()),
-    assumptionsSection(it), reviewSection(it), attachmentsSection(extras.attachments), runSection(it),
-  ])
+    ...story,
+    ...pathOrder(it, content.map(([k]) => k)).filter((k) => !extras.skip?.has(k)).map((k) => appendix(byKey.get(k)!())),
+    appendix(assumptionsSection(it)), appendix(reviewSection(it)), appendix(attachmentsSection(extras.attachments)), appendix(runSection(it)),
+  ], STORY_CSS)
 }
 
 /** The file name, masked: "the-client-repeat-prescriptions-are-slow-discovery.pdf". */

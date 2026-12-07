@@ -30,6 +30,7 @@ import KnownTracker from './KnownTracker.jsx'
 import ClientResearch from './ClientResearch.jsx'
 import BasisBadge from './BasisBadge.jsx'
 import { focusIntake } from './focusIntake.js'
+import { SectionLook } from '../sprint/sectionLook.js'
 
 const BASIS_OPTIONS = [
   { value: 'known-client', label: 'From the client' },
@@ -189,6 +190,8 @@ export default function FramePhase({ s }) {
             action={<Button pzId="frame.guess.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
         )}
 
+        {/* Each section in its own container, the panel design (user, 2026-12-06). */}
+        <SectionLook.Provider value="panel">
         {INTAKE_GROUPS.map((g) => (
           <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
             {/* Three columns on wide screens (user, 2026-12-05: "3column layout"),
@@ -291,6 +294,7 @@ export default function FramePhase({ s }) {
         <ClientResearch s={s} />
 
         <AttachmentsPanel s={s} />
+        </SectionLook.Provider>
       </div>
 
       <aside aria-label="What you know" className="flex flex-col gap-4 lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2">

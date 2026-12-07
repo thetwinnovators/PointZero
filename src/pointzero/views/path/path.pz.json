@@ -916,6 +916,26 @@
       "explain": "What is already made stays on the project."
     },
     {
+      "id": "outputs.draft-all",
+      "label": "Draft everything not started",
+      "description": "In Your outputs on a client project, when some outputs are not started.",
+      "does": "Agent .0 drafts every output on the path that has nothing in it yet, in one run, in the order the work depends on.",
+      "help": "Select it, then review the drafts as they arrive.",
+      "explain": "Drafts wait in Review; nothing is accepted for you.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ]
+    },
+    {
       "id": "outputs.edit.save",
       "label": "Save the path",
       "description": "Saves the changed path as a new version.",

@@ -55,7 +55,9 @@ export function nextClientAction(item) {
     return { id: 'draft-questions', label: 'Draft research questions', reason: 'What you need to learn to check the hypotheses, and the plan to learn it.', phase: 'research', onScreen: 'research' }
   }
   const t = trackerSummary(item)
-  const first = t.worthFindingOut[0]
+  // Only an empty field is a next step: an assumed one may stay assumed, and
+  // the tracker still lists it (user, 2026-12-06: "this should not be a blocker").
+  const first = t.worthFindingOut.find((w) => w.state === 'unknown')
   if (first) return { id: 'find', label: `Add: ${first.label}`, reason: `${t.completeness}% of what matters is known. This is the most useful fact to add next.`, phase: 'frame', field: first.key }
   return null
 }

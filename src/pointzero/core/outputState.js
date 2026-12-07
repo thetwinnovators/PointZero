@@ -261,7 +261,7 @@ export function outputRows(item, env = {}) {
 export function outputCounts(item, env = {}) {
   const rows = outputRows(item, env).filter((r) => !r.skip)
   const by = (st) => rows.filter((r) => r.status === st).length
-  return { total: rows.length, done: by('done'), stale: by('stale'), review: by('needs-review') }
+  return { total: rows.length, done: by('done'), stale: by('stale'), review: by('needs-review'), notStarted: by('not-started') }
 }
 
 /**

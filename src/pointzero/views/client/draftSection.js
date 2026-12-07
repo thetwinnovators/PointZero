@@ -28,7 +28,7 @@ export function emptyAnswer(meta) {
  * `s` is the project hook; `personaId` picks the persona for a journey;
  * `images` (base64, no data: prefix) are screenshots for the heuristic review.
  */
-export async function draftSection(s, section, { signal, personaId = null, images = [] } = {}) {
+export async function draftSection(s, section, { signal, personaId = null, images = [], withDrafts = false } = {}) {
   const base = s.latest.current
   let files = []
   try {
@@ -36,7 +36,7 @@ export async function draftSection(s, section, { signal, personaId = null, image
     files = (r?.passages ?? []).map((p) => ({ ...p, name: maskClient(p.name, base), text: maskClient(p.text, base) }))
   } catch { /* no files, or the server could not read them: draft from the intake alone */ }
   const existing = existingText(base, section, { personaId })
-  const { context, refs } = draftContext(base, section, { personaId })
+  const { context, refs } = draftContext(base, section, { personaId, withDrafts })
   const messages = sectionMessages(section, { facts: clientFacts(base), files, existing, context })
   const vision = section === 'heuristics' && images.length && OLLAMA_CONFIG.visionModel ? OLLAMA_CONFIG.visionModel : null
   if (vision) messages[1] = { ...messages[1], images: images.slice(0, 3) }

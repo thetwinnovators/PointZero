@@ -13,6 +13,17 @@
 import { intentsOf, intentsLabel } from '../../core/intents.js'
 import { useEffect, useRef } from 'react'
 import { requestDraft } from './requestedDraft.js'
+
+/**
+ * What Start on a Not started output begins in its phase (user, 2026-12-07:
+ * "nothing there starts the process"): the phase's own draft, or, where the
+ * draft needs something from you first, the place to give it.
+ */
+const START_DRAFT = {
+  businessModel: 'draft-business', operations: 'draft-business', stakeholders: 'draft-business',
+  intents: 'draft-intents', valueProp: 'draft-intents', personas: 'draft-personas', empathyMap: 'draft-personas',
+  journey: 'draft-journey', usability: 'start-heuristics', researchPlan: 'draft-questions', register: 'draft',
+}
 import { useArrival } from '../../ui/arrival.js'
 import { usePageWidth } from '../../ui/fullBleed.js'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -47,6 +58,8 @@ import { showToast } from '../../ui/toastStore.js'
 import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 import OpenAssumptions from './OpenAssumptions.jsx'
+import ClientRunBar from './ClientRunBar.jsx'
+import { useClientRun } from './useClientRun.js'
 import { useTeam } from '../team/presence.js'
 import { clientPhases, IDEA_KEYS } from '../../core/clientIdea.js'
 import { phaseStates as ideaPhaseStates } from '../../core/sprintFlow.js'
@@ -105,6 +118,8 @@ export default function ClientWorkspace({ s, headRef }) {
   usePageWidth(pageRef)
   useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${phases.find((p) => p.key === phase)?.label} phase`) })
   const nba = nextClientAction(item)
+  // Every output on the path, drafted in one process from the start (user, 2026-12-07).
+  const run = useClientRun(s)
   const alias = aliasOf(item)
   const pending = pendingCount(item)
   // One primary, no button twice (PZ-UX-011): where this screen has the step's own button, the header gives only the reason.
@@ -155,7 +170,7 @@ export default function ClientWorkspace({ s, headRef }) {
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
             <OpenAssumptions item={item} goTo={goTo} />
-            <OutputsPanel s={s} onShow={goTo} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
+            <OutputsPanel s={s} onShow={goTo} onDraftAll={run.state?.running ? null : run.start} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home) }} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
             <ReportButton item={item} latest={s.latest} />
             <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
           </div>
@@ -167,6 +182,7 @@ export default function ClientWorkspace({ s, headRef }) {
       </div>
 
       {isPractice(item) && <PracticeBanner client />}
+      <ClientRunBar run={run} onReview={openReview} goTo={(p, draft) => { if (draft) requestDraft(draft); goTo(p) }} />
       <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}>
         {/* The simulated teammates you invited: their cursors and where they are (user, 2026-12-06: as on idea projects). */}
         <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
@@ -182,7 +198,7 @@ export default function ClientWorkspace({ s, headRef }) {
             <StickyActionBar>
               <div className="flex flex-wrap items-center justify-end gap-3">
                 <span className="text-caption font-normal text-ink-soft" id="client-nba-reason">{nba.reason}</span>
-                <Button pzId="client.next-step" variant="primary" iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={doNext}>
+                <Button pzId="client.next-step" variant={!reviewing && nba.phase === phase ? 'dark' : 'primary'} iconRight={ArrowRight} aria-describedby="client-nba-reason" onClick={doNext}>
                   {nba.label}
                 </Button>
               </div>

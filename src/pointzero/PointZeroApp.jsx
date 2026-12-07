@@ -19,6 +19,7 @@ import ToastContainer from './ui/ToastContainer.jsx'
 import ReviewRepository from './views/review/ReviewRepository.jsx'
 import { initModelSelection } from './lib/llm/modelSelector.js'
 import { syncModelSetting } from './core/modelSetting.js'
+import { syncTrustSetting } from './core/copilot/trustSetting.js'
 import { refreshHealth } from './lib/llm/health.js'
 import HealthBanner from './views/settings/HealthBanner.jsx'
 import GlobalSearch from './ui/GlobalSearch.jsx'
@@ -165,6 +166,7 @@ export default function PointZeroApp() {
   // The check loads the model, so the first real call is fast too.
   // Then one model for browser and server (F-2): research, covers and Scout use it too.
   useEffect(() => { initModelSelection().then(syncModelSetting, () => {}).finally(() => refreshHealth()) }, [])
+  useEffect(() => { syncTrustSetting() }, [])
   const session = useSession()
 
   // The demo single sign-on comes first (user, 2026-12-04); signing out returns here.

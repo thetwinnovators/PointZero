@@ -238,6 +238,18 @@
       "explain": "The entry and its hypothesis stay linked; the register is where its status and priority live."
     },
     {
+      "id": "discovery.entry.copy",
+      "label": "Copy this card",
+      "description": "The copy icon on an entry card, beside the bin.",
+      "does": "Copies the card's text to the clipboard, as it reads on the page, without its buttons.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select the copy icon, then paste where you capture your notes.",
+      "explain": "The copy leaves out the card's buttons, so what you paste reads like the card."
+    },
+    {
       "id": "discovery.entry.delete",
       "label": "Delete",
       "description": "The bin icon on an entry.",
@@ -1030,6 +1042,17 @@
         "click": "research.view",
         "entity": "plan"
       }
+    },
+    {
+      "id": "research.plan.copy",
+      "label": "Copy the plan",
+      "description": "The copy icon beside Markdown on the research plan.",
+      "does": "Copies the research plan as Markdown, masked when Anonymize is on, to the clipboard.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select the copy icon, then paste where you capture your notes.",
+      "explain": "The copy is the same Markdown the download saves, so client names stay masked when Anonymize is on."
     },
     {
       "id": "research.plan.uncovered",

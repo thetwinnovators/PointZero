@@ -17,7 +17,7 @@
 import { addReviewItems, decide, newReviewItem } from './review.js'
 import { INTAKE_FIELDS, intakeField, maskClient, maskItem, projectTitle } from './clientDiscovery.js'
 import { STATUS, register, isPending, statusForBasis, addHypothesis, sortedRegister, OPEN_STATUSES, typeLabel } from './hypotheses.js'
-import { METHOD_OPTIONS } from './researchMethods.js'
+import { METHOD_OPTIONS, AUDIENCE_OPTIONS, AUDIENCES } from './researchMethods.js'
 
 const iso = () => new Date().toISOString()
 let seq = 0
@@ -287,6 +287,7 @@ export const SECTIONS = {
     key: 'questions', store: 'researchPlan', phase: 'research', title: 'Research plan', noun: 'question', hypothesisType: 'business', anchor: 'research.entry',
     fields: [
       { key: 'text', label: 'What we need to learn', kind: 'textarea', required: true, min: 8, placeholder: 'Example: How patients find out a refill is ready today' },
+      { key: 'audience', label: 'Who to ask', kind: 'select', optional: true, options: AUDIENCE_OPTIONS },
       { key: 'method', label: 'Method', kind: 'select', optional: true, options: METHOD_OPTIONS },
       { key: 'sample', label: 'Sample', kind: 'text', placeholder: 'Leave empty for the guidance for the method' },
     ],
@@ -309,6 +310,7 @@ const DEFAULTS = { group: 'other', influence: 'medium', heard: 'no', block: 'val
 export const entries = (item, section) => (Array.isArray(item?.[SECTIONS[section]?.store]) ? item[SECTIONS[section].store] : [])
 /** Accepted entries only: what counts. */
 export const accepted = (item, section) => entries(item, section).filter((e) => !isPending(e))
+const acceptedOnly = accepted
 export const intentsOf = (item, kind, { all = false } = {}) => (all ? entries(item, 'intents') : accepted(item, 'intents')).filter((e) => e.kind === kind)
 export const findEntry = (item, section, id) => entries(item, section).find((e) => e.id === id) ?? null
 
@@ -827,8 +829,8 @@ const ASK = {
   },
   questions: {
     task: 'Draft research questions: what the consultant needs to learn to check each hypothesis in CONTEXT. One or two per hypothesis, 4 to 12 in all.',
-    shape: '{"questions":[{"question":"...","for":["H1"]}]}',
-    note: 'question: what we need to learn, not a question to read out in an interview. for: the ids of the hypotheses in CONTEXT it helps check.',
+    shape: '{"questions":[{"question":"...","ask":"team","for":["H1"]}]}',
+    note: 'question: what we need to learn, not a question to read out in an interview. ask: who can answer it: "you" (public sources), "team" (the client\'s own people), "data" (the client\'s records) or "customers" (the client\'s customers). for: the ids of the hypotheses in CONTEXT it helps check.',
   },
 }
 
@@ -839,9 +841,12 @@ const BASED_ON = ['canvas', 'operations', 'stakeholders', 'valueProp', 'personas
  * proposition (personas), one persona (journeys), your description of the
  * interface (heuristic review), the open hypotheses by priority (research
  * questions). `refs` maps the ids the model sees (U1, H1) to real ones.
+ * `withDrafts`: read drafts waiting for review too, for the one-process run
+ * (core/clientRun.js), where nothing has been reviewed yet.
  */
-export function draftContext(item, section, { personaId = null, now = new Date() } = {}) {
+export function draftContext(item, section, { personaId = null, now = new Date(), withDrafts = false } = {}) {
   const m = (t, n) => maskClient(String(t ?? ''), item).slice(0, n)
+  const accepted = (it, sec) => (withDrafts ? entries(it, sec) : acceptedOnly(it, sec))
   const refs = {}
   const lines = []
   if (section === 'personas') {
@@ -859,7 +864,7 @@ export function draftContext(item, section, { personaId = null, now = new Date()
     const d = String(item?.uxSource?.text ?? '').trim()
     lines.push(d ? `Interface: ${m(d, 1800)}` : 'Interface: not described.')
   } else if (section === 'questions') {
-    sortedRegister(item, now).filter((h) => !isPending(h) && OPEN_STATUSES.includes(h.status)).slice(0, 10)
+    sortedRegister(item, now).filter((h) => (withDrafts || !isPending(h)) && OPEN_STATUSES.includes(h.status ?? 'assumed')).slice(0, 10)
       .forEach((h, i) => { refs[`H${i + 1}`] = h.id; lines.push(`H${i + 1} [${typeLabel(h.type)}; ${STATUS[h.status]?.label}]: ${m(h.statement, 200)}`) })
     if (!lines.length) lines.push('No open hypotheses.')
   }
@@ -1037,7 +1042,7 @@ export function parseSection(section, text, { existing = [], source = '', known 
     for (const x of Array.isArray(j.questions) ? j.questions : []) {
       const t = own(x?.question, 300)
       if (!fresh(t)) continue
-      drafts.push({ kind: 'questions', text: t, method: '', sample: '', hypothesisIds: (Array.isArray(x?.for) ? x.for : []).map((r) => refs[str(r, 12)]).filter(Boolean) })
+      drafts.push({ kind: 'questions', text: t, audience: AUDIENCES[str(x?.ask, 12).toLowerCase()] ? str(x?.ask, 12).toLowerCase() : '', method: '', sample: '', hypothesisIds: (Array.isArray(x?.for) ? x.for : []).map((r) => refs[str(r, 12)]).filter(Boolean) })
       if (drafts.length === 14) break
     }
   }

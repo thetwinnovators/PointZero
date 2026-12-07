@@ -23,10 +23,10 @@ describe('check-design', () => {
     expect(rules(`--color-ink: #231F20;`, { tokens: true })).toEqual([])
   })
 
-  it('allows radius 0, 2, 3 and 4 px only', () => {
+  it('allows radius on the scale only (8 px is the card radius)', () => {
     expect(rules(`className="rounded-full"`)).toEqual(['radius'])
     expect(rules(`className="rounded-[9px] rounded-t-[4px]"`)).toEqual(['radius'])
-    expect(rules(`border-radius: 8px;`)).toEqual(['radius'])
+    expect(rules(`border-radius: 9px;`)).toEqual(['radius'])
     expect(rules(`style={{ borderRadius: 12 }}`)).toEqual(['radius'])
     expect(rules(`border-radius: 50%;`)).toEqual(['radius'])
     expect(rules(`className="rounded-md rounded-[3px]" border-radius: 4px; border-radius: var(--radius-md);`)).toEqual([])

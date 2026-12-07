@@ -17,6 +17,7 @@ import HypothesisBadge from './HypothesisBadge.jsx'
 import EmpathyMap from './EmpathyMap.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
+import CopyButton from '../../ui/CopyButton.jsx'
 
 /**
  * Handlers: onStatus(status) (the badge becomes a picker), onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
@@ -182,9 +183,11 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
                 <Button pzId="discovery.entry.delete-confirm" data-pz-entity-id={e.id} variant="destructive" size="sm" onClick={onDelete}>Delete</Button>
                 <Button pzId="discovery.entry.delete-cancel" data-pz-entity-id={e.id} variant="tertiary" size="sm" onClick={() => setMode(null)}>Keep</Button>
               </span>
-            ) : (
+            ) : (<>
+              {/* Quick copy of the card as it reads (user, 2026-12-06). */}
+              <CopyButton pzId="discovery.entry.copy" label="Copy this card" target={card} />
               <Button pzId="discovery.entry.delete" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={Trash2} aria-label="Delete this entry" title="Delete" onClick={() => setMode('delete')} />
-            )}
+            </>)}
           </span>
         </div>
       ))}

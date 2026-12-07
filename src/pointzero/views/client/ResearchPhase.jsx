@@ -12,6 +12,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
+import { showToast } from '../../ui/toastStore.js'
 import { CheckCheck, ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Square, Trash2, UserRound, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
@@ -25,6 +26,7 @@ import {
 } from '../../core/discovery.js'
 import { journeyFor, emotionCurve, painMap } from '../../core/journeys.js'
 import { researchPlan, planMarkdown } from '../../core/researchPlan.js'
+import CopyButton from '../../ui/CopyButton.jsx'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { fileName, saveBlob } from '../sprint/downloads.js'
 import EntryCard from './EntryCard.jsx'
@@ -150,10 +152,23 @@ export default function ResearchPhase({ s, next }) {
   // From the header's "Draft a journey map" and "Draft research questions".
   useRequestedDraft({
     'draft-journey': () => { if (!personaId || draft.drafting) return; setTab('journeys'); setAdding(null); draft.start(SECTION_OF.journeys, { personaId }) },
+    // Start on Usability hypotheses: the heuristic review drafts at once when
+    // the interface is described; otherwise it takes you to the box to fill.
+    'start-heuristics': () => {
+      setTab('heuristics'); setAdding(null)
+      if (draft.drafting) return
+      if (ux.trim() || shots.length) { draft.start(SECTION_OF.heuristics, { images: shots.map((x) => x.data) }); return }
+      setTimeout(() => {
+        const box = document.querySelector('[data-pz-id="research.ux.text"]')
+        box?.scrollIntoView({ block: 'center', behavior: 'smooth' }); box?.focus()
+      }, 80)
+      showToast({ severity: 'info', title: 'Describe the interface to start', body: 'Write how it works or add screenshots, then select Draft findings.' })
+    },
     'draft-questions': () => { if (draft.drafting || !register(item).some((h) => !isPending(h) && OPEN_STATUSES.includes(h.status))) return; setTab('plan'); setAdding(null); draft.start(SECTION_OF.plan, {}) },
   })
   const why = tab === 'journeys' ? 'Accept a persona first, in Understand users and intents.' : tab === 'heuristics' ? 'Describe the interface first.' : 'Add hypotheses to the register first.'
-  const primaryDraft = (tab === 'journeys' && next === 'draft-journey') || (tab === 'plan' && next === 'draft-questions')
+  // The Draft button is the main call on a tab that has nothing yet, so starting is easy to find (user, 2026-12-07).
+  const primaryDraft = (tab === 'journeys' && next === 'draft-journey') || (tab === 'plan' && next === 'draft-questions') || (tab === 'heuristics' && !list.length && !drafts.length)
 
   const personaSelect = personas.length > 0 && (
     <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
@@ -412,19 +427,23 @@ function PlanTable({ item, plan }) {
         </div>
         <Button pzId="research.plan.md" variant="secondary" size="sm" icon={FileDown} disabled={!plan.rows.length}
           onClick={() => saveBlob(new Blob([planMarkdown(item)], { type: 'text/markdown' }), `${fileName(item)}-research-plan.md`)}>Markdown</Button>
+        {plan.rows.length ? <CopyButton pzId="research.plan.copy" label="Copy the plan" text={planMarkdown(item)} /> : null}
       </div>
       {plan.rows.length ? (
         <>
           <p className="text-body text-ink">{plan.questions} {plan.questions === 1 ? 'question' : 'questions'}, about {plan.totalWeeks} {plan.totalWeeks === 1 ? 'week' : 'weeks'} and {plan.totalEffort} days of effort.</p>
           <div className="overflow-x-auto rounded-md bg-page shadow-card">
             <table className="w-full min-w-[760px] border-collapse text-left text-body text-ink">
-              <thead className="bg-subtle text-caption">
-                <tr>{['Method', 'Weeks', 'Effort', 'Sample', 'Recruitment', 'Questions'].map((h) => <th key={h} scope="col" className="border-b border-line px-3 py-2 font-medium">{h}</th>)}</tr>
+              {/* Dark header row with white text (user, 2026-12-06). */}
+              <thead className="bg-heading text-caption text-page">
+                <tr>{['Method', 'Who to ask', 'Weeks', 'Effort', 'Sample', 'Recruitment', 'Questions'].map((h) => <th key={h} scope="col" className="px-3 py-2 font-semibold">{h}</th>)}</tr>
               </thead>
               <tbody>
                 {plan.rows.map((r) => (
                   <tr key={r.method} className="align-top [&>td]:border-b [&>td]:border-line [&>td]:px-3 [&>td]:py-2">
                     <th scope="row" className="border-b border-line px-3 py-2 font-medium">{r.label}</th>
+                    {/* Who these questions are for (user, 2026-12-06). */}
+                    <td className="min-w-[12rem] text-caption font-normal">{r.who}</td>
                     <td className="font-data">{r.startWeek}–{r.endWeek}</td>
                     <td className="font-data">{r.effortDays} d</td>
                     <td>{r.sample}<span className="block text-caption font-normal">{r.sampleFrom === 'you' ? 'Yours' : 'Guidance'}</span></td>

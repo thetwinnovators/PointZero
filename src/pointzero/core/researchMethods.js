@@ -54,6 +54,33 @@ export const METHOD_ORDER = ['desk-research', 'stakeholder-interviews', 'analyti
 
 export const METHOD_OPTIONS = METHOD_ORDER.map((k) => ({ value: k, label: METHODS[k].label }))
 
+/**
+ * Who a research question is for (user, 2026-12-06: "Who are these questions
+ * for?"), and the method that reaches them. It places a question in the plan
+ * before the type of the hypothesis it checks does.
+ */
+export const AUDIENCES = {
+  you: { label: 'You, from public sources', method: 'desk-research' },
+  team: { label: "The client's team", method: 'stakeholder-interviews' },
+  data: { label: "The client's data", method: 'analytics' },
+  customers: { label: "The client's customers", method: 'user-interviews' },
+}
+export const AUDIENCE_OPTIONS = Object.entries(AUDIENCES).map(([value, a]) => ({ value, label: a.label }))
+
+/**
+ * Who a question is for, guessed from its words when nobody said: the client's
+ * people, records or plans go to the team or the data; industry figures to you.
+ * Null when the words do not say.
+ */
+export function guessAudience(text) {
+  const t = String(text ?? '').toLowerCase()
+  if (/\b(crm|records?|logs?|data|dataset|metrics|tickets?|analytics)\b/.test(t) && /\b(client|their|company|internal|captured|recorded)\b/.test(t)) return 'data'
+  if (/\b(industry|market|average|benchmarks?|competitors?|rivals?|public|national|regional|regulators?|reports?)\b/.test(t)) return 'you'
+  if (/\b(customers?|patients?|users?|buyers?|shoppers?|members?|guests?|tenants?|residents?|visitors?|consumers?)\b/.test(t)) return 'customers'
+  if (/\b(client|ceo|cto|cfo|coo|sponsor|stakeholders?|leadership|executives?|management|staff|employees?|team|lead|managers?|technicians?|agents?)\b/.test(t)) return 'team'
+  return null
+}
+
 /** The default method for each hypothesis type (core/hypotheses.js TYPES). */
 export const TYPE_METHOD = {
   business: 'stakeholder-interviews',

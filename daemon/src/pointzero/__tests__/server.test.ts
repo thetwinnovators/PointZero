@@ -129,6 +129,14 @@ describe('web research routes', () => {
     }
   })
 
+  it('preferences are kept by the server, need the token, and store only known values (user, 2026-12-07)', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/preferences', headers: H })).statusCode).toBe(401)
+    const put = await app.inject({ method: 'PUT', url: '/api/preferences', headers: auth(), payload: { copilotTrust: 'risky', other: 'x' } })
+    expect(put.json()).toEqual({ copilotTrust: 'risky' })
+    await app.inject({ method: 'PUT', url: '/api/preferences', headers: auth(), payload: { copilotTrust: 'anything' } })
+    expect((await app.inject({ method: 'GET', url: '/api/preferences', headers: auth() })).json()).toEqual({ copilotTrust: 'risky' })
+  })
+
   it('settings validate the URL', async () => {
     const bad = await app.inject({ method: 'PUT', url: '/api/research/settings', headers: auth(), payload: { searxngUrl: 'file:///etc/passwd' } })
     expect(bad.statusCode).toBe(400)

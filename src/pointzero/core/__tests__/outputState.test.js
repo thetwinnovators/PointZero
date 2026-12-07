@@ -33,7 +33,7 @@ describe('output status (CP-13)', () => {
   it('lists the path in order with a status for each', () => {
     const rows = outputRows(ran())
     expect(rows.map((r) => [r.key, r.status])).toEqual([['framing', 'done'], ['painMap', 'done'], ['concepts', 'done']])
-    expect(outputCounts(ran())).toEqual({ total: 3, done: 3, stale: 0, review: 0 })
+    expect(outputCounts(ran())).toEqual({ total: 3, done: 3, stale: 0, notStarted: 0, review: 0 })
   })
 
   it('not started, in progress and needs review', () => {

@@ -71,6 +71,21 @@ export function registerSprintRoutes(
       const skipRaw = String((req.query as any)?.skip ?? '')
       const skip = new Set(skipRaw.split(',').map((k) => k.trim()).filter((k) => /^[a-z]{2,20}$/.test(k)))
       let bytes: Buffer, file: string
+      // The client report as HTML or Markdown too, same structure (user, 2026-12-07).
+      const format = String((req.query as any)?.format ?? 'pdf')
+      if (item['projectMode'] === 'client_discovery' && (format === 'html' || format === 'md')) {
+        const { renderClientHtml, clientFileName } = await import('../report/clientPdf.js')
+        const stamp = new Date(String(item['updatedAt'] || item['createdAt'] || 0))
+        const at = Number.isNaN(stamp.getTime()) ? '' : stamp.toISOString().slice(0, 10)
+        const base = clientFileName(item as never).replace(/\.pdf$/, '')
+        if (format === 'md') {
+          const { renderClientMarkdown } = await import('../report/clientMarkdown.js')
+          return reply.header('content-type', 'text/markdown; charset=utf-8')
+            .header('content-disposition', `attachment; filename="${base}.md"`).send(renderClientMarkdown(item as never, at))
+        }
+        return reply.header('content-type', 'text/html; charset=utf-8')
+          .header('content-disposition', `attachment; filename="${base}.html"`).send(renderClientHtml(item as never, at, { attachments, skip }))
+      }
       if (item['projectMode'] === 'client_discovery') {
         const { renderClientPdf, clientFileName } = await import('../report/clientPdf.js')
         bytes = await renderClientPdf(item as never, { attachments, skip })

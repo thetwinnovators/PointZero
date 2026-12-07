@@ -3,7 +3,7 @@
 // priority PointZero computed (with the reason), the risk you set, how to
 // check it, and what you learned. A model draft waits for Accept or Reject.
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Check, CircleX, Flag, Gauge, Pencil, Search, Trash2, Waypoints, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
@@ -13,6 +13,7 @@ import { Segmented } from '../../design/components/Misc.jsx'
 import { STATUS, STATUS_ORDER, RISKS, typeLabel, confidenceOf, priorityOf, basisText, isPending } from '../../core/hypotheses.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
+import CopyButton from '../../ui/CopyButton.jsx'
 
 const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))
 
@@ -36,6 +37,7 @@ function Fact({ label, icon: Icon, children }) {
  */
 export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
   const [confirm, setConfirm] = useState(false)
+  const card = useRef(null)
   const [outcome, setOutcome] = useState(h.outcome ?? '')
   const pending = isPending(h)
   const conf = confidenceOf(h)
@@ -44,6 +46,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
 
   return (
     <article
+      ref={card}
       data-pz-id="validate.hypothesis"
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
@@ -107,9 +110,11 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
                   <Button pzId="validate.hypothesis.delete-confirm" data-pz-entity-id={h.id} variant="destructive" size="sm" onClick={onDelete}>Delete</Button>
                   <Button pzId="validate.hypothesis.delete-cancel" data-pz-entity-id={h.id} variant="tertiary" size="sm" onClick={() => setConfirm(false)}>Keep</Button>
                 </span>
-              ) : (
+              ) : (<>
+                {/* Quick copy of the card as it reads (user, 2026-12-06). */}
+                <CopyButton pzId="validate.hypothesis.copy" label="Copy this hypothesis" target={card} />
                 <Button pzId="validate.hypothesis.delete" data-pz-entity-id={h.id} variant="tertiary" size="icon" icon={Trash2} aria-label="Delete this hypothesis" title="Delete" onClick={() => setConfirm(true)} />
-              )}
+              </>)}
             </div>
           </div>
           {STATUS[h.status]?.resolved && (

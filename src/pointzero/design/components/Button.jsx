@@ -19,6 +19,9 @@ const VARIANTS = {
   // Not ready yet: an outline, no grey fill (user, 2026-12-02).
   // The action fill (tokens.css) with white text (user, 2026-12-04).
   primary: 'border border-action bg-action text-page shadow-button hover:bg-action-hover hover:shadow-raised active:bg-action-pressed active:shadow-button disabled:border-ink-muted disabled:bg-transparent disabled:text-ink-muted aria-disabled:border-ink-muted aria-disabled:bg-transparent aria-disabled:text-ink-muted',
+  // Dark fill, white text: the next step is on the page you are on (user,
+  // 2026-12-06); teal `primary` takes you to another page.
+  dark: 'border border-heading bg-heading text-page shadow-button hover:bg-ink hover:shadow-raised active:bg-ink active:shadow-button disabled:border-ink-muted disabled:bg-transparent disabled:text-ink-muted',
   // White with a defined edge and dark text: clearly live, quieter than the one
   // primary (user, 2026-12-05: the grey fill "look[s] disabled").
   secondary: 'border border-line-field bg-page text-heading shadow-card hover:border-ink-muted hover:bg-tray active:bg-subtle disabled:border-line disabled:bg-page disabled:text-ink-muted',

@@ -247,6 +247,37 @@ describe('research plan (CD-10)', () => {
     expect(methodFor(it, { hypothesisIds: [] })).toEqual({ method: 'stakeholder-interviews', from: 'default' })
   })
 
+  it('who to ask places a question before the hypothesis type does; the words are a fallback', () => {
+    const it = withHyps()
+    const [u] = it.hypotheses
+    expect(methodFor(it, { audience: 'team', hypothesisIds: [u.id] })).toEqual({ method: 'stakeholder-interviews', from: 'audience' })
+    expect(methodFor(it, { audience: 'you', method: 'survey' })).toEqual({ method: 'survey', from: 'you' })
+    expect(methodFor(it, { text: 'How the client sponsor measures success', hypothesisIds: [u.id] })).toEqual({ method: 'stakeholder-interviews', from: 'wording' })
+    expect(methodFor(it, { text: "How the client's customers learn a refill is ready" })).toEqual({ method: 'user-interviews', from: 'wording' })
+    expect(methodFor(it, { text: 'What rivals already show their patients' })).toEqual({ method: 'desk-research', from: 'wording' })
+    expect(methodFor(it, { text: 'How long a refill takes', hypothesisIds: [u.id] })).toEqual({ method: 'user-interviews', from: 'hypothesis' })
+  })
+
+  it('the model says who to ask; anything else is dropped', () => {
+    const it = withHyps()
+    const { refs } = draftContext(it, 'questions')
+    const raw = JSON.stringify({ questions: [{ question: 'How the sponsor will judge success', ask: 'Team', for: ['H1'] }, { question: 'How patients learn a refill is ready', ask: 'everyone', for: [] }] })
+    const { drafts } = parseSection('questions', raw, { refs })
+    expect(drafts.map((d) => d.audience)).toEqual(['team', ''])
+  })
+
+  it('each row says who to ask: the stakeholder roles, the personas, or you', () => {
+    let it = withHyps()
+    it = add(it, 'stakeholders', { text: 'Head of pharmacy: owns refills', group: 'decision' })
+    it = add(it, 'stakeholders', { text: 'The regulator', group: 'regulator' })
+    it = add(it, 'questions', { text: 'How the sponsor will judge success', audience: 'team' })
+    it = add(it, 'questions', { text: 'What rivals already show', audience: 'you' })
+    const rows = researchPlan(it).rows
+    expect(rows.find((r) => r.method === 'stakeholder-interviews').who).toBe("The client's team: Head of pharmacy.")
+    expect(rows.find((r) => r.method === 'desk-research').who).toMatch(/^You, from public sources/)
+    expect(planMarkdown(it, { at: '2026-12-06T00:00:00Z' })).toContain("- Who to ask: The client's team: Head of pharmacy.")
+  })
+
   it('rows run desk research first, each starting when the one before is half done; uncovered hypotheses are listed', () => {
     let it = withHyps()
     const [u, , m] = it.hypotheses

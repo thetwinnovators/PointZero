@@ -58,7 +58,7 @@ const PHASE_NAME = {
   frame: 'Frame', business: 'Understand the business', users: 'Understand users and intents', research: 'CX and UX research', validate: 'Hypotheses and validation plan',
 }
 
-function Row({ item, row, client, busy, onShow, onRegenerate, onKeep, onRerun }) {
+function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, onRerun }) {
   const stageOut = row.kind === 'stage'
   const canRegenerate = !!onRegenerate && stageOut && row.home && (row.status === 'stale' || row.status === 'done') && !busy
   const mark = row.skip ? 'skipped' : row.status
@@ -84,7 +84,7 @@ function Row({ item, row, client, busy, onShow, onRegenerate, onKeep, onRerun })
           {row.home && (
             row.status === 'not-started' && !row.skip ? (
               // Not started: Start opens the phase that makes it (user, 2026-12-06).
-              <Button pzId="outputs.start" data-pz-entity-id={row.key} size="sm" variant="secondary" icon={Play} onClick={() => onShow(row.home)}
+              <Button pzId="outputs.start" data-pz-entity-id={row.key} size="sm" variant="secondary" icon={Play} onClick={() => (onStart ? onStart(row) : onShow(row.home))}
                 title={`Opens ${PHASE_NAME[row.home] ?? row.home}, where it is made`}>
                 Start: {PHASE_NAME[row.home] ?? row.home}
               </Button>
@@ -146,7 +146,7 @@ function EditPath({ item, onSave, onCancel }) {
  * opens a phase; `onRegenerate(stageKey)` re-runs one analysis stage (idea
  * projects only).
  */
-export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
+export default function OutputsPanel({ s, onShow, onStart = null, onDraftAll = null, onRegenerate = null }) {
   const { item } = s
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -180,7 +180,12 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
     try {
       const r = sec === 'hypotheses' ? await draftFromFrame(s) : await draftSection(s, sec)
       if (r.stopped) return
-      if (r.problem || !r.added?.length) showToast({ severity: 'error', title: `Nothing new for ${row.name}`, body: r.problem ?? 'The model suggested nothing new.', durationMs: 8000 })
+      if (r.problem && !r.added?.length && !/nothing usable|nothing new|no new/i.test(r.problem)) showToast({ severity: 'error', title: `Nothing new for ${row.name}`, body: r.problem, durationMs: 8000 })
+      // Nothing new from the model: what is there is up to date, so the card is no longer stale (user, 2026-12-07).
+      else if (!r.added?.length) {
+        await s.save(keepAsIs(s.latest.current, row.key))
+        showToast({ severity: 'success', title: `${row.name} is up to date`, body: 'Agent .0 found nothing new to add, so it is no longer marked stale.', durationMs: 6000 })
+      }
       else showToast({ severity: 'success', title: `${r.added.length} new ${r.added.length === 1 ? 'draft' : 'drafts'} for ${row.name}`, body: `Review them in ${SECTIONS[sec]?.title ?? 'the register'}. What you accepted before is kept.`, durationMs: 8000 })
     } finally {
       setRerunning(null)
@@ -218,7 +223,11 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
                   return n ? <li key={st}><StatusMark status={st} label={`${STATUS[st]?.label ?? st}: ${n}`} /></li> : null
                 })}
               </ul>
-              <Button pzId="outputs.edit" variant="secondary" size="sm" className="ml-auto" onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
+              {/* One process for every output not started yet (user, 2026-12-07). */}
+              {onDraftAll && counts.notStarted > 0 && (
+                <Button pzId="outputs.draft-all" variant="primary" size="sm" icon={PointIcon} className="ml-auto" onClick={() => { close(); onDraftAll() }}>Draft everything not started</Button>
+              )}
+              <Button pzId="outputs.edit" variant="secondary" size="sm" className={onDraftAll && counts.notStarted > 0 ? '' : 'ml-auto'} onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
             </div>
             <p className="text-caption font-normal text-ink-soft">
               {summary}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`}
@@ -228,6 +237,7 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
               {rows.map((r) => (
                 <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating || !!rerunning} onRerun={rerun}
                   onShow={(phase) => { close(); onShow(phase) }}
+                  onStart={onStart ? (row) => { close(); onStart(row) } : null}
                   onRegenerate={onRegenerate ? (ref) => { close(); onRegenerate(ref) } : null}
                   onKeep={(key) => s.save(keepAsIs(s.latest.current ?? item, key))} />
               ))}

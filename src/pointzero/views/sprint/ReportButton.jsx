@@ -15,7 +15,8 @@ import { FileText, ChevronDown, Download, FileDown, Lock, Check } from 'lucide-r
 import Button from '../../design/components/Button.jsx'
 import { Checkbox } from '../../design/components/Field.jsx'
 import { reportSections, reportCompleteness, ALWAYS } from '../../core/reportOutline.js'
-import { downloadSprintPdf, downloadReportMarkdown } from './downloads.js'
+import { downloadSprintPdf, downloadReportMarkdown, downloadClientReport } from './downloads.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
 import { showToast } from '../../ui/toastStore.js'
 
 // The sections you left out, per project, kept in this browser (user, 2026-12-03:
@@ -56,9 +57,20 @@ export default function ReportButton({ item, latest }) {
       setOpen(true)
     } finally { setBusy(false) }
   }
-  function markdown() {
-    showToast({ severity: 'success', title: 'Markdown saved', body: downloadReportMarkdown(current()) })
+  // A client report comes from the server in the PDF's order (user, 2026-12-07).
+  const client = isClientProject(item)
+  async function markdown() {
+    showToast({ severity: 'success', title: 'Markdown saved', body: client ? await downloadClientReport(current(), 'md', { skip }) : downloadReportMarkdown(current()) })
     setOpen(false)
+  }
+  async function html() {
+    setBusy(true); setError(null)
+    try {
+      showToast({ severity: 'success', title: 'HTML saved', body: await downloadClientReport(current(), 'html', { skip }) })
+      setOpen(false)
+    } catch (e) {
+      setError(`${e?.message ?? e}`)
+    } finally { setBusy(false) }
   }
 
   const sections = reportSections(item)
@@ -123,6 +135,7 @@ export default function ReportButton({ item, latest }) {
           </p>
           <div className="flex flex-wrap gap-2">
             <Button pzId="report.pdf" variant="primary" size="inner" icon={Download} loading={busy} onClick={pdf}>Download PDF</Button>
+            {client && <Button pzId="report.html" variant="secondary" size="inner" icon={FileDown} loading={busy} onClick={html}>Download HTML</Button>}
             <Button pzId="report.markdown" variant="secondary" size="inner" icon={FileDown} onClick={markdown}>Download Markdown</Button>
           </div>
         </div>

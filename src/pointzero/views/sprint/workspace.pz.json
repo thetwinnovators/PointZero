@@ -1402,7 +1402,7 @@
       "id": "report.markdown",
       "label": "Download Markdown",
       "description": "Button in the Project report panel.",
-      "does": "Downloads the report as Markdown, made in the browser.",
+      "does": "Downloads the report as Markdown. A client project's comes from the server in the PDF's order; otherwise it is made in the browser.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
@@ -1416,7 +1416,22 @@
         "page.client.validate"
       ],
       "help": "Use it when the server is not running, or to paste the report somewhere else.",
-      "explain": "It works without the PointZero server. A client project is masked when Anonymize is on."
+      "explain": "It works without the PointZero server: a client project then gets the browser's version. A client project is masked when Anonymize is on."
+    },
+    {
+      "id": "report.html",
+      "label": "Download HTML",
+      "description": "Button in the Project report panel of a client project.",
+      "does": "Downloads the client report as one HTML file: the same findings, charts and appendix as the PDF, readable on a phone.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it to send the report as a page instead of a PDF.",
+      "explain": "Fonts are inside the file and it runs no script, so it opens offline. A client project is masked when Anonymize is on."
     },
     {
       "id": "report.section",
