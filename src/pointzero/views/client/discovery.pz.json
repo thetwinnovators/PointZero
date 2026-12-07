@@ -790,6 +790,39 @@
       "explain": "Move stages earlier or later with the arrows on each stage."
     },
     {
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "id": "research.lane.add",
+      "label": "Add a lane",
+      "description": "Add a lane, beside Add a stage on a journey map.",
+      "does": "Adds your own row to this persona's journey, such as Systems they use, under the standard lanes.",
+      "help": "Name the lane and, if you like, say what goes in it; then add cells to it like any other lane.",
+      "explain": "Cells in your lane are hypotheses like the rest of the map."
+    },
+    {
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "id": "research.lane.remove",
+      "label": "Remove lane",
+      "description": "Remove, under the name of a lane you added on a journey map.",
+      "does": "Removes the lane and the cells in it.",
+      "help": "Only lanes you added can be removed; the standard lanes stay.",
+      "explain": "The cells in the lane go with it."
+    },
+    {
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "id": "research.journey.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, at the top of a journey map, with how many drafts wait.",
+      "does": "Accepts every draft stage and cell on this persona's map, stages first.",
+      "help": "Review the drafts first; each stays a hypothesis after you accept it.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until real users confirm it."
+    },
+    {
       "id": "research.journey",
       "label": "Journey map",
       "description": "The table of stages and lanes.",

@@ -91,12 +91,15 @@ export default function BusinessPhase({ s, next }) {
     <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
           <h2 className="text-h2 text-heading">Understand the business</h2>
-          <p className="max-w-[80ch] text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
+          <p className="max-w-[130ch] text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented pzId="business.section" label="Show" value={section} onChange={(v) => { setSection(v); setAdding(null) }}
+        {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
+      <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+          <Segmented pzId="business.section" label="Show" size="bar" value={section} onChange={(v) => { setSection(v); setAdding(null) }}
             options={TABS.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <span className="flex-1" />
           {!draft.drafting && (
             <Button pzId="business.draft" variant={next === 'draft-business' && section === 'canvas' && !adding ? 'primary' : 'secondary'} icon={PointIcon}

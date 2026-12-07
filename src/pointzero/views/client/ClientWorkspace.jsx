@@ -44,6 +44,8 @@ import ReportButton from '../sprint/ReportButton.jsx'
 import OutputsPanel from '../path/OutputsPanel.jsx'
 import { downloadSprintPdf } from '../sprint/downloads.js'
 import { showToast } from '../../ui/toastStore.js'
+import TeamBar from '../team/TeamBar.jsx'
+import { useTeam } from '../team/presence.js'
 
 const PHASE_KEYS = CD_PHASES.map((p) => p.key)
 const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase }
@@ -74,6 +76,8 @@ function phaseStates(item, current) {
 
 export default function ClientWorkspace({ s, headRef }) {
   const { item } = s
+  // Share and the team, as on every project (user, 2026-12-06: "Where is the dark share button?").
+  const [team, saveTeamList] = useTeam(item.id)
   const [params, setParams] = useSearchParams()
   const requested = params.get('phase')
   const reviewing = params.get('view') === 'review'
@@ -120,7 +124,7 @@ export default function ClientWorkspace({ s, headRef }) {
 
   return (
     <div ref={pageRef} className="flex flex-col">
-      <div ref={headRef} className="sticky top-16 z-20 border-b border-line bg-page">
+      <div ref={headRef} className="sticky top-16 z-20 bg-page shadow-raised">
         <div className="flex w-full flex-col gap-2 px-10 pt-4">
           <div className="flex flex-wrap items-center gap-3">
             <nav aria-label="Breadcrumb" className="flex">
@@ -138,6 +142,7 @@ export default function ClientWorkspace({ s, headRef }) {
             )}
             <OutputsPanel s={s} onShow={goTo} />
             <ReportButton item={item} latest={s.latest} />
+            <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
           </div>
         </div>
         <div className="px-8 pt-2">

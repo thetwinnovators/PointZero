@@ -123,7 +123,13 @@ export const LANES = [
   { key: 'pain', label: 'Pain points', ask: 'What goes wrong or slows them down.', type: 'user' },
   { key: 'opportunities', label: 'Opportunities', ask: 'Where the client could do better.', type: 'business' },
 ]
-export const laneLabel = (k) => LANES.find((l) => l.key === k)?.label ?? k
+// Lanes you add to a persona's journey (user, 2026-12-06: "I should be able to add a
+// swim-lane"): kept as journey entries of kind 'lane'; their cells use the key
+// `custom:<name>`, so a cell always knows its lane's name.
+export const CUSTOM_LANE = 'custom:'
+export const customLaneKey = (name) => `${CUSTOM_LANE}${String(name ?? '').trim().slice(0, 60)}`
+export const isCustomLane = (k) => typeof k === 'string' && k.startsWith(CUSTOM_LANE) && k.length > CUSTOM_LANE.length + 1
+export const laneLabel = (k) => LANES.find((l) => l.key === k)?.label ?? (isCustomLane(k) ? k.slice(CUSTOM_LANE.length) : k)
 /** How a stage feels, from 1 (very negative) to 5 (very positive); drawn as a line with these words. */
 export const EMOTIONS = [
   { value: '1', label: 'Very negative' },
@@ -165,6 +171,10 @@ export const FINDING_SEVERITY = [
 export const JOURNEY_KINDS = {
   stage: { label: 'Stage', fields: [
     { key: 'text', label: 'Stage', kind: 'text', required: true, min: 2, placeholder: 'Example: Asks for a refill' },
+  ] },
+  lane: { label: 'Lane', fields: [
+    { key: 'text', label: 'Lane name', kind: 'text', required: true, min: 2, placeholder: 'Example: Systems they use' },
+    { key: 'ask', label: 'What goes in it', kind: 'text', optional: true, placeholder: 'Example: The tools and screens they touch at this stage.' },
   ] },
   cell: { label: 'Cell', fields: [
     { key: 'lane', label: 'Lane', kind: 'select', required: true, options: LANES.map((l) => ({ value: l.key, label: l.label })) },
@@ -337,7 +347,7 @@ function cleanFields(section, kind, fields) {
   const out = {}
   for (const f of fieldsOf(section, kind)) {
     let v = fields[f.key]
-    const valid = (x) => f.options.some((o) => o.value === x)
+    const valid = (x) => f.options.some((o) => o.value === x) || (section === 'journeys' && f.key === 'lane' && isCustomLane(x))
     if (f.kind === 'select') v = valid(v) || (f.optional && !v) ? v || '' : valid(DEFAULTS[f.key]) ? DEFAULTS[f.key] : f.options[0].value
     else v = String(v ?? '').trim().slice(0, f.kind === 'textarea' ? 600 : 300)
     out[f.key] = v
@@ -359,7 +369,7 @@ const servable = (item, kind, ids) => (Array.isArray(ids) ? ids : []).filter((id
 /** The links an entry of a D4 section keeps: a persona's user intents, a stage's persona, a cell's stage. */
 function refsFor(item, section, kind, f) {
   if (section === 'personas') return { intentIds: (Array.isArray(f.intentIds) ? f.intentIds : []).filter((id) => findEntry(item, 'intents', id)?.kind === 'user') }
-  if (section === 'journeys' && kind === 'stage') return { personaId: entries(item, 'personas').some((p) => p.id === f.personaId) ? f.personaId : null }
+  if (section === 'journeys' && (kind === 'stage' || kind === 'lane')) return { personaId: entries(item, 'personas').some((p) => p.id === f.personaId) ? f.personaId : null }
   if (section === 'journeys' && kind === 'cell') return { stageId: entries(item, 'journeys').some((x) => x.kind === 'stage' && x.id === f.stageId) ? f.stageId : null }
   return {}
 }
@@ -443,8 +453,16 @@ export function removeEntry(item, section, id, { at = iso() } = {}) {
     for (const g of gone) { const rv = reviewItemFor(next, g); if (rv) next = decide(next, rv.id, 'reject', { at }).item }
     return next
   }
-  // A persona takes its journey with it; a stage takes its cells.
+  // A persona takes its journey with it; a stage takes its cells; a lane you added takes its cells.
   const removed = findEntry(item, section, id)
+  if (section === 'journeys' && removed?.kind === 'lane') {
+    const key = customLaneKey(removed.text)
+    const stages = new Set(entries(item, 'journeys').filter((e) => e.kind === 'stage' && e.personaId === removed.personaId).map((e) => e.id))
+    const gone = new Set([id, ...entries(item, 'journeys').filter((e) => e.kind === 'cell' && e.lane === key && stages.has(e.stageId)).map((e) => e.id)])
+    let next = withList(item, 'journeys', entries(item, 'journeys').filter((e) => !gone.has(e.id)))
+    for (const g of gone) { const rv = reviewItemFor(next, g); if (rv) next = decide(next, rv.id, 'reject', { at }).item }
+    return next
+  }
   if (section === 'personas' || removed.kind === 'stage') {
     const stages = section === 'personas' ? entries(item, 'journeys').filter((e) => e.kind === 'stage' && e.personaId === id).map((e) => e.id) : [id]
     const goneJ = new Set([...stages, ...entries(item, 'journeys').filter((e) => e.kind === 'cell' && stages.includes(e.stageId)).map((e) => e.id)])
@@ -510,7 +528,7 @@ export function hypothesisWording(section, e) {
 /** The hypothesis type an entry becomes. */
 export const hypothesisTypeOf = (section, e) => (section === 'intents' ? INTENT_KINDS[e.kind]?.hypothesisType
   : section === 'valueProp' ? VALUE_CANVAS.blocks.find((b) => b.key === e.block)?.type
-    : section === 'journeys' ? LANES.find((l) => l.key === e.lane)?.type
+    : section === 'journeys' ? LANES.find((l) => l.key === e.lane)?.type ?? (isCustomLane(e.lane) ? 'user' : undefined)
       : SECTIONS[section]?.hypothesisType) ?? 'business'
 
 /** Add a hypothesis made from an entry, linked to it. Returns { item, hypothesis }. */
@@ -586,6 +604,10 @@ export function connectedTo(map, id) {
 
 // ── The screen inventory (Q6, 2026-12-02) ─────────────────────────────────────
 
+/** Text compared for repeats: lower case, letters and digits only, single spaces. */
+export const sameText = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const union = (a, b) => [...a, ...b.filter((x) => !a.includes(x))]
+
 /**
  * One row per accepted UI intent: the screen or step, what it must let the
  * user do and tell them, the user and business intents it serves (directly,
@@ -593,7 +615,7 @@ export function connectedTo(map, id) {
  */
 export function screenInventory(item) {
   const user = intentsOf(item, 'user'), business = intentsOf(item, 'business')
-  return intentsOf(item, 'ui').map((e) => {
+  const out = intentsOf(item, 'ui').map((e) => {
     const users = user.filter((u) => e.serves?.includes(u.id))
     const viaUsers = users.flatMap((u) => u.serves ?? [])
     const biz = business.filter((b) => e.serves?.includes(b.id) || viaUsers.includes(b.id))
@@ -604,7 +626,24 @@ export function screenInventory(item) {
       hypotheses: linkedHypotheses(item, e).filter((h) => !isPending(h)).map((h) => ({ statement: h.statement, label: STATUS[h.status]?.label })),
       label: STATUS[labelOf(item, e).status]?.label,
     }
-  }).sort((a, b) => a.screen.localeCompare(b.screen))
+  })
+  // One row per screen and job (user, 2026-12-06: "displaying duplicate data"): two
+  // draft runs can give the same UI intent twice, worded a little differently.
+  // Their intents and hypotheses are put together on the first row.
+  const rows = []
+  const byKey = new Map()
+  for (const r of out) {
+    const key = `${sameText(r.screen)}|${sameText(r.mustLet)}`
+    const first = byKey.get(key)
+    if (!first) { byKey.set(key, r); rows.push(r); continue }
+    first.userIntents = union(first.userIntents, r.userIntents)
+    first.businessIntents = union(first.businessIntents, r.businessIntents)
+    const said = new Set(first.hypotheses.map((h) => sameText(h.statement)))
+    first.hypotheses = [...first.hypotheses, ...r.hypotheses.filter((h) => !said.has(sameText(h.statement)))]
+    if (!first.communicate && r.communicate) first.communicate = r.communicate
+    ;(first.mergedIds ??= [first.id]).push(r.id)
+  }
+  return rows.sort((a, b) => a.screen.localeCompare(b.screen))
 }
 
 export const COVER_NOTE = 'This document contains hypotheses to validate.'
@@ -887,8 +926,9 @@ const basedOn = (x) => (Array.isArray(x?.basedOn) ? x.basedOn : []).map(String).
 export function parseSection(section, text, { existing = [], source = '', known = [], refs = {}, personaId = null } = {}) {
   const j = firstJson(text)
   if (!j || typeof j !== 'object') return { drafts: [], problem: 'The model did not answer in the expected form.' }
-  const seen = new Set(existing.map((s) => String(s).trim().toLowerCase()))
-  const fresh = (t) => t && t.length >= 3 && !seen.has(t.toLowerCase()) && (seen.add(t.toLowerCase()), true)
+  // The same wording twice, give or take punctuation, case and spacing, is a repeat (user, 2026-12-06).
+  const seen = new Set(existing.map(sameText))
+  const fresh = (t) => t && t.length >= 3 && !seen.has(sameText(t)) && (seen.add(sameText(t)), true)
   const drafts = []
   if (section === 'canvas' || section === 'valueProp') {
     const blocks = section === 'canvas' ? CANVAS.blocks : VALUE_CANVAS.blocks

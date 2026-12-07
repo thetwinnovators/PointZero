@@ -22,6 +22,12 @@ import EntryForm from './EntryForm.jsx'
  * Handlers: onStatus(status) (the badge becomes a picker), onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
  * (resolves to the new hypothesis), onShowHypothesis(id), onMove(by) for ordered sections. `compact` hides the details (Canvas blocks).
  */
+// A journey-map cell is a sticky note, one paper colour per lane (user, 2026-12-06),
+// so a lane reads as a row of one colour. Lanes you add share lilac.
+// Very light papers (user, 2026-12-06) so text and chips stay easy to read.
+const LANE_NOTE = { actions: 'bg-note-yellow-light', thoughts: 'bg-note-sky-light', emotions: 'bg-note-magenta-light', touchpoints: 'bg-note-aqua-light', pain: 'bg-note-coral-light', opportunities: 'bg-note-teal-light' }
+const laneNote = (lane) => LANE_NOTE[lane] ?? 'bg-note-lilac-light'
+
 export default function EntryCard({ item, section, e, compact = false, onStatus, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne }) {
   const [mode, setMode] = useState(null)        // 'edit' | 'register' | 'delete'
   // Closing a form shrinks the card and moves the cards below it; keep this card
@@ -63,6 +69,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
   const title = e.kind === 'ui' ? e.screen : conflict ? `Conflict: ${entryTitle(item, e)}` : null
   const facts = compact ? [] : entryFacts(section, e)
   const serves = (e.serves ?? []).map((id) => findEntry(item, 'intents', id)).filter(Boolean)
+  const note = section === 'journeys' && e.kind === 'cell' && !pending
 
   return (
     <article
@@ -70,7 +77,10 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
       data-pz-id="discovery.entry"
       data-pz-entity-id={e.id}
       aria-label={`${pending ? 'Draft' : 'Entry'}: ${entryTitle(item, e)}`}
-      className={`flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
+      className={note
+        // Square paper (user, 2026-12-06); it widens while you edit it, and grows taller rather than cut text.
+        ? `flex flex-col gap-3 rounded-xs p-4 ${mode === 'edit' || mode === 'register' ? 'w-full' : 'aspect-square w-[240px] max-w-full'} text-ink shadow-card transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift motion-reduce:transform-none ${laneNote(e.lane)}`
+        : `flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {/* A draft carries one chip; its label and origin are in the tooltip and for screen readers (usability test, 2026-12-03: three chips on every draft). */}
@@ -134,7 +144,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
       )}
 
       {mode === 'register' && (
-        <div className="rounded-md border border-line bg-subtle p-3">
+        <div className="rounded-md border border-line bg-page p-3">
           <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
             saveLabel="Add to the register" onCancel={close} onSave={toRegister} />
         </div>
@@ -147,7 +157,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           <Button pzId="discovery.entry.reject" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3">
+        <div className={`flex flex-wrap items-center gap-1 border-t pt-3 ${note ? 'mt-auto border-ink/10' : 'border-line'}`}>
           {onMove && (
             <>
               <Button pzId="discovery.entry.move-up" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowUp} aria-label="Move this step earlier" title="Earlier" disabled={first} onClick={() => onMove(-1)} />

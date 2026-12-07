@@ -12,7 +12,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Square, UserRound, X } from 'lucide-react'
+import { CheckCheck, ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Square, Trash2, UserRound, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextArea } from '../../design/components/Field.jsx'
@@ -157,32 +157,41 @@ export default function ResearchPhase({ s, next }) {
 
   const personaSelect = personas.length > 0 && (
     <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
-      options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem]" />
+      options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem] h-10! text-caption!" />
   )
   const noPersona = <EmptyState icon={UserRound} title="No personas yet">A journey belongs to a persona. Add or draft personas in Understand users and intents, under Personas, and accept them.</EmptyState>
+
+  // The persona and actions; on a drawn journey map they sit in the map's title row (user, 2026-12-06).
+  const tools = (
+    <>
+      {(tab === 'journeys' || tab === 'pains') && personaSelect}
+      {tab !== 'pains' && !draft.drafting && (
+        <Button pzId="research.draft" size="inner" className="text-caption!" data-pz-entity-id={tab} variant={primaryDraft && !adding ? 'primary' : 'secondary'} icon={PointIcon}
+          disabled={!canDraft} title={canDraft ? undefined : why}
+          onClick={() => draft.start(section, tab === 'journeys' ? { personaId } : tab === 'heuristics' ? { images: shots.map((x) => x.data) } : {})}>
+          {tab === 'journeys' ? 'Draft the journey' : tab === 'heuristics' ? 'Draft findings' : 'Draft questions'}
+        </Button>
+      )}
+      {tab === 'journeys' && personaId && <Button pzId="research.stage.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'stage'} onClick={() => setAdding('stage')}>Add a stage</Button>}
+      {tab === 'journeys' && personaId && <Button pzId="research.lane.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'lane'} onClick={() => setAdding('lane')}>Add a lane</Button>}
+      {tab === 'heuristics' && <Button pzId="research.finding.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'heuristics'} onClick={() => setAdding('heuristics')}>Add a finding</Button>}
+      {tab === 'plan' && <Button pzId="research.question.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'questions'} onClick={() => setAdding('questions')}>Add a question</Button>}
+    </>
+  )
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h2 className="text-h2 text-heading">CX and UX research</h2>
-        <p className="max-w-[80ch] text-body text-ink">How each persona likely moves through the client&apos;s service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users.</p>
+        <p className="max-w-[130ch] text-body text-ink">How each persona likely moves through the client&apos;s service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users.</p>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <Segmented pzId="research.view" label="Show" value={tab} onChange={(v) => { setTab(v); setAdding(null) }} options={TABS} />
-        <span className="flex-1" />
-        {(tab === 'journeys' || tab === 'pains') && personaSelect}
-        {tab !== 'pains' && !draft.drafting && (
-          <Button pzId="research.draft" data-pz-entity-id={tab} variant={primaryDraft && !adding ? 'primary' : 'secondary'} icon={PointIcon}
-            disabled={!canDraft} title={canDraft ? undefined : why}
-            onClick={() => draft.start(section, tab === 'journeys' ? { personaId } : tab === 'heuristics' ? { images: shots.map((x) => x.data) } : {})}>
-            {tab === 'journeys' ? 'Draft the journey' : tab === 'heuristics' ? 'Draft findings' : 'Draft questions'}
-          </Button>
-        )}
-        {tab === 'journeys' && personaId && <Button pzId="research.stage.add" variant="secondary" icon={Plus} disabled={adding === 'stage'} onClick={() => setAdding('stage')}>Add a stage</Button>}
-        {tab === 'heuristics' && <Button pzId="research.finding.add" variant="secondary" icon={Plus} disabled={adding === 'heuristics'} onClick={() => setAdding('heuristics')}>Add a finding</Button>}
-        {tab === 'plan' && <Button pzId="research.question.add" variant="secondary" icon={Plus} disabled={adding === 'questions'} onClick={() => setAdding('questions')}>Add a question</Button>}
+      {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
+      <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+        <Segmented pzId="research.view" label="Show" size="bar" value={tab} onChange={(v) => { setTab(v); setAdding(null) }} options={TABS} />
       </div>
+      {/* Persona and actions; on a drawn journey map they move into its title row (user, 2026-12-06). */}
+      {!(tab === 'journeys' && personaId && journey.stages.length > 0) && <div className="flex flex-wrap items-end gap-2">{tools}</div>}
 
       {draft.drafting && (
         <Generating label={DRAFTING[draft.drafting] ?? 'Drafting…'}
@@ -192,10 +201,11 @@ export default function ResearchPhase({ s, next }) {
       {tab === 'journeys' && (!personaId ? noPersona : (
         <>
           {adding === 'stage' && form('journeys', { fixed: { kind: 'stage', personaId }, initial: { kind: 'stage' }, label: 'Add the stage' })}
+          {adding === 'lane' && form('journeys', { fixed: { kind: 'lane', personaId }, initial: { kind: 'lane' }, label: 'Add the lane' })}
           {journey.stages.length ? (
             <>
               <section aria-labelledby="jmap-h" data-pz-id="research.journey" className="pz-bleed flex flex-col gap-3">
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+                <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
                 <div className="flex flex-col gap-0.5">
                   <h3 id="jmap-h" className="text-h3 text-heading">Journey map ({journey.stages.length} {journey.stages.length === 1 ? 'stage' : 'stages'})</h3>
                   <p className="max-w-[80ch] text-caption font-normal text-ink-soft">
@@ -203,7 +213,17 @@ export default function ResearchPhase({ s, next }) {
                     {pendingJ > 0 ? ` ${pendingJ} ${pendingJ === 1 ? 'draft waits' : 'drafts wait'} for review: marked Pending review, they count for nothing until you accept them.` : ''}
                   </p>
                 </div>
-                <DownloadArtifact item={item} outputKey="journey" name="Journey map" />
+                <div className="flex flex-wrap items-end gap-2">
+                  {tools}
+                  {/* Accept every draft on this map at once (user, 2026-12-06): stages first, then their cells. */}
+                  {pendingJ > 0 && (
+                    <Button pzId="research.journey.accept-all" variant="primary" size="sm" icon={CheckCheck}
+                      onClick={() => save((it) => [...journey.stages, ...journey.cells].filter(isPending).reduce((acc, e) => acceptEntry(acc, 'journeys', e.id), it))}>
+                      Accept all ({pendingJ})
+                    </Button>
+                  )}
+                  <span className="pb-2"><DownloadArtifact item={item} outputKey="journey" name="Journey map" /></span>
+                </div>
                 </div>
                 <div className="overflow-x-auto rounded-xl bg-page shadow-card">
                   <table className="w-full border-collapse text-left text-body text-ink" style={{ minWidth: `${160 + journey.stages.length * 260}px` }}>
@@ -222,16 +242,22 @@ export default function ResearchPhase({ s, next }) {
                         <tr key={row.lane.key} className="align-top">
                           <th scope="row" className="border-b border-line px-3 py-3 font-medium">
                             <span className="flex flex-col gap-0.5"><span className="text-body">{row.lane.label}</span><span className="text-caption font-normal">{row.lane.ask}</span></span>
+                            {row.lane.entryId && (
+                              <Button pzId="research.lane.remove" data-pz-entity-id={row.lane.entryId} variant="tertiary" size="sm" icon={Trash2} className="mt-1"
+                                aria-label={`Remove the ${row.lane.label} lane and its cells`} title="Remove this lane and its cells"
+                                onClick={() => save((it) => removeEntry(it, 'journeys', row.lane.entryId))}>Remove</Button>
+                            )}
                           </th>
                           {row.cells.map((cells, i) => {
                             const st = journey.stages[i]
                             const here = adding && adding.stageId === st.id && adding.lane === row.lane.key
                             return (
                               <td key={st.id} data-pz-id="research.cell" data-pz-entity-id={`${st.id}:${row.lane.key}`} className="border-b border-l border-line p-2">
-                                <div className="flex flex-col gap-2">
+                                {/* Square notes sit side by side and wrap (user, 2026-12-06); the form and Add take a row of their own. */}
+                                <div className="flex flex-wrap items-start gap-2">
                                   {cells.map((c) => card('journeys', c, { compact: true }))}
-                                  {here ? form('journeys', { fixed: { kind: 'cell', stageId: st.id }, initial: { kind: 'cell', lane: row.lane.key }, label: 'Add to the map' }) : (
-                                    <span><Button pzId="research.cell.add" data-pz-entity-id={`${st.id}:${row.lane.key}`} variant="tertiary" size="sm" icon={Plus}
+                                  {here ? <div className="basis-full">{form('journeys', { fixed: { kind: 'cell', stageId: st.id, ...(row.lane.entryId ? { lane: row.lane.key } : {}) }, initial: { kind: 'cell', lane: row.lane.key }, label: 'Add to the map' })}</div> : (
+                                    <span className="basis-full"><Button pzId="research.cell.add" data-pz-entity-id={`${st.id}:${row.lane.key}`} variant="tertiary" size="sm" icon={Plus}
                                       aria-label={`Add to ${row.lane.label} at ${st.text}`} disabled={isPending(st)} title={isPending(st) ? 'Accept the stage first.' : undefined}
                                       onClick={() => setAdding({ stageId: st.id, lane: row.lane.key })}>Add</Button></span>
                                   )}
@@ -356,9 +382,10 @@ function PainMap({ item, personaId, save }) {
               <h3 id={`pain-${c.stageId}`} className="flex-1 text-body font-semibold text-ink">{c.stage}</h3>
               <Chip>{c.worst ? `Worst: ${sevLabel(c.worst)}` : c.pains.length ? 'Not rated' : 'None'}</Chip>
             </div>
+            {/* Each pain point is a square sticky note in the Pain points lane's colour (user, 2026-12-06). */}
             {c.pains.length ? c.pains.map((p) => (
-              <div key={p.id} className="flex flex-col gap-2 border-t border-line pt-3">
-                <p className="text-body text-ink">{p.text}</p>
+              <div key={p.id} className="flex aspect-square w-full max-w-[280px] flex-col gap-3 rounded-xs bg-note-coral-light p-4 text-ink shadow-card transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift motion-reduce:transform-none">
+                <p className="flex-1 text-body text-ink">{p.text}</p>
                 <SelectField pzId="research.pain.severity" data-pz-entity-id={p.id} label="Severity" value={p.severity ?? ''}
                   onChange={(e) => save((it) => updateEntry(it, 'journeys', p.id, { severity: e.target.value }))}
                   options={[{ value: '', label: 'Not rated' }, ...SEVERITIES]} />

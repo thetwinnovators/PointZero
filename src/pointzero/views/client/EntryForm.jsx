@@ -69,7 +69,8 @@ export default function EntryForm({ item, section, initial = null, editing = fal
           hint="Business: what the organisation wants. User: what someone wants to do. UI: what a screen or step must let them do." />
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {fields.filter((x) => appliesTo(x, f)).map((x) => {
+        {/* A value the caller fixed (a cell's stage, a lane you added) is not asked again. */}
+        {fields.filter((x) => appliesTo(x, f) && !(fixed && x.key in fixed)).map((x) => {
           const k = `${kind}.${x.key}`
           const common = { 'data-pz-entity-id': x.key, label: x.label, required: x.required, value: f[x.key] ?? '', onChange: (e) => setF((v) => ({ ...v, [x.key]: e.target.value })), error: tried ? problems[x.key] : undefined }
           if (x.kind === 'select') {

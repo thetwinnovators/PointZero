@@ -14,8 +14,10 @@ export function Card({ as: Tag = 'div', interactive = false, className = '', chi
 /** A row of mutually exclusive options (e.g. Cards / Table). */
 export function Segmented({ pzId, label, value, options, onChange, size = 'md' }) {
   const lg = size === 'lg' // 40px, beside the 40px buttons
+  // 'bar': the dark tab bar of a project page's sections, like Analyse's results (user, 2026-12-06).
+  const bar = size === 'bar'
   return (
-    <div role="radiogroup" aria-label={label} className={`inline-flex bg-line p-0.5 ${lg ? 'rounded-xs' : 'rounded-md'}`}>
+    <div role="radiogroup" aria-label={label} className={bar ? 'pointer-events-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-lift' : `inline-flex bg-line p-0.5 ${lg ? 'rounded-xs' : 'rounded-md'}`}>
       {options.map((o) => {
         const Icon = o.icon
         const on = o.value === value
@@ -28,9 +30,11 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
             data-pz-id={pzId}
             data-pz-entity-id={o.value}
             onClick={() => onChange(o.value)}
-            className={`inline-flex items-center gap-1.5 ${lg ? 'h-9 rounded-xs px-3' : 'h-7 rounded-sm px-2.5'} text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
+            className={bar
+              ? `inline-flex h-10 min-w-[9.5rem] items-center justify-center gap-1.5 rounded-xs px-7 text-body transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading [&>svg]:text-primary' : 'text-page hover:bg-page/10'}`
+              : `inline-flex items-center gap-1.5 ${lg ? 'h-9 rounded-xs px-3' : 'h-7 rounded-sm px-2.5'} text-caption transition-[background-color,box-shadow,color] duration-150 ease-out-soft ${on ? 'bg-page text-heading shadow-tab [&>svg]:text-primary' : 'text-ink-soft hover:bg-page/60'}`}
           >
-            {Icon && <Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
+            {Icon && <Icon size={bar ? 16 : 14} strokeWidth={1.5} aria-hidden="true" />}
             {o.label}
           </button>
         )

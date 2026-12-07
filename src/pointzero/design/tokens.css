@@ -146,6 +146,14 @@
   --color-note-lilac: #E7D5FF;
   --color-note-sky: #CBEDFE;
   --color-note-coral: #FECACB;
+  /* Very light papers for the journey map's notes (user, 2026-12-06: "more pastel, very light", for accessibility). */
+  --color-note-yellow-light: #FFF9EB;
+  --color-note-sky-light: #EDF8FF;
+  --color-note-magenta-light: #FFF0F8;
+  --color-note-aqua-light: #EEFEFE;
+  --color-note-coral-light: #FFF0F0;
+  --color-note-teal-light: #EEFFF8;
+  --color-note-lilac-light: #F6F0FF;
 
   /* ── Colour: teammates' cursors and avatar outlines (team simulation, user, 2026-12-04).
      Five clearly different hues, each dark enough for white name tags. ── */

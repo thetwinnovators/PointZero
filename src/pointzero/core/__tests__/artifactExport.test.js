@@ -44,7 +44,19 @@ describe('downloading one output', () => {
     expect(md).toContain('| **Pain points** | Waits / on hold [Hypothesis] |')
     const html = artifactHtml(withJourney(base()), 'journey')
     expect(html).toMatch(/^<!DOCTYPE html>/)
-    expect(html).toContain('<th scope="row"><strong>Pain points</strong></th>')
+    // The designed map: each lane with its icon and name, each cell a card with its label, all under the PointZero brand.
+    expect(html).toMatch(/<th scope="row"><span class="lane"><svg[^>]*>.*?<\/svg><span>Pain points<small>/)
+    expect(html).toContain('<div class="cell pain"><p>Waits | on hold</p><span class="pill hyp">')
+    expect(html).toContain('aria-label="PointZero"')
+    expect(html).toContain('Start from zero. Leave with a plan.')
+    expect(html).not.toMatch(/(src|href)="https?:/)
+    // A cover with context: the problem, what the output is, counts, and the keys to read it.
+    expect(html).toContain('Northwind patients phone about repeat prescriptions.')
+    expect(html).toContain('What this is')
+    expect(html).toMatch(/<b>1<\/b><span>notes<\/span>/)
+    expect(html).toContain('Lane colours')
+    expect(md).toContain('**The problem:** Northwind patients phone about repeat prescriptions.')
+    expect(md).toContain('**At a glance:** 1 persona, 1 stages, 1 notes, 0 validated.')
   })
 
   it('leaves drafts out of the journey map', () => {

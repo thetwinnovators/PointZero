@@ -211,6 +211,23 @@ describe('the screen inventory (Q6)', () => {
     expect(row).toMatchObject({ screen: 'Status page', userIntents: ['Patients: know when it is ready'], businessIntents: ['Cut Northwind refill calls'], label: 'Hypothesis' })
   })
 
+  it('shows one row per screen and job when two draft runs gave the same UI intent (user, 2026-12-06)', () => {
+    let it1 = project()
+    it1 = add(it1, 'intents', { kind: 'user', text: 'see the history', segment: 'Care agents' })
+    const u2 = last(it1, 'intents').id
+    it1 = add(it1, 'intents', { kind: 'ui', screen: 'status page', text: 'See "ready", item by item.', serves: [u2] })
+    const rows = screenInventory(it1)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].userIntents).toEqual(['Patients: know when it is ready', 'Care agents: see the history'])
+  })
+
+  it('a second draft run does not repeat an intent worded with different punctuation or case', () => {
+    const text = JSON.stringify({ ui: [{ screen: 'Status page', mustLet: 'See "ready", item by item.' }] })
+    expect(parseSection('intents', text, { existing: [] }).drafts).toHaveLength(1)        // new: kept
+    const { drafts } = parseSection('intents', text, { existing: ['Status page: see "ready", item by item'] })
+    expect(drafts).toHaveLength(0)                                                       // a repeat: dropped
+  })
+
   it('exports carry the cover note, mask the client and keep a spreadsheet from running formulas', () => {
     const it1 = project({ anonymize: { enabled: true, alias: 'the client' } })
     const md = inventoryMarkdown(it1)

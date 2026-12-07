@@ -125,6 +125,23 @@ describe('journey maps (CD-8)', () => {
     expect(d.filter((x) => x.lane === 'opportunities')).toHaveLength(1)
   })
 
+  it('you can add your own lane to a persona\'s journey; removing it takes its cells (user, 2026-12-06)', () => {
+    let { it, p, s1 } = withJourney()
+    it = add(it, 'journeys', { kind: 'lane', personaId: p.id, text: 'Systems they use', ask: 'Tools and screens.' })
+    const lane = last(it, 'journeys')
+    it = add(it, 'journeys', { kind: 'cell', stageId: s1.id, lane: 'custom:Systems they use', text: 'The pharmacy app' })
+    const cell = last(it, 'journeys')
+    expect(cell.lane).toBe('custom:Systems they use')                    // kept, not swapped for a standard lane
+    const row = journeyFor(it, p.id).grid.at(-1)
+    expect(row.lane).toMatchObject({ label: 'Systems they use', ask: 'Tools and screens.', entryId: lane.id })
+    expect(row.cells[0].map((c) => c.id)).toEqual([cell.id])
+    it = add(it, 'personas', { text: 'Carer' })
+    expect(journeyFor(it, last(it, 'personas').id).grid.some((r) => r.lane.entryId)).toBe(false)   // only on its own persona's map
+    it = removeEntry(it, 'journeys', lane.id)
+    expect(findEntry(it, 'journeys', cell.id)).toBeFalsy()
+    expect(journeyFor(it, p.id).grid.some((r) => r.lane.entryId)).toBe(false)
+  })
+
   it('stages move among their persona\'s stages only', () => {
     let { it, p, s1, s2 } = withJourney()
     it = add(it, 'personas', { text: 'Carer' })

@@ -92,12 +92,15 @@ export default function UsersPhase({ s, next }) {
     <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
           <h2 className="text-h2 text-heading">Understand users and intents</h2>
-          <p className="max-w-[80ch] text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
+          <p className="max-w-[130ch] text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented pzId="users.view" label="Show" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
+        {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
+      <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+          <Segmented pzId="users.view" label="Show" size="bar" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
             options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'personas', label: 'Personas', icon: UserRound }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <span className="flex-1" />
           {!draft.drafting && (
             <Button pzId="users.draft" variant={((next === 'draft-intents' && section === 'intents') || (next === 'draft-personas' && section === 'personas')) && !adding ? 'primary' : 'secondary'} icon={PointIcon}
