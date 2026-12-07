@@ -66,7 +66,7 @@ export default function SignInView() {
       <main id="main" className="relative flex min-h-screen items-center justify-center px-4 py-10">
         <div className="grid w-full max-w-[980px] overflow-hidden rounded-md border border-line bg-page shadow-raised md:grid-cols-[1fr_1.1fr]">
           {/* The brand side: who you are signing in to, and the hand-off. */}
-          <section aria-label="PointZero" className="relative flex flex-col justify-between gap-10 bg-ink px-8 py-10 text-page">
+          <section aria-label="PointZero" className="relative flex flex-col justify-between gap-10 bg-bar px-8 py-10 text-page">
             <LogoLockup height={34} tone="light" />
             <div className="flex flex-col gap-4">
               <p className="text-h2 font-semibold text-page">Start from zero.<br />Leave with a plan.</p>
