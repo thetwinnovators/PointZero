@@ -11,6 +11,7 @@
 
 import { useMemo, useState } from 'react'
 import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, Play, X } from 'lucide-react'
+import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import PathScreen from './PathScreen.jsx'
@@ -18,6 +19,14 @@ import DownloadArtifact from './DownloadArtifact.jsx'
 import { outputRows, outputCounts, planOf, selectionOf, changePath, keepAsIs, derivedSelection, STATUS } from '../../core/outputState.js'
 import { recommend } from '../../core/questionnaire.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
+import { SECTIONS } from '../../core/discovery.js'
+import { draftSection } from '../client/draftSection.js'
+import { draftFromFrame } from '../client/draftHypotheses.js'
+import { showToast } from '../../ui/toastStore.js'
+
+// The client sections a stale card can draft again (user, 2026-12-06: "Add a rerun button to the stale cards").
+// A journey needs its persona, so it is drafted again in CX and UX research.
+const RERUN = { canvas: 'canvas', operations: 'operations', stakeholders: 'stakeholders', intents: 'intents', valueProp: 'valueProp', personas: 'personas', 'personas.empathy': 'personas', heuristics: 'heuristics', questions: 'questions', hypotheses: 'hypotheses' }
 
 // Each status: an icon, a word, a tinted pill and the card's edge, so done,
 // stale and not started tell apart at a glance (user, 2026-12-06), never by
@@ -49,10 +58,11 @@ const PHASE_NAME = {
   frame: 'Frame', business: 'Understand the business', users: 'Understand users and intents', research: 'CX and UX research', validate: 'Hypotheses and validation plan',
 }
 
-function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
+function Row({ item, row, client, busy, onShow, onRegenerate, onKeep, onRerun }) {
   const stageOut = row.kind === 'stage'
   const canRegenerate = !!onRegenerate && stageOut && row.home && (row.status === 'stale' || row.status === 'done') && !busy
   const mark = row.skip ? 'skipped' : row.status
+  const canRerun = !!onRerun && client && row.status === 'stale' && !!RERUN[row.ref]
   return (
     // Its own white card, its top edge in the status colour (user, 2026-12-06).
     <li data-pz-id="outputs.row" data-output={row.key} data-status={mark}
@@ -69,7 +79,7 @@ function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
           {client ? 'Client projects do not show this output yet; idea projects do.' : 'Idea projects do not show this output yet; client projects do.'}
         </p>
       )}
-      {(row.home || canRegenerate || row.status === 'stale') && (
+      {(row.home || canRegenerate || canRerun || row.status === 'stale') && (
         <div className="flex flex-wrap gap-2">
           {row.home && (
             row.status === 'not-started' && !row.skip ? (
@@ -83,6 +93,12 @@ function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
                 Show me: {PHASE_NAME[row.home] ?? row.home}
               </Button>
             )
+          )}
+          {canRerun && (
+            <Button pzId="outputs.rerun" data-pz-entity-id={row.key} size="sm" variant="secondary" icon={PointIcon} disabled={busy}
+              aria-label={`Draft ${row.name} from Frame again`} title="Draft it again from what the project holds now; new drafts wait for your review" onClick={() => onRerun(row)}>
+              Draft from Frame
+            </Button>
           )}
           {canRegenerate && (
             <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant={row.status === 'stale' ? 'secondary' : 'tertiary'} aria-label={`Regenerate ${row.name}`} onClick={() => onRegenerate(row.ref)}>
@@ -153,6 +169,23 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
     setEditing(false)
   }
   const close = () => { setOpen(false); setEditing(false); setSaid(null) }
+  const [rerunning, setRerunning] = useState(null)
+  // Draft a stale client output again, in its phase. What you accepted stays; the new drafts wait for review.
+  async function rerun(row) {
+    const sec = RERUN[row.ref]
+    close()
+    if (row.home) onShow(row.home)
+    setRerunning(row.key)
+    showToast({ severity: 'info', title: `Drafting ${row.name} again`, body: 'Agent .0 is drafting it again from what the project holds now.', durationMs: 4000 })
+    try {
+      const r = sec === 'hypotheses' ? await draftFromFrame(s) : await draftSection(s, sec)
+      if (r.stopped) return
+      if (r.problem || !r.added?.length) showToast({ severity: 'error', title: `Nothing new for ${row.name}`, body: r.problem ?? 'The model suggested nothing new.', durationMs: 8000 })
+      else showToast({ severity: 'success', title: `${r.added.length} new ${r.added.length === 1 ? 'draft' : 'drafts'} for ${row.name}`, body: `Review them in ${SECTIONS[sec]?.title ?? 'the register'}. What you accepted before is kept.`, durationMs: 8000 })
+    } finally {
+      setRerunning(null)
+    }
+  }
 
   const summary = `${counts.done} of ${counts.total} done${counts.review ? `, ${counts.review} to review` : ''}`
   return (
@@ -193,7 +226,7 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
             {said && <p role="status" className="text-caption text-ink-soft">{said}</p>}
             <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {rows.map((r) => (
-                <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating}
+                <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating || !!rerunning} onRerun={rerun}
                   onShow={(phase) => { close(); onShow(phase) }}
                   onRegenerate={onRegenerate ? (ref) => { close(); onRegenerate(ref) } : null}
                   onKeep={(key) => s.save(keepAsIs(s.latest.current ?? item, key))} />

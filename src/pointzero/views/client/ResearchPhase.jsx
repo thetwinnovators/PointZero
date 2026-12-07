@@ -70,7 +70,7 @@ function EmotionLine({ curve }) {
   curve.forEach((p, i) => { if (p.score && curve[i + 1]?.score) segs.push([i, i + 1]) })
   const rated = curve.filter((p) => p.score).length
   return (
-    <figure data-pz-id="research.emotion" className="flex flex-col gap-3 rounded-xl bg-page px-6 py-5 shadow-card">
+    <figure data-pz-id="research.emotion" className="flex flex-col gap-3 rounded-md bg-page px-6 py-5 shadow-card">
       <figcaption className="flex flex-col gap-0.5">
         <span className="text-h3 text-heading">How it feels, stage by stage</span>
         <span className="text-caption font-normal text-ink-soft">Drawn by PointZero from the accepted Emotions cells you rated ({rated} of {curve.length} stages). Rate a cell by editing it.</span>
@@ -127,7 +127,7 @@ export default function ResearchPhase({ s, next }) {
       onToRegister={(fields) => addToRegister(s, sec, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
   )
   const form = (sec, { initial = null, fixed = null, label } = {}) => (
-    <div className="rounded-xl bg-page p-4 shadow-card">
+    <div className="rounded-md bg-page p-4 shadow-card">
       <EntryForm item={item} section={sec} initial={initial} fixed={fixed} saveLabel={label} onCancel={() => setAdding(null)}
         onSave={async (fields) => { await save((it) => addEntry(it, sec, fields).item); setAdding(null) }} />
     </div>
@@ -225,7 +225,7 @@ export default function ResearchPhase({ s, next }) {
                   <span className="pb-2"><DownloadArtifact item={item} outputKey="journey" name="Journey map" /></span>
                 </div>
                 </div>
-                <div className="overflow-x-auto rounded-xl bg-page shadow-card">
+                <div className="overflow-x-auto rounded-md bg-page shadow-card">
                   <table className="w-full border-collapse text-left text-body text-ink" style={{ minWidth: `${160 + journey.stages.length * 260}px` }}>
                     <thead className="bg-subtle align-top">
                       <tr>
@@ -284,7 +284,7 @@ export default function ResearchPhase({ s, next }) {
 
       {tab === 'heuristics' && (
         <>
-          <section aria-labelledby="ux-h" data-pz-id="research.ux" className="flex flex-col gap-4 rounded-xl bg-page px-6 py-5 shadow-card">
+          <section aria-labelledby="ux-h" data-pz-id="research.ux" className="flex flex-col gap-4 rounded-md bg-page px-6 py-5 shadow-card">
             <div className="flex flex-col gap-0.5">
               <h3 id="ux-h" className="text-h3 text-heading">What to review</h3>
               <p className="max-w-[80ch] text-caption font-normal text-ink-soft">Describe the client&apos;s current interface: its screens, what each shows and what users do on it. The files you added to the project are read too. Findings are likely issues to check, not a usability test.</p>
@@ -366,7 +366,7 @@ function PainMap({ item, personaId, save }) {
   const sevLabel = (v) => SEVERITIES.find((o) => o.value === v)?.label
   return (
     <>
-      <section aria-label="Pain points so far" data-pz-id="research.pains.summary" className="flex flex-col gap-4 rounded-xl bg-page px-6 py-5 shadow-card">
+      <section aria-label="Pain points so far" data-pz-id="research.pains.summary" className="flex flex-col gap-4 rounded-md bg-page px-6 py-5 shadow-card">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className="text-h3 text-heading">Pain points so far</h3>
           <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the accepted pain points. Severity is yours to set; one not rated is never guessed.</p>
@@ -380,7 +380,7 @@ function PainMap({ item, personaId, save }) {
       </section>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-pz-id="research.pains">
         {m.columns.map((c) => (
-          <section key={c.stageId} aria-labelledby={`pain-${c.stageId}`} className="flex flex-col gap-3 rounded-xl bg-page p-4 shadow-card">
+          <section key={c.stageId} aria-labelledby={`pain-${c.stageId}`} className="flex flex-col gap-3 rounded-md bg-page p-4 shadow-card">
             <div className="flex flex-wrap items-center gap-2">
               <h3 id={`pain-${c.stageId}`} className="flex-1 text-body font-semibold text-ink">{c.stage}</h3>
               <Chip>{c.worst ? `Worst: ${sevLabel(c.worst)}` : c.pains.length ? 'Not rated' : 'None'}</Chip>
@@ -416,7 +416,7 @@ function PlanTable({ item, plan }) {
       {plan.rows.length ? (
         <>
           <p className="text-body text-ink">{plan.questions} {plan.questions === 1 ? 'question' : 'questions'}, about {plan.totalWeeks} {plan.totalWeeks === 1 ? 'week' : 'weeks'} and {plan.totalEffort} days of effort.</p>
-          <div className="overflow-x-auto rounded-xl bg-page shadow-card">
+          <div className="overflow-x-auto rounded-md bg-page shadow-card">
             <table className="w-full min-w-[760px] border-collapse text-left text-body text-ink">
               <thead className="bg-subtle text-caption">
                 <tr>{['Method', 'Weeks', 'Effort', 'Sample', 'Recruitment', 'Questions'].map((h) => <th key={h} scope="col" className="border-b border-line px-3 py-2 font-medium">{h}</th>)}</tr>

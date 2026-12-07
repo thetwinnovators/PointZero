@@ -105,7 +105,7 @@ export default function ValidatePhase({ s, next }) {
         )}
 
         {adding && (
-          <div className="rounded-xl bg-page p-4 shadow-card">
+          <div className="rounded-md bg-page p-4 shadow-card">
             <HypothesisForm onCancel={() => setAdding(false)} onSave={async (fields) => { await save((it) => addHypothesis(it, fields).item); setAdding(false) }} />
           </div>
         )}

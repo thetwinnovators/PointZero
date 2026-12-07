@@ -31,7 +31,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
     const cards = list.filter((e) => e.block === key)
     return (
       <section key={key} role="listitem" aria-labelledby={`vp-${key}`} data-pz-id="users.value.block" data-pz-entity-id={key}
-        className={`flex flex-col gap-3 rounded-xl bg-page p-4 shadow-card ${tall ? 'min-h-[16rem]' : 'min-h-[8rem]'} ${AREA[key]}`}>
+        className={`flex flex-col gap-3 rounded-md bg-page p-4 shadow-card ${tall ? 'min-h-[16rem]' : 'min-h-[8rem]'} ${AREA[key]}`}>
         <div className="flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h4 id={`vp-${key}`} className="text-body font-semibold text-ink">{b.label}</h4>
@@ -49,7 +49,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col gap-5 rounded-xl bg-page px-6 py-5 shadow-card">
+      <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col gap-5 rounded-md bg-page px-6 py-5 shadow-card">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h3 className="text-h3 text-heading">What the canvas holds</h3>
           <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the cards you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>

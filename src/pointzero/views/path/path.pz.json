@@ -1345,6 +1345,26 @@
       ],
       "help": "Open Your outputs to regenerate it, or keep it as it is.",
       "explain": "A stale output is not wrong, only made from older inputs."
+    },
+    {
+      "id": "outputs.rerun",
+      "label": "Draft from Frame",
+      "description": "Draft from Frame, on a stale output card in a client project.",
+      "does": "Drafts that output again from what the project holds now, and opens its phase.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "The new drafts wait for your review; what you accepted before is kept.",
+      "explain": "It uses the model on this computer."
     }
   ]
 }

@@ -82,7 +82,7 @@ export default function IntentMap({ item, map, selected, onSelect }) {
           aria-pressed={selected === e.id}
           aria-label={isH ? `Hypothesis: ${e.statement}. ${STATUS[e.status]?.label}.` : describe(e)}
           onClick={() => onSelect(selected === e.id ? null : e.id)}
-          className={`relative flex w-full flex-col gap-2 rounded-md border bg-page p-3.5 text-left shadow-card transition-[opacity,box-shadow,border-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
+          className={`relative flex w-full flex-col gap-2 rounded-card border bg-page p-3.5 text-left shadow-card transition-[opacity,box-shadow,border-color] duration-200 ease-out-soft hover:shadow-raised ${selected === e.id ? 'border-primary ring-1 ring-primary' : hard ? 'border-park-accent' : 'border-line'} ${dim ? 'opacity-40' : ''}`}
         >
           {!isH && e.kind === 'ui' && <span className="text-caption text-ink-soft">{e.screen}</span>}
           <span className="line-clamp-3 text-caption text-ink-soft">{isH ? e.statement : e.text}</span>

@@ -11,7 +11,7 @@ import BasisBadge from './BasisBadge.jsx'
 export default function KnownTracker({ item, onFind }) {
   const t = trackerSummary(item)
   return (
-    <section aria-labelledby="tracker-h" data-pz-id="frame.tracker" className="flex flex-col gap-4 rounded-xl bg-page p-4 shadow-card">
+    <section aria-labelledby="tracker-h" data-pz-id="frame.tracker" className="flex flex-col gap-4 rounded-md bg-page p-4 shadow-card">
       <div className="flex flex-col gap-1">
         <h2 id="tracker-h" className="text-h3 text-heading">What you know</h2>
         <p className="text-caption font-normal text-ink-soft">How to read this: known facts came from the client or a public source; assumed ones are yours to check; unknown ones are empty.</p>

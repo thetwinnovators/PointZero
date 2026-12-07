@@ -80,7 +80,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
       className={note
         // Square paper (user, 2026-12-06); it widens while you edit it, and grows taller rather than cut text.
         ? `flex flex-col gap-3 rounded-xs p-4 ${mode === 'edit' || mode === 'register' ? 'w-full' : 'aspect-square w-[240px] max-w-full'} text-ink shadow-card transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift motion-reduce:transform-none ${laneNote(e.lane)}`
-        : `flex flex-col gap-3 rounded-md border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
+        : `flex flex-col gap-3 rounded-card border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {/* A draft carries one chip; its label and origin are in the tooltip and for screen readers (usability test, 2026-12-03: three chips on every draft). */}
@@ -130,7 +130,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           )}
           {!compact && serves.length > 0 && <p className="text-caption font-normal text-ink-soft">Serves: {serves.map((t) => entryTitle(item, t)).join('; ')}</p>}
           {!compact && intents.length > 0 && <p className="text-caption font-normal text-ink-soft">User intents: {intents.map((t) => entryTitle(item, t)).join('; ')}</p>}
-          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink-soft">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
+          {!compact && linked.length > 0 && <p className="text-caption font-normal text-ink-soft/80">{section === 'questions' ? 'Checks' : 'Tested by'}: {linked.map((h) => h.statement).join('; ')}</p>}
           {linked.length > 0 && onShowHypothesis && section !== 'questions' && (
             <p className="text-caption font-normal text-ink-soft">
               {compact ? `${linked.length === 1 ? 'A hypothesis' : `${linked.length} hypotheses`} in the register. ` : ''}

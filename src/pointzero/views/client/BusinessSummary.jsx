@@ -17,7 +17,7 @@ export default function BusinessSummary({ sum }) {
   const counts = [['Cards', sum.cards], ['Steps', sum.steps], ['People', sum.stakeholders]]
 
   return (
-    <section aria-labelledby="bsum-h" data-pz-id="business.summary" className="rounded-xl bg-page shadow-card">
+    <section aria-labelledby="bsum-h" data-pz-id="business.summary" className="rounded-md bg-page shadow-card">
       <h3 id="bsum-h" className="text-h3 text-heading">
         <button
           type="button"

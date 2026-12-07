@@ -50,8 +50,9 @@ const PALETTE = 'white|black|slate|gray|zinc|neutral|stone|red|orange|amber|yell
 const UTIL = 'text|bg|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|accent|caret|decoration|shadow'
 // The app's radius scale (user, 2026-12-05: softer corners for polish; was 0–4 px).
 // Exports (PDF, PPTX, print) keep 0–4 px below.
-const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4, 6, 10, 14, 18, 22, 24])
-const RADIUS_MSG = 'radius is on the scale: 0, 2, 3, 4, 6, 10, 14, 18, 22 or 24 px'
+// 8 px is the card radius (user, 2026-12-06: "Card radius 8px").
+const ALLOWED_RADIUS_PX = new Set([0, 2, 3, 4, 6, 8, 10, 14, 18, 22, 24])
+const RADIUS_MSG = 'radius is on the scale: 0, 2, 3, 4, 6, 8, 10, 14, 18, 22 or 24 px'
 
 // ── Exports (PDF, PPTX, HTML, SVG, print views) ─────────────────────────────
 // Files that write documents outside the app's stylesheet, so they may hold

@@ -48,7 +48,7 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
       data-pz-entity-id={h.id}
       aria-label={`${pending ? 'Draft hypothesis' : STATUS[h.status]?.label}: ${h.statement}`}
       data-pz-lit={lit || undefined}
-      className={`@container flex flex-col gap-3 rounded-md border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
+      className={`@container flex flex-col gap-3 rounded-card border p-4 shadow-card motion-safe:transition-shadow ${pending ? 'border-copilot-line bg-copilot-tint' : lit ? 'border-primary bg-primary-tint ring-2 ring-primary' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {/* The badge is the status picker, as on the journey notes (user, 2026-12-06); only you mark it Validated or Invalidated. */}
