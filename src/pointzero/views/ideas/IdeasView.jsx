@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { INTENTS, intentsOf, intentByKey } from '../../core/intents.js'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
@@ -26,13 +27,7 @@ import { usePaged } from '../../ui/usePaged.js'
 
 const PAGE = { cards: 12, table: 12 }
 
-/** The two kinds of project, each listed under its own heading (user, 2026-12-02). Same words as the home page. */
-const GROUPS = [
-  { key: 'idea', client: false, title: 'Evaluate an idea', description: 'Test whether an idea is worth building.' },
-  { key: 'client', client: true, title: 'Understand a client', description: "Learn about a client's business and users, then form hypotheses to validate with them." },
-]
-
-/** One kind of project: its heading, then its cards or table, paged on its own. Hidden when it has none. */
+/** One list of projects (user, 2026-12-06: no more two kinds), narrowed by what each is for. */
 function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retryBusy, actions = null }) {
   const paged = usePaged(rows, PAGE[view])
   if (!rows.length) return null
@@ -120,6 +115,7 @@ export default function IdeasView() {
     verdict: params.get('verdict') ?? 'all',
     source: params.get('source') ?? 'all',
     decision: params.get('decision') ?? 'all',
+    intent: params.get('intent') ?? 'all',
   }
   const setFilter = (key, value) => {
     const next = new URLSearchParams(params)
@@ -127,7 +123,7 @@ export default function IdeasView() {
     if (!value || value === 'all') next.delete(param); else next.set(param, value)
     setParams(next, { replace: true })
   }
-  const filtered = filters.query || ['status', 'verdict', 'source', 'decision'].some((k) => filters[k] !== 'all')
+  const filtered = filters.query || ['status', 'verdict', 'source', 'decision', 'intent'].some((k) => filters[k] !== 'all')
 
   const [items, setItems] = useState(null)
   const [hidden, setHidden] = useState(() => new Set())
@@ -172,10 +168,13 @@ export default function IdeasView() {
   }
   const changeSort = (key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }))
 
-  const rows = useMemo(() => {
+  // Every filter but the intent; the intent pills count from these.
+  const beforeIntent = useMemo(() => {
     const own = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).map((i) => ideaRow(i))
     return sortRows(filterRows(own, filters), sort.key, sort.dir)
   }, [items, hidden, filters.query, filters.status, filters.verdict, filters.source, filters.decision, sort]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = filters.intent === 'all' ? beforeIntent : beforeIntent.filter((r) => intentsOf(r.item).includes(filters.intent))
+  const chosen = intentByKey(filters.intent)
   const total = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).length
 
   function handleDelete(row) {
@@ -255,7 +254,21 @@ export default function IdeasView() {
     </div>
   )
   const showGroups = items !== null && total > 0 && rows.length > 0
-  const firstGroup = GROUPS.find((g) => rows.some((r) => !!r.client === g.client))?.key
+  // What each project is for, as pills with counts (user, 2026-12-06).
+  const intentPills = (
+    <div role="radiogroup" aria-label="Show projects for" className="flex flex-wrap gap-2">
+      {[{ key: 'all', label: 'All' }, ...INTENTS].map((x) => {
+        const n = x.key === 'all' ? beforeIntent.length : beforeIntent.filter((r) => intentsOf(r.item).includes(x.key)).length
+        const on = filters.intent === x.key
+        return (
+          <button key={x.key} type="button" role="radio" aria-checked={on} data-pz-id="ideas.intent.filter" data-pz-entity-id={x.key} onClick={() => setFilter('intent', x.key)}
+            className={`inline-flex h-9 items-center gap-2 rounded-pill border px-4 text-caption font-semibold transition-colors duration-150 ${on ? 'border-primary bg-primary text-page' : 'border-line bg-page text-heading hover:border-primary hover:bg-primary-tint'}`}>
+            {x.label}<span className={`font-data font-normal ${on ? 'text-page' : 'text-ink-soft'}`}>{n}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
     <TechFrame wide>
@@ -264,7 +277,7 @@ export default function IdeasView() {
         <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-h1 text-heading">Projects</h1>
-            <p className="text-body text-ink">Every project, its score, the evidence behind it and its verdict.</p>
+            <p className="text-body text-ink">Every project, what it is for, and where it stands.</p>
           </div>
           <div className="flex flex-1 flex-wrap items-end justify-end gap-3">
             <div className="w-full sm:w-72">
@@ -285,6 +298,8 @@ export default function IdeasView() {
 
         {scouting && <Generating label="Agent .0 is suggesting ideas from your projects…" />}
 
+        {total > 0 && intentPills}
+
         {!showGroups && actions}
 
         {items === null && !loadError ? (
@@ -301,10 +316,9 @@ export default function IdeasView() {
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-8">
-            {GROUPS.map((g) => (
-              <ProjectGroup key={g.key} group={g} rows={rows.filter((r) => !!r.client === g.client)} view={view}
-                sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} actions={g.key === firstGroup ? actions : null} />
-            ))}
+            <ProjectGroup
+              group={chosen ? { key: chosen.key, client: false, title: chosen.label, description: `What you walk away with: ${chosen.outcome.charAt(0).toLowerCase()}${chosen.outcome.slice(1)}` } : { key: 'all', client: false, title: 'All projects', description: 'Every project, with what it is for and how far it has got.' }}
+              rows={rows} view={view} sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} actions={actions} />
           </div>
         )}
       </div>

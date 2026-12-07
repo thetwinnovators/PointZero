@@ -10,6 +10,7 @@
 // actions here (its host kind is 'client'). Drafted hypotheses also wait in
 // Review, the same queue an idea project uses (CD-20).
 
+import { intentsOf, intentsLabel } from '../../core/intents.js'
 import { useEffect, useRef } from 'react'
 import { requestDraft } from './requestedDraft.js'
 import { useArrival } from '../../ui/arrival.js'
@@ -28,7 +29,7 @@ import { PhaseTabs, WorkspaceBody } from '../sprint/parts.jsx'
 import ReviewView from '../review/ReviewView.jsx'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { pendingCount } from '../../core/review.js'
-import { CD_PHASES, MODES, trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
+import { CD_PHASES, trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
 import { readiness } from '../../core/hypotheses.js'
 import { nextClientAction } from '../../core/clientFlow.js'
 import { businessSummary, intentMap, pendingByPhase, accepted } from '../../core/discovery.js'
@@ -130,7 +131,7 @@ export default function ClientWorkspace({ s, headRef }) {
             </nav>
             <EditableTitle pzId="client.title" value={title} onSave={(t) => s.save(renameProject(s.latest.current, t))}
               className="line-clamp-2 min-w-[12rem] flex-1 text-h3 text-heading" />
-            <Chip icon={Building2} tone="primary">{MODES.client_discovery.title}</Chip>
+            <Chip icon={Building2} tone="primary">{intentsLabel(intentsOf(item))}</Chip>
             {alias && <span title={`The client's name is replaced by "${alias}" in prompts, reports and file names.`}><Chip icon={EyeOff}>Anonymized</Chip></span>}
             {pending > 0 && !reviewing && (
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>

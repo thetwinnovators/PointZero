@@ -19,6 +19,9 @@
 // a headline, one large box on a frosted glass panel above the waves, a strip
 // showing who does each step, and a way to the Projects list.
 
+import { useSession } from '../../core/session.js'
+import { greetingFor } from '../../core/greeting.js'
+import { INTENTS, intentByKey, intentAnswers, typeForIntents, outputsForIntents, intentsLabel } from '../../core/intents.js'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { markAI, markEdited, markYou } from '../../core/provenance.js'
@@ -66,15 +69,9 @@ const IDEA_STEPS = [
 ]
 const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
 
-// Ways to start (user, 2026-12-03). They only start the sentence in the box
-// (CP-1: they choose nothing themselves); the quick questions then read the
-// situation from it. Other leaves the box empty for your own words.
-const EXAMPLES = [
-  { label: 'I have a problem statement that I want to solve', text: 'I have a problem I want to solve: ' },
-  { label: "I need to understand my client's and their users' needs", text: "I need to understand my client's needs and their users' needs: " },
-  { label: 'I want to validate an idea or a concept', text: 'I want to validate an idea or a concept: ' },
-  { label: 'Other (enter your own text)', text: null },
-]
+// What you want to do (user, 2026-12-06): one or more intents that set the
+// project's curated path and outcomes (core/intents.js). A single intent starts
+// the sentence in the box; Other leaves the box for your own words.
 
 /** Who wrote the statement and the title. A proposed title comes from your own statement, by rule, not by the AI: it is yours. */
 function withOrigins(it, origin) {
@@ -141,7 +138,7 @@ const FIRST_STEP = {
 
 /** The page title and lead for each step of the start (user, 2026-12-03). */
 const PAGE_TITLES = {
-  start: { text: 'What problem are you working on', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
+  start: { text: 'What problem are we solving today', mark: '?', lead: 'Describe it in your own words, and PointZero asks a few questions and guides you towards an outcome.' },
   questions: { text: 'Tell us a little more', mark: '.', lead: 'A few quick questions. Answer, skip, or let Agent .0 decide; you can change everything later.' },
   path: { text: 'Your path to an outcome', mark: '.', lead: 'What happens first, and the outputs you will get. Change any step, then start.' },
 }
@@ -155,6 +152,7 @@ const STEP_NAMES = {
 
 export default function HomeView() {
   const navigate = useNavigate()
+  const session = useSession()
   // ?sample=… opens the start filled in at a later step, for Show me (core/startSample.js).
   const [params] = useSearchParams()
   const [sample] = useState(() => startSample(params.get('sample')))
@@ -208,6 +206,8 @@ export default function HomeView() {
   const [asked, setAsked] = useState(sample?.asked ?? [])
   const [answers, setAnswers] = useState(sample?.answers ?? {})
   const [typeChoice, setTypeChoice] = useState(sample?.typeChoice ?? null)
+  const [intents, setIntents] = useState(sample?.intents ?? [])
+  const chosenIntents = intents.map(intentByKey).filter(Boolean)
   const [anonymize, setAnonymize] = useState({ enabled: false, alias: '' })
   // Whether the model server is on another computer (CD-14's warning).
   const [remote, setRemote] = useState(false)
@@ -219,10 +219,12 @@ export default function HomeView() {
   const [pathFrom, setPathFrom] = useState(sample?.pathFrom ?? null)
   const [box, setBox] = useState(sample?.box ?? null)              // { minutes, text }: from "How much time do you have now?" (CP-20)
 
-  const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : {}) }), [fromStart, answers, typeChoice])
+  // The intents set the type; "Change intent" (typeChoice) still wins for Other.
+  const intentType = typeForIntents(intents)
+  const all = useMemo(() => ({ ...fromStart, ...answers, ...(typeChoice ? { projectType: { value: typeChoice, by: 'you' } } : intentType ? { projectType: { value: intentType, by: 'you' } } : {}) }), [fromStart, answers, typeChoice, intentType])
   const inferred = inferProjectType(all)
   const typeWhy = useMemo(() => explainProjectType(all, statement), [all, statement])
-  const type = step !== 'start' ? inferred.type : inferProjectType(readStart(statement)).type
+  const type = step !== 'start' ? inferred.type : intentType ?? inferProjectType(readStart(statement)).type
   const round2 = step !== 'start' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
   const clientName = String(answers.clientName?.value ?? '')
 
@@ -290,7 +292,8 @@ export default function HomeView() {
   function goQuestions() {
     setTried(true)
     if (!check.ok) return
-    const said = readStart(statement)
+    // The intent answers the situation and the outputs, so they are not asked again.
+    const said = { ...readStart(statement), ...intentAnswers(intents) }
     setFromStart(said)
     // Ask only what is not known; answers already given are kept when you come back.
     setAsked(questionsToAsk(said, 1).map((q) => q.key))
@@ -302,7 +305,9 @@ export default function HomeView() {
   }
 
   const setAnswer = (key, a) => setAnswers((prev) => ({ ...prev, [key]: a }))
-  const recommended = recommend(all)
+  // The chosen intents' outputs together; with only Other, from your answers.
+  const fromIntents = outputsForIntents(intents)
+  const recommended = fromIntents.length ? { outputs: fromIntents, from: intentsLabel(intents.filter((k) => k !== 'other')) } : recommend(all)
 
   /** Your path. It starts from what the answers recommend (decision 2), and
    *  starts again only when the recommendation changes. */
@@ -330,6 +335,9 @@ export default function HomeView() {
       const at = new Date().toISOString()
       const keys = [...asked, ...round2.map((q) => q.key), ...(type === 'client' ? ['clientName'] : []), ...Object.keys(fromStart)]
       const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
+      // What you want to do; none picked is your own goal (core/intents.js).
+      const own = intents.length ? intents : ['other']
+      intakeAnswers.intent = { value: own, label: intentsLabel(own), by: 'you', at }
       const chosen = step === 'path' ? selection : recommended.outputs
       const desiredOutputs = chosen.map((s) => { const key = typeof s === 'string' ? s : s.key; return { ...(settings[key] ?? {}), ...(typeof s === 'string' ? {} : s), key, name: outputOf(key).name } })
       // The path you approved, computed by code (CP-5); a draft keeps only the choice.
@@ -388,6 +396,7 @@ export default function HomeView() {
       <div className="flex flex-col items-center gap-3 text-center">
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
+        {step === 'start' && <p className="text-h1 font-medium text-ink/80">{greetingFor(session?.name)}</p>}
         <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
         <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-heading">{PAGE_TITLES[step].lead}</p>
       </div>
@@ -455,19 +464,36 @@ export default function HomeView() {
         />
 
         <div className="flex flex-col gap-2">
-          <p id="home-examples" className="text-lead font-semibold text-ink">Or pick how to start. It only starts the sentence in the box; you finish it.</p>
+          <p id="home-examples" className="text-lead font-semibold text-ink">What do you want to do? Pick one or more; they set your path and what you walk away with.</p>
           <div role="group" aria-labelledby="home-examples" className="flex flex-wrap gap-2">
-            {EXAMPLES.map((x) => (
-              <button key={x.label} type="button" data-pz-id="home.start.example"
-                onClick={() => {
-                  if (x.text) { setStatement((p) => (p.trim() ? p : x.text)); youEdit('problemStatement') }
-                  document.querySelector('textarea[data-pz-id="home.composer.statement"]')?.focus()
-                }}
-                className="rounded-sm border border-line bg-page/80 px-3 py-1.5 text-chip font-medium text-ink transition-colors duration-200 ease-out-soft hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-                {x.label}
-              </button>
-            ))}
+            {INTENTS.map((x) => {
+              const on = intents.includes(x.key)
+              return (
+                <button key={x.key} type="button" role="checkbox" aria-checked={on} data-pz-id="home.start.example" data-pz-entity-id={x.key}
+                  onClick={() => {
+                    const next = on ? intents.filter((k) => k !== x.key) : INTENTS.map((i) => i.key).filter((k) => k === x.key || intents.includes(k))
+                    setIntents(next); setTypeChoice(null)
+                    // One intent starts the sentence (or swaps one starter's opening for another's);
+                    // with several, or once you have written your own words, the box is left alone.
+                    const seeds = INTENTS.map((i) => i.seed).filter(Boolean)
+                    const seeded = next.map(intentByKey).filter((i) => i?.seed)
+                    const only = seeded.length === 1 ? seeded[0] : null
+                    setStatement((p) => (only && (!p.trim() || seeds.includes(p)) ? only.seed : p))
+                    youEdit('problemStatement')
+                    document.querySelector('textarea[data-pz-id="home.composer.statement"]')?.focus()
+                  }}
+                  className={`rounded-sm border px-3 py-1.5 text-chip font-medium transition-colors duration-200 ease-out-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? 'border-primary bg-primary-tint text-heading' : 'border-line bg-page/80 text-ink hover:border-primary hover:text-primary'}`}>
+                  {x.starter}
+                </button>
+              )
+            })}
           </div>
+          {chosenIntents.length > 0 && (
+            <div data-pz-id="home.start.outcome" className="text-caption font-normal text-ink" aria-live="polite">
+              <p className="font-semibold text-heading">You will walk away with:</p>
+              <ul className="list-disc pl-5">{chosenIntents.map((x) => <li key={x.key}>{x.outcome}</li>)}</ul>
+            </div>
+          )}
         </div>
 
 
@@ -504,7 +530,7 @@ export default function HomeView() {
 
         {/* Until the situation is answered, "Looks like" would only be a default, then asked again (usability test, 2026-12-03). */}
         {/* Asked: it sits in the situation's panel, above Skip (user, 2026-12-03); not asked: on its own. */}
-        {!asked.includes('situation') && (
+        {!asked.includes('situation') && !intentType && (
           <TypeTag glass why={typeWhy} inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />
         )}
 

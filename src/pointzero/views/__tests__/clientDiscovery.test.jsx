@@ -57,7 +57,7 @@ beforeEach(() => { store.items = []; store.saved = [] })
 describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 §7 test 2)', () => {
   it('has no mode to choose; the type follows the answers and can be changed', async () => {
     at('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'What problem are you working on?' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'What problem are we solving today?' })).toBeTruthy()
     expect(screen.queryByRole('radio')).toBeNull()
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -165,7 +165,7 @@ describe('Anonymize everywhere it shows (CD test 7)', () => {
     at('/ideas')
     const link = await screen.findByRole('link', { name: /^The client: Repeat/ })
     const card = link.closest('article')
-    expect(within(card).getByText('Understand a client')).toBeTruthy()
+    expect(within(card).getByText("Understand a client's needs")).toBeTruthy()   // its intent (user, 2026-12-06)
     expect(within(card).getByRole('meter', { name: /intake is known/ }).getAttribute('aria-valuenow')).toBe('18')
     expect(within(card).queryByText('Score')).toBeNull()
     expect(document.body.textContent).not.toMatch(/Northwind/)

@@ -22,13 +22,26 @@ const PINS_KEY = 'pz_card_photo_pins'
 const readPins = () => { try { const v = JSON.parse(localStorage.getItem(PINS_KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
 const writePins = (pins) => { try { localStorage.setItem(PINS_KEY, JSON.stringify(pins)) } catch { /* not remembered */ } }
 
-let state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins(), own: readOwn() }
+// Each card keeps the banner it first showed (user, 2026-12-06: "the project
+// card image banner never changes"): an Unsplash photo or a bundled one, kept
+// in this browser. Only Change photo, adding a photo, or your own cover
+// replace it. { [id]: { kind: 'photo', cover } | { kind: 'bundled', key } }.
+const LOCK_KEY = 'pz_card_cover_lock'
+const readLocks = () => { try { const v = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } }
+const writeLocks = (locks) => { try { localStorage.setItem(LOCK_KEY, JSON.stringify(locks)) } catch { /* not remembered */ } }
+
+let state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins(), own: readOwn(), locks: readLocks() }
 let initPromise = null
 const tried = new Set()
 let chain = Promise.resolve()
 const listeners = new Set()
 
 const set = (patch) => { state = { ...state, ...patch }; for (const fn of listeners) fn() }
+function lock(id, entry) {
+  const locks = { ...state.locks, [id]: entry }
+  writeLocks(locks)
+  set({ locks })
+}
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn) }
 const snapshot = () => state
 
@@ -72,12 +85,17 @@ const ALL = [...COVERS, FALLBACK]
 const byKey = (k) => ALL.find((c) => c.key === k) ?? null
 function compute() {
   if (assignedFor === state && assigned) return assigned
-  const cards = [...onScreen.values()].filter((it) => !state.covers[it.id] && !state.own[it.id])
-  // Pinned photos first, in a fixed order; a second card pinned to the same
-  // photo (from before the rule covered the button) loses it.
+  const cards = [...onScreen.values()].filter((it) => !state.covers[it.id] && !state.own[it.id] && state.locks[it.id]?.kind !== 'photo')
   const taken = new Set()
   const out = {}
-  for (const it of cards.filter((c) => state.pins[c.id]).sort((x, y) => String(x.id).localeCompare(String(y.id)))) {
+  // A card's kept bundled photo first: it never moves to another card.
+  for (const it of cards) {
+    const k = state.locks[it.id]?.kind === 'bundled' ? state.locks[it.id].key : null
+    if (k && byKey(k)) { taken.add(k); out[it.id] = byKey(k) }
+  }
+  // Pinned photos next, in a fixed order; a second card pinned to the same
+  // photo (from before the rule covered the button) loses it.
+  for (const it of cards.filter((c) => state.pins[c.id] && !out[c.id]).sort((x, y) => String(x.id).localeCompare(String(y.id)))) {
     const k = state.pins[it.id]
     // A photo pinned before the fit rule (user, 2026-12-02) counts only if it fits the title.
     const fits = matchesFor(it).some((m) => m.cover.key === k)
@@ -125,18 +143,27 @@ export function useCover(item) {
     show(item)
     return () => hide(id)
   }, [id, item?.title, item?.conceptTitle, item?.problemStatement]) // eslint-disable-line react-hooks/exhaustive-deps
+  const kept = id ? s.locks[id] ?? null : null
   useEffect(() => {
-    if (!id || !s.loaded || !s.configured || s.covers[id] || tried.has(id)) return
+    if (!id || kept || !s.loaded || !s.configured || s.covers[id] || tried.has(id)) return
     tried.add(id)
     enqueue(item, false)
-  }, [id, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
-  const bundled = id ? bundledFor(id) : null
-  const cover = id ? s.covers[id] ?? null : null
+  }, [id, kept, s.loaded, s.configured, s.covers]) // eslint-disable-line react-hooks/exhaustive-deps
+  // While its Unsplash photo is on its way, a new card shows no bundled one, so nothing swaps.
+  const pending = !kept && s.configured && !!id && !s.covers[id] && (!s.loaded || !tried.has(id) || !!s.busy[id])
+  const bundled = id && !pending ? bundledFor(id) : null
+  const cover = id ? (kept?.kind === 'photo' ? kept.cover : s.covers[id] ?? null) : null
   const o = id ? s.own[id] ?? null : null
+  // Keep what the card first shows, once the choice is settled.
+  useEffect(() => {
+    if (!id || kept || o || !s.loaded || pending) return
+    if (cover) lock(id, { kind: 'photo', cover })
+    else if (bundled) lock(id, { kind: 'bundled', key: bundled.key })
+  }, [id, kept, o, s.loaded, pending, cover, bundled])
   // Your own cover (coverOwn.js): an upload, or a pattern drawn from the title.
   const own = o ? { kind: o.kind, src: o.kind === 'pattern' ? patternCover(item.title ?? item.conceptTitle ?? id, o.salt ?? 0) : o.src } : null
   // Something to add: an Unsplash search, or a built-in photo that fits and no other card shows.
-  const canAdd = !cover && !own && !bundled && !!id && (s.configured || freeFor(item).length > 0)
+  const canAdd = !pending && !cover && !own && !bundled && !!id && (s.configured || freeFor(item).length > 0)
   return { cover, bundled, own, configured: s.configured, busy: !!(id && s.busy[id]), canAdd }
 }
 
@@ -147,6 +174,7 @@ export function pinBundled(item) {
   const pins = { ...state.pins, [item.id]: pick.key }
   writePins(pins)
   set({ pins })
+  lock(item.id, { kind: 'bundled', key: pick.key })
   return true
 }
 
@@ -157,7 +185,7 @@ export function pinBundled(item) {
  */
 export async function fillCover(item) {
   if (state.configured) await enqueue(item, true)
-  if (state.covers[item.id]) return true
+  if (state.covers[item.id]) { lock(item.id, { kind: 'photo', cover: state.covers[item.id] }); return true }
   return pinBundled(item)
 }
 
@@ -174,13 +202,16 @@ export function setOwnCover(id, entry) {
   return true
 }
 
-/** Pick a different photo for this project. */
-export const changeCover = (item) => enqueue(item, true)
+/** Pick a different photo for this project; the card then keeps that one. */
+export async function changeCover(item) {
+  await enqueue(item, true)
+  if (state.covers[item.id]) lock(item.id, { kind: 'photo', cover: state.covers[item.id] })
+}
 
 /** After the key changes in Settings: start over on the next page that shows cards. */
 export function resetCovers() {
   initPromise = null
   tried.clear()
-  state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins(), own: readOwn() }
+  state = { loaded: false, configured: false, covers: {}, busy: {}, pins: readPins(), own: readOwn(), locks: readLocks() }
   for (const fn of listeners) fn()
 }

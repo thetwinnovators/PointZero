@@ -12,7 +12,7 @@
     {
       "id": "home.composer.statement",
       "label": "In your own words",
-      "description": "The one box on the start screen, under \"What problem are you working on?\".",
+      "description": "The one box on the start screen, under \"What problem are we solving today?\".",
       "does": "Holds what the whole project is about: an idea, a client's problem, or your users. The project name is proposed from its first sentence, and the quick questions skip what it already says.",
       "affects": "Every stage of the analysis reads it.",
       "appearsOn": [
@@ -163,6 +163,17 @@
       "does": "Starts the sentence in an empty box; Other puts the cursor in the box for your own words. They choose nothing themselves.",
       "help": "Pick one, then finish the sentence in your own words.",
       "explain": "What kind of project it is comes from what you write and the quick questions, not from these buttons."
+    },
+    {
+      "appearsOn": [
+        "page.home"
+      ],
+      "id": "home.start.outcome",
+      "label": "What you will walk away with",
+      "description": "Under the intents on the start: the outcome of each one you picked.",
+      "does": "Shows what each chosen intent ends in; it changes as you pick.",
+      "help": "Pick one or more intents above to see their outcomes.",
+      "explain": "The outcomes come from the intents' curated paths; you can change the path before anything runs."
     },
     {
       "appearsOn": [

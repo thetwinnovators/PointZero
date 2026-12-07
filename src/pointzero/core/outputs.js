@@ -113,6 +113,11 @@ export const PRESETS = [
     outputs: ['framing', 'painMap', 'concepts', 'scorecard', 'evidence', 'summary'] },
   { key: 'understandUsers', name: 'Understand my users', text: 'Who they are, what they want, and where things go wrong.',
     outputs: ['intents', 'personas', 'empathyMap', 'journey', 'interviewGuide'] },
+  // The curated paths of two intents (core/intents.js, user, 2026-12-06).
+  { key: 'solveProblem', name: 'Solve a problem', text: 'Framing, pains, concepts, feasibility and a PRD to build from.',
+    outputs: ['framing', 'painMap', 'concepts', 'feasibility', 'prd'] },
+  { key: 'clientNeeds', name: "Understand a client's needs", text: 'What you know, what users want, and hypotheses to check with an interview guide.',
+    outputs: ['tracker', 'intents', 'personas', 'register', 'researchPlan', 'interviewGuide'] },
 ]
 export const presetOf = (key) => PRESETS.find((p) => p.key === key) ?? null
 

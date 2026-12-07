@@ -12,16 +12,11 @@
 //   anything else              NotFound (the server also answers it with 404)
 
 import { WhatsNewBanner } from './views/help/WhatsNew.jsx'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Routes, Route, NavLink, Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { toTop, focusQuietly, announce } from './ui/arrival.js'
-import { loadItems } from './core/storage.js'
-import { pendingCount } from './core/review.js'
-import { waitingFor, onProposals } from './core/claudeReview.js'
-import { subscribeDoIt } from './views/copilot/doitStore.js'
 import ToastContainer from './ui/ToastContainer.jsx'
 import ReviewRepository from './views/review/ReviewRepository.jsx'
-import { openReview, useReviewHub } from './views/review/reviewHubStore.js'
 import { initModelSelection } from './lib/llm/modelSelector.js'
 import { syncModelSetting } from './core/modelSetting.js'
 import { refreshHealth } from './lib/llm/health.js'
@@ -64,22 +59,6 @@ const SettingsView = lazy(PAGES.settings)
 const HelpView = lazy(PAGES.help)
 const ReviewIndex = lazy(PAGES.review)
 
-/** How many items wait for review across sprints (the header badge, UA-9). Re-read on every page change and when a run ends. */
-function useReviewCount() {
-  const { pathname, search } = useLocation()
-  const [n, setN] = useState(0)
-  const [ended, setEnded] = useState(0)
-  useEffect(() => subscribeDoIt((d) => { if (d.showSummary) setEnded((x) => x + 1) }), [])
-  // Claude's proposals count too, and change while you watch (core/claudeReview.js).
-  useEffect(() => onProposals(() => setEnded((x) => x + 1)), [])
-  useEffect(() => {
-    let live = true
-    loadItems().then((items) => { if (live) setN(items.reduce((a, it) => a + pendingCount(it) + waitingFor(it.id).length, 0)) }).catch(() => {})
-    return () => { live = false }
-  }, [pathname, search, ended])
-  return n
-}
-
 /** Help and Settings on the dark bar: quiet until hovered; Settings underlined while open. */
 const barButton = ({ isActive }) =>
   `inline-flex h-10 items-center rounded-xs border bg-bar-control text-body text-page transition-[border-color,background-color] duration-200 ease-out-soft ${isActive ? 'border-focus' : 'border-transparent hover:border-page/40'}`
@@ -88,8 +67,6 @@ const navClass = ({ isActive }) =>
   `inline-flex h-16 items-center border-b-4 px-4 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-semibold' : 'border-transparent hover:border-ink-muted'}`
 
 function Header() {
-  const review = useReviewCount()
-  const reviewHub = useReviewHub()
   return (
     <header className="sticky top-0 z-30 bg-bar">
       <div className="flex h-16 w-full items-center gap-4 px-4 md:gap-8 md:px-10">
@@ -101,10 +78,7 @@ function Header() {
         <nav aria-label="Primary" className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none] md:justify-center md:gap-6">
           <NavLink to="/" end data-pz-id="shell.nav.new" className={navClass} onMouseEnter={preload('home')} onFocus={preload('home')}>New project</NavLink>
           <NavLink to="/ideas" data-pz-id="shell.nav.ideas" className={navClass} onMouseEnter={preload('ideas')} onFocus={preload('ideas')}>Projects</NavLink>
-          {/* Review opens the one Review modal, every project (user, 2026-12-04). */}
-          <button type="button" data-pz-id="shell.nav.review" className={navClass({ isActive: reviewHub.open && !reviewHub.projectId })} onClick={() => openReview()} aria-label={review ? `Review, ${review} waiting` : 'Review'}>
-            Review{review > 0 && <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-copilot px-1.5 text-caption font-semibold tabular-nums text-page">{review}</span>}
-          </button>
+          {/* Review lives in each project only (user, 2026-12-06), not in the top bar. */}
         </nav>
         {/* Search your projects and Help (user, 2026-12-03); from a tablet up. */}
         {/* Help and Settings sit beside Copilot (user, 2026-12-02): Help opens

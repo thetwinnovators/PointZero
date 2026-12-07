@@ -37,7 +37,7 @@ function Row({ id, title, children, showable = false }) {
   return (
     <li className="flex items-start gap-3 border-b border-line py-2.5 last:border-0" data-pz-entity="help" data-pz-entity-id={id}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-body font-medium text-ink">{title}</span>
+        <span className="text-body font-medium text-title">{title}</span>
         {children && <span className="text-caption font-normal text-ink-soft">{children}</span>}
       </span>
       {showable && (
@@ -58,7 +58,7 @@ function TopicRow({ id, icon: Icon, title, note, onOpen }) {
         className="group flex w-full items-center gap-3 border-b border-line py-2.5 text-left transition-colors duration-150 hover:bg-subtle">
         <Icon size={16} strokeWidth={1.5} className="flex-shrink-0 text-primary" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body font-medium text-ink">{title}</span>
+          <span className="text-body font-medium text-title">{title}</span>
           {note && <span className="text-caption font-normal text-ink-soft">{note}</span>}
         </span>
         <ChevronRight size={16} strokeWidth={1.5} className="flex-shrink-0 text-ink transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
@@ -130,7 +130,7 @@ export default function HelpBrowser({ initialQuery = '' }) {
     switch (t.id) {
       case 'tours': return <ul>{manifest.tours.map((x) => (
         <li key={x.id} className="flex items-center gap-3 border-b border-line py-2.5 last:border-0">
-          <span className="flex flex-1 flex-col"><span className="text-body font-medium text-ink">{x.title}</span><span className="text-caption font-normal text-ink-soft">{x.intro} ({x.steps.length} steps)</span></span>
+          <span className="flex flex-1 flex-col"><span className="text-body font-medium text-title">{x.title}</span><span className="text-caption font-normal text-ink-soft">{x.intro} ({x.steps.length} steps)</span></span>
           <Button pzId="help.tour.start" data-pz-entity-id={x.id} variant="secondary" size="sm" onClick={() => startTour(x.id)}>Start</Button>
         </li>))}</ul>
       case 'whats-new': return <WhatsNewList />

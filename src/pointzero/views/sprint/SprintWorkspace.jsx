@@ -31,6 +31,7 @@ import AnalysePhase from './AnalysePhase.jsx'
 import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
 import { whyNotBuild } from '../../core/decision.js'
+import { wantsVerdict } from '../../core/intents.js'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates, needsWork } from '../../core/sprintFlow.js'
 import { buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
@@ -94,10 +95,12 @@ export default function SprintWorkspace() {
   const [team, saveTeamList] = useTeam(id)
 
   const requested = params.get('phase')
+  // The phases this project's flow uses: Decide only with a verdict on the path (user, 2026-12-06).
+  const shown = item && !wantsVerdict(item) ? PHASES.filter((p) => p !== 'decide') : PHASES
   const nba = item ? nextBestAction(item, { running: s.running }) : null
   // A locked phase cannot be opened, even from a link: it falls back to the next step.
-  const lockedNow = item && PHASES.includes(requested) && phaseStates(item, { running: s.running })[requested]?.state === 'locked'
-  const phase = PHASES.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'define')
+  const lockedNow = item && shown.includes(requested) && phaseStates(item, { running: s.running })[requested]?.state === 'locked'
+  const phase = shown.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'define')
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
   const reviewing = params.get('view') === 'review'
   const claudeWaiting = useClaudeWaiting(id)
@@ -221,7 +224,7 @@ export default function SprintWorkspace() {
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <div className="flex flex-col">
-        <div ref={headRef} className="sticky top-16 z-20 bg-page">
+        <div ref={headRef} className="sticky top-16 z-20 bg-page shadow-raised">
           {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
           {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
               name, its status, then Outputs and the PDF. The next step is not up
@@ -265,7 +268,7 @@ export default function SprintWorkspace() {
             )}
           </div>
           <div className="px-8 pt-2">
-            <PhaseTabs phases={PHASES.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
+            <PhaseTabs phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
               extra={(p) => <PhaseTeam members={team} phase={p} />} />
           </div>
         </div>
@@ -317,7 +320,7 @@ export default function SprintWorkspace() {
               </StickyActionBar>
             </>
           )}
-          <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASES.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} projectId={id} />
+          <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} goTo={goTo} regionRef={phaseRegion} projectId={id} />
           <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
         </WorkspaceBody>
       </div>

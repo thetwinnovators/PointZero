@@ -5,6 +5,7 @@
 // White, on the page's teal-grey canvas (user, 2026-12-02).
 
 import { isPractice } from '../../core/practice.js'
+import { intentsOf, intentsLabel } from '../../core/intents.js'
 import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -105,7 +106,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete, client = false
                     {r.title}
                   </Link>
                   {isPractice(r.item) && <span className="text-caption font-normal text-ink-soft">Practice project</span>}
-                  {r.client && <span className="text-caption font-normal text-ink-soft">Understand a client · {r.known}% known</span>}
+                  <span className="block text-caption font-normal text-ink-soft">{intentsLabel(intentsOf(r.item))}{r.client ? ` · ${r.known}% known` : ''}</span>
                 </td>
                 <td className="px-3 py-2"><StatusChip status={r.status} /></td>
                 <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} provisional={provisional(r.item)?.reason} /> : <span className="text-caption font-normal">—</span>}</td>

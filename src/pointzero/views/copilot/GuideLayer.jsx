@@ -68,7 +68,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 /** The header link, or sprint tab, that opens a page the guide names. */
 function wayTo(target) {
   if (target?.to?.phase) return locate('sprint.stepper.phase', target.to.phase)
-  const NAV = { '/': 'shell.nav.new', '/ideas': 'shell.nav.ideas', '/review': 'shell.nav.review', '/settings': 'shell.settings' }
+  const NAV = { '/': 'shell.nav.new', '/ideas': 'shell.nav.ideas', '/settings': 'shell.settings' }
   return NAV[target?.to?.route] ? locate(NAV[target.to.route]) : null
 }
 const pointOf = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(28, r.width / 2)), y: Math.round(r.top + Math.min(18, r.height / 2)) } }

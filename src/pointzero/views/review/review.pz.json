@@ -17,26 +17,6 @@
   ],
   "components": [
     {
-      "id": "shell.nav.review",
-      "label": "Review",
-      "description": "Review, in the top bar, with how many items are waiting.",
-      "does": "Opens the Review panel with everything waiting across your projects.",
-      "appearsOn": [
-        "page.home",
-        "page.ideas",
-        "page.sprint.define",
-        "page.sprint.analyse",
-        "page.sprint.decide",
-        "page.sprint.build",
-        "page.settings",
-        "page.help",
-        "page.review",
-        "page.sprint.review"
-      ],
-      "help": "Select it when it shows a number.",
-      "explain": "Agent .0’s work and Claude’s proposals wait there until you decide."
-    },
-    {
       "id": "review.hub",
       "label": "Review",
       "description": "The Review panel: everything waiting for you across your projects, as cards.",

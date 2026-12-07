@@ -9,6 +9,7 @@
 
 import { GraduationCap, Building2 } from 'lucide-react'
 import { isPractice } from '../../core/practice.js'
+import { intentsOf, intentsLabel } from '../../core/intents.js'
 import { Link } from 'react-router-dom'
 import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight, Globe, Laptop } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -106,7 +107,8 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
       <div className="flex min-h-5 items-center gap-2 px-2 pt-1.5">
         {row.client ? <Building2 size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : item.researchSettings?.enabled ? <Globe size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : <Laptop size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" />}
         <span className="text-eyebrow uppercase tracking-wider text-ink-soft">
-          {row.client ? 'Understand a client' : item.researchSettings?.enabled ? 'Web research included' : 'Local research only'}
+          {/* What the project is for (user, 2026-12-06), then whether it searches the web. */}
+          {intentsLabel(intentsOf(item))}{!row.client && item.researchSettings?.enabled ? ' · Web research' : ''}
         </span>
         <div className="relative z-10 -my-1.5 ml-auto flex items-center gap-1">
           {row.status === 'failed' && (

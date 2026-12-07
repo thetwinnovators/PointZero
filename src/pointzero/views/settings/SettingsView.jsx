@@ -61,7 +61,7 @@ function ModelSettings() {
   }
 
   return (
-    <Section id="settings-model" title="Model" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Agent .0's idea suggestions all use the model you choose here.">
+    <Section id="settings-model" title="AI models" icon={Cpu} description="PointZero runs a local model through Ollama on this computer. Nothing is sent elsewhere for the analysis. The analysis, web research summaries, cover photo searches and Agent .0's idea suggestions all use the model you choose here.">
       <HealthLine health={h.health} checking={h.checking} />
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 
@@ -265,7 +265,7 @@ function CopilotSettings() {
 /** The sections, in page order, for the side navigation. */
 const SETTINGS_NAV = [
   { id: 'settings-outside', label: 'Leaves this computer', icon: ShieldCheck },
-  { id: 'settings-model', label: 'Model', icon: Cpu },
+  { id: 'settings-model', label: 'AI models', icon: Cpu },
   { id: 'settings-research', label: 'Web research', icon: Globe },
   { id: 'settings-covers', label: 'Card photos', icon: ImageIcon },
   { id: 'settings-images', label: 'Image generation', icon: Wand2 },
@@ -318,8 +318,8 @@ function SettingsNav() {
             <li key={id}>
               <a href={`#${id}`} data-pz-id="settings.nav.link" data-pz-entity-id={id} aria-current={on ? 'location' : undefined}
                 onClick={(e) => go(e, id)}
-                className={`flex items-center gap-2 rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-primary-tint font-semibold text-heading' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
-                <Icon size={16} strokeWidth={1.5} className={on ? 'text-primary' : 'text-ink-soft'} aria-hidden="true" />
+                className={`flex items-center gap-2 rounded-sm px-3 py-2 text-body transition-[background-color,color] duration-150 ease-out-soft ${on ? 'bg-title font-semibold text-page' : 'text-ink hover:bg-canvas hover:text-heading'}`}>
+                <Icon size={16} strokeWidth={1.5} className={on ? 'text-page' : 'text-ink-soft'} aria-hidden="true" />
                 {label}
               </a>
             </li>

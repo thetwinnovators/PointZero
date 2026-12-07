@@ -4,6 +4,7 @@
 // status (PRD §6.2 run view) and the Next best action (FR-2) are derived from
 // the stored state, never kept as state of their own.
 
+import { wantsVerdict } from './intents.js'
 import { STAGE_KEYS, STAGE_LABELS, pathStagesOf } from './stageMeta.js'
 import { coverageSummary, outsideEvidence } from './coverage.js'
 import { computeVerdict, computeCompositeScore } from './shared.js'
@@ -123,6 +124,11 @@ export function nextBestAction(item, { running = false, now = new Date() } = {})
   }
   if (broken.length) return { id: 'retry-failed', label: broken.length === 1 ? `Retry ${broken[0].label}` : 'Retry failed stages', phase: 'analyse', reason: `${broken.length} of ${inPath.length} stages produced nothing usable.` }
 
+  // A path with no verdict (Solve a problem, user 2026-12-06) goes from the analysis to the PRD.
+  if (!wantsVerdict(item)) {
+    if (!text(item?.prdNotes)) return { id: 'generate-prd', label: 'Generate PRD', phase: 'build', reason: 'Your path ends in a solution plan; the PRD is next.' }
+    return { id: 'export', label: 'Export the report', phase: 'build', reason: 'Everything is in place.' }
+  }
   const verdict = itemVerdict(item, now)
   const cov = coverageSummary(item, { now })
   if (verdict && verdict.verdict !== 'BUILD' && verdict.verdict !== 'DROP' && cov && cov.evidence.fraction < 0.6) {

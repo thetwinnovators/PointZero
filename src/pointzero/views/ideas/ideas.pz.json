@@ -118,12 +118,23 @@
       "id": "ideas.group",
       "label": "Project group",
       "description": "A heading on Projects with the projects of one kind under it.",
-      "does": "Lists the projects of one kind: Evaluate an idea, or Understand a client.",
+      "does": "Lists your projects: all of them, or those for the intent you picked above.",
       "appearsOn": [
         "page.ideas"
       ],
       "help": "Ideas show a score and a verdict; client projects show what you know and the hypotheses.",
       "explain": "A group with no projects, or none that match the filters, is not shown."
+    },
+    {
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "id": "ideas.intent.filter",
+      "label": "What it is for",
+      "description": "Pills above the project list: All, Solve a problem, Understand a client's needs, Validate an idea, Your own goal, each with a count.",
+      "does": "Shows only the projects started with that intent; a project with several shows under each.",
+      "help": "Select a pill to narrow the list; All shows every project.",
+      "explain": "Older projects count as Validate an idea, or Understand a client's needs for client projects."
     },
     {
       "id": "ideas.table.sort",

@@ -35,8 +35,8 @@ describe('the output catalog', () => {
     for (const d of DEPTHS) expect(d.text, d.key).toMatch(/\S/)
   })
 
-  it('has three presets made of catalog outputs', () => {
-    expect(PRESETS.map((p) => p.name)).toEqual(['Prep for a client meeting', 'Should I build this?', 'Understand my users'])
+  it('has presets made of catalog outputs, two of them the intents\' paths', () => {
+    expect(PRESETS.map((p) => p.name)).toEqual(['Prep for a client meeting', 'Should I build this?', 'Understand my users', 'Solve a problem', "Understand a client's needs"])
     for (const p of PRESETS) for (const k of p.outputs) expect(outputOf(k), `${p.key}: ${k}`).not.toBeNull()
   })
 

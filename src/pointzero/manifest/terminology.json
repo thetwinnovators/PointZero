@@ -4,7 +4,7 @@
     {
       "id": "term.project",
       "use": "project",
-      "definition": "Anything you start in PointZero. Two kinds: Evaluate an idea (Define, Analyse, Decide, Build, to a scored verdict) and Understand a client (five phases, to hypotheses to validate). The list of them is Projects.",
+      "definition": "Anything you start in PointZero, for what you want to do: solve a problem, understand a client's needs, validate an idea, or your own goal; one or several. Each sets the project's path and outcome. The list of them is Projects.",
       "avoid": [
         "(?<![/'|(+.-])[Ss]prints?(?![/'|).-])",
         "SPRINTS?",
@@ -16,7 +16,7 @@
     {
       "id": "term.phase",
       "use": "phase",
-      "definition": "One of the parts of a project. Evaluate an idea has four: Define, Analyse, Decide, Build; Understand a client has five: Frame, Understand the business, Understand users and intents, CX and UX research, Hypotheses and validation plan.",
+      "definition": "One of the parts of a project. Most have Define, Analyse, Decide and Build (Decide only when the path ends in a verdict); understanding a client's needs has five: Frame, Understand the business, Understand users and intents, CX and UX research, Hypotheses and validation plan.",
       "avoid": []
     },
     {

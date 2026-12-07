@@ -10,7 +10,7 @@
 
 import AnswerFeedback from './AnswerFeedback.jsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { X, Send, Square, Info, OctagonX, CircleHelp, History } from 'lucide-react'
 import HelpBrowser from '../help/HelpBrowser.jsx'
 import ProjectAudit from './ProjectAudit.jsx'
@@ -58,6 +58,7 @@ const animates = () => typeof window !== 'undefined' && typeof window.matchMedia
 
 export default function CopilotPanel() {
   const routerNavigate = useNavigate()
+  const { pathname } = useLocation()
   const [host, setHost] = useState(null)
   const [open, setOpen] = useState(false)
   const [localMessages, setLocalMessages] = useState([])
@@ -298,7 +299,9 @@ export default function CopilotPanel() {
 
   if (!open && !shown) return null
   // From the last answer, the project and what you already asked (user, 2026-12-06).
-  const quick = quickReplies({ kind: host?.kind ?? null, phase: host?.phase ?? null, item: host?.kind === 'sprint' ? host.latest?.() : null, messages, running: busy })
+  const inProject = host?.kind === 'sprint' || host?.kind === 'client'
+  const quick = quickReplies({ kind: host?.kind ?? null, phase: host?.phase ?? null, item: host?.kind === 'sprint' ? host.latest?.() : null, messages, running: busy,
+    path: pathname, statement: host?.kind === 'composer' ? host.composer?.()?.problemStatement ?? '' : '' })
 
   return (
     <aside
@@ -315,7 +318,8 @@ export default function CopilotPanel() {
       {/* Tabs (user, 2026-12-02): Ask Agent .0 and Help; Project audit next to Help (user, 2026-12-04). */}
       <header className="flex items-end gap-1 border-b border-line px-4 pt-3">
         <div role="tablist" aria-label="Agent .0 window" className="-mb-px flex">
-          {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp], ['audit', 'Project audit', History]].map(([id, label, Icon]) => (
+          {/* Project audit only inside a project (user, 2026-12-06). */}
+          {[['copilot', 'Ask Agent .0', null], ['help', 'Help', CircleHelp], ...(inProject ? [['audit', 'Project audit', History]] : [])].map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" id={`panel-tab-${id}`} aria-selected={tab === id} aria-controls={`panel-${id}`}
               data-pz-id="copilot.tab" data-pz-entity-id={id} onClick={() => setPanelTab(id)}
               className={`inline-flex h-12 items-center gap-1.5 border-b-4 px-4 text-body font-semibold text-heading transition-[border-color,color] duration-200 ease-out-soft ${tab === id ? 'border-copilot' : 'border-transparent hover:border-line-field'}`}>
@@ -332,7 +336,7 @@ export default function CopilotPanel() {
         <div role="tabpanel" id="panel-help" aria-labelledby="panel-tab-help" className="flex-1 overflow-y-auto px-4 py-3">
           <HelpBrowser />
         </div>
-      ) : tab === 'audit' ? (
+      ) : tab === 'audit' && inProject ? (
         <div role="tabpanel" id="panel-audit" aria-labelledby="panel-tab-audit" className="flex-1 overflow-y-auto px-4 py-3">
           <ProjectAudit host={host} />
         </div>
@@ -439,9 +443,11 @@ export default function CopilotPanel() {
 
       <div className="flex flex-col gap-3 border-t border-line bg-page px-4 py-4">
         <div className="flex flex-wrap gap-2">
+          {/* Whole questions for this page (user, 2026-12-06); a chip may send the command it stands for. */}
           {quick.map((q) => (
-            <button key={q} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q} disabled={busy} onClick={() => send(q)}
-              className="h-8 rounded-pill border border-copilot bg-page px-3 text-caption text-ink transition-colors duration-150 hover:bg-copilot-tint disabled:opacity-60">{q}</button>
+            <button key={q.send} type="button" data-pz-id="copilot.quick" data-pz-entity-id={q.send} disabled={busy} onClick={() => send(q.send)}
+              title={q.send !== q.label ? `Sends ${q.send}` : undefined}
+              className="min-h-8 rounded-pill border border-copilot bg-page px-3 py-1 text-left text-caption text-ink transition-colors duration-150 hover:bg-copilot-tint disabled:opacity-60">{q.label}</button>
           ))}
         </div>
         <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); send(input) }}>

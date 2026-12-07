@@ -570,7 +570,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
         {/* Left column: pain notes grid (40%) */}
         {showPainCol && (
           <TrayPanel as="h4" icon={MapPin} title="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} actions={badge} className="w-full md:w-[40%]"
-            trayClassName="grid grid-cols-2 gap-3 xl:grid-cols-3">
+            trayClassName="grid grid-cols-2 gap-3 2xl:grid-cols-3">
             <>
               {onAddPain && <AddPainCard onAdd={onAddPain} />}
               {(Array.isArray(stage2) ? stage2 : []).map((painPoint) => (
