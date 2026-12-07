@@ -210,7 +210,7 @@ describe('core tasks with no Agent .0 and no help', () => {
     store.items = [addHypothesis(base, { statement: 'We believe that patients phone because they cannot see the refill status.', type: 'user' }).item]
     app('/sprints/c1?phase=research')
     use(await screen.findByRole('radio', { name: 'Research plan' }))
-    expect(await screen.findByText(/Open hypotheses no question checks yet \(1\)/)).toBeTruthy()
+    expect((await screen.findByRole('heading', { name: /Open hypotheses no question checks yet/ })).textContent).toMatch(/yet\s*1$/)
     use(screen.getByRole('button', { name: 'Add a question' }))
     fireEvent.change(screen.getByLabelText(/What we need to learn/), { target: { value: 'How patients find out today that a refill is ready' } })
     use(screen.getByLabelText(/patients phone because they cannot see the refill status/))

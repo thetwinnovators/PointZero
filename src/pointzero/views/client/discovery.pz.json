@@ -1055,6 +1055,17 @@
       "explain": "The copy is the same Markdown the download saves, so client names stay masked when Anonymize is on."
     },
     {
+      "id": "research.plan.uncovered.copy",
+      "label": "Copy the open hypotheses",
+      "description": "The copy icon on the Open hypotheses no question checks yet panel.",
+      "does": "Copies the open hypotheses that no question checks yet, one per line, masked when Anonymize is on.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select the copy icon, then paste where you write the next questions.",
+      "explain": "Client names stay masked when Anonymize is on, the same as the plan's copy."
+    },
+    {
       "id": "research.plan.uncovered",
       "label": "Open hypotheses no question checks yet",
       "description": "The list under the plan.",

@@ -27,6 +27,8 @@ import {
 import { journeyFor, emotionCurve, painMap } from '../../core/journeys.js'
 import { researchPlan, planMarkdown } from '../../core/researchPlan.js'
 import CopyButton from '../../ui/CopyButton.jsx'
+import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
+import { maskClient } from '../../core/clientDiscovery.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { fileName, saveBlob } from '../sprint/downloads.js'
 import EntryCard from './EntryCard.jsx'
@@ -457,10 +459,13 @@ function PlanTable({ item, plan }) {
         </>
       ) : <p className="text-body text-ink">Accept research questions to build the plan.</p>}
       {plan.uncovered.length > 0 && (
-        <div className="flex flex-col gap-1.5" data-pz-id="research.plan.uncovered">
-          <h4 className="text-caption text-ink-soft">Open hypotheses no question checks yet ({plan.uncovered.length})</h4>
-          <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-ink">{plan.uncovered.map((h) => <li key={h.id}>{h.statement}</li>)}</ul>
-        </div>
+        // The shared panel: title and count on the header, a grey tray, a white card (user, 2026-12-07).
+        <TrayPanel id="plan-uncovered" as="h3" data-pz-id="research.plan.uncovered" title="Open hypotheses no question checks yet" count={plan.uncovered.length}
+          actions={<CopyButton pzId="research.plan.uncovered.copy" label="Copy the open hypotheses" text={plan.uncovered.map((h) => `- ${maskClient(h.statement, item)}`).join('\n')} />}>
+          <TrayCard>
+            <ul className="flex max-w-[110ch] list-disc flex-col gap-2 pl-5 text-body text-ink">{plan.uncovered.map((h) => <li key={h.id}>{h.statement}</li>)}</ul>
+          </TrayCard>
+        </TrayPanel>
       )}
     </section>
   )
