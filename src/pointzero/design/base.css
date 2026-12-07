@@ -148,6 +148,10 @@
   .pz-agent-button:not(:disabled):not([aria-disabled=true]):hover { filter: brightness(0.92); }
   .pz-agent-button:is(:disabled, [aria-disabled=true]) { background-image: none; }
 
+  /* The intent map's linked lines: the dashes run along the line. */
+  .pz-line-flow { animation: pz-dash 700ms linear infinite; }
+  @keyframes pz-dash { to { stroke-dashoffset: -10; } }
+
   /* AI-written text sits on a very light teal-to-magenta wash. */
   .pz-ai-wash { background-image: var(--gradient-ai-wash); }
 
@@ -296,6 +300,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .pz-spotlight-pulse { animation: none; }
+    .pz-line-flow { animation: none; }
     .pz-ripple { display: none; }
     .pz-skeleton { background-image: none; }
     .pz-cursor-born { animation: none; }

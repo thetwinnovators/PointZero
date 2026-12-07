@@ -857,6 +857,39 @@
       "explain": "A draft in a cell counts for nothing until you accept it."
     },
     {
+      "id": "users.map.lock",
+      "label": "Lock the connection view",
+      "description": "The lock at the top right of an intent map card, shown when you point at it.",
+      "does": "Keeps that card's links outlined and the rest faded while you scroll the map; press it again to unlock.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Point at a card, press the lock, then scroll to follow every line.",
+      "explain": "Escape also unlocks it."
+    },
+    {
+      "id": "users.map.locked",
+      "label": "Locked on",
+      "description": "The dark bar at the bottom of the screen while the connection view is locked.",
+      "does": "Names the card the view is locked on.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Unlock or Escape ends it.",
+      "explain": "It stays in view while you scroll."
+    },
+    {
+      "id": "users.map.unlock",
+      "label": "Unlock (Esc)",
+      "description": "The button in the Locked on bar.",
+      "does": "Ends the locked connection view.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Escape does the same.",
+      "explain": "The map goes back to showing links for the card you point at."
+    },
+    {
       "id": "research.cell.add",
       "label": "Add",
       "description": "The button at the bottom of each journey map cell.",

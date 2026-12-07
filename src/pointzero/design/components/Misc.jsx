@@ -17,7 +17,7 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
   // 'bar': the dark tab bar of a project page's sections, like Analyse's results (user, 2026-12-06).
   const bar = size === 'bar'
   return (
-    <div role="radiogroup" aria-label={label} className={bar ? 'pointer-events-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-lift' : `inline-flex bg-line p-0.5 ${lg ? 'rounded-xs' : 'rounded-md'}`}>
+    <div role="radiogroup" aria-label={label} className={bar ? 'pointer-events-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-lift' : `inline-flex bg-line p-0.5 ${lg ? 'rounded-xs' : 'rounded-card'}`}>
       {options.map((o) => {
         const Icon = o.icon
         const on = o.value === value

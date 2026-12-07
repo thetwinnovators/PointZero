@@ -57,7 +57,7 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
   const [editing, setEditing] = useState(false)
   const [f, setF] = useState({ title: item.title ?? '', ...parts })
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
-  const interests = interestsOf(item.evidenceSummary)
+  const interests = interestsOf(item.evidenceSummary).slice(0, 5)   // the top five (user, 2026-12-07)
   const edited = f.title !== item.title || f.problem !== parts.problem || f.target !== parts.target || f.wedge !== parts.wedge
   const approve = () => { setOpen(false); onApprove(item, edited ? { title: f.title.trim(), problemStatement: joinProposal(f) } : undefined) }
   const dismiss = () => { setOpen(false); onReject(item) }
