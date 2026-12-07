@@ -7,7 +7,8 @@
 // name, and they go to the web search set up in Settings. The research prompt
 // is built on this computer and only copied to your clipboard.
 import { useState } from 'react'
-import { ArrowRight, Copy, Globe, Search, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Copy, Globe, Search, X } from 'lucide-react'
+import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
 import { researchSearch } from '../../core/api.js'
 import { researchPrompt, webQueries } from '../../core/researchPrompt.js'
@@ -52,7 +53,7 @@ export default function GroupResearch({ item, title, items, onShow, headingId })
         <Button pzId="client.assumptions.show" variant="tertiary" size="sm" iconRight={ArrowRight} onClick={onShow}>Show me</Button>
         <Button pzId="client.assumptions.web" variant="secondary" size="sm" icon={Globe} aria-expanded={panel === 'web'} onClick={() => toggle('web')} disabled={!queries.length}
           title={queries.length ? 'Search the web for data that would confirm or rule these out' : 'Nothing here to search for'}>Research the web</Button>
-        <Button pzId="client.assumptions.prompt" variant="secondary" size="sm" icon={Sparkles} aria-expanded={panel === 'prompt'} onClick={() => toggle('prompt')}>Generate a research prompt</Button>
+        <Button pzId="client.assumptions.prompt" variant="secondary" size="sm" icon={PointIcon} aria-expanded={panel === 'prompt'} onClick={() => toggle('prompt')}>Generate a research prompt</Button>
       </GroupHeading>
 
       {panel === 'web' && (
