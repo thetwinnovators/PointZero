@@ -154,11 +154,19 @@ export default function OutputsPanel({ s, onShow, onRegenerate = null }) {
   }
   const close = () => { setOpen(false); setEditing(false); setSaid(null) }
 
-  const summary = `${counts.done} of ${counts.total} done${counts.stale ? `, ${counts.stale} stale` : ''}${counts.review ? `, ${counts.review} to review` : ''}`
+  const summary = `${counts.done} of ${counts.total} done${counts.review ? `, ${counts.review} to review` : ''}`
   return (
     <>
-      <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}
+        title={counts.stale ? `${counts.stale} ${counts.stale === 1 ? 'output is' : 'outputs are'} stale: made before something it depends on changed` : undefined}>
         Your outputs: {summary}
+        {/* A stale output is flagged on the button itself (user, 2026-12-06). */}
+        {counts.stale > 0 && (
+          <span data-pz-id="sprint.outputs.stale" className="-mr-1 inline-flex items-center gap-1 rounded-pill bg-drop-tint px-2 py-0.5 text-caption font-semibold text-heading">
+            <AlertTriangle size={14} strokeWidth={2} className="text-drop-accent" aria-hidden="true" />
+            {counts.stale} stale
+          </span>
+        )}
       </Button>
       <Dialog open={open} onClose={close} pzId="outputs.panel" width={editing ? 'max-w-[760px]' : 'max-w-[1100px]'} surface="bg-canvas" title={editing ? 'Edit your path' : 'Your outputs'}
         description={editing

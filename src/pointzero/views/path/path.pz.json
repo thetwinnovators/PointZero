@@ -1325,6 +1325,26 @@
       ],
       "help": "Run or generate it there.",
       "explain": "Nothing runs until you start it in that phase."
+    },
+    {
+      "id": "sprint.outputs.stale",
+      "label": "Stale",
+      "description": "The red flag on Your outputs, with how many outputs are stale.",
+      "does": "Shows that an output was made before something it depends on changed.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Open Your outputs to regenerate it, or keep it as it is.",
+      "explain": "A stale output is not wrong, only made from older inputs."
     }
   ]
 }

@@ -51,7 +51,7 @@ describe('Your outputs (CP-13)', () => {
     const onRegenerate = vi.fn()
     const changed = withOutputStatus({ ...start(), stage1: stage(1, 'a new framing') })
     const { unmount } = render(<Harness item={changed} onRegenerate={onRegenerate} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs: 1 of 3 done, 2 stale/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Your outputs: 1 of 3 dones*2 stale/ }))
     expect(within(row('painMap')).getByText('Stale')).toBeTruthy()
     expect(within(row('painMap')).getByText('Problem statement and framing changed after this was made. Regenerate?')).toBeTruthy()
     fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Regenerate Pain point map' }))
