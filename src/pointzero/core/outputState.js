@@ -21,7 +21,6 @@ import { register, isPending } from './hypotheses.js'
 import { openItems } from './review.js'
 import { projectTypeOf } from './questionnaire.js'
 import { isClientProject } from './clientDiscovery.js'
-import { hasIdeaPhases } from './clientIdea.js'
 import { stageStates } from './sprintFlow.js'
 
 // ── Content and fingerprints ────────────────────────────────────────────────
@@ -201,9 +200,10 @@ export function homeOf(item, key) {
   if (isClientProject(item)) {
     if (kind === 'section') return ref === 'clientProfile' ? 'frame' : ref === 'hypotheses' ? 'validate' : SECTIONS[ref]?.phase ?? null
     if (kind === 'view') return 'users'
-    // With the idea phases (user, 2026-12-06), the analysis outputs live there.
-    if (!hasIdeaPhases(item)) return null
-    if (kind === 'generator' && ref === 'followUpQuestions') return null
+    // The idea phases are tabs on a client project whose path needs them (user,
+    // 2026-12-07): the framing and the discovery questions in Define the
+    // problem, the analysis outputs in Analyse, Decide and Build.
+    if (kind === 'stage' && ref === 'stage1') return 'define'
   }
   // Personas and their empathy maps are in Define (user, 2026-12-03).
   if (!isClientProject(item) && (kind === 'view' || (kind === 'section' && ref === 'personas'))) return 'define'
@@ -211,6 +211,36 @@ export function homeOf(item, key) {
   if (kind === 'research') return 'decide'
   if (kind === 'generator') return { followUpQuestions: 'define', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null
   return null
+}
+
+/**
+ * The outputs this project uses: every step on its path that is not skipped,
+ * plus anything it already holds, so curating never hides work (user,
+ * 2026-12-07: "curate the tabs and customize the sub tabs to the user's
+ * intentions"). Edit path under Your outputs adds or removes them.
+ */
+export function outputsInUse(item) {
+  const plan = planOf(item)
+  // A project with no path of its own keeps everything (user, 2026-12-06).
+  if (plan.derived) return new Set(CATALOG.map((o) => o.key))
+  return new Set([
+    ...plan.steps.filter((s) => !s.skip).map((s) => s.key),
+    ...CATALOG.filter((o) => fingerprintOf(item, o.key)).map((o) => o.key),
+  ])
+}
+
+/** The phases the outputs in use are shown in. */
+export const phasesInUse = (item) => new Set([...outputsInUse(item)].map((k) => homeOf(item, k)).filter(Boolean))
+
+/**
+ * A phase's sub-tabs, curated: the ones whose outputs are in use, in their
+ * order. `outputs` maps a tab's value to its output keys; a tab with none is
+ * always kept. All of them when none is in use, so a phase is never empty.
+ */
+export function curatedTabs(item, tabs, outputs) {
+  const used = outputsInUse(item)
+  const kept = tabs.filter((t) => !outputs[t.value]?.length || outputs[t.value].some((k) => used.has(k)))
+  return kept.length ? kept : tabs
 }
 
 const pendingIn = (item, o) => {

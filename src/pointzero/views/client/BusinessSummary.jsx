@@ -1,5 +1,5 @@
 // src/pointzero/views/client/BusinessSummary.jsx — "What you have so far" in
-// Understand the business. Collapsible, and the choice is remembered in this
+// Business Understanding. Collapsible, and the choice is remembered in this
 // browser (user, 2026-12-02). The three counts sit in the header, so they stay
 // in view when it is closed; the details below are three columns, with the
 // empty Canvas blocks as chips so they read at a glance.

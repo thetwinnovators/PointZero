@@ -59,7 +59,7 @@ describe('workspace', () => {
     const gather = screen.getAllByRole('button', { name: 'Gather evidence' })
     expect(gather).toHaveLength(1)
     expect(gather[0].className).toMatch(/\bbg-action\b/)
-    fireEvent.click(screen.getByRole('tab', { name: /Analyse/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /Analyze/ }))
     expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=analyse')
     expect(document.querySelector('[data-pz-id="sprint.next-best-action"]').textContent).toBe('Gather evidence')   // elsewhere, the header leads there
     expect(screen.getByRole('button', { name: 'Re-run all stages' })).toBeTruthy()

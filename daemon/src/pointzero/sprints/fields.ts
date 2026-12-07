@@ -158,7 +158,7 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'hypotheses',          column: 'hypotheses_json',       kind: 'json', empty: [], sqlDefault: "'[]'" },
   // Each "Draft from Frame" run with the model's raw output, kept (newest 5).
   { key: 'hypothesisRuns',      column: 'hypothesis_runs_json',  kind: 'json', empty: [], sqlDefault: "'[]'" },
-  // Understand the business and intents (D3): Canvas cards, operations steps,
+  // Business Understanding and intents (D3): Canvas cards, operations steps,
   // stakeholders and business/user/UI intents (with links and conflicts), each
   // labelled with where it came from; model drafts stay Pending review.
   { key: 'businessModel',       column: 'business_model_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
@@ -169,7 +169,7 @@ export const FIELDS: readonly FieldSpec[] = [
   { key: 'valueProposition',    column: 'value_proposition_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
   // The model's raw answers when drafting those sections (newest 8).
   { key: 'discoveryRuns',       column: 'discovery_runs_json',   kind: 'json', empty: [], sqlDefault: "'[]'" },
-  // Personas and CX and UX research (D4): hypothesis personas, journey maps
+  // Personas and CX & UX research (D4): hypothesis personas, journey maps
   // with a label on every cell, heuristic review findings and the research
   // questions behind the research plan; and the description of the current UI
   // that the heuristic review reads.

@@ -11,7 +11,7 @@ import { computeVerdict, computeCompositeScore } from './shared.js'
 import { hasLiveAnswers, interviewView } from './interviewAnswers.js'
 
 export const PHASES = ['define', 'analyse', 'decide', 'build']
-export const PHASE_LABELS = { define: 'Define', analyse: 'Analyse', decide: 'Decide', build: 'Build' }
+export const PHASE_LABELS = { define: 'Define', analyse: 'Analyze', decide: 'Decide', build: 'Build' }
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
 

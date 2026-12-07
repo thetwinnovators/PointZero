@@ -11,6 +11,7 @@ import { trackerSummary } from './clientDiscovery.js'
 import { register, isPending } from './hypotheses.js'
 import { BUSINESS_SECTIONS, intentMap, pendingByPhase, entries, accepted, intentsOf } from './discovery.js'
 import { personasWithJourney } from './journeys.js'
+import { outputsInUse } from './outputState.js'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
@@ -27,31 +28,34 @@ export function nextClientAction(item) {
   if (pend.business) return { id: 'review-business', label: `Review ${plural(pend.business, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'business', onScreen: 'business' }
   if (pend.users) return { id: 'review-intents', label: `Review ${plural(pend.users, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'users', onScreen: 'users' }
   if (pend.research) return { id: 'review-research', label: `Review ${plural(pend.research, 'draft', 'drafts')}`, reason: 'Drafts count for nothing until you accept them.', phase: 'research', onScreen: 'research' }
+  // A draft step only for an output the project uses (user, 2026-12-07: tabs curated to the intents).
+  const used = outputsInUse(item)
+  const uses = (...keys) => keys.some((k) => used.has(k))
   const hs = register(item)
   const pendingH = hs.filter(isPending).length
   if (pendingH) {
     return { id: 'review-drafts', label: `Review ${plural(pendingH, 'drafted hypothesis', 'drafted hypotheses')}`, reason: 'Drafts add no confidence until you accept them.', phase: 'validate', onScreen: 'validate' }
   }
-  if (BUSINESS_SECTIONS.every((sec) => !entries(item, sec).length)) {
+  if (uses('businessModel', 'operations', 'stakeholders') && BUSINESS_SECTIONS.every((sec) => !entries(item, sec).length)) {
     return { id: 'draft-business', label: 'Draft the business model', reason: 'The problem is set: PointZero can draft how the client likely makes money, as hypotheses.', phase: 'business', section: 'canvas', onScreen: 'business' }
   }
-  if (!entries(item, 'intents').length) {
+  if (uses('intents') && !entries(item, 'intents').length) {
     return { id: 'draft-intents', label: 'Draft intents', reason: 'Next, what the business, its users and each screen are trying to do.', phase: 'users', onScreen: 'users' }
   }
-  if (!hs.length) {
+  if (uses('register') && !hs.length) {
     return { id: 'draft', label: 'Draft hypotheses', reason: 'PointZero can draft hypotheses to check with the client.', phase: 'validate', onScreen: 'validate' }
   }
   const gaps = intentMap(item).counts.gaps
-  if (gaps) {
+  if (gaps && uses('intents')) {
     return { id: 'gaps', label: `Close ${plural(gaps, 'gap', 'gaps')} in the intent map`, reason: 'An intent with nothing linked to it is a question to ask the client.', phase: 'users', onScreen: 'users' }
   }
-  if (intentsOf(item, 'user').length && !entries(item, 'personas').length) {
+  if (uses('personas') && intentsOf(item, 'user').length && !entries(item, 'personas').length) {
     return { id: 'draft-personas', label: 'Draft personas', reason: 'Your user intents describe kinds of people: PointZero can draft them as personas to check.', phase: 'users', onScreen: 'users' }
   }
-  if (accepted(item, 'personas').length && !personasWithJourney(item).length) {
+  if (uses('journey') && accepted(item, 'personas').length && !personasWithJourney(item).length) {
     return { id: 'draft-journey', label: 'Draft a journey map', reason: 'A persona is set: PointZero can draft how they likely move through the service.', phase: 'research', onScreen: 'research' }
   }
-  if (hs.some((h) => !isPending(h)) && !entries(item, 'questions').length) {
+  if (uses('researchPlan') && hs.some((h) => !isPending(h)) && !entries(item, 'questions').length) {
     return { id: 'draft-questions', label: 'Draft research questions', reason: 'What you need to learn to check the hypotheses, and the plan to learn it.', phase: 'research', onScreen: 'research' }
   }
   const t = trackerSummary(item)

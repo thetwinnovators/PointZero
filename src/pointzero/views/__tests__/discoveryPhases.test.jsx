@@ -63,11 +63,11 @@ const INTENTS = [
 
 beforeEach(() => { store.items = []; store.saved = []; llm.answer = ''; llm.calls = []; saved.files = [] })
 
-describe('Understand the business (phase 2)', () => {
+describe('Business Understanding (phase 2)', () => {
   it('Draft from Frame is the one primary; a card you add lands in its block and the summary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=business')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Understand the business' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Business Understanding' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()      // the screen's own button is the primary
     expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bbg-action\b/)
     expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(9)
@@ -115,7 +115,7 @@ describe("the header's draft step drafts, not only opens the phase", () => {
   it('opening Business by its tab does not draft', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=business')
-    await screen.findByRole('heading', { level: 2, name: 'Understand the business' })
+    await screen.findByRole('heading', { level: 2, name: 'Business Understanding' })
     await new Promise((r) => setTimeout(r, 50))
     expect(llm.calls).toHaveLength(0)
   })
@@ -157,7 +157,7 @@ describe('making a hypothesis from an entry shows where it went', () => {
   })
 })
 
-describe('Understand users and intents (phase 3, test 14)', () => {
+describe('Users & intents (phase 3, test 14)', () => {
   it('the Value Proposition Canvas: product and customer sides, a card you add lands in its block and the summary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=users')
@@ -180,7 +180,7 @@ describe('Understand users and intents (phase 3, test 14)', () => {
   it('the map shows gaps with a word and an icon, and every node reads as text', async () => {
     store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })], intents: INTENTS })]
     open('/sprints/c1?phase=users')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Understand users and intents' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Users & intents' })).toBeTruthy()
     const nodes = [...document.querySelectorAll('[data-pz-id="users.map.node"]')]
     expect(nodes).toHaveLength(4)
     expect(nodes.every((n) => n.tagName === 'BUTTON')).toBe(true)            // reachable by keyboard

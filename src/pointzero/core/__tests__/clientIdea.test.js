@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { hasIdeaPhases, clientPhases, checkedFacts } from '../clientIdea.js'
-import { homeOf } from '../outputState.js'
+import { homeOf, curatedTabs } from '../outputState.js'
+import { outputsForIntents } from '../intents.js'
+import { buildPath, pathPlanOf } from '../pathBuilder.js'
 import { discoveryDone, phaseStates } from '../sprintFlow.js'
 import { buildStageMessages } from '../prompts.js'
 
@@ -9,6 +11,8 @@ const client = (intents, extra = {}) => ({
   clientProfile: { clientName: 'Northwind', problemYours: 'Northwind patients keep phoning about refills.' },
   anonymize: { enabled: true, alias: 'Client A' },
   intakeAnswers: { intent: { value: intents } },
+  // The path the intents chose at the start.
+  pathPlan: pathPlanOf(buildPath(outputsForIntents(intents)), { by: 'you', change: 'chosen at the start', at: null }),
   hypotheses: [
     { id: 'h1', statement: 'We believe that Northwind patients phone because they cannot see refill status.', type: 'user', status: 'validated', outcome: '8 of 10 said so.', review: null },
     { id: 'h2', statement: 'We believe that staff answer most calls.', type: 'business', status: 'assumed', review: null },
@@ -17,20 +21,45 @@ const client = (intents, extra = {}) => ({
 })
 
 describe('the idea phases in a client project', () => {
-  it('come after the client phases only when the intents include a problem or an idea', () => {
-    expect(hasIdeaPhases(client(['client']))).toBe(false)
-    expect(hasIdeaPhases(client(['client', 'problem']))).toBe(true)
-    expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'business', 'users', 'research', 'validate', 'analyse', 'decide', 'build'])
+  it('are curated to the intents: Frame, then the tabs the path’s outputs are shown in, in order (user, 2026-12-07)', () => {
+    expect(hasIdeaPhases(client(['client']))).toBe(true)
+    expect(hasIdeaPhases({ id: 'i1' })).toBe(false)
+    // Understand a client's needs: no analysis, so no Analyse, Decide or Build.
+    expect(clientPhases(client(['client'])).map((p) => p.key)).toEqual(['frame', 'users', 'research', 'define', 'validate'])
+    // Plus Solve a problem: the framing in Define, the analysis, the PRD.
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.key)).toEqual(['frame', 'users', 'research', 'define', 'analyse', 'validate', 'build'])
+    // Validate an idea adds Decide, after the hypotheses.
+    expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'users', 'research', 'define', 'analyse', 'validate', 'decide'])
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 6)).toEqual(['Users & intents', 'CX & UX research', 'Problem Definition', 'Analyze', 'Hypotheses & validation plan'])
+    expect(clientPhases(client(['client'])).map((p) => p.n)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('keep a tab that holds work, even when the path does not need it', () => {
+    const item = client(['client'], { businessModel: [{ id: 'b1', block: 'customers', text: 'Patients', status: 'assumed' }] })
+    expect(clientPhases(item).map((p) => p.key)).toContain('business')
   })
 
   it('open Analyse on the client problem, and give the analysis outputs a home', () => {
     const item = client(['client', 'problem'])
     expect(discoveryDone(item)).toBe(true)
     expect(phaseStates(item).analyse.state).not.toBe('locked')
+    expect(homeOf(item, 'framing')).toBe('define')
+    expect(homeOf(item, 'interviewGuide')).toBe('define')
     expect(homeOf(item, 'concepts')).toBe('analyse')
     expect(homeOf(item, 'scorecard')).toBe('decide')
     expect(homeOf(item, 'prd')).toBe('build')
-    expect(homeOf(client(['client']), 'concepts')).toBeNull()
+  })
+
+  it('show every tab on a project with no path of its own (user, 2026-12-06: existing projects keep everything)', () => {
+    const { pathPlan, ...old } = client(['client']) // eslint-disable-line no-unused-vars
+    expect(clientPhases(old).map((p) => p.key)).toEqual(['frame', 'business', 'users', 'research', 'define', 'analyse', 'validate', 'decide', 'build'])
+  })
+
+  it('curate the sub-tabs to the outputs in use', () => {
+    const tabs = [{ value: 'journeys' }, { value: 'heuristics' }, { value: 'plan' }]
+    const map = { journeys: ['journey'], heuristics: ['usability'], plan: ['researchPlan'] }
+    expect(curatedTabs(client(['client']), tabs, map).map((t) => t.value)).toEqual(['plan'])
+    expect(curatedTabs(client(['client']), [{ value: 'heuristics' }], map).map((t) => t.value)).toEqual(['heuristics'])
   })
 
   it('tell the analysis what has been checked, masked', () => {

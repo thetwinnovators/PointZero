@@ -94,9 +94,9 @@ export const COVERAGE: Record<string, Coverage> = {
   intents: client('Intents and value'),
   valueProposition: client('Intents and value'),
   personas: client('Personas'),
-  journeys: client('CX and UX research'),
-  uxFindings: client('CX and UX research'),
-  uxSource: client('CX and UX research'),
+  journeys: client('CX & UX research'),
+  uxFindings: client('CX & UX research'),
+  uxSource: client('CX & UX research'),
   researchPlan: client('Research plan'),
   hypotheses: client('Hypothesis register and readiness'),
   // Left out on purpose

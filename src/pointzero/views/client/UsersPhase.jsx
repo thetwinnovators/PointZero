@@ -7,6 +7,7 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
+import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
 import { AlertTriangle, ArrowRight, CheckCheck, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
@@ -52,9 +53,19 @@ function ConflictForm({ item, from, onSave, onCancel }) {
   )
 }
 
+const VIEWS = [
+  { value: 'map', label: 'Intent map', icon: Network },
+  { value: 'value', label: 'Value proposition', icon: Target },
+  { value: 'personas', label: 'Personas', icon: UserRound },
+  { value: 'inventory', label: 'Screen inventory', icon: LayoutList },
+]
+
 export default function UsersPhase({ s, next }) {
   const { item } = s
-  const [view, setView] = useState('map')
+  // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
+  const tabs = curatedTabs(item, VIEWS, { map: ['intents'], value: ['valueProp'], personas: ['personas', 'empathyMap'], inventory: ['intents'] })
+  const [picked, setView] = useState('map')
+  const view = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(false)
   const [addingBlock, setAddingBlock] = useState(null)   // a Value Proposition Canvas block
   const [selected, setSelected] = useState(null)
@@ -98,14 +109,14 @@ export default function UsersPhase({ s, next }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-heading">Understand users and intents</h2>
+          <h2 className="text-h2 text-heading">Users & intents</h2>
           <p className="max-w-[130ch] text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
         </div>
 
         {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
       <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
           <Segmented pzId="users.view" label="Show" size="bar" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
-            options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'personas', label: 'Personas', icon: UserRound }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
+            options={tabs} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* PDF, HTML and Markdown, with PointZero's branding (user, 2026-12-06). */}
@@ -231,7 +242,7 @@ export default function UsersPhase({ s, next }) {
             <section aria-labelledby="personas-h" className="flex flex-col gap-4" data-pz-id="users.personas">
               <div className="flex flex-col gap-1">
                 <h3 id="personas-h" className="text-h3 text-heading">Personas ({personas.length})</h3>
-                <p className="max-w-[80ch] text-body text-ink">Short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX and UX research.</p>
+                <p className="max-w-[80ch] text-body text-ink">Short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX & UX research.</p>
               </div>
               {personas.length
                 ? <div className="grid gap-4 lg:grid-cols-2">{personas.map((e) => card(e))}</div>

@@ -22,7 +22,7 @@ describe('modes', () => {
     expect(isClientProject(createItem('t', 'p'))).toBe(false)
     expect(isClientProject({ title: 'old', projectMode: undefined })).toBe(false)
     expect(isClientProject(createItem('t', 'p', { mode: 'client_discovery' }))).toBe(true)
-    expect(CD_PHASES.map((p) => p.label)).toEqual(['Frame', 'Understand the business', 'Understand users and intents', 'CX and UX research', 'Hypotheses and validation plan'])
+    expect(CD_PHASES.map((p) => p.label)).toEqual(['Frame', 'Business Understanding', 'Users & intents', 'CX & UX research', 'Hypotheses & validation plan'])
   })
 })
 

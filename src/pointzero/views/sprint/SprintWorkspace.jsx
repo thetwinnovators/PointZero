@@ -270,7 +270,7 @@ export default function SprintWorkspace() {
               </div>
             )}
           </div>
-          <div className="px-8 pt-2">
+          <div className="px-10 pb-3 pt-4">
             <PhaseTabs phases={shown.map((p) => ({ id: p, label: PHASE_LABELS[p] }))} states={states} current={reviewing ? null : phase} onSelect={goTo}
               extra={(p) => <PhaseTeam members={team} phase={p} />} />
           </div>

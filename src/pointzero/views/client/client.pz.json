@@ -86,7 +86,7 @@
       "id": "client.run.need",
       "label": "Describe the interface",
       "description": "On the drafting bar when the usability review needs the interface described.",
-      "does": "Opens CX and UX research at Heuristic review, with the description box ready.",
+      "does": "Opens CX & UX research at Heuristic review, with the description box ready.",
       "help": "Describe the interface or add screenshots, then select Draft findings.",
       "explain": "The run skips this step rather than guess at an interface it has not seen.",
       "appearsOn": [

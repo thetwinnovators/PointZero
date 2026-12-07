@@ -25,7 +25,7 @@ import { draftFromFrame } from '../client/draftHypotheses.js'
 import { showToast } from '../../ui/toastStore.js'
 
 // The client sections a stale card can draft again (user, 2026-12-06: "Add a rerun button to the stale cards").
-// A journey needs its persona, so it is drafted again in CX and UX research.
+// A journey needs its persona, so it is drafted again in CX & UX research.
 const RERUN = { canvas: 'canvas', operations: 'operations', stakeholders: 'stakeholders', intents: 'intents', valueProp: 'valueProp', personas: 'personas', 'personas.empathy': 'personas', heuristics: 'heuristics', questions: 'questions', hypotheses: 'hypotheses' }
 
 // Each status: an icon, a word, a tinted pill and the card's edge, so done,
@@ -54,8 +54,8 @@ function StatusMark({ status, label }) {
 }
 
 const PHASE_NAME = {
-  define: 'Define', analyse: 'Analyse', decide: 'Decide', build: 'Build',
-  frame: 'Frame', business: 'Understand the business', users: 'Understand users and intents', research: 'CX and UX research', validate: 'Hypotheses and validation plan',
+  define: 'Define', analyse: 'Analyze', decide: 'Decide', build: 'Build',
+  frame: 'Frame', business: 'Business Understanding', users: 'Users & intents', research: 'CX & UX research', validate: 'Hypotheses & validation plan',
 }
 
 function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, onRerun }) {
@@ -146,7 +146,7 @@ function EditPath({ item, onSave, onCancel }) {
  * opens a phase; `onRegenerate(stageKey)` re-runs one analysis stage (idea
  * projects only).
  */
-export default function OutputsPanel({ s, onShow, onStart = null, onDraftAll = null, onRegenerate = null }) {
+export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate = null }) {
   const { item } = s
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -223,11 +223,8 @@ export default function OutputsPanel({ s, onShow, onStart = null, onDraftAll = n
                   return n ? <li key={st}><StatusMark status={st} label={`${STATUS[st]?.label ?? st}: ${n}`} /></li> : null
                 })}
               </ul>
-              {/* One process for every output not started yet (user, 2026-12-07). */}
-              {onDraftAll && counts.notStarted > 0 && (
-                <Button pzId="outputs.draft-all" variant="primary" size="sm" icon={PointIcon} className="ml-auto" onClick={() => { close(); onDraftAll() }}>Draft everything not started</Button>
-              )}
-              <Button pzId="outputs.edit" variant="secondary" size="sm" className={onDraftAll && counts.notStarted > 0 ? '' : 'ml-auto'} onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
+              {/* No "Draft everything" button (user, 2026-12-07): each output has its tab, and Start opens it. */}
+              <Button pzId="outputs.edit" variant="secondary" size="sm" className="ml-auto" onClick={() => { setSaid(null); setEditing(true) }}>Edit path: add or remove outputs</Button>
             </div>
             <p className="text-caption font-normal text-ink-soft">
               {summary}. {plan.derived ? 'This project was started before paths, so PointZero worked this path out from what it holds.' : `Path version ${plan.version}.`}

@@ -129,7 +129,7 @@ function business(it: SprintItem): string {
   const canvas = list(it, 'businessModel'), ops = list(it, 'operationsMap'), people = list(it, 'stakeholders')
   const head = pageHead('00', 'The business', canvas.length + ops.length + people.length
     ? `How the client is thought to make money, how work flows, and who has a say: hypotheses, each with where it came from.${pendingNote([...canvas, ...ops, ...people])}` : '')
-  if (!canvas.length && !ops.length && !people.length) return head + absent('The business is mapped in Understand the business.')
+  if (!canvas.length && !ops.length && !people.length) return head + absent('The business is mapped in Business Understanding.')
   return `${head}
     <h2>Business model</h2>${canvas.length ? entryTable(canvas, 'Canvas card') : '<p class="dim">No Canvas cards yet.</p>'}
     <h2>Operations</h2>${ops.length ? entryTable(ops, 'Step') : '<p class="dim">No steps yet.</p>'}
@@ -142,7 +142,7 @@ function intents(it: SprintItem): string {
   const conflicts = all.filter((e) => e['kind'] === 'conflict')
   const head = pageHead('00', 'Intents and value', all.length + value.length
     ? `What the business, its users and each screen are trying to do, where they pull against each other, and the value proposition.${pendingNote([...all, ...value])}` : '')
-  if (!all.length && !value.length) return head + absent('Intents are mapped in Understand users and intents.')
+  if (!all.length && !value.length) return head + absent('Intents are mapped in Users & intents.')
   return `${head}
     ${INTENT_KINDS.map(([k, label]) => { const l = all.filter((e) => e['kind'] === k); return `<h2>${esc(label)}</h2>${l.length ? entryTable(l, 'Intent') : '<p class="dim">None yet.</p>'}` }).join('')}
     ${conflicts.length ? `<h2>Conflicts</h2><table class="grid compact"><thead><tr><th>Between</th><th>Note</th></tr></thead><tbody>
@@ -154,16 +154,16 @@ function intents(it: SprintItem): string {
 function personas(it: SprintItem): string {
   const l = list(it, 'personas')
   const head = pageHead('00', 'Personas', l.length ? `Hypothesis personas: who the users are thought to be, in your words, not real quotes.${pendingNote(l)}` : '')
-  return l.length ? head + entryTable(l, 'Persona') : head + absent('Personas are drafted in Understand users and intents.')
+  return l.length ? head + entryTable(l, 'Persona') : head + absent('Personas are drafted in Users & intents.')
 }
 
 function research(it: SprintItem): string {
   const journeys = list(it, 'journeys'), findings = list(it, 'uxFindings')
   const ui = rec(it['uxSource'])
   const persona = new Map(list(it, 'personas').map((p) => [str(p['id']), str(p['text'])]))
-  const head = pageHead('00', 'CX and UX research', journeys.length + findings.length
+  const head = pageHead('00', 'CX & UX research', journeys.length + findings.length
     ? `Journey maps, with a label on every cell, and likely usability issues from a heuristic review.${pendingNote([...journeys, ...findings])}` : '')
-  if (!journeys.length && !findings.length && !str(ui['text'])) return head + absent('Journeys and the heuristic review are drafted in CX and UX research.')
+  if (!journeys.length && !findings.length && !str(ui['text'])) return head + absent('Journeys and the heuristic review are drafted in CX & UX research.')
   const stages = journeys.filter((e) => e['kind'] === 'stage')
   // A cell names its stage, not its persona: it belongs to its stage's persona.
   const stagePersona = new Map(stages.map((s) => [str(s['id']), str(s['personaId'])]))
@@ -180,7 +180,7 @@ function research(it: SprintItem): string {
 function researchPlan(it: SprintItem): string {
   const l = list(it, 'researchPlan')
   const head = pageHead('00', 'Research plan', l.length ? `What to learn from the client and users, and how.${pendingNote(l)}` : '')
-  return l.length ? head + entryTable(l, 'Question') : head + absent('Research questions are written in CX and UX research.')
+  return l.length ? head + entryTable(l, 'Question') : head + absent('Research questions are written in CX & UX research.')
 }
 
 function register(it: SprintItem): string {
@@ -192,7 +192,7 @@ function register(it: SprintItem): string {
     ? `Readiness to validate: ${count(accepted.length, 'hypothesis', 'hypotheses')}, ${open.length} open, ${accepted.length - open.length} resolved; ${gaps.length ? `no information yet on ${gaps.join(', ')}` : 'every area has at least one'}.${pendingNote(all)}`
     : ''
   const head = pageHead('00', 'Hypothesis register and readiness', lede)
-  if (!all.length) return head + absent('The register is filled in Hypotheses and validation plan.')
+  if (!all.length) return head + absent('The register is filled in Hypotheses & validation plan.')
   const typeLabel = (t: unknown): string => TYPES.find(([k]) => k === t)?.[1] ?? 'Business'
   return `${head}<table class="grid compact"><thead><tr><th>Hypothesis</th><th>Type</th><th>Status</th><th>Risk</th><th>How to check it</th></tr></thead><tbody>
     ${all.map((h) => {
@@ -241,7 +241,7 @@ function backgroundSection(it: SprintItem): string {
 }
 
 function findingsSection(it: SprintItem, fs: Finding[]): string {
-  if (!fs.length) return pageHead('00', 'What we found', '') + absent('Findings come from accepted hypotheses in Hypotheses and validation plan.')
+  if (!fs.length) return pageHead('00', 'What we found', '') + absent('Findings come from accepted hypotheses in Hypotheses & validation plan.')
   const part = (k: string, l: string[], cls = ''): string =>
     `<div class="f-part"><div class="f-k">${esc(k)}</div><div>${l.length ? l.map((e) => `<p${cls ? ` class="${cls}"` : ''}>${rich(e)}</p>`).join('') : '<p class="gap">Not recorded.</p>'}</div></div>`
   const block = (f: Finding): string => `<article class="finding">

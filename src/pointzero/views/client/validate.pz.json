@@ -2,7 +2,7 @@
   "pages": [
     {
       "id": "page.client.validate",
-      "title": "Hypotheses and validation plan",
+      "title": "Hypotheses & validation plan",
       "route": "/sprints/:id?phase=validate",
       "purpose": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Frame, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
       "phase": "Frame",

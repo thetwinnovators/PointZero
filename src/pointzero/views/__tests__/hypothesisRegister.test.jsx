@@ -75,7 +75,7 @@ describe('the register (CD-4)', () => {
   it('opens on phase 5 with an empty state, and Draft from Frame is the one primary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Hypotheses and validation plan' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Hypotheses & validation plan' })).toBeTruthy()
     expect(screen.getByText('No hypotheses yet')).toBeTruthy()
     // The header gives only the reason; the screen's own button is the primary (PZ-UX-011).
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()

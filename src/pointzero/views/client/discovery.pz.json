@@ -2,7 +2,7 @@
   "pages": [
     {
       "id": "page.client.business",
-      "title": "Understand the business",
+      "title": "Business Understanding",
       "route": "/sprints/:id?phase=business",
       "purpose": "Phase 2 of Understand a client: the business model as Business Model Canvas cards, how work flows from request to delivery, and who has a say. Each entry is a labelled hypothesis; you add them or have the model draft them from Frame, and turn the ones that matter into hypotheses to check.",
       "phase": "Frame",
@@ -12,7 +12,7 @@
     },
     {
       "id": "page.client.users",
-      "title": "Understand users and intents",
+      "title": "Users & intents",
       "route": "/sprints/:id?phase=users",
       "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
       "phase": "Frame",
@@ -22,7 +22,7 @@
     },
     {
       "id": "page.client.research",
-      "title": "CX and UX research",
+      "title": "CX & UX research",
       "route": "/sprints/:id?phase=research",
       "purpose": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
       "phase": "Frame",
@@ -36,7 +36,7 @@
     {
       "id": "business.section",
       "label": "Business model, Operations, Stakeholders",
-      "description": "The switch at the top of Understand the business.",
+      "description": "The switch at the top of Business Understanding.",
       "does": "Shows the Canvas, the operations steps or the stakeholder map.",
       "appearsOn": [
         "page.client.business"
@@ -47,7 +47,7 @@
     {
       "id": "business.draft",
       "label": "Draft from Frame",
-      "description": "The button at the top of Understand the business.",
+      "description": "The button at the top of Business Understanding.",
       "does": "Has the local model draft the part you are looking at (Canvas cards, operations steps or stakeholders) from Frame and the files you let it read. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
@@ -106,7 +106,7 @@
     {
       "id": "business.summary",
       "label": "What you have so far",
-      "description": "The panel above the Canvas in Understand the business.",
+      "description": "The panel above the Canvas in Business Understanding.",
       "does": "Counts the accepted cards, steps and stakeholders, and lists empty Canvas blocks, the stakeholders you have not heard from and the likely bottlenecks.",
       "appearsOn": [
         "page.client.business"
@@ -228,7 +228,7 @@
       "id": "discovery.entry.show-hypothesis",
       "label": "Show in the register",
       "description": "The link on an entry that has a hypothesis in the register.",
-      "does": "Opens Hypotheses and validation plan with the entry's latest hypothesis in view, focused and highlighted for two seconds.",
+      "does": "Opens Hypotheses & validation plan with the entry's latest hypothesis in view, focused and highlighted for two seconds.",
       "appearsOn": [
         "page.client.business",
         "page.client.users",
@@ -426,7 +426,7 @@
     {
       "id": "users.view",
       "label": "Intent map, Value proposition, Personas, Screen inventory",
-      "description": "The switch at the top of Understand users and intents.",
+      "description": "The switch at the top of Users & intents.",
       "does": "Shows the intent map, the Value Proposition Canvas, the personas or the screen inventory.",
       "appearsOn": [
         "page.client.users"
@@ -437,7 +437,7 @@
     {
       "id": "users.draft",
       "label": "Draft from Frame",
-      "description": "The button at the top of Understand users and intents.",
+      "description": "The button at the top of Users & intents.",
       "does": "Has the local model draft what you are looking at from Frame: business, user and UI intents, linked to each other, with any conflicts it sees; the Value Proposition Canvas cards; or personas from the user intents and the value proposition. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
@@ -559,7 +559,7 @@
     {
       "id": "users.gaps",
       "label": "Gaps and conflicts",
-      "description": "The column on the right of Understand users and intents.",
+      "description": "The column on the right of Users & intents.",
       "does": "Counts the intents, gaps and conflicts, and lists each gap.",
       "appearsOn": [
         "page.client.users"
@@ -714,7 +714,7 @@
     {
       "id": "users.personas",
       "label": "Personas",
-      "description": "The persona cards in Understand users and intents.",
+      "description": "The persona cards in Users & intents.",
       "does": "Lists the accepted personas, each with its user intents and its label.",
       "appearsOn": [
         "page.client.users"
@@ -723,7 +723,7 @@
         "hypothesis"
       ],
       "help": "Read the cards; edit one, or make a hypothesis from it to check with real users.",
-      "explain": "Their journeys are drawn in CX and UX research.",
+      "explain": "Their journeys are drawn in CX & UX research.",
       "reveal": {
         "click": "users.view",
         "entity": "personas"
@@ -748,7 +748,7 @@
     {
       "id": "research.view",
       "label": "Journey maps, Pain points, Heuristic review, Research plan",
-      "description": "The switch at the top of CX and UX research.",
+      "description": "The switch at the top of CX & UX research.",
       "does": "Shows a persona's journey map, the pain point map, the heuristic review or the research plan.",
       "appearsOn": [
         "page.client.research"
@@ -770,7 +770,7 @@
     {
       "id": "research.draft",
       "label": "Draft the journey, Draft findings, Draft questions",
-      "description": "The draft button at the top of CX and UX research.",
+      "description": "The draft button at the top of CX & UX research.",
       "does": "Has the local model draft the journey for the persona, usability findings from your description of the interface, or research questions from the open hypotheses. Each draft is Pending review.",
       "affects": "The journey map, the findings, the questions and the Review queue.",
       "appearsOn": [

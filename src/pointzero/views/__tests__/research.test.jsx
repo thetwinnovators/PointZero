@@ -1,4 +1,4 @@
-// Personas in phase 3 and the CX and UX research phase (Client Discovery
+// Personas in phase 3 and the CX & UX research phase (Client Discovery
 // update §3.3, §3.4, CD-8 to CD-10; D4): persona cards say they are a
 // hypothesis, a drafted journey waits for review in the grid, screenshots are
 // offered only with a vision model chosen in Settings, and what you write
@@ -57,7 +57,7 @@ describe('personas (phase 3)', () => {
   })
 })
 
-describe('CX and UX research (phase 4)', () => {
+describe('CX & UX research (phase 4)', () => {
   const persona = e('dx_p', { kind: 'personas', text: 'Shift worker', intentIds: ['in_u'] })
 
   it('a drafted journey waits in the grid as Pending review, and counts for nothing until accepted', async () => {

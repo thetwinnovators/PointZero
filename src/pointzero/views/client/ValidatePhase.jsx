@@ -83,7 +83,7 @@ export default function ValidatePhase({ s, next }) {
   return (
       <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-heading">Hypotheses and validation plan</h2>
+          <h2 className="text-h2 text-heading">Hypotheses & validation plan</h2>
           <p className="max-w-[130ch] text-body text-ink">Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
         </div>
 

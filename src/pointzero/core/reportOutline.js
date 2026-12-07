@@ -37,7 +37,7 @@ const CLIENT = [
   { key: 'business', title: 'The business', done: (it) => ['businessModel', 'operationsMap', 'stakeholders'].some((k) => has(it[k])) },
   { key: 'intents', title: 'Intents and value', done: (it) => has(it.intents) || has(it.valueProposition) },
   { key: 'personas', title: 'Personas', done: (it) => has(it.personas) },
-  { key: 'research', title: 'CX and UX research', done: (it) => has(it.journeys) || has(it.uxFindings) || has(it.uxSource?.text) },
+  { key: 'research', title: 'CX & UX research', done: (it) => has(it.journeys) || has(it.uxFindings) || has(it.uxSource?.text) },
   { key: 'plan', title: 'Research plan', done: (it) => has(it.researchPlan) },
   { key: 'register', title: 'Hypothesis register and readiness', done: (it) => has(it.hypotheses) },
 ]

@@ -153,12 +153,13 @@ describe('where an output is shown', () => {
     expect(homeOf(idea, 'personas')).toBe('define')
   })
 
-  it('in a client project, sections have their phase; analysis stages do not yet', () => {
+  it('in a client project, sections have their phase, the framing is in Define and the analysis in its own phases', () => {
     const client = { projectMode: 'client_discovery' }
     expect(homeOf(client, 'tracker')).toBe('frame')
     expect(homeOf(client, 'journey')).toBe('research')
     expect(homeOf(client, 'register')).toBe('validate')
-    expect(homeOf(client, 'painMap')).toBeNull()
+    expect(homeOf(client, 'framing')).toBe('define')
+    expect(homeOf(client, 'painMap')).toBe('analyse')
   })
 
   it('the content an output is made of', () => {

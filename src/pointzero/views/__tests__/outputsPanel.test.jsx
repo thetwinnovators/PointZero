@@ -42,7 +42,7 @@ describe('Your outputs (CP-13)', () => {
     const onShow = vi.fn()
     render(<Harness item={start()} onShow={onShow} />)
     fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
-    fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Show me: Analyse' }))
+    fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Show me: Analyze' }))
     expect(onShow).toHaveBeenCalledWith('analyse')
     expect(screen.queryByRole('dialog')).toBeNull()
   })

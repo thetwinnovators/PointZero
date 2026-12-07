@@ -22,7 +22,7 @@
     {
       "id": "page.client.users",
       "kind": "pages",
-      "label": "Understand users and intents",
+      "label": "Understand users & intents",
       "text": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
       "page": "page.client.users",
       "route": "/sprints/:id?phase=users"
@@ -30,7 +30,7 @@
     {
       "id": "page.client.research",
       "kind": "pages",
-      "label": "CX and UX research",
+      "label": "CX & UX research",
       "text": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
       "page": "page.client.research",
       "route": "/sprints/:id?phase=research"
@@ -38,7 +38,7 @@
     {
       "id": "page.client.validate",
       "kind": "pages",
-      "label": "Hypotheses and validation plan",
+      "label": "Hypotheses & validation plan",
       "text": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Frame, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
       "page": "page.client.validate",
       "route": "/sprints/:id?phase=validate"

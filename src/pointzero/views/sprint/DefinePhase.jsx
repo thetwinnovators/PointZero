@@ -30,6 +30,8 @@ import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
 import { buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
 import { validateNewSprint } from '../../core/newSprint.js'
 import { hasOutput } from '../../core/sprintFlow.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
+import { curatedTabs } from '../../core/outputState.js'
 import { askCopilot } from '../../core/copilot/host.js'
 
 function ProblemCard({ s }) {
@@ -619,8 +621,16 @@ function Page({ id, part, children }) {
 
 export default function DefinePhase({ s }) {
   const { item } = s
+  // In a client project (user, 2026-12-07: "Problem Definition" tab) only the
+  // problem and the interview, and of those only what the path uses
+  // ("customize the sub tabs to the user's intentions"): personas, intents
+  // and files have their own tabs there.
+  const client = isClientProject(item)
+  const parts = client
+    ? curatedTabs(item, DEFINE_PARTS.filter((p) => p.id === 'problem' || p.id === 'interview').map((p) => ({ ...p, value: p.id })), { problem: ['framing'], interview: ['interviewGuide'] })
+    : DEFINE_PARTS
   const [params] = useSearchParams()
-  const [part, setPart] = useState(() => DEFINE_PARTS.some((p) => p.id === params.get('part')) ? params.get('part') : params.get('file') ? 'documents' : DEFINE_PARTS[0].id)
+  const [part, setPart] = useState(() => parts.some((p) => p.id === params.get('part')) ? params.get('part') : params.get('file') && !client ? 'documents' : parts[0].id)
   const root = useRef(null)
   // The guide or Agent .0 reached a control on another part: open that part.
   useEffect(() => {
@@ -639,9 +649,9 @@ export default function DefinePhase({ s }) {
   return (
     <SectionLook.Provider value="panel">
     <div className="flex flex-col gap-4">
-      <h2 className="text-h2 text-heading">Define</h2>
+      <h2 className="text-h2 text-heading">{client ? 'Problem Definition' : 'Define'}</h2>
       <div role="tablist" aria-label="Parts of Define" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-raised">
-        {DEFINE_PARTS.map((p) => {
+        {parts.map((p) => {
           const on = part === p.id
           return (
             <button key={p.id} type="button" role="tab" id={`define-tab-${p.id}`} aria-selected={on} aria-controls={`define-part-${p.id}`}
@@ -669,10 +679,10 @@ export default function DefinePhase({ s }) {
         <Page id="interview" part={part}>
           <QuestionsAndAnswers s={s} />
           {/* Personas with their empathy maps (user, 2026-12-03). */}
-          <SprintPersonas s={s} />
+          {!client && <SprintPersonas s={s} />}
         </Page>
-        <Page id="intent" part={part}><IntentDiscovery s={s} /></Page>
-        <Page id="documents" part={part}><AttachmentsPanel s={s} /></Page>
+        {!client && <Page id="intent" part={part}><IntentDiscovery s={s} /></Page>}
+        {!client && <Page id="documents" part={part}><AttachmentsPanel s={s} /></Page>}
       </div>
     </div>
     </SectionLook.Provider>

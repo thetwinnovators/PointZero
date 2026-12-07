@@ -1,4 +1,4 @@
-// Personas and phase 4, CX and UX research (Client Discovery update §3.3,
+// Personas and phase 4, CX & UX research (Client Discovery update §3.3,
 // §3.4, CD-8 to CD-10; D4 answers 2026-12-02): what the model may and may not
 // write, drafts that count for nothing until accepted, a persona taking its
 // journey with it, the emotion line and pain point map from accepted cells

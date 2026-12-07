@@ -8,6 +8,7 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
+import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
 import { ArrowDown, Building, Plus, Square, Users, Workflow, CheckCheck } from 'lucide-react'
@@ -56,7 +57,10 @@ const AREA = {
 
 export default function BusinessPhase({ s, next }) {
   const { item } = s
-  const [section, setSection] = useState('canvas')
+  // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
+  const tabs = curatedTabs(item, TABS, { canvas: ['businessModel'], operations: ['operations'], stakeholders: ['stakeholders'] })
+  const [picked, setSection] = useState('canvas')
+  const section = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(null)        // 'operations' | 'stakeholders' | a Canvas block key
   // "Add what they said" records the client's answer; anything else you add is your own inference until you say otherwise (usability test, 2026-12-03).
   const [fromClient, setFromClient] = useState(false)
@@ -90,14 +94,14 @@ export default function BusinessPhase({ s, next }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
         <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-heading">Understand the business</h2>
+          <h2 className="text-h2 text-heading">Business Understanding</h2>
           <p className="max-w-[130ch] text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
         </div>
 
         {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
       <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
           <Segmented pzId="business.section" label="Show" size="bar" value={section} onChange={(v) => { setSection(v); setAdding(null) }}
-            options={TABS.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
+            options={tabs.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex-1" />

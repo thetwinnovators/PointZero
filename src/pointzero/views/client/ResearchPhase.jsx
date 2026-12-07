@@ -10,6 +10,7 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
+import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -108,7 +109,10 @@ function EmotionLine({ curve }) {
 
 export default function ResearchPhase({ s, next }) {
   const { item } = s
-  const [tab, setTab] = useState(next === 'draft-questions' ? 'plan' : 'journeys')
+  // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
+  const tabs = curatedTabs(item, TABS, { journeys: ['journey'], pains: ['journey', 'painMap'], heuristics: ['usability'], plan: ['researchPlan'] })
+  const [picked, setTab] = useState(next === 'draft-questions' ? 'plan' : 'journeys')
+  const tab = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(null)        // 'stage' | { stageId, lane } | 'heuristics' | 'questions'
   const personas = entries(item, 'personas').filter((e) => !isPending(e))
   const [personaPick, setPersona] = useState(null)
@@ -168,7 +172,7 @@ export default function ResearchPhase({ s, next }) {
     },
     'draft-questions': () => { if (draft.drafting || !register(item).some((h) => !isPending(h) && OPEN_STATUSES.includes(h.status))) return; setTab('plan'); setAdding(null); draft.start(SECTION_OF.plan, {}) },
   })
-  const why = tab === 'journeys' ? 'Accept a persona first, in Understand users and intents.' : tab === 'heuristics' ? 'Describe the interface first.' : 'Add hypotheses to the register first.'
+  const why = tab === 'journeys' ? 'Accept a persona first, in Users & intents.' : tab === 'heuristics' ? 'Describe the interface first.' : 'Add hypotheses to the register first.'
   // The Draft button is the main call on a tab that has nothing yet, so starting is easy to find (user, 2026-12-07).
   const primaryDraft = (tab === 'journeys' && next === 'draft-journey') || (tab === 'plan' && next === 'draft-questions') || (tab === 'heuristics' && !list.length && !drafts.length)
 
@@ -176,7 +180,7 @@ export default function ResearchPhase({ s, next }) {
     <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
       options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem] h-10! text-caption!" />
   )
-  const noPersona = <EmptyState icon={UserRound} title="No personas yet">A journey belongs to a persona. Add or draft personas in Understand users and intents, under Personas, and accept them.</EmptyState>
+  const noPersona = <EmptyState icon={UserRound} title="No personas yet">A journey belongs to a persona. Add or draft personas in Users & intents, under Personas, and accept them.</EmptyState>
 
   // The persona and actions; on a drawn journey map they sit in the map's title row (user, 2026-12-06).
   const tools = (
@@ -199,13 +203,13 @@ export default function ResearchPhase({ s, next }) {
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h2 className="text-h2 text-heading">CX and UX research</h2>
+        <h2 className="text-h2 text-heading">CX & UX research</h2>
         <p className="max-w-[130ch] text-body text-ink">How each persona likely moves through the client&apos;s service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users.</p>
       </div>
 
       {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
       <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
-        <Segmented pzId="research.view" label="Show" size="bar" value={tab} onChange={(v) => { setTab(v); setAdding(null) }} options={TABS} />
+        <Segmented pzId="research.view" label="Show" size="bar" value={tab} onChange={(v) => { setTab(v); setAdding(null) }} options={tabs} />
       </div>
       {/* Persona and actions; on a drawn journey map they move into its title row (user, 2026-12-06). */}
       {!(tab === 'journeys' && personaId && journey.stages.length > 0) && <div className="flex flex-wrap items-end gap-2">{tools}</div>}

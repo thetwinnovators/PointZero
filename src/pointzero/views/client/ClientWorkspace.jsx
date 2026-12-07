@@ -63,12 +63,13 @@ import { useClientRun } from './useClientRun.js'
 import { useTeam } from '../team/presence.js'
 import { clientPhases, IDEA_KEYS } from '../../core/clientIdea.js'
 import { phaseStates as ideaPhaseStates } from '../../core/sprintFlow.js'
+import DefinePhase from '../sprint/DefinePhase.jsx'
 import AnalysePhase from '../sprint/AnalysePhase.jsx'
 import DecidePhase from '../sprint/DecidePhase.jsx'
 import BuildPhase from '../sprint/BuildPhase.jsx'
 
-// Analyse, Decide and Build follow when the intents include solving a problem or validating an idea (core/clientIdea.js).
-const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
+// Problem Definition, Analyse, Decide and Build are tabs on every client project (core/clientIdea.js, user 2026-12-07).
+const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase, define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 
 /** Each phase's state on the stepper. */
 function phaseStates(item, current, running) {
@@ -170,12 +171,12 @@ export default function ClientWorkspace({ s, headRef }) {
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
             <OpenAssumptions item={item} goTo={goTo} />
-            <OutputsPanel s={s} onShow={goTo} onDraftAll={run.state?.running ? null : run.start} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home) }} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
+            <OutputsPanel s={s} onShow={goTo} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home) }} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
             <ReportButton item={item} latest={s.latest} />
             <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
           </div>
         </div>
-        <div className="px-8 pt-2">
+        <div className="px-10 pb-3 pt-4">
           <PhaseTabs phases={phases.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase, s.running)} current={reviewing ? null : phase} onSelect={goTo}
             extra={(p) => <PhaseTeam members={team} phase={p} />} />
         </div>

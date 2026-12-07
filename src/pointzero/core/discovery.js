@@ -112,7 +112,7 @@ export const HEARD = [
 ]
 const optLabel = (opts, v) => opts.find((o) => o.value === v)?.label ?? ''
 
-// ── Personas and CX and UX research (D4, §3.3, §3.4, CD-8 to CD-10) ──────────
+// ── Personas and CX & UX research (D4, §3.3, §3.4, CD-8 to CD-10) ──────────
 
 /** The lanes of a journey map (D4 answer, 2026-12-02), and the hypothesis type a cell becomes. */
 export const LANES = [
@@ -741,7 +741,7 @@ export function discoveryFacts(item, { limit = 6 } = {}) {
   const stages = accepted(item, 'journeys').filter((e) => e.kind === 'stage').length
   const pains = accepted(item, 'journeys').filter((e) => e.kind === 'cell' && e.lane === 'pain').length
   const findings = accepted(item, 'heuristics').length, questions = accepted(item, 'questions').length
-  if (stages || findings || questions) lines.push(`CX and UX research: ${stages} journey stages, ${pains} pain points, ${findings} heuristic review findings (hypotheses), ${questions} research questions.`)
+  if (stages || findings || questions) lines.push(`CX & UX research: ${stages} journey stages, ${pains} pain points, ${findings} heuristic review findings (hypotheses), ${questions} research questions.`)
   const map = intentMap(item)
   if (map.counts.intents) lines.push(`Intent map (computed by PointZero): ${map.business.length} business, ${map.user.length} user, ${map.ui.length} UI intents; ${map.counts.gaps} gaps, ${map.counts.conflicts} conflicts marked.`)
   return lines.length ? lines.join('\n') : 'Business model, operations, stakeholders, intents, value proposition, personas and research: none yet.'
