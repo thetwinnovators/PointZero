@@ -8,3 +8,7 @@
 import { createContext } from 'react'
 
 export const ClassicContext = createContext(false)
+
+// Inside a project, page buttons are 40 px with 14 px text (user, 2026-12-06:
+// "make all project buttons 40px with smaller font"); set by the project workspaces.
+export const ProjectContext = createContext(false)

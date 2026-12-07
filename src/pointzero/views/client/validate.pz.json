@@ -50,6 +50,17 @@
       "explain": "A hypothesis you write counts straight away; its confidence follows where it came from."
     },
     {
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "id": "validate.accept-all",
+      "label": "Accept all",
+      "description": "Accept all, beside Drafts to review, with how many drafts wait.",
+      "does": "Accepts every drafted hypothesis at once, so they join the register.",
+      "help": "Read the drafts first; accepted hypotheses still need checking with the client or real users.",
+      "explain": "Accepting makes a draft count; it is still a hypothesis until it is checked."
+    },
+    {
       "id": "validate.form.statement",
       "label": "Statement",
       "description": "The first box in the hypothesis form.",

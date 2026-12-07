@@ -9,7 +9,7 @@
 import { useContext } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { ClassicContext } from './classic.js'
+import { ClassicContext, ProjectContext } from './classic.js'
 
 // Motion: colour, shadow and a 1 px press, 150 ms on the soft ease-out curve.
 // Button text is semibold (user, 2026-12-03). Square corners (user, 2026-12-05).
@@ -43,10 +43,13 @@ const SIZES = {
   sm: 'h-8 px-3 text-caption',
   icon: 'h-8 w-8 text-body',
 }
+// In a project the 48 px and 40 px sizes become 40 px with 14 px text.
+const PROJECT = 'h-10 px-4 text-caption'
 
-function buttonClass({ variant = 'secondary', size = 'md', className = '', classic = false } = {}) {
+function buttonClass({ variant = 'secondary', size = 'md', className = '', classic = false, project = false } = {}) {
   const look = (classic && CLASSIC[variant]) || VARIANTS[variant] || VARIANTS.secondary
-  return `${BASE} ${look} ${SIZES[size] ?? SIZES.md} ${className}`
+  const sized = project && ['lg', 'md', 'inner'].includes(size ?? 'md') ? PROJECT : SIZES[size] ?? SIZES.md
+  return `${BASE} ${look} ${sized} ${className}`
 }
 
 export default function Button({
@@ -54,7 +57,8 @@ export default function Button({
   to, type = 'button', disabled, className = '', children, ...rest
 }) {
   const classic = useContext(ClassicContext)
-  const cls = buttonClass({ variant, size, className, classic })
+  const project = useContext(ProjectContext)
+  const cls = buttonClass({ variant, size, className, classic, project })
   const content = (
     <>
       {loading

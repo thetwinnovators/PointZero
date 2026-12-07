@@ -9,6 +9,7 @@
 import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import { isPractice } from '../../core/practice.js'
 import { useEffect, useRef } from 'react'
+import { ProjectContext } from '../../design/components/classic.js'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRight, AlertOctagon, X, LayoutGrid } from 'lucide-react'
@@ -197,7 +198,8 @@ export default function SprintWorkspace() {
   }
 
   // Understand a client has its own phases and header (Client Discovery D1).
-  if (isClientProject(item)) return <ClientWorkspace s={s} headRef={headRef} />
+  // Project buttons are 40 px with 14 px text (user, 2026-12-06).
+  if (isClientProject(item)) return <ProjectContext.Provider value><ClientWorkspace s={s} headRef={headRef} /></ProjectContext.Provider>
 
   const verdict = itemVerdict(item)
   const states = phaseStates(item, { running: s.running })
@@ -223,6 +225,7 @@ export default function SprintWorkspace() {
   return (
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
+      <ProjectContext.Provider value>
       <div className="flex flex-col">
         <div ref={headRef} className="sticky top-16 z-20 bg-page shadow-raised">
           {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
@@ -324,6 +327,7 @@ export default function SprintWorkspace() {
           <FlagDialog s={s} onFlagged={(r) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); n.set('item', r.id); return n })} />
         </WorkspaceBody>
       </div>
+      </ProjectContext.Provider>
     </TechFrame>
   )
 }

@@ -12,7 +12,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useShownHypothesis } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { Lightbulb, Plus, Square } from 'lucide-react'
+import { CheckCheck, Lightbulb, Plus, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
@@ -112,9 +112,16 @@ export default function ValidatePhase({ s, next }) {
 
         {drafts.length > 0 && (
           <section aria-labelledby="drafts-h" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h3 id="drafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <div className="flex flex-col gap-0.5">
+                <h3 id="drafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+                <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+              </div>
+              {/* Accept every draft at once (user, 2026-12-06); each stays a hypothesis to check. */}
+              <Button pzId="validate.accept-all" variant="primary" icon={CheckCheck}
+                onClick={() => save((it) => drafts.reduce((acc, h) => acceptDraft(acc, h.id), it))}>
+                Accept all ({drafts.length})
+              </Button>
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{drafts.map(card)}</div>
           </section>
