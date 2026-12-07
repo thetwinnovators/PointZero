@@ -1305,6 +1305,26 @@
       "reveal": {
         "click": "path.edit"
       }
+    },
+    {
+      "id": "outputs.start",
+      "label": "Start",
+      "description": "Start, on an output card that is not started yet.",
+      "does": "Opens the phase where that output is made.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Run or generate it there.",
+      "explain": "Nothing runs until you start it in that phase."
     }
   ]
 }

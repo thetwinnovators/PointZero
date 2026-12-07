@@ -10,7 +10,7 @@
 // Statuses come from outputState.js (code); this file only shows them.
 
 import { useMemo, useState } from 'react'
-import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, X } from 'lucide-react'
+import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, Play, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import PathScreen from './PathScreen.jsx'
@@ -72,9 +72,17 @@ function Row({ item, row, client, busy, onShow, onRegenerate, onKeep }) {
       {(row.home || canRegenerate || row.status === 'stale') && (
         <div className="flex flex-wrap gap-2">
           {row.home && (
-            <Button pzId="outputs.show" data-pz-entity-id={row.key} size="sm" variant="tertiary" onClick={() => onShow(row.home)}>
-              Show me: {PHASE_NAME[row.home] ?? row.home}
-            </Button>
+            row.status === 'not-started' && !row.skip ? (
+              // Not started: Start opens the phase that makes it (user, 2026-12-06).
+              <Button pzId="outputs.start" data-pz-entity-id={row.key} size="sm" variant="secondary" icon={Play} onClick={() => onShow(row.home)}
+                title={`Opens ${PHASE_NAME[row.home] ?? row.home}, where it is made`}>
+                Start: {PHASE_NAME[row.home] ?? row.home}
+              </Button>
+            ) : (
+              <Button pzId="outputs.show" data-pz-entity-id={row.key} size="sm" variant="tertiary" onClick={() => onShow(row.home)}>
+                Show me: {PHASE_NAME[row.home] ?? row.home}
+              </Button>
+            )
           )}
           {canRegenerate && (
             <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant={row.status === 'stale' ? 'secondary' : 'tertiary'} aria-label={`Regenerate ${row.name}`} onClick={() => onRegenerate(row.ref)}>

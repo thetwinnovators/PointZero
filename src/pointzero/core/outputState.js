@@ -21,6 +21,7 @@ import { register, isPending } from './hypotheses.js'
 import { openItems } from './review.js'
 import { projectTypeOf } from './questionnaire.js'
 import { isClientProject } from './clientDiscovery.js'
+import { hasIdeaPhases } from './clientIdea.js'
 import { stageStates } from './sprintFlow.js'
 
 // ── Content and fingerprints ────────────────────────────────────────────────
@@ -200,10 +201,12 @@ export function homeOf(item, key) {
   if (isClientProject(item)) {
     if (kind === 'section') return ref === 'clientProfile' ? 'frame' : ref === 'hypotheses' ? 'validate' : SECTIONS[ref]?.phase ?? null
     if (kind === 'view') return 'users'
-    return null
+    // With the idea phases (user, 2026-12-06), the analysis outputs live there.
+    if (!hasIdeaPhases(item)) return null
+    if (kind === 'generator' && ref === 'followUpQuestions') return null
   }
   // Personas and their empathy maps are in Define (user, 2026-12-03).
-  if (kind === 'view' || (kind === 'section' && ref === 'personas')) return 'define'
+  if (!isClientProject(item) && (kind === 'view' || (kind === 'section' && ref === 'personas'))) return 'define'
   if (kind === 'stage') return ref === 'stage5' ? 'decide' : 'analyse'
   if (kind === 'research') return 'decide'
   if (kind === 'generator') return { followUpQuestions: 'define', competitiveResearch: 'analyse', prdNotes: 'build', buildKit: 'build' }[ref] ?? null

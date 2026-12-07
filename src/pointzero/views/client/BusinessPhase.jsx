@@ -10,7 +10,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { ArrowDown, Building, Plus, Square, Users, Workflow } from 'lucide-react'
+import { ArrowDown, Building, Plus, Square, Users, Workflow, CheckCheck } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -122,9 +122,12 @@ export default function BusinessPhase({ s, next }) {
 
         {drafts.length > 0 && (
           <section aria-labelledby="bdrafts-h" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h3 id="bdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+              <div className="flex flex-col gap-0.5">
+                <h3 id="bdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+                <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+              </div>
+              <Button pzId="business.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>

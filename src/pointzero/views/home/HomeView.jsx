@@ -225,15 +225,17 @@ export default function HomeView() {
   const inferred = inferProjectType(all)
   const typeWhy = useMemo(() => explainProjectType(all, statement), [all, statement])
   const type = step !== 'start' ? inferred.type : intentType ?? inferProjectType(readStart(statement)).type
+  // A client plus another intent is still one client project, with the idea phases after its own (user, 2026-12-06).
+  const asClient = type === 'client' || intents.includes('client')
   const round2 = step !== 'start' ? questionsToAsk({ ...fromStart, ...Object.fromEntries(asked.map((k) => [k, all[k] ?? { by: 'skipped' }])) }, 2) : []
   const clientName = String(answers.clientName?.value ?? '')
 
   useEffect(() => {
-    if (type !== 'client') return
+    if (!asClient) return
     let live = true
     attachmentInfo().then((i) => { if (live) setRemote(!!i?.ollamaRemote) }).catch(() => {})
     return () => { live = false }
-  }, [type])
+  }, [asClient])
 
   useEffect(() => {
     let live = true
@@ -246,8 +248,8 @@ export default function HomeView() {
   const anonNow = anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }
   // One proposed name for either kind of project, from your own words (usability test, 2026-12-03).
   // Agent .0 proposes a name in context once you pause (user, 2026-12-04); the code's name stands until then.
-  const agentTitle = useAgentTitle({ statement, client: type === 'client', clientName: clientName.trim(), anonymize: anonNow, off: titleEdited || step !== 'start' })
-  const proposed = agentTitle.title || (type === 'client' ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement))
+  const agentTitle = useAgentTitle({ statement, client: asClient, clientName: clientName.trim(), anonymize: anonNow, off: titleEdited || step !== 'start' })
+  const proposed = agentTitle.title || (asClient ? clientProjectTitle({ clientName: clientName.trim(), problem: statement }, anonNow) : proposeTitle(statement))
   const effectiveTitle = titleEdited ? title : proposed
   const research = all.research?.value === 'yes'
 
@@ -286,8 +288,8 @@ export default function HomeView() {
   const check = useMemo(() => validateNewSprint({ title: 'Untitled', statement }), [statement])
   const statementError = (tried || touched) && check.errors.statement
   const titleCheck = validateNewSprint({ title: effectiveTitle, statement })
-  const canStart = type === 'client' ? check.ok : titleCheck.ok
-  const steps = type === 'client' ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
+  const canStart = asClient ? check.ok : titleCheck.ok
+  const steps = asClient ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
 
   function goQuestions() {
     setTried(true)
@@ -333,7 +335,7 @@ export default function HomeView() {
     setBusy(true)
     try {
       const at = new Date().toISOString()
-      const keys = [...asked, ...round2.map((q) => q.key), ...(type === 'client' ? ['clientName'] : []), ...Object.keys(fromStart)]
+      const keys = [...asked, ...round2.map((q) => q.key), ...(asClient ? ['clientName'] : []), ...Object.keys(fromStart)]
       const intakeAnswers = storedAnswers(keys, { ...fromStart, ...answers }, at)
       // What you want to do; none picked is your own goal (core/intents.js).
       const own = intents.length ? intents : ['other']
@@ -345,13 +347,13 @@ export default function HomeView() {
       const start = { projectType: type, intakeAnswers, desiredOutputs, pathPlan }
       const text = statement.trim()
       let item
-      if (type === 'client') {
+      if (asClient) {
         const anon = anonNow
         const name = clientName.trim()
         // A name you typed is yours (masked if Anonymize is on); a proposed one gets a date if it clashes.
         const typed = titleEdited && title.trim() ? maskClient(title.trim(), { clientProfile: { clientName: name }, anonymize: anon }) : null
         item = withOrigins({
-          ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: modeForType(type), type }),
+          ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: 'client_discovery', type }),
           // Agent .0's name counts as one you chose: Frame does not swap it for the code's (ownName).
           titleSource: typed ? 'user' : agentTitle.title ? 'suggested' : 'proposed',
           ...start,
@@ -376,7 +378,7 @@ export default function HomeView() {
       if (draft) {
         showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
         navigate('/ideas')
-      } else if (type === 'client') {
+      } else if (asClient) {
         // A brief uploaded on the start fills Frame as it opens (user, 2026-12-04).
         navigate(`/sprints/${item.id}?phase=frame`, guess || attached ? { state: { guessIntake: guess, fillFromBrief: attached > 0 } } : undefined)
       } else {
@@ -425,15 +427,15 @@ export default function HomeView() {
           pzId="home.composer.title"
           label="Project name"
           lead
-          required={type !== 'client'}
+          required={!asClient}
           value={effectiveTitle}
           aiFilled={!titleEdited && !!agentTitle.title}
           onChange={(e) => { setTitle(e.target.value); setTitleEdited(true); youEdit('title') }}
           hint={titleEdited || !statement.trim() ? undefined
             : agentTitle.busy ? 'Agent .0 is proposing a name from what you wrote…'
-              : agentTitle.title ? `Proposed by Agent .0 from what you wrote.${type === 'client' ? ' Optional;' : ''} Change it if you like.`
-                : type === 'client' ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
-          error={tried && type !== 'client' && titleCheck.errors.title}
+              : agentTitle.title ? `Proposed by Agent .0 from what you wrote.${asClient ? ' Optional;' : ''} Change it if you like.`
+                : asClient ? 'Optional. Proposed from the client and the problem; change it so you can tell projects apart.' : 'Proposed from what you wrote. Edit it if you like.'}
+          error={tried && !asClient && titleCheck.errors.title}
           maxLength={160}
         />
         <TextArea
@@ -543,7 +545,7 @@ export default function HomeView() {
           ))}
         </div>
 
-        {type === 'client' && (
+        {asClient && (
           <PeekPanel mark={asked.length + 1}>
           <fieldset data-pz-id="home.questions.client" className="flex flex-col gap-3 pz-glass rounded-none px-5 py-4 md:px-7 md:py-5">
             <legend className="sr-only">One more, about the client</legend>
@@ -581,7 +583,7 @@ export default function HomeView() {
           </fieldset>
           </PeekPanel>
         )}
-        {type === 'client' && remote && (
+        {asClient && remote && (
           <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink-soft">
             Your model server is on another computer, so what you type here is sent there to be analysed. Turn on Anonymize to keep the client&apos;s name out of it.
           </p>
@@ -617,7 +619,7 @@ export default function HomeView() {
           recommended={recommended}
           item={{ uxSource: null }}
           key={pathFrom ?? 'path'}
-          first={FIRST_STEP[type === 'client' ? 'client' : 'idea']}
+          first={FIRST_STEP[asClient ? 'client' : 'idea']}
           box={box?.minutes ?? null} boxNote={box?.text ?? null} timeAnswered={answered(all.time)}
           context={{ statement, answers: all, item: { anonymize: anonymize.enabled ? { enabled: true, alias: anonymize.alias.trim() } : { enabled: false, alias: '' }, clientProfile: { clientName: clientName.trim() } } }}
           typeTag={<TypeTag brief inferred={inferred} value={inferred.type} onChange={(v) => setTypeChoice(v)} />}
@@ -628,14 +630,14 @@ export default function HomeView() {
             <Button pzId="home.composer.save-draft" variant="tertiary" onClick={() => finish({ draft: true })} disabled={!statement.trim() || busy}>
               Save as draft
             </Button>
-            {type === 'client' && (
+            {asClient && (
               // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
               <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={MousePointerClick} onClick={() => finish({ guess: true })} disabled={!canStart || !selection.length || busy}>
                 Do it for me
               </Button>
             )}
-            <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={type === 'client' ? '' : 'ml-auto'} disabled={!canStart || !selection.length || busy} loading={busy}>
-              {FIRST_STEP[type === 'client' ? 'client' : 'idea'].button}
+            <Button pzId="home.composer.start" type="submit" variant="primary" iconRight={ArrowRight} className={asClient ? '' : 'ml-auto'} disabled={!canStart || !selection.length || busy} loading={busy}>
+              {FIRST_STEP[asClient ? 'client' : 'idea'].button}
             </Button>
           </>}
         />
@@ -656,8 +658,8 @@ export default function HomeView() {
       </div>
 
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
-        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-heading">{type === 'client' ? 'How client discovery runs' : 'How it runs'}</h2>
-        <StepTimeline steps={steps} label={type === 'client' ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
+        <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-heading">{asClient ? 'How client discovery runs' : 'How it runs'}</h2>
+        <StepTimeline steps={steps} label={asClient ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
       </section>
     </div>
     </TechFrame>

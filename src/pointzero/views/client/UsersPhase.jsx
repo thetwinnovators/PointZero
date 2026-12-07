@@ -9,7 +9,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { AlertTriangle, ArrowRight, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCheck, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
@@ -21,7 +21,10 @@ import {
 import EntryCard from './EntryCard.jsx'
 import EntryForm from './EntryForm.jsx'
 import IntentMap from './IntentMap.jsx'
+import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import HypothesisBadge from './HypothesisBadge.jsx'
+import { DoItButton, IntentFixPanel } from './IntentFix.jsx'
+import { useIntentFix } from './useIntentFix.js'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import ScreenInventory from './ScreenInventory.jsx'
 import ValueCanvas from './ValueCanvas.jsx'
@@ -69,6 +72,7 @@ export default function UsersPhase({ s, next }) {
   const drafts = entries(item, section).filter(isPending)
   const marked = conflicts(item)
   const sel = selected ? findEntry(item, 'intents', selected) : null
+  const fix = useIntentFix(s, sel)
   const selHyp = selected && !sel ? map.hypotheses.find((h) => h.id === selected && !isPending(h)) ?? null : null
 
   const card = (e, extra = {}) => {
@@ -104,6 +108,8 @@ export default function UsersPhase({ s, next }) {
             options={[{ value: 'map', label: 'Intent map', icon: Network }, { value: 'value', label: 'Value proposition', icon: Target }, { value: 'personas', label: 'Personas', icon: UserRound }, { value: 'inventory', label: 'Screen inventory', icon: LayoutList }]} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* PDF, HTML and Markdown, with PointZero's branding (user, 2026-12-06). */}
+          <DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />
           <span className="flex-1" />
           {!draft.drafting && (
             <Button pzId="users.draft" variant={((next === 'draft-intents' && section === 'intents') || (next === 'draft-personas' && section === 'personas')) && !adding ? 'primary' : 'secondary'} icon={PointIcon}
@@ -167,12 +173,16 @@ export default function UsersPhase({ s, next }) {
 
         {drafts.length > 0 && (
           <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div className="flex flex-col gap-0.5">
               <h3 id="idrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
               <p className="text-caption font-normal text-ink-soft">{section === 'intents'
                 ? 'The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.'
                 : section === 'personas' ? 'The model drafted these from the user intents and the value proposition. They count for nothing until you accept them.'
                   : `The model drafted these from Frame for the ${SECTIONS.valueProp.title.toLowerCase()}. They are not on the canvas and count for nothing until you accept them.`}</p>
+            </div>
+              {/* Accept every draft at once (user, 2026-12-06); intents before the conflicts between them. */}
+              <Button pzId="users.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => [...drafts].sort((a, b) => (a.kind === 'conflict') - (b.kind === 'conflict')).reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
@@ -186,9 +196,10 @@ export default function UsersPhase({ s, next }) {
               title={sel ? INTENT_KINDS[sel.kind]?.label : 'Hypothesis'}
               description={sel ? 'Edit it, link it, or mark a conflict with another intent.' : 'It tests the intents it is linked to on the map.'}
               close={<Button pzId="users.map.clear" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => select(null)} />}
-              footer={<div className="flex justify-end"><Button pzId="users.map.done" variant="secondary" onClick={() => select(null)}>Close</Button></div>}>
+              footer={<div className="flex w-full flex-wrap items-center justify-between gap-2">{sel ? <DoItButton fix={fix} /> : <span />}<Button pzId="users.map.done" variant="secondary" onClick={() => select(null)}>Close</Button></div>}>
               {sel && (
                 <div className="flex flex-col gap-3">
+                  <IntentFixPanel fix={fix} />
                   {!marking && <div><Button pzId="users.conflict.mark" variant="secondary" size="sm" icon={Zap} onClick={() => setMarking(true)}>Mark a conflict</Button></div>}
                   {map.gaps.filter((g) => g.intentId === sel.id).map((g) => (
                     <p key={g.id} className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />{g.text} Edit it to link it, or ask the client.</p>

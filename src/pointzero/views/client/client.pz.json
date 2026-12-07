@@ -445,48 +445,6 @@
       "explain": "Hypotheses open the register."
     },
     {
-      "id": "client.assumptions.web",
-      "label": "Research the web",
-      "description": "Research the web, beside each group title in the Still to check list.",
-      "does": "Shows the web searches it would run for that group, without sending them.",
-      "appearsOn": [
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.validate"
-      ],
-      "help": "Press Search to run them through the web search set up in Settings.",
-      "explain": "The searches never include the client name."
-    },
-    {
-      "id": "client.assumptions.web.search",
-      "label": "Search",
-      "description": "Search, under the listed web searches.",
-      "does": "Runs the listed searches and shows what they found, with links to each source.",
-      "appearsOn": [
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.validate"
-      ],
-      "help": "Open a source before you rely on it.",
-      "explain": "Results are leads, not proof."
-    },
-    {
-      "id": "client.assumptions.web.cancel",
-      "label": "Cancel",
-      "description": "Cancel, under the listed web searches.",
-      "does": "Closes the web searches without sending them.",
-      "appearsOn": [
-        "page.client.frame",
-        "page.client.business",
-        "page.client.users",
-        "page.client.validate"
-      ],
-      "help": "Nothing leaves this computer.",
-      "explain": "Nothing is changed."
-    },
-    {
       "id": "client.assumptions.prompt",
       "label": "Generate a research prompt",
       "description": "Generate a research prompt, beside each group title in the Still to check list.",

@@ -17,7 +17,8 @@ const text = (v) => typeof v === 'string' && v.trim().length > 0
 
 export const hasOutput = (item) => STAGE_KEYS.some((k) => item?.[k] != null)
 /** Answers to the discovery questions: simulated, or written down in a live interview (user, 2026-12-02). */
-export const discoveryDone = (item) => text(item?.problemDiscovery) || hasLiveAnswers(item)
+// A client project's discovery is its own phases: the problem it states is enough to run on (user, 2026-12-06).
+export const discoveryDone = (item) => text(item?.problemDiscovery) || hasLiveAnswers(item) || (item?.projectMode === 'client_discovery' && text(item?.problemStatement))
 
 /**
  * The verdict, computed by code from the pillars and evidence as they are now.

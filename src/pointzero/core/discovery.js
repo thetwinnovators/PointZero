@@ -867,11 +867,14 @@ export function draftContext(item, section, { personaId = null, now = new Date()
 }
 
 /** What PointZero asks the model for when you draft a section. Facts and existing entries are masked by the caller. */
+/** The rule every client draft prompt carries. */
+export const DRAFT_RULE = 'Everything you write is a hypothesis to check with the client. Use only the facts given; never invent names, numbers, quotes or events about the client.'
+
 export function sectionMessages(section, { facts, files = [], existing = [], context = '' }) {
   const a = ASK[section]
   const system = [
     `You help a consultant prepare to meet a client. ${a.task}`,
-    'Everything you write is a hypothesis to check with the client. Use only the facts given; never invent names, numbers, quotes or events about the client.',
+    DRAFT_RULE,
     `Answer with JSON only, in this shape: ${a.shape}`,
     a.note,
     !BASED_ON.includes(section) ? null : `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}.`,

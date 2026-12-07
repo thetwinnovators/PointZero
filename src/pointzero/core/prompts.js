@@ -14,6 +14,8 @@
 import { SCORE_ANCHOR_PROMPT } from './shared.js'
 import { discoveryContextBlock } from './intentDiscovery.js'
 import { liveAnswersText } from './interviewAnswers.js'
+import { clientFacts, isClientProject, maskItem } from './clientDiscovery.js'
+import { checkedFacts } from './clientIdea.js'
 
 // ── Shared ────────────────────────────────────────────────────────────────────
 
@@ -65,8 +67,11 @@ function ctx5(s5) {
  * wording, so the sprint scopes what discovery concluded rather than what was
  * first typed in. With no discovery on file this is unchanged.
  */
-function problemContext(item) {
-  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}`
+function problemContext(raw) {
+  // A client project (user, 2026-12-06): the client's facts and what has been checked so far, masked.
+  const item = isClientProject(raw) ? maskItem(raw) : raw
+  const client = isClientProject(raw) ? `\n\n=== the client ===\n${clientFacts(raw)}\n\n${checkedFacts(raw)}\n=== end the client ===` : ''
+  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}${client}`
   const discovery = discoveryContextBlock(item)
   if (!discovery) return base
   return `${base}\n\n${discovery}\n\nWhen the discovery block above conflicts with the original problem statement, follow the discovery. Never propose anything that breaches a listed anti-goal; if the strongest idea would, say so and name the guardrail it hits.\n=== end discovery ===`

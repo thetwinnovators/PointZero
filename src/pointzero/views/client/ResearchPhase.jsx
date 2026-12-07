@@ -311,7 +311,7 @@ export default function ResearchPhase({ s, next }) {
             ) : <p className="text-caption font-normal text-ink-soft">To include screenshots, choose a model for screenshots in Settings.</p>}
           </section>
           {adding === 'heuristics' && form('heuristics', { label: 'Add the finding' })}
-          <Entries title="Findings" drafts={drafts} list={list} render={(e) => card('heuristics', e)}
+          <Entries title="Findings" drafts={drafts} list={list} onAcceptAll={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, 'heuristics', e.id), it))} render={(e) => card('heuristics', e)}
             empty={<EmptyState icon={ScanSearch} title="No findings yet">Describe the interface above, then draft findings, or add one yourself. Each names the heuristic it breaks.</EmptyState>}
             note={HEURISTICS_CREDIT} adding={adding === 'heuristics'} />
         </>
@@ -320,7 +320,7 @@ export default function ResearchPhase({ s, next }) {
       {tab === 'plan' && (
         <>
           {adding === 'questions' && form('questions', { label: 'Add the question' })}
-          <Entries title="Research questions" drafts={drafts} list={list} render={(e) => card('questions', e)}
+          <Entries title="Research questions" drafts={drafts} list={list} onAcceptAll={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, 'questions', e.id), it))} render={(e) => card('questions', e)}
             empty={<EmptyState icon={ClipboardList} title="No research questions yet">Draft them from the open hypotheses, or add what you need to learn and the hypotheses it helps check.</EmptyState>}
             note="What you need to learn, not questions to read out. The method is yours if you set one; otherwise it follows the type of the hypothesis it checks." adding={adding === 'questions'} />
           <PlanTable item={item} plan={openHyps} />
@@ -331,14 +331,17 @@ export default function ResearchPhase({ s, next }) {
 }
 
 /** Drafts to review, then the accepted entries. */
-function Entries({ title, drafts, list, render, empty, note, adding }) {
+function Entries({ title, drafts, list, render, empty, note, adding, onAcceptAll }) {
   return (
     <>
       {drafts.length > 0 && (
         <section aria-labelledby="rdrafts-h" className="flex flex-col gap-3">
-          <div className="flex flex-col gap-0.5">
-            <h3 id="rdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-            <p className="text-caption font-normal text-ink-soft">The model drafted these. They count for nothing until you accept them; they are also in Review.</p>
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <div className="flex flex-col gap-0.5">
+              <h3 id="rdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
+              <p className="text-caption font-normal text-ink-soft">The model drafted these. They count for nothing until you accept them; they are also in Review.</p>
+            </div>
+            {onAcceptAll && <Button pzId="research.accept-all" variant="primary" icon={CheckCheck} onClick={onAcceptAll}>Accept all ({drafts.length})</Button>}
           </div>
           <div className="grid gap-4 md:grid-cols-2">{drafts.map(render)}</div>
         </section>

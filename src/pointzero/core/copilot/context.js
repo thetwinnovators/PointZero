@@ -132,7 +132,7 @@ export function buildCopilotMessages({ question, item, phase, manifest, numCtx =
     'The person reviews every proposal before anything happens.',
   ].join('\n')
   const where = whereFacts({ page, phase, composer })
-  if (isClientProject(item)) system = system.replace(/Actions: .*\n/, 'Actions: navigate {to: frame|business|users|research|validate|ideas|home|settings|help}; generate_image {prompt, style, aspect_ratio, count} (only when asked for an image; never the client name). Nothing else: in a client project the person fills in every fact themselves.\n')
+  if (isClientProject(item)) system = system.replace(/Actions: .*\n/, 'Actions: navigate {to: frame|business|users|research|validate|analyse|decide|build|ideas|home|settings|help}; generate_image {prompt, style, aspect_ratio, count} (only when asked for an image; never the client name). Nothing else: in a client project the person fills in every fact themselves.\n')
   let facts = sprintFacts(item, { phase })
   let guide = hits.map(guideLine)
   // Passages the server returned under the file permissions (AT-3); kept

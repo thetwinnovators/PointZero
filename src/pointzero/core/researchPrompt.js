@@ -1,12 +1,9 @@
 // src/pointzero/core/researchPrompt.js — help finding the data that would
 // confirm or rule out what a project still assumes (user, 2026-12-06: "Generate
-// a research prompt ... to find the right data", and "Research the web"). Pure.
+// a research prompt ... to find the right data"). Pure.
 //
-// researchPrompt: a prompt you copy into any research assistant. It is built
-// here and never sent anywhere by PointZero; masked when Anonymize is on.
-// webQueries: short search queries for the web search set up in Settings. They
-// never carry the client's name (or its alias) and are shown before anything
-// is sent.
+// A prompt you copy into any research assistant. It is built here and never
+// sent anywhere by PointZero; masked when Anonymize is on.
 import { maskItem } from './clientDiscovery.js'
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
@@ -17,25 +14,6 @@ export function claimOf(text) {
     .replace(/^we believe (that )?/i, '')
     .replace(/,?\s+because\b.*$/i, '')
     .replace(/[.;:]+$/, '')
-}
-
-const STOP = new Set('a an the and or of to in on for with by is are be been it its this that these those their there than then as at from into about would could should will may might can client clients company business very more most some any not no which who what such current currently fully effectively their our we'.split(' '))
-
-/** Short search queries, one per item (at most `limit`), never naming the client. */
-export function webQueries(item, texts, { limit = 5 } = {}) {
-  const names = [item?.clientProfile?.clientName, item?.anonymize?.alias]
-    .flatMap((n) => clean(n).toLowerCase().split(/[^a-z0-9]+/)).filter((w) => w.length > 1)
-  const banned = new Set(names)
-  const out = []
-  for (const t of texts) {
-    const words = claimOf(t).toLowerCase().replace(/['’]s\b/g, '').replace(/[^a-z0-9%$.\s-]/g, ' ').split(/\s+/)
-      .map((w) => w.replace(/^[.-]+|[.-]+$/g, ''))
-      .filter((w) => w.length > 1 && !STOP.has(w) && !banned.has(w.replace(/[^a-z0-9]/g, '')))
-    const q = words.slice(0, 9).join(' ').trim()
-    if (q.split(' ').length >= 2 && !out.includes(q)) out.push(q)
-    if (out.length >= limit) break
-  }
-  return out
 }
 
 /**

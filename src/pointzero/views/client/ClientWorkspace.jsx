@@ -29,7 +29,7 @@ import { PhaseTabs, WorkspaceBody } from '../sprint/parts.jsx'
 import ReviewView from '../review/ReviewView.jsx'
 import { setCopilotHost } from '../../core/copilot/host.js'
 import { pendingCount } from '../../core/review.js'
-import { CD_PHASES, trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
+import { trackerSummary, projectTitle, maskItem, aliasOf } from '../../core/clientDiscovery.js'
 import { readiness } from '../../core/hypotheses.js'
 import { nextClientAction } from '../../core/clientFlow.js'
 import { businessSummary, intentMap, pendingByPhase, accepted } from '../../core/discovery.js'
@@ -48,12 +48,17 @@ import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 import OpenAssumptions from './OpenAssumptions.jsx'
 import { useTeam } from '../team/presence.js'
+import { clientPhases, IDEA_KEYS } from '../../core/clientIdea.js'
+import { phaseStates as ideaPhaseStates } from '../../core/sprintFlow.js'
+import AnalysePhase from '../sprint/AnalysePhase.jsx'
+import DecidePhase from '../sprint/DecidePhase.jsx'
+import BuildPhase from '../sprint/BuildPhase.jsx'
 
-const PHASE_KEYS = CD_PHASES.map((p) => p.key)
-const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase }
+// Analyse, Decide and Build follow when the intents include solving a problem or validating an idea (core/clientIdea.js).
+const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 
 /** Each phase's state on the stepper. */
-function phaseStates(item, current) {
+function phaseStates(item, current, running) {
   const t = trackerSummary(item)
   const r = readiness(item)
   const b = businessSummary(item)
@@ -71,9 +76,12 @@ function phaseStates(item, current) {
     validate: r.total || r.pending ? `${r.total} ${r.total === 1 ? 'hypothesis' : 'hypotheses'}${review(r.pending)}` : 'Not started',
   }
   const done = { frame: t.completeness >= 100, business: false, users: false, research: false, validate: false }
-  return Object.fromEntries(CD_PHASES.map((p) => [p.key, p.ready
-    ? { state: done[p.key] ? 'done' : current === p.key ? 'current' : 'open', note: note[p.key] }
-    : { state: 'locked', note: 'In a later update' }]))
+  const idea = ideaPhaseStates(item, { running })
+  return Object.fromEntries(clientPhases(item).map((p) => [p.key, IDEA_KEYS.includes(p.key)
+    ? (idea[p.key].state === 'open' && current === p.key ? { ...idea[p.key], state: 'current' } : idea[p.key])
+    : p.ready
+      ? { state: done[p.key] ? 'done' : current === p.key ? 'current' : 'open', note: note[p.key] }
+      : { state: 'locked', note: 'In a later update' }]))
 }
 
 export default function ClientWorkspace({ s, headRef }) {
@@ -83,7 +91,11 @@ export default function ClientWorkspace({ s, headRef }) {
   const [params, setParams] = useSearchParams()
   const requested = params.get('phase')
   const reviewing = params.get('view') === 'review'
-  const phase = PHASE_KEYS.includes(requested) ? requested : 'frame'
+  const phases = clientPhases(item)
+  const PHASE_KEYS = phases.map((p) => p.key)
+  const states = phaseStates(item, requested, s.running)
+  // A locked phase cannot be opened, even from a link (as on idea projects).
+  const phase = PHASE_KEYS.includes(requested) && states[requested]?.state !== 'locked' ? requested : 'frame'
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('view'); return n })
   const openReview = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('view', 'review'); return n })
   // Another phase starts at the top of the page (usability test, 2026-12-03); see SprintWorkspace.
@@ -91,7 +103,7 @@ export default function ClientWorkspace({ s, headRef }) {
   // The page column's width, for full-width blocks (base.css .pz-bleed).
   const pageRef = useRef(null)
   usePageWidth(pageRef)
-  useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${CD_PHASES.find((p) => p.key === phase)?.label} phase`) })
+  useArrival(reviewing ? 'review' : phase, { target: phaseRegion, keepFocusOutside: phaseRegion, message: () => (reviewing ? 'Review' : `${phases.find((p) => p.key === phase)?.label} phase`) })
   const nba = nextClientAction(item)
   const alias = aliasOf(item)
   const pending = pendingCount(item)
@@ -120,7 +132,7 @@ export default function ClientWorkspace({ s, headRef }) {
     if (nba.field) setTimeout(() => focusIntake(nba.field), 60)
   }
 
-  const current = CD_PHASES.find((p) => p.key === phase)
+  const current = phases.find((p) => p.key === phase)
   const title = projectTitle(item)
   const View = PHASE_VIEW[phase]
 
@@ -143,13 +155,13 @@ export default function ClientWorkspace({ s, headRef }) {
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
             <OpenAssumptions item={item} goTo={goTo} />
-            <OutputsPanel s={s} onShow={goTo} />
+            <OutputsPanel s={s} onShow={goTo} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
             <ReportButton item={item} latest={s.latest} />
             <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
           </div>
         </div>
         <div className="px-8 pt-2">
-          <PhaseTabs phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo}
+          <PhaseTabs phases={phases.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase, s.running)} current={reviewing ? null : phase} onSelect={goTo}
             extra={(p) => <PhaseTeam members={team} phase={p} />} />
         </div>
       </div>
