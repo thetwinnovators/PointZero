@@ -193,7 +193,7 @@ describe('Understand users and intents (phase 3, test 14)', () => {
     const aside = document.querySelector('[data-pz-id="users.gaps"]')
     fireEvent.click(within(aside).getByRole('button', { name: /No user intent serves this business intent/ }))
     expect(lone.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('region', { name: 'Selected intent' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Business intent' })).toBeTruthy()
   })
 
   it('you mark a conflict with a note; it shows on both intents', async () => {

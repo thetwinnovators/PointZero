@@ -9,7 +9,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { AlertTriangle, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
@@ -21,6 +21,8 @@ import {
 import EntryCard from './EntryCard.jsx'
 import EntryForm from './EntryForm.jsx'
 import IntentMap from './IntentMap.jsx'
+import HypothesisBadge from './HypothesisBadge.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
 import ScreenInventory from './ScreenInventory.jsx'
 import ValueCanvas from './ValueCanvas.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
@@ -67,6 +69,7 @@ export default function UsersPhase({ s, next }) {
   const drafts = entries(item, section).filter(isPending)
   const marked = conflicts(item)
   const sel = selected ? findEntry(item, 'intents', selected) : null
+  const selHyp = selected && !sel ? map.hypotheses.find((h) => h.id === selected && !isPending(h)) ?? null : null
 
   const card = (e, extra = {}) => {
     const sec = e.kind === 'valueProp' || e.kind === 'personas' ? e.kind : 'intents'
@@ -178,20 +181,30 @@ export default function UsersPhase({ s, next }) {
         {view === 'map' ? (map.counts.intents ? (
           <>
             <IntentMap item={item} map={map} selected={selected} onSelect={select} />
-            {sel && (
-              <section aria-label="Selected intent" className="flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="flex-1 text-h3 text-heading">Selected: {INTENT_KINDS[sel.kind]?.label}</h3>
-                  {!marking && <Button pzId="users.conflict.mark" variant="tertiary" size="sm" icon={Zap} onClick={() => setMarking(true)}>Mark a conflict</Button>}
-                  <Button pzId="users.map.clear" variant="tertiary" size="icon" icon={X} aria-label="Clear the selection" title="Clear" onClick={() => select(null)} />
+            {/* Selecting a node opens it in a modal (user, 2026-12-06: "clicking these should open a modal"); the map keeps the highlight behind it. */}
+            <Dialog open={!!(sel || selHyp)} onClose={() => select(null)} pzId="users.map.dialog" width="max-w-[720px]" surface="bg-canvas"
+              title={sel ? INTENT_KINDS[sel.kind]?.label : 'Hypothesis'}
+              description={sel ? 'Edit it, link it, or mark a conflict with another intent.' : 'It tests the intents it is linked to on the map.'}
+              close={<Button pzId="users.map.clear" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => select(null)} />}
+              footer={<div className="flex justify-end"><Button pzId="users.map.done" variant="secondary" onClick={() => select(null)}>Close</Button></div>}>
+              {sel && (
+                <div className="flex flex-col gap-3">
+                  {!marking && <div><Button pzId="users.conflict.mark" variant="secondary" size="sm" icon={Zap} onClick={() => setMarking(true)}>Mark a conflict</Button></div>}
+                  {map.gaps.filter((g) => g.intentId === sel.id).map((g) => (
+                    <p key={g.id} className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />{g.text} Edit it to link it, or ask the client.</p>
+                  ))}
+                  {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
+                  {card(sel)}
                 </div>
-                {map.gaps.filter((g) => g.intentId === sel.id).map((g) => (
-                  <p key={g.id} className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />{g.text} Edit it to link it, or ask the client.</p>
-                ))}
-                {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
-                {card(sel)}
-              </section>
-            )}
+              )}
+              {selHyp && (
+                <div className="flex flex-col gap-3 rounded-xs bg-page p-4 shadow-card">
+                  <HypothesisBadge status={selHyp.status} />
+                  <p className="text-lead text-heading">{selHyp.statement}</p>
+                  <div><Button pzId="users.map.hypothesis.show" variant="secondary" size="sm" icon={ArrowRight} onClick={() => { select(null); showInRegister(selHyp.id) }}>Show in the register</Button></div>
+                </div>
+              )}
+            </Dialog>
             {marked.length > 0 && (
               <section aria-labelledby="conf-h" className="flex flex-col gap-2">
                 <h3 id="conf-h" className="text-h3 text-heading">Conflicts you marked ({marked.length})</h3>

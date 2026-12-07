@@ -480,13 +480,13 @@
     },
     {
       "id": "users.map.clear",
-      "label": "Clear the selection",
-      "description": "The cross beside the selected intent.",
-      "does": "Clears the selection and the highlight.",
+      "label": "Close",
+      "description": "The X at the top of the intent's window.",
+      "does": "Closes the window and clears the highlight.",
       "appearsOn": [
         "page.client.users"
       ],
-      "help": "Select it to see the whole map again.",
+      "help": "Press Escape to close it too.",
       "explain": "Nothing changes in the project."
     },
     {
@@ -1045,6 +1045,39 @@
         "click": "research.view",
         "entity": "plan"
       }
+    },
+    {
+      "id": "users.map.dialog",
+      "label": "Intent window",
+      "description": "The window that opens when you select an intent or hypothesis on the intent map.",
+      "does": "Shows the intent with its gaps, lets you edit it or mark a conflict.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "The map behind it keeps everything linked to it highlighted.",
+      "explain": "Closing it clears the highlight."
+    },
+    {
+      "id": "users.map.done",
+      "label": "Close",
+      "description": "Close, at the bottom of the intent window.",
+      "does": "Closes the window and clears the highlight.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "users.map.hypothesis.show",
+      "label": "Show in the register",
+      "description": "Show in the register, in the window for a hypothesis on the intent map.",
+      "does": "Opens the hypothesis in the register.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Change its evidence status there.",
+      "explain": "Nothing is changed."
     }
   ]
 }

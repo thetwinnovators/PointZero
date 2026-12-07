@@ -359,6 +359,160 @@
       ],
       "help": "Double-click the name to change it. Press Enter to save or Escape to keep the old name.",
       "explain": "Enter or leaving the box saves; Escape keeps the old name. A name you type is marked as yours."
+    },
+    {
+      "id": "client.assumptions.open",
+      "label": "Still to check",
+      "description": "Still to check, in the project header, with how many are open.",
+      "does": "Opens a list of every hypothesis and assumption in the project that is not yet validated or invalidated.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Use it to see what is left to confirm with the client or real users.",
+      "explain": "Drafts waiting for review are not counted."
+    },
+    {
+      "id": "client.assumptions.dialog",
+      "label": "Still to check list",
+      "description": "The list opened by Still to check.",
+      "does": "Lists the open hypotheses in the register, highest priority first, then the open entries in each phase that no hypothesis tests yet.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Go to it takes you to where an item lives.",
+      "explain": "An entry linked to a hypothesis is listed once, as that hypothesis."
+    },
+    {
+      "id": "client.assumptions.go",
+      "label": "Go to it",
+      "description": "Go to it, at the end of each row in the Still to check list.",
+      "does": "Closes the list and opens the phase where the item lives.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Hypotheses open the register; other items open their phase.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.close",
+      "label": "Close",
+      "description": "The X at the top of the Still to check list.",
+      "does": "Closes the list.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.done",
+      "label": "Close",
+      "description": "Close, at the bottom of the Still to check list.",
+      "does": "Closes the list.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Press Escape to close it too.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.show",
+      "label": "Show me",
+      "description": "Show me, beside each group title in the Still to check list.",
+      "does": "Closes the list and opens that phase.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Use it to work on a whole group at once.",
+      "explain": "Hypotheses open the register."
+    },
+    {
+      "id": "client.assumptions.web",
+      "label": "Research the web",
+      "description": "Research the web, beside each group title in the Still to check list.",
+      "does": "Shows the web searches it would run for that group, without sending them.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Press Search to run them through the web search set up in Settings.",
+      "explain": "The searches never include the client name."
+    },
+    {
+      "id": "client.assumptions.web.search",
+      "label": "Search",
+      "description": "Search, under the listed web searches.",
+      "does": "Runs the listed searches and shows what they found, with links to each source.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Open a source before you rely on it.",
+      "explain": "Results are leads, not proof."
+    },
+    {
+      "id": "client.assumptions.web.cancel",
+      "label": "Cancel",
+      "description": "Cancel, under the listed web searches.",
+      "does": "Closes the web searches without sending them.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Nothing leaves this computer.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.prompt",
+      "label": "Generate a research prompt",
+      "description": "Generate a research prompt, beside each group title in the Still to check list.",
+      "does": "Writes a prompt asking what data would confirm or rule out each item in the group, and where to find it.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Paste it into any research assistant.",
+      "explain": "It is built on this computer and sent nowhere."
+    },
+    {
+      "id": "client.assumptions.prompt.copy",
+      "label": "Copy prompt",
+      "description": "Copy prompt, under the research prompt.",
+      "does": "Copies the research prompt to your clipboard.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Paste it where you research.",
+      "explain": "When Anonymize is on, the prompt uses the alias."
     }
   ]
 }

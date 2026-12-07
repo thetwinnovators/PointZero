@@ -44,7 +44,9 @@ import ReportButton from '../sprint/ReportButton.jsx'
 import OutputsPanel from '../path/OutputsPanel.jsx'
 import { downloadSprintPdf } from '../sprint/downloads.js'
 import { showToast } from '../../ui/toastStore.js'
-import TeamBar from '../team/TeamBar.jsx'
+import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
+import PresenceLayer from '../team/PresenceLayer.jsx'
+import OpenAssumptions from './OpenAssumptions.jsx'
 import { useTeam } from '../team/presence.js'
 
 const PHASE_KEYS = CD_PHASES.map((p) => p.key)
@@ -140,18 +142,22 @@ export default function ClientWorkspace({ s, headRef }) {
             {pending > 0 && !reviewing && (
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
+            <OpenAssumptions item={item} goTo={goTo} />
             <OutputsPanel s={s} onShow={goTo} />
             <ReportButton item={item} latest={s.latest} />
             <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
           </div>
         </div>
         <div className="px-8 pt-2">
-          <PhaseTabs phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo} />
+          <PhaseTabs phases={CD_PHASES.map((p) => ({ id: p.key, label: p.label }))} states={phaseStates(item, phase)} current={reviewing ? null : phase} onSelect={goTo}
+            extra={(p) => <PhaseTeam members={team} phase={p} />} />
         </div>
       </div>
 
       {isPractice(item) && <PracticeBanner client />}
       <WorkspaceBody regionRef={phaseRegion} regionLabel={reviewing ? 'Review' : `${current.label} phase`}>
+        {/* The simulated teammates you invited: their cursors and where they are (user, 2026-12-06: as on idea projects). */}
+        <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
             {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}

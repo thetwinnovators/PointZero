@@ -181,7 +181,7 @@ describe('core tasks with no Agent .0 and no help', () => {
     const gaps = await screen.findByRole('complementary', { name: 'Gaps and conflicts' })
     const gap = within(gaps).getByRole('button', { name: /No screen or step lets users do this/ })
     use(gap)
-    const selected = await screen.findByRole('region', { name: 'Selected intent' })
+    const selected = await screen.findByRole('dialog')
     expect(selected.textContent).toMatch(/No screen or step lets users do this\. Edit it to link it, or ask the client\./)
   })
 

@@ -168,6 +168,16 @@ export function extractAction(text) {
 
 const stripAction = (text) => String(text ?? '').replace(/```action[\s\S]*?```/gi, '').trim()
 
+/** Sources before validating (user, 2026-12-06): an answer that calls something
+ * validated or confirmed with no file citation and no link gets a plain note. */
+export const UNSOURCED_NOTE = 'No source was given for this, so treat it as a hypothesis until you check it. Only you can mark it Validated.'
+export function flagUnsourced(text, cited = 0) {
+  const t = String(text ?? '')
+  const claims = /\b(validated|confirmed|verified|proven|proves)\b/i.test(t.replace(/\b(not|never|un|isn't|is not|has not been|hasn't been)\s+(yet\s+)?(validated|confirmed|verified|proven)\b/gi, ''))
+  if (!claims || cited > 0 || /https?:\/\//i.test(t)) return t
+  return `${t}\n\n${UNSOURCED_NOTE}`
+}
+
 /**
  * Respond to one message.
  * @param {{ text: string, item?: object, phase?: string, env?: object, manifest?: object,
@@ -362,7 +372,7 @@ ${sprintFacts(item).slice(0, 1500)}
   const raw = await collect(chat, messages, { signal, onToken })
   if (!raw.trim()) return reply('The model returned nothing. Check the model in Settings (a thinking model can do this), then try again.', 'none')
   const used = (cited ?? []).map((f, i) => ({ ...f, tag: `F${i + 1}` })).filter((f) => raw.includes(`[${f.tag}]`))
-  const out = reply(stripAction(raw), used.length ? 'files' : 'model', { refs, citations: used.map((f) => ({ tag: f.tag, attachmentId: f.attachmentId, name: f.name, n: f.n })) })
+  const out = reply(flagUnsourced(stripAction(raw), used.length), used.length ? 'files' : 'model', { refs, citations: used.map((f) => ({ tag: f.tag, attachmentId: f.attachmentId, name: f.name, n: f.n })) })
   const action = extractAction(raw)
   if (action) propose(out, item, action, env)
   return out
