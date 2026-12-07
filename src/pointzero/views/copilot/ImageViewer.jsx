@@ -137,7 +137,7 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
                 : 'One sentence on what the image shows, for people who cannot see it.'}
             </p>
             {canSuggestAlt()
-              ? <Button pzId="image.viewer.suggest-alt" variant="tertiary" size="sm" icon={Wand2} loading={busy === 'alt'} disabled={!!busy} onClick={suggest} className="self-start">Suggest alt text</Button>
+              ? <Button pzId="image.viewer.suggest-alt" variant="agent" size="sm" icon={Wand2} loading={busy === 'alt'} disabled={!!busy} onClick={suggest} className="self-start">Suggest alt text</Button>
               : <p className="text-caption font-normal text-ink-soft">Choose a Model for screenshots in Settings to have alt text suggested.</p>}
           </div>
 
@@ -153,7 +153,7 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
             <Button pzId="image.viewer.download" variant="secondary" size="inner" icon={Download} disabled={!url} onClick={download}>Download</Button>
             {(onRegenerate || onEditPrompt) && (
               <div className="flex flex-wrap gap-2">
-                {onRegenerate && <Button pzId="image.viewer.regenerate" variant="tertiary" size="inner" icon={RefreshCw} onClick={() => onRegenerate(image)}>Regenerate</Button>}
+                {onRegenerate && <Button pzId="image.viewer.regenerate" variant="agent" size="inner" icon={RefreshCw} onClick={() => onRegenerate(image)}>Regenerate</Button>}
                 {onEditPrompt && <Button pzId="image.viewer.edit-prompt" variant="tertiary" size="sm" icon={Pencil} onClick={() => onEditPrompt(image)}>Edit prompt</Button>}
               </div>
             )}

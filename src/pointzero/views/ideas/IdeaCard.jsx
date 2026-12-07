@@ -192,6 +192,12 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
       {/* The three numbers, in a row. The help buttons sit above the card's link. */}
       {row.client ? (
         <div className="mt-auto flex flex-col gap-1.5 pt-1">
+          {/* The verdict score on every card (user, 2026-12-07). */}
+          <span className="flex items-baseline justify-between text-caption font-normal text-ink-soft" data-pz-role="verdict-score">Verdict score
+            {row.score == null
+              ? <span className="text-body text-ink">Not scored yet</span>
+              : <span className="flex items-baseline gap-0.5" data-numeric><span className="font-data text-body text-ink">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
+          </span>
           <span className="flex items-baseline justify-between text-caption font-normal text-ink-soft">What you know<span className="font-data text-body text-ink">{row.known}%</span></span>
           <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
             <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />

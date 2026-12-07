@@ -133,7 +133,8 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
         </Button>
       )}
       {!generating && (
-        <Button pzId={pzId} variant="secondary" size="sm" icon={PointIcon} onClick={onGenerate} disabled={disabled}>
+        // Agent .0's generate buttons: the teal-to-magenta fill (user, 2026-12-07).
+        <Button pzId={pzId} variant="agent" size="sm" icon={PointIcon} onClick={onGenerate} disabled={disabled}>
           {has ? regenerateLabel : generateLabel}
         </Button>
       )}
@@ -265,14 +266,14 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
   return (
     <nav aria-label="Project phases" className="flex justify-center">
       {/* The light version of the dark section tabs (user, 2026-12-07: light teal, the active tab dark like the section tabs, with white text), wrapping so it stays inside the project header. */}
-      <ol role="tablist" className="inline-flex max-w-full flex-wrap gap-1 rounded-xs bg-primary-tint p-1">
+      <ol role="tablist" className="flex w-full flex-wrap gap-1 rounded-xs bg-primary-tint p-1">
         {phases.map((p) => {
           const s = states[p.id]
           const Icon = STEP_ICON[s.state]
           const on = current === p.id
           const shut = s.state === 'locked' && !on
           return (
-            <li key={p.id} className="flex">
+            <li key={p.id} className="flex flex-1">
               <button
                 type="button"
                 role="tab"
@@ -283,7 +284,7 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
                 aria-disabled={shut || undefined}
                 title={s.note}
                 onClick={() => { if (!shut) onSelect(p.id) }}
-                className={`inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-bar text-page' : shut ? 'cursor-not-allowed text-ink-muted' : 'text-ink hover:bg-page hover:text-heading'}`}
+                className={`inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-bar text-page' : shut ? 'cursor-not-allowed text-ink-muted' : 'text-ink hover:bg-page hover:text-heading'}`}
               >
                 <Icon size={16} strokeWidth={2} className={on ? 'text-page' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
                 {p.label}

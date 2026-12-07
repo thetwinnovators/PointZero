@@ -30,7 +30,7 @@ export default function GroupResearch({ item, title, items, onShow, headingId })
     <div className="flex flex-col gap-3">
       <GroupHeading id={headingId} title={title}>
         <Button pzId="client.assumptions.show" variant="tertiary" size="sm" iconRight={ArrowRight} onClick={onShow}>Show me</Button>
-        <Button pzId="client.assumptions.prompt" variant="secondary" size="sm" icon={PointIcon} aria-expanded={open} onClick={() => setOpen((v) => !v)}>Generate a research prompt</Button>
+        <Button pzId="client.assumptions.prompt" variant="agent" size="sm" icon={PointIcon} aria-expanded={open} onClick={() => setOpen((v) => !v)}>Generate a research prompt</Button>
       </GroupHeading>
 
       {open && (

@@ -61,7 +61,7 @@ function ProblemCard({ s }) {
         <OriginChip origin={originOf(item, 'problemStatement')} />
         {!s.running && (
           <>
-            <Button pzId="define.problem.improve" variant="tertiary" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
+            <Button pzId="define.problem.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
             <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
               Edit
             </Button>
@@ -293,7 +293,7 @@ function DiscoveryIntents({ intents, s }) {
   const thin = !!list.length && list.every((it) => !it.context && !it.who && !it.guardrail)
   // Failures show in the discovery field's own error line (useSprint sets it).
   const action = (
-    <Button pzId="define.intent.draft-intents" variant={intents && !thin ? 'tertiary' : 'primary'} size="sm" icon={PointIcon}
+    <Button pzId="define.intent.draft-intents" variant="agent" size="sm" icon={PointIcon}
       disabled={locked} onClick={() => s.generateDiscoveryIntents()}>
       {intents ? 'Redraft intents' : 'Draft intents with Agent .0'}
     </Button>
@@ -488,7 +488,7 @@ function QuestionsAndAnswers({ s }) {
         options={[{ value: 'live', label: 'Live interview', icon: Mic }, { value: 'simulated', label: 'Simulated', icon: Bot }]} />
       {/* In Live interview too (user, 2026-12-02): the simulated answers are one click away. */}
       {mode === 'live' && (
-        <Button pzId="define.answers.simulate" variant="primary" size="inner" icon={PointIcon}
+        <Button pzId="define.answers.simulate" variant="agent" size="inner" icon={PointIcon}
           disabled={!questions.trim() || !!s.generating}
           onClick={() => { setMode('simulated'); simulate() }}>
           Answer as the target user

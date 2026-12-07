@@ -126,7 +126,7 @@ export default function ProblemFraming({ s }) {
   const actions = framing
     ? <Button pzId="define.framing.stop" variant="secondary" size="sm" icon={Square} onClick={s.cancelRun}>Stop</Button>
     : (
-      <Button pzId="define.framing.run" variant="secondary" size="sm" icon={has ? RotateCcw : PointIcon} disabled={busy || !ready}
+      <Button pzId="define.framing.run" variant="agent" size="sm" icon={has ? RotateCcw : PointIcon} disabled={busy || !ready}
         title={ready ? undefined : 'Write the problem statement first.'} onClick={() => s.run({ only: ['stage1'] })}>
         {has ? 'Reframe' : 'Frame the problem'}
       </Button>

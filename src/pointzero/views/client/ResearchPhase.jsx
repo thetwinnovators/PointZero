@@ -35,6 +35,7 @@ import { fileName, saveBlob } from '../sprint/downloads.js'
 import EntryCard from './EntryCard.jsx'
 import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import EntryForm from './EntryForm.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
 
 const TABS = [
@@ -173,8 +174,6 @@ export default function ResearchPhase({ s, next }) {
     'draft-questions': () => { if (draft.drafting || !register(item).some((h) => !isPending(h) && OPEN_STATUSES.includes(h.status))) return; setTab('plan'); setAdding(null); draft.start(SECTION_OF.plan, {}) },
   })
   const why = tab === 'journeys' ? 'Accept a persona first, in Users & intents.' : tab === 'heuristics' ? 'Describe the interface first.' : 'Add hypotheses to the register first.'
-  // The Draft button is the main call on a tab that has nothing yet, so starting is easy to find (user, 2026-12-07).
-  const primaryDraft = (tab === 'journeys' && next === 'draft-journey') || (tab === 'plan' && next === 'draft-questions') || (tab === 'heuristics' && !list.length && !drafts.length)
 
   const personaSelect = personas.length > 0 && (
     <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
@@ -186,17 +185,17 @@ export default function ResearchPhase({ s, next }) {
   const tools = (
     <>
       {(tab === 'journeys' || tab === 'pains') && personaSelect}
+      {tab === 'journeys' && personaId && <Button pzId="research.stage.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'stage'} onClick={() => setAdding('stage')}>Add a stage</Button>}
+      {tab === 'journeys' && personaId && <Button pzId="research.lane.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'lane'} onClick={() => setAdding('lane')}>Add a lane</Button>}
+      {tab === 'heuristics' && <Button pzId="research.finding.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'heuristics'} onClick={() => setAdding('heuristics')}>Add a finding</Button>}
+      {tab === 'plan' && <Button pzId="research.question.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'questions'} onClick={() => setAdding('questions')}>Add a question</Button>}
       {tab !== 'pains' && !draft.drafting && (
-        <Button pzId="research.draft" size="inner" className="text-caption!" data-pz-entity-id={tab} variant={primaryDraft && !adding ? 'primary' : 'secondary'} icon={PointIcon}
+        <Button pzId="research.draft" size="inner" className="text-caption!" data-pz-entity-id={tab} variant="agent" icon={PointIcon}
           disabled={!canDraft} title={canDraft ? undefined : why}
           onClick={() => draft.start(section, tab === 'journeys' ? { personaId } : tab === 'heuristics' ? { images: shots.map((x) => x.data) } : {})}>
           {tab === 'journeys' ? 'Draft the journey' : tab === 'heuristics' ? 'Draft findings' : 'Draft questions'}
         </Button>
       )}
-      {tab === 'journeys' && personaId && <Button pzId="research.stage.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'stage'} onClick={() => setAdding('stage')}>Add a stage</Button>}
-      {tab === 'journeys' && personaId && <Button pzId="research.lane.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'lane'} onClick={() => setAdding('lane')}>Add a lane</Button>}
-      {tab === 'heuristics' && <Button pzId="research.finding.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'heuristics'} onClick={() => setAdding('heuristics')}>Add a finding</Button>}
-      {tab === 'plan' && <Button pzId="research.question.add" size="inner" className="text-caption!" variant="secondary" icon={Plus} disabled={adding === 'questions'} onClick={() => setAdding('questions')}>Add a question</Button>}
     </>
   )
 
@@ -277,10 +276,18 @@ export default function ResearchPhase({ s, next }) {
                                 {/* Square notes sit side by side and wrap (user, 2026-12-06); the form and Add take a row of their own. */}
                                 <div className="flex flex-wrap items-start gap-2">
                                   {cells.map((c) => card('journeys', c, { compact: true }))}
-                                  {here ? <div className="basis-full">{form('journeys', { fixed: { kind: 'cell', stageId: st.id, ...(row.lane.entryId ? { lane: row.lane.key } : {}) }, initial: { kind: 'cell', lane: row.lane.key }, label: 'Add to the map' })}</div> : (
-                                    <span className="basis-full"><Button pzId="research.cell.add" data-pz-entity-id={`${st.id}:${row.lane.key}`} variant="tertiary" size="sm" icon={Plus}
-                                      aria-label={`Add to ${row.lane.label} at ${st.text}`} disabled={isPending(st)} title={isPending(st) ? 'Accept the stage first.' : undefined}
-                                      onClick={() => setAdding({ stageId: st.id, lane: row.lane.key })}>Add</Button></span>
+                                  <span className="basis-full"><Button pzId="research.cell.add" data-pz-entity-id={`${st.id}:${row.lane.key}`} variant="tertiary" size="sm" icon={Plus}
+                                    aria-label={`Add to ${row.lane.label} at ${st.text}`} disabled={isPending(st)} title={isPending(st) ? 'Accept the stage first.' : undefined}
+                                    onClick={() => setAdding({ stageId: st.id, lane: row.lane.key })}>Add</Button></span>
+                                  {/* Adding to a cell opens a modal, not a form inside the map (user, 2026-12-07). */}
+                                  {here && (
+                                    <Dialog open onClose={() => setAdding(null)} pzId="research.cell.dialog" width="max-w-[640px]"
+                                      title={`Add to ${row.lane.label}`} description={`At the stage: ${st.text}`}
+                                      close={<Button pzId="research.cell.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setAdding(null)} />}>
+                                      <EntryForm item={item} section="journeys" initial={{ kind: 'cell', lane: row.lane.key }} saveLabel="Add to the map"
+                                        fixed={{ kind: 'cell', stageId: st.id, ...(row.lane.entryId ? { lane: row.lane.key } : {}) }} onCancel={() => setAdding(null)}
+                                        onSave={async (fields) => { await save((it) => addEntry(it, 'journeys', fields).item); setAdding(null) }} />
+                                    </Dialog>
                                   )}
                                 </div>
                               </td>
@@ -408,7 +415,7 @@ function PainMap({ item, personaId, save }) {
             </div>
             {/* Each pain point is a square sticky note in the Pain points lane's colour (user, 2026-12-06). */}
             {c.pains.length ? c.pains.map((p) => (
-              <div key={p.id} className="flex aspect-square w-full max-w-[280px] flex-col gap-3 rounded-xs bg-note-coral-light p-4 text-ink shadow-card transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift motion-reduce:transform-none">
+              <div key={p.id} className="flex aspect-square w-full max-w-[280px] flex-col gap-3 rounded-xs bg-note-coral-light p-4 text-ink shadow-card outline outline-1 outline-transparent transition-[box-shadow,translate,outline-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift hover:outline-ink-muted motion-reduce:transform-none">
                 <p className="flex-1 text-body text-ink">{p.text}</p>
                 <SelectField pzId="research.pain.severity" data-pz-entity-id={p.id} label="Severity" value={p.severity ?? ''}
                   onChange={(e) => save((it) => updateEntry(it, 'journeys', p.id, { severity: e.target.value }))}

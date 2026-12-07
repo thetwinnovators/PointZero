@@ -7,20 +7,20 @@
 // unmarked, so the marks stay meaningful. The chip's title says which model
 // wrote it and how.
 
-import { Sparkles, HelpCircle } from 'lucide-react'
+import { Asterisk, HelpCircle } from 'lucide-react'
 import { originText, isAI } from '../../core/provenance.js'
 
 const CHIP = 'inline-flex h-5 w-fit items-center gap-1 whitespace-nowrap rounded-pill border border-transparent px-2 text-chip text-ink'
 
 /**
  * The one AI pill (user, 2026-12-03: "use this pill wherever AI has generated
- * the content or made a selection"): a sparkle in Copilot magenta and the word
+ * the content or made a selection"): an asterisk (user, 2026-12-07; was a sparkle) and the word
  * on a light magenta fill. `detail` is read out and shown on hover.
  */
 export function AiPill({ label = 'AI', detail = null, className = '', ...rest }) {
   return (
     <span className={`${CHIP} bg-copilot-soft ${className}`} title={detail || undefined} {...rest}>
-      <Sparkles size={12} strokeWidth={1.5} className="text-copilot" aria-hidden="true" />
+      <Asterisk size={12} strokeWidth={2} className="text-copilot" aria-hidden="true" />
       <span>{label}</span>
       {detail && <span className="sr-only">. {detail}</span>}
     </span>

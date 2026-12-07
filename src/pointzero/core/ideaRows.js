@@ -10,21 +10,8 @@ import { projectName } from './projectName.js'
 /** Statuses that count as "in progress" on the home page pill. */
 export const IN_PROGRESS = ['draft', 'running', 'partial', 'failed']
 
-export function ideaRow(item, now = new Date()) {
-  // A client project has no score or verdict: it shows how much is known (CD-3).
-  if (isClientProject(item)) {
-    return {
-      id: item.id, item, client: true,
-      title: projectTitle(item) || 'Client project',
-      summary: '',
-      status: item.status ?? 'draft',
-      disposition: null, source: 'user', score: null, verdict: null, coverage: null,
-      pillarScores: Object.fromEntries(PILLAR_NAMES.map((p) => [p, null])),
-      known: trackerSummary(item).completeness,
-      readiness: readiness(item, now),
-      updatedAt: item.updatedAt ?? item.createdAt ?? null,
-    }
-  }
+/** The score and verdict, from the pillars as they are now. */
+function scored(item, now) {
   const pillars = item?.stage5?.pillars
   // The score is recomputed from the pillars in code; a stored number is the
   // fallback for sprints that kept no pillars.
@@ -34,6 +21,27 @@ export function ideaRow(item, now = new Date()) {
   // for a sprint with nothing to compute from.
   const verdict = computeVerdict({ ...item, compositeScore: score }, { now })
     ?? (item?.verdict ? { verdict: item.verdict, rationale: item.verdictRationale ?? '' } : null)
+  return { pillars, score, verdict }
+}
+
+export function ideaRow(item, now = new Date()) {
+  // A client project shows how much is known (CD-3), and its verdict score
+  // once its scorecard has one (user, 2026-12-07).
+  if (isClientProject(item)) {
+    const { score, verdict } = scored(item, now)
+    return {
+      id: item.id, item, client: true,
+      title: projectTitle(item) || 'Client project',
+      summary: '',
+      status: item.status ?? 'draft',
+      disposition: null, source: 'user', score, verdict, coverage: null,
+      pillarScores: Object.fromEntries(PILLAR_NAMES.map((p) => [p, null])),
+      known: trackerSummary(item).completeness,
+      readiness: readiness(item, now),
+      updatedAt: item.updatedAt ?? item.createdAt ?? null,
+    }
+  }
+  const { pillars, score, verdict } = scored(item, now)
   const pillarScores = Object.fromEntries(PILLAR_NAMES.map((p) => {
     const s = toScore(pillars?.[p]?.score)
     return [p, Number.isFinite(s) ? s : null]

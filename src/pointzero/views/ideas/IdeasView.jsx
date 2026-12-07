@@ -2,13 +2,15 @@
 //
 // Cards or a table; search by title; filters for status, verdict and source,
 // kept in the URL (the home page's "in progress" pill links here with one
-// set); New project always visible. Scout's suggestions wait on the Review
-// page (user, 2026-12-04); Suggest ideas stays here and sends you there.
+// set); New project always visible. Suggest ideas puts Agent .0's suggestions
+// in a Suggested Ideas section above the projects (user, 2026-12-07); they
+// also wait on the Review page.
 // Deleting hides the sprint at once and deletes it after 10 seconds unless
 // Undo is pressed (PRD §6.3).
 
+import { isPractice } from '../../core/practice.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { INTENTS, intentsOf, intentByKey } from '../../core/intents.js'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -18,6 +20,7 @@ import { Segmented, EmptyState, Skeleton } from '../../design/components/Misc.js
 import { Generating } from '../../design/components/Generating.jsx'
 import IdeaCard from './IdeaCard.jsx'
 import IdeaTable from './IdeaTable.jsx'
+import Suggested from './Suggested.jsx'
 import { loadItems, saveItem, deleteItem } from '../../core/storage.js'
 import { ideaRow, filterRows, sortRows } from '../../core/ideaRows.js'
 import { scoutIdeas } from '../../core/api.js'
@@ -129,8 +132,9 @@ export default function IdeasView() {
   const [hidden, setHidden] = useState(() => new Set())
   const [view, setView] = useState(readView)
   const [sort, setSort] = useState({ key: 'updated', dir: 'desc' })
-  const navigate = useNavigate()
   const [scouting, setScouting] = useState(false)
+  const [later, setLater] = useState(() => new Set())
+  const [ideaBusy, setIdeaBusy] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [loadError, setLoadError] = useState(null)
   const abortRef = useRef(null)
@@ -170,12 +174,12 @@ export default function IdeasView() {
 
   // Every filter but the intent; the intent pills count from these.
   const beforeIntent = useMemo(() => {
-    const own = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).map((i) => ideaRow(i))
+    const own = (items ?? []).filter((i) => i.status !== 'proposed' && !isPractice(i) && !hidden.has(i.id)).map((i) => ideaRow(i))
     return sortRows(filterRows(own, filters), sort.key, sort.dir)
   }, [items, hidden, filters.query, filters.status, filters.verdict, filters.source, filters.decision, sort]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = filters.intent === 'all' ? beforeIntent : beforeIntent.filter((r) => intentsOf(r.item).includes(filters.intent))
   const chosen = intentByKey(filters.intent)
-  const total = (items ?? []).filter((i) => i.status !== 'proposed' && !hidden.has(i.id)).length
+  const total = (items ?? []).filter((i) => i.status !== 'proposed' && !isPractice(i) && !hidden.has(i.id)).length
 
   function handleDelete(row) {
     setHidden((h) => new Set(h).add(row.id))
@@ -214,13 +218,19 @@ export default function IdeasView() {
     }
   }
 
+  // Approve, Dismiss and Later on a suggestion, as on the Review page.
+  async function onIdea(fn, ok) {
+    setIdeaBusy(true)
+    try { await fn(); showToast(ok); await refresh() } catch (err) { showToast({ severity: 'error', title: 'Could not save it', body: err?.message ?? String(err) }) } finally { setIdeaBusy(false) }
+  }
+  const proposals = (items ?? []).filter((i) => i.status === 'proposed' && !later.has(i.id))
+
   async function scout() {
     setScouting(true)
     try {
       const res = await scoutIdeas()
       if (res.state === 'saved') {
-        showToast({ severity: 'success', title: `Agent .0 suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They wait on the Review page under “Suggested by Agent .0”.', durationMs: 8000,
-          actions: [{ label: 'Open Review', onClick: (id) => { dismissToast(id); navigate('/review') } }] })
+        showToast({ severity: 'success', title: `Agent .0 suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They are above your projects, under Suggested Ideas.', durationMs: 6000 })
         await refresh()
       } else if (res.state === 'insufficient-evidence') {
         showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Agent .0 works from them.' })
@@ -238,7 +248,7 @@ export default function IdeasView() {
   const actions = (
     <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
         <Button pzId="ideas.new-sprint" variant="primary" size="inner" icon={Plus} to="/">New project</Button>
-        <Button pzId="ideas.scout" size="inner" icon={Telescope} onClick={scout} loading={scouting} className="border-transparent!">
+        <Button variant="agent" pzId="ideas.scout" size="inner" icon={Telescope} onClick={scout} loading={scouting} className="border-transparent!">
           {scouting ? 'Scouting…' : 'Suggest ideas'}
         </Button>
         <div className="ml-2">
@@ -297,6 +307,12 @@ export default function IdeasView() {
         )}
 
         {scouting && <Generating label="Agent .0 is suggesting ideas from your projects…" />}
+
+        {/* Suggested Ideas, above the projects (user, 2026-12-07). */}
+        <Suggested proposals={proposals} busy={ideaBusy} heading="Suggested Ideas"
+          onApprove={(it, edits) => onIdea(() => saveItem({ ...it, ...edits, status: 'draft', updatedAt: new Date().toISOString() }), { severity: 'success', title: 'Added to your projects', body: edits?.title ?? it.title, durationMs: 4000 })}
+          onReject={(it) => onIdea(() => deleteItem(it.id), { severity: 'info', title: 'Suggestion dismissed', body: it.title, durationMs: 3000 })}
+          onDefer={(it) => setLater((d) => new Set(d).add(it.id))} />
 
         {total > 0 && intentPills}
 

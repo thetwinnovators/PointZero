@@ -90,7 +90,7 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
         {isRunning ? (
           <Button pzId="analyse.run.cancel" variant="destructive" size="inner" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
         ) : (
-          <Button pzId="analyse.run.start" variant={next === 'run' ? 'primary' : 'secondary'} size="inner" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
+          <Button pzId="analyse.run.start" variant="agent" size="inner" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
             {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
           </Button>
         )}

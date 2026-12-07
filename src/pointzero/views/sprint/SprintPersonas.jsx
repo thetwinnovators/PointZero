@@ -61,7 +61,7 @@ export default function SprintPersonas({ s }) {
       {drafting
         ? <Button pzId="define.personas.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>
         : (
-          <Button pzId="define.personas.draft" variant="secondary" size="sm" icon={PointIcon} disabled={!ready || adding}
+          <Button pzId="define.personas.draft" variant="agent" size="sm" icon={PointIcon} disabled={!ready || adding}
             title={ready ? undefined : 'Write the problem statement first.'} onClick={draft}>
             {all.length ? 'Draft more' : 'Draft personas'}
           </Button>

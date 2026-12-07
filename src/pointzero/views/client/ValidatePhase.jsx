@@ -25,7 +25,7 @@ import HypothesisForm from './HypothesisForm.jsx'
 import ReadinessButton from './ReadinessPanel.jsx'
 import { draftFromFrame } from './draftHypotheses.js'
 
-export default function ValidatePhase({ s, next }) {
+export default function ValidatePhase({ s }) {
   const { item } = s
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -38,7 +38,6 @@ export default function ValidatePhase({ s, next }) {
   const drafts = list.filter(isPending)
   const accepted = list.filter((h) => !isPending(h))
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
-  const formOpen = adding || editing
 
   const save = (fn) => s.save(fn(s.latest.current))
 
@@ -89,7 +88,7 @@ export default function ValidatePhase({ s, next }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {!drafting && (
-            <Button pzId="validate.draft" variant={next === 'draft' && !formOpen ? 'primary' : 'secondary'} icon={PointIcon} disabled={!hasProblem} onClick={draft}
+            <Button pzId="validate.draft" variant="agent" icon={PointIcon} disabled={!hasProblem} onClick={draft}
               title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
               Draft from Frame
             </Button>

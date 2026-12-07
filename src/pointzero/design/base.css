@@ -142,6 +142,12 @@
   }
   .pz-copilot-button:hover { background-position: 60% 0; }
 
+  /* Draft buttons: the teal-to-magenta fill; hover darkens it a little,
+     disabled drops it for the plain outline. */
+  .pz-agent-button { background-image: var(--gradient-agent); transition: filter 150ms var(--ease-out-soft), box-shadow 150ms var(--ease-out-soft), transform 150ms var(--ease-out-soft); }
+  .pz-agent-button:not(:disabled):not([aria-disabled=true]):hover { filter: brightness(0.92); }
+  .pz-agent-button:is(:disabled, [aria-disabled=true]) { background-image: none; }
+
   /* AI-written text sits on a very light teal-to-magenta wash. */
   .pz-ai-wash { background-image: var(--gradient-ai-wash); }
 

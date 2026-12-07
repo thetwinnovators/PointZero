@@ -95,13 +95,13 @@ function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, o
             )
           )}
           {canRerun && (
-            <Button pzId="outputs.rerun" data-pz-entity-id={row.key} size="sm" variant="secondary" icon={PointIcon} disabled={busy}
+            <Button pzId="outputs.rerun" data-pz-entity-id={row.key} size="sm" variant="agent" icon={PointIcon} disabled={busy}
               aria-label={`Draft ${row.name} from Frame again`} title="Draft it again from what the project holds now; new drafts wait for your review" onClick={() => onRerun(row)}>
               Draft from Frame
             </Button>
           )}
           {canRegenerate && (
-            <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant={row.status === 'stale' ? 'secondary' : 'tertiary'} aria-label={`Regenerate ${row.name}`} onClick={() => onRegenerate(row.ref)}>
+            <Button pzId="outputs.regenerate" data-pz-entity-id={row.key} size="sm" variant="agent" aria-label={`Regenerate ${row.name}`} onClick={() => onRegenerate(row.ref)}>
               Regenerate
             </Button>
           )}

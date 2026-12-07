@@ -162,8 +162,8 @@ export default function FramePhase({ s }) {
           <h2 className="text-h2 text-heading">Frame</h2>
           <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button pzId="frame.fill-brief" variant="secondary" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
-            <Button pzId="frame.guess" variant="secondary" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
+            <Button pzId="frame.fill-brief" variant="agent" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
+            <Button pzId="frame.guess" variant="agent" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
             <p className="basis-full text-caption font-normal text-ink-soft">Fill from the brief reads the client&apos;s files in Files that Agent .0 may read, and copies only what they say. {canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
           </div>
         </div>

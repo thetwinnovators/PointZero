@@ -203,6 +203,9 @@
   /* The Copilot button (user, 2026-12-02): teal to magenta, both palette
      colours; the hover slides it toward the darker magenta. */
   --gradient-copilot: linear-gradient(100deg, var(--color-primary) 0%, var(--color-copilot) 55%, var(--color-copilot-dark) 100%);
+  /* Every Draft button (user, 2026-12-07): teal to magenta at 45 degrees,
+     from the top left to the bottom right. */
+  --gradient-agent: linear-gradient(135deg, var(--color-primary) 0%, var(--color-copilot) 100%);
   /* A very light wash behind AI-written text: teal to magenta to white, at
      45 degrees from the top left to the bottom right (user, 2026-12-02). */
   --gradient-ai-wash: linear-gradient(135deg, var(--color-primary-tint) 0%, var(--color-copilot-tint) 50%, var(--color-page) 100%);

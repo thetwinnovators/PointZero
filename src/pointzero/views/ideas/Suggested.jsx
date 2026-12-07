@@ -124,7 +124,7 @@ function Proposal({ item, busy, onApprove, onReject, onDefer }) {
   )
 }
 
-export default function Suggested({ proposals, busy, onApprove, onReject, onDefer }) {
+export default function Suggested({ proposals, busy, onApprove, onReject, onDefer, heading = 'Suggested by Agent .0' }) {
   if (!proposals.length) return null
   return (
     <section aria-labelledby="suggested-heading" className="flex flex-col gap-3">
@@ -132,7 +132,7 @@ export default function Suggested({ proposals, busy, onApprove, onReject, onDefe
         <h2 id="suggested-heading" className="flex items-center gap-2 text-h3 text-heading">
           {/* Agent .0, not "Scout" (user, 2026-12-04). */}
           <PointIcon size={18} className="text-primary" />
-          Suggested by Agent .0 ({proposals.length})
+          {heading} ({proposals.length})
         </h2>
         <p className="text-body text-ink">Ideas Agent .0 drafted from your interests, not from evidence: each is a hypothesis until real people confirm it. None is in your list or scored until you approve it; Dismiss removes it.</p>
       </div>

@@ -9,7 +9,7 @@ import { Generating } from '../../design/components/Generating.jsx'
 /** The button for the window's footer. */
 export function DoItButton({ fix }) {
   return (
-    <Button pzId="users.map.doit" variant="primary" icon={PointIcon} onClick={fix.run} disabled={!fix.canRun || fix.busy}
+    <Button pzId="users.map.doit" variant="agent" icon={PointIcon} onClick={fix.run} disabled={!fix.canRun || fix.busy}
       title={fix.canRun ? 'Agent .0 suggests how to close the gaps; you choose what to apply' : 'Nothing to fix: it has no gaps'}>
       Do it for me
     </Button>

@@ -860,12 +860,34 @@
       "id": "research.cell.add",
       "label": "Add",
       "description": "The button at the bottom of each journey map cell.",
-      "does": "Opens a form to add to that lane at that stage.",
+      "does": "Opens a dialog to add to that lane at that stage.",
       "appearsOn": [
         "page.client.research"
       ],
       "help": "Write what you believe; for Emotions, say how it feels; for Pain points, set the severity.",
       "explain": "The stage must be accepted first."
+    },
+    {
+      "id": "research.cell.dialog",
+      "label": "Add to the journey map",
+      "description": "The dialog that opens from Add in a journey map cell.",
+      "does": "Holds the form for one lane at one stage; Add to the map saves it into that cell.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write what you believe, link the hypotheses it tests, and say where it came from.",
+      "explain": "Escape, Close or Cancel closes it without adding anything."
+    },
+    {
+      "id": "research.cell.close",
+      "label": "Close",
+      "description": "The X at the top right of the Add to the journey map dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Nothing you typed is kept.",
+      "explain": "Escape does the same."
     },
     {
       "id": "research.emotion",

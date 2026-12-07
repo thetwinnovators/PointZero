@@ -25,6 +25,9 @@ const VARIANTS = {
   // White with a defined edge and dark text: clearly live, quieter than the one
   // primary (user, 2026-12-05: the grey fill "look[s] disabled").
   secondary: 'border border-line-field bg-page text-heading shadow-card hover:border-ink-muted hover:bg-tray active:bg-subtle disabled:border-line disabled:bg-page disabled:text-ink-muted',
+  // Every Draft button (user, 2026-12-07): teal to magenta at 45 degrees from
+  // the top left (base.css), white text and icon.
+  agent: 'pz-agent-button border-0 text-page shadow-button hover:shadow-raised [&_svg]:text-page! disabled:border disabled:border-ink-muted disabled:text-ink-muted disabled:[&_svg]:text-ink-muted!',
   tertiary: 'text-primary hover:bg-primary-tint active:bg-primary-soft disabled:text-ink-muted disabled:bg-transparent',
   destructive: 'border border-line-field bg-page text-ink shadow-card hover:border-drop-accent hover:bg-drop-tint disabled:border-line disabled:text-ink-muted',
 }

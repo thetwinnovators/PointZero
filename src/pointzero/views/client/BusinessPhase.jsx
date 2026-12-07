@@ -55,7 +55,7 @@ const AREA = {
   revenue: 'xl:col-start-6 xl:col-span-5 xl:row-start-3',
 }
 
-export default function BusinessPhase({ s, next }) {
+export default function BusinessPhase({ s }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
   const tabs = curatedTabs(item, TABS, { canvas: ['businessModel'], operations: ['operations'], stakeholders: ['stakeholders'] })
@@ -106,7 +106,7 @@ export default function BusinessPhase({ s, next }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="flex-1" />
           {!draft.drafting && (
-            <Button pzId="business.draft" variant={next === 'draft-business' && section === 'canvas' && !adding ? 'primary' : 'secondary'} icon={PointIcon}
+            <Button pzId="business.draft" variant="agent" icon={PointIcon}
               disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
               Draft from Frame
             </Button>

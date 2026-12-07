@@ -60,7 +60,7 @@ const VIEWS = [
   { value: 'inventory', label: 'Screen inventory', icon: LayoutList },
 ]
 
-export default function UsersPhase({ s, next }) {
+export default function UsersPhase({ s }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
   const tabs = curatedTabs(item, VIEWS, { map: ['intents'], value: ['valueProp'], personas: ['personas', 'empathyMap'], inventory: ['intents'] })
@@ -123,7 +123,7 @@ export default function UsersPhase({ s, next }) {
           <DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />
           <span className="flex-1" />
           {!draft.drafting && (
-            <Button pzId="users.draft" variant={((next === 'draft-intents' && section === 'intents') || (next === 'draft-personas' && section === 'personas')) && !adding ? 'primary' : 'secondary'} icon={PointIcon}
+            <Button pzId="users.draft" variant="agent" icon={PointIcon}
               disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
               Draft from Frame
             </Button>

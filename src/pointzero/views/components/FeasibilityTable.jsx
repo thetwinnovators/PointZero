@@ -215,7 +215,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
         )}
 
         {!evaluating && (
-          <Button pzId="analyse.feasibility.reevaluate" variant="secondary" size="sm" icon={PointIcon} onClick={handleReevaluate}>
+          <Button pzId="analyse.feasibility.reevaluate" variant="agent" size="sm" icon={PointIcon} onClick={handleReevaluate}>
             Reevaluate with PointZero
           </Button>
         )}
