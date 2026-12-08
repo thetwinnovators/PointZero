@@ -22,7 +22,7 @@ export const SECTIONS_OF_OUTPUT: Record<string, string[]> = {
   // Client report
   tracker: ['brief'], businessModel: ['business'], operations: ['business'], stakeholders: ['business'],
   intents: ['intents'], valueProp: ['intents'], personas: ['personas'], empathyMap: ['personas'],
-  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register'],
+  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register', 'questions'],
 }
 
 /** The path's steps, in order, when the project has a saved path. */

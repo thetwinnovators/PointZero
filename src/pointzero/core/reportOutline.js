@@ -9,18 +9,7 @@
 import { isClientProject, maskItem, aliasOf, INTAKE_FIELDS, BASIS, basisOf } from './clientDiscovery.js'
 import { buildMarkdownSummary } from './sprintDocs.js'
 import { STATUS, typeLabel, isPending } from './hypotheses.js'
-import { reportLines } from './questions.js'
-
-/** Questions to ask: the open ones, then the answers as evidence. Nothing when there are none. */
-function questionsBlock(it) {
-  const { open, answered } = reportLines(it)
-  if (!open.length && !answered.length) return []
-  return [
-    '## Questions to ask', '',
-    ...(open.length ? open.map((t) => `- ${t}`) : ['_No open questions._']), '',
-    ...(answered.length ? ['### Answered', '', ...answered.map((t) => `- ${t}`), ''] : []),
-  ]
-}
+import { compiledQuestionsMarkdown } from './questions.js'
 
 const has = (v) => (typeof v === 'string' ? v.trim().length > 0
   : Array.isArray(v) ? v.length > 0
@@ -52,6 +41,8 @@ const CLIENT = [
   { key: 'research', title: 'CX & UX research', done: (it) => has(it.journeys) || has(it.uxFindings) || has(it.uxSource?.text) },
   { key: 'plan', title: 'Research plan', done: (it) => has(it.researchPlan) },
   { key: 'register', title: 'Hypothesis register and readiness', done: (it) => has(it.hypotheses) },
+  // Every accepted question, by who to ask (user, 2026-12-08).
+  { key: 'questions', title: 'Compiled questions', done: (it) => list(it, 'questionsToAsk').some((q) => q?.review !== 'pending') },
 ]
 
 /** Printed in every report, whatever the project has reached: integrity and record pages. */
@@ -68,7 +59,7 @@ export const SECTIONS_OF_OUTPUT = {
   interviewGuide: ['interview', 'discovery'], competitive: ['documents'], prd: ['documents'], launchKit: ['launch'],
   tracker: ['brief'], businessModel: ['business'], operations: ['business'], stakeholders: ['business'],
   intents: ['intents'], valueProp: ['intents'], personas: ['personas'], empathyMap: ['personas'],
-  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register'],
+  journey: ['research'], usability: ['research'], researchPlan: ['plan'], register: ['register', 'questions'],
 }
 
 const pathSteps = (item) => (Array.isArray(item?.pathPlan?.steps) ? item.pathPlan.steps.map((s) => s?.key).filter(Boolean) : null)
@@ -149,7 +140,7 @@ export function clientReportMarkdown(raw, { at = new Date().toISOString() } = {}
     ...block('Research plan', list(it, 'researchPlan'), 'No research questions yet.'),
     '## Hypothesis register', '',
     ...(hyp.length ? hyp.map((h) => `- ${h.statement} — ${typeLabel(h.type)}, ${isPending(h) ? 'Pending review' : STATUS[h.status]?.label ?? 'Hypothesis'}${h.risk ? `, ${h.risk} risk` : ''}${h.method ? `. Check: ${h.method}` : ''}`) : ['_No hypotheses yet._']), '',
-    ...questionsBlock(it),
+    ...compiledQuestionsMarkdown(it),
     '## Assumptions and context', '',
     ...(ledger.length ? ledger.map((a) => `- ${a.text} — ${a.reviewedAt ? 'reviewed' : '**not reviewed**'}`) : ['_Nothing was assumed for you._']), '',
     '## Review status', '',

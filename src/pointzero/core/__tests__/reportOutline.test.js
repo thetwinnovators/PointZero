@@ -16,7 +16,7 @@ describe('the report outline', () => {
   it('has the client sections for a client project', () => {
     const item = { projectMode: 'client_discovery', problemStatement: 'p', hypotheses: [{ statement: 'h' }] }
     expect(reportSections(item).map((x) => x.title)).toContain('Hypothesis register and readiness')
-    expect(reportCompleteness(item).text).toBe('Report includes 2 of 7 sections')
+    expect(reportCompleteness(item).text).toBe('Report includes 2 of 8 sections')
   })
 
   it('makes a client Markdown report with every list, masked when Anonymize is on', () => {

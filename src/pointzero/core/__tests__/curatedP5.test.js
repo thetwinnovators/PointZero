@@ -32,7 +32,7 @@ describe('the report builder follows the path (CP-16, §7 test 10)', () => {
 
   it('client paths order the client sections', () => {
     const item = withPath(['tracker', 'personas', 'businessModel'], { projectMode: 'client_discovery' })
-    expect(reportSections(item).map((x) => x.key)).toEqual(['brief', 'personas', 'business', 'intents', 'research', 'plan', 'register'])
+    expect(reportSections(item).map((x) => x.key)).toEqual(['brief', 'personas', 'business', 'intents', 'research', 'plan', 'register', 'questions'])
   })
 
   it('every catalog output that makes a report section is mapped', () => {

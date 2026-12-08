@@ -209,6 +209,70 @@ function register(it: SprintItem): string {
   </tbody></table>`
 }
 
+// ── Compiled questions (user, 2026-12-08) ───────────────────────────────────
+// Every question you accepted in Questions to ask, grouped by who to ask. The
+// same groups as src/pointzero/core/questions.js compiledQuestions: named
+// people first (most open questions first), then one group per audience for
+// questions with no one named, with the audience's usual role as a suggestion.
+// Agent .0's drafts are left out and counted, never printed as yours.
+
+const AUDIENCE: Array<[string, string, string]> = [
+  ['business', 'Business', 'The project sponsor'], ['users', 'Users', 'A recent customer'], ['team', 'Team', 'A front-line team lead'],
+  ['ux', 'UX and brand', 'The digital or marketing lead'], ['technical', 'Technical', 'The systems owner'], ['workflow', 'Workflow', 'The operations lead'],
+]
+const Q_STATUS: Record<string, string> = { open: 'Open', asked: 'Asked', answered: 'Answered', 'not-needed': 'Not needed' }
+const Q_METHOD: Record<string, string> = { meeting: 'In the meeting', interview: 'Interview', survey: 'Survey', data: 'Data pull', usability: 'Usability test', documents: 'Documents', spike: 'Technical spike' }
+const STATUS_ORDER = ['open', 'asked', 'answered', 'not-needed']
+const isOpenQ = (q: Rec): boolean => q['status'] === 'open' || q['status'] === 'asked'
+
+export interface QuestionGroup { who: string, suggested: string | null, questions: Rec[] }
+export function compiledQuestions(it: SprintItem): { groups: QuestionGroup[], total: number, open: number, answered: number, drafts: number } {
+  const all = list(it, 'questionsToAsk')
+  const live = all.filter((q) => !isPending(q))
+    .map((q, i) => ({ q, i }))
+    .sort((a, b) => STATUS_ORDER.indexOf(str(a.q['status'])) - STATUS_ORDER.indexOf(str(b.q['status'])) || a.i - b.i)
+    .map((x) => x.q)
+  const named = new Map<string, QuestionGroup>()
+  const unnamed = new Map<string, QuestionGroup>()
+  for (const q of live) {
+    const who = str(q['askWho']).trim()
+    if (who) {
+      const key = who.toLowerCase()
+      if (!named.has(key)) named.set(key, { who: who[0]!.toUpperCase() + who.slice(1), suggested: null, questions: [] })
+      named.get(key)!.questions.push(q)
+    } else {
+      const a = AUDIENCE.find(([k]) => k === q['audience']) ?? AUDIENCE[0]!
+      if (!unnamed.has(a[0])) unnamed.set(a[0], { who: `No one named yet: ${a[1]}`, suggested: a[2], questions: [] })
+      unnamed.get(a[0])!.questions.push(q)
+    }
+  }
+  const openIn = (g: QuestionGroup): number => g.questions.filter(isOpenQ).length
+  const groups = [
+    ...[...named.values()].sort((a, b) => openIn(b) - openIn(a) || a.who.localeCompare(b.who)),
+    ...AUDIENCE.map(([k]) => unnamed.get(k)).filter((g): g is QuestionGroup => !!g),
+  ]
+  return { groups, total: live.length, open: live.filter(isOpenQ).length, answered: live.filter((q) => q['status'] === 'answered').length, drafts: all.length - live.length }
+}
+
+function compiledQuestionsSection(it: SprintItem): string {
+  const c = compiledQuestions(it)
+  const left = c.drafts ? ` ${count(c.drafts, 'Agent .0 draft')} ${c.drafts === 1 ? 'is' : 'are'} left out until you accept ${c.drafts === 1 ? 'it' : 'them'}.` : ''
+  const head = pageHead('00', 'Compiled questions', c.total
+    ? `Every question in Questions to ask, grouped by who to ask: ${count(c.total, 'question')}, ${c.open} open, ${c.answered} answered.${left}`
+    : left.trim())
+  if (!c.total) return head + absent('Questions are written in Hypotheses & validation plan, under Questions to ask.')
+  const audience = (v: unknown): string => AUDIENCE.find(([k]) => k === v)?.[1] ?? 'Business'
+  return head + c.groups.map((g) => `<h2>${esc(g.who)}</h2>${g.suggested ? `<p class="sub dim">Suggested: ${esc(g.suggested)}.</p>` : ''}
+    <table class="grid compact"><thead><tr><th>Question</th><th style="width:30mm">Audience</th><th style="width:30mm">How</th><th style="width:24mm">Status</th></tr></thead><tbody>
+    ${g.questions.map((q) => `<tr><td>${rich(str(q['text']) || '—')}
+      ${str(q['why']) && q['status'] !== 'answered' ? `<div class="sub">${rich(str(q['why']))}</div>` : ''}
+      ${q['status'] === 'answered' && str(q['answer']) ? `<div class="sub"><strong>Answer:</strong> ${rich(str(q['answer']))}${str(q['answeredBy']) ? ` <span class="dim">(${esc(str(q['answeredBy']))})</span>` : ''}</div>` : ''}</td>
+      <td class="who">${esc(audience(q['audience']))}</td>
+      <td class="who">${esc(Q_METHOD[str(q['method'])] ?? '—')}</td>
+      <td class="who">${esc(Q_STATUS[str(q['status'])] ?? 'Open')}</td></tr>`).join('')}
+    </tbody></table>`).join('')
+}
+
 // ── The story (report redesign, user 2026-12-07) ────────────────────────────
 // What we found, the evidence, why it matters and what to do, in that order;
 // the full records follow as an appendix.
@@ -375,6 +439,7 @@ export function renderClientHtml(raw: SprintItem, generatedAt = new Date().toISO
   const content: Array<[string, () => string]> = [
     ['brief', () => brief(it)], ['business', () => business(it)], ['intents', () => intents(it)], ['personas', () => personas(it)],
     ['research', () => research(it)], ['plan', () => researchPlan(it)], ['register', () => register(it)],
+    ['questions', () => compiledQuestionsSection(it)],
   ]
   const byKey = new Map(content)
   // The story first (what we found, why, what to do), then every record as an appendix.

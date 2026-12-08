@@ -678,6 +678,61 @@ export function meetingMarkdown(sheet) {
   return out.join('\n')
 }
 
+const STATUS_ORDER = ['open', 'asked', 'answered', 'not-needed']
+
+/**
+ * "Compiled questions" in the report (user, 2026-12-08): every question you
+ * accepted, grouped by who to ask. A question with no one named goes under its
+ * audience, with that audience's usual role as a suggestion, labelled so. Agent
+ * .0's drafts are left out and counted. The server prints the same groups
+ * (daemon/src/pointzero/report/clientPdf.ts, compiledQuestions). Masking is the caller's.
+ */
+export function compiledQuestions(item) {
+  const all = questionsOf(item)
+  const live = sortQuestions(item, all.filter((q) => !isDraft(q)))
+    .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status))
+  const named = new Map()
+  const unnamed = new Map()
+  for (const q of live) {
+    const who = String(q.askWho ?? '').trim()
+    if (who) {
+      const key = who.toLowerCase()
+      if (!named.has(key)) named.set(key, { who: who[0].toUpperCase() + who.slice(1), named: true, suggested: null, questions: [] })
+      named.get(key).questions.push(q)
+    } else {
+      const a = AUDIENCES.find((x) => x.value === q.audience) ?? AUDIENCES[0]
+      if (!unnamed.has(a.value)) unnamed.set(a.value, { who: `No one named yet: ${a.label}`, named: false, suggested: a.role, questions: [] })
+      unnamed.get(a.value).questions.push(q)
+    }
+  }
+  const openIn = (g) => g.questions.filter(isOpen).length
+  const groups = [
+    ...[...named.values()].sort((a, b) => openIn(b) - openIn(a) || a.who.localeCompare(b.who)),
+    ...AUDIENCES.map((a) => unnamed.get(a.value)).filter(Boolean),
+  ]
+  return {
+    groups, total: live.length, open: live.filter(isOpen).length,
+    answered: live.filter((q) => q.status === 'answered').length, drafts: all.length - live.length,
+  }
+}
+
+/** The compiled questions as Markdown; nothing when the project has none. */
+export function compiledQuestionsMarkdown(item) {
+  const c = compiledQuestions(item)
+  if (!c.total && !c.drafts) return []
+  const out = ['## Compiled questions', '', `Every question in Questions to ask, grouped by who to ask: ${c.total} ${c.total === 1 ? 'question' : 'questions'}, ${c.open} open, ${c.answered} answered.${c.drafts ? ` ${c.drafts} Agent .0 ${c.drafts === 1 ? 'draft is' : 'drafts are'} left out until you accept ${c.drafts === 1 ? 'it' : 'them'}.` : ''}`, '']
+  for (const g of c.groups) {
+    out.push(`### ${g.who}`, '')
+    if (g.suggested) out.push(`_Suggested: ${g.suggested}._`, '')
+    for (const q of g.questions) {
+      out.push(`- ${q.text} (${[audienceLabel(q.audience), qStatusLabel(q.status), METHODS.find((m) => m.value === q.method)?.label].filter(Boolean).join(', ')})`)
+      if (q.status === 'answered' && q.answer) out.push(`  - Answer: ${q.answer}${q.answeredBy ? ` (${q.answeredBy})` : ''}`)
+    }
+    out.push('')
+  }
+  return out
+}
+
 /** For the research report: open questions, and answers as evidence. Masking is the caller's. */
 export function reportLines(item) {
   const refs = hypothesisRefs(item)

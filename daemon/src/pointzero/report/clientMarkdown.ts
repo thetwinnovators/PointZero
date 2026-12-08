@@ -2,10 +2,11 @@
 //
 // The client report as Markdown, in the same order as the PDF (report redesign,
 // user 2026-12-07): summary, background, findings, journeys, next steps,
-// risks. Each chart becomes its takeaway and its data table. The full records
-// stay in the PDF and HTML appendix; the app's own Markdown export has them too.
+// risks, then Compiled questions. Each chart becomes its takeaway and its data
+// table. The full records stay in the PDF and HTML appendix; the app's own
+// Markdown export has them too.
 
-import { maskProject } from './clientPdf.js'
+import { maskProject, compiledQuestions } from './clientPdf.js'
 import {
   findings as pickFindings, summary, recommendations, risks, openQuestions, CONFIDENCE_NOTE, type Confidence,
 } from './clientStory.js'
@@ -21,6 +22,29 @@ function figure(f: Figure): string[] {
     L.push(`| ${f.table.head.map(cell).join(' | ')} |`, `| ${f.table.head.map(() => '---').join(' | ')} |`)
     for (const r of f.table.rows) L.push(`| ${r.map(cell).join(' | ')} |`)
     L.push('', `_${f.caption}_`, '')
+  }
+  return L
+}
+
+// Compiled questions (user, 2026-12-08): every accepted question, grouped by
+// who to ask. The same wording as the app's compiledQuestionsMarkdown.
+const Q_STATUS: Record<string, string> = { open: 'Open', asked: 'Asked', answered: 'Answered', 'not-needed': 'Not needed' }
+const Q_METHOD: Record<string, string> = { meeting: 'In the meeting', interview: 'Interview', survey: 'Survey', data: 'Data pull', usability: 'Usability test', documents: 'Documents', spike: 'Technical spike' }
+const Q_AUDIENCE: Record<string, string> = { business: 'Business', users: 'Users', team: 'Team', ux: 'UX and brand', technical: 'Technical', workflow: 'Workflow' }
+function compiledMarkdown(it: Rec): string[] {
+  const c = compiledQuestions(it as never)
+  if (!c.total && !c.drafts) return []
+  const left = c.drafts ? ` ${c.drafts} Agent .0 ${c.drafts === 1 ? 'draft is' : 'drafts are'} left out until you accept ${c.drafts === 1 ? 'it' : 'them'}.` : ''
+  const L = ['## Compiled questions', '', `Every question in Questions to ask, grouped by who to ask: ${c.total} ${c.total === 1 ? 'question' : 'questions'}, ${c.open} open, ${c.answered} answered.${left}`, '']
+  for (const g of c.groups) {
+    L.push(`### ${g.who}`, '')
+    if (g.suggested) L.push(`_Suggested: ${g.suggested}._`, '')
+    for (const q of g.questions) {
+      const meta = [Q_AUDIENCE[str(q['audience'])] ?? 'Business', Q_STATUS[str(q['status'])] ?? 'Open', Q_METHOD[str(q['method'])]].filter(Boolean).join(', ')
+      L.push(`- ${str(q['text'])} (${meta})`)
+      if (q['status'] === 'answered' && str(q['answer'])) L.push(`  - Answer: ${str(q['answer'])}${str(q['answeredBy']) ? ` (${str(q['answeredBy'])})` : ''}`)
+    }
+    L.push('')
   }
   return L
 }
@@ -55,5 +79,6 @@ export function renderClientMarkdown(raw: Rec, generatedAt: string): string {
   const rs = risks(it), qs = openQuestions(it)
   L.push('## Risks and open questions', '', '### Risks', '', ...(rs.length ? rs.map((r) => `- **${r.text}** ${r.why}`) : ['_No high risks are open._']), '')
   L.push('### Open questions', '', ...(qs.length ? qs.map((q) => `- ${q}`) : ['_None recorded._']), '')
+  L.push(...compiledMarkdown(it))
   return L.join('\n')
 }

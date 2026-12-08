@@ -99,7 +99,7 @@ export const COVERAGE: Record<string, Coverage> = {
   uxSource: client('CX & UX research'),
   researchPlan: client('Research plan'),
   hypotheses: client('Hypothesis register and readiness'),
-  questionsToAsk: client('Open questions (open and asked questions to ask)'),
+  questionsToAsk: client('Compiled questions, and the open ones under Risks and open questions'),
   // Left out on purpose
   markdownOutput: out('A Markdown copy of the stage output, which the report already prints section by section.'),
   stageRaw: out("The model's raw replies, kept for debugging; the parsed stage output is printed instead."),

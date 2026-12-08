@@ -9,7 +9,7 @@ import { accepted } from '../discovery.js'
 import {
   questionsOf, findGaps, openGaps, gapCounts, resolveLink, linksOf, priorityOf, priorityOfLinks, evidenceOf, checkDrafts, refuseReason, projectText,
   addQuestion, validateQuestion, recordAnswer, effectPreview, answersFor, summary, filterQuestions, groupQuestions, meetingSheet, meetingMarkdown,
-  reportLines, highOpenQuestions, questionsFacts, reuseResearchQuestions, AUDIENCES, isDraft, isOpen, PER_AUDIENCE,
+  reportLines, highOpenQuestions, compiledQuestions, compiledQuestionsMarkdown, questionsFacts, reuseResearchQuestions, AUDIENCES, isDraft, isOpen, PER_AUDIENCE,
 } from '../questions.js'
 import { clientReportMarkdown } from '../reportOutline.js'
 import { draftProposal, projectFacts } from '../proposal.js'
@@ -201,7 +201,7 @@ describe('recording an answer', () => {
     const h1 = register(item)[0]
     expect(answersFor(item, h1.id)[0]).toMatchObject({ effect: 'confirms', answeredBy: 'The two owners' })
     const md = clientReportMarkdown(item, { at: '2026-12-08' })
-    expect(md).toContain('## Questions to ask')
+    expect(md).toContain('## Compiled questions')
     expect(md).toContain('About one in three leave before day 90')
     expect(reportLines(item).open.length).toBe(summary(item).open)
   })
@@ -251,5 +251,44 @@ describe('reading', () => {
     expect(questionsFacts(item)).toMatch(/^Questions to ask \(computed by PointZero\): \d+ open/)
     const msgs = buildCopilotMessages({ item, history: [], question: 'What should I ask first?', phase: 'validate' })
     expect(msgs.messages.map((m) => m.content).join('\n')).toContain('Questions to ask (computed by PointZero)')
+  })
+})
+
+describe('Compiled questions (user, 2026-12-08)', () => {
+  it('groups every accepted question by who to ask, most open first, and leaves drafts out', () => {
+    const { item } = sample()
+    const c = compiledQuestions(item)
+    const drafts = questionsOf(item).filter(isDraft).length
+    expect(c.drafts).toBe(drafts)
+    expect(c.total).toBe(questionsOf(item).length - drafts)
+    expect(c.groups.flatMap((g) => g.questions)).toHaveLength(c.total)
+    expect(c.groups.flatMap((g) => g.questions).some(isDraft)).toBe(false)
+    expect(c.groups.map((g) => g.who)).toContain('The two owners')
+    const open = c.groups.map((g) => g.questions.filter(isOpen).length)
+    expect([...open].sort((a, b) => b - a)).toEqual(open)
+  })
+  it('puts questions with no one named under their audience, with a suggested role', () => {
+    const { item } = sample()
+    const withLoose = { ...item, questionsToAsk: [...item.questionsToAsk, { id: 'qx', text: 'Which reports does the door system keep?', type: 'clarification', audience: 'technical', status: 'open', method: 'documents' }] }
+    const last = compiledQuestions(withLoose).groups.at(-1)
+    expect(last).toMatchObject({ who: 'No one named yet: Technical', named: false, suggested: 'The systems owner' })
+    const md = compiledQuestionsMarkdown(withLoose).join('\n')
+    expect(md).toContain('### No one named yet: Technical')
+    expect(md).toContain('_Suggested: The systems owner._')
+    expect(md).toContain('- Which reports does the door system keep? (Technical, Open, Documents)')
+  })
+  it('prints answers under their question and says how many drafts were left out', () => {
+    const { item } = sample()
+    const md = compiledQuestionsMarkdown(item).join('\n')
+    expect(md).toMatch(/^## Compiled questions/)
+    expect(md).toContain('### The two owners')
+    expect(md).toMatch(/ {2}- Answer: About one in three leave before day 90/)
+    if (compiledQuestions(item).drafts) expect(md).toMatch(/Agent \.0 drafts? (is|are) left out/)
+    for (const q of questionsOf(item).filter(isDraft)) expect(md).not.toContain(q.text)
+  })
+  it('is a client report section, empty when there are no questions', () => {
+    expect(compiledQuestionsMarkdown({ questionsToAsk: [] })).toEqual([])
+    const { item } = sample()
+    expect(clientReportMarkdown(item, { at: '2026-12-08' })).toContain('## Compiled questions')
   })
 })
