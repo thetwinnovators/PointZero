@@ -66,7 +66,20 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
         <div className="grid gap-px border-t border-line bg-line lg:grid-cols-2">
           <div className="flex flex-col gap-1.5 bg-page px-6 py-5">
             <h4 className="text-body font-semibold text-heading">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
-            <p className="text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
+            {/* Each empty block starts a card in it (user, 2026-12-08: no dead ends). */}
+            {sum.emptyBlocks.length ? (
+              <ul className="flex flex-wrap gap-1.5">
+                {sum.emptyBlocks.map((b) => (
+                  <li key={b.key}>
+                    <button type="button" data-pz-id="users.value.empty-block" data-pz-entity-id={b.key} onClick={() => setAdding(b.key)}
+                      aria-label={`Add a card to ${b.label}`} title={`Add a card to ${b.label}`}
+                      className="inline-flex items-center gap-1 rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-primary transition-colors duration-150 hover:border-primary hover:bg-primary-tint">
+                      <Plus size={14} strokeWidth={1.5} aria-hidden="true" />{b.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-body text-ink">None: every block has a card.</p>}
           </div>
           <div className="flex flex-col gap-1.5 bg-page px-6 py-5">
             <h4 className="text-body font-semibold text-heading">How to read it</h4>

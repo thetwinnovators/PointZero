@@ -255,6 +255,24 @@
       "explain": "Discarded drafts are logged but never applied."
     },
     {
+      "id": "copilot.draft.retry",
+      "label": "Try again",
+      "description": "Button on an Agent .0 draft that could not be applied.",
+      "does": "Applies the same draft again, with any edits you made.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Read why it was not applied above the button, fix that, then try again.",
+      "explain": "A draft that fails changes nothing, so trying again is safe."
+    },
+    {
       "id": "copilot.draft.undo",
       "label": "Undo",
       "description": "Undo on an applied draft that can be undone.",
@@ -484,6 +502,24 @@
       ],
       "help": "Check the suggestion before saving; it is AI-written.",
       "explain": "The image goes to the vision model in Ollama on this computer, not off it."
+    },
+    {
+      "id": "image.viewer.open-settings",
+      "label": "Open Settings",
+      "description": "Button under the alt text box when no model for screenshots is chosen.",
+      "does": "Closes the image viewer and shows Model for screenshots in Settings.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Choose an installed vision model there; Suggest alt text then appears here.",
+      "explain": "Alt text is suggested by a vision model on this computer, so one has to be chosen first."
     },
     {
       "id": "image.viewer.save",

@@ -25,6 +25,17 @@
       "explain": "The analysis reads the answers, so it waits for them."
     },
     {
+      "id": "define.continue.interview",
+      "label": "Go to User interview",
+      "description": "Beside Continue to Analyse while the analysis waits for an answer.",
+      "does": "Opens the User interview part of Define, with the questions and their answer boxes.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Answer one question, live or simulated, and Continue to Analyse unlocks.",
+      "explain": "The analysis reads the answers, so it waits for at least one."
+    },
+    {
       "id": "sprint.stepper.phase",
       "label": "Phase",
       "description": "One of the four steps under the project title: Define, Analyse, Decide, Build.",
@@ -51,6 +62,34 @@
       ],
       "help": "Close the message once you have fixed the cause, for example by starting Ollama.",
       "explain": "The message says why a generation failed; closing it changes nothing else."
+    },
+    {
+      "id": "sprint.error.retry",
+      "label": "Try again",
+      "description": "On the Generation failed message, for the questions, the answers, the discovery, competitive research and the PRD draft.",
+      "does": "Runs the generation that failed once more.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Start Ollama or pick a model in Settings first, then try again.",
+      "explain": "The same step as its own button on the page."
+    },
+    {
+      "id": "sprint.error.settings",
+      "label": "Open Settings",
+      "description": "On the Generation failed message.",
+      "does": "Opens Settings, where you choose the model and check the connection to Ollama.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Check the model there, then come back and try again.",
+      "explain": "Most failed generations come from Ollama not running or no model installed."
     },
     {
       "id": "sprint.missing.ideas",
@@ -132,6 +171,28 @@
       ],
       "help": "Select Edit, change the text, then Save.",
       "explain": "The problem statement is what every stage analyses. Changing it re-runs nothing unless you choose to."
+    },
+    {
+      "id": "define.problem.write",
+      "label": "Write the problem statement",
+      "description": "Shown where a step waits for the problem statement: the questions, the framing and the personas.",
+      "does": "Opens Problem discovery with the problem statement ready to edit.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Write three to five sentences, select Save, then come back to the step.",
+      "explain": "The questions, the framing and the personas are all drafted from the problem statement."
+    },
+    {
+      "id": "define.legacy.run",
+      "label": "Run analysis",
+      "description": "On Imported from the previous release, in a project made before the six-stage analysis.",
+      "does": "Opens Analyze and runs the analysis, which rebuilds every stage.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select it, then watch the stages finish in Analyze.",
+      "explain": "The old output stays shown here; the new stages replace nothing you wrote."
     },
     {
       "id": "define.problem.title",
@@ -540,6 +601,40 @@
       ],
       "help": "Run it after the interview or competitive research for sharper results.",
       "explain": "Each of the four steps is its own model call, so each fits the model's context limit."
+    },
+    {
+      "id": "define.intent.go-interview",
+      "label": "Go to User interview",
+      "description": "On the note that no competitive research or interview is on file yet.",
+      "does": "Opens the User interview part of Define.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Answer the questions there, then run discovery.",
+      "explain": "Discovery reads the answers, which make it sharper."
+    },
+    {
+      "id": "define.intent.go-competitors",
+      "label": "Go to Competitors",
+      "description": "On the note that no competitive research or interview is on file yet, once Analyze is open.",
+      "does": "Opens Analyze on the Competitors tab, where you can research competitors.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Research competitors there, then come back and run discovery.",
+      "explain": "Discovery reads the competitive research, which makes it sharper."
+    },
+    {
+      "id": "define.intent.regenerate",
+      "label": "Run discovery again",
+      "description": "On a Framework check failed warning inside a discovery exercise.",
+      "does": "Runs all four discovery steps again.",
+      "affects": "Replaces the discovery text.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select it, then check the exercise again.",
+      "explain": "The local model sometimes breaks the framework, for example by copying a rung; a new run usually fixes it."
     },
     {
       "id": "define.intent.download-html",
@@ -1032,6 +1127,17 @@
       "explain": "Only web addresses (http or https) become links."
     },
     {
+      "id": "decide.sources.research",
+      "label": "Go to Web research",
+      "description": "In All sources while there are no sources yet.",
+      "does": "Scrolls to Web research, where you turn it on and search for sources.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Turn web research on there, then run it.",
+      "explain": "Every address the research finds is listed in All sources."
+    },
+    {
       "id": "decide.sources.searched",
       "label": "Found by the searches but not used",
       "description": "Disclosure under All sources.",
@@ -1431,6 +1537,39 @@
       "explain": "Prompts need a solution concept; without a recorded v1 scope they add a step where the coding tool proposes one for your yes. A complete PRD needs a score of 70 or more, the same as a BUILD verdict."
     },
     {
+      "id": "build.handoff.run-stage3",
+      "label": "Run stage 3",
+      "description": "In Build it when the analysis has no solution concept yet.",
+      "does": "Opens Analyze and runs stage 3, which drafts the solution concepts.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Come back to Build it once the stage is done.",
+      "explain": "The prompts build the leading solution concept, so they need one."
+    },
+    {
+      "id": "build.handoff.analyse",
+      "label": "Go to Analyze",
+      "description": "In Build it when the analysis has no solution concept yet.",
+      "does": "Opens Analyze, where each stage can be run, retried or added to your path.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Check stage 3 there.",
+      "explain": "The solution concepts come from stage 3 of the analysis."
+    },
+    {
+      "id": "build.handoff.prd-fix",
+      "label": "Go to Decide",
+      "description": "In Complete PRD when no PRD can be made yet. Reads Go to Analyze when there is no solution concept.",
+      "does": "Opens the phase that resolves the reason: Decide for the score, Analyze for the solution concept.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Do what the reason names there, then come back.",
+      "explain": "A complete PRD needs a score of 70 or more and a solution concept."
+    },
+    {
       "id": "build.handoff.prd-download",
       "label": "Download PRD",
       "description": "Button in Build it.",
@@ -1507,7 +1646,7 @@
       "id": "report.panel",
       "label": "Project report",
       "description": "The panel the Report options arrow opens.",
-      "does": "Lists the report sections with a tick or Not completed, and offers Download PDF and Download Markdown.",
+      "does": "Lists the report sections with a tick or Not completed, and offers PDF, HTML and Markdown downloads.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
@@ -1525,7 +1664,7 @@
     },
     {
       "id": "report.pdf",
-      "label": "Download PDF",
+      "label": "PDF",
       "description": "Button in the Project report panel.",
       "does": "Downloads the full report as a PDF made by the PointZero server.",
       "appearsOn": [
@@ -1540,12 +1679,12 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "If it fails, use Download Markdown, which works without the server.",
+      "help": "If it fails, use Markdown, which works without the server.",
       "explain": "A client project gets the client discovery report, with the client name masked when Anonymize is on."
     },
     {
       "id": "report.markdown",
-      "label": "Download Markdown",
+      "label": "Markdown",
       "description": "Button in the Project report panel.",
       "does": "Downloads the report as Markdown. A client project's comes from the server in the PDF's order; otherwise it is made in the browser.",
       "appearsOn": [
@@ -1565,7 +1704,7 @@
     },
     {
       "id": "report.html",
-      "label": "Download HTML",
+      "label": "HTML",
       "description": "Button in the Project report panel of a client project.",
       "does": "Downloads the client report as one HTML file: the same findings, charts and appendix as the PDF, readable on a phone.",
       "appearsOn": [
@@ -1590,8 +1729,23 @@
         "page.sprint.build",
         "page.sprint.review"
       ],
-      "help": "Untick the sections you do not want, then select Download PDF.",
+      "help": "Untick the sections you do not want, then select PDF.",
       "explain": "The contents, assumptions, review status, attached files and run details are always printed. The Markdown always holds everything."
+    },
+    {
+      "id": "report.section.go",
+      "label": "Go to the phase",
+      "description": "Beside a section without a Completed mark in the Project report panel, in an idea project. Reads Go to Define, Go to Analyze, Go to Decide or Go to Build.",
+      "does": "Closes the panel and opens the phase where that section is made.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review"
+      ],
+      "help": "Complete the section there; the report marks it Completed.",
+      "explain": "A section without a Completed mark prints as Not completed."
     },
     {
       "id": "report.sections.all",
@@ -2196,6 +2350,20 @@
       "explain": "Claude never gets more than the account. If the person's permission is lowered below your choice, Claude is lowered with it."
     },
     {
+      "id": "team.claude.tools",
+      "label": "Choose tools",
+      "description": "Link under Connect Claude, after the list of tools Claude gets.",
+      "does": "Opens Settings at the MCP connector, where each tool can be turned on or off for Claude.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Use it to take single tools away from Claude, for example update_card, beyond what Claude can allows.",
+      "explain": "Tools turned off in Settings are off in every project. They only take tools away; Claude never gets more than the account."
+    },
+    {
       "id": "team.claude.connected.role",
       "label": "What Claude can do",
       "description": "The list in each Claude connection row.",
@@ -2242,6 +2410,94 @@
       ],
       "help": "A shorter statement leaves the model room to answer.",
       "explain": "Keep the full document as an uploaded file; Agent .0 still reads it."
+    },
+    {
+      "id": "analyse.status.define",
+      "label": "Go to Define",
+      "description": "Shown in Analyze while Define has no answer yet. Reads Go to Problem Definition in a client project.",
+      "does": "Opens Define, where you answer the discovery questions the analysis reads.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Answer at least one question there, live or simulated, then come back and run the analysis.",
+      "explain": "The analysis reads the problem and the answers, so it cannot run before them."
+    },
+    {
+      "id": "analyse.stages.define",
+      "label": "Go to Define",
+      "description": "In the Analysis stages dialog while Define has no answer yet.",
+      "does": "Opens Define, where you answer the discovery questions.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Answer at least one question there, then run the stages.",
+      "explain": "No stage can run before the analysis has answers to read."
+    },
+    {
+      "id": "analyse.run.edit-path",
+      "label": "Edit path",
+      "description": "Beside Run analysis when no analysis stage is on your path.",
+      "does": "Opens Edit your path, where you can add outputs the analysis makes.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Add an output such as the Pain point map, save the path, then run the analysis.",
+      "explain": "Run analysis runs only the stages your path needs; with none it has nothing to do."
+    },
+    {
+      "id": "analyse.stages.edit-path",
+      "label": "Edit path",
+      "description": "Beside a stage marked Not in your path, in the Analysis stages dialog.",
+      "does": "Closes the dialog and opens Edit your path, where you can add the output that stage makes.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Add the output, save the path, then run the stage.",
+      "explain": "A stage runs only when an output on your path needs it."
+    },
+    {
+      "id": "analyse.stages.shorten",
+      "label": "Shorten the problem",
+      "description": "Under a stage whose prompt nearly filled the model's context, in the Analysis stages dialog.",
+      "does": "Opens Define, where you can shorten the problem statement.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "A shorter statement leaves the model room to answer.",
+      "explain": "Keep the full document as an uploaded file; Agent .0 still reads it."
+    },
+    {
+      "id": "analyse.slot.run",
+      "label": "Run this stage",
+      "description": "In an empty result in Analyze. Reads Retry this stage after a failed or empty run.",
+      "does": "Runs the stages this result needs that are not done yet.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select it and the result appears here when the stage finishes.",
+      "explain": "An empty result always offers the step that fills it."
+    },
+    {
+      "id": "analyse.slot.edit-path",
+      "label": "Edit path",
+      "description": "In a result marked Not in your path.",
+      "does": "Opens Edit your path, where you can add the output that makes this result.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Add the output, save the path, then run the stage.",
+      "explain": "A stage runs only when an output on your path needs it."
+    },
+    {
+      "id": "analyse.report.rerun",
+      "label": "Run stage 6 again",
+      "description": "In the Report tab's Executive summary when the report stage came back empty.",
+      "does": "Runs the report stage (stage 6) again.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select it, then read the summary when the stage finishes.",
+      "explain": "Nothing is shown as a summary until the stage returns one."
     },
     {
       "id": "define.problem.too-long",

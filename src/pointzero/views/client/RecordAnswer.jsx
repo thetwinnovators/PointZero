@@ -4,7 +4,7 @@
 // happen before you save; the register moves only through its own rules.
 
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { PenLine, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextArea, TextField, SelectField } from '../../design/components/Field.jsx'
@@ -14,7 +14,8 @@ import { ANSWER_SOURCES, EFFECTS, effectPreview } from '../../core/questions.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-export default function RecordAnswer({ item, q, refs, onClose, onSave }) {
+/** `onEditQuestion()` closes this and opens the question's edit form, to link it to a hypothesis. */
+export default function RecordAnswer({ item, q, refs, onClose, onSave, onEditQuestion = null }) {
   const hyps = (q.supportsIds ?? []).filter((l) => l.kind === 'hypothesis').map((l) => register(item).find((h) => h.id === l.id)).filter((h) => h && !isPending(h))
   const prior = Object.fromEntries((q.outcome ?? []).map((o) => [o.id, o.effect]))
   const [f, setF] = useState({ answer: q.answer ?? '', answeredBy: q.answeredBy ?? q.askWho ?? '', answeredAt: q.answeredAt ?? today(), source: q.source ?? 'from-client' })
@@ -52,7 +53,12 @@ export default function RecordAnswer({ item, q, refs, onClose, onSave }) {
           <p className="text-caption text-ink-soft" aria-live="polite">{effectPreview(item, h.id, effects[h.id], f.source)}</p>
         </div>
       ))}
-      {!hyps.length && <p className="text-caption text-ink-soft">This question supports no hypothesis, so the answer is recorded and nothing in the register moves.</p>}
+      {!hyps.length && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-caption text-ink-soft">This question supports no hypothesis, so the answer is recorded and nothing in the register moves.</p>
+          {onEditQuestion && <Button pzId="validate.question.answer-dialog.edit" variant="tertiary" size="sm" icon={PenLine} onClick={onEditQuestion}>Edit the question</Button>}
+        </div>
+      )}
     </Dialog>
   )
 }

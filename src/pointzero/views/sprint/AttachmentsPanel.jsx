@@ -92,15 +92,18 @@ function PermissionToggle({ a, onChange }) {
   )
 }
 
-function Viewer({ s, a, passage, onClose }) {
+function Viewer({ s, a, passage, onClose, onDownload }) {
   const [parts, setParts] = useState(null)
   const [error, setError] = useState(null)
+  // Try again reloads the text (user, 2026-12-08: never a dead end).
+  const [tries, setTries] = useState(0)
   const ref = useRef(null)
   useEffect(() => {
     let live = true
     attachmentText(s.item.id, a.id).then((r) => { if (live) setParts(r.passages ?? []) }).catch((e) => { if (live) setError(String(e?.message ?? e)) })
     return () => { live = false }
-  }, [s.item.id, a.id])
+  }, [s.item.id, a.id, tries])
+  const retry = () => { setError(null); setParts(null); setTries((n) => n + 1) }
   useEffect(() => {
     if (parts && passage != null) document.getElementById(`file-passage-${passage}`)?.scrollIntoView?.({ block: 'center' })
     ref.current?.focus()
@@ -115,13 +118,26 @@ function Viewer({ s, a, passage, onClose }) {
           <Button pzId="define.files.viewer-close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />
         </header>
         <div className="flex-1 overflow-y-auto px-4 py-3">
-          {error && <p className="text-body text-ink" role="alert">{error}</p>}
+          {error && (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-body text-ink" role="alert">{error}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button pzId="define.files.viewer-retry" variant="secondary" size="sm" icon={RefreshCw} onClick={retry}>Try again</Button>
+                <Button pzId="define.files.viewer-download" variant="tertiary" size="sm" icon={Download} onClick={() => onDownload(a)}>Download</Button>
+              </div>
+            </div>
+          )}
           {!parts && !error && (
             <div className="flex flex-col gap-2 py-2" role="status" aria-label="Loading the file's text">
               <Skeleton className="h-3 w-24" /><Skeleton className="h-3 w-full" /><Skeleton className="h-3 w-11/12" /><Skeleton className="h-3 w-4/5" />
             </div>
           )}
-          {parts && parts.length === 0 && <p className="text-body text-ink">{a.message ?? 'There is no text to show. Download the file to open it.'}</p>}
+          {parts && parts.length === 0 && (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-body text-ink">{a.message ?? 'There is no text to show. Download the file to open it.'}</p>
+              <Button pzId="define.files.viewer-download" variant="secondary" size="sm" icon={Download} onClick={() => onDownload(a)}>Download</Button>
+            </div>
+          )}
           {parts?.map((t, i) => (
             <section key={i} id={`file-passage-${i}`} aria-label={`Passage ${i + 1}`} className={`border-b border-line py-2 last:border-0 ${i === passage ? 'bg-copilot-tint' : ''}`}>
               <p className="text-caption text-ink-soft">Passage {i + 1}</p>
@@ -336,7 +352,7 @@ export default function AttachmentsPanel({ s }) {
         </ul>
         </div>
       )}
-      {viewing && <Viewer s={s} a={viewing} passage={passage} onClose={closeViewer} />}
+      {viewing && <Viewer s={s} a={viewing} passage={passage} onClose={closeViewer} onDownload={download} />}
     </Section>
   )
 }

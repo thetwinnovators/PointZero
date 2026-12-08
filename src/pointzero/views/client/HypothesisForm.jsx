@@ -13,7 +13,7 @@ import { TYPES, BASIS_KINDS, RISKS } from '../../core/hypotheses.js'
 const MIN = 20
 const RISK_OPTIONS = [{ value: '', label: 'Not set yet (counted as Medium)' }, ...RISKS]
 
-/** `initial` is a hypothesis when editing; `onSave(fields)` gets the form's values. */
+/** `initial` is a hypothesis when editing, or starting values ({ type }) when adding; `onSave(fields)` gets the form's values. */
 export default function HypothesisForm({ initial = null, onSave, onCancel, saveLabel = 'Add to the register' }) {
   const [f, setF] = useState(() => ({
     statement: initial?.statement ?? '',
@@ -49,7 +49,7 @@ export default function HypothesisForm({ initial = null, onSave, onCancel, saveL
   }
 
   return (
-    <form ref={opened} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={initial ? 'Edit hypothesis' : 'Add a hypothesis'}>
+    <form ref={opened} onSubmit={submit} noValidate className="flex flex-col gap-4" aria-label={initial?.id ? 'Edit hypothesis' : 'Add a hypothesis'}>
       <TextArea
         pzId="validate.form.statement"
         label="Statement"

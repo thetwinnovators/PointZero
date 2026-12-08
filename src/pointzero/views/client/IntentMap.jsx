@@ -9,25 +9,27 @@
 // (user, 2026-12-07).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AlertTriangle, CircleDashed, Lock, LockOpen, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CircleDashed, Lock, LockOpen, Plus, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { STATUS, isPending } from '../../core/hypotheses.js'
 import { connectedTo, entryTitle, INTENT_KINDS, labelOf } from '../../core/discovery.js'
 import HypothesisBadge from './HypothesisBadge.jsx'
 
 const COLUMNS = [
-  { key: 'business', title: 'Business intents' },
-  { key: 'user', title: 'User intents' },
-  { key: 'ui', title: 'UI intents' },
-  { key: 'hypotheses', title: 'Hypotheses' },
+  { key: 'business', title: 'Business intents', add: 'Add a business intent' },
+  { key: 'user', title: 'User intents', add: 'Add a user intent' },
+  { key: 'ui', title: 'UI intents', add: 'Add a UI intent' },
+  { key: 'hypotheses', title: 'Hypotheses', add: 'Open an untested intent' },
 ]
 
 /**
  * `map` is intentMap(item); `selected` an id or null; `onSelect(id)`.
  * `spotlight` { id, at }: Show on map from Gaps and conflicts (user, 2026-12-08)
  * scrolls to that card and locks its links on, without opening its dialog.
+ * `onEmpty(column)` fills an empty column: an intent of that kind, or, for
+ * hypotheses, an intent to write a check for (user, 2026-12-08: no dead ends).
  */
-export default function IntentMap({ item, map, selected, onSelect, spotlight = null }) {
+export default function IntentMap({ item, map, selected, onSelect, spotlight = null, onEmpty = null }) {
   const box = useRef(null)
   const [lines, setLines] = useState([])
   // Hovering (or focusing) a card shows its links as a selection does (user, 2026-12-07).
@@ -165,7 +167,15 @@ export default function IntentMap({ item, map, selected, onSelect, spotlight = n
             return (
               <section key={c.key} aria-labelledby={`col-${c.key}`} className="flex flex-col gap-3">
                 <h3 id={`col-${c.key}`} className="text-caption text-ink-soft">{c.title} <span className="font-data font-normal">({list.length})</span></h3>
-                {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : <p className="rounded-md border border-dashed border-ink-muted px-2 py-3 text-caption font-normal text-ink-soft">None yet.</p>}
+                {list.length ? <ul className="flex flex-col gap-4">{list.map((e) => node(e, c.key))}</ul> : (
+                  <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-ink-muted px-2 py-3">
+                    <p className="text-caption font-normal text-ink-soft">None yet.</p>
+                    {onEmpty && (
+                      <Button pzId="users.map.column.add" data-pz-entity-id={c.key} variant="tertiary" size="sm" icon={c.key === 'hypotheses' ? undefined : Plus}
+                        iconRight={c.key === 'hypotheses' ? ArrowRight : undefined} onClick={() => onEmpty(c.key)}>{c.add}</Button>
+                    )}
+                  </div>
+                )}
               </section>
             )
           })}

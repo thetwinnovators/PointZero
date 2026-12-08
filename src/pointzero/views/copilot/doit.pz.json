@@ -732,6 +732,46 @@
       "explain": "Each step was saved as it finished."
     },
     {
+      "id": "doit.summary.start-again",
+      "label": "Start again",
+      "description": "Button in the summary when Do it for me failed, or stopped with nothing left to resume.",
+      "does": "Starts Do it for me again from the same request; on a project it carries on that project.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "Agent .0 asks only what is still missing, then shows a new plan before it acts.",
+      "explain": "Nothing runs until you approve the new plan."
+    },
+    {
+      "id": "doit.summary.open-project",
+      "label": "Open the project",
+      "description": "Button in the summary when the run made a project and you are on another page.",
+      "does": "Opens the project the run worked on, where Do it for me can carry it on.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help",
+        "page.review",
+        "page.sprint.review"
+      ],
+      "help": "On the project, Start again carries on from what is still to do.",
+      "explain": "Starting a new project instead would make a second copy of it."
+    },
+    {
       "id": "doit.summary.close",
       "label": "Close",
       "description": "Close the summary.",
@@ -1158,6 +1198,61 @@
       ],
       "help": "Decisions and validations answers who decided or checked what, and when.",
       "explain": "Filtering changes only what is shown."
+    },
+    {
+      "id": "audit.show-all",
+      "label": "Show all events",
+      "description": "Button under the audit filters when the chosen filter has nothing to show.",
+      "does": "Switches the filter back to All.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it when a filter, such as Comments, is empty.",
+      "explain": "Filtering changes only what is shown; nothing was removed."
+    },
+    {
+      "id": "audit.retry",
+      "label": "Try again",
+      "description": "Button on the note shown when Agent .0's log and comments could not be loaded.",
+      "does": "Reads Agent .0's log and comments for this project again.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "The log is kept by the PointZero server; without it only what the project records is shown."
+    },
+    {
+      "id": "audit.open-projects",
+      "label": "Open Projects",
+      "description": "Button on the Project audit tab when no project is open.",
+      "does": "Opens Projects, where you can open one to see its audit.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.help",
+        "page.review"
+      ],
+      "help": "Open a project, then select Project audit again.",
+      "explain": "The audit belongs to one project, so it needs one open."
     }
   ],
   "concepts": [

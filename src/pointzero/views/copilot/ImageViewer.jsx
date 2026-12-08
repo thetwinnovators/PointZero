@@ -11,7 +11,8 @@
 // keeps focus inside it and returns it on close (design/components/Dialog.jsx).
 
 import { useRef, useState } from 'react'
-import { X, Download, RefreshCw, Pencil, Save, Sparkles, Wand2, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { X, Download, RefreshCw, Pencil, Save, Sparkles, Wand2, CheckCircle2, AlertTriangle, Settings } from 'lucide-react'
+import { showMe } from './guideStore.js'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import Button from '../../design/components/Button.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
@@ -138,7 +139,13 @@ export default function ImageViewer({ images, index = 0, onClose, onSaved, onReg
             </p>
             {canSuggestAlt()
               ? <Button pzId="image.viewer.suggest-alt" variant="agent" size="sm" icon={Wand2} loading={busy === 'alt'} disabled={!!busy} onClick={suggest} className="self-start">Suggest alt text</Button>
-              : <p className="text-caption font-normal text-ink-soft">Choose a Model for screenshots in Settings to have alt text suggested.</p>}
+              : (
+                <div className="flex flex-col items-start gap-1.5">
+                  <p className="text-caption font-normal text-ink-soft">Choose a Model for screenshots in Settings to have alt text suggested.</p>
+                  {/* Closes the viewer and shows the setting, on Settings. */}
+                  <Button pzId="image.viewer.open-settings" variant="tertiary" size="sm" icon={Settings} onClick={() => { onClose?.(); showMe('settings.model.vision') }}>Open Settings</Button>
+                </div>
+              )}
           </div>
 
           {status && (

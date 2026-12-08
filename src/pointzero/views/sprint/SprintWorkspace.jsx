@@ -13,7 +13,7 @@ import { loadFileKnowledge } from '../../core/fileKnowledge.js'
 import { ProjectContext } from '../../design/components/classic.js'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, AlertOctagon, X, LayoutGrid } from 'lucide-react'
+import { ArrowRight, AlertOctagon, X, LayoutGrid, RotateCcw, Settings } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
@@ -86,6 +86,24 @@ async function generated(field, promise) {
 }
 
 const scrollTo = (id) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+
+/** The generations Try again can run once more, by the field that failed: the same calls as their buttons. */
+const RETRY = {
+  followUpQuestions: (s) => s.generateQuestions(),
+  intentDiscovery: (s) => s.generateIntentDiscovery(),
+  competitiveResearch: (s) => s.generateCompetitors(),
+  prdNotes: (s) => s.generate('prdNotes', buildGeneratePRDPayload(s.latest.current)),
+  problemDiscovery: async (s) => {
+    await s.rewriteQuestions()
+    return s.generate('problemDiscovery', buildProblemDiscoveryBatches(s.latest.current, { numCtx: OLLAMA_CONFIG.numCtx }))
+  },
+}
+
+/** Define's User interview part, opened and in view (DefinePhase opens a part on pz:reveal). */
+function showInterview() {
+  document.getElementById('define-interview')?.dispatchEvent(new CustomEvent('pz:reveal', { bubbles: true }))
+  scrollTo('define-interview')
+}
 
 export default function SprintWorkspace() {
   const { id } = useParams()
@@ -261,7 +279,7 @@ export default function SprintWorkspace() {
               )}
               {item.disposition?.value && <Chip>Decision: {DISPOSITION_LABEL[item.disposition.value]}</Chip>}
               <OutputsPanel s={s} onShow={goTo} onRegenerate={(ref) => { goTo('analyse'); s.run({ only: [ref] }) }} />
-              <ReportButton item={item} latest={s.latest} />
+              <ReportButton item={item} latest={s.latest} onGo={goTo} openPhases={shown.filter((p) => states[p]?.state !== 'locked')} />
               <TeamBar projectId={id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />
             </div>
             {/* The analysis's concept name is offered, never applied (usability test, 2026-12-03). */}
@@ -284,9 +302,19 @@ export default function SprintWorkspace() {
           {s.generateError && (
             <div role="alert" className="mb-5 flex items-start gap-3 rounded-md border border-drop-accent bg-drop-tint px-4 py-3">
               <AlertOctagon size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
-              <div className="flex-1 text-body text-ink">
-                <p className="font-medium">Generation failed</p>
-                <p>{s.generateError.message} Check that Ollama is running and a model is installed, then try again.</p>
+              <div className="flex flex-1 flex-col gap-2 text-body text-ink">
+                <div>
+                  <p className="font-medium">Generation failed</p>
+                  <p>{s.generateError.message} Check that Ollama is running and a model is installed, then try again.</p>
+                </div>
+                {/* Never a dead end (user, 2026-12-08): the model is set in Settings, and the same step can run again. */}
+                <div className="flex flex-wrap gap-2">
+                  {RETRY[s.generateError.field] && (
+                    <Button pzId="sprint.error.retry" variant="secondary" size="sm" icon={RotateCcw} disabled={!!s.generating || s.running}
+                      onClick={() => { const f = s.generateError.field; s.clearGenerateError(); RETRY[f](s) }}>Try again</Button>
+                  )}
+                  <Button pzId="sprint.error.settings" variant="tertiary" size="sm" icon={Settings} to="/settings">Open Settings</Button>
+                </div>
               </div>
               <Button pzId="sprint.error.dismiss" variant="tertiary" size="icon" icon={X} aria-label="Dismiss" onClick={s.clearGenerateError} />
             </div>
@@ -306,6 +334,10 @@ export default function SprintWorkspace() {
                   <span className="text-caption font-normal text-ink-soft" id="define-next-reason">
                     {states.analyse?.state === 'locked' ? `${states.analyse.note}. One answer is enough.` : 'Your answers are in. The analysis reads them next.'}
                   </span>
+                  {/* Locked: the answers it waits for are one click away (user, 2026-12-08: never a dead end). */}
+                  {states.analyse?.state === 'locked' && (
+                    <Button pzId="define.continue.interview" variant="secondary" onClick={showInterview}>Go to User interview</Button>
+                  )}
                   <Button pzId="define.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('analyse')}
                     disabled={states.analyse?.state === 'locked'} aria-describedby="define-next-reason">
                     Continue to Analyse

@@ -10,7 +10,7 @@
 
 import { isPractice } from '../../core/practice.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { INTENTS, intentsOf, intentByKey } from '../../core/intents.js'
 import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX, Search, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -117,6 +117,7 @@ function readView() {
 
 export default function IdeasView() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const filters = {
     query: params.get('q') ?? '',
     status: params.get('status') ?? 'all',
@@ -238,14 +239,17 @@ export default function IdeasView() {
         showToast({ severity: 'success', title: `Agent .0 suggested ${res.saved} idea${res.saved === 1 ? '' : 's'}`, body: 'They are above your projects, under Suggested Ideas.', durationMs: 6000 })
         await refresh()
       } else if (res.state === 'insufficient-evidence') {
-        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Agent .0 works from them.' })
+        showToast({ severity: 'info', title: 'Nothing to scout from yet', body: res.message ?? 'Run a few projects first; Agent .0 works from them.',
+          actions: [{ label: 'Start a project', onClick: (id) => { dismissToast(id); navigate('/') } }] })
       } else if (res.state === 'llm-failed') {
-        showToast({ severity: 'warning', title: 'Agent .0 could not suggest ideas', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.` })
+        showToast({ severity: 'warning', title: 'Agent .0 could not suggest ideas', body: `${res.message ?? 'The model did not answer'}. Check that Ollama is running and a model is installed.`,
+          actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); scout() } }, { label: 'Open Settings', onClick: (id) => { dismissToast(id); navigate('/settings#settings-model') } }] })
       } else {
         showToast({ severity: 'info', title: 'No new ideas', body: res.skippedDuplicates > 0 ? `${res.skippedDuplicates} candidate${res.skippedDuplicates === 1 ? '' : 's'} repeated projects you already have.` : 'Nothing well grounded this time. Try again after more projects.' })
       }
     } catch (e) {
-      showToast({ severity: 'error', title: 'Suggesting ideas failed', body: `${e?.message ?? e}. Check that the PointZero server is running.` })
+      showToast({ severity: 'error', title: 'Suggesting ideas failed', body: `${e?.message ?? e}. Check that the PointZero server is running.`,
+        actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); scout() } }] })
     } finally { setScouting(false) }
   }
 

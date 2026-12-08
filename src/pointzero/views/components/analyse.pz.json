@@ -492,6 +492,18 @@
       "explain": "Switches the board to the table."
     },
     {
+      "id": "analyse.feasibility.note-reevaluate",
+      "label": "Reevaluate with PointZero",
+      "description": "In an opened feasibility note that has no reason for its score.",
+      "does": "Closes the note and asks PointZero to score each factor again, each with a one-sentence reason.",
+      "affects": "Replaces the PointZero scores and reasons. Scores you set yourself are kept.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Open the note again afterwards to read its reason.",
+      "explain": "The same as Reevaluate with PointZero above the matrix."
+    },
+    {
       "id": "analyse.feasibility.reading-factor",
       "appearsOn": [
         "page.sprint.analyse"
@@ -521,6 +533,17 @@
         "click": "analyse.results.tab",
         "entity": "feasibility"
       }
+    },
+    {
+      "id": "analyse.feasibility.rerun",
+      "label": "Run stage 4 again",
+      "description": "In Feasibility when stage 4 returned no factors.",
+      "does": "Runs the feasibility stage (stage 4) again.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Select it, then read the factors when the stage finishes.",
+      "explain": "The board and the table need factors to show."
     },
     {
       "id": "analyse.feasibility.stop",

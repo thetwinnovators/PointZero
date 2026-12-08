@@ -9,12 +9,12 @@ import { combinedOrigin, originOf } from '../../core/provenance.js'
 import { markEdited } from '../../core/provenance.js'
 import { useEffect, useState } from 'react'
 import { Skeleton } from '../../design/components/Misc.jsx'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { PhaseTeam } from '../team/TeamBar.jsx'
 import { useTeam } from '../team/presence.js'
 import {
   Play, RotateCcw, Square, CheckCircle2, Loader2, AlertTriangle, CircleSlash, Circle, CircleDashed,
-  ListChecks, Lightbulb, Scale, ScrollText, Swords, X,
+  ListChecks, Lightbulb, Scale, ScrollText, Swords, X, ArrowRight, Route,
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
@@ -24,8 +24,13 @@ import FeasibilityTable from '../components/FeasibilityTable.jsx'
 import ExecutiveSummary from './ExecutiveSummary.jsx'
 import { stageStates, needsWork, nextBestAction } from '../../core/sprintFlow.js'
 import { STAGE_EXPECTED, STAGE_ERROR_TEXT } from '../../core/stageMeta.js'
-import { discoveryDone, hasOutput } from '../../core/sprintFlow.js'
+import { discoveryDone, hasOutput, PHASE_LABELS } from '../../core/sprintFlow.js'
 import { outputOf } from '../../core/outputs.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
+import { openEditPath } from '../path/editPath.js'
+
+/** Define's name: "Problem Definition" in a client project. */
+const defineName = (item) => (isClientProject(item) ? 'Problem Definition' : PHASE_LABELS.define)
 
 const STATE = {
   done: { icon: CheckCircle2, word: 'Done', cls: 'text-build' },
@@ -66,7 +71,13 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
     if (ready && !isRunning && !(item.status === 'failed' && item.error)) return null
     return (
       <div className="flex flex-col gap-4">
-        {!ready && <p className="text-body text-ink">Answer the discovery questions in Define first; the analysis reads them.</p>}
+        {/* Never a dead end (user, 2026-12-08): the step that unlocks the run is one click away. */}
+        {!ready && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-body text-ink">Answer the discovery questions in {defineName(item)} first; the analysis reads them.</p>
+            <Button pzId="analyse.status.define" variant="primary" size="inner" iconRight={ArrowRight} to={`/sprints/${item.id}?phase=define`}>Go to {defineName(item)}</Button>
+          </div>
+        )}
         {isRunning && <Generating label={lastLog || 'Starting…'} follow={lastLog} since={s.runStartedAt} lines={0} className="p-3" />}
         {!isRunning && item.status === 'failed' && item.error && (
           <p role="alert" className="rounded-xs border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{item.error}</p>
@@ -87,10 +98,17 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
             </Button>
           </>
         )}
+        {!isRunning && ready && !inPath.length && (
+          <>
+            <span id="analyse-run-reason" className="text-caption font-normal text-ink-soft">No analysis stage is on your path.</span>
+            <Button pzId="analyse.run.edit-path" variant="secondary" size="inner" icon={Route} onClick={openEditPath}>Edit path</Button>
+          </>
+        )}
         {isRunning ? (
           <Button pzId="analyse.run.cancel" variant="destructive" size="inner" icon={Square} onClick={s.cancelRun} title={s.running ? 'Stop the analysis' : 'The run stopped when the page reloaded; release it so you can run it again'}>Cancel</Button>
         ) : (
-          <Button pzId="analyse.run.start" variant="agent" size="inner" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}>
+          <Button pzId="analyse.run.start" variant="agent" size="inner" icon={hasOutput(item) ? RotateCcw : Play} onClick={() => s.run()} disabled={!ready || !!s.generating || !inPath.length}
+            aria-describedby={ready && !inPath.length ? 'analyse-run-reason' : undefined}>
             {!hasOutput(item) ? 'Run analysis' : inPath.length === stages.length ? 'Re-run all stages' : `Re-run your path's ${inPath.length} ${inPath.length === 1 ? 'stage' : 'stages'}`}
           </Button>
         )}
@@ -104,9 +122,12 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
         close={<Button pzId="analyse.stages.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}>
         <div className="flex flex-col gap-1.5">
           <p className="flex items-baseline justify-between gap-2 text-caption font-normal text-ink-soft">
-            <span>{isRunning ? 'Running now.' : ready ? 'Re-run one stage, or retry one that failed.' : 'Answer the discovery questions in Define first.'}</span>
+            <span>{isRunning ? 'Running now.' : ready ? 'Re-run one stage, or retry one that failed.' : `Answer the discovery questions in ${defineName(item)} first.`}</span>
             <span className="font-data">{done}/{inPath.length} done</span>
           </p>
+          {!isRunning && !ready && (
+            <Button pzId="analyse.stages.define" variant="secondary" size="sm" iconRight={ArrowRight} className="self-start" to={`/sprints/${item.id}?phase=define`}>Go to {defineName(item)}</Button>
+          )}
           <div className="h-1.5 overflow-hidden rounded-xs bg-line" aria-hidden="true">
             <div className="h-full bg-primary transition-[width] duration-500 ease-out-soft" style={{ width: `${(done / Math.max(1, inPath.length)) * 100}%` }} />
           </div>
@@ -134,8 +155,12 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
                     ) : (
                       <span className="text-body font-medium text-ink">{num} {st.label}</span>
                     )}
-                    <span className="text-caption font-normal text-ink-soft">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Outputs' : target ? '' : st.key === 'stage1' ? ' · read it in Define' : ' · read it in Decide'}</span>
+                    <span className="text-caption font-normal text-ink-soft">{m.word}{st.state === 'skipped' || target ? '' : st.key === 'stage1' ? ` · read it in ${defineName(item)}` : ' · read it in Decide'}</span>
                   </div>
+                  {st.state === 'skipped' && (
+                    <Button pzId="analyse.stages.edit-path" data-pz-entity-id={st.key} variant="tertiary" size="sm" icon={Route} aria-label={`Edit path to add ${st.label}`}
+                      onClick={() => { setOpen(false); openEditPath() }}>Edit path</Button>
+                  )}
                   {(st.state === 'done' && !isRunning) && (
                     <Button pzId="analyse.run.retry-stage" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={RotateCcw} aria-label={`Re-run ${st.label}`} title="Re-run this stage" onClick={() => s.run({ only: [st.key] })} disabled={!!s.generating} />
                   )}
@@ -153,6 +178,9 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
                     <AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-park-accent" aria-hidden="true" />
                     The prompt for this stage used about {ctx.estimatedTokens} of the model&apos;s {ctx.numCtx} tokens, leaving little room for the answer; it may have been cut short. A shorter problem statement or discovery leaves more room.
                   </p>
+                )}
+                {ctx && (
+                  <Button pzId="analyse.stages.shorten" data-pz-entity-id={st.key} variant="tertiary" size="sm" iconRight={ArrowRight} className="ml-6 self-start" to={`/sprints/${item.id}?phase=define`}>Shorten the problem</Button>
                 )}
                 {raw && (
                   <details className="pl-6 text-caption">
@@ -214,12 +242,26 @@ function StageSlot({ s, keys, children }) {
     return broken ? <div className="flex flex-col gap-4"><StageFailure s={s} st={broken} />{body}</div> : body
   }
   const st = states.find((x) => x.key === keys.at(-1))
+  // Never a dead end (user, 2026-12-08): the empty slot runs, retries or adds its stage.
+  // Before any run, Run analysis (or, before Define has an answer, Go to Define) sits
+  // right above, so it is not offered twice (PZ-UX-011).
+  const todo = hasOutput(item) ? states.filter((x) => keys.includes(x.key) && needsWork(x)).map((x) => x.key) : []
+  const fresh = st.state === 'not-started'
   return (
     <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-muted p-4">
       <p className="text-body text-ink">
-        {isRunning ? 'This stage is being generated…' : st.state === 'not-started' ? 'Not generated yet.' : st.state === 'skipped' ? 'Not in your path. Add it with Edit path under Outputs.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
+        {isRunning ? 'This stage is being generated…' : fresh ? 'Not generated yet.' : st.state === 'skipped' ? 'Not in your path.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
       </p>
       <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED[keys.at(-1)]}</p>
+      {!isRunning && st.state === 'skipped' && (
+        <Button pzId="analyse.slot.edit-path" data-pz-entity-id={st.key} variant="secondary" size="sm" icon={Route} onClick={openEditPath}>Edit path</Button>
+      )}
+      {!isRunning && st.state !== 'skipped' && todo.length > 0 && (
+        <Button pzId="analyse.slot.run" data-pz-entity-id={st.key} variant="agent" size="sm" icon={fresh ? Play : RotateCcw} disabled={!!s.generating}
+          onClick={() => s.run({ only: todo })}>
+          {`${fresh ? 'Run' : 'Retry'} ${todo.length === 1 ? 'this stage' : 'these stages'}`}
+        </Button>
+      )}
     </div>
   )
 }
@@ -256,7 +298,9 @@ export default function AnalysePhase({ s, next }) {
   const { id: projectId } = useParams()
   const [team] = useTeam(projectId)
   const { item } = s
-  const [tab, setTab] = useState('ideation')
+  // ?tab= opens a result directly (Define's "no competitive research" note links to Competitors).
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'ideation'))
   // A short skeleton while the page settles; none in tests or with reduced motion.
   const [settled, setSettled] = useState(() => import.meta.env.MODE === 'test' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
@@ -331,7 +375,8 @@ export default function AnalysePhase({ s, next }) {
               {/* On a white panel, like the pain points and solutions (user, 2026-12-05). */}
               <div className="rounded-xs bg-page p-6 shadow-card">
                 <Section title="Feasibility" icon={Scale}>
-                  <FeasibilityTable factors={item.stage4} item={item} onChange={(f) => s.editField('stage4', f)} />
+                  <FeasibilityTable factors={item.stage4} item={item} onChange={(f) => s.editField('stage4', f)}
+                    onRetry={() => s.run({ only: ['stage4'] })} retryDisabled={s.running || !!s.generating} />
                 </Section>
               </div>
             </StageSlot>
@@ -339,7 +384,7 @@ export default function AnalysePhase({ s, next }) {
           {tab === 'report' && (
             <StageSlot s={s} keys={['stage6']}>
               {/* Its own panels, Executive summary and Supporting detail (user, 2026-12-06 mockup). */}
-              <ExecutiveSummary item={item} />
+              <ExecutiveSummary item={item} onRerun={() => s.run({ only: ['stage6'] })} rerunDisabled={s.running || !!s.generating} />
             </StageSlot>
           )}
           {tab === 'competitors' && (

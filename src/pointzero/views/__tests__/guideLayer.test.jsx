@@ -61,6 +61,8 @@ describe('the right-click menu', () => {
     const research = screen.getByRole('menuitem', { name: /Search the web for this pillar/ })
     expect(research.getAttribute('aria-disabled')).toBe('true')
     expect(research.getAttribute('title')).toMatch(/Web research is off/)
+    expect(within(menu).getByText('Web research is off for this project.')).toBeTruthy()   // shown, not only on hover
+    expect(screen.getByRole('menuitem', { name: 'Show me where to turn on web research' })).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(menu).toBeTruthy()
@@ -100,6 +102,9 @@ describe('Show me and tours', () => {
     act(() => showMe('decide.research.run'))
     expect(await screen.findByText(/Web research is off for this project/, { selector: 'p.text-body' }, { timeout: 4000 })).toBeTruthy()
     expect(document.querySelector('.pz-spotlight-pulse')).toBeNull()
+    // Never a dead end: the notice offers the control that lifts the reason.
+    const fix = await screen.findByRole('button', { name: 'Show me where to turn it on' })
+    expect(fix.getAttribute('data-pz-id')).toBe('guide.notice.fix')
   })
 
   it('a tour steps through real controls with Next and Back (SM-3)', async () => {

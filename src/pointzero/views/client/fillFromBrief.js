@@ -32,7 +32,7 @@ export async function fillFromBrief(s, { signal } = {}) {
   } catch (e) {
     return { filled: [], offer: null, names: [], stopped: false, problem: `The files could not be read: ${e?.message ?? e}` }
   }
-  if (!files.length) return { filled: [], offer: null, names: [], stopped: false, problem: 'There is no file Agent .0 may read. Upload the brief in Files with "Upload and read file".' }
+  if (!files.length) return { filled: [], offer: null, names: [], stopped: false, noFile: true, problem: 'There is no file Agent .0 may read. Upload the brief under Upload documents with "Upload and read file".' }
   const names = files.map((f) => f.name)
 
   let raw = ''

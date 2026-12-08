@@ -11,7 +11,8 @@ import { AUDIENCES, Q_TYPES, METHODS, linkOptions, validateQuestion, MAX_EFFECT_
 
 const keyOf = (l) => `${l.kind}:${l.id ?? l.key}`
 
-export default function QuestionForm({ item, initial = {}, saveLabel = 'Add the question', onSave, onCancel }) {
+/** `onAddHypothesis()` leaves the form to add a hypothesis, when there is nothing to link to. */
+export default function QuestionForm({ item, initial = {}, saveLabel = 'Add the question', onSave, onCancel, onAddHypothesis = null }) {
   const [f, setF] = useState({
     text: initial.text ?? '', type: initial.type ?? 'clarification', audience: initial.audience ?? 'business', method: initial.method ?? 'meeting',
     askWho: initial.askWho ?? '', why: initial.why ?? '', answerEffect: initial.answerEffect ?? '', supportsIds: initial.supportsIds ?? [],
@@ -61,6 +62,9 @@ export default function QuestionForm({ item, initial = {}, saveLabel = 'Add the 
         <SelectField pzId="validate.question.link.add" label="Add a link" value=""
           options={[{ value: '', label: options.length ? 'Choose a hypothesis, fact, intent or entry…' : 'Nothing in the project to link yet' }, ...options.filter((o) => !chosen.has(o.value))]}
           onChange={(e) => { const o = options.find((x) => x.value === e.target.value); if (o) setF((cur) => ({ ...cur, supportsIds: [...cur.supportsIds, o.link] })) }} />
+        {!options.length && onAddHypothesis && (
+          <span><Button pzId="validate.question.add-hypothesis" variant="tertiary" size="sm" icon={Plus} onClick={onAddHypothesis}>Add a hypothesis</Button></span>
+        )}
         {errors.supports && (
           <p id="q-supports-err" role="status" className="flex items-start gap-1.5 text-caption text-ink-soft">
             <AlertCircle size={14} strokeWidth={1.5} className="mt-px shrink-0 text-drop-accent" aria-hidden="true" />{errors.supports}

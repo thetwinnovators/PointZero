@@ -24,6 +24,9 @@ function _notify() {
  */
 export function showToast({ severity, title, body, durationMs = 5_000, actions }) {
   const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+  // A toast with a way forward stays long enough to use it (user, 2026-12-08:
+  // never a dead end, so a button that vanishes in 5 s does not count).
+  if (actions?.length) durationMs = Math.max(durationMs, 12_000)
   _toasts.push({ id, severity, title, body: body ?? null, durationMs, actions: actions ?? null })
   _notify()
   setTimeout(() => dismissToast(id), durationMs)

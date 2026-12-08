@@ -12,7 +12,7 @@ import { FileText, Square } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { guessableFields, isGuess } from '../../core/intakeGuess.js'
 import { guessIntake } from './guessIntake.js'
 import { fillFromBrief } from './fillFromBrief.js'
@@ -89,7 +89,11 @@ export default function FramePhase({ s }) {
     try {
       const r = await fillFromBrief(s, { signal: ctrl.signal })
       if (r.stopped) showToast({ severity: 'info', title: 'Reading stopped', body: 'Nothing was filled in.', durationMs: 4000 })
-      else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'Nothing filled from the brief', body: r.problem, durationMs: 9000,
+        // No readable file: the way forward is the uploader on this page; otherwise the read can be tried again.
+        actions: [r.noFile
+          ? { label: 'Go to Upload documents', onClick: (id) => { dismissToast(id); document.getElementById('define-files')?.scrollIntoView({ block: 'start' }) } }
+          : { label: 'Try again', onClick: (id) => { dismissToast(id); fillBrief() } }] })
       else {
         if (r.offer) setOffer({ text: r.offer, names: r.names })
         showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',

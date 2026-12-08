@@ -18,7 +18,7 @@ import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, locateNear, waitFor, reducedMotion } from './guideStore.js'
 import { getCopilotHost, askCopilot, askCopilotAfter, postToCopilot, togglePanel } from '../../core/copilot/host.js'
-import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
+import { whereIs, unavailableReason, unavailableFix, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
 import { matchShortcut, keyLabel, isMac } from '../../core/copilot/shortcuts.js'
 import { Segmented } from '../../design/components/Misc.jsx'
 import { copyText, textOf } from '../../ui/copyText.js'
@@ -56,7 +56,7 @@ function KeyCaps({ keys, mac }) {
 import { STAGE_KEYS } from '../../core/stageMeta.js'
 import { manifest, lookup } from '../../manifest/index.js'
 import { auditCopilot } from '../../core/api.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import HumanCursor from './HumanCursor.jsx'
 import { studyBlocks } from '../../core/study.js'
 
@@ -96,6 +96,19 @@ function contextOf(el) {
 }
 
 const pageTitle = (id) => manifest.pages.find((p) => p.id === id)?.title ?? id
+
+/**
+ * What to offer when a control the guide describes is not on screen and no
+ * known reason stops it: another page it appears on, Projects when it lives
+ * inside a project and none is open, or else asking Agent .0.
+ */
+function driftFix(c, pathname, inSprint) {
+  const pages = c.appearsOn ?? []
+  const page = pages.find((p) => PAGE_TARGETS[p]?.route && PAGE_TARGETS[p].route !== pathname)
+  if (page) return { label: `Open ${pageTitle(page)}`, route: PAGE_TARGETS[page].route }
+  if (!inSprint && pages.some((p) => p.startsWith('page.sprint.') || p.startsWith('page.client.'))) return { label: 'Open Projects', route: '/ideas' }
+  return { label: 'Ask Agent .0', ask: `Where do I find “${c.label}”?` }
+}
 
 function Spotlight({ rect, label, target, children }) {
   const cardRef = useRef(null)
@@ -138,6 +151,7 @@ export default function GuideLayer() {
   const [rect, setRect] = useState(null)
   const [found, setFound] = useState(null)   // { key, el }: the element found for a spot
   const [guide, setGuide] = useState(null)   // the guiding cursor: { x, y, caption, ripple }
+  const [fix, setFix] = useState(null)       // { key, label, route | showMe | ask }: the way on from a notice
   const hovered = useRef(null)
   const pendingG = useRef(false)
   const menuRef = useRef(null)
@@ -162,10 +176,18 @@ export default function GuideLayer() {
     if (PAGE_TARGETS[`page.${to}`]?.route) { navigate(PAGE_TARGETS[`page.${to}`].route); return true }
     const phase = to === 'report' ? 'build' : to
     if (!['define', 'analyse', 'decide', 'build'].includes(phase)) return false
-    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a project first', body: 'Define, Analyse, Decide and Build belong to a project.' }); return false }
+    if (h?.kind !== 'sprint') { showToast({ severity: 'info', title: 'Open a project first', body: 'Define, Analyse, Decide and Build belong to a project.', actions: [{ label: 'Open Projects', onClick: (id) => { dismissToast(id); navigate('/ideas') } }] }); return false }
     h.navigate(phase)
     if (to === 'report') setTimeout(() => document.getElementById('build-exports')?.scrollIntoView({ block: 'start' }), 200)
     return true
+  }, [navigate])
+
+  // The way on from a notice or an unavailable menu item: open a page, show the control that fixes it, or ask Agent .0.
+  const runFix = useCallback((f) => {
+    endGuide(); closeMenu(); setFix(null)
+    if (f.route) navigate(f.route)
+    else if (f.showMe) showMe(f.showMe)
+    else if (f.ask) askCopilot(f.ask)
   }, [navigate])
 
   // ── The current spot: Show me, or a tour step ──
@@ -297,13 +319,19 @@ export default function GuideLayer() {
         }
       }
       if (!el) {
-        if (why) setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
-        else if (c) {
+        // Every notice carries the control that resolves it (never a dead end).
+        if (why) {
+          setNotice(`${c?.label ?? 'That'} cannot be shown right now. ${why}`)
+          const f = unavailableFix(spot.anchor, ctx())
+          setFix(f ? { key: spotKey, ...f } : null)
+        } else if (c) {
           setNotice(`“${c.label}” should be on ${c.appearsOn.map(pageTitle).join(' or ')}, but it is not on screen. ${c.does}`)
+          setFix({ key: spotKey, ...driftFix(c, pathRef.current, getCopilotHost()?.kind === 'sprint') })
           auditCopilot({ action: 'help.drift', outcome: 'failed', args: { anchor: spot.anchor, entity: spot.entity }, detail: `not found on ${pathRef.current}` })
           console.warn('[PointZero] help drift:', spot.anchor)
         } else {
           setNotice('That is not something the app guide describes.')
+          setFix({ key: spotKey, label: 'Ask Agent .0', ask: `What does “${spot.label ?? spot.anchor}” do?` })
           auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: spot.anchor } })
         }
         return
@@ -459,7 +487,12 @@ export default function GuideLayer() {
 
       {g.notice && !target && spot && (
         <div className="fixed bottom-4 left-1/2 z-[61] flex max-w-md -translate-x-1/2 items-start gap-2 rounded-md border border-copilot bg-page px-4 py-3 shadow-pop">
-          <p className="text-body text-ink">{g.notice}</p>
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-body text-ink">{g.notice}</p>
+            {fix && fix.key === spotKey && (
+              <Button pzId="guide.notice.fix" data-pz-entity-id={fix.route ?? fix.showMe ?? 'ask'} variant="secondary" size="sm" onClick={() => runFix(fix)}>{fix.label}</Button>
+            )}
+          </div>
           <Button pzId="guide.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={endGuide} />
         </div>
       )}
@@ -492,22 +525,34 @@ export default function GuideLayer() {
             {g.menu.groups.map((grp) => (
               <div key={grp.group} role="group" aria-label={grp.group} className="border-b border-line py-1 last:border-0">
                 <p className="px-3 py-1 text-caption text-ink-soft">{grp.group}</p>
-                {grp.items.map((it) => (
-                  <button
-                    key={it.id}
-                    type="button"
-                    role="menuitem"
-                    data-pz-id="guide.menu.item"
-                    data-pz-entity-id={it.id}
-                    aria-disabled={it.disabledReason ? 'true' : undefined}
-                    title={it.disabledReason ?? (it.shortcut ? keyLabel(it.shortcut) : undefined)}
-                    onClick={() => { if (!it.disabledReason) runMenu(it.id, g.menu) }}
-                    className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-ink focus:bg-primary-tint focus:outline-none ${it.disabledReason ? 'cursor-not-allowed text-ink-muted' : 'hover:bg-subtle'}`}
-                  >
-                    <span className="flex-1">{it.label}</span>
-                    {it.disabledReason ? <span className="text-caption font-normal">unavailable</span> : it.shortcut ? <kbd className="text-caption font-normal">{keyLabel(it.shortcut)}</kbd> : null}
-                  </button>
-                ))}
+                {grp.items.map((it, i) => {
+                  // The reason is shown, not hidden in a tooltip; once for a run of items that share it.
+                  const showWhy = it.disabledReason && grp.items[i + 1]?.disabledReason !== it.disabledReason
+                  return (
+                    <div key={it.id}>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-pz-id="guide.menu.item"
+                        data-pz-entity-id={it.id}
+                        aria-disabled={it.disabledReason ? 'true' : undefined}
+                        title={it.disabledReason ?? (it.shortcut ? keyLabel(it.shortcut) : undefined)}
+                        onClick={() => { if (!it.disabledReason) runMenu(it.id, g.menu) }}
+                        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-ink focus:bg-primary-tint focus:outline-none ${it.disabledReason ? 'cursor-not-allowed text-ink-muted' : 'hover:bg-subtle'}`}
+                      >
+                        <span className="flex-1">{it.label}</span>
+                        {it.disabledReason ? <span className="text-caption font-normal">unavailable</span> : it.shortcut ? <kbd className="text-caption font-normal">{keyLabel(it.shortcut)}</kbd> : null}
+                      </button>
+                      {showWhy && <p className="px-3 pb-1 text-caption font-normal text-ink-soft">{it.disabledReason}</p>}
+                      {it.fix && (
+                        <button type="button" role="menuitem" data-pz-id="guide.menu.fix" data-pz-entity-id={it.id} onClick={() => runFix(it.fix)}
+                          className="flex w-full items-center px-3 py-1.5 text-left text-body font-semibold text-primary hover:bg-subtle focus:bg-primary-tint focus:outline-none">
+                          {it.fix.label}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             ))}
           </div>

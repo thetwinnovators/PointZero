@@ -56,6 +56,22 @@ describe('toastStore', () => {
     expect(fn).not.toHaveBeenCalled()
   })
 
+  it('keeps a toast with a button long enough to use it (no dead ends)', () => {
+    vi.useFakeTimers()
+    try {
+      const plain = showToast({ severity: 'info', title: 'Plain' })
+      const withAction = showToast({ severity: 'error', title: 'Failed', actions: [{ label: 'Try again', onClick: () => {} }] })
+      let list = []
+      const unsub = subscribeToasts((l) => { list = l })
+      vi.advanceTimersByTime(6_000)
+      expect(list.map((t) => t.id)).toEqual([withAction])
+      expect(list.some((t) => t.id === plain)).toBe(false)
+      vi.advanceTimersByTime(6_500)
+      expect(list).toHaveLength(0)
+      unsub()
+    } finally { vi.useRealTimers() }
+  })
+
   it('_reset clears all toasts', () => {
     showToast({ severity: 'info', title: 'A' })
     showToast({ severity: 'info', title: 'B' })

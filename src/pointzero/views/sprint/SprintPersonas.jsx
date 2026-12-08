@@ -14,10 +14,11 @@ import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
 import { entries, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry } from '../../core/discovery.js'
 import { canDraftPersonas } from '../../core/sprintPersonas.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import EntryCard from '../client/EntryCard.jsx'
 import EntryForm from '../client/EntryForm.jsx'
 import { Section } from './parts.jsx'
+import ProblemFirst from './ProblemFirst.jsx'
 import { draftSprintPersonas } from './draftSprintPersonas.js'
 
 export default function SprintPersonas({ s }) {
@@ -40,7 +41,8 @@ export default function SprintPersonas({ s }) {
     try {
       const r = await draftSprintPersonas(s, { signal: ctrl.signal })
       if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
-      else if (r.problem) showToast({ severity: 'error', title: 'No personas drafted', body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'No personas drafted', body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000,
+        actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); draft() } }] })
       else showToast({ severity: 'success', title: `${r.added.length} ${r.added.length === 1 ? 'persona' : 'personas'} drafted`, body: 'Review each one: accept, edit or reject it.', durationMs: 7000 })
     } finally {
       setDrafting(false)
@@ -96,7 +98,7 @@ export default function SprintPersonas({ s }) {
         {accepted.length > 0
           ? <div className="grid gap-4 lg:grid-cols-2">{accepted.map(card)}</div>
           : !adding && !drafts.length && !drafting && (
-            <EmptyState icon={UserRound} title="No personas yet">
+            <EmptyState icon={UserRound} title="No personas yet" action={!ready && <ProblemFirst note={null} />}>
               {ready ? 'Draft them from the problem and the answers, or add one yourself.' : 'Write the problem statement first, or add a persona yourself.'}
             </EmptyState>
           )}

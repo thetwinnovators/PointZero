@@ -143,7 +143,7 @@
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Upload the brief in Files with \"Upload and read file\", then select Fill from the brief. It also runs by itself when you upload files on the start.",
+      "help": "Upload the brief under Upload documents with \"Upload and read file\", then select Fill from the brief. It also runs by itself when you upload files on the start.",
       "explain": "The model may only copy or summarise what the files say; a fact they do not cover stays empty. What you typed is never replaced; a model guess is."
     },
     {
@@ -614,6 +614,59 @@
       ],
       "help": "Select Copy prompt, then paste it into any research assistant.",
       "explain": "It asks for the data that would confirm or rule out each item, with a source for every figure."
+    },
+    {
+      "id": "client.run.retry",
+      "label": "Retry this step",
+      "description": "Beside a problem on the drafting bar, once per step that failed.",
+      "does": "Drafts that step again, and only that step. Its drafts land in Review like the rest.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.validate",
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Select Retry this step when a step failed, for example because the model did not answer.",
+      "explain": "A retry adds drafts only; nothing you accepted changes."
+    },
+    {
+      "id": "client.assumptions.draft",
+      "label": "Draft hypotheses",
+      "description": "The button in the Info registry when the project has nothing in it yet and the problem is described.",
+      "does": "Closes the list, opens the register and has Agent .0 draft hypotheses from Frame.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Accept, edit or reject each draft in the register; accepted ones are listed here until checked.",
+      "explain": "Drafts count for nothing until you accept them."
+    },
+    {
+      "id": "client.assumptions.to-register",
+      "label": "Go to the register",
+      "description": "The button in the Info registry when the project has nothing in it yet.",
+      "does": "Closes the list and opens the hypothesis register.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Add a hypothesis there, or describe the problem in Frame and draft some.",
+      "explain": "Nothing is changed."
+    },
+    {
+      "id": "frame.research.fix",
+      "label": "Go to the Anonymize setting or Add the client's name",
+      "description": "Under Research the client, when it cannot search: Anonymize is on, or the client has no name.",
+      "does": "Puts the cursor on the Anonymize setting, or in Client name, in About the client.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Turn Anonymize off or add the name, then come back to search.",
+      "explain": "Searching sends the client's name to the search engines, so it needs a name and Anonymize off."
     }
   ]
 }

@@ -33,11 +33,15 @@ export default function ImageGenerationSettings() {
   const [saved, setSaved] = useState([])
   const [viewing, setViewing] = useState(null)
 
-  useEffect(() => {
-    getImageSettings().then((r) => { setS(r); setForm(blankForm(r)) }).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  const [loading, setLoading] = useState(false)
+
+  const load = () => {
     getImageQuota().then(setQuota).catch(() => null)
     listSavedImages().then((r) => setSaved(r.images ?? [])).catch(() => null)
-  }, [])
+    return getImageSettings().then((r) => { setError(null); setS(r); setForm(blankForm(r)) }).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  }
+  useEffect(() => { load() }, [])
+  const retry = () => { setLoading(true); load().finally(() => setLoading(false)) }
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const info = s?.providers?.find((p) => p.id === form?.provider)
@@ -87,6 +91,9 @@ export default function ImageGenerationSettings() {
         <span><span className="font-medium">Privacy: </span>With Cloudflare or Pollinations, the prompt you approve is sent to that service; nothing else from your project is. A prompt that contains a word of a client&apos;s name is not sent. ComfyUI on this computer keeps everything here. Keys are kept by the PointZero server and never reach this page.</span>
       </p>
       {error && <p role="alert" className="flex items-start gap-1.5 rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink"><AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+      {error && !s && (
+        <Button pzId="settings.images.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
+      )}
       {s && form && (
         <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }} noValidate>
           <label className="flex flex-col gap-1.5 text-caption text-ink-soft">

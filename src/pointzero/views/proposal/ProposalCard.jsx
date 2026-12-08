@@ -9,7 +9,7 @@ import { Section } from '../sprint/parts.jsx'
 import { proposalStateText } from '../../core/proposal.js'
 import ProposalModal from './ProposalModal.jsx'
 import { downloadProposalPdf } from './proposalPrint.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { Slide } from './Slides.jsx'
 import { EditContext } from './editContext.js'
 import { proposalCss } from './proposalStyle.js'
@@ -47,7 +47,8 @@ export default function ProposalCard({ s }) {
   const p = item.proposal ?? null
   async function download() {
     try { const r = await downloadProposalPdf(p); showToast({ severity: 'success', title: 'PDF saved', body: r.name }) } catch (e) {
-      showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}. It is printed by the PointZero server; check that it is running.` })
+      showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}. It is printed by the PointZero server; check that it is running.`,
+        actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); download() } }] })
     }
   }
   return (

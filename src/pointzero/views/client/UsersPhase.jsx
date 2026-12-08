@@ -32,14 +32,22 @@ import { Dialog } from '../../design/components/Dialog.jsx'
 import ScreenInventory from './ScreenInventory.jsx'
 import ValueCanvas from './ValueCanvas.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
+import FrameFirst from './FrameFirst.jsx'
 
 /** Mark the selected intent as conflicting with another, with a note. */
-function ConflictForm({ item, from, onSave, onCancel }) {
+function ConflictForm({ item, from, onSave, onCancel, onAddIntent }) {
   const others = entries(item, 'intents').filter((e) => e.kind !== 'conflict' && !isPending(e) && e.id !== from.id)
   const [other, setOther] = useState(others[0]?.id ?? '')
   const [note, setNote] = useState('')
   const [tried, setTried] = useState(false)
-  if (!others.length) return <p className="text-caption font-normal text-ink-soft">There is no other intent to mark it against yet.</p>
+  if (!others.length) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="text-caption font-normal text-ink-soft">There is no other intent to mark it against yet.</p>
+        <Button pzId="users.conflict.add-intent" variant="tertiary" size="sm" icon={Plus} onClick={onAddIntent}>Add an intent</Button>
+      </div>
+    )
+  }
   return (
     <form className="flex flex-col gap-3 rounded-md border border-line bg-subtle p-3" aria-label="Mark a conflict"
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (note.trim().length >= 8) onSave(other, note.trim()) }}>
@@ -69,6 +77,7 @@ export default function UsersPhase({ s }) {
   const [picked, setView] = useState('map')
   const view = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(false)
+  const [addKind, setAddKind] = useState(null)        // the kind a new intent starts as, from an empty map column
   const [addingBlock, setAddingBlock] = useState(null)   // a Value Proposition Canvas block
   const [selected, setSelected] = useState(null)
   const [marking, setMarking] = useState(false)
@@ -97,7 +106,8 @@ export default function UsersPhase({ s }) {
         onAccept={() => save((it) => acceptEntry(it, sec, e.id))}
         onReject={() => save((it) => discardEntry(it, sec, e.id))}
         onDelete={() => { if (selected === e.id) setSelected(null); return save((it) => removeEntry(it, sec, e.id)) }}
-        onToRegister={(fields) => addToRegister(s, sec, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
+        onToRegister={(fields) => addToRegister(s, sec, e.id, fields, showInRegister)} onShowHypothesis={showInRegister}
+        onAddIntent={sec === 'intents' || sec === 'personas' ? addIntent : undefined} />
     )
   }
   const valueForm = (initial) => (
@@ -107,14 +117,19 @@ export default function UsersPhase({ s }) {
     </div>
   )
   const select = (id) => { setSelected(id); setMarking(false) }
+  // Start a new intent of this kind (or any kind), on the map: from an empty column, an empty form list or a conflict with no other intent.
+  const addIntent = (kind = null) => { select(null); setView('map'); setAddingBlock(null); setAddKind(kind); setAdding(true) }
+  // Open an intent's dialog on the map, from the gaps panel or the screen inventory.
+  const openIntent = (id) => { setView('map'); select(id) }
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
         <PhaseHeader title="Users & intents"
           description="What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client."
+          note={hasProblem ? null : <FrameFirst pzId="users.to-frame" />}
           download={<DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />}
           actions={<>
-            {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>}
+            {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAddKind(null); setAdding(true) }}>Add intent</Button>}
             {section === 'personas' && <Button pzId="users.persona.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add persona</Button>}
             {!draft.drafting && (
               <Button pzId="users.draft" variant="agent" icon={PointIcon}
@@ -140,18 +155,18 @@ export default function UsersPhase({ s }) {
         {/* Separated into a summary, a review list of gaps, the conflicts you
             marked and the untested note; each row reads as a link to the map
             (user, 2026-12-08). */}
-        {view === 'map' && <GapsPanel map={map} onShow={(id) => { setView('map'); setSpot({ id, at: Date.now() }) }} renderConflict={(c) => card(c)} />}
+        {view === 'map' && <GapsPanel map={map} onShow={(id) => { setView('map'); setSpot({ id, at: Date.now() }) }} renderConflict={(c) => card(c)} onOpen={(id) => openIntent(id)} />}
 
         {adding && section === 'intents' && (
           <div className="rounded-md bg-page p-4 shadow-card">
-            <EntryForm item={item} section="intents" onCancel={() => setAdding(false)} saveLabel="Add intent"
+            <EntryForm key={addKind ?? 'any'} item={item} section="intents" initial={addKind ? { kind: addKind } : null} onCancel={() => setAdding(false)} saveLabel="Add intent"
               onSave={async (fields) => { await save((it) => addEntry(it, 'intents', fields).item); setAdding(false) }} />
           </div>
         )}
 
         {adding && section === 'personas' && (
           <div className="rounded-md bg-page p-4 shadow-card">
-            <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona"
+            <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona" onAddIntent={addIntent}
               onSave={async (fields) => { await save((it) => addEntry(it, 'personas', fields).item); setAdding(false) }} />
           </div>
         )}
@@ -176,7 +191,8 @@ export default function UsersPhase({ s }) {
 
         {view === 'map' ? (map.counts.intents ? (
           <>
-            <IntentMap item={item} map={map} selected={selected} onSelect={select} spotlight={spot} />
+            <IntentMap item={item} map={map} selected={selected} onSelect={select} spotlight={spot}
+              onEmpty={(col) => { if (col !== 'hypotheses') { addIntent(col); return } const g = map.gaps.find((x) => x.severity === 'untested'); if (g) openIntent(g.intentId) }} />
             {/* Selecting a node opens it in a modal (user, 2026-12-06: "clicking these should open a modal"); the map keeps the highlight behind it. */}
             <Dialog open={!!(sel || selHyp)} onClose={() => select(null)} pzId="users.map.dialog" width="max-w-[720px]" surface="bg-canvas"
               title={sel ? INTENT_KINDS[sel.kind]?.label : 'Hypothesis'}
@@ -189,7 +205,7 @@ export default function UsersPhase({ s }) {
                   {map.gaps.filter((g) => g.intentId === sel.id).map((g) => (
                     <p key={g.id} className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />{g.text} Edit it to link it, or ask the client.</p>
                   ))}
-                  {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
+                  {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onAddIntent={() => addIntent()} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
                   {card(sel)}
                   {/* Agent .0's suggestions last, under the intent they change (user, 2026-12-07). */}
                   <IntentFixPanel fix={fix} />
@@ -219,7 +235,7 @@ export default function UsersPhase({ s }) {
                 : !adding && !drafts.length && <EmptyState icon={UserRound} title="No personas yet">Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>}
             </section>
           )
-            : <ScreenInventory item={item} />}
+            : <ScreenInventory item={item} onOpen={(id) => openIntent(id)} />}
     </div>
   )
 }

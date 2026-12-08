@@ -3,7 +3,7 @@
 // It lives in the workspace, so it keeps going while you move between phases.
 
 import { useEffect, useRef, useState } from 'react'
-import { runPlan, journeyPersonas, shouldAutoRun } from '../../core/clientRun.js'
+import { runPlan, journeyPersonas, shouldAutoRun, RUN_STEPS } from '../../core/clientRun.js'
 import { draftSection } from './draftSection.js'
 import { draftFromFrame } from './draftHypotheses.js'
 import { showToast } from '../../ui/toastStore.js'
@@ -12,17 +12,22 @@ const stamp = (s, patch) => s.save({ ...s.latest.current, clientRun: { ...(s.lat
 
 /**
  * `state`: null, or { running, step, done, total, added, problems, needs }.
- * `start()` drafts what is not started; `stop()` stops after the current call.
+ * Each problem is { text, retry }: `retry` the sections to draft again.
+ * `start()` drafts what is not started; `retry(sections)` drafts only those
+ * steps again (user, 2026-12-08: a failed step offers Retry, no dead ends);
+ * `stop()` stops after the current call.
  */
 export function useClientRun(s) {
   const [state, setState] = useState(null)
   const abort = useRef(null)
   const auto = useRef(false)
 
-  async function start() {
+  async function start(only = null) {
     if (abort.current) return
     const base = s.latest.current
-    const { todo, needs } = runPlan(base)
+    const plan = runPlan(base)
+    const needs = plan.needs
+    const todo = only ? RUN_STEPS.filter((x) => only.includes(x.section)) : plan.todo
     if (!todo.length) {
       setState({ running: false, step: null, done: 0, total: 0, added: 0, problems: [], needs })
       showToast({ severity: 'info', title: 'Every output on your path has something in it', body: needs.length ? needs.map((n) => `${n.label}: ${n.need}`).join(' ') : 'Review the drafts, or draft one again in its phase.' })
@@ -43,20 +48,20 @@ export function useClientRun(s) {
         if (step.section === 'hypotheses') {
           const r = await draftFromFrame(s, { signal: ctrl.signal })
           added += r.added?.length ?? 0
-          if (r.problem) problems.push(`${step.label}: ${r.problem}`)
+          if (r.problem) problems.push({ text: `${step.label}: ${r.problem}`, retry: [step.section] })
         } else if (step.section === 'journeys') {
           const people = journeyPersonas(s.latest.current)
-          if (!people.length) problems.push('Journey maps: no personas were drafted, so there is no one to map.')
+          if (!people.length) problems.push({ text: 'Journey maps: no personas were drafted, so there is no one to map.', retry: ['personas', 'journeys'] })
           for (const p of people) {
             if (ctrl.signal.aborted) break
             const r = await draftSection(s, 'journeys', { signal: ctrl.signal, personaId: p.id, withDrafts: true })
             added += r.added?.length ?? 0
-            if (r.problem) problems.push(`${step.label}: ${r.problem}`)
+            if (r.problem) problems.push({ text: `${step.label}: ${r.problem}`, retry: [step.section] })
           }
         } else {
           const r = await draftSection(s, step.section, { signal: ctrl.signal, withDrafts: true })
           added += r.added?.length ?? 0
-          if (r.problem) problems.push(`${step.label}: ${r.problem}`)
+          if (r.problem) problems.push({ text: `${step.label}: ${r.problem}`, retry: [step.section] })
         }
         done += 1
         setState((cur) => ({ ...cur, done, added, problems: [...problems] }))
@@ -82,5 +87,5 @@ export function useClientRun(s) {
   // Stop the model when the project closes.
   useEffect(() => () => abort.current?.abort(), [])
 
-  return { state, start, stop, dismiss: () => setState(null) }
+  return { state, start: () => start(), retry: (sections) => start(sections), stop, dismiss: () => setState(null) }
 }

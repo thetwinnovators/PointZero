@@ -287,7 +287,7 @@ export function outputRows(item, env = {}) {
   }))
 }
 
-/** Counts per status, for the panel's button ("Outputs: 3 of 5 done"). */
+/** Counts per status, for the panel's button ("Outputs: 3/5 done", read as "3 of 5 done"). */
 export function outputCounts(item, env = {}) {
   const rows = outputRows(item, env).filter((r) => !r.skip)
   const by = (st) => rows.filter((r) => r.status === st).length

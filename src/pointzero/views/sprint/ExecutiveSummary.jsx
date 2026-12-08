@@ -10,6 +10,8 @@
 
 import { executiveSummary } from '../../core/executiveSummary.js'
 import TrayPanel, { TrayCard } from '../../design/components/TrayPanel.jsx'
+import { RotateCcw } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
 
 /** The shared container (user, 2026-12-06): a white panel over a grey tray of cards. */
 const Panel = ({ title, children }) => <TrayPanel as="h3" title={title} aria-label={title}>{children}</TrayPanel>
@@ -31,7 +33,7 @@ function Line({ term, children }) {
 
 const SEVERITY_LABEL = { critical: 'Critical', significant: 'Significant', moderate: 'Moderate', minor: 'Minor' }
 
-export default function ExecutiveSummary({ item }) {
+export default function ExecutiveSummary({ item, onRerun = null, rerunDisabled = false }) {
   const x = executiveSummary(item)
   const { problem, verdict, solution, feasibility, recommendation: rec } = x
   // What has to be true: the analysis's own risks, else the weakest scores, then the assumptions.
@@ -41,10 +43,20 @@ export default function ExecutiveSummary({ item }) {
   ].filter(Boolean)
   const risks = x.risks.length ? x.risks : derived
   const truths = x.assumptions.slice(0, 3)
+  // The report stage came back with nothing to show: say so and offer the re-run
+  // (user, 2026-12-08: never an empty state without a resolution).
+  const empty = !rec && !(x.title || x.summary || x.impact) && !(problem.what || problem.who || problem.rootCause)
+    && !risks.length && !truths.length && !x.next.length
 
   return (
     <div className="flex flex-col gap-6">
       <Panel title="Executive summary">
+      {empty && (
+        <TrayCard className="items-start gap-3">
+          <p className="text-body text-ink">The report stage came back empty, so there is no summary to show.</p>
+          {onRerun && <Button pzId="analyse.report.rerun" variant="agent" size="sm" icon={RotateCcw} disabled={rerunDisabled} onClick={onRerun}>Run stage 6 again</Button>}
+        </TrayCard>
+      )}
       {rec && (
         <TrayCard className="gap-4">
           <div className="flex flex-col gap-1">

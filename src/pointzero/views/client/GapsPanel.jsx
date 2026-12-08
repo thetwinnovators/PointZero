@@ -5,6 +5,7 @@
 
 import { useState } from 'react'
 import { AlertTriangle, ArrowRight, FlaskConical, Zap } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
 
 const KIND_LABEL = { business: 'Business', user: 'User', ui: 'Screen or step' }
 const FIRST = 6
@@ -26,8 +27,12 @@ function Stat({ label, value, tone }) {
   )
 }
 
-/** `renderConflict(entry)` draws a conflict's own card (status, copy, delete). */
-export default function GapsPanel({ map, onShow, renderConflict = null }) {
+/**
+ * `renderConflict(entry)` draws a conflict's own card (status, copy, delete).
+ * `onOpen(id)` opens an intent's dialog, where you mark a conflict or add a
+ * check: the empty notes each offer it (user, 2026-12-08: no dead ends).
+ */
+export default function GapsPanel({ map, onShow, renderConflict = null, onOpen = null }) {
   const [all, setAll] = useState(false)
   const gaps = map.gaps.filter((g) => g.severity === 'gap')
   const shown = all ? gaps : gaps.slice(0, FIRST)
@@ -40,8 +45,9 @@ export default function GapsPanel({ map, onShow, renderConflict = null }) {
   // the full width, so a tall conflict card leaves no hole beside the gaps.
   const empty = [
     !hasGaps && (intents ? 'No gaps: every intent is linked.' : 'Add intents to see the gaps.'),
-    !hasConflicts && intents > 0 && 'No conflicts marked. Select an intent on the map and use Mark a conflict when two pull against each other.',
   ].filter(Boolean)
+  const firstIntent = [...map.business, ...map.user, ...map.ui][0] ?? null
+  const firstUntested = map.gaps.find((g) => g.severity === 'untested') ?? null
 
   return (
     <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col rounded-md bg-page shadow-card">
@@ -50,6 +56,14 @@ export default function GapsPanel({ map, onShow, renderConflict = null }) {
           <h3 className="text-h3 text-heading">Gaps and conflicts</h3>
           <p className="text-caption font-normal text-ink-soft">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
           {empty.map((t) => <p key={t} className="text-body text-ink">{t}</p>)}
+          {!hasConflicts && intents > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-body text-ink">No conflicts marked. Open an intent and use Mark a conflict when two pull against each other.</p>
+              {onOpen && firstIntent && (
+                <Button pzId="users.gaps.first-intent" data-pz-entity-id={firstIntent.id} variant="tertiary" size="sm" iconRight={ArrowRight} onClick={() => onOpen(firstIntent.id)}>Open the first intent</Button>
+              )}
+            </div>
+          )}
         </div>
         <dl className="flex flex-wrap gap-x-6 gap-y-1">
           <Stat label="intents" value={intents} />
@@ -125,7 +139,12 @@ export default function GapsPanel({ map, onShow, renderConflict = null }) {
       {untested > 0 && (
         <section aria-label="Untested intents" data-pz-id="users.untested" className="flex items-start gap-3 rounded-b-md border-t border-line bg-tray px-6 py-4">
           <FlaskConical size={16} strokeWidth={1.75} className="mt-1 flex-shrink-0 text-primary" aria-hidden="true" />
-          <p className="text-body text-ink"><span className="font-semibold text-heading">{untested} {untested === 1 ? 'intent has' : 'intents have'} nothing testing {untested === 1 ? 'it' : 'them'}.</span> Use Add to the register on an intent to write a check for it.</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-body text-ink"><span className="font-semibold text-heading">{untested} {untested === 1 ? 'intent has' : 'intents have'} nothing testing {untested === 1 ? 'it' : 'them'}.</span> Use Add to the register on an intent to write a check for it.</p>
+            {onOpen && firstUntested && (
+              <Button pzId="users.untested.open" data-pz-entity-id={firstUntested.intentId} variant="tertiary" size="sm" iconRight={ArrowRight} onClick={() => onOpen(firstUntested.intentId)}>Open the first untested intent</Button>
+            )}
+          </div>
         </section>
       )}
     </aside>

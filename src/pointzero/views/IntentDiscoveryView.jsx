@@ -12,7 +12,10 @@
 // Every renderer falls back to plain markdown when parsing fails, so a
 // hand-edited document is never hidden.
 
+import { createContext, useContext } from 'react'
 import { AlertTriangle, Check, Circle, Quote, Lightbulb, HelpCircle } from 'lucide-react'
+import Button from '../design/components/Button.jsx'
+import { PointIcon } from '../design/components/Logo.jsx'
 import ChatMessage from '../ui/Markdown.jsx'
 import CopyButton from '../ui/CopyButton.jsx'
 import {
@@ -65,8 +68,15 @@ function Fallback({ body }) {
   return <Prose content={body} />
 }
 
+/**
+ * Discovery again, for a failed framework check (user, 2026-12-08: never a
+ * dead end). DiscoveryExercise provides it; null where nothing can run it.
+ */
+const Regenerate = createContext(null)
+
 /** A framework-check warning, with an icon so it never relies on colour. */
 function Issue({ text, error = true }) {
+  const regen = useContext(Regenerate)
   return (
     <div className={`mt-2 flex items-start gap-2.5 rounded-md border px-3 py-2.5 ${error ? 'border-drop-accent bg-drop-tint' : 'border-line bg-subtle'}`}>
       {error
@@ -74,9 +84,12 @@ function Issue({ text, error = true }) {
         : <Circle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0" aria-hidden="true" />}
       <div className="min-w-0">
         <div className="mb-1 text-caption font-medium text-ink">
-          {error ? 'Framework check failed — regenerate this exercise' : 'Framework note'}
+          {error ? 'Framework check failed: run discovery again to redo this exercise' : 'Framework note'}
         </div>
         <p className="text-caption font-normal text-ink-soft">{text}</p>
+        {error && regen?.run && (
+          <Button pzId="define.intent.regenerate" variant="agent" size="sm" icon={PointIcon} className="mt-2" disabled={regen.disabled} onClick={regen.run}>Run discovery again</Button>
+        )}
       </div>
     </div>
   )
@@ -548,12 +561,14 @@ const RENDERERS = {
   verdict:   VerdictCard,
 }
 
-export function DiscoveryExercise({ section }) {
+export function DiscoveryExercise({ section, onRegenerate = null, regenerateDisabled = false }) {
   const Body = RENDERERS[section.id] ?? Fallback
   return (
-    <Exercise n={section.n} title={section.title} caption={section.caption} >
-      <Body body={section.body} />
-    </Exercise>
+    <Regenerate.Provider value={onRegenerate ? { run: onRegenerate, disabled: regenerateDisabled } : null}>
+      <Exercise n={section.n} title={section.title} caption={section.caption} >
+        <Body body={section.body} />
+      </Exercise>
+    </Regenerate.Provider>
   )
 }
 

@@ -8,7 +8,9 @@ import WhatIfPanel from './WhatIfPanel.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
 import { originOf, isAI } from '../../core/provenance.js'
 import { useState } from 'react'
-import { Gauge, Scale, ChevronDown, ChevronRight, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Gauge, ArrowRight, Play, Scale, ChevronDown, ChevronRight, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw } from 'lucide-react'
+import { openEditPath } from '../path/editPath.js'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { VerdictBadge, Chip } from '../../design/components/Badge.jsx'
@@ -23,7 +25,8 @@ import ScoreAudit from '../components/ScoreAudit.jsx'
 import { coverageSummary } from '../../core/coverage.js'
 import { computeCompositeScore } from '../../core/shared.js'
 import { pillarRows, overallFreshness, whyNotBuild } from '../../core/decision.js'
-import { itemVerdict } from '../../core/sprintFlow.js'
+import { itemVerdict, stageStates, needsWork, discoveryDone, hasOutput, PHASE_LABELS } from '../../core/sprintFlow.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
 import { setDisposition, DISPOSITIONS } from '../../core/evidenceOps.js'
 import { provisional, reviewAssumption, reopenAssumption } from '../../core/assumptions.js'
 
@@ -33,6 +36,18 @@ const DISPOSITION_LABEL = { validated: 'Go ahead', parked: 'Park it', dropped: '
 function freshnessLine(f) {
   const parts = [f.fresh && `${f.fresh} fresh`, f.aging && `${f.aging} aging`, f.stale && `${f.stale} stale`, f.undated && `${f.undated} undated`].filter(Boolean)
   return parts.length ? parts.join(', ') : 'no dated web sources'
+}
+
+/**
+ * Runs stage 5 again, where the scorecard is incomplete: no score, fewer than
+ * five pillars, or a pillar under another name (user, 2026-12-08: "Never have
+ * an empty state without a resolution").
+ */
+function RerunScorecard({ s, entity }) {
+  return (
+    <Button pzId="decide.scorecard.rerun" data-pz-entity-id={entity} variant="secondary" size="sm" icon={RotateCcw}
+      disabled={s.running || !!s.generating} onClick={() => s.run({ only: ['stage5'] })}>Run stage 5 again</Button>
+  )
 }
 
 function PillarRow({ s, row, now }) {
@@ -73,7 +88,13 @@ function PillarRow({ s, row, now }) {
       </button>
       {open && (
         <div className="px-3 pb-4 md:pl-8">
-          {!row.mapped && <p className="mb-2 text-caption font-normal text-ink-soft">Evidence here does not count toward the verdict, because this is not one of the five pillars.</p>}
+          {!row.mapped && (
+            // Never a dead end (user, 2026-12-08): stage 5 can score the five pillars again.
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <p className="text-caption font-normal text-ink-soft">Evidence here does not count toward the verdict, because this is not one of the five pillars.</p>
+              <RerunScorecard s={s} entity={row.key} />
+            </div>
+          )}
           <p className="mb-2 text-caption font-normal text-ink-soft">Web sources: {freshnessLine(row.freshness)}{row.freshness.oldest ? `; oldest ${row.freshness.oldest.slice(0, 10)}` : ''}.</p>
           <EvidencePanel s={s} pillar={row.key} now={now} />
         </div>
@@ -143,16 +164,52 @@ function Disposition({ s }) {
   )
 }
 
+/**
+ * No scorecard yet: never a dead end (user, 2026-12-08: "Never have an empty
+ * state without a resolution"). Each case offers the step that resolves it.
+ */
+function NoScorecard({ s }) {
+  const { item } = s
+  const [, setParams] = useSearchParams()
+  const go = (phase) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', phase); n.delete('view'); n.delete('item'); return n })
+  const stages = stageStates(item)
+  const st5 = stages.find((x) => x.key === 'stage5')
+  const ready = discoveryDone(item) || hasOutput(item)
+  const build = () => { go('analyse'); s.run({ only: stages.filter(needsWork).map((x) => x.key) }) }
+  return (
+    <Section title="Decision" icon={Gauge}>
+      {!ready ? (
+        <>
+          <p className="text-body text-ink">There is no scorecard yet. The analysis builds it, and the analysis needs the problem first.</p>
+          <Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} className="self-start" onClick={() => go('define')}>Go to {isClientProject(item) ? 'Problem Definition' : PHASE_LABELS.define}</Button>
+        </>
+      ) : st5?.state === 'skipped' ? (
+        <>
+          <p className="text-body text-ink">There is no scorecard yet: stage 5, which builds it, is not on your path. Add the Idea scorecard and verdict to your path.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button pzId="decide.empty.edit-path" variant="primary" icon={Route} onClick={openEditPath}>Edit path</Button>
+            <Button pzId="decide.empty.analyse" variant="secondary" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-body text-ink">There is no scorecard yet. Stage 5 of the analysis builds it from what you have{st5?.state === 'failed' ? '; its last run failed' : ''}.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button pzId="decide.empty.build" variant="agent" icon={Play} disabled={!!s.generating} onClick={build}>{st5?.state === 'failed' ? 'Retry the scorecard' : 'Build the scorecard'}</Button>
+            <Button pzId="decide.empty.analyse" variant="secondary" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>
+          </div>
+        </>
+      )}
+    </Section>
+  )
+}
+
 export default function DecidePhase({ s, next }) {
   const { item } = s
   const [now] = useState(() => new Date())
-  if (!item.stage5?.pillars) {
-    return (
-      <Section title="Decision" icon={Gauge}>
-        <p className="text-body text-ink">There is no scorecard yet. Run the analysis (stage 5 builds the scorecard), or retry stage 5 in Analyse.</p>
-      </Section>
-    )
-  }
+  const [, setParams] = useSearchParams()
+  if (!item.stage5?.pillars) return <NoScorecard s={s} />
+
   // Computed from the pillars by code, as on the Projects list; the stored number only if there is nothing to compute from.
   const stored = Number(item.compositeScore)
   const score = computeCompositeScore(item.stage5.pillars) ?? (item.compositeScore != null && Number.isFinite(stored) ? stored : null)
@@ -164,6 +221,13 @@ export default function DecidePhase({ s, next }) {
   const rows = pillarRows(item, now)
   const unbacked = rows.filter((r) => r.mapped && !r.qualifying).map((r) => r.name)
   const gather = () => document.getElementById('decide-research')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const go = (phase) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', phase); n.delete('view'); n.delete('item'); return n })
+  const showWhy = why.length > 0 && verdict?.verdict !== 'BUILD'
+  // Gather evidence under "Why not Build?" already goes to Web research.
+  const gatherShown = showWhy && why.some((w) => w.kind === 'evidence' || w.kind === 'age')
+  // A low score or a weak pillar comes from the analysis, so Analyze is where it changes;
+  // too few pillars has Run stage 5 again above (user, 2026-12-08: never a dead end).
+  const scoreLow = why.some((w) => w.kind === 'score' || w.kind === 'pillar')
 
   return (
     // The score and verdict fixed on the right, the rest of Decide on the left
@@ -197,7 +261,13 @@ export default function DecidePhase({ s, next }) {
             <Term concept="concept.freshness">
               <span className="text-caption font-normal text-ink-soft">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>
             </Term>
+            {/* No dated source: Web research is where they come from (user, 2026-12-08: never a dead end). */}
+            {!(fresh.fresh || fresh.aging || fresh.stale || fresh.undated) && !gatherShown && (
+              <Button pzId="decide.freshness.gather" variant="tertiary" size="sm" icon={Search} className="self-start" onClick={gather}>Find web sources</Button>
+            )}
             {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink-soft">Left out of the score (not one of the five pillars): {cov.pillars.unmapped.join(', ')}.</p>}
+            {/* No score, fewer than five pillars, or one under another name: stage 5 can score them again. */}
+            {(cov.pillars.scored < 5 || cov.pillars.unmapped.length > 0) && <span className="self-start"><RerunScorecard s={s} entity="coverage" /></span>}
           </div>
         </div>
 
@@ -234,12 +304,17 @@ export default function DecidePhase({ s, next }) {
           </div>
         )}
 
-        {why.length > 0 && verdict?.verdict !== 'BUILD' && (
+        {showWhy && (
           <div className="flex flex-col gap-2">
             <h3 className="flex items-center gap-1.5 text-body font-medium text-ink"><HelpCircle size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Why not Build?</h3>
             <ul className="list-disc space-y-1 pl-5 text-caption font-normal text-ink">{why.map((w, i) => <li key={i}>{w.text}</li>)}</ul>
-            {why.some((w) => w.kind === 'evidence' || w.kind === 'age') && (
-              <Button pzId="decide.gather-evidence" variant={next === 'gather-evidence' ? 'primary' : 'secondary'} size="sm" icon={Search} onClick={gather} className="self-start">Gather evidence</Button>
+            {(gatherShown || scoreLow) && (
+              <div className="flex flex-wrap gap-2">
+                {gatherShown && (
+                  <Button pzId="decide.gather-evidence" variant={next === 'gather-evidence' ? 'primary' : 'secondary'} size="sm" icon={Search} onClick={gather}>Gather evidence</Button>
+                )}
+                {scoreLow && <Button pzId="decide.why.analyse" variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>}
+              </div>
             )}
           </div>
         )}

@@ -2,9 +2,20 @@
 // (useClientRun.js) shows itself: under the project header, on every phase,
 // while Agent .0 drafts the outputs and when it is done.
 
-import { Square, X, ClipboardList, ArrowRight } from 'lucide-react'
+import { Square, X, ClipboardList, ArrowRight, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { PointIcon } from '../../design/components/Logo.jsx'
+
+/**
+ * Where each step waiting on you is done: the phase it lives in, and the draft
+ * to start there (user, 2026-12-08: every "needs you" has its button).
+ */
+const NEED = {
+  heuristics: { phase: 'research', draft: 'start-heuristics', label: 'Describe the interface' },
+  canvas: { phase: 'business', draft: 'draft-business' }, operations: { phase: 'business', draft: 'draft-business' }, stakeholders: { phase: 'business', draft: 'draft-business' },
+  intents: { phase: 'users', draft: 'draft-intents' }, valueProp: { phase: 'users', draft: 'draft-intents' }, personas: { phase: 'users', draft: 'draft-personas' },
+  hypotheses: { phase: 'validate', draft: 'draft' }, journeys: { phase: 'research', draft: 'draft-journey' }, questions: { phase: 'research', draft: 'draft-questions' },
+}
 
 export default function ClientRunBar({ run, onReview, goTo }) {
   const st = run.state
@@ -47,8 +58,9 @@ export default function ClientRunBar({ run, onReview, goTo }) {
             {needs.map((n) => (
               <li key={n.section} className="flex flex-wrap items-center gap-2 text-body text-ink">
                 <span><span className="font-semibold text-heading">{n.label} needs you:</span> {n.need}</span>
-                {n.section === 'heuristics' && (
-                  <Button pzId="client.run.need" data-pz-entity-id={n.section} variant="tertiary" size="sm" iconRight={ArrowRight} onClick={() => goTo('research', 'start-heuristics')}>Describe the interface</Button>
+                {NEED[n.section] && (
+                  <Button pzId="client.run.need" data-pz-entity-id={n.section} variant="tertiary" size="sm" iconRight={ArrowRight}
+                    onClick={() => goTo(NEED[n.section].phase, NEED[n.section].draft)}>{NEED[n.section].label ?? `Go to ${n.label}`}</Button>
                 )}
               </li>
             ))}
@@ -56,7 +68,17 @@ export default function ClientRunBar({ run, onReview, goTo }) {
         )}
         {!st.running && st.problems?.length > 0 && (
           <ul className="flex list-disc flex-col gap-1 pl-5 text-caption font-normal text-ink-soft">
-            {st.problems.slice(0, 4).map((p, i) => <li key={i}>{p}</li>)}
+            {st.problems.slice(0, 4).map((p, i) => (
+              <li key={i}>
+                <span className="flex flex-wrap items-center gap-x-3">
+                  {p.text ?? p}
+                  {/* One Retry per step, on its first problem (journeys can fail once per persona). */}
+                  {run.retry && p.retry && st.problems.findIndex((x) => x.retry?.join() === p.retry.join()) === i && (
+                    <Button pzId="client.run.retry" data-pz-entity-id={p.retry.join()} variant="tertiary" size="sm" icon={RotateCcw} onClick={() => run.retry(p.retry)}>Retry this step</Button>
+                  )}
+                </span>
+              </li>
+            ))}
           </ul>
         )}
       </div>

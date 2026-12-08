@@ -5,7 +5,7 @@
 // numbers and opens the details in a dialog (user, 2026-12-02).
 
 import { useState } from 'react'
-import { Gauge, X } from 'lucide-react'
+import { Gauge, Plus, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { STATUS_ORDER, STATUS, readiness } from '../../core/hypotheses.js'
@@ -20,8 +20,11 @@ function Figure({ label, value }) {
   )
 }
 
-/** The details: figures, areas with none, drafts not counted, and counts by status. */
-export function ReadinessDetails({ item }) {
+/**
+ * The details: figures, areas with none, drafts not counted, and counts by status.
+ * `onAdd(type)` starts a hypothesis about an area with none (user, 2026-12-08: no dead ends).
+ */
+export function ReadinessDetails({ item, onAdd = null }) {
   const r = readiness(item)
   return (
     <section aria-label="Readiness to validate" data-pz-id="validate.readiness" className="flex flex-col gap-5">
@@ -31,9 +34,20 @@ export function ReadinessDetails({ item }) {
         <Figure label="high priority" value={r.high} />
         <Figure label="areas with none" value={r.gaps.length} />
       </div>
-      {r.gaps.length > 0 && (
-        <p className="text-body text-ink">No hypothesis yet about: {r.gaps.map((g) => g.label).join(', ')}.</p>
-      )}
+      {r.gaps.length > 0 && (onAdd ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-body text-ink">No hypothesis yet about:</p>
+          <ul className="flex flex-col gap-1">
+            {r.gaps.map((g) => (
+              <li key={g.value} className="flex flex-wrap items-center justify-between gap-2 text-body text-ink">
+                {g.label}
+                <Button pzId="validate.readiness.add" data-pz-entity-id={g.value} variant="tertiary" size="sm" icon={Plus}
+                  aria-label={`Add a hypothesis about ${g.label}`} onClick={() => onAdd(g.value)}>Add a hypothesis</Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : <p className="text-body text-ink">No hypothesis yet about: {r.gaps.map((g) => g.label).join(', ')}.</p>)}
       {r.pending > 0 && (
         <p className="rounded-md border border-copilot bg-copilot-tint px-4 py-3 text-body text-ink">
           {r.pending} {r.pending === 1 ? 'draft waits' : 'drafts wait'} for review and {r.pending === 1 ? 'is' : 'are'} not counted.
@@ -53,7 +67,7 @@ export function ReadinessDetails({ item }) {
 }
 
 /** The button with the headline numbers, and the dialog it opens. */
-export default function ReadinessButton({ item }) {
+export default function ReadinessButton({ item, onAdd = null }) {
   const [open, setOpen] = useState(false)
   const r = readiness(item)
   return (
@@ -65,7 +79,7 @@ export default function ReadinessButton({ item }) {
       <Dialog open={open} onClose={() => setOpen(false)} pzId="validate.readiness.dialog" width="max-w-[480px]"
         close={<Button pzId="validate.readiness.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={() => setOpen(false)} />}
         title="Readiness to validate" description="How to read this: accepted hypotheses only; high priority means a high risk if wrong and little to back it.">
-        <ReadinessDetails item={item} />
+        <ReadinessDetails item={item} onAdd={onAdd ? (type) => { setOpen(false); onAdd(type) } : null} />
       </Dialog>
     </>
   )

@@ -434,6 +434,27 @@
       }
     },
     {
+      "id": "path.verdict.add",
+      "label": "Add the Idea scorecard and verdict",
+      "description": "Button under the path's step count when the path ends without a verdict.",
+      "does": "Adds the Idea scorecard and verdict to your path, with the steps it needs.",
+      "appearsOn": [
+        "page.home",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Select it if you want PointZero to score the idea and give a verdict.",
+      "explain": "The verdict is computed by PointZero from the scorecard. Undo takes it off again."
+    },
+    {
       "id": "path.picker",
       "label": "Choose your outputs",
       "description": "The output picker, opened by Edit path.",
@@ -914,6 +935,26 @@
       ],
       "help": "Add an output to make it next, or remove one you no longer need.",
       "explain": "What is already made stays on the project."
+    },
+    {
+      "id": "outputs.row.edit-path",
+      "label": "Edit path",
+      "description": "Button on an output's card when this kind of project does not show that output yet.",
+      "does": "Opens Edit your path, where you can take the output off the path.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.sprint.review",
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.research",
+        "page.client.validate"
+      ],
+      "help": "Untick the output there, then select Save the path.",
+      "explain": "What the output already made stays on the project."
     },
     {
       "id": "outputs.edit.save",

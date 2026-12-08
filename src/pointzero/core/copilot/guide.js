@@ -94,6 +94,24 @@ export function unavailableReason(anchorId, ctx = {}) {
   return null
 }
 
+/**
+ * The control that resolves an unavailableReason, so a "cannot be shown" note
+ * is never a dead end: { label, route } to open a page, { label, showMe } to
+ * show the control that fixes it, { label, ask } to ask Agent .0, or null when
+ * the reason passes on its own (a run that is starting or ending).
+ */
+export function unavailableFix(anchorId, ctx = {}) {
+  const { item = null } = ctx
+  const id = String(anchorId)
+  if (/^(define|analyse|decide|build|sprint)\./.test(id) && !item && id !== 'sprint.missing.ideas') return { label: 'Open Projects', route: '/ideas' }
+  if (id.startsWith('decide.research.') && id !== 'decide.research.enable' && !item?.researchSettings?.enabled) return { label: 'Show me where to turn it on', showMe: 'decide.research.enable' }
+  if ((id.startsWith('decide.') || id === 'decide.pillar.toggle') && id !== 'decide.research.enable' && !item?.stage5?.pillars) return { label: 'Show me where to run it', showMe: 'analyse.run.start' }
+  if (id === 'ideas.card.retry') return { label: 'Open Projects', route: '/ideas' }
+  if (id.startsWith('copilot.draft.')) return { label: 'Ask Agent .0', ask: 'What can you draft for me here?' }
+  if (id.startsWith('shell.health.')) return { label: 'Show me the model settings', showMe: 'settings.model.test' }
+  return null
+}
+
 const firstSentence = (s) => String(s ?? '').split(/(?<=\.)\s/)[0]
 const clip = (s, n = 400) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t }
 
@@ -170,8 +188,9 @@ export { SOURCES }
 /** Quick actions a control may declare in its manifest entry (`menu`). */
 export const QUICK_ACTIONS = {
   'retry-stage': { label: 'Retry this stage', needs: (c) => (c.entityId ? null : 'No stage here.') },
-  'draft-evidence': { label: 'Draft evidence ideas', needs: (c) => (c.item?.stage5 ? null : 'There is no scorecard yet.') },
-  'research-pillar': { label: 'Search the web for this pillar', needs: (c) => (c.item?.researchSettings?.enabled ? null : 'Web research is off for this project.') },
+  // `fix`: the control that lifts the reason, offered beside it (never a dead end).
+  'draft-evidence': { label: 'Draft evidence ideas', needs: (c) => (c.item?.stage5 ? null : 'There is no scorecard yet.'), fix: { label: 'Show me where to run the analysis', showMe: 'analyse.run.start' } },
+  'research-pillar': { label: 'Search the web for this pillar', needs: (c) => (c.item?.researchSettings?.enabled ? null : 'Web research is off for this project.'), fix: { label: 'Show me where to turn on web research', showMe: 'decide.research.enable' } },
   'copy-text': { label: 'Copy as Markdown', needs: () => null },
 }
 
@@ -204,7 +223,10 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
       { id: 'show-how', label: toursFor.length ? `Show me how this works (${toursFor[0].title})` : 'Show me where this is', shortcut: 'Mod+Shift+S' },
       { id: 'ask', label: 'Ask Agent .0 about this' },
     ] })
-    const quick = (c?.menu ?? []).filter((k) => QUICK_ACTIONS[k]).map((k) => ({ id: k, label: QUICK_ACTIONS[k].label, disabledReason: QUICK_ACTIONS[k].needs({ entityId, item }) }))
+    const quick = (c?.menu ?? []).filter((k) => QUICK_ACTIONS[k]).map((k) => {
+      const disabledReason = QUICK_ACTIONS[k].needs({ entityId, item })
+      return { id: k, label: QUICK_ACTIONS[k].label, disabledReason, fix: disabledReason ? QUICK_ACTIONS[k].fix ?? null : null }
+    })
     if (quick.length) groups.push({ group: 'Quick actions', items: quick })
   }
   if (selection.trim()) {
@@ -217,7 +239,7 @@ export function menuGroups({ manifest, anchorId = null, entityId = null, selecti
     ] })
   }
   groups.push({ group: 'Go to', items: [
-    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-analyse', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a project first.' : null })),
+    ...GO.map(([id, label, keys]) => ({ id, label, shortcut: keys, disabledReason: id.startsWith('go-') && ['go-define', 'go-analyse', 'go-decide', 'go-build'].includes(id) && !inSprint ? 'Open a project first: choose Go to Projects.' : null })),
     { id: 'open-help', label: c ? `Open Help for ${c.label}` : 'Open Help' },
   ] })
   return groups

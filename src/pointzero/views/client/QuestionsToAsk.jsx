@@ -25,6 +25,7 @@ import QuestionCard from './QuestionCard.jsx'
 import QuestionForm from './QuestionForm.jsx'
 import RecordAnswer from './RecordAnswer.jsx'
 import { draftQuestions, draftFollowUps } from './draftQuestions.js'
+import FrameFirst from './FrameFirst.jsx'
 import { meetingHtml, downloadMeetingPdf, printMeetingSheet } from './meetingSheet.js'
 
 const SHOWN = 4
@@ -40,13 +41,15 @@ function Pill({ pzId, value, pressed, onClick, label, children }) {
 
 const SELECT = 'h-8 cursor-pointer rounded-xs border border-line-field bg-page px-2 text-caption text-ink'
 
-export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }) {
+/** `onAddHypothesis()` opens the register's add form, for a project with nothing to link a question to. */
+export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, onAddHypothesis = null }) {
   const { item } = s
   const [, setParams] = useSearchParams()
   const refs = useMemo(() => hypothesisRefs(item), [item])
   const [filters, setFilters] = useState({ audience: 'all', type: 'all', priority: 'all', status: 'active', supports: 'all' })
   const [by, setBy] = useState('audience')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(false)       // false, true, or the audience a new question starts with
+  const addForm = useRef(null)
   const [editing, setEditing] = useState(null)
   const [answering, setAnswering] = useState(null)
   const [drafting, setDrafting] = useState(null)       // null | 'all' | an audience
@@ -55,6 +58,13 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }
   const [sheetOpen, setSheetOpen] = useState(false)
   const abort = useRef(null)
   useEffect(() => () => abort.current?.abort(), [])
+  // The form opens above the groups: bring it into view, with the cursor in the question.
+  useEffect(() => {
+    if (!adding) return
+    const box = addForm.current
+    box?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    box?.querySelector('textarea')?.focus({ preventScroll: true })
+  }, [adding])
 
   const all = questionsOf(item)
   const sum = summary(item)
@@ -147,7 +157,13 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }
       <p className="text-body text-ink-soft">No questions for {g.title} yet. {gaps[g.key]} {gaps[g.key] === 1 ? 'gap' : 'gaps'} in the project could become {gaps[g.key] === 1 ? 'one' : 'questions'}.</p>
       {!drafting && <Button pzId="validate.questions.draft-audience" data-pz-entity-id={g.key} variant="tertiary" size="sm" icon={PointIcon} onClick={() => draft(g.key)}>Draft for {g.title}</Button>}
     </div>
-  ) : <p className="text-body text-ink-soft">No open gaps for {g.title}. Add your own question if you know of one.</p>)
+  ) : (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-body text-ink-soft">No open gaps for {g.title}. Add your own question if you know of one.</p>
+      <Button pzId="validate.questions.add-audience" data-pz-entity-id={g.key} variant="tertiary" size="sm" icon={Plus}
+        onClick={() => { setAdding(g.key); setEditing(null) }}>Add a question for {g.title}</Button>
+    </div>
+  ))
 
   return (
     <section aria-labelledby="questions-h" data-pz-id="validate.questions" className="flex flex-col gap-5">
@@ -164,13 +180,22 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }
         <div className="flex flex-wrap items-center gap-2">
           <Button pzId="validate.questions.meeting" variant="tertiary" icon={Printer} disabled={!forSheet.length} onClick={() => setSheetOpen(true)}
             title={forSheet.length ? undefined : 'Nothing to take: add or accept a question first.'}>Take to the meeting</Button>
-          <Button pzId="validate.questions.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add my own question</Button>
+          <Button pzId="validate.questions.add" variant="secondary" icon={Plus} disabled={!!adding} onClick={() => { setAdding(true); setEditing(null) }}>Add my own question</Button>
           {!drafting && (
             <Button pzId="validate.questions.draft" variant="agent" icon={PointIcon} disabled={!hasBrief || !totalGaps}
               title={!hasBrief ? 'Describe the problem in Frame first.' : !totalGaps ? 'There are no open gaps to ask about.' : undefined}
               onClick={() => draft()}>Draft with Agent .0</Button>
           )}
         </div>
+        {/* Why Draft is off, in words, with the way to fix it (user, 2026-12-08: no dead ends). */}
+        {!drafting && all.length > 0 && !hasBrief && (
+          <div className="basis-full text-caption font-normal text-ink-soft">
+            <FrameFirst pzId="validate.questions.frame-first">Describe the problem in Frame to draft questions.</FrameFirst>
+          </div>
+        )}
+        {!drafting && hasBrief && !totalGaps && all.length > 0 && (
+          <p className="basis-full text-caption font-normal text-ink-soft">There are no open gaps to ask about, so there is nothing to draft. Add your own question if you know of one.</p>
+        )}
       </div>
 
       {(drafting || following) && (
@@ -179,8 +204,9 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }
       )}
 
       {adding && (
-        <div className="rounded-md bg-page p-4 shadow-card">
-          <QuestionForm item={item} onCancel={() => setAdding(false)}
+        <div ref={addForm} className="rounded-md bg-page p-4 shadow-card">
+          <QuestionForm key={String(adding)} item={item} initial={typeof adding === 'string' ? { audience: adding } : {}} onCancel={() => setAdding(false)}
+            onAddHypothesis={onAddHypothesis ? () => { setAdding(false); onAddHypothesis() } : null}
             onSave={async (fields) => { await save((it) => addQuestion(it, fields).item); setAdding(false) }} />
         </div>
       )}
@@ -191,7 +217,8 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }
           Questions come from the gaps in what you know about the client. Describe the problem and what you know so far, then come back.
         </EmptyState>
       ) : !all.length ? (
-        <EmptyState icon={MessagesSquare} title={totalGaps ? 'No questions yet' : 'No open gaps found'}>
+        <EmptyState icon={MessagesSquare} title={totalGaps ? 'No questions yet' : 'No open gaps found'}
+          action={!totalGaps && onAddHypothesis ? <Button pzId="validate.questions.add-hypothesis" variant="secondary" icon={Plus} onClick={onAddHypothesis}>Add a hypothesis</Button> : null}>
           {totalGaps
             ? `${totalGaps} ${totalGaps === 1 ? 'gap' : 'gaps'} in this project could become questions: ${openGaps(item).slice(0, 2).map((g) => g.about.replace(/[.:]$/, '')).join('; ')}. Draft them with Agent .0, or add your own.`
             : 'Add hypotheses or brief facts, or add your own question.'}
@@ -265,6 +292,7 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }
 
       {answering && all.find((q) => q.id === answering) && (
         <RecordAnswer item={item} q={all.find((q) => q.id === answering)} refs={refs} onClose={() => setAnswering(null)}
+          onEditQuestion={() => { setEditing(answering); setAdding(false); setAnswering(null) }}
           onSave={(fields) => saveAnswer(all.find((q) => q.id === answering), fields)} />
       )}
 

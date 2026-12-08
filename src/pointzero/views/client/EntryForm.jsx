@@ -6,7 +6,7 @@
 
 import { useState } from 'react'
 import { useFocusOnOpen } from '../../ui/arrival.js'
-import { Check } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextArea, TextField, SelectField, Checkbox } from '../../design/components/Field.jsx'
 import { BASIS_KINDS, isPending, register } from '../../core/hypotheses.js'
@@ -20,8 +20,10 @@ const BASIS_HINT = { client: 'Labelled Client-reported.', public: 'Labelled Sour
  * when editing, or defaults ({ block } or { kind }) when adding.
  * `onSave(fields)` gets the form's values, plus `fixed` (a journey cell's
  * kind and stage, a stage's persona), which the form does not show.
+ * `onAddIntent(kind)` leaves this form to add an intent of that kind, when
+ * there is none to link to (user, 2026-12-08: no dead ends).
  */
-export default function EntryForm({ item, section, initial = null, editing = false, onSave, onCancel, saveLabel, fixed = null }) {
+export default function EntryForm({ item, section, initial = null, editing = false, onSave, onCancel, saveLabel, fixed = null, onAddIntent = null }) {
   const [kind, setKind] = useState(initial?.kind && INTENT_KINDS[initial.kind] ? initial.kind : 'business')
   const kinds = SECTIONS[section]?.kinds
   const fieldKind = section === 'intents' ? kind : kinds ? (initial?.kind ?? fixed?.kind ?? Object.keys(kinds)[0]) : section
@@ -88,7 +90,18 @@ export default function EntryForm({ item, section, initial = null, editing = fal
           {canServe.length ? canServe.map((t) => (
             <Checkbox key={t.id} pzId="discovery.form.serves" data-pz-entity-id={t.id} checked={serves.has(t.id)} onChange={() => toggle(serves, setServes, t.id)}
               label={entryTitle(item, t)} description={INTENT_KINDS[t.kind].label} />
-          )) : <p className="text-caption font-normal text-ink-soft">No {INTENT_KINDS[kind].serves.map((k) => INTENT_KINDS[k].label.toLowerCase()).join(' or ')} yet. Add one, then link this to it; until then the intent map shows a gap.</p>}
+          )) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-caption font-normal text-ink-soft">No {INTENT_KINDS[kind].serves.map((k) => INTENT_KINDS[k].label.toLowerCase()).join(' or ')} yet. Add one, then link this to it; until then the intent map shows a gap.</p>
+              {/* Adding: this form becomes that kind, keeping what you wrote. Editing: the form closes and a new intent starts. */}
+              {(!editing || onAddIntent) && (
+                <Button pzId="discovery.form.add-served" data-pz-entity-id={INTENT_KINDS[kind].serves[0]} variant="tertiary" size="sm" icon={Plus}
+                  onClick={() => { const k = INTENT_KINDS[kind].serves[0]; if (editing) onAddIntent(k); else { setKind(k); setServes(new Set()) } }}>
+                  {editing ? `Add a ${INTENT_KINDS[INTENT_KINDS[kind].serves[0]].label.toLowerCase()}` : `Make this a ${INTENT_KINDS[INTENT_KINDS[kind].serves[0]].label.toLowerCase()}`}
+                </Button>
+              )}
+            </div>
+          )}
         </fieldset>
       )}
 
@@ -98,7 +111,12 @@ export default function EntryForm({ item, section, initial = null, editing = fal
           {intentsOf(item, 'user').length ? intentsOf(item, 'user').map((t) => (
             <Checkbox key={t.id} pzId="discovery.form.intents" data-pz-entity-id={t.id} checked={intentIds.has(t.id)} onChange={() => toggle(intentIds, setIntentIds, t.id)}
               label={entryTitle(item, t)} description={t.segment || undefined} />
-          )) : <p className="text-caption font-normal text-ink-soft">No user intents yet. Add them in the intent map, then link them here.</p>}
+          )) : (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-caption font-normal text-ink-soft">No user intents yet. Add them in the intent map, then link them here.</p>
+              {onAddIntent && <Button pzId="discovery.form.add-user-intent" variant="tertiary" size="sm" icon={Plus} onClick={() => onAddIntent('user')}>Add a user intent</Button>}
+            </div>
+          )}
         </fieldset>
       )}
 

@@ -15,8 +15,19 @@ import { STATUS_ORDER, STATUS } from '../../core/hypotheses.js'
 
 const statusKey = (label) => STATUS_ORDER.find((k) => STATUS[k].label === label) ?? 'assumed'
 
-export default function ScreenInventory({ item }) {
+/** `onOpen(id)` opens a UI intent on the map, to link it or add a check (user, 2026-12-08: no dead ends). */
+export default function ScreenInventory({ item, onOpen = null }) {
   const rows = screenInventory(item)
+  // A missing link names what is missing and offers the intent to fix it.
+  const missing = (r, text, label) => (
+    <p className="flex flex-wrap items-center gap-x-2">
+      {text}
+      {onOpen && (
+        <button type="button" data-pz-id="users.inventory.open" data-pz-entity-id={r.id} onClick={() => onOpen(r.id)}
+          aria-label={`${label}: ${r.screen}`} className="font-semibold text-primary underline-offset-2 hover:underline">{label}</button>
+      )}
+    </p>
+  )
   const base = `${fileName(item)}-screen-inventory`
   if (!rows.length) {
     return <EmptyState icon={LayoutList} title="No screens yet">Add UI intents (what a screen or step must let the user do), or draft intents from Frame. Each becomes a row here.</EmptyState>
@@ -43,10 +54,10 @@ export default function ScreenInventory({ item }) {
                 <td>{r.mustLet}</td>
                 <td>{r.communicate || '–'}</td>
                 <td className="text-caption font-normal">
-                  {r.userIntents.length ? <p>Users: {r.userIntents.join('; ')}</p> : <p>No user intent</p>}
-                  {r.businessIntents.length ? <p>Business: {r.businessIntents.join('; ')}</p> : <p>No business intent</p>}
+                  {r.userIntents.length ? <p>Users: {r.userIntents.join('; ')}</p> : missing(r, 'No user intent', 'Open to link it')}
+                  {r.businessIntents.length ? <p>Business: {r.businessIntents.join('; ')}</p> : r.userIntents.length ? missing(r, 'No business intent', 'Open to link it') : <p>No business intent</p>}
                 </td>
-                <td className="text-caption font-normal">{r.hypotheses.length ? r.hypotheses.map((h) => `${h.statement} (${h.label})`).join('; ') : 'Nothing yet'}</td>
+                <td className="text-caption font-normal">{r.hypotheses.length ? r.hypotheses.map((h) => `${h.statement} (${h.label})`).join('; ') : missing(r, 'Nothing yet', 'Open to add a check')}</td>
                 <td><HypothesisBadge status={statusKey(r.label)} /></td>
               </tr>
             ))}

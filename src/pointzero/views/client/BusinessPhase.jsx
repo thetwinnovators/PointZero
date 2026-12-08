@@ -25,6 +25,7 @@ import BusinessSummary from './BusinessSummary.jsx'
 import EntryForm from './EntryForm.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
 import PhaseHeader from '../sprint/PhaseHeader.jsx'
+import FrameFirst from './FrameFirst.jsx'
 
 /** The output each section downloads as (user, 2026-12-04). */
 const OUTPUT_OF = { canvas: 'businessModel', operations: 'operations', stakeholders: 'stakeholders' }
@@ -61,7 +62,8 @@ export default function BusinessPhase({ s }) {
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
   const tabs = curatedTabs(item, TABS, { canvas: ['businessModel'], operations: ['operations'], stakeholders: ['stakeholders'] })
   const [picked, setSection] = useState('canvas')
-  const section = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
+  const has = (v) => tabs.some((t) => t.value === v)
+  const section = has(picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(null)        // 'operations' | 'stakeholders' | a Canvas block key
   // "Add what they said" records the client's answer; anything else you add is your own inference until you say otherwise (usability test, 2026-12-03).
   const [fromClient, setFromClient] = useState(false)
@@ -96,7 +98,7 @@ export default function BusinessPhase({ s }) {
     <div className="flex min-w-0 flex-col gap-8">
         <PhaseHeader title="Business Understanding"
           description="How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check."
-          note={hasProblem ? null : 'Describe the problem in Frame to draft from it.'}
+          note={hasProblem ? null : <FrameFirst pzId="business.to-frame" />}
           download={<DownloadArtifact item={item} outputKey={OUTPUT_OF[section]} name={OUTPUT_NAME[section]} />}
           actions={<>
             {section !== 'canvas' && (
@@ -116,7 +118,11 @@ export default function BusinessPhase({ s }) {
             options={tabs.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
         </div>
 
-        <BusinessSummary sum={sum} />
+        {/* Each empty item in the summary goes where you fill it (user, 2026-12-08: no dead ends). */}
+        <BusinessSummary sum={sum}
+          onBlock={has('canvas') ? (key) => { setSection('canvas'); setFromClient(false); setAdding(key) } : null}
+          onAdd={(sec) => (has(sec) ? () => { setSection(sec); setAdding(sec) } : null)}
+          onSteps={has('operations') ? () => { setSection('operations'); setAdding(null) } : null} />
 
         {draft.drafting && (
           <Generating label={`Drafting ${SECTIONS[draft.drafting].title.toLowerCase()} from Frame…`}

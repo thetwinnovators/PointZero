@@ -49,7 +49,7 @@ import { validateNewSprint, proposeTitle } from '../../core/newSprint.js'
 import { answered, readStart, questionsToAsk, questionOf, inferProjectType, explainProjectType, modeForType, recommend, optionLabel, PROJECT_TYPES } from '../../core/questionnaire.js'
 import { outputOf } from '../../core/outputs.js'
 import { IN_PROGRESS } from '../../core/ideaRows.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { setCopilotHost, askCopilot } from '../../core/copilot/host.js'
 import { MousePointerClick } from 'lucide-react'
 import { startDoIt } from '../copilot/doitStore.js'
@@ -180,7 +180,12 @@ export default function HomeView() {
     const list = filesRef.current
     if (!list.length) return 0
     const failed = await uploadStartFiles(id, list)
-    if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them in Files in the project.` })
+    if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them under Upload documents in the project.`,
+      actions: [{ label: 'Open Upload documents', onClick: (tid) => {
+        dismissToast(tid)
+        navigate(asClient ? `/sprints/${id}?phase=frame` : `/sprints/${id}?phase=define&part=documents`)
+        setTimeout(() => document.getElementById('define-files')?.scrollIntoView({ block: 'start' }), 300)
+      } }] })
     else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: 'Agent .0 can read them. They are in Files in the project.', durationMs: 4000 })
     return list.length - failed.length
   }
@@ -393,7 +398,8 @@ export default function HomeView() {
         navigate(`/sprints/${item.id}?run=questions`)
       }
     } catch (e) {
-      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.` })
+      showToast({ severity: 'error', title: 'Could not save the project', body: `${e?.message ?? e}. Check that the PointZero server is running, then try again.`,
+        actions: [{ label: 'Try again', onClick: (tid) => { dismissToast(tid); finish({ draft, guess }) } }] })
     } finally {
       setBusy(false)
     }

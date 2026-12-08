@@ -5,7 +5,7 @@
 // permission, change it, or remove them.
 
 import { useRef, useState } from 'react'
-import { UserPlus, X, Eye, Info, Camera, ChevronDown } from 'lucide-react'
+import { UserPlus, X, Eye, Info, Camera, ChevronDown, SlidersHorizontal } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { TextField, SelectField } from '../../design/components/Field.jsx'
@@ -16,7 +16,7 @@ import { showToast } from '../../ui/toastStore.js'
 import { squarePhoto } from '../../ui/squarePhoto.js'
 import { recordTeam } from '../../core/teamActivity.js'
 import { useSession } from '../../core/session.js'
-import { CONNECTOR, toolsFor, configFor, connectedNote, setClaude, claudeRole, claudeRoleOptions, setClaudeRole } from '../../core/claudeConnector.js'
+import { CONNECTOR, toolsFor, toolsOff, claudeTools, configFor, connectedNote, setClaude, claudeRole, claudeRoleOptions, setClaudeRole } from '../../core/claudeConnector.js'
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 
@@ -284,7 +284,19 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
             </div>
             {picked && (
               <>
-                <p className="text-caption font-normal text-ink">Tools for {roleLabel(pickedCap).toLowerCase()}: {toolsFor(pickedCap).map((t) => t.name).join(', ')}. Never more than {picked.name}&apos;s own permission; their own access is unchanged.</p>
+                {(() => {
+                  // The tools for this permission, minus any turned off by hand in Settings.
+                  const off = toolsOff()
+                  const all = toolsFor(pickedCap)
+                  const on = all.filter((t) => !off.includes(t.name))
+                  const removed = all.filter((t) => off.includes(t.name))
+                  return (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p className="text-caption font-normal text-ink">Tools for {roleLabel(pickedCap).toLowerCase()}: {on.length ? on.map((t) => t.name).join(', ') : 'none'}.{removed.length ? ` Turned off in Settings: ${removed.map((t) => t.name).join(', ')}.` : ''} Never more than {picked.name}&apos;s own permission; their own access is unchanged.</p>
+                      <Button pzId="team.claude.tools" variant="tertiary" size="sm" icon={SlidersHorizontal} to="/settings#settings-mcp">Choose tools</Button>
+                    </div>
+                  )
+                })()}
                 <details className="group rounded-xs border border-line bg-subtle">
                   <summary data-pz-id="team.claude.settings" className="cursor-pointer list-none px-3 py-2 text-caption font-semibold text-primary [&::-webkit-details-marker]:hidden">
                     <span className="group-open:hidden">Show connector settings</span><span className="hidden group-open:inline">Hide connector settings</span>
@@ -306,7 +318,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
                 <Avatar member={m} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-caption font-semibold text-heading"><MemberName member={m} /></p>
-                  <p className="text-caption font-normal text-ink-soft">{toolsFor(claudeRole(m)).length} tools · {m.name} {roleLabel(m.role).toLowerCase()}</p>
+                  <p className="text-caption font-normal text-ink-soft">{claudeTools(m).length} tools · {m.name} {roleLabel(m.role).toLowerCase()}</p>
                 </div>
                 <div className="w-40">
                   <SelectField pzId="team.claude.connected.role" aria-label={`What Claude can do via ${m.name}`} options={capOptions(m)} value={claudeRole(m)}

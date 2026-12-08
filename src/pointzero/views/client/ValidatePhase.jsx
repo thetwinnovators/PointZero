@@ -16,7 +16,7 @@ import { CheckCheck, Lightbulb, Plus, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import {
   addHypothesis, updateHypothesis, setStatus, removeHypothesis, acceptDraft, discardDraft, sortedRegister, isPending, hypothesisRefs, withRefs,
 } from '../../core/hypotheses.js'
@@ -27,10 +27,12 @@ import QuestionsToAsk from './QuestionsToAsk.jsx'
 import { answersFor } from '../../core/questions.js'
 import { draftFromFrame } from './draftHypotheses.js'
 import PhaseHeader from '../sprint/PhaseHeader.jsx'
+import FrameFirst from './FrameFirst.jsx'
 
 export default function ValidatePhase({ s }) {
   const { item } = s
   const [adding, setAdding] = useState(false)
+  const [addType, setAddType] = useState(null)       // the type a new hypothesis starts as, from Readiness
   const [editing, setEditing] = useState(null)
   const [drafting, setDrafting] = useState(false)
   const abort = useRef(null)
@@ -49,6 +51,7 @@ export default function ValidatePhase({ s }) {
 
   // From the header's "Draft hypotheses".
   useRequestedDraft({ draft: () => { if (hasProblem && !drafting) draft() } })
+  const add = (type = null) => { setAddType(type); setAdding(true); setEditing(null) }
 
   async function draft() {
     const ctrl = new AbortController()
@@ -57,7 +60,8 @@ export default function ValidatePhase({ s }) {
     try {
       const r = await draftFromFrame(s, { signal: ctrl.signal })
       if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
-      else if (r.problem) showToast({ severity: 'error', title: 'No hypotheses drafted', body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000 })
+      else if (r.problem) showToast({ severity: 'error', title: 'No hypotheses drafted', body: `${r.problem} The model's answer is kept with the project.`, durationMs: 9000,
+        actions: [{ label: 'Try again', onClick: (id) => { dismissToast(id); draft() } }] })
       else showToast({ severity: 'success', title: `${r.added.length} hypotheses drafted`, body: 'Review each one: accept, edit or reject it. Drafts count for nothing until you accept them.', durationMs: 7000 })
     } finally {
       setDrafting(false)
@@ -91,10 +95,10 @@ export default function ValidatePhase({ s }) {
       <div className="flex min-w-0 flex-col gap-8">
         <PhaseHeader title="Hypotheses & validation plan"
           description="Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong."
-          note={hasProblem ? null : 'Describe the problem in Frame to draft hypotheses.'}
+          note={hasProblem ? null : <FrameFirst pzId="validate.to-frame">Describe the problem in Frame to draft hypotheses.</FrameFirst>}
           actions={<>
-            <ReadinessButton item={item} />
-            <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
+            <ReadinessButton item={item} onAdd={add} />
+            <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => add()}>Add hypothesis</Button>
             {!drafting && (
               <Button pzId="validate.draft" variant="agent" icon={PointIcon} disabled={!hasProblem} onClick={draft}
                 title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
@@ -110,7 +114,7 @@ export default function ValidatePhase({ s }) {
 
         {adding && (
           <div className="rounded-md bg-page p-4 shadow-card">
-            <HypothesisForm onCancel={() => setAdding(false)} onSave={async (fields) => { await save((it) => addHypothesis(it, fields).item); setAdding(false) }} />
+            <HypothesisForm key={addType ?? 'any'} initial={addType ? { type: addType } : null} onCancel={() => setAdding(false)} onSave={async (fields) => { await save((it) => addHypothesis(it, fields).item); setAdding(false) }} />
           </div>
         )}
 
@@ -146,7 +150,7 @@ export default function ValidatePhase({ s }) {
         )}
 
         {/* The validation plan's questions, under the Register (approved mockup, 2026-12-08). */}
-        <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} />
+        <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => add()} />
       </div>
   )
 }

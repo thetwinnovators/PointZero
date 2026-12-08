@@ -5,7 +5,8 @@
 // add one was removed (user, 2026-12-04).
 
 import { useEffect, useMemo, useState, useSyncExternalStore, useCallback } from 'react'
-import { Bot, User, Cpu, MessageSquare, Check, Flag, FolderOpen } from 'lucide-react'
+import { Bot, User, Cpu, MessageSquare, Check, Flag, FolderOpen, RefreshCw } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
 import { projectTitle } from '../../core/clientDiscovery.js'
 import { projectName } from '../../core/projectName.js'
 import { listCopilotAudit } from '../../core/api.js'
@@ -67,6 +68,7 @@ export default function ProjectAudit({ host }) {
   const [log, setLog] = useState([])
   const [offline, setOffline] = useState(false)
   const [filter, setFilter] = useState('all')
+  const [attempt, setAttempt] = useState(0)   // Try again reads the log once more
   const updatedAt = item?.updatedAt
   useEffect(() => {
     if (!id) return undefined
@@ -75,7 +77,7 @@ export default function ProjectAudit({ host }) {
       .then((r) => { if (live) { setLog(r?.entries ?? []); setOffline(false) } })
       .catch(() => { if (live) setOffline(true) })
     return () => { live = false }
-  }, [id, updatedAt])
+  }, [id, updatedAt, attempt])
 
   // The simulated team's activity, live (core/teamActivity.js).
   const getTeam = useCallback(() => loadTeamActivity(id), [id])
@@ -84,7 +86,14 @@ export default function ProjectAudit({ host }) {
   const events = useMemo(() => [...projectAudit(item, log), ...team].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), [item, log, team])
   const shown = filterAudit(events, filter)
 
-  if (!item) return <p className="text-body text-ink">Open a project to see its audit: what Agent .0, you and PointZero did, and who decided or validated what, and when.</p>
+  if (!item) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <p className="text-body text-ink">Open a project to see its audit: what Agent .0, you and PointZero did, and who decided or validated what, and when.</p>
+        <Button pzId="audit.open-projects" variant="secondary" size="sm" icon={FolderOpen} to="/ideas">Open Projects</Button>
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4" data-pz-id="audit.panel">
@@ -102,10 +111,20 @@ export default function ProjectAudit({ host }) {
         ))}
       </div>
 
-      {offline && <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink-soft">Agent .0&apos;s log and comments could not be loaded, so only what the project itself records is shown.</p>}
+      {offline && (
+        <div role="note" className="flex flex-col items-start gap-2 rounded-md border border-park-accent bg-provisional-tint px-3 py-2">
+          <p className="text-caption font-normal text-ink-soft">Agent .0&apos;s log and comments could not be loaded, so only what the project itself records is shown.</p>
+          <Button pzId="audit.retry" variant="secondary" size="sm" icon={RefreshCw} onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+        </div>
+      )}
 
       {shown.length === 0
-        ? <p className="text-body text-ink">{filter === 'comments' ? 'No comments yet.' : 'Nothing recorded for this filter yet.'}</p>
+        ? (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-body text-ink">{filter === 'comments' ? 'No comments yet.' : 'Nothing recorded for this filter yet.'}</p>
+            {filter !== 'all' && events.length > 0 && <Button pzId="audit.show-all" variant="secondary" size="sm" onClick={() => setFilter('all')}>Show all events</Button>}
+          </div>
+        )
         : byDay(shown).map((g) => (
           <section key={g.day} aria-label={dayLabel(g.day)} className="flex flex-col gap-3">
             <h3 className="flex items-center gap-2 text-caption font-semibold text-heading">

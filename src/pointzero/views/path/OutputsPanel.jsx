@@ -9,7 +9,8 @@
 //
 // Statuses come from outputState.js (code); this file only shows them.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { EDIT_PATH_EVENT } from './editPath.js'
 import { Layers, CheckCircle2, Circle, Loader2, ClipboardCheck, AlertTriangle, CircleDashed, Play, X } from 'lucide-react'
 import { PointIcon } from '../../design/components/Logo.jsx'
 import Button from '../../design/components/Button.jsx'
@@ -58,7 +59,7 @@ const PHASE_NAME = {
   frame: 'Frame', business: 'Business Understanding', users: 'Users & intents', research: 'CX & UX research', validate: 'Hypotheses & validation plan',
 }
 
-function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, onRerun }) {
+function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, onRerun, onEditPath }) {
   const stageOut = row.kind === 'stage'
   const canRegenerate = !!onRegenerate && stageOut && row.home && (row.status === 'stale' || row.status === 'done') && !busy
   const mark = row.skip ? 'skipped' : row.status
@@ -75,9 +76,13 @@ function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, o
       {row.note && <p className="text-caption font-normal text-ink-soft">{row.note}</p>}
       {row.autoAdded && row.reason && <p className="text-caption font-normal text-ink-soft">Added for you: {row.reason}</p>}
       {!row.home && (
-        <p className="text-caption font-normal text-ink-soft">
-          {client ? 'Client projects do not show this output yet; idea projects do.' : 'Idea projects do not show this output yet; client projects do.'}
-        </p>
+        // Never a dead end (user, 2026-12-08): Edit path takes it off the path.
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-caption font-normal text-ink-soft">
+            {client ? 'Client projects do not show this output yet; idea projects do.' : 'Idea projects do not show this output yet; client projects do.'}
+          </p>
+          {onEditPath && <Button pzId="outputs.row.edit-path" data-pz-entity-id={row.key} size="sm" variant="tertiary" onClick={onEditPath}>Edit path</Button>}
+        </div>
       )}
       {(row.home || canRegenerate || canRerun || row.status === 'stale') && (
         <div className="flex flex-wrap gap-2">
@@ -156,6 +161,12 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
   const counts = outputCounts(item, env)
   const client = isClientProject(item)
   const plan = planOf(item)
+  // "Not in your path" elsewhere in the project opens the editor here (editPath.js).
+  useEffect(() => {
+    const show = () => { setSaid(null); setOpen(true); setEditing(true) }
+    window.addEventListener(EDIT_PATH_EVENT, show)
+    return () => window.removeEventListener(EDIT_PATH_EVENT, show)
+  }, [])
 
   async function save(selection, opts) {
     const r = changePath(s.latest.current ?? item, selection, opts)
@@ -197,7 +208,8 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
     <>
       <Button pzId="sprint.outputs" variant="secondary" size="sm" icon={Layers} aria-haspopup="dialog" onClick={() => setOpen(true)}
         title={counts.stale ? `${counts.stale} ${counts.stale === 1 ? 'output is' : 'outputs are'} stale: made before something it depends on changed` : undefined}>
-        Outputs: {summary}
+        {/* "9/14 done" on the button (user, 2026-12-08); screen readers hear "9 of 14 done". */}
+        Outputs: <span aria-hidden="true">{counts.done}/{counts.total} done</span><span className="sr-only">{counts.done} of {counts.total} done</span>{counts.review ? `, ${counts.review} to review` : ''}
         {/* A stale output is flagged on the button itself (user, 2026-12-06). */}
         {counts.stale > 0 && (
           <span data-pz-id="sprint.outputs.stale" className="-mr-1 inline-flex items-center gap-1 rounded-pill bg-drop-tint px-2 py-0.5 text-caption font-semibold text-heading">
@@ -233,6 +245,7 @@ export default function OutputsPanel({ s, onShow, onStart = null, onRegenerate =
             <ol className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {rows.map((r) => (
                 <Row key={r.key} item={item} row={r} client={client} busy={s.running || !!s.generating || !!rerunning} onRerun={rerun}
+                  onEditPath={() => { setSaid(null); setEditing(true) }}
                   onShow={(phase) => { close(); onShow(phase) }}
                   onStart={onStart ? (row) => { close(); onStart(row) } : null}
                   onRegenerate={onRegenerate ? (ref) => { close(); onRegenerate(ref) } : null}

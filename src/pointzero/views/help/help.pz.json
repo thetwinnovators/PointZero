@@ -139,6 +139,42 @@
       "explain": "Help remembers the topics you opened, so Back steps out one level at a time."
     },
     {
+      "id": "help.here.topics",
+      "label": "Open Topics",
+      "description": "Link on the On this page tab when the page has no help of its own.",
+      "does": "Switches Help to the Topics tab.",
+      "appearsOn": [
+        "page.help",
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.sprint.analyse",
+        "page.sprint.build",
+        "page.sprint.decide",
+        "page.sprint.define"
+      ],
+      "help": "Topics lists every page, control and term, so you can find help from anywhere.",
+      "explain": "Only pages whose controls are in the app guide have an On this page list."
+    },
+    {
+      "id": "help.guide-health.retry",
+      "label": "Try again",
+      "description": "Button in the guide health report when the audit log could not be read.",
+      "does": "Reads the local audit log again and rebuilds the report.",
+      "appearsOn": [
+        "page.help",
+        "page.home",
+        "page.ideas",
+        "page.settings",
+        "page.sprint.analyse",
+        "page.sprint.build",
+        "page.sprint.decide",
+        "page.sprint.define"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "The report is built from the audit log the PointZero server keeps on this computer."
+    },
+    {
       "id": "help.show-me",
       "label": "Show me",
       "description": "The Show me button beside a control in Help.",

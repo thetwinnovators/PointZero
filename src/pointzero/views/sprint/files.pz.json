@@ -190,6 +190,28 @@
       "explain": "Nothing changes."
     },
     {
+      "id": "define.files.viewer-retry",
+      "label": "Try again",
+      "description": "In the file viewer when the file's text could not be loaded.",
+      "does": "Loads the file's text again.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Check that the PointZero server is running, then try again.",
+      "explain": "Nothing changes in the file."
+    },
+    {
+      "id": "define.files.viewer-download",
+      "label": "Download",
+      "description": "In the file viewer when there is no text to show, or it could not be loaded.",
+      "does": "Saves the original file to your computer.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Open the downloaded file in its own app.",
+      "explain": "Some files, such as images, have no text PointZero can show."
+    },
+    {
       "id": "define.files.download",
       "label": "Download",
       "description": "Download a file.",

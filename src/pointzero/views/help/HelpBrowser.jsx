@@ -200,7 +200,13 @@ export default function HelpBrowser({ initialQuery = '' }) {
               {herePage && <p className="text-caption text-ink-soft">{herePage.title}</p>}
               {here.length
                 ? <ul>{here.map((c) => <Row key={c.id} id={c.id} title={c.label} showable>{c.help}</Row>)}</ul>
-                : <p className="text-body text-ink">Nothing on this page has its own help yet. Try Topics, or search.</p>}
+                : (
+                  <p className="text-body text-ink">
+                    Nothing on this page has its own help yet.{' '}
+                    <button type="button" data-pz-id="help.here.topics" onClick={() => setTab('topics')} className="text-primary underline underline-offset-2">Open Topics</button>
+                    {' '}or search above.
+                  </p>
+                )}
             </section>
           ) : (
             <section role="tabpanel" id="help-panel-topics" aria-labelledby="help-tab-topics" className="pz-page flex flex-col gap-1">

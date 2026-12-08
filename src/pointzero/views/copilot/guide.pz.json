@@ -112,7 +112,7 @@
       "id": "guide.menu.item",
       "label": "Menu item",
       "description": "One item in the PointZero menu.",
-      "does": "Runs that item. Items that cannot run now say why on hover.",
+      "does": "Runs that item. Items that cannot run now say why under them.",
       "appearsOn": [
         "page.home",
         "page.ideas",
@@ -125,6 +125,42 @@
       ],
       "help": "Use the arrow keys and Enter, or click.",
       "explain": "Quick actions that change the project open as Agent .0 drafts, so you still approve them."
+    },
+    {
+      "id": "guide.menu.fix",
+      "label": "Way on from an unavailable item",
+      "description": "An item under a menu item that cannot run now, such as Show me where to turn on web research.",
+      "does": "Shows you the control that makes the item above available.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "Follow it, do that step, then open the menu again.",
+      "explain": "An item that cannot run says why, and offers the step that lifts the reason."
+    },
+    {
+      "id": "guide.notice.fix",
+      "label": "Way on from a Show me message",
+      "description": "Button on a Show me message when the control cannot be shown, such as Open Projects or Ask Agent .0.",
+      "does": "Opens the page, shows the control, or asks Agent .0, whichever resolves the message.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build",
+        "page.settings",
+        "page.help"
+      ],
+      "help": "The button says exactly what it does; the message above it says why.",
+      "explain": "A control can be hidden because no project is open, a setting is off, a step has not run, or the guide does not describe it."
     },
     {
       "id": "guide.menu.backdrop",

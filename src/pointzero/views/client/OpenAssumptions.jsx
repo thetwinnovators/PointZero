@@ -8,13 +8,16 @@
 // register hypothesis tests yet. Drafts waiting for review are left out: they
 // count for nothing until you accept them. Each row goes to where it lives.
 import { useState } from 'react'
-import { ArrowRight, CircleHelp, X } from 'lucide-react'
+import { ArrowRight, CircleHelp, Lightbulb, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import HypothesisBadge from './HypothesisBadge.jsx'
-import { priorityOf, typeLabel, setStatus, STATUS, STATUS_ORDER } from '../../core/hypotheses.js'
-import { labelOf, entryTitle, updateEntry } from '../../core/discovery.js'
+import { priorityOf, typeLabel, setStatus, STATUS, STATUS_ORDER, register, isPending } from '../../core/hypotheses.js'
+import { labelOf, entryTitle, updateEntry, accepted, SECTIONS } from '../../core/discovery.js'
+import { EmptyState } from '../../design/components/Misc.jsx'
+import { PointIcon } from '../../design/components/Logo.jsx'
+import { requestDraft } from './requestedDraft.js'
 import { openAssumptions } from '../../core/openAssumptions.js'
 import GroupResearch from './GroupResearch.jsx'
 
@@ -56,6 +59,9 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
   const { hypotheses, groups, total } = openAssumptions(item)
   const close = () => setShown(false)
   const go = (phase) => { close(); goTo(phase) }
+  // A new project has nothing to check yet: say so, not "every one has been checked" (user, 2026-12-08: no dead ends).
+  const nothingYet = total === 0 && !register(item).some((h) => !isPending(h)) && !Object.keys(SECTIONS).some((k) => accepted(item, k).length)
+  const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
   return (
     <>
       <Button pzId="client.assumptions.open" variant="secondary" size="sm" icon={CircleHelp} aria-haspopup="dialog" onClick={() => setShown(true)}
@@ -67,7 +73,14 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
         description="Every hypothesis and assumption in this project that nobody has confirmed or ruled out yet. Drafts waiting for review are not listed."
         close={<Button pzId="client.assumptions.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}
         footer={<div className="flex justify-end"><Button pzId="client.assumptions.done" variant="secondary" onClick={close}>Close</Button></div>}>
-        {total === 0 ? (
+        {nothingYet ? (
+          <EmptyState icon={Lightbulb} title="Nothing to check yet"
+            action={hasProblem
+              ? <Button pzId="client.assumptions.draft" variant="agent" icon={PointIcon} onClick={() => { requestDraft('draft'); go('validate') }}>Draft hypotheses</Button>
+              : <Button pzId="client.assumptions.to-register" variant="secondary" iconRight={ArrowRight} onClick={() => go('validate')}>Go to the register</Button>}>
+            This project has no hypotheses or entries yet. They are listed here until someone confirms or rules them out.
+          </EmptyState>
+        ) : total === 0 ? (
           <p className="text-body text-ink">Nothing open: every hypothesis and assumption has been checked.</p>
         ) : (
           <div className="flex flex-col gap-6">

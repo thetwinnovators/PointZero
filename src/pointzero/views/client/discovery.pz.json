@@ -1348,6 +1348,237 @@
       ],
       "help": "A journey belongs to a persona; accept the drafts that fit.",
       "explain": "Drafts are hypotheses until you check them."
+    },
+    {
+      "id": "business.to-frame",
+      "label": "Go to Frame",
+      "description": "Beside the note under the Business Understanding title when the problem is not described yet.",
+      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Describe the problem, then come back and select Draft from Frame.",
+      "explain": "Drafts are built from the problem you describe; without it there is nothing to draft from."
+    },
+    {
+      "id": "business.summary.block",
+      "label": "Canvas block with nothing yet",
+      "description": "A chip under Canvas blocks with nothing yet in What you have so far.",
+      "does": "Opens Business model with the add form in that block.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Select a block to add its first card.",
+      "explain": "Empty blocks are counted by PointZero from the cards you accepted."
+    },
+    {
+      "id": "business.summary.add",
+      "label": "Add a stakeholder or Add a step",
+      "description": "Under an empty column in What you have so far.",
+      "does": "Opens Stakeholders or Operations with the add form open.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Add who has a say, or the first step of how work gets done.",
+      "explain": "What you add is your own inference until you say where it came from."
+    },
+    {
+      "id": "business.summary.steps",
+      "label": "Go to Operations",
+      "description": "Under Likely bottlenecks when no step has one marked.",
+      "does": "Opens Operations, where you edit a step to mark its likely bottleneck.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Edit a step and fill in Likely bottleneck.",
+      "explain": "Bottlenecks are only the ones marked on a step; PointZero does not guess them."
+    },
+    {
+      "id": "users.to-frame",
+      "label": "Go to Frame",
+      "description": "Beside the note under the Users & intents title when the problem is not described yet.",
+      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Describe the problem, then come back and select Draft from Frame.",
+      "explain": "Drafts are built from the problem you describe; without it there is nothing to draft from."
+    },
+    {
+      "id": "users.conflict.add-intent",
+      "label": "Add an intent",
+      "description": "In Mark a conflict when there is no other intent to mark it against.",
+      "does": "Closes the intent and opens the form to add a new one.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Add the intent this one pulls against, then mark the conflict.",
+      "explain": "A conflict is always between two accepted intents."
+    },
+    {
+      "id": "users.gaps.first-intent",
+      "label": "Open the first intent",
+      "description": "Beside No conflicts marked in Gaps and conflicts.",
+      "does": "Opens the first intent on the map, where Mark a conflict is.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Use Mark a conflict when two intents pull against each other.",
+      "explain": "Conflicts are only the ones you mark; PointZero does not find them."
+    },
+    {
+      "id": "users.untested.open",
+      "label": "Open the first untested intent",
+      "description": "In the note about intents that have nothing testing them.",
+      "does": "Opens the first untested intent on the map, where Add to the register is.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Use Add to the register to write a check for it.",
+      "explain": "An intent is untested until a hypothesis in the register is linked to it."
+    },
+    {
+      "id": "users.map.column.add",
+      "label": "Add an intent of this kind",
+      "description": "In an empty column of the intent map.",
+      "does": "Opens the add form with that kind of intent chosen. In the Hypotheses column, opens an untested intent instead.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Fill in the intent and what it serves, then add it.",
+      "explain": "A column is empty until an accepted intent, or a hypothesis linked to one, is in it."
+    },
+    {
+      "id": "users.inventory.open",
+      "label": "Open to link it or Open to add a check",
+      "description": "In a screen inventory row with a missing link or no check.",
+      "does": "Opens that UI intent on the map, where you edit its links or add it to the register.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Edit it to link what it serves, or use Add to the register.",
+      "explain": "A missing link is a gap in what you know, not a mistake."
+    },
+    {
+      "id": "users.value.empty-block",
+      "label": "Value canvas block with nothing yet",
+      "description": "A chip under Blocks with nothing yet in What the canvas holds.",
+      "does": "Opens the add form in that block of the Value Proposition Canvas.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Select a block to add its first card.",
+      "explain": "Empty blocks are counted by PointZero from the cards you accepted."
+    },
+    {
+      "id": "discovery.form.add-served",
+      "label": "Make this a business or user intent",
+      "description": "In the intent form, under It serves, when there is nothing for it to serve yet.",
+      "does": "Adding: turns this form into the kind it would serve, keeping what you wrote. Editing: closes the form and starts a new intent of that kind.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Add the intent it serves first, then link this one to it.",
+      "explain": "Until it is linked, the intent map shows a gap."
+    },
+    {
+      "id": "discovery.form.add-user-intent",
+      "label": "Add a user intent",
+      "description": "In the persona form when there are no user intents to link.",
+      "does": "Closes the form and opens the intent map with a new user intent started.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Add the user intents, then link them to the persona.",
+      "explain": "A persona is described by the user intents it has."
+    },
+    {
+      "id": "research.emotion.rate",
+      "label": "Rate it",
+      "description": "Beside a stage not rated, under How it feels, stage by stage.",
+      "does": "Goes to that stage's Emotions note to edit it, or starts one there if it has none.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Choose how the stage feels in the note, then save it.",
+      "explain": "A stage not rated is a gap; PointZero never guesses the feeling."
+    },
+    {
+      "id": "research.plan.to-register",
+      "label": "Go to the register",
+      "description": "Beside the note on the Research plan tab when there is no open hypothesis to draft from.",
+      "does": "Opens the hypothesis register.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add or accept a hypothesis there, then come back to draft questions.",
+      "explain": "Research questions are drafted from the open hypotheses."
+    },
+    {
+      "id": "research.ux.settings",
+      "label": "Open Settings",
+      "description": "Under the interface box when no model for screenshots is chosen.",
+      "does": "Opens Settings at AI models, where you choose a model for screenshots.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Choose a model for screenshots, then come back to add them.",
+      "explain": "Screenshots are read only by a model on this computer that can read images."
+    },
+    {
+      "id": "research.pains.add-stage",
+      "label": "Add the first stage",
+      "description": "In the empty pain point map when the journey has no stages.",
+      "does": "Opens Journey maps with the form for the first stage.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add the stages of the journey, then its pain points.",
+      "explain": "Pain points are the cells of the journey map's Pain points lane."
+    },
+    {
+      "id": "research.pains.to-journey",
+      "label": "Go to the journey map",
+      "description": "In Pain points so far when there are no accepted pain points.",
+      "does": "Opens Journey maps, where pain points are added in the Pain points lane.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add a pain point at a stage, then rate its severity here.",
+      "explain": "Only accepted pain points are counted."
+    },
+    {
+      "id": "research.pains.add",
+      "label": "Add a pain point",
+      "description": "Under a stage with no pain points in the pain point map.",
+      "does": "Opens Journey maps with the form for a pain point at that stage.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write the pain point, then rate its severity here.",
+      "explain": "Severity is yours to set; one not rated is never guessed."
+    },
+    {
+      "id": "research.plan.add-question",
+      "label": "Add the first question",
+      "description": "In The plan when there are no accepted research questions.",
+      "does": "Opens the form to add a research question.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add what you need to learn and the hypotheses it helps check.",
+      "explain": "The plan is computed by PointZero from the accepted questions."
+    },
+    {
+      "id": "research.plan.uncovered.draft",
+      "label": "Draft questions for these",
+      "description": "On Open hypotheses no question checks yet.",
+      "does": "Has Agent .0 draft research questions from the open hypotheses. Each draft waits for you.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Accept, edit or discard each draft.",
+      "explain": "Drafts count for nothing until you accept them."
     }
   ]
 }

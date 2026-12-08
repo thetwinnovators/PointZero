@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { Check, X, Undo2, Pencil, AlertTriangle, Wand2, Square, Lock } from 'lucide-react'
+import { Check, X, Undo2, Pencil, AlertTriangle, Wand2, Square, Lock, RotateCcw } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import ImageResults from './ImageResults.jsx'
 import { getImageQuota } from '../../core/api.js'
@@ -111,6 +111,13 @@ export default function DraftCard({ plan, status, message, onApply, onDiscard, o
       {isImage && images?.length > 0 && <ImageResults images={images} onOpen={onOpenImage} />}
       {status === 'applied' && plan.reversible && onUndo && <Button pzId="copilot.draft.undo" variant="tertiary" size="sm" icon={Undo2} onClick={onUndo} className="self-start">Undo</Button>}
       {status && status !== 'proposed' && status !== 'running' && <p className="text-caption text-ink-soft">{{ applied: isImage ? 'Generated.' : 'Applied.', discarded: 'Discarded.', undone: 'Undone.', failed: isImage ? 'Not generated.' : 'Not applied.', cancelled: 'Cancelled.' }[status]}</p>}
+      {/* A failed apply keeps its way forward: the same draft can be applied again, or dropped. */}
+      {status === 'failed' && (
+        <div className="flex flex-wrap gap-2">
+          <Button pzId="copilot.draft.retry" data-pz-entity-id={plan.action} variant="secondary" size="sm" icon={RotateCcw} onClick={applyNow}>Try again</Button>
+          <Button pzId="copilot.draft.discard" variant="tertiary" size="sm" icon={X} onClick={onDiscard}>Discard</Button>
+        </div>
+      )}
     </div>
   )
 }

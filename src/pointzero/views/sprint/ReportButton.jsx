@@ -17,6 +17,7 @@ import { Checkbox } from '../../design/components/Field.jsx'
 import { reportSections, reportCompleteness, ALWAYS } from '../../core/reportOutline.js'
 import { downloadSprintPdf, downloadReportMarkdown, downloadClientReport } from './downloads.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
+import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { showToast } from '../../ui/toastStore.js'
 
 // The sections you left out, per project, kept in this browser (user, 2026-12-03:
@@ -25,7 +26,20 @@ const SKIP_KEY = 'pz_report_skip'
 const readSkip = (id) => { try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}')[id]; return Array.isArray(v) ? v : [] } catch { return [] } }
 const writeSkip = (id, list) => { try { const all = JSON.parse(localStorage.getItem(SKIP_KEY) || '{}'); all[id] = list; localStorage.setItem(SKIP_KEY, JSON.stringify(all)) } catch { /* this visit only */ } }
 
-export default function ReportButton({ item, latest }) {
+// Where an idea project's section is made, so a Not completed one can be reached
+// from here (user, 2026-12-08: never a dead end). Client sections, and the launch
+// kit (no screen makes it now), are not mapped.
+const SECTION_PHASE = {
+  recommendation: 'decide', problem: 'define', discovery: 'define', pains: 'analyse', preparation: 'analyse',
+  execution: 'analyse', scoring: 'decide', evidence: 'decide', decision: 'decide', documents: 'build',
+  interview: 'define', solution: 'analyse',
+}
+
+/**
+ * `onGo(phase)` and `openPhases` (the phases that can be opened now), when the
+ * project page passes them: each Not completed section then links to its phase.
+ */
+export default function ReportButton({ item, latest, onGo = null, openPhases = [] }) {
   const [open, setOpen] = useState(false)
   const [skip, setSkipState] = useState(() => readSkip(item?.id))
   const setSkip = (list) => { setSkipState(list); writeSkip(item?.id, list) }
@@ -118,6 +132,12 @@ export default function ReportButton({ item, latest }) {
                         onChange={(e) => toggle(s.key, e.target.checked)} label={s.title} />
                     </span>
                     {s.done && <span className="flex items-center gap-1 text-caption font-medium text-build"><Check size={16} aria-hidden="true" />Completed</span>}
+                    {!s.done && !client && onGo && openPhases.includes(SECTION_PHASE[s.key]) && (
+                      <Button pzId="report.section.go" data-pz-entity-id={s.key} variant="tertiary" size="sm" aria-label={`Go to ${PHASE_LABELS[SECTION_PHASE[s.key]]} to complete ${s.title}`}
+                        onClick={() => { setOpen(false); onGo(SECTION_PHASE[s.key]) }}>
+                        Go to {PHASE_LABELS[SECTION_PHASE[s.key]]}
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -135,9 +155,10 @@ export default function ReportButton({ item, latest }) {
             <span>Always included: {ALWAYS.join(', ')}. The unreviewed-content label on the cover cannot be turned off.</span>
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button pzId="report.pdf" variant="primary" size="inner" icon={Download} loading={busy} onClick={pdf}>Download PDF</Button>
-            {client && <Button pzId="report.html" variant="secondary" size="inner" icon={FileDown} loading={busy} onClick={html}>Download HTML</Button>}
-            <Button pzId="report.markdown" variant="secondary" size="inner" icon={FileDown} onClick={markdown}>Download Markdown</Button>
+            {/* The format alone, beside a download icon (user, 2026-12-08); screen readers still hear "Download …". */}
+            <Button pzId="report.pdf" variant="primary" size="inner" icon={Download} loading={busy} onClick={pdf}><span className="sr-only">Download </span>PDF</Button>
+            {client && <Button pzId="report.html" variant="secondary" size="inner" icon={FileDown} loading={busy} onClick={html}><span className="sr-only">Download </span>HTML</Button>}
+            <Button pzId="report.markdown" variant="secondary" size="inner" icon={FileDown} onClick={markdown}><span className="sr-only">Download </span>Markdown</Button>
           </div>
         </div>
       )}

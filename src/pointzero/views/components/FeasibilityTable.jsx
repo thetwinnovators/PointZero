@@ -48,7 +48,7 @@ function buildReevalPrompt(item, factors) {
   return { system, message }
 }
 
-export default function FeasibilityTable({ factors, item, onChange }) {
+export default function FeasibilityTable({ factors, item, onChange, onRetry = null, retryDisabled = false }) {
   const [localFactors,    setLocalFactors]    = useState(factors || [])
   const [evaluating,      setEvaluating]      = useState(false)
   const [streamStatus,    setStreamStatus]    = useState('')   // live token preview
@@ -84,8 +84,10 @@ export default function FeasibilityTable({ factors, item, onChange }) {
 
   if (!factors || factors.length === 0) {
     return (
-      <div className="py-8 text-center text-body text-ink">
-        No feasibility factors loaded.
+      // Never a dead end (user, 2026-12-08): stage 4 can be run again from here.
+      <div className="flex flex-col items-center gap-3 py-8 text-center">
+        <p className="text-body text-ink">No feasibility factors loaded.</p>
+        {onRetry && <Button pzId="analyse.feasibility.rerun" variant="agent" size="sm" icon={RotateCcw} disabled={retryDisabled} onClick={onRetry}>Run stage 4 again</Button>}
       </div>
     )
   }
@@ -230,6 +232,7 @@ export default function FeasibilityTable({ factors, item, onChange }) {
         <FeasibilityBoard
           factors={localFactors}
           onOpen={(i) => { setFocusRow(i); setView('table') }}
+          onReevaluate={evaluating ? null : handleReevaluate}
           onMove={(i, values) => setLocalFactors((prev) => { const updated = moveFactor(prev, i, values); onChange?.(updated); return updated })}
         />
       )}

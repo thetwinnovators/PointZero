@@ -137,7 +137,7 @@ export default function ClientWorkspace({ s, headRef }) {
     // /export and Export the PDF: the client report, masked like the rest (UX review G4).
     exportPdf: async () => {
       try { showToast({ severity: 'success', title: 'Report saved', body: await downloadSprintPdf(s.latest.current) }) }
-      catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e} Use Report, then Download Markdown.` }); throw e }
+      catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e} Use Report, then Markdown.` }); throw e }
     },
   }), [item, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 

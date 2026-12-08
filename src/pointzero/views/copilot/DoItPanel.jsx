@@ -15,7 +15,7 @@ import { Generating } from '../../design/components/Generating.jsx'
 import { TextField, TextArea, Checkbox } from '../../design/components/Field.jsx'
 import {
   subscribeDoIt, answerQuestions, approvePlan, cancelPlan, setExcluded, gateDecision, resumeDoIt, retryStep, skipStep,
-  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun,
+  takeOver, extendLimit, skipTailoring, stopDoIt, closeSummary, undoStep, setSpeed, recheckHealth, gateInfo, resumeStored, SPEEDS, setPreauth, continueWatched, replayRun, startDoIt, startContinue,
 } from './doitStore.js'
 import { formatDuration, summarize, IN_CONTROL, replayTour } from '../../core/copilot/doit.js'
 import { analysisLabel } from '../../core/copilot/doitPath.js'
@@ -406,8 +406,23 @@ function APPROVALS_TEXT(p) {
 
 const STOP_WHY = { esc: 'You pressed Esc.', button: 'You selected End.', 'take-over': 'You took over.', stopped: 'You stopped it.', cancelled: 'You cancelled it.' }
 
+/**
+ * A failed run, or a stopped one with nothing to resume, starts again from the
+ * same request. A run that made a project carries on that project, from its page.
+ */
+function StartAgain({ s }) {
+  const host = getCopilotHost()
+  const onProject = !!s.sprintId && host?.kind === 'sprint' && host.latest()?.id === s.sprintId
+  if (s.sprintId && !onProject) {
+    return <Button pzId="doit.summary.open-project" variant="primary" size="sm" to={`/sprints/${s.sprintId}`}>Open the project</Button>
+  }
+  const again = () => (s.sprintId || s.task === CONTINUE_TASK ? startContinue({ request: s.request }) : startDoIt({ request: s.request }))
+  return <Button pzId="doit.summary.start-again" variant="primary" size="sm" icon={RotateCcw} onClick={again}>Start again</Button>
+}
+
 function Summary({ s, notice }) {
   const sum = summarize(s)
+  const restartable = s.state === 'failed' || (s.state === 'stopped' && !sum.resumable && sum.notDone.length > 0)
   return (
     <Card title={s.state === 'completed' ? (s.mode === 'dry' ? 'Walk-through finished' : s.mode === 'unattended' ? 'Unattended run finished' : 'Done') : s.state === 'waiting' ? 'Waiting for you' : s.state === 'failed' ? 'Do it for me failed' : 'Do it for me stopped'}>
       {s.mode === 'unattended' && <p className="text-caption font-normal text-ink-soft">Everything this run made is pending your review{s.limitMessage ? `. ${s.limitMessage}` : ''}.</p>}
@@ -428,6 +443,7 @@ function Summary({ s, notice }) {
       {notice && <p className="text-caption font-normal text-ink-soft" role="status">{notice}</p>}
       <div className="flex flex-wrap gap-2 pt-1">
         {sum.resumable && s.mode !== 'dry' && <Button pzId="doit.summary.resume" variant="primary" size="sm" onClick={() => resumeStored(s)}>Resume</Button>}
+        {restartable && <StartAgain s={s} />}
         {s.state === 'waiting' && s.sprintId && <Button pzId="doit.summary.review" variant="primary" size="sm" to={`/sprints/${s.sprintId}?view=review`}>Open Review</Button>}
         {s.state === 'waiting' && <Button pzId="doit.summary.continue" variant="secondary" size="sm" onClick={continueWatched}>Continue, watched</Button>}
         {s.mode !== 'dry' && replayTour(s, manifest.components) && (

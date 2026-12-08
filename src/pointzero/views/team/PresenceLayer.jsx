@@ -14,7 +14,7 @@ import { colourOf, nextAction, nextPhase, roleLabel } from '../../core/team.js'
 import { PHASE_LABELS } from '../../core/sprintFlow.js'
 import { recordTeam, clipText } from '../../core/teamActivity.js'
 import { usePresence, getPresence, setPerson, stopFollowing, resetPresence } from './presence.js'
-import { TOOL_FOR, claudeRole } from '../../core/claudeConnector.js'
+import { TOOL_FOR, claudeRole, toolsOff } from '../../core/claudeConnector.js'
 import { propose, draftFor, waitingFor } from '../../core/claudeReview.js'
 
 const MAX_WAITING = 5
@@ -222,6 +222,8 @@ function Teammate({ member, myPhase, ctx, projectId }) {
       }
       const action = nextAction(rand, role.current)
       if (action === 'rest') { await idle(1200 + rand() * 2000); return }
+      // Through Claude, a tool turned off in Settings is never called: it rests instead.
+      if (viaClaude.current && toolsOff().includes(TOOL_FOR[action])) { await idle(1200 + rand() * 2000); return }
 
       if (action === 'navigate') {
         const np = nextPhase(rand, ctx.current.myPhase, ctx.current.open)
@@ -261,7 +263,7 @@ function Teammate({ member, myPhase, ctx, projectId }) {
         click()
         note('Opened a card', heading(el), undefined, 'tap')
         // Through a Can comment or Can edit account, Claude sometimes leaves a comment, for review.
-        if (viaClaude.current && role.current !== 'view' && rand() < 0.5) suggest('comment', heading(el), el)
+        if (viaClaude.current && role.current !== 'view' && !toolsOff().includes('add_comment') && rand() < 0.5) suggest('comment', heading(el), el)
         await Promise.all([mark({ kind: 'tap', rect: r }, 1700), idle(1500)])
         return
       }

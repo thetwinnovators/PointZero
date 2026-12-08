@@ -2,8 +2,9 @@
 // and changing the path mid-project from it (CP-14).
 import { describe, it, expect, vi } from 'vitest'
 import { useRef, useState } from 'react'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, act } from '@testing-library/react'
 import OutputsPanel from '../path/OutputsPanel.jsx'
+import { openEditPath } from '../path/editPath.js'
 import { buildPath, pathPlanOf } from '../../core/pathBuilder.js'
 import { withOutputStatus } from '../../core/outputState.js'
 
@@ -32,6 +33,8 @@ const saved = () => JSON.parse(screen.getByTestId('item').textContent)
 describe('Outputs (CP-13)', () => {
   it('the header button says how many are done, and opens the list in path order with a status word for each', () => {
     render(<Harness item={start()} />)
+    // Shown as "3/3 done" (user, 2026-12-08); named "3 of 3 done" for screen readers.
+    expect(screen.getByRole('button', { name: /^Outputs: 3 of 3 done/ }).querySelector('[aria-hidden="true"]:not(svg)')?.textContent).toBe('3/3 done')
     fireEvent.click(screen.getByRole('button', { name: /^Outputs: 3 of 3 done/ }))
     const panel = screen.getByRole('dialog', { name: 'Outputs' })
     expect([...panel.querySelectorAll('[data-pz-id="outputs.row"]')].map((r) => r.dataset.output)).toEqual(['framing', 'painMap', 'concepts'])
@@ -110,5 +113,12 @@ describe('changing the path mid-project (CP-14)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(saved().version).toBe(1)
     expect(screen.getByRole('dialog', { name: 'Outputs' })).toBeTruthy()
+  })
+
+  it('"Not in your path" elsewhere in the project opens Edit your path here', () => {
+    render(<Harness item={start()} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => openEditPath())
+    expect(screen.getByRole('dialog', { name: 'Edit your path' })).toBeTruthy()
   })
 })

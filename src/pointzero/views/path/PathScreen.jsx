@@ -21,7 +21,7 @@
 // `order` (your preferred order) and `settings` ({ key: { depth, skip } }).
 
 import { useMemo, useRef, useState } from 'react'
-import { Check, MessageCircleQuestion, X } from 'lucide-react'
+import { Check, MessageCircleQuestion, Plus, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { AiPill } from '../../design/components/Origin.jsx'
@@ -92,6 +92,10 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
           {path.totals.steps + (first ? 1 : 0)} {path.totals.steps + (first ? 1 : 0) === 1 ? 'step' : 'steps'}{first ? `: ${first.short} first, then the outputs (${minutesText(path.totals)})` : `, ${minutesText(path.totals)}`}.{' '}
           {path.verdict ? 'Ends in a verdict computed by PointZero.' : 'No verdict: add the Idea scorecard and verdict if you want one.'}
         </p>
+        {/* The verdict one click away (user, 2026-12-08: never a dead end). */}
+        {!path.verdict && (
+          <Button pzId="path.verdict.add" size="sm" variant="tertiary" icon={Plus} className="self-start" onClick={() => toggle('scorecard')}>Add the Idea scorecard and verdict</Button>
+        )}
       </div>
       {typeTag}
 

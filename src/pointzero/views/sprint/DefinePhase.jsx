@@ -12,9 +12,11 @@ import AttachmentsPanel from './AttachmentsPanel.jsx'
 import InterviewAnswers from './InterviewAnswers.jsx'
 import SprintPersonas from './SprintPersonas.jsx'
 import ProblemFraming from './ProblemFraming.jsx'
+import ProblemFirst from './ProblemFirst.jsx'
+import { EDIT_PROBLEM_EVENT } from './problemEditor.js'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus, AlertTriangle } from 'lucide-react'
+import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus, AlertTriangle, ArrowRight, Play } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
@@ -31,7 +33,7 @@ import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
 import { buildProblemDiscoveryBatches, mdText } from '../../core/sprintDocs.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { validateNewSprint, problemLength } from '../../core/newSprint.js'
-import { hasOutput } from '../../core/sprintFlow.js'
+import { hasOutput, discoveryDone } from '../../core/sprintFlow.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { curatedTabs } from '../../core/outputState.js'
 import { askCopilot } from '../../core/copilot/host.js'
@@ -72,6 +74,16 @@ function ProblemCard({ s }) {
   const [title, setTitle] = useState('')
   const [statement, setStatement] = useState('')
   const check = validateNewSprint({ title, statement })
+  const startEdit = () => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }
+  // "Write the problem statement" elsewhere in Define opens the editor here (problemEditor.js).
+  useEffect(() => {
+    const open = () => {
+      setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true)
+      setTimeout(() => document.getElementById('define-problem')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50)
+    }
+    window.addEventListener(EDIT_PROBLEM_EVENT, open)
+    return () => window.removeEventListener(EDIT_PROBLEM_EVENT, open)
+  }, [item.title, item.problemStatement])
 
   async function saveEdit(andRun) {
     if (!check.ok) return
@@ -94,7 +106,7 @@ function ProblemCard({ s }) {
         {!s.running && (
           <>
             <Button pzId="define.problem.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Improve with Agent .0</Button>
-            <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }}>
+            <Button pzId="define.problem.edit" variant="tertiary" size="sm" icon={Pencil} onClick={startEdit}>
               Edit
             </Button>
           </>
@@ -103,7 +115,7 @@ function ProblemCard({ s }) {
     )
     return (
       <Section id="define-problem" title="Problem discovery" actions={actions} cards>
-        <ProblemTooLong text={item.problemStatement} onEdit={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }} />
+        <ProblemTooLong text={item.problemStatement} onEdit={startEdit} />
         {/* Two columns on wide screens (user, 2026-12-06); a lone card spans both. */}
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
           {(blocks.length ? blocks : ['No problem statement yet. Select Edit to add one.']).map((b, i, all) => {
@@ -151,9 +163,11 @@ function ProblemCard({ s }) {
   )
 }
 
-function IntentDiscovery({ s }) {
+function IntentDiscovery({ s, onInterview }) {
   const { item } = s
   const busy = s.generating === 'intentDiscovery'
+  // Competitors is a result tab in Analyze, so it opens once Analyze does.
+  const analyseOpen = discoveryDone(item) || hasOutput(item)
   return (
     <>
       <GeneratedField
@@ -185,9 +199,16 @@ function IntentDiscovery({ s }) {
         )}
       />
       {!hasResearchContext(item) && !item.intentDiscovery && (
-        <p className="rounded-md border border-park-accent bg-park-tint px-3 py-2 text-caption font-normal text-ink-soft">
-          No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
-        </p>
+        // Each with the place that adds it (user, 2026-12-08: never a dead end).
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-park-accent bg-park-tint px-3 py-2">
+          <p className="text-caption font-normal text-ink-soft">
+            No competitive research or interview on file yet. Discovery will run on the problem alone; both make it sharper.
+          </p>
+          <Button pzId="define.intent.go-interview" variant="tertiary" size="sm" iconRight={ArrowRight} onClick={onInterview}>Go to User interview</Button>
+          {analyseOpen && (
+            <Button pzId="define.intent.go-competitors" variant="tertiary" size="sm" iconRight={ArrowRight} to={`/sprints/${item.id}?phase=analyse&tab=competitors`}>Go to Competitors</Button>
+          )}
+        </div>
       )}
       {!busy && <DiscoveryResults md={item.intentDiscovery ?? ''} s={s} />}
     </>
@@ -245,7 +266,7 @@ function DiscoveryResults({ md, s }) {
       <div id="discovery-tabpanel" role="tabpanel" aria-labelledby={`discovery-tab-${cur}`} tabIndex={0} className="flex flex-col gap-4 pt-2 outline-none focus-visible:ring-2 focus-visible:ring-focus">
         {cur === 'reads' && <DiscoveryReads parsed={parsed} />}
         {cur === 'framing' && <DiscoveryFraming sections={framing} />}
-        {exercise && <DiscoveryExercise section={exercise} />}
+        {exercise && <DiscoveryExercise section={exercise} onRegenerate={s.generateIntentDiscovery} regenerateDisabled={!!s.generating} />}
         {cur === 'intents' && <DiscoveryIntents intents={intents} s={s} />}
       </div>
     </Section>
@@ -562,6 +583,8 @@ function QuestionsAndAnswers({ s }) {
       icon={HelpCircle}
       description="The questions to answer before designing anything, then the answers: what a real person told you in an interview, or what PointZero infers the target user would say."
     >
+      {/* Generate questions waits for the problem: say so, with the control that writes it (user, 2026-12-08). */}
+      {!item.problemStatement && <ProblemFirst />}
       <GeneratedField
         bare
         pzId="define.questions.generate"
@@ -693,7 +716,7 @@ export default function DefinePhase({ s }) {
   const parts = client
     ? curatedTabs(item, DEFINE_PARTS.filter((p) => p.id === 'problem' || p.id === 'interview').map((p) => ({ ...p, value: p.id })), { problem: ['framing'], interview: ['interviewGuide'] })
     : DEFINE_PARTS
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [part, setPart] = useState(() => parts.some((p) => p.id === params.get('part')) ? params.get('part') : params.get('file') && !client ? 'documents' : parts[0].id)
   const root = useRef(null)
   // The guide or Agent .0 reached a control on another part: open that part.
@@ -703,6 +726,12 @@ export default function DefinePhase({ s }) {
     const onReveal = (e) => { const id = e.target.closest?.('[data-define-part]')?.dataset.definePart; if (id) setPart(id) }
     el.addEventListener('pz:reveal', onReveal)
     return () => el.removeEventListener('pz:reveal', onReveal)
+  }, [])
+  // "Write the problem statement" opens the Problem discovery part; its card opens the editor.
+  useEffect(() => {
+    const open = () => setPart('problem')
+    window.addEventListener(EDIT_PROBLEM_EVENT, open)
+    return () => window.removeEventListener(EDIT_PROBLEM_EVENT, open)
   }, [])
   const choose = (id) => {
     setPart(id)
@@ -728,6 +757,11 @@ export default function DefinePhase({ s }) {
       </div>
       {item.legacy && (
         <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
+          {/* The rebuild, here (user, 2026-12-08: never a dead end). */}
+          <Button pzId="define.legacy.run" variant="agent" size="sm" icon={Play} className="self-start" disabled={s.running || !!s.generating}
+            onClick={() => { setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'analyse'); n.delete('view'); n.delete('item'); return n }); s.run() }}>
+            Run analysis
+          </Button>
           {item.legacy.markdownOutput && <div className="rounded-md border border-line p-4 bg-page"><ChatMessage content={item.legacy.markdownOutput} /></div>}
         </Section>
       )}
@@ -745,7 +779,7 @@ export default function DefinePhase({ s }) {
           {/* Personas with their empathy maps (user, 2026-12-03). */}
           {!client && <SprintPersonas s={s} />}
         </Page>
-        {!client && <Page id="intent" part={part}><IntentDiscovery s={s} /></Page>}
+        {!client && <Page id="intent" part={part}><IntentDiscovery s={s} onInterview={() => choose('interview')} /></Page>}
         {!client && <Page id="documents" part={part}><AttachmentsPanel s={s} /></Page>}
       </div>
     </div>

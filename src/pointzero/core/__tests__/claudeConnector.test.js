@@ -1,6 +1,7 @@
 // The simulated Claude connector (user, 2026-12-04).
-import { describe, it, expect } from 'vitest'
-import { toolsFor, setClaude, configFor, connectedNote, TOOL_FOR, TOOLS, claudeRole, claudeRoleOptions, setClaudeRole } from '../claudeConnector.js'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { toolsFor, setClaude, configFor, connectedNote, TOOL_FOR, TOOLS, claudeRole, claudeRoleOptions, setClaudeRole,
+  claudeTools, mayUse, toolsOff, setToolOn, allToolsOn, subscribeToolsOff } from '../claudeConnector.js'
 
 const kel = { id: 'tm_kela_1', name: 'Kel A.', role: 'view', colour: 1 }
 const mat = { id: 'tm_matk_5', name: 'Mat K.', role: 'edit', colour: 5 }
@@ -55,5 +56,43 @@ describe('Claude can: a limit below the person’s own permission', () => {
     expect('claudeRole' in setClaudeRole(limited, mat.id, 'edit')[0]).toBe(false)
     expect(setClaudeRole(limited, mat.id, 'comment')[0].claudeRole).toBe('comment')
     expect('claudeRole' in setClaude(limited, mat.id, false)[0]).toBe(false)
+  })
+})
+
+// Tools turned off by hand in Settings (user, 2026-12-08: "allow users to adjust the permissions manually").
+describe('tools turned off in Settings', () => {
+  beforeEach(() => { allToolsOn() })
+  afterEach(() => { allToolsOn() })
+
+  it('takes a turned-off tool away from Claude, never adds one', () => {
+    const on = { ...mat, claude: true }
+    expect(claudeTools(on).map((t) => t.name)).toContain('update_card')
+    setToolOn('update_card', false)
+    expect(toolsOff()).toEqual(['update_card'])
+    expect(claudeTools(on).map((t) => t.name)).not.toContain('update_card')
+    expect(mayUse(on, 'update_card')).toBe(false)
+    expect(mayUse(on, 'add_comment')).toBe(true)
+    // Turning a tool on never gives more than the permission allows.
+    setToolOn('update_card', true)
+    expect(mayUse({ ...kel, claude: true }, 'update_card')).toBe(false)
+  })
+
+  it('ignores unknown tool names and says what is off in the audit note', () => {
+    setToolOn('delete_everything', false)
+    expect(toolsOff()).toEqual([])
+    setToolOn('add_comment', false)
+    const note = connectedNote({ ...mat, claude: true })
+    expect(note).toMatch(/Turned off in Settings: add_comment\./)
+    expect(note).toMatch(/: list_projects, get_project, read_phase, search_project, update_card\./)
+  })
+
+  it('tells listeners and turns every tool back on', () => {
+    const seen = []
+    const stop = subscribeToolsOff((l) => seen.push(l))
+    setToolOn('read_phase', false)
+    allToolsOn()
+    stop()
+    expect(seen).toEqual([['read_phase'], []])
+    expect(claudeTools({ ...mat, claude: true })).toHaveLength(TOOLS.length)
   })
 })

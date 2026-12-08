@@ -25,7 +25,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { contextPressure } from '../../lib/llm/context.js'
 import { debounce } from '../../lib/debounce.js'
-import { showToast } from '../../ui/toastStore.js'
+import { showToast, dismissToast } from '../../ui/toastStore.js'
 import { DISCOVERY_STAGES, INTENTS_STAGE, withIntents } from '../../core/intentDiscovery.js'
 import { buildCompetitiveResearchPayload, buildFollowUpQuestionsPayload } from '../../core/sprintDocs.js'
 import { syncDerived } from '../../core/evidenceOps.js'
@@ -85,6 +85,7 @@ export function useSprint(id) {
   const [discoveryStep, setDiscoveryStep] = useState(null)
   const [generateError, setGenerateError] = useState(null)
   const runAbort = useRef(null)
+  const runRef = useRef(null)
   const genAbort = useRef(null)
   const latest = useRef(null)
 
@@ -196,13 +197,16 @@ export function useSprint(id) {
       await runSprint(reset, (msg) => { setProgress(msg); refresh() }, ctrl.signal, only ? { only } : undefined)
       showToast({ severity: 'success', title: only ? 'Stage retried' : 'Analysis finished', durationMs: 4000 })
     } catch (err) {
-      if (err?.name !== 'AbortError') showToast({ severity: 'error', title: only ? 'The retry did not produce output' : 'The analysis stopped', body: `${err?.message ?? err}` })
+      if (err?.name !== 'AbortError') showToast({ severity: 'error', title: only ? 'The retry did not produce output' : 'The analysis stopped', body: `${err?.message ?? err}`,
+        actions: [{ label: only ? 'Retry it again' : 'Run it again', onClick: (id) => { dismissToast(id); runRef.current?.({ only }) } }] })
     } finally {
       setRunning(false); setRunningStage(null); setProgress(''); setRunStartedAt(null)
       runAbort.current = null
       await refresh()
     }
   }, [running, refresh, setItem, store, debouncedSave])
+  // The failure toast's "Run it again" calls the current run, not the one it was made in.
+  useEffect(() => { runRef.current = run }, [run])
 
   // With no run live in this tab, Cancel releases a project left marked running.
   const cancelRun = useCallback(() => {

@@ -3,7 +3,8 @@
 // claims, then everything else the searches returned. Links open in a new tab;
 // only http(s) addresses become links (ui/safeUrl.js).
 
-import { ExternalLink, Link2 } from 'lucide-react'
+import { ExternalLink, Link2, Search } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
 import { Section } from './parts.jsx'
 import { safeExternalUrl } from '../../ui/safeUrl.js'
 import { researchSources, SOURCE_STATUS_LABEL } from '../../core/researchSources.js'
@@ -34,8 +35,16 @@ export default function AllSources({ item }) {
     : runs
       ? 'The research has not returned any sources yet.'
       : 'No web research has run on this project yet. Turn it on in Web research below; every address it finds is listed here.'
+  const none = !cited.length && !searched.length
   return (
     <Section id="decide-sources" title="All sources" icon={Link2} description={description}>
+      {/* No sources yet: Web research is where they come from (user, 2026-12-08: never a dead end). */}
+      {none && (
+        <Button pzId="decide.sources.research" variant="secondary" size="sm" icon={Search} className="self-start"
+          onClick={() => document.getElementById('decide-research')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          Go to Web research
+        </Button>
+      )}
       {cited.length > 0 && (
         <ol className="flex flex-col" data-pz-id="decide.sources.list">
           {cited.map((s) => (

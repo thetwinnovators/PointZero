@@ -71,6 +71,105 @@
       "explain": "A model that answers with nothing (often a thinking model) would make every stage come back empty; the test finds that first."
     },
     {
+      "id": "settings.model.recheck",
+      "label": "Check again",
+      "description": "Button in Settings, AI models, shown when Ollama could not be reached or no model is installed.",
+      "does": "Lists the installed models again and tests the chosen model.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it after starting Ollama or installing a model in a terminal.",
+      "explain": "The list comes from Ollama on this computer; nothing needs a reload."
+    },
+    {
+      "id": "settings.model.copy-command",
+      "label": "Copy the command",
+      "description": "Button in Settings, AI models, shown when no model is installed.",
+      "does": "Copies the terminal command that installs the recommended model.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Paste it in a terminal, wait for the download, then select Check again.",
+      "explain": "PointZero does not install models itself; Ollama downloads them on this computer."
+    },
+    {
+      "id": "settings.model.copy-vision-command",
+      "label": "Copy the command",
+      "description": "Button under Model for screenshots, shown when no vision model is installed.",
+      "does": "Copies the terminal command that installs a small vision model.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Paste it in a terminal, wait for the download, then select Check again.",
+      "explain": "A vision model is needed only for screenshots in a heuristic review."
+    },
+    {
+      "id": "settings.research.retry",
+      "label": "Try again",
+      "description": "Button in Settings, Web research, shown when the settings could not be loaded.",
+      "does": "Loads the web research settings from the PointZero server again.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "The settings are kept by the server, so the form needs it to answer first."
+    },
+    {
+      "id": "settings.covers.retry",
+      "label": "Try again",
+      "description": "Button in Settings, Card photos, shown when the key's state could not be loaded.",
+      "does": "Asks the PointZero server again whether an Unsplash key is saved.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "The key is kept by the server and never sent to the page; only whether one is saved."
+    },
+    {
+      "id": "settings.images.retry",
+      "label": "Try again",
+      "description": "Button in Settings, Image generation, shown when the settings could not be loaded.",
+      "does": "Loads the image generation settings, today's count and saved images again.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "The settings are kept by the server, so the form needs it to answer first."
+    },
+    {
+      "id": "settings.outside.retry",
+      "label": "Try again",
+      "description": "Button in the Leaves this computer card, shown when the list could not be loaded.",
+      "does": "Loads the list of services that can leave this computer again.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "The list reads the server's settings, so it needs the server to answer."
+    },
+    {
+      "id": "settings.backups.retry",
+      "label": "Try again",
+      "description": "Button in the Backups card, shown when the list of backups could not be loaded.",
+      "does": "Loads the list of backups again; Back up now works once it loads.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it once the PointZero server is running.",
+      "explain": "Backups are made and listed by the server on this computer."
+    },
+    {
+      "id": "settings.backups.restore.another",
+      "label": "Choose another backup",
+      "description": "Button in the restore dialog when the backup fails its check.",
+      "does": "Closes the dialog and moves focus to the list of backups.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Pick a backup from another date; each is checked before anything changes.",
+      "explain": "A backup that fails its check cannot be restored, and nothing was changed."
+    },
+    {
       "id": "settings.model.choice",
       "label": "Installed model",
       "description": "One of the models installed in Ollama.",
@@ -198,6 +297,28 @@
       ],
       "help": "An account with View gets the reading tools; Comment adds add_comment; Edit adds update_card.",
       "explain": "Every tool Claude calls is listed in the Project audit with its name."
+    },
+    {
+      "id": "settings.mcp.tool.allow",
+      "label": "Claude may use",
+      "description": "Checkbox in each row of the MCP connector's tool table.",
+      "does": "Turns one tool on or off for Claude in every project. Off takes the tool away even when the account's permission allows it.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Clear it to stop Claude calling that tool, for example update_card to keep Claude from proposing card changes. Select it again to give the tool back.",
+      "explain": "A switch only takes a tool away: Claude never gets a tool the account's permission does not allow. Kept in this browser."
+    },
+    {
+      "id": "settings.mcp.tools.reset",
+      "label": "Turn every tool on",
+      "description": "Button under the MCP connector's tool table, shown while a tool is off.",
+      "does": "Turns every tool back on, so Claude gets all the tools the account's permission allows.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use it to undo every switch you turned off.",
+      "explain": "Claude still gets only what the account's permission, and any limit chosen in Team, allows."
     },
     {
       "id": "settings.research.test",

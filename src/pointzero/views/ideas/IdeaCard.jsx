@@ -15,6 +15,8 @@ import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight, Globe, Laptop } 
 import Button from '../../design/components/Button.jsx'
 import { Card, Meter, Term, UnitMeter } from '../../design/components/Misc.jsx'
 import { factUnits } from '../../core/clientDiscovery.js'
+import { clientPhases } from '../../core/clientIdea.js'
+import { PHASE_LABELS, phaseStates } from '../../core/sprintFlow.js'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
@@ -54,6 +56,26 @@ export function ScoreBlock({ row, compact = false }) {
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Not scored yet: a link to Analyze, where the scorecard is run (user,
+ * 2026-12-08: never a dead end). Only where the project has Analyze: a client
+ * project without it on its path has no scorecard to run. It sits above the
+ * card's stretched link, beside it, never inside it.
+ */
+function ScoreLink({ row }) {
+  const hasAnalyse = !row.client || clientPhases(row.item).some((p) => p.key === 'analyse')
+  if (!hasAnalyse || row.status === 'running') return null
+  // Analyze waits for an answer in Define; then the link goes there instead.
+  const phase = phaseStates(row.item).analyse?.state === 'locked' ? 'define' : 'analyse'
+  const label = phase === 'define' && row.client ? 'Problem Definition' : PHASE_LABELS[phase]
+  return (
+    <Link to={`/sprints/${row.id}?phase=${phase}`} data-pz-id="ideas.card.score-link" data-pz-entity-id={row.id}
+      className="relative z-10 text-body font-semibold text-primary underline-offset-2 hover:underline">
+      Go to {label}
+    </Link>
   )
 }
 
@@ -202,7 +224,12 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
             <div className="flex min-w-0 flex-col gap-1" data-pz-role="verdict-score">
               <span className="text-caption font-normal text-ink-soft">Verdict score</span>
               {row.score == null
-                ? <span className="flex min-h-7 items-center text-caption font-normal text-ink">Not scored yet</span>
+                ? (
+                  <span className="flex min-h-7 flex-col items-start justify-center">
+                    <span className="text-caption font-normal text-ink">Not scored yet</span>
+                    <ScoreLink row={row} />
+                  </span>
+                )
                 : <span className="flex min-h-7 items-baseline gap-0.5" data-numeric><span className="font-data text-h3 font-normal text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
             </div>
             <div className="flex min-w-0 flex-col gap-1">
@@ -221,7 +248,12 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
       <div className="mt-auto grid grid-cols-3 gap-4 pt-1">
         <Metric label="Score">
           {row.score == null
-            ? <span className="text-h3 text-heading" aria-label="Not scored yet">—</span>
+            ? (
+              <span className="flex flex-col items-start">
+                <span className="text-h3 text-heading" aria-label="Not scored yet">—</span>
+                <ScoreLink row={row} />
+              </span>
+            )
             : <span className="flex items-baseline gap-0.5" data-numeric><span className="text-h3 text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
         </Metric>
         <Metric label={<span className="relative z-10"><Term concept="concept.pillar-coverage">Pillars</Term></span>}>

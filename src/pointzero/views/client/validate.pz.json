@@ -1051,6 +1051,83 @@
       ],
       "help": "The line under it says what will happen.",
       "explain": "Confirms from the client gives Client-reported, never Validated; only you mark Validated."
+    },
+    {
+      "id": "validate.to-frame",
+      "label": "Go to Frame",
+      "description": "Beside the note under the register title when the problem is not described yet.",
+      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Describe the problem, then come back and select Draft from Frame.",
+      "explain": "Hypotheses are drafted from the problem you describe."
+    },
+    {
+      "id": "validate.readiness.add",
+      "label": "Add a hypothesis",
+      "description": "Beside each area with no hypothesis in Readiness to validate.",
+      "does": "Closes Readiness and opens the add form with that type chosen.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write a hypothesis about the area, then add it.",
+      "explain": "An area with none is a gap in what you plan to check."
+    },
+    {
+      "id": "validate.questions.add-audience",
+      "label": "Add a question for this audience",
+      "description": "In an audience group with no questions and no open gaps.",
+      "does": "Opens the question form with that audience chosen.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write the question and what it supports, then add it.",
+      "explain": "With no open gaps there is nothing for Agent .0 to draft for this audience."
+    },
+    {
+      "id": "validate.questions.frame-first",
+      "label": "Go to Frame",
+      "description": "Under Questions to ask when Draft with Agent .0 is off because the problem is not described.",
+      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Describe the problem, then come back to draft questions.",
+      "explain": "Questions come from the gaps in the brief and the rest of the project."
+    },
+    {
+      "id": "validate.questions.add-hypothesis",
+      "label": "Add a hypothesis",
+      "description": "In the empty Questions to ask section when there are no open gaps.",
+      "does": "Opens the form to add a hypothesis to the register.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Add a hypothesis; its gaps can then become questions.",
+      "explain": "Questions come from gaps such as untested hypotheses."
+    },
+    {
+      "id": "validate.question.answer-dialog.edit",
+      "label": "Edit the question",
+      "description": "In Record the answer when the question supports no hypothesis.",
+      "does": "Closes the dialog and opens the question to edit, where you link it to a hypothesis.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Link it to a hypothesis under What it supports, then record the answer.",
+      "explain": "Only a linked hypothesis can move when an answer is recorded."
+    },
+    {
+      "id": "validate.question.add-hypothesis",
+      "label": "Add a hypothesis",
+      "description": "In the question form when there is nothing in the project to link.",
+      "does": "Closes the question form and opens the form to add a hypothesis.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Add the hypothesis, then write the question and link it.",
+      "explain": "A question must support at least one thing in the project."
     }
   ]
 }

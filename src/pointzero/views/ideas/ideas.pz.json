@@ -80,6 +80,17 @@
       "explain": "Opens this project's workspace."
     },
     {
+      "id": "ideas.card.score-link",
+      "label": "Go to Analyze",
+      "description": "Under Not scored yet on a project's card. Reads Go to Define while the analysis waits for an answer.",
+      "does": "Opens the project in the phase that leads to a score.",
+      "appearsOn": [
+        "page.ideas"
+      ],
+      "help": "Run the analysis there; the card shows the score once stage 5 is done.",
+      "explain": "The score is computed by PointZero from the five pillars of the scorecard."
+    },
+    {
       "id": "ideas.card.retry",
       "label": "Retry",
       "description": "Button on a failed project's card.",

@@ -4,7 +4,7 @@
 // they came from, and nothing is filled in until you select Use.
 
 import { useEffect, useRef, useState } from 'react'
-import { Globe, Search, Square, Check, X, ExternalLink, Plus, Trash2 } from 'lucide-react'
+import { Globe, Search, Square, Check, X, ExternalLink, Plus, Trash2, PenLine } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -15,6 +15,14 @@ import {
   canResearchClient, clientQueries, MAX_QUERIES, applySuggestion, dismissSuggestion, fromClient, fieldLabel,
 } from '../../core/clientResearch.js'
 import { researchClient } from './researchClient.js'
+import { focusIntake } from './focusIntake.js'
+
+/** Put the cursor on the Anonymize setting in About the client. */
+function focusAnonymize() {
+  const el = document.querySelector('input[data-pz-id="frame.anonymize"]')
+  el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+  el?.focus({ preventScroll: true })
+}
 
 function PageLink({ r, pzId }) {
   const href = safeExternalUrl(r.url)
@@ -69,6 +77,14 @@ export default function ClientResearch({ s }) {
       description={gate.ok
         ? 'PointZero searches the web for the client, and the model suggests facts from what it finds, each with the pages it came from. Nothing is filled in until you select Use.'
         : gate.reason}>
+      {/* Why it is off, with the field that turns it on (user, 2026-12-08: no dead ends). */}
+      {!gate.ok && (
+        <div>
+          {item.anonymize?.enabled
+            ? <Button pzId="frame.research.fix" data-pz-entity-id="anonymize" variant="tertiary" size="sm" icon={PenLine} onClick={focusAnonymize}>Go to the Anonymize setting</Button>
+            : <Button pzId="frame.research.fix" data-pz-entity-id="clientName" variant="tertiary" size="sm" icon={PenLine} onClick={() => focusIntake('clientName')}>Add the client&apos;s name</Button>}
+        </div>
+      )}
       {gate.ok && (
         <div className="flex flex-col gap-4">
           <p role="note" className="rounded-md border border-park-accent bg-provisional-tint px-3 py-2 text-caption font-normal text-ink-soft">

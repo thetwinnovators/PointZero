@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive, Building2, Plug } from 'lucide-react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive, Building2, Plug, Copy } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
@@ -23,6 +23,7 @@ import { getResearchSettings, saveResearchSettings, testResearch, getCoverSettin
 import { resetCovers } from '../../core/coverStore.js'
 import { shareModelChoice } from '../../core/modelSetting.js'
 import { showToast } from '../../ui/toastStore.js'
+import { copyText } from '../../ui/copyText.js'
 import ImageGenerationSettings from './ImageGenerationSettings.jsx'
 import CompanySettings from './CompanySettings.jsx'
 import BackupSettings from './BackupSettings.jsx'
@@ -31,6 +32,7 @@ import McpSettings from './McpSettings.jsx'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
 const RECOMMENDED = 'qwen2.5:7b'
+const VISION_EXAMPLE = 'qwen2.5vl:3b'
 
 function HealthLine({ health, checking }) {
   if (checking && !health) return <p className="text-body text-ink" role="status">Checking the model…</p>
@@ -51,9 +53,22 @@ function ModelSettings() {
   const [ctx, setCtx] = useState(OLLAMA_CONFIG.numCtx)
   const [vision, setVision] = useState(OLLAMA_CONFIG.visionModel)
   const [h, setH] = useState({ health: null, checking: false })
+  const [listing, setListing] = useState(false)
 
   useEffect(() => subscribeHealth((health, checking) => setH({ health, checking })), [])
   useEffect(() => { listModels().then(setModels) }, [])
+
+  // After starting Ollama or installing a model: list the models again and re-test.
+  function checkAgain() {
+    setListing(true)
+    listModels().then(setModels).finally(() => setListing(false))
+    refreshHealth()
+  }
+  // Only when the models were listed: the cases above already offer Check again.
+  const noVision = models?.length > 0 && !models.some((m) => isVisionModel(m.name))
+  const checkAgainButton = (
+    <Button pzId="settings.model.recheck" variant="secondary" size="sm" icon={RefreshCw} loading={listing} disabled={listing} onClick={checkAgain}>Check again</Button>
+  )
 
   function choose(name) {
     setModel(name)
@@ -68,9 +83,18 @@ function ModelSettings() {
       <Button pzId="settings.model.test" variant="secondary" size="sm" icon={RefreshCw} loading={h.checking} onClick={() => refreshHealth()} className="self-start">Test the model</Button>
 
       {models === null ? (
-        <p className="text-body text-ink">Ollama could not be reached, so the installed models cannot be listed. Start Ollama, then reload this page.</p>
+        <div className="flex flex-col gap-2">
+          <p className="text-body text-ink">Ollama could not be reached, so the installed models cannot be listed. Start Ollama, then check again.</p>
+          <div className="flex flex-wrap gap-2">{checkAgainButton}</div>
+        </div>
       ) : models.length === 0 ? (
-        <p className="text-body text-ink">No models are installed. In a terminal: <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code></p>
+        <div className="flex flex-col gap-2">
+          <p className="text-body text-ink">No models are installed. In a terminal: <code className="rounded-xs bg-subtle px-1">ollama pull {RECOMMENDED}</code></p>
+          <div className="flex flex-wrap gap-2">
+            <Button pzId="settings.model.copy-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${RECOMMENDED}`, { title: 'Command copied' })}>Copy the command</Button>
+            {checkAgainButton}
+          </div>
+        </div>
       ) : (
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-caption text-ink-soft">Installed models</legend>
@@ -114,8 +138,14 @@ function ModelSettings() {
           <option value="">None: screenshots off</option>
           {(models ?? []).filter((m) => isVisionModel(m.name) || m.name === vision).map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
         </select>
-        <span className="font-normal">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {models && !models.some((m) => isVisionModel(m.name)) ? 'No vision model is installed; for example: ollama pull qwen2.5vl:3b' : ''}</span>
+        <span className="font-normal">Used only when you add screenshots to a heuristic review in an Understand a client project. The screenshots go to this model on this computer and are not stored. {noVision ? `No vision model is installed; for example: ollama pull ${VISION_EXAMPLE}` : ''}</span>
       </label>
+      {noVision && (
+        <div className="flex flex-wrap gap-2">
+          <Button pzId="settings.model.copy-vision-command" variant="secondary" size="sm" icon={Copy} onClick={() => copyText(`ollama pull ${VISION_EXAMPLE}`, { title: 'Command copied' })}>Copy the command</Button>
+          {checkAgainButton}
+        </div>
+      )}
     </Section>
   )
 }
@@ -127,12 +157,13 @@ function ResearchSettings() {
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [report, setReport] = useState(null)
+  const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
-    getResearchSettings()
-      .then((r) => { setS(r); setForm({ searxngUrl: r.searxngUrl ?? '', engines: (r.engines ?? []).join(', '), freshMonths: String(r.freshMonths ?? 24), agingMonths: String(r.agingMonths ?? 60) }) })
-      .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
-  }, [])
+  const load = () => getResearchSettings()
+    .then((r) => { setError(null); setS(r); setForm({ searxngUrl: r.searxngUrl ?? '', engines: (r.engines ?? []).join(', '), freshMonths: String(r.freshMonths ?? 24), agingMonths: String(r.agingMonths ?? 60) }) })
+    .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  useEffect(() => { load() }, [])
+  const retry = () => { setLoading(true); load().finally(() => setLoading(false)) }
 
   async function save() {
     setSaving(true); setError(null)
@@ -160,6 +191,9 @@ function ResearchSettings() {
         <span><span className="font-medium">Privacy: </span>Web research sends your search queries to the search engines your SearXNG instance uses. Your project content is not sent unless it appears in a query.</span>
       </p>
       {error && <p role="alert" className="rounded-md border border-drop-accent bg-drop-tint px-3 py-2 text-body text-ink">{error}</p>}
+      {error && !form && (
+        <Button pzId="settings.research.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
+      )}
       {form && (
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save() }}>
           <TextField pzId="settings.research.url" label="Search service address" value={form.searxngUrl} onChange={set('searxngUrl')} hint="Your SearXNG instance, for example http://127.0.0.1:8888. JSON output must be enabled in its settings." />
@@ -198,9 +232,11 @@ function CoverSettings() {
   const [key, setKey] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-  useEffect(() => {
-    getCoverSettings().then((r) => setConfigured(!!r.configured)).catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
-  }, [])
+  const [loading, setLoading] = useState(false)
+  const load = () => getCoverSettings().then((r) => { setError(null); setConfigured(!!r.configured) })
+    .catch((e) => setError(`${e?.message ?? e}. Is the PointZero server running?`))
+  useEffect(() => { load() }, [])
+  const retry = () => { setLoading(true); load().finally(() => setLoading(false)) }
   async function save(value) {
     setSaving(true); setError(null)
     try {
@@ -230,6 +266,9 @@ function CoverSettings() {
         </div>
       </form>
       {error && <p role="alert" className="flex items-start gap-1.5 text-caption text-ink-soft"><AlertTriangle size={14} strokeWidth={1.5} className="mt-px flex-shrink-0 text-drop-accent" aria-hidden="true" />{error}</p>}
+      {error && configured == null && (
+        <Button pzId="settings.covers.retry" variant="secondary" size="sm" icon={RefreshCw} loading={loading} disabled={loading} onClick={retry} className="self-start">Try again</Button>
+      )}
     </Section>
   )
 }
@@ -300,6 +339,28 @@ function SettingsNav() {
     }, { rootMargin: '-15% 0px -55% 0px' })
     for (const s of SETTINGS_NAV) { const el = document.getElementById(s.id); if (el) io.observe(el) }
     return () => io.disconnect()
+  }, [])
+  // A link such as /settings#settings-model (an "Open Settings" fix elsewhere)
+  // lands on that section, not the top of the page.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (!SETTINGS_NAV.some((s) => s.id === id)) return undefined
+    // Sections above it load their settings after the first paint and push it
+    // down, so it is scrolled to again until it stops moving (at most ~1.5 s).
+    let last = null, still = 0, tries = 0, t = 0
+    const land = () => {
+      const el = document.getElementById(id)
+      if (!el) return
+      const at = Math.round(el.getBoundingClientRect().top + window.scrollY)
+      if (at !== last) el.scrollIntoView({ block: 'start' })
+      still = at === last ? still + 1 : 0
+      last = at
+      if (still < 3 && tries++ < 10) { t = setTimeout(land, 150); return }
+      const h = document.getElementById(`${id}-h`)
+      if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
+    }
+    t = setTimeout(land, 0)
+    return () => clearTimeout(t)
   }, [])
   const go = (e, id) => {
     e.preventDefault()

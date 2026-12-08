@@ -16,6 +16,7 @@ import { useContext, useState } from 'react'
 import { Section } from './parts.jsx'
 import { SectionLook } from './sectionLook.js'
 import { TrayCard } from '../../design/components/TrayPanel.jsx'
+import ProblemFirst from './ProblemFirst.jsx'
 
 function Field({ label, children, big = false }) {
   // Sub-headings 18 px, semibold (user, 2026-12-04); on cards, card headings (user, 2026-12-06).
@@ -200,6 +201,7 @@ export default function ProblemFraming({ s }) {
               <TrayCard className="gap-1">
                 <p className="text-body text-ink">{notYet}</p>
                 <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED.stage1}</p>
+                {!ready && <ProblemFirst className="mt-2" />}
               </TrayCard>
             )}
         </div>
@@ -221,6 +223,7 @@ export default function ProblemFraming({ s }) {
             <div className="flex flex-col items-start gap-1 rounded-md border border-dashed border-ink-muted p-4">
               <p className="text-body text-ink">{notYet}</p>
               <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED.stage1}</p>
+              {!ready && <ProblemFirst className="mt-2" />}
             </div>
           )}
       </div>

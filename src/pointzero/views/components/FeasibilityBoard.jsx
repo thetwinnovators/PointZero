@@ -21,6 +21,7 @@ import { Sparkles, X, Table2 } from 'lucide-react'
 import { QUADRANTS, placeFactors, valuesAt, boardReading } from './feasibilityLayout.js'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import Button from '../../design/components/Button.jsx'
+import { PointIcon } from '../../design/components/Logo.jsx'
 
 const QUADRANT_ORDER = ['strength', 'risk', 'easy', 'watch']
 const pct = (v) => `${Math.round(v)}%`
@@ -90,7 +91,7 @@ function Reading({ reading, onPick }) {
 }
 
 /** One note, opened: why it scored what it did, and what it adds to the total. */
-function NoteDetail({ note, fair, onClose, onEdit }) {
+function NoteDetail({ note, fair, onClose, onEdit, onReevaluate = null }) {
   const { f, score, quadrant } = note
   const adds = (score * (f.weightPct ?? 0)) / 100
   return (
@@ -123,8 +124,12 @@ function NoteDetail({ note, fair, onClose, onEdit }) {
           </h4>
           <p className="text-body text-ink">{f.rationale || 'No reason was given for this score.'}</p>
         </div>
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button pzId="analyse.feasibility.note-edit" variant="secondary" size="inner" icon={Table2} onClick={onEdit}>Edit in the table</Button>
+          {/* No reason given: PointZero can score it again, with one (user, 2026-12-08: never a dead end). */}
+          {!f.rationale && onReevaluate && (
+            <Button pzId="analyse.feasibility.note-reevaluate" variant="agent" size="inner" icon={PointIcon} onClick={() => { onClose(); onReevaluate() }}>Reevaluate with PointZero</Button>
+          )}
         </div>
       </div>
     </Dialog>
@@ -141,7 +146,7 @@ const STACK_STEP = 10 // px between notes that share a spot
 /** The fan-out for the n-th note on a spot: towards the board's middle, so it stays inside. */
 const fan = (pos, n) => (pos > 0.5 ? -1 : 1) * n * STACK_STEP
 
-export default function FeasibilityBoard({ factors, onOpen, onMove }) {
+export default function FeasibilityBoard({ factors, onOpen, onMove, onReevaluate = null }) {
   const boardRef = useRef(null)
   const notes = useMemo(() => placeFactors(factors), [factors])
   const [drag, setDrag] = useState(null)   // { index, x0, y0, dx, dy, moved }
@@ -274,7 +279,7 @@ export default function FeasibilityBoard({ factors, onOpen, onMove }) {
       </figcaption>
     </figure>
     <Reading reading={reading} onPick={setOpenIndex} />
-    {opened && <NoteDetail note={opened} fair={reading.fair} onClose={() => setOpenIndex(null)} onEdit={() => { setOpenIndex(null); onOpen?.(opened.index) }} />}
+    {opened && <NoteDetail note={opened} fair={reading.fair} onClose={() => setOpenIndex(null)} onEdit={() => { setOpenIndex(null); onOpen?.(opened.index) }} onReevaluate={onReevaluate} />}
     </div>
   )
 }

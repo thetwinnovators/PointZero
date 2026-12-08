@@ -23,6 +23,7 @@ import { Dialog } from '../../design/components/Dialog.jsx'
 /**
  * Handlers: onStatus(status) (the badge becomes a picker), onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
  * (resolves to the new hypothesis), onShowHypothesis(id), onMove(by) for ordered sections. `compact` hides the details (Canvas blocks).
+ * onAddIntent(kind) closes the edit form to add an intent it can link to (intents and personas).
  */
 // A journey-map cell is a sticky note, one paper colour per lane (user, 2026-12-06),
 // so a lane reads as a row of one colour. Lanes you add share lilac.
@@ -30,7 +31,7 @@ import { Dialog } from '../../design/components/Dialog.jsx'
 const LANE_NOTE = { actions: 'bg-note-yellow-light', thoughts: 'bg-note-sky-light', emotions: 'bg-note-magenta-light', touchpoints: 'bg-note-aqua-light', pain: 'bg-note-coral-light', opportunities: 'bg-note-teal-light' }
 const laneNote = (lane) => LANE_NOTE[lane] ?? 'bg-note-lilac-light'
 
-export default function EntryCard({ item, section, e, compact = false, onStatus, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne }) {
+export default function EntryCard({ item, section, e, compact = false, onStatus, onSave, onAccept, onReject, onDelete, onToRegister, onShowHypothesis, onMove, first, lastOne, onAddIntent = null }) {
   const [mode, setMode] = useState(null)        // 'edit' | 'register' | 'delete'
   // Closing a form shrinks the card and moves the cards below it; keep this card
   // in view with focus on it, so the next click lands where you look (usability test, 2026-12-03).
@@ -122,7 +123,8 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
         description={kindLabel ? `${kindLabel}: ${entryTitle(item, e)}` : entryTitle(item, e)}
         close={<Button pzId="discovery.entry.edit-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}>
         <EntryForm item={item} section={section} initial={e} editing saveLabel={pending ? 'Accept with changes' : 'Save changes'}
-          onCancel={close} onSave={async (fields) => { await onSave(fields); close() }} />
+          onCancel={close} onSave={async (fields) => { await onSave(fields); close() }}
+          onAddIntent={onAddIntent ? (kind) => { setMode(null); onAddIntent(kind) } : null} />
       </Dialog>
       <Dialog open={mode === 'register'} pzId="discovery.entry.register-dialog" onClose={close} width="max-w-[720px]"
         title="Add to the register"

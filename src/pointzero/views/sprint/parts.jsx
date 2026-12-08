@@ -19,6 +19,7 @@ import DictateButton from '../../ui/DictateButton.jsx'
 import { questionBlocks } from '../../core/answerBlocks.js'
 import { classifyFreshness } from '../../core/freshness.js'
 import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
+import { showToast } from '../../ui/toastStore.js'
 
 /**
  * How Sections look on a page. 'panel' (Define, user, 2026-12-06 mockup): a
@@ -276,18 +277,27 @@ const STEP_WORD = { done: 'Done', current: 'In progress', attention: 'Needs atte
  * The phases as tabs along the bottom of the project header (user,
  * 2026-12-05, mockup): the state icon and the name; the current tab has a
  * magenta bar on top and opens onto the page below. The phase's note is in
- * the tab's tooltip and read out with it.
+ * the tab's tooltip and read out with it. A locked tab is never a dead end
+ * (user, 2026-12-08): selecting it says why it is locked and opens the phase
+ * before it that is open, where the work it waits for is done.
  */
 export function PhaseTabs({ phases, states, current, onSelect, extra }) {
+  const blockerOf = (i) => phases.slice(0, i).reverse().find((x) => states[x.id]?.state !== 'locked') ?? null
+  const openBlocker = (p, i) => {
+    const b = blockerOf(i)
+    showToast({ severity: 'info', title: `${p.label} is locked`, body: b ? `${states[p.id].note}. Opened ${b.label}, the open step before it.` : `${states[p.id].note}.`, durationMs: 6000 })
+    if (b && b.id !== current) onSelect(b.id)
+  }
   return (
     <nav aria-label="Project phases" className="flex justify-center">
       {/* The light version of the dark section tabs (user, 2026-12-07: light teal, the active tab dark like the section tabs, with white text), wrapping so it stays inside the project header. */}
       <ol role="tablist" className="flex w-full flex-wrap gap-1 rounded-xs bg-primary-tint p-1">
-        {phases.map((p) => {
+        {phases.map((p, i) => {
           const s = states[p.id]
           const Icon = STEP_ICON[s.state]
           const on = current === p.id
           const shut = s.state === 'locked' && !on
+          const blocker = shut ? blockerOf(i) : null
           return (
             <li key={p.id} className="flex flex-1">
               <button
@@ -297,14 +307,13 @@ export function PhaseTabs({ phases, states, current, onSelect, extra }) {
                 aria-current={on ? 'step' : undefined}
                 data-pz-id="sprint.stepper.phase"
                 data-pz-entity-id={p.id}
-                aria-disabled={shut || undefined}
-                title={s.note}
-                onClick={() => { if (!shut) onSelect(p.id) }}
-                className={`inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-bar text-page' : shut ? 'cursor-not-allowed text-ink-muted' : 'text-ink hover:bg-page hover:text-heading'}`}
+                title={blocker ? `${s.note}. Select to open ${blocker.label}.` : s.note}
+                onClick={() => { if (shut) openBlocker(p, i); else onSelect(p.id) }}
+                className={`inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xs px-4 text-caption font-semibold transition-[background-color,color] duration-200 ease-out-soft ${on ? 'bg-bar text-page' : shut ? 'text-ink-muted hover:bg-page' : 'text-ink hover:bg-page hover:text-heading'}`}
               >
                 <Icon size={16} strokeWidth={2} className={on ? 'text-page' : s.state === 'done' ? 'text-build' : on ? 'text-primary' : shut ? 'text-ink-muted' : 'text-ink-soft'} aria-hidden="true" />
                 {p.label}
-                <span className="sr-only">({STEP_WORD[s.state]}: {s.note})</span>
+                <span className="sr-only">({STEP_WORD[s.state]}: {s.note}{blocker ? `. Opens ${blocker.label}` : ''})</span>
                 {extra?.(p.id)}
               </button>
             </li>
