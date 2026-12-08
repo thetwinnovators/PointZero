@@ -60,10 +60,10 @@ export default function OpenAssumptions({ item, goTo, save = null }) {
     <>
       <Button pzId="client.assumptions.open" variant="secondary" size="sm" icon={CircleHelp} aria-haspopup="dialog" onClick={() => setShown(true)}
         title="Everything in this project that is still a hypothesis or assumption">
-        Still to check ({total})
+        Information registry ({total})
       </Button>
       <Dialog open={shown} onClose={close} pzId="client.assumptions.dialog" width="max-w-[960px]" surface="bg-canvas" height="h-[80vh]"
-        title={`Still to check (${total})`}
+        title={`Information registry (${total})`}
         description="Every hypothesis and assumption in this project that nobody has confirmed or ruled out yet. Drafts waiting for review are not listed."
         close={<Button pzId="client.assumptions.close" variant="tertiary" size="icon" icon={X} aria-label="Close" title="Close" onClick={close} />}
         footer={<div className="flex justify-end"><Button pzId="client.assumptions.done" variant="secondary" onClick={close}>Close</Button></div>}>
