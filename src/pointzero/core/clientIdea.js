@@ -4,8 +4,8 @@
 // The tabs are curated to the project's intents (user, 2026-12-07: "curate
 // the tabs and customize the sub tabs to the user's intentions"): a phase is
 // a tab when an output on the project's path, or one it already holds, is
-// shown there. Frame is always first. In order: Problem Definition and
-// Analyse after CX & UX research, Decide and Build after the hypotheses. The
+// shown there. Frame is always first. In order: Problem Definition after
+// Frame, Analyse after CX & UX research, Decide and Build after the hypotheses. The
 // idea phases run on the client's problem and on what has been checked so
 // far, masked when Anonymize is on.
 import { CD_PHASES, isClientProject, maskClient } from './clientDiscovery.js'
@@ -25,8 +25,11 @@ export const IDEA_KEYS = CLIENT_IDEA_PHASES.map((p) => p.key)
 /** A client project can have the idea phases, when its path needs them (user, 2026-12-07: tabs, not a "Draft everything" button). */
 export const hasIdeaPhases = (item) => isClientProject(item)
 
-/** The tab order (user, 2026-12-07): Define and Analyse after CX & UX research, Decide and Build after the hypotheses. */
-const ORDER = ['frame', 'business', 'users', 'research', 'define', 'analyse', 'validate', 'decide', 'build']
+/**
+ * The tab order: Problem Definition straight after Frame (user, 2026-12-08),
+ * Analyse after CX & UX research, Decide and Build after the hypotheses.
+ */
+const ORDER = ['frame', 'define', 'business', 'users', 'research', 'analyse', 'validate', 'decide', 'build']
 
 /** The phases this client project shows, in order: Frame, then the ones its outputs are shown in. */
 export function clientPhases(item) {

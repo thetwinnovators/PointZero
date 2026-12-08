@@ -25,12 +25,12 @@ describe('the idea phases in a client project', () => {
     expect(hasIdeaPhases(client(['client']))).toBe(true)
     expect(hasIdeaPhases({ id: 'i1' })).toBe(false)
     // Understand a client's needs: no analysis, so no Analyse, Decide or Build.
-    expect(clientPhases(client(['client'])).map((p) => p.key)).toEqual(['frame', 'users', 'research', 'define', 'validate'])
+    expect(clientPhases(client(['client'])).map((p) => p.key)).toEqual(['frame', 'define', 'users', 'research', 'validate'])
     // Plus Solve a problem: the framing in Define, the analysis, the PRD.
-    expect(clientPhases(client(['client', 'problem'])).map((p) => p.key)).toEqual(['frame', 'users', 'research', 'define', 'analyse', 'validate', 'build'])
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.key)).toEqual(['frame', 'define', 'users', 'research', 'analyse', 'validate', 'build'])
     // Validate an idea adds Decide, after the hypotheses.
-    expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'users', 'research', 'define', 'analyse', 'validate', 'decide'])
-    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 6)).toEqual(['Users & intents', 'CX & UX research', 'Problem Definition', 'Analyze', 'Hypotheses & validation plan'])
+    expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'define', 'users', 'research', 'analyse', 'validate', 'decide'])
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 6)).toEqual(['Problem Definition', 'Users & intents', 'CX & UX research', 'Analyze', 'Hypotheses & validation plan'])
     expect(clientPhases(client(['client'])).map((p) => p.n)).toEqual([1, 2, 3, 4, 5])
   })
 
@@ -52,7 +52,7 @@ describe('the idea phases in a client project', () => {
 
   it('show every tab on a project with no path of its own (user, 2026-12-06: existing projects keep everything)', () => {
     const { pathPlan, ...old } = client(['client']) // eslint-disable-line no-unused-vars
-    expect(clientPhases(old).map((p) => p.key)).toEqual(['frame', 'business', 'users', 'research', 'define', 'analyse', 'validate', 'decide', 'build'])
+    expect(clientPhases(old).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'users', 'research', 'analyse', 'validate', 'decide', 'build'])
   })
 
   it('curate the sub-tabs to the outputs in use', () => {
