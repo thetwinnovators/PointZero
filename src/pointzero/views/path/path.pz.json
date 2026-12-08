@@ -757,9 +757,9 @@
     },
     {
       "id": "sprint.outputs",
-      "label": "Your outputs",
-      "description": "The Your outputs button in the project header, with how many outputs are done.",
-      "does": "Opens the Your outputs panel.",
+      "label": "Outputs",
+      "description": "The Outputs button in the project header, with how many outputs are done.",
+      "does": "Opens the Outputs panel.",
       "appearsOn": [
         "page.sprint.define",
         "page.sprint.analyse",
@@ -777,7 +777,7 @@
     },
     {
       "id": "outputs.panel",
-      "label": "Your outputs panel",
+      "label": "Outputs panel",
       "description": "The outputs your path makes, each with its status: not started, in progress, done, needs review or stale.",
       "does": "Lists the outputs in path order, with Show me, Regenerate, Keep it as it is and Edit path.",
       "appearsOn": [
@@ -878,7 +878,7 @@
     {
       "id": "outputs.download",
       "label": "Download an output",
-      "description": "PDF, HTML and Markdown buttons for one output, in Your outputs and beside the canvas and the journey map.",
+      "description": "PDF, HTML and Markdown buttons for one output, in Outputs and beside the canvas and the journey map.",
       "does": "Saves that output on its own as a file. The PDF is printed from the HTML; a client project is masked when Anonymize is on.",
       "appearsOn": [
         "page.sprint.define",
@@ -958,7 +958,7 @@
     {
       "id": "outputs.close",
       "label": "Close",
-      "description": "Closes the Your outputs panel.",
+      "description": "Closes the Outputs panel.",
       "does": "Closes the panel.",
       "appearsOn": [
         "page.sprint.define",
@@ -1329,7 +1329,7 @@
     {
       "id": "sprint.outputs.stale",
       "label": "Stale",
-      "description": "The red flag on Your outputs, with how many outputs are stale.",
+      "description": "The red flag on Outputs, with how many outputs are stale.",
       "does": "Shows that an output was made before something it depends on changed.",
       "appearsOn": [
         "page.sprint.define",
@@ -1343,7 +1343,7 @@
         "page.client.research",
         "page.client.validate"
       ],
-      "help": "Open Your outputs to regenerate it, or keep it as it is.",
+      "help": "Open Outputs to regenerate it, or keep it as it is.",
       "explain": "A stale output is not wrong, only made from older inputs."
     },
     {

@@ -1,4 +1,4 @@
-// One Start, Curated Path update, phase P4: the Your outputs panel (CP-13)
+// One Start, Curated Path update, phase P4: the Outputs panel (CP-13)
 // and changing the path mid-project from it (CP-14).
 import { describe, it, expect, vi } from 'vitest'
 import { useRef, useState } from 'react'
@@ -29,11 +29,11 @@ function Harness({ item: first, onShow = () => {}, onRegenerate = null }) {
 const row = (key) => document.querySelector(`[data-pz-id="outputs.row"][data-output="${key}"]`)
 const saved = () => JSON.parse(screen.getByTestId('item').textContent)
 
-describe('Your outputs (CP-13)', () => {
+describe('Outputs (CP-13)', () => {
   it('the header button says how many are done, and opens the list in path order with a status word for each', () => {
     render(<Harness item={start()} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs: 3 of 3 done/ }))
-    const panel = screen.getByRole('dialog', { name: 'Your outputs' })
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs: 3 of 3 done/ }))
+    const panel = screen.getByRole('dialog', { name: 'Outputs' })
     expect([...panel.querySelectorAll('[data-pz-id="outputs.row"]')].map((r) => r.dataset.output)).toEqual(['framing', 'painMap', 'concepts'])
     expect(within(row('concepts')).getByText('Done')).toBeTruthy()
   })
@@ -41,7 +41,7 @@ describe('Your outputs (CP-13)', () => {
   it('Show me opens the phase where the output is', () => {
     const onShow = vi.fn()
     render(<Harness item={start()} onShow={onShow} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Show me: Analyze' }))
     expect(onShow).toHaveBeenCalledWith('analyse')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -51,7 +51,7 @@ describe('Your outputs (CP-13)', () => {
     const onRegenerate = vi.fn()
     const changed = withOutputStatus({ ...start(), stage1: stage(1, 'a new framing') })
     const { unmount } = render(<Harness item={changed} onRegenerate={onRegenerate} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs: 1 of 3 dones*2 stale/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs: 1 of 3 dones*2 stale/ }))
     expect(within(row('painMap')).getByText('Stale')).toBeTruthy()
     expect(within(row('painMap')).getByText('Problem statement and framing changed after this was made. Regenerate?')).toBeTruthy()
     fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Regenerate Pain point map' }))
@@ -59,7 +59,7 @@ describe('Your outputs (CP-13)', () => {
     unmount()
 
     render(<Harness item={changed} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(within(row('painMap')).getByRole('button', { name: 'Keep it as it is' }))
     expect(within(row('painMap')).getByText('Done')).toBeTruthy()
     expect(within(row('concepts')).getByText('Stale')).toBeTruthy()       // framing, which it reads too, still changed
@@ -70,7 +70,7 @@ describe('Your outputs (CP-13)', () => {
   it('says when this kind of project does not show an output yet', () => {
     const item = withOutputStatus({ ...start(), pathPlan: pathPlanOf(buildPath(['concepts', 'stakeholders']), { at: AT }) })
     render(<Harness item={item} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     expect(within(row('stakeholders')).getByText('Idea projects do not show this output yet; client projects do.')).toBeTruthy()
     expect(within(row('stakeholders')).queryByRole('button', { name: /Show me/ })).toBeNull()
   })
@@ -79,7 +79,7 @@ describe('Your outputs (CP-13)', () => {
 describe('changing the path mid-project (CP-14)', () => {
   it('adding an output saves a new version with only the new steps; what was made stays', async () => {
     render(<Harness item={start()} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit path: add or remove outputs' }))
     expect(screen.getByRole('dialog', { name: 'Edit your path' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add Feasibility matrix' }))
@@ -92,7 +92,7 @@ describe('changing the path mid-project (CP-14)', () => {
 
   it('removing an output keeps what it made, and says so', async () => {
     render(<Harness item={start()} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit path: add or remove outputs' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add Competitive scan' }))
     fireEvent.click(screen.getByRole('button', { name: 'Change: Solution concepts' }))
@@ -104,11 +104,11 @@ describe('changing the path mid-project (CP-14)', () => {
 
   it('Cancel leaves the path as it was', () => {
     render(<Harness item={start()} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Your outputs/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Outputs/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Edit path: add or remove outputs' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add Feasibility matrix' }))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(saved().version).toBe(1)
-    expect(screen.getByRole('dialog', { name: 'Your outputs' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Outputs' })).toBeTruthy()
   })
 })

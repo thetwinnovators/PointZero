@@ -1465,7 +1465,7 @@
     },
     {
       "id": "report.download",
-      "label": "Download PDF",
+      "label": "PDF",
       "description": "The main part of the Report button in the project header, on every phase of both kinds of project.",
       "does": "Downloads the full project report as a PDF in one click: every section, with a contents page, the cover labels and the appendices.",
       "appearsOn": [
@@ -2108,7 +2108,7 @@
         "page.sprint.decide",
         "page.sprint.build"
       ],
-      "help": "Pick an account, then select Connect Claude. Claude gets only what that person's permission allows.",
+      "help": "Pick an account and what Claude can do, then select Connect Claude. Claude gets that person's permission at most.",
       "explain": "A simulation: no server runs and nothing is sent. Claude then appears as that person, with the Claude mark next to their name."
     },
     {
@@ -2180,6 +2180,34 @@
       ],
       "help": "Select it. You can connect again at any time.",
       "explain": "Their own permission and place on the project do not change."
+    },
+    {
+      "id": "team.claude.role",
+      "label": "Claude can",
+      "description": "The list beside Account Claude uses in Connect Claude.",
+      "does": "Chooses what Claude may do through the account: that person's own permission or a lower one.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Leave it at the person's permission, or pick a lower one, such as Can view for an editor.",
+      "explain": "Claude never gets more than the account. If the person's permission is lowered below your choice, Claude is lowered with it."
+    },
+    {
+      "id": "team.claude.connected.role",
+      "label": "What Claude can do",
+      "description": "The list in each Claude connection row.",
+      "does": "Changes what Claude may do through that account and notes it in the Project audit.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Pick a lower permission to limit Claude, or the person's own to lift the limit.",
+      "explain": "Only Claude's access changes; the person keeps their own permission."
     },
     {
       "id": "analyse.stage.failed",

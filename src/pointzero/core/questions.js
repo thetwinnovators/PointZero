@@ -140,7 +140,7 @@ export function resolveLink(item, link, refs = hypothesisRefs(item)) {
     const f = intakeField(link.key)
     if (!f) return null
     const state = basisOf(item, f.key)
-    const evidence = state === 'known-client' ? 'client' : state === 'known-public' ? 'public' : state === 'unknown' ? 'unknown' : item?.knownUnknown?.[f.key]?.by === 'model' ? 'ai-assumed' : 'assumed'
+    const evidence = state === 'known-client' ? 'client' : state === 'known-public' ? 'public' : state === 'unknown' || state === 'unavailable' ? 'unknown' : item?.knownUnknown?.[f.key]?.by === 'model' ? 'ai-assumed' : 'assumed'
     const dependents = register(item).filter((h) => !isPending(h) && (h.basis?.fields ?? []).includes(f.key)).length
     return { kind: 'fact', key: f.key, label: `Fact: ${f.label} (${BASIS[state].short})`, short: f.label, risk: FACT_RISK(f), evidence, dependents, riskFrom: `${f.label} ${f.required ? 'is required' : f.optional ? 'is optional' : 'matters for the hypotheses'}` }
   }

@@ -63,9 +63,9 @@ export function remainingWork(item, { running = false } = {}) {
 
   const notes = []
   const theirs = rows.filter((r) => !HANDLED(r) && r.status !== 'done' && r.status !== 'stale' && r.status !== 'needs-review').map((r) => r.name)
-  if (theirs.length) notes.push(`${list(theirs)}: Agent .0 does not make ${theirs.length === 1 ? 'this one' : 'these'} yet. Make ${theirs.length === 1 ? 'it' : 'them'} from Your outputs.`)
+  if (theirs.length) notes.push(`${list(theirs)}: Agent .0 does not make ${theirs.length === 1 ? 'this one' : 'these'} yet. Make ${theirs.length === 1 ? 'it' : 'them'} from Outputs.`)
   const stale = rows.filter((r) => r.status === 'stale').map((r) => r.name)
-  if (stale.length) notes.push(`${list(stale)}: out of date. Agent .0 does not remake ${stale.length === 1 ? 'it' : 'them'} on its own; regenerate or keep ${stale.length === 1 ? 'it' : 'them'} from Your outputs.`)
+  if (stale.length) notes.push(`${list(stale)}: out of date. Agent .0 does not remake ${stale.length === 1 ? 'it' : 'them'} on its own; regenerate or keep ${stale.length === 1 ? 'it' : 'them'} from Outputs.`)
   const review = rows.filter((r) => r.status === 'needs-review').map((r) => r.name)
   if (review.length) notes.push(`${list(review)}: drafts wait for your review in Review.`)
 

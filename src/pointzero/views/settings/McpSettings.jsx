@@ -35,7 +35,7 @@ export default function McpSettings() {
 
         <div className="flex flex-col gap-2">
           <h3 className="text-body font-semibold text-heading">Tools it offers</h3>
-          <p className="text-caption font-normal text-ink-soft">Each tool needs at least the permission shown. Claude gets the tools the account&apos;s permission allows, and nothing more.</p>
+          <p className="text-caption font-normal text-ink-soft">Each tool needs at least the permission shown. Claude gets the tools the account&apos;s permission allows, or fewer if you choose what Claude can do, and never more.</p>
           <div className="overflow-x-auto rounded-md border border-line">
             <table className="w-full border-collapse text-left">
               <thead className="bg-subtle">
@@ -63,7 +63,7 @@ export default function McpSettings() {
           <ol className="flex list-decimal flex-col gap-1 pl-5 text-body text-ink">
             <li>Open a project and choose Team.</li>
             <li>Invite the person whose account Claude will use, with the permission it should have.</li>
-            <li>Under Connect Claude, pick that account and select Connect Claude.</li>
+            <li>Under Connect Claude, pick that account and what Claude can do, then select Connect Claude.</li>
           </ol>
           <p className="text-caption font-normal text-ink-soft">The project then shows the person&apos;s name with the Claude icon, and every tool Claude calls is listed in the Project audit with its name.</p>
         </div>

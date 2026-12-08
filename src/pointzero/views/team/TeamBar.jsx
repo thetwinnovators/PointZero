@@ -16,7 +16,7 @@ import { showToast } from '../../ui/toastStore.js'
 import { squarePhoto } from '../../ui/squarePhoto.js'
 import { recordTeam } from '../../core/teamActivity.js'
 import { useSession } from '../../core/session.js'
-import { CONNECTOR, toolsFor, configFor, connectedNote, setClaude } from '../../core/claudeConnector.js'
+import { CONNECTOR, toolsFor, configFor, connectedNote, setClaude, claudeRole, claudeRoleOptions, setClaudeRole } from '../../core/claudeConnector.js'
 import ClaudeMark from '../../ui/ClaudeMark.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 
@@ -175,14 +175,25 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
   const pickedId = free.some((m) => m.id === account) ? account : free[0]?.id ?? ''
   const picked = members.find((m) => m.id === pickedId)
   const connected = members.filter((m) => m.claude)
+  // Claude can (user, 2026-12-08): the person's own permission or lower, chosen before connecting.
+  const [cap, setCap] = useState('')
+  const pickedCap = picked && claudeRoleOptions(picked).some((r) => r.id === cap) ? cap : picked?.role ?? 'view'
+  const capOptions = (m) => claudeRoleOptions(m).map((r) => ({ value: r.id, label: r.label }))
 
   // Claude, through an invited person's account (user, 2026-12-04). Simulated.
-  function claude(m, on) {
-    onSave(setClaude(members, m.id, on))
+  function claude(m, on, role = null) {
+    const next = setClaude(members, m.id, on, role)
+    onSave(next)
+    const after = next.find((x) => x.id === m.id)
     const c = { actor: 'team', who: m.name, colour: m.colour, photo: m.photo, via: 'claude', where: 'Share' }
-    if (on) recordTeam(projectId, { ...c, title: 'Claude connected', body: connectedNote(m), tool: 'list_projects' })
+    if (on) recordTeam(projectId, { ...c, title: 'Claude connected', body: connectedNote(after), tool: 'list_projects' })
     else recordTeam(projectId, { ...c, title: 'Claude disconnected', body: `Claude can no longer use ${m.name}'s account.` })
-    showToast({ severity: 'success', title: on ? `Claude connected via ${m.name}` : `Claude disconnected from ${m.name}`, body: on ? `${roleLabel(m.role)}. Simulated MCP connector.` : 'Their own access is unchanged.', durationMs: 4000 })
+    showToast({ severity: 'success', title: on ? `Claude connected via ${m.name}` : `Claude disconnected from ${m.name}`, body: on ? `Claude ${roleLabel(claudeRole(after)).toLowerCase()}. Simulated MCP connector.` : 'Their own access is unchanged.', durationMs: 4000 })
+  }
+  function limitClaude(m, role) {
+    const next = setClaudeRole(members, m.id, role)
+    onSave(next)
+    recordTeam(projectId, { actor: 'you', title: `Changed what Claude can do via ${m.name}`, body: connectedNote(next.find((x) => x.id === m.id)), where: 'Share' })
   }
 
   return (
@@ -261,17 +272,19 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
 
       <section data-pz-id="team.claude" aria-labelledby="team-claude-title" className="flex flex-col gap-2 border-t border-line pt-4 [&_label]:text-caption">
         <h3 id="team-claude-title" className="flex items-center gap-2 text-caption font-semibold text-heading"><ClaudeMark size={16} />Connect Claude</h3>
-        <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do only what their permission allows. Nothing is served or sent.</p>
+        <p className="text-caption font-normal text-ink-soft">A simulated MCP connector. Claude signs in through an invited person&apos;s account and can do what their permission allows, or less if you choose. Nothing is served or sent.</p>
         {free.length > 0 ? (
           <div className="flex flex-col gap-3">
-            <div className="grid items-end gap-4 sm:grid-cols-[1fr_auto]">
-              <SelectField pzId="team.claude.account" label="Account Claude uses" value={pickedId} onChange={(e) => setAccount(e.target.value)}
+            <div className="grid items-end gap-4 sm:grid-cols-[1fr_11rem_auto]">
+              <SelectField pzId="team.claude.account" label="Account Claude uses" value={pickedId} onChange={(e) => { setAccount(e.target.value); setCap('') }}
                 options={free.map((m) => ({ value: m.id, label: `${m.name} · ${roleLabel(m.role)}` }))} />
-              <Button pzId="team.claude.connect" variant="primary" onClick={() => picked && claude(picked, true)}>Connect Claude</Button>
+              <SelectField pzId="team.claude.role" label="Claude can" value={pickedCap} onChange={(e) => setCap(e.target.value)}
+                options={picked ? capOptions(picked) : []} />
+              <Button pzId="team.claude.connect" variant="primary" className="h-9!" onClick={() => picked && claude(picked, true, pickedCap)}>Connect Claude</Button>
             </div>
             {picked && (
               <>
-                <p className="text-caption font-normal text-ink">Tools for {roleLabel(picked.role).toLowerCase()}: {toolsFor(picked.role).map((t) => t.name).join(', ')}.</p>
+                <p className="text-caption font-normal text-ink">Tools for {roleLabel(pickedCap).toLowerCase()}: {toolsFor(pickedCap).map((t) => t.name).join(', ')}. Never more than {picked.name}&apos;s own permission; their own access is unchanged.</p>
                 <details className="group rounded-xs border border-line bg-subtle">
                   <summary data-pz-id="team.claude.settings" className="cursor-pointer list-none px-3 py-2 text-caption font-semibold text-primary [&::-webkit-details-marker]:hidden">
                     <span className="group-open:hidden">Show connector settings</span><span className="hidden group-open:inline">Hide connector settings</span>
@@ -293,7 +306,11 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
                 <Avatar member={m} size="sm" />
                 <div className="min-w-0 flex-1">
                   <p className="text-caption font-semibold text-heading"><MemberName member={m} /></p>
-                  <p className="text-caption font-normal text-ink-soft">{roleLabel(m.role)} · {toolsFor(m.role).length} tools</p>
+                  <p className="text-caption font-normal text-ink-soft">{toolsFor(claudeRole(m)).length} tools · {m.name} {roleLabel(m.role).toLowerCase()}</p>
+                </div>
+                <div className="w-40">
+                  <SelectField pzId="team.claude.connected.role" aria-label={`What Claude can do via ${m.name}`} options={capOptions(m)} value={claudeRole(m)}
+                    onChange={(e) => limitClaude(m, e.target.value)} />
                 </div>
                 <Button pzId="team.claude.disconnect" variant="tertiary" size="sm" icon={X} onClick={() => claude(m, false)}>Disconnect</Button>
               </li>

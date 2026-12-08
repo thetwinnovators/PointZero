@@ -16,6 +16,8 @@ const SOURCE_OPTIONS = [
   { value: 'known-public', label: 'Public source', hint: 'A website or report you can cite' },
   { value: 'assumed', label: 'Assumed', hint: 'Your own belief, to check' },
   { value: 'assumed-ai', label: 'AI assumed', hint: 'Agent .0 guessed it, to check' },
+  // User, 2026-12-08: a way to say a fact cannot be found, so PointZero stops asking for it.
+  { value: 'unavailable', label: "Can't find out", hint: 'Nobody can say. Left out of what you know' },
 ]
 
 function Mark({ value, size = 14 }) {
@@ -29,20 +31,21 @@ function Mark({ value, size = 14 }) {
  * as Unknown when the answer only says it is missing; the menu still shows the
  * chosen source, so nothing is lost.
  */
-export function SourcePicker({ pzId, fieldLabel, value, unknown = false, onChange }) {
+export function SourcePicker({ pzId, fieldLabel, value, unknown = false, allowUnavailable = false, onChange }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef(null)
   const trigger = useRef(null)
   const items = useRef([])
   const menuId = useId()
+  const options = allowUnavailable ? SOURCE_OPTIONS : SOURCE_OPTIONS.filter((o) => o.value !== 'unavailable')
   const shown = unknown ? 'unknown' : value
-  const current = SOURCE_OPTIONS.find((o) => o.value === value)
+  const current = options.find((o) => o.value === value)
   const chipText = unknown ? BASIS.unknown.short : (current?.label ?? BASIS.unknown.short)
   const tint = (BASIS[shown === 'assumed-ai' ? 'assumed' : shown] ?? BASIS.unknown).cls
 
   useEffect(() => {
     if (!open) return undefined
-    const i = Math.max(0, SOURCE_OPTIONS.findIndex((o) => o.value === value))
+    const i = Math.max(0, options.findIndex((o) => o.value === value))
     items.current[i]?.focus()
     const away = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false) }
     document.addEventListener('pointerdown', away)
@@ -53,7 +56,7 @@ export function SourcePicker({ pzId, fieldLabel, value, unknown = false, onChang
   const pick = (v) => { onChange(v); close() }
   const onMenuKey = (e) => {
     const i = items.current.indexOf(document.activeElement)
-    const n = SOURCE_OPTIONS.length
+    const n = options.length
     if (e.key === 'ArrowDown') { e.preventDefault(); items.current[(i + 1) % n]?.focus() }
     else if (e.key === 'ArrowUp') { e.preventDefault(); items.current[(i - 1 + n) % n]?.focus() }
     else if (e.key === 'Home') { e.preventDefault(); items.current[0]?.focus() }
@@ -89,7 +92,7 @@ export function SourcePicker({ pzId, fieldLabel, value, unknown = false, onChang
           onKeyDown={onMenuKey}
           className="absolute right-0 top-full z-30 mt-1 flex w-72 flex-col rounded-md border border-line bg-page py-1 shadow-card"
         >
-          {SOURCE_OPTIONS.map((o, i) => {
+          {options.map((o, i) => {
             const on = o.value === value
             return (
               <button

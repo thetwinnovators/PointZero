@@ -1,5 +1,5 @@
 // src/pointzero/views/client/GroupResearch.jsx — the actions beside each group
-// title in the Information registry list (user, 2026-12-06: "Show me" and "Generate
+// title in the Info registry list (user, 2026-12-06: "Show me" and "Generate
 // a research prompt"). Show me opens the phase. The research prompt is built on
 // this computer and only copied to your clipboard.
 import { useState } from 'react'

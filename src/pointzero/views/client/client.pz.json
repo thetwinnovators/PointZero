@@ -46,7 +46,7 @@
       "description": "On the drafting bar while it runs.",
       "does": "Stops the run after the current draft; what was drafted is kept.",
       "help": "Select Stop.",
-      "explain": "Draft everything not started, in Your outputs, picks up where it stopped.",
+      "explain": "Draft everything not started, in Outputs, picks up where it stopped.",
       "appearsOn": [
         "page.client.frame",
         "page.client.validate",
@@ -114,8 +114,8 @@
     {
       "id": "frame.intake.basis",
       "label": "Where it came from",
-      "description": "The choices in the menu that the chip beside a filled field opens: From client, Public source, Assumed, AI assumed.",
-      "does": "Records where the fact came from. From client and Public source count as known; Assumed and AI assumed do not. AI assumed marks a guess the model made that nobody has checked yet.",
+      "description": "The choices in the menu that the chip beside a field opens: From client, Public source, Assumed, AI assumed, and Can't find out on every field but the problem in your words.",
+      "does": "Records where the fact came from. From client and Public source count as known; Assumed and AI assumed do not. AI assumed marks a guess the model made that nobody has checked yet. Can't find out leaves an unanswered fact out of the percentage, the next step and the questions to ask.",
       "affects": "The tracker's Known percentage and its counts.",
       "appearsOn": [
         "page.client.frame"
@@ -234,6 +234,17 @@
       ],
       "help": "Ask the client, then replace the text with their answer.",
       "explain": "Answers such as Not specified or TBC count as Unknown, so the tracker lists them as worth finding out."
+    },
+    {
+      "id": "frame.intake.unavailable",
+      "label": "Can't find out",
+      "description": "The note under a fact you marked Can't find out in its source chip.",
+      "does": "Says the fact is left out of what you know, the next step and the questions to ask.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "If you learn it after all, write it in and pick where it came from.",
+      "explain": "Every fact but the problem in your words can be marked Can't find out. It holds while the field has no answer."
     },
     {
       "id": "frame.guess.stop",
@@ -466,8 +477,8 @@
     },
     {
       "id": "client.assumptions.open",
-      "label": "Information registry",
-      "description": "Information registry, in the project header, with how many are open.",
+      "label": "Info registry",
+      "description": "Info registry, in the project header, with how many are open.",
       "does": "Opens a list of every hypothesis and assumption in the project that is not yet validated or invalidated.",
       "appearsOn": [
         "page.client.frame",
@@ -480,8 +491,8 @@
     },
     {
       "id": "client.assumptions.dialog",
-      "label": "Information registry list",
-      "description": "The list opened by Information registry.",
+      "label": "Info registry list",
+      "description": "The list opened by Info registry.",
       "does": "Lists the open hypotheses in the register, highest priority first, then the open entries in each phase that no hypothesis tests yet.",
       "appearsOn": [
         "page.client.frame",
@@ -495,7 +506,7 @@
     {
       "id": "client.assumptions.go",
       "label": "Go to it",
-      "description": "Go to it, at the end of each row in the Information registry list.",
+      "description": "Go to it, at the end of each row in the Info registry list.",
       "does": "Closes the list and opens the phase where the item lives.",
       "appearsOn": [
         "page.client.frame",
@@ -509,7 +520,7 @@
     {
       "id": "client.assumptions.status",
       "label": "Status",
-      "description": "The status badge at the start of each row in the Information registry list. It is a picker.",
+      "description": "The status badge at the start of each row in the Info registry list. It is a picker.",
       "does": "Sets what backs the item: Hypothesis, Client-reported, Sourced, Validated or Invalidated, and saves it at once.",
       "appearsOn": [
         "page.client.frame",
@@ -523,7 +534,7 @@
     {
       "id": "client.assumptions.close",
       "label": "Close",
-      "description": "The X at the top of the Information registry list.",
+      "description": "The X at the top of the Info registry list.",
       "does": "Closes the list.",
       "appearsOn": [
         "page.client.frame",
@@ -537,7 +548,7 @@
     {
       "id": "client.assumptions.done",
       "label": "Close",
-      "description": "Close, at the bottom of the Information registry list.",
+      "description": "Close, at the bottom of the Info registry list.",
       "does": "Closes the list.",
       "appearsOn": [
         "page.client.frame",
@@ -551,7 +562,7 @@
     {
       "id": "client.assumptions.show",
       "label": "Show me",
-      "description": "Show me, beside each group title in the Information registry list.",
+      "description": "Show me, beside each group title in the Info registry list.",
       "does": "Closes the list and opens that phase.",
       "appearsOn": [
         "page.client.frame",
@@ -565,7 +576,7 @@
     {
       "id": "client.assumptions.prompt",
       "label": "Generate a research prompt",
-      "description": "Generate a research prompt, beside each group title in the Information registry list.",
+      "description": "Generate a research prompt, beside each group title in the Info registry list.",
       "does": "Writes a prompt asking what data would confirm or rule out each item in the group, and where to find it.",
       "appearsOn": [
         "page.client.frame",

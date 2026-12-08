@@ -16,7 +16,7 @@ import { pathOrder } from './pathOrder.js'
 import { wordmark, TEXT_TERTIARY, BRAND, INK, BORDER_LIGHT, WASH, HEADING_STACK } from './brand.js'
 import {
   findings as pickFindings, summary as storySummary, recommendations as storyRecs, risks as storyRisks, openQuestions,
-  CONFIDENCE_NOTE, type Confidence, type Finding,
+  CONFIDENCE_NOTE, cantFindOut, type Confidence, type Finding,
 } from './clientStory.js'
 import {
   briefChart, matrixChart, riskChart, journeyCharts, stakeholderChart, planChart, conflictChart, renderFigure,
@@ -64,7 +64,7 @@ const INTAKE: Array<[string, string]> = [
   ['asked', 'What the client has asked for'], ['success', 'What success looks like'], ['deadlines', 'Deadlines and constraints'],
   ['stakeholders', 'Known stakeholders'], ['channels', 'Existing products or channels'], ['links', 'Links'],
 ]
-const BASIS: Record<string, string> = { 'known-client': 'Known (from client)', 'known-public': 'Known (public source)', assumed: 'Assumed', unknown: 'Unknown' }
+const BASIS: Record<string, string> = { 'known-client': 'Known (from client)', 'known-public': 'Known (public source)', assumed: 'Assumed', unknown: 'Unknown', unavailable: "Can't find out" }
 const ENTRY_BASIS: Record<string, string> = { you: 'Your own inference', client: 'The client', public: 'A public source', attachment: 'A file you attached', model: "PointZero's inference from Frame" }
 const STATUS: Record<string, string> = { assumed: 'Hypothesis', 'client-reported': 'Client-reported', sourced: 'Sourced', validated: 'Validated', invalidated: 'Invalidated' }
 const TYPES: Array<[string, string]> = [['business', 'Business'], ['operations', 'Operations'], ['stakeholder', 'Stakeholder'], ['user', 'User'], ['ux', 'UI/UX'], ['market', 'Market']]
@@ -114,7 +114,11 @@ const pendingNote = (l: Rec[]): string => { const p = l.filter(isPending).length
 function brief(it: SprintItem): string {
   const profile = rec(it['clientProfile'])
   const ku = rec(it['knownUnknown'])
-  const basisOf = (k: string): string => (!str(profile[k]) ? 'unknown' : BASIS[str(rec(ku[k])['state'])] && str(rec(ku[k])['state']) !== 'unknown' ? str(rec(ku[k])['state']) : 'assumed')
+  const basisOf = (k: string): string => {
+    const s = str(rec(ku[k])['state'])
+    if (cantFindOut(k, str(profile[k]), s)) return 'unavailable'
+    return !str(profile[k]) ? 'unknown' : BASIS[s] && s !== 'unknown' && s !== 'unavailable' ? s : 'assumed'
+  }
   const rows = INTAKE.map(([k, label]) => {
     const b = basisOf(k), src = str(rec(ku[k])['source'])
     return `<tr><th>${esc(label)}</th><td>${str(profile[k]) ? rich(str(profile[k])) : '<span class="dim">Not known</span>'}</td>

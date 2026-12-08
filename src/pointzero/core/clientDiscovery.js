@@ -38,8 +38,12 @@ export const BASIS = {
   'known-public': { label: 'Known (public source)', short: 'Public source', icon: 'Globe', known: true, cls: 'border-transparent bg-primary-tint' },
   assumed: { label: 'Assumed', short: 'Assumed', icon: 'CircleHelp', known: false, cls: 'border-transparent bg-provisional-tint' },
   unknown: { label: 'Unknown', short: 'Unknown', icon: 'CircleDashed', known: false, cls: 'border-line-field bg-page' },
+  // Nobody can say (user, 2026-12-08: "how can I report that this is unknown so
+  // the system can ignore it?"). Left out of the percentage, the next step, the
+  // facts worth finding out and the questions to ask. Never the required field.
+  unavailable: { label: "Can't find out", short: "Can't find out", icon: 'CircleSlash', known: false, ignored: true, cls: 'border-line-field bg-subtle' },
 }
-export const BASIS_ORDER = ['known-client', 'known-public', 'assumed', 'unknown']
+export const BASIS_ORDER = ['known-client', 'known-public', 'assumed', 'unknown', 'unavailable']
 
 /**
  * The intake form (§3.1), in the order a person fills it. `weight` is how
@@ -83,10 +87,15 @@ export const isNonAnswer = (value) => NON_ANSWER.test(String(value ?? '').trim()
 /** The basis of one field: an empty field, or one that only says it is missing, is Unknown; a filled one is what you marked, or Assumed until you say. */
 export function basisOf(item, key) {
   const value = String(item?.clientProfile?.[key] ?? '').trim()
-  if (!value || isNonAnswer(value)) return 'unknown'
   const state = item?.knownUnknown?.[key]?.state
-  return state && state !== 'unknown' && BASIS[state] ? state : 'assumed'
+  const missing = !value || isNonAnswer(value)
+  // Can't find out holds only while there is no answer; once you write one, say where it came from.
+  if (missing) return state === 'unavailable' && canBeUnavailable(key) ? 'unavailable' : 'unknown'
+  return state && state !== 'unknown' && state !== 'unavailable' && BASIS[state] ? state : 'assumed'
 }
+
+/** Every fact but the required one may be marked Can't find out. */
+export const canBeUnavailable = (key) => !!FIELD_BY_KEY[key] && !FIELD_BY_KEY[key].required
 
 /** Every intake fact with its state, known first (for the one-square-per-fact meter). */
 export function factUnits(item) {
@@ -107,9 +116,12 @@ export function trackerSummary(item) {
   let known = 0, total = 0
   const open = []
   const optionalOpen = []
+  const unavailable = []
   for (const f of INTAKE_FIELDS) {
     const state = basisOf(item, f.key)
     counts[state]++
+    // A fact nobody can find out is left out of the percentage and of what to ask.
+    if (BASIS[state].ignored) { unavailable.push({ key: f.key, label: f.label }); continue }
     total += f.weight
     if (BASIS[state].known) known += f.weight
     else if (!f.optional) open.push({ key: f.key, label: f.label, ask: f.ask, state, weight: f.weight })
@@ -117,7 +129,7 @@ export function trackerSummary(item) {
   }
   // Unknown before assumed at the same weight: an assumption is at least written down.
   open.sort((a, b) => b.weight - a.weight || (a.state === 'unknown' ? -1 : 1) - (b.state === 'unknown' ? -1 : 1))
-  return { counts, completeness: Math.round((100 * known) / total), worthFindingOut: open.slice(0, 3), optionalOpen, fields: INTAKE_FIELDS.length }
+  return { counts, completeness: total ? Math.round((100 * known) / total) : 0, worthFindingOut: open.slice(0, 3), optionalOpen, unavailable, fields: INTAKE_FIELDS.length }
 }
 
 /** Rules for starting a client project (FR-3's pattern): only the problem is needed, and a short one is fine (usability test, 2026-12-03). */

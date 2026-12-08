@@ -148,7 +148,8 @@ export const FIELDS: readonly FieldSpec[] = [
   // src/pointzero/core/clientDiscovery.js (client name, industry, the problem…).
   { key: 'clientProfile',       column: 'client_profile_json',   kind: 'json', empty: null },
   // Where each intake fact came from: { [field]: { state, source } }, state
-  // 'known-client' | 'known-public' | 'assumed' | 'unknown'. Completeness is
+  // 'known-client' | 'known-public' | 'assumed' | 'unknown' | 'unavailable'
+  // (Can't find out: left out while the field has no answer). Completeness is
   // computed from it by code, never stored.
   { key: 'knownUnknown',        column: 'known_unknown_json',    kind: 'json', empty: {}, sqlDefault: "'{}'" },
   // { enabled, alias }: whether the client's name is masked in prompts, the

@@ -12,7 +12,7 @@ import { ArrowRight } from 'lucide-react'
 import { BASIS, BASIS_ORDER, trackerSummary, factUnits, INTAKE_FIELDS } from '../../core/clientDiscovery.js'
 import { UnitMeter, UnitMark } from '../../design/components/Misc.jsx'
 
-const LEGEND = { 'known-client': 'From client', 'known-public': 'Public source', assumed: 'Assumed', unknown: 'Unknown' }
+const LEGEND = { 'known-client': 'From client', 'known-public': 'Public source', assumed: 'Assumed', unknown: 'Unknown', unavailable: "Can't find out" }
 
 export default function KnownTracker({ item, onFind }) {
   const t = trackerSummary(item)
@@ -32,7 +32,8 @@ export default function KnownTracker({ item, onFind }) {
 
       {/* The legend is also the count of each state. */}
       <ul aria-label="Facts by where they came from" className="grid grid-cols-2 gap-x-4 gap-y-2">
-        {BASIS_ORDER.map((s) => (
+        {/* Can't find out is listed only once something is marked so. */}
+        {BASIS_ORDER.filter((s) => s !== 'unavailable' || t.counts[s] > 0).map((s) => (
           <li key={s} className="flex items-center gap-2">
             <UnitMark state={s} />
             <span className="flex-1 text-caption font-normal text-ink">{LEGEND[s]}</span>
@@ -73,10 +74,15 @@ export default function KnownTracker({ item, onFind }) {
           <p className="text-caption font-normal text-ink-soft">
             {t.optionalOpen.length
               ? `The facts that matter are known. Still open, optional: ${t.optionalOpen.map((o) => o.label).join(', ')}.`
-              : 'Every fact is known. Check them with the client when you meet.'}
+              : t.unavailable.length
+                ? 'Every fact you can find out is known. Check them with the client when you meet.'
+                : 'Every fact is known. Check them with the client when you meet.'}
           </p>
         )}
-        <p className="pt-1 text-caption font-normal text-ink-soft">The percentage is weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.</p>
+        <p className="pt-1 text-caption font-normal text-ink-soft">
+          The percentage is weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.
+          {t.unavailable.length > 0 && ` Left out, because you can't find out: ${t.unavailable.map((u) => u.label).join(', ')}.`}
+        </p>
       </div>
     </section>
   )

@@ -1,5 +1,5 @@
 // src/pointzero/views/path/DownloadArtifact.jsx — "Download: PDF, HTML,
-// Markdown" for one output (user, 2026-12-04). Shown in Your outputs for every
+// Markdown" for one output (user, 2026-12-04). Shown in Outputs for every
 // output that has something in it, and beside the outputs on their own pages
 // (the canvas, the journey map). Nothing shows while the output is empty.
 

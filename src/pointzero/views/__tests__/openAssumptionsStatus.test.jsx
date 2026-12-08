@@ -1,4 +1,4 @@
-// Information registry (was Still to check): the status badge on each row is a picker that saves at once
+// Info registry (was Still to check): the status badge on each row is a picker that saves at once
 // (user, 2026-12-08: "allow users to change the status here"). Made-up data.
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
@@ -16,12 +16,12 @@ function project() {
   return item
 }
 
-describe('Information registry: change the status in the list', () => {
+describe('Info registry: change the status in the list', () => {
   it('saves a hypothesis status and an entry status through save(fn)', () => {
     let item = project()
     const save = vi.fn((fn) => { item = fn(item) })
     render(<OpenAssumptions item={item} goTo={() => {}} save={save} />)
-    fireEvent.click(screen.getByRole('button', { name: /Information registry/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
     const pickers = within(screen.getByRole('dialog')).getAllByRole('combobox', { name: /^Status:/ })
     expect(pickers.length).toBeGreaterThanOrEqual(2)
 
@@ -36,7 +36,7 @@ describe('Information registry: change the status in the list', () => {
 
   it('without save, the badges only show', () => {
     render(<OpenAssumptions item={project()} goTo={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: /Information registry/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Info registry/ }))
     expect(within(screen.getByRole('dialog')).queryAllByRole('combobox')).toHaveLength(0)
   })
 })

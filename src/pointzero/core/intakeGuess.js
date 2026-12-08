@@ -21,7 +21,7 @@ const NEVER = new Set(['clientName', 'problemYours', 'problemClient', 'links'])
 
 /** The fields a guess may fill: empty now, and not one of NEVER. */
 export function guessableFields(item) {
-  return INTAKE_FIELDS.filter((f) => !NEVER.has(f.key) && !String(item?.clientProfile?.[f.key] ?? '').trim())
+  return INTAKE_FIELDS.filter((f) => !NEVER.has(f.key) && !String(item?.clientProfile?.[f.key] ?? '').trim() && item?.knownUnknown?.[f.key]?.state !== 'unavailable')
 }
 
 /** What PointZero asks the model. Facts are masked when Anonymize is on. */

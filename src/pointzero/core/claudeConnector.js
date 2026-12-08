@@ -7,7 +7,7 @@
 // simulated teammate then works as Claude, calling the tools that person's
 // permission allows.
 
-import { roleLabel } from './team.js'
+import { roleLabel, ROLES } from './team.js'
 
 export const CONNECTOR = {
   name: 'pointzero',
@@ -45,10 +45,33 @@ export const configFor = (member) => JSON.stringify({
   mcpServers: { [CONNECTOR.name]: { type: 'http', url: `${CONNECTOR.url}?account=${member.id}` } },
 }, null, 2)
 
-/** One line for the audit: through whose account, with what permission. */
-export const connectedNote = (member) =>
-  `Through ${member.name}'s account, over MCP (simulated). ${roleLabel(member.role)}: ${toolsFor(member.role).map((t) => t.name).join(', ')}.`
+/**
+ * What Claude may do through this account (user, 2026-12-08: "Can the user
+ * customize the claude permission?"): the person's own permission, or a lower
+ * one you chose. Never more than the account: if the person's permission drops
+ * below your choice, Claude drops with it.
+ */
+export function claudeRole(member) {
+  const own = RANK[member?.role] != null ? member.role : 'view'
+  const cap = member?.claudeRole
+  return cap && RANK[cap] != null && RANK[cap] < RANK[own] ? cap : own
+}
+/** The choices for "Claude can": the person's own permission and every lower one. */
+export const claudeRoleOptions = (member) => ROLES.filter((r) => RANK[r.id] <= (RANK[member?.role] ?? 0))
 
-const withoutClaude = (o) => { const out = { ...o }; delete out.claude; return out }
-/** Connect Claude through this member's account, or disconnect it. */
-export const setClaude = (members, id, on) => members.map((m) => (m.id === id ? (on ? { ...m, claude: true } : withoutClaude(m)) : m))
+/** One line for the audit: through whose account, with what permission. */
+export const connectedNote = (member) => {
+  const role = claudeRole(member)
+  const lower = role !== member.role ? ` (${member.name} ${roleLabel(member.role).toLowerCase()})` : ''
+  return `Through ${member.name}'s account, over MCP (simulated). Claude ${roleLabel(role).toLowerCase()}${lower}: ${toolsFor(role).map((t) => t.name).join(', ')}.`
+}
+
+const withoutClaude = (o) => { const out = { ...o }; delete out.claude; delete out.claudeRole; return out }
+/** Connect Claude through this member's account, or disconnect it. `role` limits what Claude can do. */
+export const setClaude = (members, id, on, role = null) => members.map((m) => (m.id === id ? (on ? { ...m, claude: true, ...(role && role !== m.role ? { claudeRole: role } : {}) } : withoutClaude(m)) : m))
+/** Change what Claude can do through a connected account. Choosing the person's own permission clears the limit. */
+export const setClaudeRole = (members, id, role) => members.map((m) => {
+  if (m.id !== id) return m
+  if (!role || role === m.role) { const out = { ...m }; delete out.claudeRole; return out }
+  return { ...m, claudeRole: role }
+})

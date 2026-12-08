@@ -49,11 +49,13 @@ const FACT: Record<FactState, { label: string; fill: string; stroke: string }> =
   'known-public': { label: 'From a public source', fill: PALE, stroke: BRAND },
   assumed: { label: 'Assumed', fill: '#fff', stroke: MUTED },
   unknown: { label: 'Not known', fill: '#fff', stroke: BORDER_LIGHT },
+  unavailable: { label: "Can't find out", fill: BORDER_LIGHT, stroke: MUTED },
 }
 
 export function briefChart(item: Rec): Figure {
   const facts = briefFacts(item)
-  const order: FactState[] = ['known-client', 'known-public', 'assumed', 'unknown']
+  // Can't find out gets a row only when a fact is marked so (user, 2026-12-08).
+  const order: FactState[] = ['known-client', 'known-public', 'assumed', 'unknown', ...(facts.some((f) => f.state === 'unavailable') ? ['unavailable' as const] : [])]
   const rows = order.map((s) => ({ s, list: facts.filter((f) => f.state === s) }))
   const W = 640, rowH = 30
   const body = rows.map((r, i) => {
@@ -65,7 +67,7 @@ export function briefChart(item: Rec): Figure {
   const client = rows[0]!.list.length + rows[1]!.list.length
   return {
     id: 'brief', title: 'Where the brief comes from', points: facts.length,
-    takeaway: `${client} of ${facts.length} brief facts come from the client or a public source; ${rows[2]!.list.length} ${rows[2]!.list.length === 1 ? 'is' : 'are'} assumed and ${rows[3]!.list.length} not known.`,
+    takeaway: `${client} of ${facts.length} brief facts come from the client or a public source; ${rows[2]!.list.length} ${rows[2]!.list.length === 1 ? 'is' : 'are'} assumed and ${rows[3]!.list.length} not known${rows[4] ? `; nobody can find out ${rows[4].list.length}` : ''}.`,
     caption: 'One square per fact in the client brief, by the basis you gave it in Frame.',
     svg: svg(W, rows.length * rowH + 8, body, 'Brief facts by where they came from'),
     table: { head: ['Fact', 'Basis'], rows: facts.map((f) => [briefLabel(f.key), FACT[f.state].label]) },

@@ -870,7 +870,7 @@ function gateCard(s) {
     case 'approve-path': {
       const p = s.plan?.path
       return { step, kind: 'hard', title: 'Approve this path?', proposes: p ? `${p.steps.map((x, i) => `${i + 1}. ${x.name}${x.autoAdded ? ' (needed by another output)' : ''}`).join('; ')}. ${p.text}` : 'The outputs PointZero proposes for this project.', why: step.why,
-        alternatives: 'Skip: Agent .0 stops before creating the project, and you choose your own outputs on the start screen. After the project exists you can change the path any time under Your outputs.', consequences: 'Only these outputs are made, and the analysis runs only the stages they need.' }
+        alternatives: 'Skip: Agent .0 stops before creating the project, and you choose your own outputs on the start screen. After the project exists you can change the path any time under Outputs.', consequences: 'Only these outputs are made, and the analysis runs only the stages they need.' }
     }
     case 'run-analysis': {
       const n = analysisLabel(s.plan?.path).n

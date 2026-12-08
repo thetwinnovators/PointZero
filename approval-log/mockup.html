@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Approval log (Review)</title>
+<style>
+  /* Mockup only, made-up data (practice client "Brightwater Bikes"). Colours are the app's tokens. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --soft:#5C6670; --line:#EBEBEB; --field:#D3D8DC; --subtle:#F3F2F4;
+    --primary:#006E74; --tint:#E8F6F7; --build:#007C3C; --build-tint:#E8F8F3; --drop:#B3211A; --drop-tint:#FFF2F0; --prov:#EDE9DF; --bar:#171D2E;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--subtle); color:var(--ink); font:16px/1.5 "Hanken Grotesk", system-ui, sans-serif; }
+  h2,h3,h4 { font-family:"Public Sans", system-ui, sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  .note { max-width:1180px; margin:24px auto 0; padding:12px 16px; background:var(--prov); border-radius:10px; font-size:14px; }
+  .frame { max-width:1180px; margin:24px auto 48px; display:flex; flex-direction:column; gap:32px; }
+  .label { font-size:14px; color:var(--soft); margin:0 0 8px; }
+  .muted { color:var(--soft); font-size:14px; }
+  svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* Tab strip, as it is today */
+  .tabs { display:flex; gap:28px; background:var(--tint); padding:12px 24px; border-radius:10px; font-size:14px; overflow-x:auto; }
+  .tabs span { white-space:nowrap; }
+
+  section.box { background:var(--page); border-radius:10px; padding:24px; box-shadow:0 1px 2px rgba(0,0,0,.06); display:flex; flex-direction:column; gap:16px; }
+  .sh { display:flex; align-items:center; gap:8px; }
+  .sh h3 { font-size:20px; }
+  .lead { font-size:18px; margin:0; }
+  button { font:inherit; cursor:pointer; }
+  .btn { height:40px; padding:0 16px; border-radius:0; font-weight:600; font-size:16px; border:1px solid transparent; display:inline-flex; align-items:center; gap:8px; }
+  .btn.sm { height:32px; padding:0 12px; font-size:14px; }
+  .btn.primary { background:var(--primary); color:#fff; }
+  .btn.tertiary { background:transparent; color:var(--primary); }
+  .btn:focus-visible, .pill:focus-visible, a:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+
+  /* The new block */
+  .new { outline:2px dashed var(--primary); outline-offset:8px; border-radius:10px; }
+  .pills { display:flex; flex-wrap:wrap; gap:8px; }
+  .pill { height:32px; padding:0 12px; border-radius:20px; border:1px solid var(--field); background:var(--page); color:var(--ink); font-size:14px; display:inline-flex; align-items:center; gap:6px; }
+  .pill[aria-pressed="true"] { background:var(--tint); border-color:var(--primary); color:var(--primary); font-weight:600; }
+  .pill .n { color:var(--soft); font-weight:400; }
+  ol.log { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
+  ol.log li { display:grid; grid-template-columns:120px minmax(0,1fr) auto; gap:16px; align-items:start; padding:14px 0; border-bottom:1px solid var(--line); }
+  .out { height:24px; padding:0 10px; border-radius:20px; font-size:14px; display:inline-flex; align-items:center; gap:4px; width:max-content; }
+  .out.ok { background:var(--build-tint); color:var(--build); }
+  .out.ed { background:var(--tint); color:var(--primary); }
+  .out.rj { background:var(--drop-tint); color:var(--drop); }
+  .out.so { background:var(--bar); color:#fff; }
+  .what { margin:0; color:var(--heading); }
+  .meta { margin:2px 0 0; font-size:14px; color:var(--soft); }
+  a.go { color:var(--primary); font-weight:600; font-size:16px; text-decoration:none; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+  a.go:hover { text-decoration:underline; }
+  details.diff { margin-top:6px; }
+  details.diff summary { font-size:14px; color:var(--primary); font-weight:600; cursor:pointer; }
+  .ba { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; font-size:14px; }
+  .ba p { margin:0; padding:6px 10px; border:1px solid var(--line); border-radius:10px; }
+  .ba .k { border:0; padding:0 0 2px; color:var(--soft); }
+  .more { display:flex; justify-content:space-between; align-items:center; }
+
+  /* Part B: the stamp where the content lives */
+  .reg { display:flex; flex-direction:column; border-top:1px solid var(--line); }
+  .reg .r { padding:14px 0; border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:6px; }
+  .reg .r.hl { background:var(--tint); margin:0 -12px; padding:14px 12px; border-radius:10px; }
+  .stamp { font-size:14px; color:var(--soft); display:inline-flex; align-items:center; gap:6px; }
+  .stamp a { color:var(--primary); font-weight:600; text-decoration:none; }
+</style>
+</head>
+<body>
+<p class="note">Mockup, made-up data. The dashed outline marks what is new; everything else is as it is today. Part B is optional: a small stamp on the approved item itself, linking back to the log.</p>
+
+<div class="frame">
+
+  <div>
+    <p class="label">Part A: the Review tab, after everything is reviewed</p>
+    <div class="tabs" aria-hidden="true"><span>Frame</span><span>Problem Definition</span><span>Business Understanding</span><span>Users &amp; intents</span><span>CX &amp; UX research</span><span>Analyze</span><span>Hypotheses &amp; validation plan</span><span>Decide</span><span>Build</span></div>
+  </div>
+
+  <section class="box">
+    <div class="sh"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><h3>Review</h3></div>
+    <p style="margin:0">Nothing is waiting for you.</p>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span>Everything is reviewed.</span><button class="btn primary sm" type="button"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Sign off the review</button></div>
+
+    <div class="new" style="display:flex;flex-direction:column;gap:16px;margin-top:16px">
+      <div class="sh"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><h3>Approval log</h3></div>
+      <p class="lead">23 decisions: 17 approved, 4 edited, 2 rejected. Each one links to where the content lives now.</p>
+      <div class="pills" role="group" aria-label="Show">
+        <button class="pill" type="button" aria-pressed="true">All <span class="n">23</span></button>
+        <button class="pill" type="button" aria-pressed="false">Approved <span class="n">17</span></button>
+        <button class="pill" type="button" aria-pressed="false">Edited <span class="n">4</span></button>
+        <button class="pill" type="button" aria-pressed="false">Rejected <span class="n">2</span></button>
+      </div>
+
+      <ol class="log">
+        <li>
+          <span class="out ok">Approved</span>
+          <div><p class="what">Problem statement</p><p class="meta">8 Dec 2026, 14:02, by you</p></div>
+          <a class="go" href="#">Problem Definition <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </li>
+        <li>
+          <span class="out ed">Edited</span>
+          <div>
+            <p class="what">Hypothesis: riders book a service online when same-day slots are shown</p>
+            <p class="meta">8 Dec 2026, 13:47, by you</p>
+            <details class="diff"><summary>Before and after</summary>
+              <div class="ba"><div><p class="k">Before (Agent .0 draft)</p><p>Riders prefer booking online.</p></div><div><p class="k">After (yours)</p><p>Riders book a service online when same-day slots are shown.</p></div></div>
+            </details>
+          </div>
+          <a class="go" href="#">Hypotheses &amp; validation plan <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </li>
+        <li>
+          <span class="out ok">Approved</span>
+          <div><p class="what">Assumption: most bookings come in by phone</p><p class="meta">8 Dec 2026, 13:40, by you</p></div>
+          <a class="go" href="#">Info registry <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </li>
+        <li>
+          <span class="out ok">Approved</span>
+          <div><p class="what">Stage 3: Analyze, after a re-run</p><p class="meta">7 Dec 2026, 17:15, by you</p></div>
+          <a class="go" href="#">Analyze <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </li>
+        <li>
+          <span class="out rj">Rejected</span>
+          <div><p class="what">Canvas card: weekend demand spikes</p><p class="meta">7 Dec 2026, 16:58, by you. The draft was removed, so there is nothing to link to.</p></div>
+          <span class="muted">Removed</span>
+        </li>
+      </ol>
+      <div class="more"><span class="muted">Showing the 5 newest</span><button class="btn tertiary sm" type="button">Show all 23</button></div>
+    </div>
+  </section>
+
+  <div>
+    <p class="label">Part B (optional): where the link lands. Hypotheses &amp; validation plan, the item highlighted, with a stamp linking back</p>
+    <section class="box">
+      <div class="sh"><h3>Register</h3></div>
+      <div class="reg">
+        <div class="r"><p class="what" style="margin:0">Riders choose a shop by how fast it can fit them in.</p><span class="stamp">Written by you</span></div>
+        <div class="r hl"><p class="what" style="margin:0">Riders book a service online when same-day slots are shown.</p>
+          <span class="stamp"><svg class="i" viewBox="0 0 24 24" style="color:var(--build)"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Approved with edits on 8 Dec 2026 by you. <a href="#">See in Approval log</a></span></div>
+        <div class="r"><p class="what" style="margin:0">Price is not the main reason riders switch shops.</p><span class="stamp">Agent .0 draft, waiting in Review</span></div>
+      </div>
+    </section>
+  </div>
+
+</div>
+</body>
+</html>

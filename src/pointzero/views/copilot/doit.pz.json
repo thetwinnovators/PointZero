@@ -862,7 +862,7 @@
         "page.sprint.review"
       ],
       "help": "You approve it at Approve the path, before the project is created.",
-      "explain": "The path comes from PointZero's rules, not from Agent .0. Change it after under Your outputs."
+      "explain": "The path comes from PointZero's rules, not from Agent .0. Change it after under Outputs."
     },
     {
       "id": "doit.plan.left",
@@ -876,7 +876,7 @@
         "page.sprint.build",
         "page.sprint.review"
       ],
-      "help": "Make, regenerate or keep these from Your outputs, and review drafts in Review.",
+      "help": "Make, regenerate or keep these from Outputs, and review drafts in Review.",
       "explain": "Agent .0 follows the saved path and never changes it, and it does not remake an out-of-date output without you."
     },
     {

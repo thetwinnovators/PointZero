@@ -46,12 +46,14 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
 // One square per thing counted, never a horizontal bar (user, 2026-12-08: "no
 // horizontal bar graphs any where"). Shape and fill carry the state, so it is
 // never colour alone: solid (from the client, or done), ring (public source),
-// dashed (assumed, or unknown when empty). Each square names its thing on hover.
+// dashed (assumed, or unknown when empty), grey (can't find out). Each square
+// names its thing on hover.
 const UNIT_MARK = {
   'known-client': 'bg-primary',
   'known-public': 'border border-primary bg-primary-tint',
   assumed: 'border border-dashed border-ink-soft bg-park-tint',
   unknown: 'border border-dashed border-ink-muted bg-page',   // 3.1:1 on white, the floor for a mark
+  unavailable: 'border border-ink-muted bg-line-field',       // can't find out: left out of the percentage
   done: 'bg-primary',
   open: 'border border-ink-muted bg-page',
 }

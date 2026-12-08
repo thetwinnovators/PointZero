@@ -23,7 +23,7 @@ import AttachmentsPanel from '../sprint/AttachmentsPanel.jsx'
 import { attachmentInfo } from '../../core/api.js'
 import { markYou } from '../../core/provenance.js'
 import {
-  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS, maskClient, isNonAnswer,
+  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, canBeUnavailable, clientProjectTitle, DEFAULT_ALIAS, maskClient, isNonAnswer,
 } from '../../core/clientDiscovery.js'
 import { SourcePicker, SourceLine } from './SourcePicker.jsx'
 import KnownTracker from './KnownTracker.jsx'
@@ -203,7 +203,9 @@ export default function FramePhase({ s }) {
                 const empty = !value.trim()
                 const missing = !empty && isNonAnswer(value)
                 const stored = ku[f.key]?.state
-                const chosen = isGuess(item, f.key) ? 'assumed-ai' : (stored && stored !== 'unknown' ? stored : 'assumed')
+                const cannot = state === 'unavailable'
+                // Can't find out shows only while there is no answer (core/clientDiscovery.js basisOf).
+                const chosen = cannot ? 'unavailable' : isGuess(item, f.key) ? 'assumed-ai' : (stored && stored !== 'unknown' && stored !== 'unavailable' ? stored : 'assumed')
                 return (
                   <div key={f.key} className={`flex min-w-0 flex-col gap-2 ${f.multiline ? 'col-span-full' : ''}`}>
                     <Input
@@ -211,9 +213,10 @@ export default function FramePhase({ s }) {
                       data-pz-entity-id={f.key}
                       label={f.label}
                       // Where it came from: one chip beside the label (UX review X1, user 2026-12-08).
-                      aside={empty
+                      // An empty fact keeps a chip too, so it can be marked Can't find out (user, 2026-12-08).
+                      aside={empty && f.required
                         ? <BasisBadge state="unknown" short />
-                        : <SourcePicker pzId="frame.intake.basis" fieldLabel={f.label} value={chosen} unknown={missing} onChange={(v) => setBasis(f.key, v)} />}
+                        : <SourcePicker pzId="frame.intake.basis" fieldLabel={f.label} value={chosen} unknown={(empty || missing) && !cannot} allowUnavailable={canBeUnavailable(f.key)} onChange={(v) => setBasis(f.key, v)} />}
                       required={!!f.required}
                       rows={f.multiline ? 3 : undefined}
                       value={value}
@@ -225,7 +228,10 @@ export default function FramePhase({ s }) {
                       onBlur={() => settle(f.key)}
                       className={f.multiline ? 'resize-y' : ''}
                     />
-                    {missing && (
+                    {cannot && (
+                      <p data-pz-id="frame.intake.unavailable" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">Marked Can&apos;t find out. PointZero leaves it out of what you know and stops suggesting it. If you learn it, write it here and say where it came from.</p>
+                    )}
+                    {missing && !cannot && (
                       <p data-pz-id="frame.intake.missing" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">This only says the answer is missing, so it counts as Unknown. Ask the client.</p>
                     )}
                     {!empty && !missing && state === 'known-client' && ku[f.key]?.source && (

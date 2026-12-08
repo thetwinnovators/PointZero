@@ -134,7 +134,7 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
                     ) : (
                       <span className="text-body font-medium text-ink">{num} {st.label}</span>
                     )}
-                    <span className="text-caption font-normal text-ink-soft">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Your outputs' : target ? '' : st.key === 'stage1' ? ' · read it in Define' : ' · read it in Decide'}</span>
+                    <span className="text-caption font-normal text-ink-soft">{m.word}{st.state === 'skipped' ? ': add it with Edit path under Outputs' : target ? '' : st.key === 'stage1' ? ' · read it in Define' : ' · read it in Decide'}</span>
                   </div>
                   {(st.state === 'done' && !isRunning) && (
                     <Button pzId="analyse.run.retry-stage" data-pz-entity-id={st.key} variant="tertiary" size="icon" icon={RotateCcw} aria-label={`Re-run ${st.label}`} title="Re-run this stage" onClick={() => s.run({ only: [st.key] })} disabled={!!s.generating} />
@@ -217,7 +217,7 @@ function StageSlot({ s, keys, children }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-muted p-4">
       <p className="text-body text-ink">
-        {isRunning ? 'This stage is being generated…' : st.state === 'not-started' ? 'Not generated yet.' : st.state === 'skipped' ? 'Not in your path. Add it with Edit path under Your outputs.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
+        {isRunning ? 'This stage is being generated…' : st.state === 'not-started' ? 'Not generated yet.' : st.state === 'skipped' ? 'Not in your path. Add it with Edit path under Outputs.' : (STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing)}
       </p>
       <p className="text-caption font-normal text-ink-soft">Expected: {STAGE_EXPECTED[keys.at(-1)]}</p>
     </div>

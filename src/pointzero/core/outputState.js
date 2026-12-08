@@ -217,7 +217,7 @@ export function homeOf(item, key) {
  * The outputs this project uses: every step on its path that is not skipped,
  * plus anything it already holds, so curating never hides work (user,
  * 2026-12-07: "curate the tabs and customize the sub tabs to the user's
- * intentions"). Edit path under Your outputs adds or removes them.
+ * intentions"). Edit path under Outputs adds or removes them.
  */
 export function outputsInUse(item) {
   const plan = planOf(item)
@@ -274,7 +274,7 @@ export function statusOf(item, key, env = {}) {
 }
 
 /**
- * The Your outputs panel's rows (CP-13): every step on the path, in order,
+ * The Outputs panel's rows (CP-13): every step on the path, in order,
  * with its status, where it is shown, and whether you chose it or it was
  * added because another output needs it.
  */
@@ -287,7 +287,7 @@ export function outputRows(item, env = {}) {
   }))
 }
 
-/** Counts per status, for the panel's button ("Your outputs: 3 of 5 done"). */
+/** Counts per status, for the panel's button ("Outputs: 3 of 5 done"). */
 export function outputCounts(item, env = {}) {
   const rows = outputRows(item, env).filter((r) => !r.skip)
   const by = (st) => rows.filter((r) => r.status === st).length

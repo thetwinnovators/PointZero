@@ -167,13 +167,17 @@ export function findings(item: Rec, max = 5): Finding[] {
 // ── Brief, scope and summary ────────────────────────────────────────────────
 
 export const BRIEF_KEYS = ['clientName', 'industry', 'size', 'geography', 'problemYours', 'problemClient', 'asked', 'success', 'deadlines', 'stakeholders', 'channels', 'links']
-export type FactState = 'known-client' | 'known-public' | 'assumed' | 'unknown'
+export type FactState = 'known-client' | 'known-public' | 'assumed' | 'unknown' | 'unavailable'
+// The app's non-answers (src/pointzero/core/clientDiscovery.js NON_ANSWER): "Not specified in the document", "TBC".
+const NON_ANSWER = /^(?:not\s+(?:specified|stated|mentioned|given|provided|known|available|clear)|unknown|unspecified|n\/?a|none given|tbd|tbc|to be (?:confirmed|determined)|-+|\?+)(?:\b|$)/i
+/** Can't find out (user, 2026-12-08): marked so, with no answer written. Never the problem in your words. */
+export const cantFindOut = (k: string, v: string, s: string): boolean => s === 'unavailable' && k !== 'problemYours' && (!v || NON_ANSWER.test(v))
 export function briefFacts(item: Rec): Array<{ key: string; state: FactState }> {
   const p = rec(item['clientProfile']), ku = rec(item['knownUnknown'])
   return BRIEF_KEYS.map((k) => {
     const v = str(p[k])
     const s = str(rec(ku[k])['state'])
-    const state: FactState = !v || /^n\/?a$/i.test(v) ? 'unknown' : s === 'known-client' || s === 'known-public' ? s : 'assumed'
+    const state: FactState = cantFindOut(k, v, s) ? 'unavailable' : !v || /^n\/?a$/i.test(v) ? 'unknown' : s === 'known-client' || s === 'known-public' ? s : 'assumed'
     return { key: k, state }
   })
 }

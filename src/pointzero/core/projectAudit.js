@@ -92,7 +92,7 @@ export function projectAudit(item, log = []) {
   const d = item.disposition
   if (d?.value) add({ at: d.decidedAt, actor: 'you', kind: 'decision', title: `Decided: ${DISPOSITION[d.value] ?? d.value}`, body: clip(d.reason), where: 'Decide' })
   const path = item.pathPlan
-  if (path?.approvedAt) add({ at: path.approvedAt, actor: path.approvedBy === 'copilot' ? 'agent' : 'you', kind: 'decision', title: 'Approved the path', body: `${(path.steps ?? []).filter((s) => !s.skip).length} outputs`, where: 'Your outputs' })
+  if (path?.approvedAt) add({ at: path.approvedAt, actor: path.approvedBy === 'copilot' ? 'agent' : 'you', kind: 'decision', title: 'Approved the path', body: `${(path.steps ?? []).filter((s) => !s.skip).length} outputs`, where: 'Outputs' })
 
   // Evidence on the pillars.
   for (const [name, p] of Object.entries(item.stage5?.pillars ?? {})) {
