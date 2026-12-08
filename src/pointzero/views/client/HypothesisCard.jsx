@@ -14,6 +14,7 @@ import { STATUS, STATUS_ORDER, RISKS, typeLabel, confidenceOf, priorityOf, basis
 import HypothesisBadge from './HypothesisBadge.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
+import SourceDocs from './SourceDocs.jsx'
 
 const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))
 const EFFECT_WORD = { confirms: 'confirms it', contradicts: 'contradicts it', changes: 'changes it', none: 'no effect on it' }
@@ -36,7 +37,7 @@ function Fact({ label, icon: Icon, children }) {
  * onEdit(open), onSave(fields), onStatus(status), onOutcome(text), onRisk(risk),
  * onAccept(text?), onReject(), onDelete().
  */
-export default function HypothesisCard({ h, refLabel = null, answers = [], lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
+export default function HypothesisCard({ item = null, h, refLabel = null, answers = [], lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
   const [confirm, setConfirm] = useState(false)
   const card = useRef(null)
   const [outcome, setOutcome] = useState(h.outcome ?? '')
@@ -109,11 +110,14 @@ export default function HypothesisCard({ h, refLabel = null, answers = [], lit =
           <Button pzId="validate.hypothesis.accept" data-pz-entity-id={h.id} variant="secondary" size="sm" icon={Check} onClick={() => onAccept()}>Accept</Button>
           <Button pzId="validate.hypothesis.edit" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => onEdit(true)}>Edit, then accept</Button>
           <Button pzId="validate.hypothesis.reject" data-pz-entity-id={h.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
+          <span className="ml-auto"><SourceDocs item={item} files={h.basis?.files} pzId="validate.hypothesis.source" /></span>
         </div>
       )}
 
       {!editing && !pending && (
         <div className="mt-auto flex flex-col gap-3 border-t border-line pt-3">
+          {/* The client document it came from, when it came from one (user, 2026-12-08). */}
+          <SourceDocs item={item} files={h.basis?.files} pzId="validate.hypothesis.source" />
           <div className="flex flex-wrap items-end gap-4">
             <div className="flex flex-col gap-1.5">
               <span className="text-caption text-ink-soft" id={`risk-${h.id}`}>Risk if it is wrong</span>

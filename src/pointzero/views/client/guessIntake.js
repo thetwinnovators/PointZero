@@ -1,4 +1,4 @@
-// src/pointzero/views/client/guessIntake.js — runs "Guess the rest" in Frame
+// src/pointzero/views/client/guessIntake.js — runs "Guess the rest" in Define
 // (core/intakeGuess.js) through Ollama on this computer, the same way the
 // section drafts do. What the model is sent is masked when Anonymize is on.
 

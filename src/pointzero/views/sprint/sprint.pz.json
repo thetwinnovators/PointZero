@@ -1,10 +1,20 @@
 {
   "pages": [
     {
-      "id": "page.sprint.define",
+      "id": "page.sprint.frame",
       "title": "Define",
+      "route": "/sprints/:id?phase=frame",
+      "purpose": "The first tab of an idea project: say what you want to do, and add the files that help. Problem definition, the analysis and Agent .0 read both.",
+      "phase": "Define",
+      "prerequisites": [
+        "A sprint created from the home page"
+      ]
+    },
+    {
+      "id": "page.sprint.define",
+      "title": "Problem definition",
       "route": "/sprints/:id?phase=define",
-      "purpose": "State and pressure-test the problem: the problem statement, follow-up questions, the discovery interview and intent-driven discovery.",
+      "purpose": "Pressure-test the problem: the framing, follow-up questions, the discovery interview and intent-driven discovery.",
       "phase": "Define",
       "prerequisites": [
         "A sprint created from the home page"
@@ -113,6 +123,17 @@
       ],
       "help": "Double-click the name to change it. Press Enter to save or Escape to keep the old name.",
       "explain": "Enter or leaving the box saves; Escape keeps the old name. A name you type is marked as yours."
+    },
+    {
+      "id": "frame.continue",
+      "label": "Continue to Problem definition",
+      "description": "The button at the end of Define, in an idea project.",
+      "does": "Opens Problem definition, where the discovery questions and the framing are.",
+      "appearsOn": [
+        "page.sprint.frame"
+      ],
+      "help": "Say what you want to do first; files are optional.",
+      "explain": "Problem definition reads what you wrote in Define."
     }
   ]
 }

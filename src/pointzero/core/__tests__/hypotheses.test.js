@@ -153,7 +153,7 @@ describe('words for Agent .0 and the screen (test 6)', () => {
   })
   it('says where it came from', () => {
     expect(basisText({ basis: { kind: 'public', source: { name: 'NHS digital report', date: '2026-03-01' } } })).toBe('NHS digital report, 2026-03-01')
-    expect(basisText({ basis: { kind: 'model', fields: ['industry'], files: [{ name: 'brief.txt' }] } })).toBe("the model's inference from Frame; facts: industry; file: brief.txt")
+    expect(basisText({ basis: { kind: 'model', fields: ['industry'], files: [{ name: 'brief.txt' }] } })).toBe("the model's inference from Define; facts: industry; file: brief.txt")
   })
 })
 
@@ -177,7 +177,7 @@ describe('the next step (CD-2, D3)', () => {
     expect(nextClientAction(item)).toMatchObject({ id: 'review-drafts', label: 'Review 1 drafted hypothesis' })
     const accepted = acceptDraft(item, register(item)[0].id)
     // D4: personas from the user intents, a journey for one, then research questions.
-    expect(nextClientAction(accepted)).toMatchObject({ id: 'draft-personas', onScreen: 'users' })
+    expect(nextClientAction(accepted)).toMatchObject({ id: 'draft-personas', onScreen: 'business' })
     const { item: withP, entry: p } = addEntry(accepted, 'personas', { text: 'Shift worker on repeat medication' })
     expect(nextClientAction(withP)).toMatchObject({ id: 'draft-journey', phase: 'research', onScreen: 'research' })
     const withJ = addEntry(withP, 'journeys', { kind: 'stage', personaId: p.id, text: 'Asks for a refill' }).item

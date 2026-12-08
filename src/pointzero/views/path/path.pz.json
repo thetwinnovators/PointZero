@@ -37,7 +37,7 @@
     {
       "id": "path.first",
       "label": "Step 1 of your path",
-      "description": "What happens first when the project opens: the discovery questions for an idea, Frame for a client.",
+      "description": "What happens first when the project opens: the discovery questions for an idea, Define for a client.",
       "does": "Shows the first step before the outputs, so the start button does what the page says.",
       "appearsOn": [
         "page.home"
@@ -1389,8 +1389,8 @@
     },
     {
       "id": "outputs.rerun",
-      "label": "Draft from Frame",
-      "description": "Draft from Frame, on a stale output card in a client project.",
+      "label": "Draft from Define",
+      "description": "Draft from Define, on a stale output card in a client project.",
       "does": "Drafts that output again from what the project holds now, and opens its phase.",
       "appearsOn": [
         "page.sprint.define",

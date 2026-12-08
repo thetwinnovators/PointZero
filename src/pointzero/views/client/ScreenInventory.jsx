@@ -5,7 +5,7 @@
 // Markdown or CSV, masked when Anonymize is on, with the cover note that it
 // holds hypotheses to validate (CD-5).
 
-import { FileDown, LayoutList } from 'lucide-react'
+import { FileDown, LayoutList, Plus } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import { screenInventory, inventoryMarkdown, inventoryCsv, COVER_NOTE } from '../../core/discovery.js'
@@ -16,7 +16,7 @@ import { STATUS_ORDER, STATUS } from '../../core/hypotheses.js'
 const statusKey = (label) => STATUS_ORDER.find((k) => STATUS[k].label === label) ?? 'assumed'
 
 /** `onOpen(id)` opens a UI intent on the map, to link it or add a check (user, 2026-12-08: no dead ends). */
-export default function ScreenInventory({ item, onOpen = null }) {
+export default function ScreenInventory({ item, onOpen = null, onAdd = null }) {
   const rows = screenInventory(item)
   // A missing link names what is missing and offers the intent to fix it.
   const missing = (r, text, label) => (
@@ -30,7 +30,8 @@ export default function ScreenInventory({ item, onOpen = null }) {
   )
   const base = `${fileName(item)}-screen-inventory`
   if (!rows.length) {
-    return <EmptyState icon={LayoutList} title="No screens yet">Add UI intents (what a screen or step must let the user do), or draft intents from Frame. Each becomes a row here.</EmptyState>
+    return <EmptyState icon={LayoutList} title="No screens yet"
+      action={onAdd && <Button pzId="users.inventory.add" variant="secondary" size="sm" icon={Plus} onClick={onAdd}>Add a UI intent</Button>}>Add UI intents (what a screen or step must let the user do), or draft intents from Define. Each becomes a row here.</EmptyState>
   }
   return (
     <section aria-labelledby="inv-h" data-pz-id="users.inventory" className="flex flex-col gap-3">

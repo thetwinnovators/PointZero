@@ -199,13 +199,16 @@ export function homeOf(item, key) {
   const { kind, ref } = o.makes
   if (isClientProject(item)) {
     if (kind === 'section') return ref === 'clientProfile' ? 'frame' : ref === 'hypotheses' ? 'validate' : SECTIONS[ref]?.phase ?? null
-    if (kind === 'view') return 'users'
+    // The empathy map is on each persona, in Business & users (user, 2026-12-08).
+    if (kind === 'view') return 'business'
     // The idea phases are tabs on a client project whose path needs them (user,
-    // 2026-12-07): the framing and the discovery questions in Define the
+    // 2026-12-07): the framing and the discovery questions in Problem definition the
     // problem, the analysis outputs in Analyse, Decide and Build.
     if (kind === 'stage' && ref === 'stage1') return 'define'
+    // The user interview is in CX & UX research (user, 2026-12-08).
+    if (kind === 'generator' && ref === 'followUpQuestions') return 'research'
   }
-  // Personas and their empathy maps are in Define (user, 2026-12-03).
+  // Personas and their empathy maps are in Problem definition (user, 2026-12-03).
   if (!isClientProject(item) && (kind === 'view' || (kind === 'section' && ref === 'personas'))) return 'define'
   if (kind === 'stage') return ref === 'stage5' ? 'decide' : 'analyse'
   if (kind === 'research') return 'decide'

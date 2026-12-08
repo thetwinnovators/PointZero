@@ -65,6 +65,21 @@ describe('workspace', () => {
     expect(screen.getByRole('button', { name: 'Re-run all stages' })).toBeTruthy()
   })
 
+  it('Define is the first tab: what you want to do and the files; Problem definition comes next', async () => {
+    store.items = [{ id: 's1', title: 'Gym churn', problemStatement: '', status: 'draft' }]
+    open('/sprints/s1')
+    await screen.findByText('Gym churn', { selector: 'h1' })
+    const tabs = screen.getAllByRole('tab').map((t) => t.textContent)
+    expect(tabs[0]).toMatch(/Define/)
+    expect(tabs[1]).toMatch(/Problem definition/)
+    // No statement yet: Define is where the project opens.
+    expect(screen.getByRole('tab', { name: /Define/, selected: true })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'What you want to do' })).toBeTruthy()
+    expect(document.querySelector('[data-pz-id="define.files.attach"], [data-pz-id="define.files.input"]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Continue to Problem definition/ }))
+    expect(screen.getByTestId('where').textContent).toBe('/sprints/s1?phase=define')
+  })
+
   it('Define has an answer box under each follow-up question, in two columns, saved as you type', async () => {
     store.items = [sprint({ followUpQuestions: '1. WHO: Who has the problem?\n2. COST: What does it cost them?' })]
     open('/sprints/s1?phase=define')
@@ -95,11 +110,17 @@ describe('workspace', () => {
     expect(within(card).queryByRole('button', { name: 'Answer again' })).toBeNull()
   })
 
-  it('Build gives implementation prompts for the chosen tool, and the complete PRD only at 70 or more', async () => {
+  it('Build gives the launch readiness tasks with their AI prompts for the chosen tool, and the complete PRD only at 70 or more', async () => {
     store.items = [sprint({ stage5: { pillars: Object.fromEntries(NAMES.map((n) => [n, { score: 6, evidence: [draft(n)] }])) }, stage3: [{ title: 'Churn alert', pitch: 'Warns before a member leaves.', v1Scope: 'Import visits; flag lapsing members' }] })]
     open('/sprints/s1?phase=build')
-    const list = await screen.findByRole('list', { name: 'Implementation prompts' })
-    expect(within(list).getAllByRole('listitem')).toHaveLength(7)
+    const list = await screen.findByRole('list', { name: 'Launch readiness tasks' })
+    expect(list.querySelectorAll('[data-pz-id="build.handoff.prompt"]')).toHaveLength(8)
+    // The first task is open: its purpose, its subtasks, then its AI prompt.
+    expect(within(list).getByRole('heading', { name: 'Purpose' })).toBeTruthy()
+    expect(within(list).getByText('Paste the brief exactly as written')).toBeTruthy()
+    expect(within(list).getByRole('heading', { name: 'AI prompt for Claude Code' })).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: /Put v1 online/ }))
+    expect(within(list).getByText('Choose where it runs, with your yes')).toBeTruthy()
     expect(within(list).getByText('Save the project brief as CLAUDE.md')).toBeTruthy()
     expect(within(list).getByText('Build capability 2 of 2: flag lapsing members')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Coding tool'), { target: { value: 'cursor' } })
@@ -125,7 +146,7 @@ describe('workspace', () => {
     const verdict = (await screen.findAllByText('Validate'))[0]
     expect(verdict).toBeTruthy()
     expect(screen.getByText(/meets the BUILD bar, but the scores carry no recorded evidence|only 0% of pillars/)).toBeTruthy()
-    expect(screen.getByText(/No outside evidence yet for any of the 5 pillars\. BUILD needs it on 60% of them, so 3 more/)).toBeTruthy()
+    expect(screen.getByText(/No outside evidence yet for any of the 5 pillars\. Build also needs outside evidence on at least 3 of the 5 pillars, so 3 more/)).toBeTruthy()
   })
 
   it('confirming sources is a click per source; the verdict moves to Build in code and is saved', async () => {

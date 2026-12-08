@@ -1,4 +1,4 @@
-// src/pointzero/views/client/sourceText.js — a Frame fact's source line, shortened.
+// src/pointzero/views/client/sourceText.js — a Define fact's source line, shortened.
 
 /** "From Workshop Brief…Comments.docx, read 7 Dec" from a stored source line; the full line goes in the tooltip. */
 export function shortSource(source) {

@@ -2,22 +2,22 @@
   "pages": [
     {
       "id": "page.client.business",
-      "title": "Business Understanding",
+      "title": "Business & users",
       "route": "/sprints/:id?phase=business",
-      "purpose": "Phase 2 of Understand a client: the business model as Business Model Canvas cards, how work flows from request to delivery, and who has a say. Each entry is a labelled hypothesis; you add them or have the model draft them from Frame, and turn the ones that matter into hypotheses to check.",
-      "phase": "Frame",
+      "purpose": "Phase 2 of Understand a client: the business model as Business Model Canvas cards, how work flows from request to delivery, who has a say, and personas linked to user intents. Each entry is a labelled hypothesis; you add them or have the model draft them from Define, and turn the ones that matter into hypotheses to check.",
+      "phase": "Define",
       "prerequisites": [
-        "A client project with the problem described in Frame"
+        "A client project with the problem described in Define"
       ]
     },
     {
       "id": "page.client.users",
-      "title": "Users & intents",
+      "title": "Intent discovery",
       "route": "/sprints/:id?phase=users",
-      "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; personas linked to user intents; and a screen inventory built from the UI intents.",
-      "phase": "Frame",
+      "purpose": "Phase 3 of Understand a client: business, user and UI intents linked in an intent map, with the gaps PointZero finds in the links and the conflicts you mark; the Value Proposition Canvas; and a screen inventory built from the UI intents.",
+      "phase": "Define",
       "prerequisites": [
-        "A client project with the problem described in Frame"
+        "A client project with the problem described in Define"
       ]
     },
     {
@@ -25,9 +25,9 @@
       "title": "CX & UX research",
       "route": "/sprints/:id?phase=research",
       "purpose": "Phase 4 of Understand a client: a journey map per persona (stages by lanes, each cell labelled, with an emotion line), the pain point map with the severity you set, a heuristic review of the interface you describe, and a research plan built by code from the questions you accept. All of it is hypotheses until checked with real users.",
-      "phase": "Frame",
+      "phase": "Define",
       "prerequisites": [
-        "A client project with the problem described in Frame",
+        "A client project with the problem described in Define",
         "Accepted personas, for journey maps"
       ]
     }
@@ -35,9 +35,9 @@
   "components": [
     {
       "id": "business.section",
-      "label": "Business model, Operations, Stakeholders",
-      "description": "The switch at the top of Business Understanding.",
-      "does": "Shows the Canvas, the operations steps or the stakeholder map.",
+      "label": "Business model, Operations, Stakeholders, Personas",
+      "description": "The switch at the top of Business & users.",
+      "does": "Shows the Canvas, the operations steps, the stakeholder map or the personas.",
       "appearsOn": [
         "page.client.business"
       ],
@@ -46,9 +46,9 @@
     },
     {
       "id": "business.draft",
-      "label": "Draft from Frame",
-      "description": "The button at the top of Business Understanding.",
-      "does": "Has the local model draft the part you are looking at (Canvas cards, operations steps or stakeholders) from Frame and the files you let it read. Each draft is Pending review.",
+      "label": "Draft from Define",
+      "description": "The button at the top of Business & users.",
+      "does": "Has the local model draft the part you are looking at (Canvas cards, operations steps or stakeholders) from Define and the files you let it read. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
         "page.client.business"
@@ -56,7 +56,7 @@
       "terms": [
         "hypothesis"
       ],
-      "help": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "help": "Select Draft from Define, then accept, edit or reject each draft.",
       "explain": "The model only proposes. Drafts count for nothing until you accept them, and the client's name is masked first when Anonymize is on."
     },
     {
@@ -72,14 +72,58 @@
     },
     {
       "id": "business.add",
-      "label": "Add a step or Add a stakeholder",
-      "description": "The button beside Draft from Frame on Operations and Stakeholders.",
-      "does": "Opens a form to add an operations step or a stakeholder yourself.",
+      "label": "Add a step, Add a stakeholder or Add persona",
+      "description": "The button beside the Draft button on Operations, Stakeholders and Personas.",
+      "does": "Opens a form to add an operations step, a stakeholder or a persona yourself.",
       "appearsOn": [
         "page.client.business"
       ],
       "help": "Select it, fill in what you know, and say where it came from.",
       "explain": "What you add counts straight away; its label follows where it came from."
+    },
+    {
+      "id": "business.empty.add",
+      "label": "Add the first step, stakeholder or persona",
+      "description": "In the empty Operations, Stakeholders or Personas list.",
+      "does": "Opens the form to add the first operations step, stakeholder or persona yourself.",
+      "appearsOn": [
+        "page.client.business"
+      ],
+      "help": "Add one yourself, or use Draft from Define above.",
+      "explain": "What you add counts straight away; its label follows where it came from."
+    },
+    {
+      "id": "users.empty.add",
+      "label": "Add the first intent or Add the first persona",
+      "description": "In the empty intent map or the empty Personas list.",
+      "does": "Opens the form to add the first intent (a business intent) or the first persona yourself.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Start with what the business wants to achieve, then what its users want to do.",
+      "explain": "You can change the kind of intent in the form."
+    },
+    {
+      "id": "users.inventory.add",
+      "label": "Add a UI intent",
+      "description": "In the empty screen inventory.",
+      "does": "Opens the intent map with the form set to a UI intent.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Say what a screen or step must let the user do. Each UI intent becomes a row of the inventory.",
+      "explain": "The inventory is built from the UI intents on the map."
+    },
+    {
+      "id": "research.empty.add",
+      "label": "Add the first stage, finding or research question",
+      "description": "In the empty journey map, the empty Findings list or the empty Research questions list.",
+      "does": "Opens the form to add the first journey stage, usability finding or research question yourself.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Add one yourself, or draft them with Agent .0 above.",
+      "explain": "What you add counts straight away; drafts count only once you accept them."
     },
     {
       "id": "business.canvas.block",
@@ -106,7 +150,7 @@
     {
       "id": "business.summary",
       "label": "What you have so far",
-      "description": "The panel above the Canvas in Business Understanding.",
+      "description": "The panel above the Canvas in Business & users.",
       "does": "Counts the accepted cards, steps and stakeholders, and lists empty Canvas blocks, the stakeholders you have not heard from and the likely bottlenecks.",
       "appearsOn": [
         "page.client.business"
@@ -473,9 +517,9 @@
     },
     {
       "id": "users.view",
-      "label": "Intent map, Value proposition, Personas, Screen inventory",
-      "description": "The switch at the top of Users & intents.",
-      "does": "Shows the intent map, the Value Proposition Canvas, the personas or the screen inventory.",
+      "label": "Intent map, Screen inventory",
+      "description": "The switch at the top of Intent discovery.",
+      "does": "Shows the intent map or the screen inventory.",
       "appearsOn": [
         "page.client.users"
       ],
@@ -484,14 +528,14 @@
     },
     {
       "id": "users.draft",
-      "label": "Draft from Frame",
-      "description": "The button at the top of Users & intents.",
-      "does": "Has the local model draft what you are looking at from Frame: business, user and UI intents, linked to each other, with any conflicts it sees; the Value Proposition Canvas cards; or personas from the user intents and the value proposition. Each draft is Pending review.",
+      "label": "Draft from Define",
+      "description": "The button at the top of Intent discovery.",
+      "does": "Has the local model draft what you are looking at from Define: business, user and UI intents, linked to each other, with any conflicts it sees; the Value Proposition Canvas cards; or personas from the user intents and the value proposition. Each draft is Pending review.",
       "affects": "The drafts list and the Review queue.",
       "appearsOn": [
         "page.client.users"
       ],
-      "help": "Select Draft from Frame, then accept, edit or reject each draft.",
+      "help": "Select Draft from Define, then accept, edit or reject each draft.",
       "explain": "Drafts are not on the map or the canvas and count for nothing until you accept them."
     },
     {
@@ -508,7 +552,7 @@
     {
       "id": "users.add",
       "label": "Add intent",
-      "description": "The button beside Draft from Frame.",
+      "description": "The button beside Draft from Define.",
       "does": "Opens a form to add a business, user or UI intent yourself.",
       "appearsOn": [
         "page.client.users"
@@ -607,7 +651,7 @@
     {
       "id": "users.gaps",
       "label": "Gaps and conflicts",
-      "description": "The column on the right of Users & intents.",
+      "description": "The column on the right of Intent discovery.",
       "does": "Counts the intents, gaps and conflicts, and lists each gap.",
       "appearsOn": [
         "page.client.users"
@@ -730,107 +774,74 @@
       "explain": "You can edit any figure later with Edit on the card."
     },
     {
-      "id": "users.value.summary",
+      "id": "research.value.summary",
       "label": "What the canvas holds",
       "description": "The panel above the Value Proposition Canvas.",
       "does": "Counts the accepted cards on each side and lists the blocks with nothing yet.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Read it to see which blocks still need a card.",
       "explain": "Counted by PointZero; drafts are not counted until you accept them.",
       "reveal": {
-        "click": "users.view",
+        "click": "research.view",
         "entity": "value"
       }
     },
     {
-      "id": "users.value.block",
+      "id": "research.value.block",
       "label": "Value Proposition Canvas block",
       "description": "One block of the Value Proposition Canvas.",
       "does": "Holds the cards for that block: benefits, features, experience, the product, the ideal customer, wants, needs, fears or substitutes.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "terms": [
         "hypothesis"
       ],
-      "help": "Add a card with the plus, or draft the canvas from Frame.",
+      "help": "Add a card with the plus, or draft the canvas from Define.",
       "explain": "The customer side is what customers want, need and fear and what they use today; the product side is what the client offers in answer.",
       "reveal": {
-        "click": "users.view",
+        "click": "research.view",
         "entity": "value"
       }
     },
     {
-      "id": "users.value.add",
+      "id": "research.value.add",
       "label": "Add to a block",
       "description": "The plus button on a Value Proposition Canvas block.",
       "does": "Opens a form to add a card to that block.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select the plus on the block you want to add to.",
       "explain": "The card starts with the block filled in; you can change it.",
       "reveal": {
-        "click": "users.view",
+        "click": "research.view",
         "entity": "value"
       }
     },
     {
-      "id": "users.persona.add",
-      "label": "Add persona",
-      "description": "The button beside Draft from Frame when Personas is showing.",
-      "does": "Opens a form to add a persona yourself.",
-      "appearsOn": [
-        "page.client.users"
-      ],
-      "help": "Say who they are, what they are trying to do and what gets in their way, then tick their user intents.",
-      "explain": "Every persona is labelled as a hypothesis, not based on research, until you validate it.",
-      "reveal": {
-        "click": "users.view",
-        "entity": "personas"
-      }
-    },
-    {
-      "id": "users.personas",
-      "label": "Personas",
-      "description": "The persona cards in Users & intents.",
-      "does": "Lists the accepted personas, each with its user intents and its label.",
-      "appearsOn": [
-        "page.client.users"
-      ],
-      "terms": [
-        "hypothesis"
-      ],
-      "help": "Read the cards; edit one, or make a hypothesis from it to check with real users.",
-      "explain": "Their journeys are drawn in CX & UX research.",
-      "reveal": {
-        "click": "users.view",
-        "entity": "personas"
-      }
-    },
-    {
-      "id": "users.persona.empathy",
+      "id": "business.persona.empathy",
       "label": "Empathy map",
       "description": "The map on each persona card: Says, Thinks, Does and Feels, with Pains and Gains below.",
       "does": "Shows what the persona might say, think, do and feel, and what gets in their way and what they want. Does, Pains and Gains are the persona's What they do today, What gets in their way and What they are trying to do. An empty quadrant says it is not known yet.",
       "affects": "Nothing is counted from it; Thinks and Feels go to the model when it drafts the persona's journey map.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.business"
       ],
       "help": "Select Edit on the persona to fill or change a quadrant. Drafted personas come with the map filled in.",
       "explain": "Everything on the map is a hypothesis until research backs it; Says is the kind of thing they might say, not a quote from a real person.",
       "reveal": {
-        "click": "users.view",
+        "click": "business.section",
         "entity": "personas"
       }
     },
     {
       "id": "research.view",
-      "label": "Journey maps, Pain points, Heuristic review, Research plan",
+      "label": "Journey maps, Pain points, Value proposition, Heuristic review, Research plan, User interview",
       "description": "The switch at the top of CX & UX research.",
-      "does": "Shows a persona's journey map, the pain point map, the heuristic review or the research plan.",
+      "does": "Shows a persona's journey map, the pain point map, the Value Proposition Canvas, the heuristic review, the research plan or the user interview.",
       "appearsOn": [
         "page.client.research"
       ],
@@ -1341,7 +1352,7 @@
       "id": "research.persona.draft",
       "label": "Draft personas",
       "description": "Button on the No personas yet note in CX & UX research.",
-      "does": "Opens Users & intents and asks Agent .0 to draft personas from your user intents.",
+      "does": "Opens Intent discovery and asks Agent .0 to draft personas from your user intents.",
       "affects": "Adds draft personas for you to accept.",
       "appearsOn": [
         "page.client.research"
@@ -1351,13 +1362,13 @@
     },
     {
       "id": "business.to-frame",
-      "label": "Go to Frame",
-      "description": "Beside the note under the Business Understanding title when the problem is not described yet.",
-      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "label": "Go to Define",
+      "description": "Beside the note under the Business & users title when the problem is not described yet.",
+      "does": "Opens Define with the cursor in The problem, in your words.",
       "appearsOn": [
         "page.client.business"
       ],
-      "help": "Describe the problem, then come back and select Draft from Frame.",
+      "help": "Describe the problem, then come back and select Draft from Define.",
       "explain": "Drafts are built from the problem you describe; without it there is nothing to draft from."
     },
     {
@@ -1395,13 +1406,13 @@
     },
     {
       "id": "users.to-frame",
-      "label": "Go to Frame",
-      "description": "Beside the note under the Users & intents title when the problem is not described yet.",
-      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "label": "Go to Define",
+      "description": "Beside the note under the Intent discovery title when the problem is not described yet.",
+      "does": "Opens Define with the cursor in The problem, in your words.",
       "appearsOn": [
         "page.client.users"
       ],
-      "help": "Describe the problem, then come back and select Draft from Frame.",
+      "help": "Describe the problem, then come back and select Draft from Define.",
       "explain": "Drafts are built from the problem you describe; without it there is nothing to draft from."
     },
     {
@@ -1460,12 +1471,12 @@
       "explain": "A missing link is a gap in what you know, not a mistake."
     },
     {
-      "id": "users.value.empty-block",
+      "id": "research.value.empty-block",
       "label": "Value canvas block with nothing yet",
       "description": "A chip under Blocks with nothing yet in What the canvas holds.",
       "does": "Opens the add form in that block of the Value Proposition Canvas.",
       "appearsOn": [
-        "page.client.users"
+        "page.client.research"
       ],
       "help": "Select a block to add its first card.",
       "explain": "Empty blocks are counted by PointZero from the cards you accepted."
@@ -1529,12 +1540,34 @@
       "id": "research.pains.add-stage",
       "label": "Add the first stage",
       "description": "In the empty pain point map when the journey has no stages.",
-      "does": "Opens Journey maps with the form for the first stage.",
+      "does": "Opens the form for the first stage: on Journey maps, or right here when the project's path has no journey map.",
       "appearsOn": [
         "page.client.research"
       ],
       "help": "Add the stages of the journey, then its pain points.",
       "explain": "Pain points are the cells of the journey map's Pain points lane."
+    },
+    {
+      "id": "research.pains.draft",
+      "label": "Draft the journey",
+      "description": "In the empty pain point map, beside Add the first stage.",
+      "does": "Has Agent .0 draft this persona's journey, its stages and its lanes, Pain points included, from the persona and the client's steps.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Select it, then review the drafts on the journey map. Accepted pain points show on this map.",
+      "explain": "Drafts count for nothing until you accept them; the model runs on this computer."
+    },
+    {
+      "id": "research.pains.review",
+      "label": "Review the drafts",
+      "description": "In the pain point map when Agent .0 has drafted the journey and nothing is accepted yet.",
+      "does": "Opens Journey maps, where the drafted stages and pain points wait for you to accept or reject them.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Accept the stages and pain points that fit; they then show on the pain point map.",
+      "explain": "Only accepted stages and pain points are counted here."
     },
     {
       "id": "research.pains.to-journey",
@@ -1550,13 +1583,35 @@
     {
       "id": "research.pains.add",
       "label": "Add a pain point",
-      "description": "Under a stage with no pain points in the pain point map.",
-      "does": "Opens Journey maps with the form for a pain point at that stage.",
+      "description": "Under a stage in the pain point map: one with no pain points, or any stage when the project's path has no journey map.",
+      "does": "Opens the form for a pain point at that stage: on Journey maps, or in a dialog here when the path has no journey map.",
       "appearsOn": [
         "page.client.research"
       ],
       "help": "Write the pain point, then rate its severity here.",
       "explain": "Severity is yours to set; one not rated is never guessed."
+    },
+    {
+      "id": "research.pains.dialog",
+      "label": "Add a pain point",
+      "description": "The dialog that opens from Add a pain point when the project's path has no journey map.",
+      "does": "Holds the form for one pain point at one stage; Add the pain point saves it.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Write what hurts at this stage, then rate its severity on the map.",
+      "explain": "It is saved as a cell of the stage's Pain points lane."
+    },
+    {
+      "id": "research.pains.close",
+      "label": "Close",
+      "description": "The X at the top right of the Add a pain point dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "Close it to add nothing.",
+      "explain": "Nothing is saved until you select Add the pain point."
     },
     {
       "id": "research.plan.add-question",
@@ -1579,6 +1634,19 @@
       ],
       "help": "Accept, edit or discard each draft.",
       "explain": "Drafts count for nothing until you accept them."
+    },
+    {
+      "id": "discovery.entry.source",
+      "label": "From: the client document",
+      "description": "In the card's footer, when its content came from one of the client's files.",
+      "does": "Opens the file at the passage the model read when it drafted the card.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users",
+        "page.client.research"
+      ],
+      "help": "Select the file name to read the passage it came from.",
+      "explain": "PointZero records the files the model says it used when drafting; a card you wrote yourself names no file."
     }
   ]
 }

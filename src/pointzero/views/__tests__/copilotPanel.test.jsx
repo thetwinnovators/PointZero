@@ -64,7 +64,7 @@ describe('Agent .0 panel', () => {
 
   it('a draft changes nothing until Apply; Apply saves through the workspace; Undo restores', async () => {
     model.reply = 'Independent gym owners lose 20% of new members in 90 days without noticing.'
-    open('/sprints/s1?phase=define')
+    open('/sprints/s1?phase=frame')
     await screen.findByText('Gym churn', { selector: 'h1' })
     fireEvent.click(screen.getByRole('button', { name: /Improve with Agent .0/ }))
     const panel = await screen.findByRole('complementary', { name: 'Agent .0' })

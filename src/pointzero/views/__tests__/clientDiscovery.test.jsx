@@ -1,6 +1,6 @@
 // Understand a client, D1 (Client Discovery update §2.4, §3.1; tests 1, 2,
 // 3 and 7 of §8): choosing the kind on New project, starting a client
-// project, the Frame workspace with its tracker, and Anonymize in titles, the
+// project, the Define workspace with its tracker, and Anonymize in titles, the
 // Projects list and what Copilot is told.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
@@ -71,7 +71,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
     expect(screen.getByText(/You chose Idea and users\./)).toBeTruthy()
   })
 
-  it('starting a client project saves its kind, intake and Anonymize, and opens Frame', async () => {
+  it('starting a client project saves its kind, intake and Anonymize, and opens Define', async () => {
     at('/')
     fireEvent.change(screen.getByLabelText(/In your own words/), { target: { value: PROBLEM } })
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -114,7 +114,7 @@ describe('New project: one start, the kind inferred (CD test 1, Curated Path P2 
   })
 })
 
-describe('Frame (CD tests 2 and 3)', () => {
+describe('Define (CD tests 2 and 3)', () => {
   it('shows the intake, the tracker computed from it, and one next step', async () => {
     store.items = [client()]
     at('/sprints/c1?phase=frame')

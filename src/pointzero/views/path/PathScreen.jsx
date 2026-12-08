@@ -152,7 +152,7 @@ export default function PathScreen({ selection, onSelection, order, onOrder, set
 
 /**
  * What happens first when you start, before any output: the discovery
- * questions for an idea, Frame for a client. Shown as step 1 so the button
+ * questions for an idea, Define for a client. Shown as step 1 so the button
  * that starts the path does what the page says (usability test, 2026-12-03:
  * "I pressed Start this path and then it asked me to answer questions").
  */

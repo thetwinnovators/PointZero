@@ -3,7 +3,7 @@
 // next step), the five-phase stepper, and the current phase. Same layout as
 // an idea project's workspace, so both kinds are learned once (UX-2, UX-8).
 //
-// Built so far: Frame (D1), the business and intents phases (D3) and the
+// Built so far: Define (D1), the business and intents phases (D3) and the
 // hypothesis register in phase 5 (D2). Phase 4 says what it will hold and
 // that it comes in a later update.
 // Copilot gets a masked copy of the project (CD-14) and cannot run idea
@@ -21,7 +21,7 @@ import { requestDraft } from './requestedDraft.js'
  */
 const START_DRAFT = {
   businessModel: 'draft-business', operations: 'draft-business', stakeholders: 'draft-business',
-  intents: 'draft-intents', valueProp: 'draft-intents', personas: 'draft-personas', empathyMap: 'draft-personas',
+  intents: 'draft-intents', valueProp: 'draft-value', personas: 'draft-personas', empathyMap: 'draft-personas',
   journey: 'draft-journey', usability: 'start-heuristics', researchPlan: 'draft-questions', register: 'draft',
 }
 import { useArrival } from '../../ui/arrival.js'
@@ -68,7 +68,7 @@ import AnalysePhase from '../sprint/AnalysePhase.jsx'
 import DecidePhase from '../sprint/DecidePhase.jsx'
 import BuildPhase from '../sprint/BuildPhase.jsx'
 
-// Problem Definition, Analyse, Decide and Build are tabs on every client project (core/clientIdea.js, user 2026-12-07).
+// Problem definition, Analyse, Decide and Build are tabs on every client project (core/clientIdea.js, user 2026-12-07).
 const PHASE_VIEW = { frame: FramePhase, business: BusinessPhase, users: UsersPhase, research: ResearchPhase, validate: ValidatePhase, define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
 
 /** Each phase's state on the stepper. */
@@ -84,8 +84,8 @@ function phaseStates(item, current, running) {
   const review = (n) => (n ? `, ${n} to review` : '')
   const note = {
     frame: `${t.completeness}% known`,
-    business: b.total || pend.business ? `${b.total} ${b.total === 1 ? 'entry' : 'entries'}${review(pend.business)}` : 'Not started',
-    users: m.counts.intents || pend.users ? `${m.counts.intents} ${m.counts.intents === 1 ? 'intent' : 'intents'}, ${m.counts.gaps} ${m.counts.gaps === 1 ? 'gap' : 'gaps'}${personas ? `, ${personas} ${personas === 1 ? 'persona' : 'personas'}` : ''}${review(pend.users)}` : 'Not started',
+    business: b.total || personas || pend.business ? `${b.total} ${b.total === 1 ? 'entry' : 'entries'}${personas ? `, ${personas} ${personas === 1 ? 'persona' : 'personas'}` : ''}${review(pend.business)}` : 'Not started',
+    users: m.counts.intents || pend.users ? `${m.counts.intents} ${m.counts.intents === 1 ? 'intent' : 'intents'}, ${m.counts.gaps} ${m.counts.gaps === 1 ? 'gap' : 'gaps'}${review(pend.users)}` : 'Not started',
     research: researchBits.length || pend.research ? `${researchBits.join(', ') || 'Drafts only'}${review(pend.research)}` : 'Not started',
     validate: r.total || r.pending ? `${r.total} ${r.total === 1 ? 'hypothesis' : 'hypotheses'}${review(r.pending)}` : 'Not started',
   }
@@ -189,7 +189,7 @@ export default function ClientWorkspace({ s, headRef }) {
         <PresenceLayer members={team} myPhase={reviewing ? null : phase} openPhases={PHASE_KEYS} goTo={goTo} regionRef={phaseRegion} projectId={item.id} />
         {reviewing ? <ReviewView s={s} /> : View ? <View s={s} next={headerButton ? null : nba?.id} /> : (
           <EmptyState icon={Lock} title={current.label}>
-            {`${current.purpose} This phase comes in a later update of PointZero. What you record in Frame and the register now will be used by it.`}
+            {`${current.purpose} This phase comes in a later update of PointZero. What you record in Define and the register now will be used by it.`}
           </EmptyState>
         )}
         {/* The next step in the fixed bar above the footer, as on the questions (user, 2026-12-04: it was in the header). */}

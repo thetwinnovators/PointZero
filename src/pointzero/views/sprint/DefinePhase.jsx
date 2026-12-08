@@ -13,7 +13,7 @@ import InterviewAnswers from './InterviewAnswers.jsx'
 import SprintPersonas from './SprintPersonas.jsx'
 import ProblemFraming from './ProblemFraming.jsx'
 import ProblemFirst from './ProblemFirst.jsx'
-import { EDIT_PROBLEM_EVENT } from './problemEditor.js'
+import { EDIT_PROBLEM_EVENT, takeProblemEdit } from './problemEditor.js'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus, AlertTriangle, ArrowRight, Play } from 'lucide-react'
@@ -35,7 +35,6 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { validateNewSprint, problemLength } from '../../core/newSprint.js'
 import { hasOutput, discoveryDone } from '../../core/sprintFlow.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
-import { curatedTabs } from '../../core/outputState.js'
 import { askCopilot } from '../../core/copilot/host.js'
 
 /** The word count under the statement box, with the model's comfortable limit. */
@@ -68,19 +67,22 @@ function ProblemTooLong({ text, onEdit }) {
   )
 }
 
-function ProblemCard({ s }) {
+function ProblemCard({ s, heading = 'Problem discovery' }) {
   const { item } = s
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState('')
   const [statement, setStatement] = useState('')
   const check = validateNewSprint({ title, statement })
   const startEdit = () => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }
-  // "Write the problem statement" elsewhere in Define opens the editor here (problemEditor.js).
+  // "Write the problem statement" elsewhere in Problem definition opens the editor here (problemEditor.js).
   useEffect(() => {
     const open = () => {
+      takeProblemEdit()
       setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true)
       setTimeout(() => document.getElementById('define-problem')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50)
     }
+    // Asked for from another page (Write the problem statement): open on arrival.
+    if (takeProblemEdit()) open()
     window.addEventListener(EDIT_PROBLEM_EVENT, open)
     return () => window.removeEventListener(EDIT_PROBLEM_EVENT, open)
   }, [item.title, item.problemStatement])
@@ -114,7 +116,7 @@ function ProblemCard({ s }) {
       </>
     )
     return (
-      <Section id="define-problem" title="Problem discovery" actions={actions} cards>
+      <Section id="define-problem" title={heading} actions={actions} cards>
         <ProblemTooLong text={item.problemStatement} onEdit={startEdit} />
         {/* Two columns on wide screens (user, 2026-12-06); a lone card spans both. */}
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
@@ -519,7 +521,8 @@ function DiscoveryReads({ parsed }) {
  * in one card (user, 2026-12-02): the questions first, then the answers, with
  * a switch between what a real person said and what PointZero infers.
  */
-function QuestionsAndAnswers({ s }) {
+// Also the User interview tab of CX & UX research in a client project (user, 2026-12-08).
+export function QuestionsAndAnswers({ s }) {
   const { item } = s
   const questions = item.followUpQuestions ?? ''
   const live = interviewView(item)
@@ -649,15 +652,14 @@ function QuestionsAndAnswers({ s }) {
 }
 
 /*
- * Define in the concept's format (user, 2026-12-06): the page title, a
+ * Problem definition in the concept's format (user, 2026-12-06): the page title, a
  * centred switcher, and each part as its own page (not anchors on one long
  * page): the part's title, then its content as white cards on a grey tray.
  */
 const DEFINE_PARTS = [
-  { id: 'problem', label: 'Problem discovery' },
+  { id: 'problem', label: 'Problem framing' },
   { id: 'interview', label: 'User interview' },
   { id: 'intent', label: 'Intent discovery' },
-  { id: 'documents', label: 'Upload documents' },
 ]
 
 /**
@@ -706,18 +708,37 @@ function Page({ id, part, children }) {
   )
 }
 
+/**
+ * Define, the first tab of an idea project (user, 2026-12-08): what you want
+ * to do and the files that help. A client project's Define is the intake
+ * (FramePhase): each project type gets its own.
+ */
+export function DefineStart({ s }) {
+  return (
+    <SectionLook.Provider value="panel">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-h2 text-heading">Define</h2>
+        <p className="max-w-[80ch] text-body text-ink">Say what you want to do, and add any files that help, such as briefs, notes or research. Problem definition, the analysis and Agent .0 read both.</p>
+        <ProblemCard s={s} heading="What you want to do" />
+        <AttachmentsPanel s={s} />
+      </div>
+    </SectionLook.Provider>
+  )
+}
+
 export default function DefinePhase({ s }) {
   const { item } = s
-  // In a client project (user, 2026-12-07: "Problem Definition" tab) only the
+  // In a client project (user, 2026-12-07: "Problem definition" tab) only the
   // problem and the interview, and of those only what the path uses
   // ("customize the sub tabs to the user's intentions"): personas, intents
   // and files have their own tabs there.
   const client = isClientProject(item)
   const parts = client
-    ? curatedTabs(item, DEFINE_PARTS.filter((p) => p.id === 'problem' || p.id === 'interview').map((p) => ({ ...p, value: p.id })), { problem: ['framing'], interview: ['interviewGuide'] })
+    // The interview is in CX & UX research there (user, 2026-12-08).
+    ? DEFINE_PARTS.filter((p) => p.id === 'problem')
     : DEFINE_PARTS
   const [params, setParams] = useSearchParams()
-  const [part, setPart] = useState(() => parts.some((p) => p.id === params.get('part')) ? params.get('part') : params.get('file') && !client ? 'documents' : parts[0].id)
+  const [part, setPart] = useState(() => parts.some((p) => p.id === params.get('part')) ? params.get('part') : parts[0].id)
   const root = useRef(null)
   // The guide or Agent .0 reached a control on another part: open that part.
   useEffect(() => {
@@ -742,8 +763,8 @@ export default function DefinePhase({ s }) {
   return (
     <SectionLook.Provider value="panel">
     <div className="flex flex-col gap-4">
-      <h2 className="text-h2 text-heading">{client ? 'Problem Definition' : 'Define'}</h2>
-      <div role="tablist" aria-label="Parts of Define" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-raised">
+      <h2 className="text-h2 text-heading">Problem definition</h2>
+      {parts.length > 1 && <div role="tablist" aria-label="Parts of Problem definition" className="sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] mx-auto flex max-w-full flex-wrap gap-1 rounded-xs bg-bar p-1 shadow-raised">
         {parts.map((p) => {
           const on = part === p.id
           return (
@@ -754,7 +775,7 @@ export default function DefinePhase({ s }) {
             </button>
           )
         })}
-      </div>
+      </div>}
       {item.legacy && (
         <Section title="Imported from the previous release" icon={Archive} description="This project was run before the six-stage analysis. Run the analysis to rebuild every stage.">
           {/* The rebuild, here (user, 2026-12-08: never a dead end). */}
@@ -770,17 +791,19 @@ export default function DefinePhase({ s }) {
           Agent .0 still reach their controls; reaching one opens its page. */}
       <div ref={root} className="contents">
         <Page id="problem" part={part}>
-          <ProblemCard s={s} />
+          {/* An idea's statement is in Define (user, 2026-12-08); a client's stays here. */}
+          {client && <ProblemCard s={s} />}
           {/* The framing, moved from Analyse to sit with the earlier steps (user, 2026-12-03). */}
           <ProblemFraming s={s} />
         </Page>
-        <Page id="interview" part={part}>
-          <QuestionsAndAnswers s={s} />
-          {/* Personas with their empathy maps (user, 2026-12-03). */}
-          {!client && <SprintPersonas s={s} />}
-        </Page>
+        {!client && (
+          <Page id="interview" part={part}>
+            <QuestionsAndAnswers s={s} />
+            {/* Personas with their empathy maps (user, 2026-12-03). */}
+            <SprintPersonas s={s} />
+          </Page>
+        )}
         {!client && <Page id="intent" part={part}><IntentDiscovery s={s} onInterview={() => choose('interview')} /></Page>}
-        {!client && <Page id="documents" part={part}><AttachmentsPanel s={s} /></Page>}
       </div>
     </div>
     </SectionLook.Provider>

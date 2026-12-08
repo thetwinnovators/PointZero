@@ -40,10 +40,10 @@ const client = (extra = {}) => ({
 beforeEach(() => { store.items = []; store.saved = []; chat.reply = ''; chat.calls = [] })
 afterEach(() => setOllamaVisionModel(''))
 
-describe('personas (phase 3)', () => {
+describe('personas (in Business & users since 2026-12-08)', () => {
   it('adds a persona linked to a user intent; the card says it is a hypothesis', async () => {
     store.items = [client()]
-    at('/sprints/c1?phase=users')
+    at('/sprints/c1?phase=business')
     fireEvent.click(await screen.findByRole('radio', { name: 'Personas' }))
     expect(screen.getByText('No personas yet')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Add persona' }))

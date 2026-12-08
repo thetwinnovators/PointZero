@@ -51,7 +51,7 @@ export const BASIS_KINDS = [
   { value: 'public', label: 'A public source' },
   { value: 'attachment', label: 'A file you attached' },
 ]
-const BASIS_LABEL = { you: 'your inference', client: 'the client', public: 'a public source', attachment: 'a file', model: "the model's inference from Frame" }
+const BASIS_LABEL = { you: 'your inference', client: 'the client', public: 'a public source', attachment: 'a file', model: "the model's inference from Define" }
 
 export const RISKS = [
   { value: 'low', label: 'Low' },
@@ -244,16 +244,25 @@ export function acceptDraft(item, id, { text = null, at = iso() } = {}) {
 /** Discard a draft. */
 export const discardDraft = (item, id, opts) => removeHypothesis(item, id, opts)
 
-/** What PointZero asks the model for when you draft from Frame. Facts are masked by the caller. */
-export function draftMessages({ facts, files = [], existing = [] }) {
-  const system = [
+/** What PointZero asks the model for when you draft from Define. Facts are masked by the caller. */
+export function draftMessages({ facts, files = [], existing = [], idea = false }) {
+  // An idea project has no client: the same register, checked with users and the market (user, 2026-12-08).
+  const system = (idea ? [
+    'You help someone test an idea before they build it. From the facts below, write 6 to 10 hypotheses to check with real users and the market.',
+    'Each is a testable statement in the form "We believe that ... because ...". Use only the facts given.',
+    'Where a fact is not known, the hypothesis is a guess and the reason must say what it is based on. Never invent names, numbers, quotes or events.',
+    `Each has a type: ${TYPE_KEYS.join(', ')}. Cover several types.`,
+    'Answer with JSON only, in this shape: {"hypotheses":[{"statement":"...","type":"...","basedOn":[],"files":[],"howToCheck":"...","wouldChangeIf":"..."}]}',
+    'howToCheck: the one question you would ask a user, or the one thing you would look up, to check it. wouldChangeIf: the answer or fact that would show it is wrong.',
+    'basedOn is empty. files lists the FILE numbers it uses, or is empty.',
+  ] : [
     'You help a consultant prepare to meet a client. From the facts below, write 6 to 10 hypotheses to check with the client.',
     'Each is a testable statement in the form "We believe that ... because ...". Use only the facts given. Where a fact is not known, the hypothesis is a guess and the reason must say what it is based on. Never invent names, numbers, quotes or events about the client.',
     `Each has a type: ${TYPE_KEYS.join(', ')}. Cover several types.`,
     'Answer with JSON only, in this shape: {"hypotheses":[{"statement":"...","type":"...","basedOn":["..."],"files":[],"howToCheck":"...","wouldChangeIf":"..."}]}',
     'howToCheck: the one question you would ask the client to check it, written for this hypothesis. wouldChangeIf: the answer or fact that would show it is wrong.',
     `basedOn lists the fact keys it rests on, from: ${INTAKE_FIELDS.map((f) => f.key).join(', ')}. files lists the FILE numbers it uses, or is empty.`,
-  ].join('\n')
+  ]).join('\n')
   const parts = [`FACTS:\n${facts}`]
   if (files.length) parts.push(`FILES:\n${files.map((f, i) => `[F${i + 1}] ${f.name}: ${String(f.text).slice(0, 700)}`).join('\n')}`)
   if (existing.length) parts.push(`ALREADY IN THE REGISTER (do not repeat):\n${existing.slice(0, 12).map((s) => `- ${String(s).slice(0, 160)}`).join('\n')}`)
@@ -324,7 +333,7 @@ export function addDrafts(item, drafts, { raw = '', model = null, at = iso(), pr
   const reviews = hs.map((h) => newReviewItem({
     group: 'content', kind: 'hypothesis', entity: h.id, anchor: 'validate.hypothesis', text: h.statement,
     title: `Drafted hypothesis (${typeLabel(h.type)})`,
-    what: 'The model drafted this from Frame. It is a hypothesis, and it adds no confidence until you accept it.',
+    what: 'The model drafted this from Define. It is a hypothesis, and it adds no confidence until you accept it.',
     why: 'It goes into the register you will check with the client.', alternatives: 'Accept it, edit it, or reject it.', risk: 'medium',
   }))
   const runs = [{ at, model, count: hs.length, problem, raw: String(raw).slice(0, 12000) }, ...(Array.isArray(item?.hypothesisRuns) ? item.hypothesisRuns : [])].slice(0, 5)

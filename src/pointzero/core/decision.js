@@ -60,13 +60,13 @@ export function whyNotBuild(item, now = new Date()) {
   const th = item?.researchSettings ?? DEFAULT_FRESHNESS
   const composite = computeCompositeScore(item.stage5.pillars) ?? Number(item?.compositeScore)
   const out = []
-  if (composite < 70) out.push({ kind: 'score', text: `The score is ${composite}%; BUILD needs 70% or more.` })
+  if (composite < 70) out.push({ kind: 'score', text: `The score is ${composite} out of 100; Build needs a score of 70 or more.` })
   for (const p of entries.filter((x) => x.score < 4)) out.push({ kind: 'pillar', text: `${p.name} scores ${p.score}/10; BUILD needs every pillar at 4 or more.` })
   const cov = evidenceCoverage(entries, now, th)
   if (cov.fraction < 0.6) {
     const need = Math.ceil(0.6 * cov.total) - cov.backed
     const lacking = entries.filter((p) => !(p.evidence ?? []).some((e) => evidenceQualifies(e, now, th))).map((p) => p.name)
-    out.push({ kind: 'evidence', text: `${outsideEvidence(cov.backed, cov.total)}. BUILD needs it on 60% of them, so ${need} more. Missing on: ${lacking.join(', ')}.` })
+    out.push({ kind: 'evidence', text: `${outsideEvidence(cov.backed, cov.total)}. Build also needs outside evidence on at least ${Math.ceil(0.6 * cov.total)} of the ${cov.total} pillars, so ${need} more. Missing on: ${lacking.join(', ')}.` })
   }
   const blocked = { stale: 0, undated: 0 }
   for (const p of entries) for (const e of p.evidence ?? []) { const b = blockedReason(e, now, th); if (b) blocked[b]++ }
@@ -95,4 +95,33 @@ export function researchDownEffect(item, now = new Date()) {
   return cov.backed === 0
     ? `Evidence is the model's own on every pillar, so the verdict cannot be BUILD. Adding your own evidence to ${need} ${need === 1 ? 'pillar' : 'pillars'} would lift that limit.`
     : `${outsideEvidence(cov.backed, cov.total)} only, so the verdict cannot be BUILD. Adding your own evidence to ${need} more would lift that limit.`
+}
+
+/**
+ * What the pillars are compared with on Decide (user, 2026-12-08). Code-defined,
+ * never invented market data:
+ *  - 'build': the Build line, 7 on every pillar, which is a score of exactly 70.
+ *  - 'average': the average of your other scored projects on this computer, per
+ *    pillar, from projects with all five pillars scored; null under 2 of them.
+ * @returns {{ kind, scores: { [pillar]: number }, score: number|null, count?: number } | null}
+ */
+export const BUILD_LINE = 7
+export const AVERAGE_MIN = 2
+const scoreOf = (scores) => computeCompositeScore(Object.fromEntries(Object.entries(scores).map(([p, s]) => [p, { score: s }])))
+export function pillarBenchmark(kind, { items = [], excludeId = null } = {}) {
+  if (kind === 'build') {
+    const scores = Object.fromEntries(PILLAR_NAMES.map((p) => [p, BUILD_LINE]))
+    return { kind, scores, score: scoreOf(scores) }
+  }
+  if (kind !== 'average') return null
+  const full = (Array.isArray(items) ? items : [])
+    .filter((it) => it && it.id !== excludeId && it.stage5?.pillars)
+    .map((it) => mapPillars(it.stage5.pillars).byPillar)
+    .filter((by) => PILLAR_NAMES.every((p) => Number.isFinite(toScore(by[p]?.entry?.score))))
+  if (full.length < AVERAGE_MIN) return null
+  const scores = Object.fromEntries(PILLAR_NAMES.map((p) => {
+    const sum = full.reduce((t, by) => t + Math.max(0, Math.min(10, toScore(by[p].entry.score))), 0)
+    return [p, Math.round((sum / full.length) * 10) / 10]
+  }))
+  return { kind, scores, score: scoreOf(scores), count: full.length }
 }

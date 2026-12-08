@@ -1,4 +1,4 @@
-// src/pointzero/views/client/draftHypotheses.js — "Draft from Frame" (D2):
+// src/pointzero/views/client/draftHypotheses.js — "Draft from Define" (D2):
 // the local model drafts hypotheses from the intake and the files you let it
 // read. What it is sent is masked when Anonymize is on (CD-14); files come
 // only through the server's permission-checked retrieval, so a file you
@@ -9,7 +9,18 @@ import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { contextPressure } from '../../lib/llm/context.js'
 import { retrieveAttachments } from '../../core/api.js'
 import { fileKnowledgeFacts } from '../../core/fileKnowledge.js'
-import { clientFacts, maskClient } from '../../core/clientDiscovery.js'
+import { clientFacts, maskClient, isClientProject } from '../../core/clientDiscovery.js'
+
+const clip = (v, n) => String(v ?? '').trim().slice(0, n)
+
+/** What an idea project knows, for drafting: from Problem definition. */
+export function ideaFacts(item) {
+  return [
+    clip(item?.title, 120) && `Idea: ${clip(item.title, 120)}`,
+    clip(item?.problemStatement, 1500) && `Problem: ${clip(item.problemStatement, 1500)}`,
+    clip(item?.problemDiscovery, 2500) && `Discovery answers: ${clip(item.problemDiscovery, 2500)}`,
+  ].filter(Boolean).join('\n')
+}
 import { addDrafts, draftMessages, parseDrafts, register } from '../../core/hypotheses.js'
 
 /**
@@ -25,7 +36,10 @@ export async function draftFromFrame(s, { signal } = {}) {
   } catch { /* no files, or the server could not read them: draft from the intake alone */ }
   const existing = register(base).map((h) => maskClient(h.statement, base))
   const notes = maskClient(fileKnowledgeFacts(base.id), base)
-  const messages = draftMessages({ facts: [clientFacts(base), notes].filter(Boolean).join('\n'), files, existing })
+  // An idea project drafts from Problem definition: its name, problem and discovery answers.
+  const idea = !isClientProject(base)
+  const facts = idea ? ideaFacts(base) : clientFacts(base)
+  const messages = draftMessages({ facts: [facts, notes].filter(Boolean).join('\n'), files, existing, idea })
   const pressure = contextPressure(messages, OLLAMA_CONFIG.numCtx)
 
   let raw = ''

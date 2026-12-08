@@ -40,7 +40,7 @@ export function practiceClient(now = new Date()) {
   const add = (section, fields) => { const r = addEntry(item, section, fields, { at }); item = r.item; return r.entry }
   const client = { kind: 'client', note: 'Kick-off call (practice data)' }
 
-  // Business Understanding: canvas cards, how work flows, who has a say.
+  // Business & users: canvas cards, how work flows, who has a say.
   add('canvas', { block: 'segments', text: 'Local adults aged 25 to 45 who want a gym close to home or work.' })
   add('canvas', { block: 'value', text: 'A friendly local gym without the price of a big chain.' })
   add('canvas', { block: 'revenue', text: 'Monthly memberships bring in most of the money; personal training the rest.', figure: 'about 85% memberships', revenueKind: 'subscription', basis: client })
@@ -51,7 +51,7 @@ export function practiceClient(now = new Date()) {
   add('stakeholders', { text: 'The two owners', group: 'decision', goals: 'Fewer early cancellations', concerns: 'Spending on an app nobody uses', influence: 'high', heard: 'yes' })
   add('stakeholders', { text: 'Trainers', group: 'operator', goals: 'Members who stay and book sessions', concerns: 'More admin', influence: 'medium', heard: 'no' })
 
-  // Users & intents: business, user and UI intents, linked.
+  // Intent discovery: business, user and UI intents, linked.
   const keep = add('intents', { kind: 'business', text: 'Keep more new members past their first 90 days.', why: 'Each lost member costs a year of fees.', measure: 'Cancellations in the first 90 days, per site.' })
   const habit = add('intents', { kind: 'user', segment: 'New members', text: 'build a routine I can keep', soThat: 'joining was worth it', trigger: 'The first weeks after joining', success: 'They come twice a week without thinking about it.', serves: [keep.id] })
   add('intents', { kind: 'ui', screen: 'Weekly check-in message', text: 'see how many visits they made and book the next one', communicate: 'that a trainer noticed and can help', serves: [habit.id, keep.id] })

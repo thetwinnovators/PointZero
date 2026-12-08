@@ -3,7 +3,7 @@
     {
       "id": "define.discovery.tempting",
       "label": "Why this is tempting",
-      "description": "Expandable line under an anti-goal and guardrail pair in the Define step.",
+      "description": "Expandable line under an anti-goal and guardrail pair in the Problem definition step.",
       "does": "Shows or hides the explanation of why the risky shortcut is attractive.",
       "appearsOn": ["page.sprint.define"],
       "help": "Select Why this is tempting to read why people take this shortcut.",

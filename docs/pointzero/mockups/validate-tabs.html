@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Hypotheses &amp; validation plan with tabs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Mockup only. Colours copied from src/pointzero/design/tokens.css. Fake data. */
+  :root {
+    --page:#FFFFFF; --ink:#333E48; --heading:#231F20; --ink-soft:#5C6670; --line:#EBEBEB; --line-field:#D3D8DC;
+    --subtle:#F3F2F4; --canvas:#F3F7F7; --bar:#171D2E; --tray:#F9FBFB; --primary:#006E74; --title:#0193A9;
+    --primary-tint:#E8F6F7; --copilot:#881E87; --copilot-tint:#FBF7FB; --build:#007C3C; --build-tint:#E8F8F3;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 "Hanken Grotesk", "Segoe UI", sans-serif; }
+  h2,h3 { font-family:"Public Sans", "Segoe UI", sans-serif; color:var(--heading); margin:0; font-weight:600; }
+  h2 { font-size:24px; } h3 { font-size:19px; }
+  .note { position:sticky; top:0; z-index:30; background:var(--heading); color:#fff; padding:10px 32px; font-size:14px; }
+  .note b { color:#fff; }
+  .steps { display:flex; gap:4px; padding:12px 32px; background:var(--page); border-bottom:1px solid var(--line); font-size:14px; overflow-x:auto; }
+  .steps span { padding:6px 14px; white-space:nowrap; color:var(--ink-soft); }
+  .steps .on { background:var(--bar); color:#fff; font-weight:600; }
+  main { padding:32px; display:flex; flex-direction:column; gap:32px; max-width:1500px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 40px; align-items:flex-start; }
+  header > div:first-child { flex:1 1 40rem; }
+  header p { max-width:120ch; margin:6px 0 0; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  button, .btn { font:600 14px/1 inherit; font-family:inherit; height:40px; padding:0 16px; border:1px solid var(--line-field); background:var(--page); color:var(--heading); cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .btn.sm { height:32px; padding:0 12px; }
+  .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .btn.agent { background:var(--copilot); border-color:var(--copilot); color:#fff; }
+  .btn.tertiary { border-color:transparent; background:transparent; color:var(--primary); padding:0 6px; }
+  .tabbar { position:sticky; top:44px; z-index:20; display:flex; justify-content:center; }
+  .tabs { display:flex; gap:4px; padding:4px; background:var(--bar); box-shadow:0 6px 18px rgba(23,29,46,.18); }
+  .tabs button { border:0; background:transparent; color:#fff; height:40px; min-width:152px; padding:0 28px; font-weight:400; }
+  .tabs button[aria-selected="true"] { background:var(--title); font-weight:600; }
+  .count { font-weight:600; opacity:.85; }
+  .panel { display:none; flex-direction:column; gap:24px; }
+  .panel.on { display:flex; }
+  .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); }
+  .card { background:var(--page); padding:20px 24px; box-shadow:0 1px 3px rgba(0,0,0,.08); border-radius:10px; display:flex; flex-direction:column; gap:12px; }
+  .meta { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink-soft); }
+  .pill { font-size:14px; padding:2px 10px; border-radius:20px; background:var(--subtle); color:var(--ink); }
+  .lead { font-weight:600; color:var(--heading); }
+  .soft { color:var(--ink-soft); font-size:14px; margin:0; }
+  .section-h { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:8px 24px; }
+  .banner { background:var(--page); border:1px solid var(--line-field); padding:16px 20px; display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; justify-content:space-between; border-radius:10px; }
+  .banner p { margin:0; max-width:80ch; }
+  .banner.warn { background:#FFF9EB; border:1px solid #EDE9DF; padding:20px 24px; }
+  .banner.warn .msg { display:flex; gap:12px; align-items:flex-start; }
+  .banner.warn svg { flex-shrink:0; margin-top:2px; color:#F92C1F; }
+  .banner.warn .lead { font-size:18px; display:block; margin-bottom:2px; }
+  .banner.warn .btn:not(.tertiary) { background:var(--page); }
+  table { width:100%; border-collapse:collapse; background:var(--page); border-radius:10px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  th, td { text-align:left; padding:12px 16px; border-bottom:1px solid var(--line); vertical-align:top; font-size:15px; }
+  th { font-size:14px; color:var(--ink-soft); font-weight:600; background:var(--tray); }
+  a { color:var(--primary); font-weight:600; text-decoration:underline; text-underline-offset:2px; }
+  code { font-family:inherit; background:var(--subtle); padding:8px 12px; display:block; color:var(--heading); font-size:15px; }
+  /* The project container: white, 10 px corners, a soft shadow; the table inside sits flat on it. */
+  .container { background:var(--page); border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:20px 24px; display:flex; flex-direction:column; gap:16px; }
+  .container table { box-shadow:none; border-radius:0; border-top:1px solid var(--line); }
+  .container tr:last-child td { border-bottom:0; }
+  .searches { display:grid; gap:16px; grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .searches { grid-template-columns:1fr; } }
+  .searches .why { margin:0; }
+  /* Inside the container the searches are flat tiles, not cards on cards. */
+  .container .searches .card { box-shadow:none; border:1px solid var(--line); background:var(--tray); padding:16px; }
+  .container .searches code { background:var(--page); border:1px solid var(--line); }
+  .q { display:flex; gap:12px; align-items:center; }
+  .q code { flex:1; }
+  .why { font-size:14px; color:var(--ink-soft); }
+  .callout { font-size:14px; color:var(--ink-soft); border-top:1px solid var(--line); padding-top:12px; }
+  .state { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink-soft); }
+</style>
+</head>
+<body>
+<div class="note"><b>Mockup for approval.</b> Hypotheses &amp; validation plan gets three tabs. Fake data. Select each tab to see it. On Research sources, switch between the two states with the buttons under the tab bar.</div>
+<nav class="steps" aria-label="Phases">
+  <span>Frame</span><span>Problem Definition</span><span>Business Understanding</span><span>Users &amp; intents</span><span>CX &amp; UX research</span><span>Analyze</span><span class="on">Hypotheses &amp; validation plan</span><span>Decide</span><span>Build</span>
+</nav>
+<main>
+  <header>
+    <div>
+      <h2>Hypotheses &amp; validation plan</h2>
+      <p>Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
+    </div>
+    <div class="actions"><span class="btn sm">Readiness: 19 hypotheses, 12 high priority</span></div>
+  </header>
+
+  <div class="tabbar">
+    <div class="tabs" role="tablist" aria-label="Show">
+      <button role="tab" aria-selected="true" data-tab="h">Hypotheses <span class="count">19</span></button>
+      <button role="tab" aria-selected="false" data-tab="q">Questions to ask <span class="count">24</span></button>
+      <button role="tab" aria-selected="false" data-tab="r">Research sources <span class="count">7</span></button>
+    </div>
+  </div>
+
+  <!-- Tab 1: the register, as today, with its own actions -->
+  <section class="panel on" id="h">
+    <div class="section-h">
+      <div><h3>Register (19)</h3><p class="soft">Highest priority first: a high risk if wrong and little to back it.</p></div>
+      <div class="actions"><button class="btn">+ Add hypothesis</button><button class="btn agent">Draft from Frame</button></div>
+    </div>
+    <div class="grid">
+      <div class="card"><div class="meta"><span class="pill">Hypothesis</span>H-19 · User<span style="margin-left:auto">Priority High</span></div>
+        <div class="lead">We believe members cancel in the first 60 days because no one shows them a routine that fits their week.</div>
+        <p class="soft">Confidence: Low. Assumed: nothing backs it yet.</p></div>
+      <div class="card"><div class="meta"><span class="pill">Sourced</span>H-16 · Business<span style="margin-left:auto">Priority High</span></div>
+        <div class="lead">We believe off-peak memberships sell better when the off-peak hours are shown on the class timetable.</div>
+        <p class="soft">Confidence: Low. A public source with no date, so its freshness is unknown.</p></div>
+      <div class="card"><div class="meta"><span class="pill">Hypothesis</span>H-14 · User<span style="margin-left:auto">Priority Medium</span></div>
+        <div class="lead">We believe front desk staff spend most of the morning answering booking questions by phone.</div>
+        <p class="soft">Confidence: Low. Assumed: nothing backs it yet.</p></div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Questions to ask, moved here from below the register -->
+  <section class="panel" id="q">
+    <div class="section-h">
+      <div><h3>Questions to ask (24)</h3><p class="soft">Compiled from the open hypotheses and the gaps in Frame, 5 per audience. High-priority ones first.</p></div>
+      <div class="actions"><button class="btn">Take to the meeting</button><button class="btn agent">Draft questions</button></div>
+    </div>
+    <table>
+      <thead><tr><th style="width:12%">Audience</th><th>Question</th><th style="width:14%">Checks</th><th style="width:12%">Priority</th></tr></thead>
+      <tbody>
+        <tr><td>Client</td><td>How many members cancel in their first 60 days, and what do they say when they do?</td><td>H-19</td><td>High</td></tr>
+        <tr><td>Client</td><td>Which hours are off-peak today, and where are they shown to members?</td><td>H-16</td><td>High</td></tr>
+        <tr><td>Front desk</td><td>On a typical morning, how many calls are about bookings?</td><td>H-14</td><td>Medium</td></tr>
+        <tr><td>Members</td><td>What made you choose the times you train?</td><td>H-16, H-19</td><td>Medium</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- Tab 3: Research sources -->
+  <section class="panel" id="r">
+    <div class="state">Mockup state:
+      <button class="btn sm" data-state="fail">Web search failed or not set up</button>
+      <button class="btn sm" data-state="ok">Web search worked</button>
+    </div>
+
+    <div id="r-fail" style="display:flex;flex-direction:column;gap:24px">
+      <div class="banner warn" role="status">
+        <div class="msg">
+          <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <p><span class="lead">Web search did not run</span> PointZero could not reach your search service (SearXNG). Below are places to look and searches to run yourself; nothing here was looked up.</p>
+        </div>
+        <div class="actions"><button class="btn">Try again</button><button class="btn tertiary">Set up web search</button></div>
+      </div>
+
+      <section class="container" aria-labelledby="look-h">
+      <div class="section-h">
+        <div><h3 id="look-h">Where to look</h3><p class="soft">Picked by PointZero from a fixed list of public bodies, academic indexes and recognised research groups, matched to the industry in Frame (Gyms and fitness). Not chosen by a model, and no blogs or forums.</p></div>
+      </div>
+      <table>
+        <thead><tr><th style="width:26%">Source</th><th>Why it helps here</th><th style="width:16%">Kind</th></tr></thead>
+        <tbody>
+          <tr><td><a href="#">Office for National Statistics</a></td><td class="why">Household spending on recreation and sport, by region.</td><td>Government</td></tr>
+          <tr><td><a href="#">Sport England: Active Lives</a></td><td class="why">How often adults exercise, and where.</td><td>Government</td></tr>
+          <tr><td><a href="#">Google Scholar</a></td><td class="why">Peer-reviewed studies on gym retention and dropout.</td><td>Academic index</td></tr>
+          <tr><td><a href="#">PubMed</a></td><td class="why">Health research on exercise habits and adherence.</td><td>Academic index</td></tr>
+          <tr><td><a href="#">Nielsen Norman Group</a></td><td class="why">Usability research on booking and sign-up flows.</td><td>Research group</td></tr>
+        </tbody>
+      </table>
+      </section>
+
+      <section class="container" aria-labelledby="runs-h">
+      <div class="section-h">
+        <div><h3 id="runs-h">Searches to run yourself</h3><p class="soft">Built from Frame and the high-priority hypotheses. Copy one into any search engine. The client's name is left out while Anonymize is on.</p></div>
+      </div>
+      <div class="searches">
+        <div class="card"><p class="why">Checks H-19: early cancellations.</p>
+          <div class="q"><code>("gym" OR "fitness club") AND (retention OR churn) AND "first 90 days"</code><button class="btn sm">Copy</button></div></div>
+        <div class="card"><p class="why">Checks H-16: off-peak sales.</p>
+          <div class="q"><code>"off-peak membership" (pricing OR uptake) site:ac.uk OR site:gov.uk</code><button class="btn sm">Copy</button></div></div>
+        <div class="card"><p class="why">Checks H-14: phone bookings.</p>
+          <div class="q"><code>"gym" "front desk" booking (phone OR calls) workload study</code><button class="btn sm">Copy</button></div></div>
+        <div class="card"><p class="why">Background for H-19.</p>
+          <div class="q"><code>"exercise adherence" intervention "new members" filetype:pdf</code><button class="btn sm">Copy</button></div></div>
+      </div>
+      <p class="soft">When you find something, add it to the hypothesis it backs (Edit, then Source) so its confidence goes up.</p>
+      </section>
+    </div>
+
+    <div id="r-ok" style="display:none;flex-direction:column;gap:24px">
+      <div class="section-h">
+        <div><h3>Behind a hypothesis (3)</h3><p class="soft">Pages the hypotheses are sourced from.</p></div>
+        <button class="btn">Search the web again</button>
+      </div>
+      <table>
+        <thead><tr><th style="width:34%">Page</th><th>Backs</th><th style="width:16%">Found</th></tr></thead>
+        <tbody>
+          <tr><td><a href="#">Active Lives Adult Survey</a><div class="why">sportengland.org</div></td><td>H-16 Off-peak hours on the timetable</td><td>4 Dec 2026</td></tr>
+          <tr><td><a href="#">Dropout in new gym members: a cohort study</a><div class="why">pubmed.ncbi.nlm.nih.gov</div></td><td>H-19 Cancel in the first 60 days</td><td>4 Dec 2026</td></tr>
+        </tbody>
+      </table>
+      <div class="section-h"><div><h3>Everything else the searches returned (4)</h3><p class="soft">Not used yet. Open one, then add it to a hypothesis if it backs it.</p></div></div>
+      <table>
+        <tbody>
+          <tr><td><a href="#">Leisure facilities statistics 2025</a> <span class="why">ons.gov.uk</span></td></tr>
+          <tr><td><a href="#">Booking flow usability findings</a> <span class="why">nngroup.com</span></td></tr>
+        </tbody>
+      </table>
+      <p class="soft">Where to look and Searches to run yourself stay available under these, folded.</p>
+    </div>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)))
+    document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab))
+  }))
+  document.querySelectorAll('[data-state]').forEach((b) => b.addEventListener('click', () => {
+    document.getElementById('r-fail').style.display = b.dataset.state === 'fail' ? 'flex' : 'none'
+    document.getElementById('r-ok').style.display = b.dataset.state === 'ok' ? 'flex' : 'none'
+  }))
+</script>
+</body>
+</html>

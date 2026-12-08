@@ -1,5 +1,5 @@
 // src/pointzero/views/client/ClientResearch.jsx — "Research the client" in
-// Frame (user, 2026-12-04). Only for a named client with Anonymize off. The
+// Define (user, 2026-12-04). Only for a named client with Anonymize off. The
 // searches you can edit; the facts the model suggests each cite the pages
 // they came from, and nothing is filled in until you select Use.
 

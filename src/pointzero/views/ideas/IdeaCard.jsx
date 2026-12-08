@@ -68,9 +68,9 @@ export function ScoreBlock({ row, compact = false }) {
 function ScoreLink({ row }) {
   const hasAnalyse = !row.client || clientPhases(row.item).some((p) => p.key === 'analyse')
   if (!hasAnalyse || row.status === 'running') return null
-  // Analyze waits for an answer in Define; then the link goes there instead.
+  // Analyze waits for an answer in Problem definition; then the link goes there instead.
   const phase = phaseStates(row.item).analyse?.state === 'locked' ? 'define' : 'analyse'
-  const label = phase === 'define' && row.client ? 'Problem Definition' : PHASE_LABELS[phase]
+  const label = phase === 'define' && row.client ? 'Problem definition' : PHASE_LABELS[phase]
   return (
     <Link to={`/sprints/${row.id}?phase=${phase}`} data-pz-id="ideas.card.score-link" data-pz-entity-id={row.id}
       className="relative z-10 text-body font-semibold text-primary underline-offset-2 hover:underline">

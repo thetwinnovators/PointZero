@@ -1,4 +1,4 @@
-// src/pointzero/views/client/draftSection.js — "Draft from Frame" for the
+// src/pointzero/views/client/draftSection.js — "Draft from Define" for the
 // business model, operations, stakeholders and intents (D3), the same way
 // the register drafts hypotheses (draftHypotheses.js): what the model is sent
 // is masked when Anonymize is on (CD-14), files come only through the
@@ -56,7 +56,7 @@ export async function draftSection(s, section, { signal, personaId = null, image
   // Costs and revenue are drafted only from what the research states (user, 2026-12-02).
   const facts = messages[1].content
   const known = INTAKE_FIELDS.filter((f) => String(base.clientProfile?.[f.key] ?? '').trim()).map((f) => f.key)
-  const parsed = raw ? parseSection(section, raw, { existing, source: facts, known, refs, personaId }) : { drafts: [], problem: null }
+  const parsed = raw ? parseSection(section, raw, { existing, source: facts, known, refs, personaId, files }) : { drafts: [], problem: null }
   const problem = error ?? parsed.problem ?? (raw ? null : emptyAnswer(meta))
   const { item, added } = addSectionDrafts(s.latest.current, section, parsed.drafts, { raw, model: vision ?? OLLAMA_CONFIG.model, problem: parsed.drafts.length ? null : problem })
   await s.save(item)

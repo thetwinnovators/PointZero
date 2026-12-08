@@ -13,7 +13,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 const NEED = {
   heuristics: { phase: 'research', draft: 'start-heuristics', label: 'Describe the interface' },
   canvas: { phase: 'business', draft: 'draft-business' }, operations: { phase: 'business', draft: 'draft-business' }, stakeholders: { phase: 'business', draft: 'draft-business' },
-  intents: { phase: 'users', draft: 'draft-intents' }, valueProp: { phase: 'users', draft: 'draft-intents' }, personas: { phase: 'users', draft: 'draft-personas' },
+  intents: { phase: 'users', draft: 'draft-intents' }, valueProp: { phase: 'research', draft: 'draft-value' }, personas: { phase: 'business', draft: 'draft-personas' },
   hypotheses: { phase: 'validate', draft: 'draft' }, journeys: { phase: 'research', draft: 'draft-journey' }, questions: { phase: 'research', draft: 'draft-questions' },
 }
 

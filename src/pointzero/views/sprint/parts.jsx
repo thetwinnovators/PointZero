@@ -22,7 +22,7 @@ import { safeExternalUrl, hostOf } from '../../ui/safeUrl.js'
 import { showToast } from '../../ui/toastStore.js'
 
 /**
- * How Sections look on a page. 'panel' (Define, user, 2026-12-06 mockup): a
+ * How Sections look on a page. 'panel' (Problem definition, user, 2026-12-06 mockup): a
  * white panel, its title with the pills and actions on the header, then a grey
  * tray of white cards. With `cards` the children are the cards (TrayCard);
  * otherwise the content sits on one card.
@@ -78,7 +78,7 @@ export function Section({ title, icon: Icon, actions, children, description, id,
 }
 
 /**
- * A part inside a Section (user, 2026-12-02: Define's questions and answers
+ * A part inside a Section (user, 2026-12-02: Problem definition's questions and answers
  * share one card): a smaller heading row with its own actions, no card.
  */
 export function SubBlock({ title, icon: Icon, actions, children, description, pzId }) {
@@ -403,29 +403,58 @@ const BANDS = [
   { from: 70, to: 100, label: 'Build', cls: 'bg-build-accent/45' },
 ]
 
-/** The 0–100 score on the verdict bands, with the number written out. */
-export function ScoreGauge({ score }) {
+const bandOf = (score) => BANDS.find((b) => Math.round(score) < b.to) ?? BANDS.at(-1)
+
+// Half-circle geometry: 0 on the left, 100 on the right.
+const G = { cx: 160, cy: 150, r: 115 }
+const gxy = (v, r = G.r) => { const a = Math.PI - (Math.PI * v) / 100; return [G.cx + Math.cos(a) * r, G.cy - Math.sin(a) * r] }
+
+/** One line from the centre to a score on the arc. */
+function Needle({ value, className, dashed }) {
+  const [x, y] = gxy(value, G.r - 8)
+  return <line x1={G.cx} y1={G.cy} x2={x} y2={y} strokeWidth="3" strokeLinecap="round" strokeDasharray={dashed ? '5 4' : undefined} className={className} />
+}
+
+/**
+ * The 0–100 score as a half-circle gauge, like a credit score (user,
+ * 2026-12-08), in the brand gradient with breaks at the band edges 45, 55 and
+ * 70. The number and the band are written out, never colour alone. `tried`
+ * (Try other scores, not saved) adds a dashed Agent .0 needle.
+ */
+export function ScoreGauge({ score, tried = null }) {
+  const gid = `pz-gauge-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const s = Math.max(0, Math.min(100, Number(score) || 0))
-  const band = BANDS.find((b) => Math.round(s) < b.to) ?? BANDS.at(-1)
+  const t = tried == null ? null : Math.max(0, Math.min(100, Number(tried)))
+  const band = bandOf(s)
+  const toBuild = 70 - Math.round(s)
+  const [x0, y0] = gxy(0), [x1, y1] = gxy(100)
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-baseline gap-1" data-numeric>
+    <div className="flex flex-col items-center gap-1">
+      <div className="relative w-full max-w-80">
+      <svg viewBox="0 0 320 172" className="w-full" role="img" aria-label={`Score ${Math.round(s)} of 100${t != null && t !== s ? `; your try ${Math.round(t)}` : ''}. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
+        <defs>
+          <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={x0} y1="0" x2={x1} y2="0">
+            <stop offset="0" style={{ stopColor: 'var(--color-copilot)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--color-primary)' }} />
+          </linearGradient>
+        </defs>
+        <path d={`M${x0} ${y0} A${G.r} ${G.r} 0 0 1 ${x1} ${y1}`} fill="none" strokeWidth="20" style={{ stroke: `url(#${gid})` }} />
+        {BANDS.slice(1).map((b) => { const [ax, ay] = gxy(b.from, G.r - 12), [bx, by] = gxy(b.from, G.r + 12); return <line key={b.label} x1={ax} y1={ay} x2={bx} y2={by} strokeWidth="3" className="stroke-page" /> })}
+        {t != null && Math.round(t) !== Math.round(s) && <Needle value={t} dashed className="stroke-copilot" />}
+        <Needle value={s} className="stroke-heading" />
+        <circle cx={G.cx} cy={G.cy} r="6" className="fill-heading" />
+      </svg>
+      {[0, ...BANDS.slice(1).map((b) => b.from), 100].map((v) => {
+        const [x, y] = gxy(v, G.r + 20)
+        return <span key={v} aria-hidden="true" className="absolute -translate-x-1/2 -translate-y-1/2 font-data text-caption text-ink-soft" style={{ left: `${(x / 320) * 100}%`, top: `${(y / 172) * 100}%` }}>{v}</span>
+      })}
+      </div>
+      <p className="-mt-3 flex items-baseline gap-1.5" data-numeric>
         <span className="font-heading text-display text-heading" data-pz-role="score">{Math.round(s)}</span>
-        <span className="text-h3 text-heading">%</span>
-      </div>
-      <div className="relative" role="img" aria-label={`Score ${Math.round(s)} of 100. Bands: drop under 45, park 45 to 54, validate 55 to 69, build 70 and over.`}>
-        {/* One bar from magenta to teal, the band edges as thin breaks (user, 2026-12-06). */}
-        <div className="relative h-3 overflow-hidden rounded-xs" style={{ background: 'linear-gradient(90deg, var(--color-copilot), var(--color-primary))' }}>
-          {BANDS.slice(1).map((b) => <span key={b.label} className="absolute inset-y-0 w-px bg-page" style={{ left: `${b.from}%` }} />)}
-        </div>
-        <div className="absolute -top-1 h-5 w-[3px] rounded-xs bg-heading ring-2 ring-page" style={{ left: `calc(${s}% - 1px)` }} aria-hidden="true" />
-        {/* The band edges as numbers (they fit at any width; band names did not). */}
-        <div className="relative mt-1 h-4 font-data text-caption font-normal text-ink-soft" aria-hidden="true">
-          {BANDS.slice(1).map((b) => <span key={b.label} className="absolute -translate-x-1/2" style={{ left: `${b.from}%` }}>{b.from}</span>)}
-        </div>
-      </div>
-      <p className="text-caption font-normal text-ink-soft">
-        In the <span className="font-medium">{band.label}</span> band ({band.from}–{band.to === 100 ? 100 : band.to - 1}).
+        <span className="text-caption font-normal text-ink-soft">out of 100</span>
+      </p>
+      <p className="text-center text-body text-ink">
+        In the <span className="font-semibold">{band.label}</span> band{toBuild > 0 ? `, ${toBuild} below Build` : ''}
       </p>
     </div>
   )

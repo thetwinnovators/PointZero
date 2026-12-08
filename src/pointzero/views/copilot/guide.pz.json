@@ -269,8 +269,8 @@
     {
       "id": "shortcut.go-define",
       "keys": "G D",
-      "label": "Go to Define",
-      "does": "Opens the project's Define phase."
+      "label": "Go to Problem definition",
+      "does": "Opens the project's Problem definition phase."
     },
     {
       "id": "shortcut.go-analyse",

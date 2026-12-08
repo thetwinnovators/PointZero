@@ -4,19 +4,19 @@
       "id": "page.client.validate",
       "title": "Hypotheses & validation plan",
       "route": "/sprints/:id?phase=validate",
-      "purpose": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Frame, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
-      "phase": "Frame",
+      "purpose": "Phase 5 of Understand a client: the hypothesis register. Add hypotheses or have the model draft some from Define, accept or reject the drafts, set the risk of each, and record what you learn. Readiness on the right says how many there are, how many are high priority and which areas have none.",
+      "phase": "Define",
       "prerequisites": [
-        "A client project with the problem described in Frame"
+        "A client project with the problem described in Define"
       ]
     }
   ],
   "components": [
     {
       "id": "validate.draft",
-      "label": "Draft from Frame",
+      "label": "Draft from Define",
       "description": "The button at the top of the register.",
-      "does": "Has the local model draft 6 to 10 hypotheses from what you entered in Frame and the files you let it read. Each draft is Pending review: it counts for nothing until you accept it.",
+      "does": "Has the local model draft 6 to 10 hypotheses from what you entered in Define and the files you let it read. Each draft is Pending review: it counts for nothing until you accept it.",
       "affects": "The register and the Review queue. The client's name is masked first when Anonymize is on.",
       "appearsOn": [
         "page.client.validate"
@@ -24,7 +24,7 @@
       "terms": [
         "hypothesis"
       ],
-      "help": "Select Draft from Frame, then accept, edit or reject each draft. Run it again later to get more; it does not repeat the ones you have.",
+      "help": "Select Draft from Define, then accept, edit or reject each draft. Run it again later to get more; it does not repeat the ones you have.",
       "explain": "The model only proposes. Confidence, priority and readiness are computed by PointZero, and only you accept a draft or mark a hypothesis Validated."
     },
     {
@@ -41,12 +41,23 @@
     {
       "id": "validate.add",
       "label": "Add hypothesis",
-      "description": "The button beside Draft from Frame.",
+      "description": "The button beside Draft from Define.",
       "does": "Opens a form to write a hypothesis of your own.",
       "appearsOn": [
         "page.client.validate"
       ],
       "help": "Select Add hypothesis, write the statement, say where it came from, and add it.",
+      "explain": "A hypothesis you write counts straight away; its confidence follows where it came from."
+    },
+    {
+      "id": "validate.empty.add",
+      "label": "Add the first hypothesis",
+      "description": "In the empty register.",
+      "does": "Opens the form to write the first hypothesis yourself.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write the belief to check, say where it came from, and add it. Or use Draft from Define above.",
       "explain": "A hypothesis you write counts straight away; its confidence follows where it came from."
     },
     {
@@ -479,9 +490,9 @@
     },
     {
       "id": "validate.questions.to-frame",
-      "label": "Go to Frame",
+      "label": "Go to Define",
       "description": "The button in the empty Questions to ask section.",
-      "does": "Opens Frame, where you describe the client's problem and what you know.",
+      "does": "Opens Define, where you describe the client's problem and what you know.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -1054,13 +1065,13 @@
     },
     {
       "id": "validate.to-frame",
-      "label": "Go to Frame",
+      "label": "Go to Define",
       "description": "Beside the note under the register title when the problem is not described yet.",
-      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "does": "Opens Define with the cursor in The problem, in your words.",
       "appearsOn": [
         "page.client.validate"
       ],
-      "help": "Describe the problem, then come back and select Draft from Frame.",
+      "help": "Describe the problem, then come back and select Draft from Define.",
       "explain": "Hypotheses are drafted from the problem you describe."
     },
     {
@@ -1087,9 +1098,9 @@
     },
     {
       "id": "validate.questions.frame-first",
-      "label": "Go to Frame",
+      "label": "Go to Define",
       "description": "Under Questions to ask when Draft with Agent .0 is off because the problem is not described.",
-      "does": "Opens Frame with the cursor in The problem, in your words.",
+      "does": "Opens Define with the cursor in The problem, in your words.",
       "appearsOn": [
         "page.client.validate"
       ],
@@ -1128,6 +1139,182 @@
       ],
       "help": "Add the hypothesis, then write the question and link it.",
       "explain": "A question must support at least one thing in the project."
+    },
+    {
+      "id": "validate.view",
+      "label": "Hypotheses, Questions to ask, Research sources",
+      "description": "The tab bar under the page header.",
+      "does": "Switches between the register of hypotheses, the questions to ask, and the research sources.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select a tab. Adding a hypothesis from another tab opens the register.",
+      "explain": "The three parts of the validation plan, one at a time."
+    },
+    {
+      "id": "validate.sources",
+      "label": "Research sources",
+      "description": "The Research sources tab.",
+      "does": "Shows the pages the project's web research found, then places to look and searches to run yourself.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open a page, or copy a search into any search engine.",
+      "explain": "Nothing on this tab is looked up or written by a model."
+    },
+    {
+      "id": "validate.sources.problem",
+      "label": "Web search is not working",
+      "description": "The banner at the top of Research sources when search failed or is not set up.",
+      "does": "Says why web search did not run, and offers Try again and Set up web search.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select Try again, or set up web search in Settings.",
+      "explain": "The places and searches below it were not looked up."
+    },
+    {
+      "id": "validate.sources.retry",
+      "label": "Try again",
+      "description": "In the web search banner.",
+      "does": "Checks the search service again and says whether it now works.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it after starting your search service.",
+      "explain": "It runs the same check as Test in Settings, Web research."
+    },
+    {
+      "id": "validate.sources.setup",
+      "label": "Set up web search",
+      "description": "In the web search banner.",
+      "does": "Opens Settings at Web research.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to set the search service's address.",
+      "explain": "PointZero searches through a SearXNG service you run."
+    },
+    {
+      "id": "validate.sources.none",
+      "label": "No web search has run yet",
+      "description": "At the top of Research sources before any search has run.",
+      "does": "Says no search has run and offers the place to run one.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select the button beside it.",
+      "explain": "Until a search runs, the places and searches below are what there is."
+    },
+    {
+      "id": "validate.sources.run",
+      "label": "Research the client",
+      "description": "In the no-search note.",
+      "does": "Opens Research the client in Define, or Web research in Decide for an idea project.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, then run the search there.",
+      "explain": "The pages it finds show on this tab."
+    },
+    {
+      "id": "validate.sources.behind",
+      "label": "Behind a fact or hypothesis",
+      "description": "A list on Research sources.",
+      "does": "Pages a fact, a hypothesis or a pillar names as its source.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open a page to check what it says.",
+      "explain": "Listed from the sources saved with the project."
+    },
+    {
+      "id": "validate.sources.other",
+      "label": "Everything else the searches returned",
+      "description": "A list on Research sources.",
+      "does": "Search results not used yet.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open one, then add it as the source of the hypothesis it backs.",
+      "explain": "Shown so nothing the research saw is hidden."
+    },
+    {
+      "id": "validate.sources.page",
+      "label": "A page",
+      "description": "A link in either list.",
+      "does": "Opens the page in a new tab.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it.",
+      "explain": "Only web addresses (http or https) become links."
+    },
+    {
+      "id": "validate.sources.more",
+      "label": "Where to look yourself, and searches to run",
+      "description": "A folded section under the lists.",
+      "does": "Opens the places to look and the searches to run yourself.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to open or close it.",
+      "explain": "Kept folded when web search worked."
+    },
+    {
+      "id": "validate.sources.look",
+      "label": "Where to look",
+      "description": "A table on Research sources.",
+      "does": "Public bodies, academic indexes and research groups from a fixed list, matched to the project's industry and country.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open a source and search it for the hypothesis you are checking.",
+      "explain": "The list is kept in PointZero, not chosen by a model; no blogs or forums."
+    },
+    {
+      "id": "validate.sources.place",
+      "label": "A source",
+      "description": "A link in Where to look.",
+      "does": "Opens the source's home page in a new tab.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it.",
+      "explain": "No project text goes into the address."
+    },
+    {
+      "id": "validate.sources.searches",
+      "label": "Searches to run yourself",
+      "description": "A grid on Research sources.",
+      "does": "Three to five searches PointZero builds from the industry and the high-priority hypotheses.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Copy one into any search engine.",
+      "explain": "The client's name is never in them."
+    },
+    {
+      "id": "validate.sources.copy",
+      "label": "Copy",
+      "description": "Beside each search.",
+      "does": "Copies the search.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, then paste into any search engine.",
+      "explain": "Nothing is sent anywhere until you search."
+    },
+    {
+      "id": "validate.hypothesis.source",
+      "label": "From: the client document",
+      "description": "In the card's footer, when its content came from one of the client's files.",
+      "does": "Opens the file at the passage the model read when it drafted the card.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select the file name to read the passage it came from.",
+      "explain": "PointZero records the files the model says it used when drafting; a card you wrote yourself names no file."
     }
   ]
 }

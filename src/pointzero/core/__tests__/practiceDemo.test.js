@@ -49,7 +49,7 @@ describe('the practice client project', () => {
 
 describe('demoFor', () => {
   it('finds the page of a control inside a project', () => {
-    expect(demoFor(manifest, 'users.persona.empathy')).toEqual({ page: 'page.client.users', kind: 'client', phase: 'users' })
+    expect(demoFor(manifest, 'business.persona.empathy')).toEqual({ page: 'page.client.business', kind: 'client', phase: 'business' })
     expect(demoFor(manifest, 'decide.verdict')?.kind ?? 'idea').toBe('idea')
   })
   it('is null for a control outside projects', () => {

@@ -123,7 +123,8 @@ export default function EntryForm({ item, section, initial = null, editing = fal
       {hypotheses.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="text-caption text-ink-soft">{section === 'questions' ? 'Hypotheses it helps check' : 'Hypotheses in the register that test it'}</legend>
-          <div className="flex max-h-48 flex-col gap-2 overflow-y-auto">
+          {/* Its own container, so the long list reads apart from the fields around it (user, 2026-12-08). */}
+          <div className="flex max-h-56 flex-col gap-3 overflow-y-auto rounded-sm border border-line bg-tray px-4 py-3">
             {hypotheses.map((h) => (
               <Checkbox key={h.id} pzId="discovery.form.tests" data-pz-entity-id={h.id} checked={tests.has(h.id)} onChange={() => toggle(tests, setTests, h.id)} label={h.statement} />
             ))}
@@ -132,7 +133,7 @@ export default function EntryForm({ item, section, initial = null, editing = fal
       )}
 
       {fromModel ? (
-        <p className="text-caption font-normal text-ink-soft">Where it came from: drafted by the model from Frame.</p>
+        <p className="text-caption font-normal text-ink-soft">Where it came from: drafted by the model from Define.</p>
       ) : (
         <SelectField pzId="discovery.form.basis" label="Where it came from" value={basis.kind} options={BASIS_KINDS.filter((b) => b.value !== 'attachment')}
           onChange={(e) => setBasis((b) => ({ ...b, kind: e.target.value }))} hint={BASIS_HINT[basis.kind]} />

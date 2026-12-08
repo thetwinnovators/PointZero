@@ -1,15 +1,8 @@
 // src/pointzero/views/components/Scorecard.jsx
-// Displays a scorecard it is given: pillar radar, per-pillar bars, drivers and
-// detractors. Nothing here computes or alters a score.
+// Displays a scorecard it is given: drivers, detractors and sub-factor scores.
+// The pillar scores themselves are shown once, in Pillars and evidence (user,
+// 2026-12-08: "remove all repeating data"). Nothing here computes a score.
 import { TrendingUp, TrendingDown } from 'lucide-react'
-import {
-  RadarChart,
-  Radar,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  ResponsiveContainer,
-} from 'recharts'
 
 import { normalizeScoreEntry, scoreAnchorFor } from '../../core/shared.js'
 
@@ -79,15 +72,6 @@ export default function Scorecard({ scorecard }) {
 
   const { pillars, drivers, detractors } = scorecard
 
-  // Pillar scores are 1–10, so the radar is anchored to a fixed 0–10 domain.
-  const radarData = pillars
-    ? Object.entries(pillars).map(([name, val]) => ({
-        subject: name,
-        score: val?.score ?? 0,
-        fullMark: 10,
-      }))
-    : []
-
   const pillarGroups = pillars
     ? Object.entries(pillars).map(([pillarName, val]) => ({
         name: pillarName,
@@ -99,45 +83,15 @@ export default function Scorecard({ scorecard }) {
       }))
     : []
 
-  const hasRadar      = radarData.length > 0
   const hasSubFactors = pillarGroups.some((g) => g.factors.length > 0)
   const hasDrivers    = drivers?.length > 0
   const hasDetractors = detractors?.length > 0
 
-  if (!(hasRadar || hasSubFactors || hasDrivers || hasDetractors)) return null
+  if (!(hasSubFactors || hasDrivers || hasDetractors)) return null
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       <div className="space-y-5">
-        {hasRadar && (
-          <Panel data-pz-id="decide.scorecard.pillars" title="Pillar breakdown">
-            <ResponsiveContainer width="100%" height={280}>
-              <RadarChart data={radarData} margin={{ top: 10, right: 20, bottom: 10, left: 20 }}>
-                <PolarGrid stroke="var(--color-line)" />
-                <PolarAngleAxis
-                  dataKey="subject"
-                  tick={{ fill: 'var(--color-ink)', fontSize: 12 }}
-                />
-                <PolarRadiusAxis domain={[0, 10]} tick={false} axisLine={false} />
-                <Radar
-                  dataKey="score"
-                  fill="var(--color-primary-soft)"
-                  fillOpacity={0.6}
-                  stroke="var(--color-primary)"
-                  strokeWidth={1.5}
-                  dot={{ fill: 'var(--color-primary)', r: 3, strokeWidth: 0 }}
-                />
-              </RadarChart>
-            </ResponsiveContainer>
-
-            <div className="mt-3 space-y-2 border-t border-line pt-3">
-              {radarData.map((d) => (
-                <ScoreBar key={d.subject} label={d.subject} score={d.score} />
-              ))}
-            </div>
-          </Panel>
-        )}
-
         {hasDrivers && (
           <Panel data-pz-id="decide.scorecard.drivers" title="What's driving the score">
             <InsightList items={drivers} Icon={TrendingUp} kindLabel="Raises the score" />
@@ -158,15 +112,7 @@ export default function Scorecard({ scorecard }) {
           <div className="flex flex-col gap-3">
             {pillarGroups.map((group) => (
               <div key={group.name} className="rounded-xl bg-page p-4 shadow-card">
-                <div
-                  className="mb-2 flex items-center gap-2 border-b border-line pb-1"
-                  title={anchorTitle(group.score)}
-                >
-                  <span className="text-caption font-semibold text-primary">{group.name}</span>
-                  <span className="ml-auto text-caption font-semibold tabular-nums text-ink">
-                    {group.score}/10
-                  </span>
-                </div>
+                <h4 className="mb-2 border-b border-line pb-1 text-caption font-semibold text-primary">{group.name}</h4>
                 {group.factors.length > 0 && (
                   <div className="space-y-1.5">
                     {group.factors.map((f) => (

@@ -22,7 +22,7 @@
     "repeat | x x for review and x not counted": 2,
     "repeat | the model spent its whole answer thinking and wrote nothing": 6,
     "repeat | ollama may be offline or the model failed to load": 5,
-    "repeat | where it came from drafted by the model from frame": 2,
+    "repeat | where it came from drafted by the model from define": 2,
     "repeat | review each one accept edit or reject it": 2,
     "repeat | drafts count for nothing until you accept them": 2,
     "repeat | web research sends your search queries to the search engines your searxng instance uses": 2,

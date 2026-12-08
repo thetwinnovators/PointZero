@@ -4,26 +4,28 @@
 // evidence, web research, the scorecard detail, and the disposition.
 // Nothing here computes a score or a verdict: it shows what code computed.
 
-import WhatIfPanel from './WhatIfPanel.jsx'
+import PillarsPanel from './PillarsPanel.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
 import { originOf, isAI } from '../../core/provenance.js'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Gauge, ArrowRight, Play, Scale, ChevronDown, ChevronRight, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw } from 'lucide-react'
+import { Gauge, ArrowRight, Play, Scale, AlertTriangle, HelpCircle, ListChecks, Flag, Search, Hourglass, ClipboardCheck, Route, RotateCcw } from 'lucide-react'
 import { openEditPath } from '../path/editPath.js'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
-import { VerdictBadge, Chip } from '../../design/components/Badge.jsx'
+import { Chip } from '../../design/components/Badge.jsx'
+import { VERDICTS } from '../../design/components/badgeTables.js'
 import { Meter, Term } from '../../design/components/Misc.jsx'
+import { TrayCard } from '../../design/components/TrayPanel.jsx'
 import { Section, ScoreGauge } from './parts.jsx'
 import { SectionLook } from './sectionLook.js'
-import EvidencePanel from './EvidencePanel.jsx'
 import ResearchPanel from './ResearchPanel.jsx'
 import AllSources from './AllSources.jsx'
 import Scorecard from '../components/Scorecard.jsx'
 import ScoreAudit from '../components/ScoreAudit.jsx'
 import { coverageSummary } from '../../core/coverage.js'
 import { computeCompositeScore } from '../../core/shared.js'
+import { simulate } from '../../core/whatif.js'
 import { pillarRows, overallFreshness, whyNotBuild } from '../../core/decision.js'
 import { itemVerdict, stageStates, needsWork, discoveryDone, hasOutput, PHASE_LABELS } from '../../core/sprintFlow.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
@@ -47,59 +49,6 @@ function RerunScorecard({ s, entity }) {
   return (
     <Button pzId="decide.scorecard.rerun" data-pz-entity-id={entity} variant="secondary" size="sm" icon={RotateCcw}
       disabled={s.running || !!s.generating} onClick={() => s.run({ only: ['stage5'] })}>Run stage 5 again</Button>
-  )
-}
-
-function PillarRow({ s, row, now }) {
-  const [open, setOpen] = useState(false)
-  const pct = row.score == null ? 0 : Math.max(0, Math.min(10, row.score)) * 10
-  return (
-    // Very light teal while closed, white when opened (user, 2026-12-06).
-    <li className={`border-b border-line last:border-0 transition-colors duration-200 ${open ? "bg-page" : "bg-primary-tint/50"}`} data-pz-entity="pillar" data-pz-entity-id={row.name}>
-      <button
-        type="button"
-        data-pz-id="decide.pillar.toggle"
-        data-pz-entity-id={row.key}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="grid w-full grid-cols-[20px_1fr] items-center gap-x-2 gap-y-1 px-3 py-3 text-left hover:bg-primary-tint md:grid-cols-[20px_180px_1fr_auto]"
-      >
-        {open ? <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /> : <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />}
-        <span className="text-body font-medium text-ink">
-          {row.name}
-          {row.mapped
-            ? <span className="text-caption font-normal"> · weight {row.weight}{row.key !== row.name ? ` (named “${row.key}” in the scorecard)` : ''}</span>
-            : <span className="text-caption font-normal"> · {row.reason === 'duplicate' ? 'a second name for a pillar already scored' : 'not one of the five pillars'}; left out of the score</span>}
-        </span>
-        <span className="col-start-2 flex items-center gap-2 md:col-start-auto">
-          <span className="h-2 w-full max-w-60 overflow-hidden rounded-xs bg-ink-muted/30" aria-hidden="true"><span className="block h-full bg-primary" style={{ width: `${pct}%` }} /></span>
-          <span className="w-12 text-body tabular-nums text-ink">{row.score == null ? '—' : `${row.score}/10`}</span>
-        </span>
-        <span className="col-start-2 flex flex-wrap items-center gap-3 text-caption font-normal text-ink-soft md:col-start-auto">
-          {row.qualifying
-            ? <span className="inline-flex items-center gap-1 rounded-pill border border-build-accent bg-build-tint px-2 text-build">Backed</span>
-            : <span className="inline-flex h-5 items-center rounded-pill bg-note-blush px-2 text-caption font-semibold text-heading">Not backed</span>}
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{row.counts.discovery} yours</span>
-            <span>{row.counts.web} confirmed web</span>
-            <span>{row.counts.drafts} to review</span>
-          </span>
-        </span>
-      </button>
-      {open && (
-        <div className="px-3 pb-4 md:pl-8">
-          {!row.mapped && (
-            // Never a dead end (user, 2026-12-08): stage 5 can score the five pillars again.
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <p className="text-caption font-normal text-ink-soft">Evidence here does not count toward the verdict, because this is not one of the five pillars.</p>
-              <RerunScorecard s={s} entity={row.key} />
-            </div>
-          )}
-          <p className="mb-2 text-caption font-normal text-ink-soft">Web sources: {freshnessLine(row.freshness)}{row.freshness.oldest ? `; oldest ${row.freshness.oldest.slice(0, 10)}` : ''}.</p>
-          <EvidencePanel s={s} pillar={row.key} now={now} />
-        </div>
-      )}
-    </li>
   )
 }
 
@@ -181,7 +130,7 @@ function NoScorecard({ s }) {
       {!ready ? (
         <>
           <p className="text-body text-ink">There is no scorecard yet. The analysis builds it, and the analysis needs the problem first.</p>
-          <Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} className="self-start" onClick={() => go('define')}>Go to {isClientProject(item) ? 'Problem Definition' : PHASE_LABELS.define}</Button>
+          <Button pzId="decide.empty.define" variant="primary" iconRight={ArrowRight} className="self-start" onClick={() => go('define')}>Go to {isClientProject(item) ? 'Problem definition' : PHASE_LABELS.define}</Button>
         </>
       ) : st5?.state === 'skipped' ? (
         <>
@@ -204,10 +153,34 @@ function NoScorecard({ s }) {
   )
 }
 
+// Each verdict's card colour and what it means for the next step.
+const VERDICT_LOOK = {
+  BUILD: { card: 'bg-build-tint!', word: 'text-build', icon: 'text-build', means: 'The evidence supports building v1.' },
+  VALIDATE: { card: 'bg-validate-tint!', word: 'text-validate', icon: 'text-validate', means: 'Promising, not proven: test the riskiest assumptions before you build.' },
+  PARK: { card: 'bg-park-tint!', word: 'text-heading', icon: 'text-park-accent', means: 'Not strong enough yet: set it aside and come back with new evidence.' },
+  DROP: { card: 'bg-drop-tint!', word: 'text-heading', icon: 'text-drop-accent', means: 'Below the floor: stop here unless something important changes.' },
+}
+
+/** The verdict word, large, with its icon: never colour alone. */
+function VerdictHeadline({ verdict }) {
+  const v = VERDICTS[verdict]
+  const look = VERDICT_LOOK[verdict]
+  if (!v || !look) return null
+  const Icon = v.icon
+  return (
+    <p className={`flex items-center gap-2 font-heading text-h2 ${look.word}`}>
+      <Icon size={28} strokeWidth={1.5} aria-hidden="true" className={look.icon} />{v.label}
+    </p>
+  )
+}
+
 export default function DecidePhase({ s, next }) {
   const { item } = s
   const [now] = useState(() => new Date())
   const [, setParams] = useSearchParams()
+  // Try other scores (replaces What if, user 2026-12-08): null when off. Never saved.
+  const [tries, setTries] = useState(null)
+  const sim = useMemo(() => (tries ? simulate(item, tries, now) : null), [item, tries, now])
   if (!item.stage5?.pillars) return <NoScorecard s={s} />
 
   // Computed from the pillars by code, as on the Projects list; the stored number only if there is nothing to compute from.
@@ -236,49 +209,37 @@ export default function DecidePhase({ s, next }) {
     <SectionLook.Provider value="panel">
     <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
       <aside aria-label="Score and verdict" className="lg:sticky lg:top-[var(--pz-sprint-top)] lg:order-2 lg:max-h-[calc(100vh-var(--pz-sprint-top)-1rem)] lg:overflow-y-auto">
-      <Section id="decide-verdict" title="Score and verdict" icon={Gauge}>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3" data-pz-id="decide.score">
+      {/* The score, the verdict under it, the coverage and Why not Build, each in
+          its own container (user, 2026-12-08: "better visual separation"). */}
+      <Section id="decide-verdict" title="Score and verdict" icon={Gauge} cards>
+          <TrayCard className="gap-3!" data-pz-id="decide.score">
             <Term concept="concept.composite-score"><span className="text-caption text-ink-soft">Score, computed by PointZero from the five pillars</span></Term>
-            {score != null ? <ScoreGauge score={score} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
+            {score != null ? <ScoreGauge score={score} tried={sim?.changed.length ? sim.after.score : null} /> : <p className="text-body text-ink">No score: no pillar has a number.</p>}
+            {sim?.changed.length > 0 && (
+              <p className="flex flex-col gap-1 bg-copilot-tint px-3 py-2 text-caption font-normal text-ink" role="status" aria-live="polite" data-pz-id="decide.whatif.result">
+                <span>Your try (not saved): <span className="font-semibold tabular-nums">{sim.after.score ?? '—'}</span>{sim.after.verdict ? <>, which PointZero would call <span className="font-semibold">{VERDICTS[sim.after.verdict.verdict]?.label ?? sim.after.verdict.verdict}</span></> : null}.</span>
+                {sim.after.verdict?.rationale && <span>{sim.after.verdict.rationale}</span>}
+              </p>
+            )}
             {isAI(originOf(item, 'stage5')) && (
               <p className="flex flex-wrap items-center gap-1.5 text-caption font-normal text-ink-soft">
                 <OriginChip origin={originOf(item, 'stage5')} prefix="Pillar scores: " />
                 PointZero computes the score from them; the AI does not set it.
               </p>
             )}
-          </div>
-          <div className="flex flex-col gap-3 border-t border-line pt-3" data-pz-id="decide.coverage">
-            <Term concept="concept.pillar-coverage">
-              <span className="inline-flex items-center gap-1 text-body text-ink tabular-nums">
-                {cov.pillars.scored < 5 && <AlertTriangle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
-                {cov.pillars.scored}/5 pillars{cov.pillars.scored < 5 ? ': not comparable with other projects' : ''}
-              </span>
-            </Term>
-            <Term concept="concept.evidence-coverage">
-              <Meter done={cov.evidence.backed} total={cov.evidence.total} what="Pillar" label="Evidence coverage" valueText={`${cov.evidence.backed} of ${cov.evidence.total} pillars backed (BUILD needs 60%)`} />
-            </Term>
-            <Term concept="concept.freshness">
-              <span className="text-caption font-normal text-ink-soft">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>
-            </Term>
-            {/* No dated source: Web research is where they come from (user, 2026-12-08: never a dead end). */}
-            {!(fresh.fresh || fresh.aging || fresh.stale || fresh.undated) && !gatherShown && (
-              <Button pzId="decide.freshness.gather" variant="tertiary" size="sm" icon={Search} className="self-start" onClick={gather}>Find web sources</Button>
-            )}
-            {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink-soft">Left out of the score (not one of the five pillars): {cov.pillars.unmapped.join(', ')}.</p>}
-            {/* No score, fewer than five pillars, or one under another name: stage 5 can score them again. */}
-            {(cov.pillars.scored < 5 || cov.pillars.unmapped.length > 0) && <span className="self-start"><RerunScorecard s={s} entity="coverage" /></span>}
-          </div>
-        </div>
+          </TrayCard>
 
         {verdict && (
-          <div className="flex flex-col gap-2 rounded-md bg-primary-tint p-3" role="status" data-pz-id="decide.verdict">
-            <div className="flex flex-wrap items-center gap-2">
+          // The verdict as the headline of its card, in its own colour, with what it
+          // means and why (user, 2026-12-08: "make this visually clear").
+          <TrayCard className={`gap-3! border-transparent! ${(VERDICT_LOOK[verdict.verdict] ?? VERDICT_LOOK.VALIDATE).card}`} role="status" data-pz-id="decide.verdict">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Term concept="concept.verdict"><span className="text-caption text-ink-soft">Verdict</span></Term>
-              <VerdictBadge verdict={verdict.verdict} />
               {prov && <Term concept="concept.provisional"><Chip icon={Hourglass} tone="provisional">Provisional</Chip></Term>}
             </div>
-            <p className="text-caption font-normal text-ink">{verdict.rationale}</p>
+            <VerdictHeadline verdict={verdict.verdict} />
+            <p className="text-body font-semibold text-heading">{(VERDICT_LOOK[verdict.verdict] ?? VERDICT_LOOK.VALIDATE).means}</p>
+            <p className="border-t border-ink/10 pt-3 text-body text-ink">{verdict.rationale}</p>
             {prov && (
               <div className="flex flex-wrap items-center gap-2 rounded-md bg-provisional-tint px-3 py-2" role="note">
                 <Hourglass size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -301,11 +262,33 @@ export default function DecidePhase({ s, next }) {
                 </ol>
               </details>
             )}
-          </div>
+          </TrayCard>
         )}
 
+          <TrayCard className="gap-3!" data-pz-id="decide.coverage">
+            <Term concept="concept.pillar-coverage">
+              <span className="inline-flex items-center gap-1 text-body text-ink tabular-nums">
+                {cov.pillars.scored < 5 && <AlertTriangle size={14} strokeWidth={1.5} className="text-drop-accent" aria-hidden="true" />}
+                {cov.pillars.scored}/5 pillars{cov.pillars.scored < 5 ? ': not comparable with other projects' : ''}
+              </span>
+            </Term>
+            <Term concept="concept.evidence-coverage">
+              <Meter done={cov.evidence.backed} total={cov.evidence.total} what="Pillar" label="Evidence coverage" valueText={`${cov.evidence.backed} of ${cov.evidence.total} pillars backed by outside evidence (Build needs ${Math.ceil(0.6 * cov.evidence.total)})`} />
+            </Term>
+            <Term concept="concept.freshness">
+              <span className="text-caption font-normal text-ink-soft">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>
+            </Term>
+            {/* No dated source: Web research is where they come from (user, 2026-12-08: never a dead end). */}
+            {!(fresh.fresh || fresh.aging || fresh.stale || fresh.undated) && !gatherShown && (
+              <Button pzId="decide.freshness.gather" variant="tertiary" size="sm" icon={Search} className="self-start" onClick={gather}>Find web sources</Button>
+            )}
+            {cov.pillars.unmapped.length > 0 && <p className="text-caption font-normal text-ink-soft">Left out of the score (not one of the five pillars): {cov.pillars.unmapped.join(', ')}.</p>}
+            {/* No score, fewer than five pillars, or one under another name: stage 5 can score them again. */}
+            {(cov.pillars.scored < 5 || cov.pillars.unmapped.length > 0) && <span className="self-start"><RerunScorecard s={s} entity="coverage" /></span>}
+          </TrayCard>
+
         {showWhy && (
-          <div className="flex flex-col gap-2">
+          <TrayCard className="gap-2!" data-pz-id="decide.why">
             <h3 className="flex items-center gap-1.5 text-body font-medium text-ink"><HelpCircle size={16} strokeWidth={1.5} className="text-primary" aria-hidden="true" />Why not Build?</h3>
             <ul className="list-disc space-y-1 pl-5 text-caption font-normal text-ink">{why.map((w, i) => <li key={i}>{w.text}</li>)}</ul>
             {(gatherShown || scoreLow) && (
@@ -316,19 +299,19 @@ export default function DecidePhase({ s, next }) {
                 {scoreLow && <Button pzId="decide.why.analyse" variant="secondary" size="sm" iconRight={ArrowRight} onClick={() => go('analyse')}>Go to Analyze</Button>}
               </div>
             )}
-          </div>
+          </TrayCard>
         )}
       </Section>
       </aside>
 
       <div className="flex min-w-0 flex-col gap-5 lg:order-1">
-      <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Open a pillar to review its sources, confirm or reject them, or add your own discovery evidence. Only evidence that is not the model's own counts.">
-        <ul className="rounded-md border border-line bg-page">{rows.map((r) => <PillarRow key={r.name} s={s} row={r} now={now} />)}</ul>
+      {/* Each pillar score shown once (user, 2026-12-08): radar against a benchmark,
+          rows with score and evidence, and Try other scores in place of What if. */}
+      <Section id="decide-pillars" title="Pillars and evidence" icon={Scale} description="Each pillar once: its shape against the benchmark, then its score and evidence. Open a pillar to review its sources, confirm or reject them, or add your own. Only evidence that is not the model's own counts.">
+        <PillarsPanel s={s} rows={rows} now={now} tries={tries} setTries={setTries} RerunScorecard={RerunScorecard} />
       </Section>
 
       <AllSources item={item} />
-
-      <WhatIfPanel item={item} />
 
       <Assumptions s={s} />
 

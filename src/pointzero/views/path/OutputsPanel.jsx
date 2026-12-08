@@ -55,8 +55,8 @@ function StatusMark({ status, label }) {
 }
 
 const PHASE_NAME = {
-  define: 'Define', analyse: 'Analyze', decide: 'Decide', build: 'Build',
-  frame: 'Frame', business: 'Business Understanding', users: 'Users & intents', research: 'CX & UX research', validate: 'Hypotheses & validation plan',
+  define: 'Problem definition', analyse: 'Analyze', decide: 'Decide', build: 'Build',
+  frame: 'Define', business: 'Business & users', users: 'Intent discovery', research: 'CX & UX research', validate: 'Hypotheses & validation plan',
 }
 
 function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, onRerun, onEditPath }) {
@@ -101,8 +101,8 @@ function Row({ item, row, client, busy, onShow, onStart, onRegenerate, onKeep, o
           )}
           {canRerun && (
             <Button pzId="outputs.rerun" data-pz-entity-id={row.key} size="sm" variant="agent" icon={PointIcon} disabled={busy}
-              aria-label={`Draft ${row.name} from Frame again`} title="Draft it again from what the project holds now; new drafts wait for your review" onClick={() => onRerun(row)}>
-              Draft from Frame
+              aria-label={`Draft ${row.name} from Define again`} title="Draft it again from what the project holds now; new drafts wait for your review" onClick={() => onRerun(row)}>
+              Draft from Define
             </Button>
           )}
           {canRegenerate && (

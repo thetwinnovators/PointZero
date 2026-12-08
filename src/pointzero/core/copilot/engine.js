@@ -79,7 +79,7 @@ function propose(out, item, proposal, env) {
   // Copilot may only move between its phases.
   // Making images changes nothing in the project, so it is allowed there too.
   if (isClientProject(item) && proposal.action !== 'navigate' && proposal.action !== 'generateImage' && proposal.action !== IMAGE_TOOL) {
-    out.refusals.push({ action: proposal.action, reason: 'Agent .0 cannot change a client project yet. You fill in Frame yourself.' })
+    out.refusals.push({ action: proposal.action, reason: 'Agent .0 cannot change a client project yet. You fill in Define yourself.' })
     return out
   }
   const r = planAction(item, proposal, env)
@@ -126,7 +126,7 @@ export function listSources(item) {
   if (!item) return reply('Open a project first. Research sources belong to a project, and I list every address its research used.', 'none')
   if (isClientProject(item)) {
     const pub = clientSources(item)
-    if (!pub.length) return reply('This client project has no public sources yet. Use Research the client in Frame, or mark a field as Public source and say where you read it; every address is listed here when you ask.', 'project', { refs: ['frame.research.run'] })
+    if (!pub.length) return reply('This client project has no public sources yet. Use Research the client in Define, or mark a field as Public source and say where you read it; every address is listed here when you ask.', 'project', { refs: ['frame.research.run'] })
     const links = pub.map((s) => ({ url: s.url ?? '', title: s.title, meta: ['Public source', s.date, s.fact].filter(Boolean).join(' · ') }))
     return reply(`This project has ${pub.length} public ${pub.length === 1 ? 'source' : 'sources'}:`, 'project', { links })
   }
@@ -193,7 +193,7 @@ export async function respond(o) {
   if (cmd) {
     switch (cmd.command) {
       case 'do': {
-        if (isClientProject(item)) return reply('Do it for me works on idea projects. In a client project you fill in Frame yourself; I can explain any field or suggest what to ask the client.', 'manifest')
+        if (isClientProject(item)) return reply('Do it for me works on idea projects. In a client project you fill in Define yourself; I can explain any field or suggest what to ask the client.', 'manifest')
         // /do on its own in an open project: take over the rest of it.
         if (item && !cmd.arg) return takeOver(item, '/do', env)
         // Do it for me (Copilot update §4). The panel starts it: questions,

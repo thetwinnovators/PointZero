@@ -39,7 +39,7 @@
       "id": "home.composer.start",
       "label": "Start with step 1",
       "description": "The primary button under Your path.",
-      "does": "Creates the project with your answers, its type and Your path, and opens it: Frame for client discovery, the discovery questions otherwise.",
+      "does": "Creates the project with your answers, its type and Your path, and opens it: Define for client discovery, the discovery questions otherwise.",
       "affects": "Creates a new project.",
       "appearsOn": [
         "page.home"
@@ -133,12 +133,12 @@
       "id": "home.client.do-it",
       "label": "Do it for me",
       "description": "Secondary button beside Start with step 1, for client discovery.",
-      "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked AI assumed.",
+      "does": "Creates the client project, opens Define and asks the model on this computer to fill the empty intake fields with its best guess, each marked AI assumed.",
       "affects": "Creates a new project and fills its intake with guesses for you to check.",
       "appearsOn": [
         "page.home"
       ],
-      "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Frame and say where it came from once the client confirms it.",
+      "help": "Describe the problem first (at least 40 characters), then select Do it for me. Check each guess in Define and say where it came from once the client confirms it.",
       "explain": "It is Start followed by Guess the rest. Guesses never count as known: the tracker keeps them as things to find out.",
       "demoRoute": "/?sample=client-path"
     },

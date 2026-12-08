@@ -92,7 +92,8 @@ function PermissionToggle({ a, onChange }) {
   )
 }
 
-function Viewer({ s, a, passage, onClose, onDownload }) {
+// Also opened from a card that names the file it came from (SourceDocs).
+export function Viewer({ s, a, passage, onClose, onDownload }) {
   const [parts, setParts] = useState(null)
   const [error, setError] = useState(null)
   // Try again reloads the text (user, 2026-12-08: never a dead end).

@@ -53,7 +53,7 @@ export const NEVER = {
   pathPlan: 'Your path changes only when you approve it: Outputs, Edit path, Save the path. Agent .0 can suggest outputs there, never save them.',
   desiredOutputs: 'Your outputs change only when you approve the path (Outputs, Edit path). Agent .0 cannot change them.',
   outputStatus: 'Whether an output is up to date is worked out by PointZero. Agent .0 cannot change it.',
-  clientResearch: 'Researching the client sends their name off this computer, so only you can start it (Frame, Research the client).',
+  clientResearch: 'Researching the client sends their name off this computer, so only you can start it (Define, Research the client).',
   projectType: 'The project type is yours to choose. Agent .0 cannot change it.',
 }
 
@@ -163,11 +163,11 @@ export const ACTIONS = {
     risk: 'low',
     gates: [],
     reversible: true,
-    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'review'].includes(to)) ? null : 'Agent .0 can go to Define, Analyze, Decide, Build, Projects, Home, Settings, Help or Review.'),
+    check: ({ to }) => (typeof to === 'string' && (PHASES.includes(to) || ['ideas', 'home', 'settings', 'help', 'review'].includes(to)) ? null : 'Agent .0 can go to Define, Problem definition, Analyze, Hypotheses & validation plan, Decide, Build, Projects, Home, Settings, Help or Review.'),
     preview: ({ to }) => ({ kind: 'navigate', text: `Opens ${to.charAt(0).toUpperCase() + to.slice(1)}.` }),
   },
   // Do it for me (Copilot update §4). Each runs through the page's own
-  // functions: the composer's create, Define's Generate.
+  // functions: the composer's create, Problem definition's Generate.
   createSprint: {
     label: 'Create a project',
     risk: 'low',
@@ -191,7 +191,7 @@ export const ACTIONS = {
       if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
       return null
     },
-    preview: (_a, item) => ({ kind: 'text', field: 'followUpQuestions', label: COPILOT_FIELDS.followUpQuestions, before: str(item?.followUpQuestions), after: '', overwrites: str(item?.followUpQuestions).trim().length > 0, text: 'Generates the follow-up questions in Define.' }),
+    preview: (_a, item) => ({ kind: 'text', field: 'followUpQuestions', label: COPILOT_FIELDS.followUpQuestions, before: str(item?.followUpQuestions), after: '', overwrites: str(item?.followUpQuestions).trim().length > 0, text: 'Generates the follow-up questions in Problem definition.' }),
   },
   draftDiscovery: {
     label: 'Draft the discovery answers',
@@ -217,7 +217,7 @@ export const ACTIONS = {
       if (env?.generating) return 'Something is already being written. Wait for it, or stop it.'
       return null
     },
-    preview: (_a, item) => ({ kind: 'text', field: 'intentDiscovery', label: COPILOT_FIELDS.intentDiscovery, before: str(item?.intentDiscovery), after: '', overwrites: str(item?.intentDiscovery).trim().length > 0, text: 'Runs the discovery exercises in Define: the intent beneath the idea, the boundaries that must hold, and what it sets in motion. The analysis reads its reframed request and guardrails.' }),
+    preview: (_a, item) => ({ kind: 'text', field: 'intentDiscovery', label: COPILOT_FIELDS.intentDiscovery, before: str(item?.intentDiscovery), after: '', overwrites: str(item?.intentDiscovery).trim().length > 0, text: 'Runs the discovery exercises in Problem definition: the intent beneath the idea, the boundaries that must hold, and what it sets in motion. The analysis reads its reframed request and guardrails.' }),
   },
   // Copilot's generate_image tool (imageTool.js). It changes nothing in the
   // project: the images go to the chat and the viewer, and into Media only

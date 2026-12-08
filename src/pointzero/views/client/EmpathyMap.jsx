@@ -15,7 +15,7 @@ const Q = Object.fromEntries(EMPATHY.map((q) => [q.key, q]))
 export default function EmpathyMap({ e }) {
   const filled = EMPATHY.filter((q) => String(e[q.key] ?? '').trim()).length
   return (
-    <section data-pz-id="users.persona.empathy" data-pz-entity-id={e.id} aria-label="Empathy map" className="flex flex-col gap-2">
+    <section data-pz-id="business.persona.empathy" data-pz-entity-id={e.id} aria-label="Empathy map" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-body font-semibold text-ink">Empathy map</h4>
         <span className="text-caption font-normal text-ink-soft">{filled} of {EMPATHY.length} filled</span>

@@ -1,6 +1,6 @@
 // Phases 2 and 3 of Understand a client on screen, D3 (Client Discovery
 // update §3.2–3.3; CD-7, CD-20, test 14 of §7): the Business Model Canvas,
-// drafts from Frame pending review with the model mocked, the intent map with
+// drafts from Define pending review with the model mocked, the intent map with
 // its gaps as text (keyboard and screen reader), the screen inventory export,
 // and discovery drafts decided in Review.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -63,11 +63,11 @@ const INTENTS = [
 
 beforeEach(() => { store.items = []; store.saved = []; llm.answer = ''; llm.calls = []; saved.files = [] })
 
-describe('Business Understanding (phase 2)', () => {
-  it('Draft from Frame is the one primary; a card you add lands in its block and the summary', async () => {
+describe('Business & users (phase 2)', () => {
+  it('Draft from Define is the one primary; a card you add lands in its block and the summary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=business')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Business Understanding' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Business & users' })).toBeTruthy()
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()      // the screen's own button is the primary
     expect(document.querySelector('[data-pz-id="business.draft"]').className).toMatch(/\bpz-agent-button\b/)
     expect(document.querySelectorAll('[data-pz-id="business.canvas.block"]')).toHaveLength(9)
@@ -84,7 +84,7 @@ describe('Business Understanding (phase 2)', () => {
     store.items = [client()]
     llm.answer = JSON.stringify({ cards: [{ block: 'Revenue streams', text: 'Most revenue comes from NHS prescription fees.', basedOn: ['industry'] }] })
     open('/sprints/c1?phase=business')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     expect(await screen.findByRole('heading', { name: 'Drafts to review (1)' })).toBeTruthy()
     expect(store.items[0].businessModel[0]).toMatchObject({ block: 'revenue', origin: 'model', review: 'pending' })
     expect(store.items[0].discoveryRuns[0].raw).toBe(llm.answer)          // the raw answer is kept
@@ -99,7 +99,7 @@ describe('Business Understanding (phase 2)', () => {
 // Usability test, 2026-12-03 (F6): "I pressed Draft the business model and it
 // only changed tabs." The header's draft step opens the phase and drafts.
 describe("the header's draft step drafts, not only opens the phase", () => {
-  it('"Draft the business model" from Frame opens Business and starts the draft', async () => {
+  it('"Draft the business model" from Define opens Business and starts the draft', async () => {
     store.items = [client()]
     llm.answer = JSON.stringify({ cards: [{ block: 'Revenue streams', text: 'Most revenue comes from NHS prescription fees.', basedOn: ['industry'] }] })
     open('/sprints/c1?phase=frame')
@@ -115,7 +115,7 @@ describe("the header's draft step drafts, not only opens the phase", () => {
   it('opening Business by its tab does not draft', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=business')
-    await screen.findByRole('heading', { level: 2, name: 'Business Understanding' })
+    await screen.findByRole('heading', { level: 2, name: 'Business & users' })
     await new Promise((r) => setTimeout(r, 50))
     expect(llm.calls).toHaveLength(0)
   })
@@ -157,22 +157,21 @@ describe('making a hypothesis from an entry shows where it went', () => {
   })
 })
 
-describe('Users & intents (phase 3, test 14)', () => {
-  it('the Value Proposition Canvas: product and customer sides, a card you add lands in its block and the summary', async () => {
+describe('Intent discovery and CX & UX research (phase 3, test 14)', () => {
+  it('the Value Proposition Canvas, in CX & UX research: product and customer sides, a card you add lands in its block and the summary', async () => {
     store.items = [client()]
-    open('/sprints/c1?phase=users')
+    open('/sprints/c1?phase=research')
     fireEvent.click(await screen.findByRole('radio', { name: /Value proposition/ }))
     expect(screen.getByRole('heading', { level: 3, name: 'Product' })).toBeTruthy()
     expect(screen.getByRole('heading', { level: 3, name: 'Customer' })).toBeTruthy()
-    expect(document.querySelectorAll('[data-pz-id="users.value.block"]')).toHaveLength(9)
-    expect(screen.queryByRole('button', { name: 'Add intent' })).toBeNull()
+    expect(document.querySelectorAll('[data-pz-id="research.value.block"]')).toHaveLength(9)
     fireEvent.click(screen.getByRole('button', { name: 'Add to Fears' }))
     fireEvent.change(screen.getByLabelText(/What you think/), { target: { value: 'Turning up and the medicine is not ready.' } })
     fireEvent.click(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].valueProposition).toHaveLength(1))
-    const fears = document.querySelector('[data-pz-id="users.value.block"][data-pz-entity-id="fears"]')
+    const fears = document.querySelector('[data-pz-id="research.value.block"][data-pz-entity-id="fears"]')
     expect(within(fears).getByText(/Turning up and the medicine is not ready/)).toBeTruthy()
-    const summary = document.querySelector('[data-pz-id="users.value.summary"]')
+    const summary = document.querySelector('[data-pz-id="research.value.summary"]')
     expect(summary.textContent).not.toMatch(/Fears/)
     expect(summary.textContent).toMatch(/Wants/)
   })
@@ -180,7 +179,7 @@ describe('Users & intents (phase 3, test 14)', () => {
   it('the map shows gaps with a word and an icon, and every node reads as text', async () => {
     store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })], intents: INTENTS })]
     open('/sprints/c1?phase=users')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Users & intents' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Intent discovery' })).toBeTruthy()
     const nodes = [...document.querySelectorAll('[data-pz-id="users.map.node"]')]
     expect(nodes).toHaveLength(4)
     expect(nodes.every((n) => n.tagName === 'BUTTON')).toBe(true)            // reachable by keyboard
@@ -225,7 +224,7 @@ describe('Users & intents (phase 3, test 14)', () => {
     store.items = [client({ businessModel: [E('dx_1', { kind: 'canvas', block: 'value', text: 'Refills without a call.' })] })]
     llm.answer = JSON.stringify({ business: [{ id: 'B1', intent: 'Cut refill calls to stores' }], user: [], ui: [], conflicts: [] })
     open('/sprints/c1?phase=users')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Review (1)' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/view=review/))
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))

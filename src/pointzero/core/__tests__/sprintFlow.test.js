@@ -40,7 +40,9 @@ describe('stage and phase status', () => {
 
 describe('next best action', () => {
   it('follows discovery, run, retry, evidence, PRD, decision, export', () => {
-    expect(nextBestAction({ title: 't' }).id).toBe('generate-questions')
+    // Define first (user, 2026-12-08): say what you want to do, then the questions.
+    expect(nextBestAction({ title: 't' })).toMatchObject({ id: 'write-problem', phase: 'frame' })
+    expect(nextBestAction({ title: 't', problemStatement: 'p' }).id).toBe('generate-questions')
     expect(nextBestAction({ followUpQuestions: 'q' }).id).toBe('answer-questions')
     expect(nextBestAction({ followUpQuestions: 'q', problemDiscovery: 'a' }).id).toBe('run')
     expect(nextBestAction({ status: 'running' }).id).toBe('watch')

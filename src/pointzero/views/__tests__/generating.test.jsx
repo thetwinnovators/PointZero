@@ -15,10 +15,10 @@ beforeEach(() => {
 
 describe('Generating', () => {
   it('scrolls into view when it appears and shows a progress bar, the step and Stop', () => {
-    render(<Generating label="Drafting hypotheses from Frame…" action={<button type="button">Stop</button>} />)
+    render(<Generating label="Drafting hypotheses from Define…" action={<button type="button">Stop</button>} />)
     expect(scrolls).toBe(1)
     const box = screen.getByRole('status')
-    expect(box.textContent).toMatch(/Drafting hypotheses from Frame…/)
+    expect(box.textContent).toMatch(/Drafting hypotheses from Define…/)
     expect(box.textContent).toMatch(/Elapsed/)
     expect(box.querySelector('.pz-progress-bar')).toBeTruthy()
     expect(box.querySelectorAll('.pz-skeleton')).toHaveLength(3)

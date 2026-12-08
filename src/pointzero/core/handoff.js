@@ -58,7 +58,9 @@ export function handoffReadiness(item) {
 }
 
 /**
- * The prompts, in order. Each is { id, title, purpose, text }.
+ * The launch readiness tasks, in order (user, 2026-12-08: tasks first, each
+ * with its purpose and subtasks, then the AI prompt that builds it). Each is
+ * { id, title, purpose, why, subtasks, text }; `text` is the AI prompt.
  * `verdict` is the code-computed verdict word (BUILD, VALIDATE, …) or null.
  */
 export function implementationPrompts(item, { tool = 'claude-code', verdict = null } = {}) {
@@ -120,6 +122,8 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
     id: 'brief',
     title: `Save the project brief as ${t.file}`,
     purpose: `${t.label} reads this file before every task, so every later prompt can stay short.`,
+    why: 'Every later prompt assumes the tool knows the project. Saving the brief once keeps the prompts short and stops the tool drifting from the scope.',
+    subtasks: [`Create ${t.file} at the root of the repository`, 'Paste the brief exactly as written', 'Check the tool replies "Saved" and has built nothing yet'],
     text: [`Create the file \`${t.file}\` at the root of this repository with exactly the content between the lines below. Do not change it and do not start building yet. Reply with "Saved" when it is done.`, '', '---', brief, '---'].join('\n'),
   })
 
@@ -128,6 +132,10 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
     id: 'setup',
     title: 'Plan the build and set up the project',
     purpose: spec ? 'Follows your technical specification.' : 'No technical specification was written, so the tool proposes a stack and waits for your yes.',
+    why: spec
+      ? 'A project that runs and tests is the base every capability is built on. Your specification sets the stack, so the tool does not choose one for you.'
+      : 'A project that runs and tests is the base every capability is built on. No specification was written, so you approve the stack before anything is installed.',
+    subtasks: [spec ? 'Check the stack follows your specification' : 'Approve the proposed stack', 'The folder structure', 'Commands to run the app and the tests', 'One passing placeholder test', 'A README that says how to start it', 'A numbered plan, one step per v1 capability'],
     text: [
       `Read \`${t.file}\`.`,
       '',
@@ -148,6 +156,8 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
       id: 'scope',
       title: 'Agree the v1 scope',
       purpose: 'The analysis recorded no v1 scope, so the tool proposes one and waits for your yes.',
+      why: 'A build without an agreed scope grows in every direction. Agreeing it first gives every later task a boundary.',
+      subtasks: ['Review the proposed capabilities, at most three', 'Check what it leaves out of v1', 'Agree the list or change it', `See it written into ${t.file}`],
       text: [
         `Read \`${t.file}\`. Its v1 scope is not recorded yet.`,
         '',
@@ -160,6 +170,8 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
       id: 'capability-next',
       title: 'Build the next v1 capability',
       purpose: 'Use it once per capability in the agreed scope, in the order of the plan.',
+      why: 'Used once per capability in the agreed scope. Writing the tests first means done is agreed with you before any code is written.',
+      subtasks: ["Acceptance criteria from the v1 user's point of view", 'Tests that check them, shown to you', 'Your yes before any code', 'The capability built until its tests pass', 'All tests run, with what changed and what was assumed'],
       text: [
         `Read \`${t.file}\`. Build the next v1 capability in the plan that is not built yet. Name it before you start.`,
         '',
@@ -174,6 +186,8 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
       id: `capability-${i + 1}`,
       title: `Build capability ${i + 1} of ${caps.length}: ${c}`,
       purpose: 'Tests first, shown to you, then the feature.',
+      why: `One capability of the v1 scope, ${i + 1} of ${caps.length}. Writing the tests first means done is agreed with you before any code is written.`,
+      subtasks: ["Acceptance criteria from the v1 user's point of view", 'Tests that check them, shown to you', 'Your yes before any code', 'The capability built until its tests pass', 'All tests run, with what changed and what was assumed'],
       text: [
         `Read \`${t.file}\`. Build v1 capability ${i + 1} of ${caps.length}: ${c}.`,
         '',
@@ -190,6 +204,10 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
     id: 'measure',
     title: 'Measure the success signal',
     purpose: signal ? 'The smallest instrumentation that can show whether v1 works.' : 'No signal was recorded, so the tool asks you what to measure.',
+    why: signal
+      ? `Without a measure you cannot tell whether v1 works. This adds only what is needed to read the success signal: ${signal}`
+      : 'Without a measure you cannot tell whether v1 works. No success signal was recorded, so you decide what to measure first.',
+    subtasks: [signal ? 'Confirm the success signal in the brief' : 'Decide the result that would show v1 works', 'The smallest measurement that shows it', 'Your yes before any third-party analytics', 'No personal data that is not needed', 'Where to read the number'],
     text: signal
       ? [`Read \`${t.file}\`. Add the smallest amount of measurement that tells us whether this is true: "${signal}".`, '', 'Prefer counting events in our own database or logs. Ask me before adding any third-party analytics, and never record personal data we do not need. Show me where to read the number.'].join('\n')
       : `Read \`${t.file}\`. It has no success signal yet. Ask me what result would show that v1 works, then add the smallest measurement that can show it. Ask before adding any third-party analytics.`,
@@ -198,6 +216,8 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
     id: 'review',
     title: 'Review the build against the brief',
     purpose: 'Finds gaps and anything built that was not asked for.',
+    why: 'Before anyone uses it, check the build against what was agreed: missing capabilities, extras nobody asked for, assumptions shown as fact, and security gaps.',
+    subtasks: ['Each v1 capability: built, tested, what is missing', 'Each pain point: relieved, and how a user would notice', 'Anything built outside the v1 scope', 'Copy or data that treats an assumption as fact', 'Security: secrets, unchecked input, access checks'],
     text: [
       `Read \`${t.file}\` and review the whole codebase against it. Do not change code in this step.`,
       '',
@@ -210,11 +230,31 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
       'Reply with a list of findings, most important first, each with the file and line.',
     ].join('\n'),
   })
+  prompts.push({
+    id: 'deploy',
+    title: 'Put v1 online',
+    purpose: 'Hosting, secrets, error logs and a way back, before real people use it.',
+    why: 'v1 has to run where its first users can reach it, with secrets kept safe, problems visible and a way back if a release goes wrong.',
+    subtasks: ['Choose where it runs, with your yes', 'Secrets and settings outside the code', 'Errors logged where you can read them', 'A backup and a way to roll back a release', 'A check that the live version works'],
+    text: [
+      `Read \`${t.file}\`. Help me put v1 online. Do not change any feature in this step.`,
+      '',
+      '1. Propose where to host it, in a short list with the cost and one reason each. Wait for my yes.',
+      '2. Move every secret and setting into environment variables, and list the ones I must set.',
+      '3. Make errors visible: log them somewhere I can read, without personal data.',
+      '4. Set up a backup of the data and a way to roll back a release, and tell me how to use both.',
+      '5. Deploy, then run a short check on the live version and tell me the result.',
+    ].join('\n'),
+  })
   const next = list(item?.stage6?.next30Days).map(str).filter(Boolean)
   prompts.push({
     id: 'first-users',
     title: 'Get it ready for the first users',
     purpose: next.length ? 'Uses the first-30-days plan from the analysis.' : 'A short checklist for putting v1 in front of people.',
+    why: next.length
+      ? 'The last step before launch: the code parts of the first-30-days plan from the analysis, and what a first user needs to start.'
+      : 'The last step before launch: what has to be true before a real person uses it, and what they need to start.',
+    subtasks: [...(next.length ? next.slice(0, 6) : ['How people get access', 'What happens to their data', 'How they report a problem']), 'A README section for first users'],
     text: [
       `Read \`${t.file}\`. Help me put v1 in front of its first users.`,
       '',
@@ -227,13 +267,16 @@ export function implementationPrompts(item, { tool = 'claude-code', verdict = nu
   return { ok: true, name, tool: t, brief, prompts }
 }
 
-/** All the prompts as one Markdown file, in order. */
+/** The tasks, their subtasks and their AI prompts as one Markdown file, in order. */
 export function promptsMarkdown(result) {
   if (!result?.ok) return ''
-  const L = [`# ${result.name}: implementation prompts for ${result.tool.label}`, '',
-    'Written by PointZero from the project\'s analysis. Paste them into your coding tool one at a time, in order, and check each result before the next.', '']
+  const L = [`# ${result.name}: launch readiness tasks and AI prompts for ${result.tool.label}`, '',
+    'Written by PointZero from the project\'s analysis. Do the tasks in order: paste each AI prompt into your coding tool and check the result before the next.', '']
   result.prompts.forEach((p, i) => {
-    L.push(`## ${i + 1}. ${p.title}`, '', `_${p.purpose}_`, '', '````text', p.text, '````', '')
+    L.push(`## ${i + 1}. ${p.title}`, '', `_${p.purpose}_`, '')
+    if (p.why) L.push(`**Purpose:** ${p.why}`, '')
+    if (p.subtasks?.length) L.push('**Subtasks:**', '', ...p.subtasks.map((x) => `- [ ] ${x}`), '')
+    L.push('**AI prompt:**', '', '````text', p.text, '````', '')
   })
   return L.join('\n')
 }

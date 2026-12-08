@@ -50,7 +50,7 @@ export function nextClientAction(item) {
     return { id: 'gaps', label: `Close ${plural(gaps, 'gap', 'gaps')} in the intent map`, reason: 'An intent with nothing linked to it is a question to ask the client.', phase: 'users', onScreen: 'users' }
   }
   if (uses('personas') && intentsOf(item, 'user').length && !entries(item, 'personas').length) {
-    return { id: 'draft-personas', label: 'Draft personas', reason: 'Your user intents describe kinds of people: PointZero can draft them as personas to check.', phase: 'users', onScreen: 'users' }
+    return { id: 'draft-personas', label: 'Draft personas', reason: 'Your user intents describe kinds of people: PointZero can draft them as personas to check.', phase: 'business', onScreen: 'business' }
   }
   if (uses('journey') && accepted(item, 'personas').length && !personasWithJourney(item).length) {
     return { id: 'draft-journey', label: 'Draft a journey map', reason: 'A persona is set: PointZero can draft how they likely move through the service.', phase: 'research', onScreen: 'research' }

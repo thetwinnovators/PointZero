@@ -2,15 +2,15 @@
 // D3 (Client Discovery update §3.3, CD-7): business, user and UI intents,
 // linked in the intent map, with the gaps PointZero finds in the links and
 // the conflicts you mark; the Value Proposition Canvas (user, 2026-12-02);
-// hypothesis personas linked to user intents (D4); and the screen inventory
-// built from the UI intents.
+// and the screen inventory built from the UI intents. Personas moved to
+// Business & users (user, 2026-12-08).
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { AlertTriangle, ArrowRight, CheckCheck, LayoutList, Network, Plus, Square, Target, UserRound, X, Zap } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCheck, LayoutList, Network, Plus, Square, X, Zap } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { SelectField, TextField } from '../../design/components/Field.jsx'
@@ -30,7 +30,6 @@ import { DoItButton, IntentFixPanel } from './IntentFix.jsx'
 import { useIntentFix } from './useIntentFix.js'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import ScreenInventory from './ScreenInventory.jsx'
-import ValueCanvas from './ValueCanvas.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
 import FrameFirst from './FrameFirst.jsx'
 
@@ -65,40 +64,37 @@ function ConflictForm({ item, from, onSave, onCancel, onAddIntent }) {
 
 const VIEWS = [
   { value: 'map', label: 'Intent map', icon: Network },
-  { value: 'value', label: 'Value proposition', icon: Target },
-  { value: 'personas', label: 'Personas', icon: UserRound },
   { value: 'inventory', label: 'Screen inventory', icon: LayoutList },
 ]
 
 export default function UsersPhase({ s }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
-  const tabs = curatedTabs(item, VIEWS, { map: ['intents'], value: ['valueProp'], personas: ['personas', 'empathyMap', 'journey', 'painMap'], inventory: ['intents'] })
+  const tabs = curatedTabs(item, VIEWS, { map: ['intents'], inventory: ['intents'] })
   const [picked, setView] = useState('map')
   const view = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(false)
   const [addKind, setAddKind] = useState(null)        // the kind a new intent starts as, from an empty map column
-  const [addingBlock, setAddingBlock] = useState(null)   // a Value Proposition Canvas block
   const [selected, setSelected] = useState(null)
   const [marking, setMarking] = useState(false)
   const [spot, setSpot] = useState(null)        // Show on map: { id, at }
   const draft = useSectionDraft(s)
   const showInRegister = useShowInRegister()
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
-  // From the header's "Draft intents" and "Draft personas".
+  // From the header's "Draft intents".
   const fromHeader = (v, sec) => () => { if (!hasProblem || draft.drafting) return; setView(v); setAdding(false); draft.start(sec) }
-  useRequestedDraft({ 'draft-intents': fromHeader('intents', 'intents'), 'draft-personas': fromHeader('personas', 'personas') })
+  useRequestedDraft({ 'draft-intents': fromHeader('map', 'intents') })
   const save = (fn) => s.save(fn(s.latest.current))
   const map = intentMap(item)
-  const section = view === 'value' ? 'valueProp' : view === 'personas' ? 'personas' : 'intents'
-  const personas = entries(item, 'personas').filter((e) => !isPending(e))
+  // Value proposition moved to CX & UX research (user, 2026-12-08).
+  const section = 'intents'
   const drafts = entries(item, section).filter(isPending)
   const sel = selected ? findEntry(item, 'intents', selected) : null
   const fix = useIntentFix(s, sel)
   const selHyp = selected && !sel ? map.hypotheses.find((h) => h.id === selected && !isPending(h)) ?? null : null
 
   const card = (e, extra = {}) => {
-    const sec = e.kind === 'valueProp' || e.kind === 'personas' ? e.kind : 'intents'
+    const sec = 'intents'
     return (
       <EntryCard key={e.id} item={item} section={sec} e={e} {...extra}
         onStatus={(status) => save((it) => updateEntry(it, sec, e.id, { status }))}
@@ -107,34 +103,27 @@ export default function UsersPhase({ s }) {
         onReject={() => save((it) => discardEntry(it, sec, e.id))}
         onDelete={() => { if (selected === e.id) setSelected(null); return save((it) => removeEntry(it, sec, e.id)) }}
         onToRegister={(fields) => addToRegister(s, sec, e.id, fields, showInRegister)} onShowHypothesis={showInRegister}
-        onAddIntent={sec === 'intents' || sec === 'personas' ? addIntent : undefined} />
+        onAddIntent={sec === 'intents' ? addIntent : undefined} />
     )
   }
-  const valueForm = (initial) => (
-    <div className="rounded-md bg-page p-3 shadow-card">
-      <EntryForm item={item} section="valueProp" initial={initial} onCancel={() => setAddingBlock(null)}
-        onSave={async (fields) => { await save((it) => addEntry(it, 'valueProp', fields).item); setAddingBlock(null) }} />
-    </div>
-  )
   const select = (id) => { setSelected(id); setMarking(false) }
   // Start a new intent of this kind (or any kind), on the map: from an empty column, an empty form list or a conflict with no other intent.
-  const addIntent = (kind = null) => { select(null); setView('map'); setAddingBlock(null); setAddKind(kind); setAdding(true) }
+  const addIntent = (kind = null) => { select(null); setView('map'); setAddKind(kind); setAdding(true) }
   // Open an intent's dialog on the map, from the gaps panel or the screen inventory.
   const openIntent = (id) => { setView('map'); select(id) }
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-        <PhaseHeader title="Users & intents"
+        <PhaseHeader title="Intent discovery"
           description="What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client."
           note={hasProblem ? null : <FrameFirst pzId="users.to-frame" />}
           download={<DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />}
           actions={<>
-            {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAddKind(null); setAdding(true) }}>Add intent</Button>}
-            {section === 'personas' && <Button pzId="users.persona.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add persona</Button>}
+            <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAddKind(null); setAdding(true) }}>Add intent</Button>
             {!draft.drafting && (
               <Button pzId="users.draft" variant="agent" icon={PointIcon}
-                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
-                Draft from Frame
+                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Define first.'} onClick={() => draft.start(section)}>
+                Draft from Define
               </Button>
             )}
           </>} />
@@ -142,12 +131,12 @@ export default function UsersPhase({ s }) {
         {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header.
             They sit straight in the page column: a wrapper would end the sticky at its own bottom. */}
         <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
-          <Segmented pzId="users.view" label="Show" size="bar" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
+          <Segmented pzId="users.view" label="Show" size="bar" value={view} onChange={(v) => { setView(v); setAdding(false) }}
             options={tabs} />
         </div>
 
         {draft.drafting && (
-          <Generating label={draft.drafting === 'valueProp' ? 'Drafting the Value Proposition Canvas from Frame…' : draft.drafting === 'personas' ? 'Drafting personas from the user intents and the value proposition…' : 'Drafting business, user and UI intents from Frame…'}
+          <Generating label="Drafting business, user and UI intents from Define…"
             action={<Button pzId="users.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
         )}
 
@@ -164,22 +153,12 @@ export default function UsersPhase({ s }) {
           </div>
         )}
 
-        {adding && section === 'personas' && (
-          <div className="rounded-md bg-page p-4 shadow-card">
-            <EntryForm item={item} section="personas" onCancel={() => setAdding(false)} saveLabel="Add persona" onAddIntent={addIntent}
-              onSave={async (fields) => { await save((it) => addEntry(it, 'personas', fields).item); setAdding(false) }} />
-          </div>
-        )}
-
         {drafts.length > 0 && (
           <section aria-labelledby="idrafts-h" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div className="flex flex-col gap-0.5">
               <h3 id="idrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-              <p className="text-caption font-normal text-ink-soft">{section === 'intents'
-                ? 'The model drafted these from Frame. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.'
-                : section === 'personas' ? 'The model drafted these from the user intents and the value proposition. They count for nothing until you accept them.'
-                  : `The model drafted these from Frame for the ${SECTIONS.valueProp.title.toLowerCase()}. They are not on the canvas and count for nothing until you accept them.`}</p>
+              <p className="text-caption font-normal text-ink-soft">The model drafted these from Define. They are not on the map and count for nothing until you accept them; accept the intents before a conflict between them.</p>
             </div>
               {/* Accept every draft at once (user, 2026-12-06); intents before the conflicts between them. */}
               <Button pzId="users.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => [...drafts].sort((a, b) => (a.kind === 'conflict') - (b.kind === 'conflict')).reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
@@ -221,21 +200,9 @@ export default function UsersPhase({ s }) {
             </Dialog>
           </>
         ) : !adding && !drafts.length && (
-          <EmptyState icon={Network} title="No intents yet">Draft them from Frame, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>
-        )) : view === 'value'
-          ? <ValueCanvas item={item} adding={addingBlock} setAdding={setAddingBlock} card={card} form={valueForm} />
-          : view === 'personas' ? (
-            <section aria-labelledby="personas-h" className="flex flex-col gap-4" data-pz-id="users.personas">
-              <div className="flex flex-col gap-1">
-                <h3 id="personas-h" className="text-h3 text-heading">Personas ({personas.length})</h3>
-                <p className="max-w-[80ch] text-body text-ink">Short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX & UX research.</p>
-              </div>
-              {personas.length
-                ? <div className="grid gap-4 lg:grid-cols-2">{personas.map((e) => card(e))}</div>
-                : !adding && !drafts.length && <EmptyState icon={UserRound} title="No personas yet">Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>}
-            </section>
-          )
-            : <ScreenInventory item={item} onOpen={(id) => openIntent(id)} />}
+          <EmptyState icon={Network} title="No intents yet"
+            action={<Button pzId="users.empty.add" data-pz-entity-id="intents" variant="secondary" size="sm" icon={Plus} onClick={() => addIntent('business')}>Add the first intent</Button>}>Draft them from Define, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>
+        )) : <ScreenInventory item={item} onOpen={(id) => openIntent(id)} onAdd={() => addIntent('ui')} />}
     </div>
   )
 }

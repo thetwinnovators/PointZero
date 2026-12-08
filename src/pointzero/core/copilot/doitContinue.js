@@ -36,7 +36,7 @@ const list = (names) => (names.length < 3 ? names.join(' and ') : `${names.slice
  */
 export function remainingWork(item, { running = false } = {}) {
   if (!item) return { ok: false, reason: 'Open a project first.' }
-  if (isClientProject(item)) return { ok: false, reason: 'Do it for me works on idea projects. In a client project you fill in Frame yourself; I can explain any field or suggest what to ask the client.' }
+  if (isClientProject(item)) return { ok: false, reason: 'Do it for me works on idea projects. In a client project you fill in Define yourself; I can explain any field or suggest what to ask the client.' }
   if (running || item.status === 'running') return { ok: false, reason: 'The analysis is running. Ask me again when it finishes, and I will take over from there.' }
 
   const plan = planOf(item)

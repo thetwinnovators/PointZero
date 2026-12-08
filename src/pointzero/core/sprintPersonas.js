@@ -1,6 +1,6 @@
 // src/pointzero/core/sprintPersonas.js — hypothesis personas, each with its
 // empathy map, for a product project (user, 2026-12-03: the Empathy map
-// output shows in Define). The persona entries are the same as Understand a
+// output shows in Problem definition). The persona entries are the same as Understand a
 // client's (core/discovery.js 'personas'), so the cards, the form, the report
 // and the output state need nothing new. Only what the model reads differs:
 // the problem, the interview answers and the intent-driven discovery instead

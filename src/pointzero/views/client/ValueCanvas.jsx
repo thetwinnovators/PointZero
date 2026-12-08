@@ -30,14 +30,14 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
     const b = BLOCK[key]
     const cards = list.filter((e) => e.block === key)
     return (
-      <section key={key} role="listitem" aria-labelledby={`vp-${key}`} data-pz-id="users.value.block" data-pz-entity-id={key}
+      <section key={key} role="listitem" aria-labelledby={`vp-${key}`} data-pz-id="research.value.block" data-pz-entity-id={key}
         className={`flex flex-col gap-3 rounded-md bg-page p-4 shadow-card ${tall ? 'min-h-[16rem]' : 'min-h-[8rem]'} ${AREA[key]}`}>
         <div className="flex items-start gap-2">
           <div className="flex min-w-0 flex-1 flex-col">
             <h4 id={`vp-${key}`} className="text-body font-semibold text-ink">{b.label}</h4>
             <p className="text-caption font-normal text-ink-soft">{b.ask}</p>
           </div>
-          <Button pzId="users.value.add" data-pz-entity-id={key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
+          <Button pzId="research.value.add" data-pz-entity-id={key} variant="tertiary" size="icon" icon={Plus} aria-label={`Add to ${b.label}`} title={`Add to ${b.label}`}
             disabled={adding === key} onClick={() => setAdding(key)} />
         </div>
         {adding === key && form({ block: key })}
@@ -51,7 +51,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
     <div className="flex flex-col gap-8">
       {/* One summary panel (user, 2026-12-08): counts in the title row, then what
           is missing beside how to read the canvas, instead of three loose blocks. */}
-      <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col rounded-md bg-page shadow-card">
+      <section aria-label="What the canvas holds" data-pz-id="research.value.summary" className="flex flex-col rounded-md bg-page shadow-card">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-6 pb-4 pt-5">
           <div className="flex flex-col gap-1">
             <h3 className="text-h3 text-heading">What the canvas holds</h3>
@@ -71,7 +71,7 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
               <ul className="flex flex-wrap gap-1.5">
                 {sum.emptyBlocks.map((b) => (
                   <li key={b.key}>
-                    <button type="button" data-pz-id="users.value.empty-block" data-pz-entity-id={b.key} onClick={() => setAdding(b.key)}
+                    <button type="button" data-pz-id="research.value.empty-block" data-pz-entity-id={b.key} onClick={() => setAdding(b.key)}
                       aria-label={`Add a card to ${b.label}`} title={`Add a card to ${b.label}`}
                       className="inline-flex items-center gap-1 rounded-pill border border-line px-2.5 py-0.5 text-caption font-normal text-primary transition-colors duration-150 hover:border-primary hover:bg-primary-tint">
                       <Plus size={14} strokeWidth={1.5} aria-hidden="true" />{b.label}

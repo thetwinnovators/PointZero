@@ -48,7 +48,7 @@ export function locate(anchor, entity = null) {
   const pick = entity ? all.filter((e) => e.dataset.pzEntityId === String(entity)) : all
   const seen = pick.find((e) => e.getClientRects().length > 0)
   if (seen) return seen
-  // On a page part that is hidden (a Define tab): ask it to open (user, 2026-12-06).
+  // On a page part that is hidden (a Problem definition tab): ask it to open (user, 2026-12-06).
   pick[0]?.dispatchEvent(new CustomEvent('pz:reveal', { bubbles: true }))
   return pick[0] ?? null
 }

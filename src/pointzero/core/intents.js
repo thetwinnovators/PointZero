@@ -7,7 +7,7 @@
 // curated set of outputs (a preset, outputs.js); the path is their union, in
 // the catalog's order, and the path builder adds what they need first. The
 // type follows: only "understand a client" opens the client phases; a client
-// with anything else is "idea and users" (mixed); the rest open Define,
+// with anything else is "idea and users" (mixed); the rest open Problem definition,
 // Analyse, Decide, Build.
 //
 // Stored as a start answer, intakeAnswers.intent = { value: [keys], label },

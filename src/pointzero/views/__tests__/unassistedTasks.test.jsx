@@ -131,7 +131,7 @@ describe('core tasks with no Agent .0 and no help', () => {
     use(screen.getByRole('button', { name: 'Start with step 1: frame the client' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/sprints\/[^?]+\?phase=frame$/))
     expect(store.saved[0]).toMatchObject({ projectMode: 'client_discovery', anonymize: { enabled: true } })
-    expect(await screen.findByRole('heading', { level: 2, name: 'Frame' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Define' })).toBeTruthy()
   })
 
   it('8. say how much is known and the one thing most worth finding out', async () => {

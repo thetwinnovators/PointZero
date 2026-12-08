@@ -21,16 +21,17 @@ const client = (intents, extra = {}) => ({
 })
 
 describe('the idea phases in a client project', () => {
-  it('are curated to the intents: Frame, then the tabs the path’s outputs are shown in, in order (user, 2026-12-07)', () => {
+  it('are curated to the intents: Define, then the tabs the path’s outputs are shown in, in order (user, 2026-12-07)', () => {
     expect(hasIdeaPhases(client(['client']))).toBe(true)
     expect(hasIdeaPhases({ id: 'i1' })).toBe(false)
-    // Understand a client's needs: no analysis, so no Analyse, Decide or Build.
-    expect(clientPhases(client(['client'])).map((p) => p.key)).toEqual(['frame', 'define', 'users', 'research', 'validate'])
+    // Understand a client's needs: no analysis, so no Analyse, Decide or Build. Its personas are in Business & users and
+    // its interview in CX & UX research, so no Problem definition either (2026-12-08).
+    expect(clientPhases(client(['client'])).map((p) => p.key)).toEqual(['frame', 'business', 'users', 'research', 'validate'])
     // Plus Solve a problem: the framing in Define, the analysis, the PRD.
-    expect(clientPhases(client(['client', 'problem'])).map((p) => p.key)).toEqual(['frame', 'define', 'users', 'research', 'analyse', 'validate', 'build'])
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'analyse', 'users', 'research', 'validate', 'build'])
     // Validate an idea adds Decide, after the hypotheses.
-    expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'define', 'users', 'research', 'analyse', 'validate', 'decide'])
-    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 6)).toEqual(['Problem Definition', 'Users & intents', 'CX & UX research', 'Analyze', 'Hypotheses & validation plan'])
+    expect(clientPhases(client(['client', 'validate'])).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'analyse', 'users', 'research', 'validate', 'decide'])
+    expect(clientPhases(client(['client', 'problem'])).map((p) => p.label).slice(1, 6)).toEqual(['Problem definition', 'Business & users', 'Analyze', 'Intent discovery', 'CX & UX research'])
     expect(clientPhases(client(['client'])).map((p) => p.n)).toEqual([1, 2, 3, 4, 5])
   })
 
@@ -44,7 +45,7 @@ describe('the idea phases in a client project', () => {
     expect(discoveryDone(item)).toBe(true)
     expect(phaseStates(item).analyse.state).not.toBe('locked')
     expect(homeOf(item, 'framing')).toBe('define')
-    expect(homeOf(item, 'interviewGuide')).toBe('define')
+    expect(homeOf(item, 'interviewGuide')).toBe('research')
     expect(homeOf(item, 'concepts')).toBe('analyse')
     expect(homeOf(item, 'scorecard')).toBe('decide')
     expect(homeOf(item, 'prd')).toBe('build')
@@ -52,7 +53,7 @@ describe('the idea phases in a client project', () => {
 
   it('show every tab on a project with no path of its own (user, 2026-12-06: existing projects keep everything)', () => {
     const { pathPlan, ...old } = client(['client']) // eslint-disable-line no-unused-vars
-    expect(clientPhases(old).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'users', 'research', 'analyse', 'validate', 'decide', 'build'])
+    expect(clientPhases(old).map((p) => p.key)).toEqual(['frame', 'define', 'business', 'analyse', 'users', 'research', 'validate', 'decide', 'build'])
   })
 
   it('curate the sub-tabs to the outputs in use', () => {

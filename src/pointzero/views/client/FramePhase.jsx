@@ -31,10 +31,11 @@ import ClientResearch from './ClientResearch.jsx'
 import BasisBadge from './BasisBadge.jsx'
 import { focusIntake } from './focusIntake.js'
 import { SectionLook } from '../sprint/sectionLook.js'
+import PhaseHeader from '../sprint/PhaseHeader.jsx'
 
 const now = () => new Date().toISOString()
 
-/** A name you typed or chose from a suggestion: Frame does not replace it. */
+/** A name you typed or chose from a suggestion: Define does not replace it. */
 const ownName = (item) => item?.titleSource === 'user' || item?.titleSource === 'suggested'
 
 export default function FramePhase({ s }) {
@@ -97,7 +98,7 @@ export default function FramePhase({ s }) {
       else {
         if (r.offer) setOffer({ text: r.offer, names: r.names })
         showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
-          body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Frame.' : ''}`, durationMs: 8000 })
+          body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Define.' : ''}`, durationMs: 8000 })
       }
       return r
     } finally {
@@ -155,15 +156,14 @@ export default function FramePhase({ s }) {
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-8 lg:order-1">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-h2 text-heading">Frame</h2>
-          <p className="text-body text-ink">Say what you know about the client and the problem, and where each fact came from. Leave out what you don&apos;t know: the tracker shows what is most worth finding out.</p>
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {/* Agent .0's buttons on the right, as on every phase (user, 2026-12-08). */}
+        <PhaseHeader title="Define"
+          description="Say what you know about the client and the problem, and where each fact came from. Leave out what you don't know: the tracker shows what is most worth finding out."
+          note={`Fill from the brief reads the client's files in Upload documents that Agent .0 may read, and copies only what they say. ${canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}`}
+          actions={<>
             <Button pzId="frame.fill-brief" variant="agent" icon={FileText} onClick={fillBrief} disabled={filling || guessing}>Fill from the brief</Button>
             <Button pzId="frame.guess" variant="agent" icon={PointIcon} onClick={guess} disabled={guessing || filling || !canGuess}>Guess the rest</Button>
-            <p className="basis-full text-caption font-normal text-ink-soft">Fill from the brief reads the client&apos;s files in Files that Agent .0 may read, and copies only what they say. {canGuess ? 'Guess the rest: the model fills the empty fields with its best guess, each marked Assumed for you to check. Your own entries are left alone.' : 'Nothing left to guess: every field the model may fill has something in it.'}</p>
-          </div>
-        </div>
+          </>} />
 
         {filling && (
           <Generating label="Reading the brief…"

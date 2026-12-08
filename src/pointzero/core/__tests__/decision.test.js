@@ -21,7 +21,7 @@ describe('whyNotBuild', () => {
     const r = whyNotBuild(item([8, 3, 7, 6, 6], { Desirability: [mine] }), NOW)
     expect(r.map((x) => x.kind)).toEqual(['score', 'pillar', 'evidence'])
     expect(r[1].text).toBe('Feasibility scores 3/10; BUILD needs every pillar at 4 or more.')
-    expect(r[2].text).toBe('Outside evidence for 1 of 5 pillars. BUILD needs it on 60% of them, so 2 more. Missing on: Feasibility, Viability, Defensibility, Responsibility.')
+    expect(r[2].text).toBe('Outside evidence for 1 of 5 pillars. Build also needs outside evidence on at least 3 of the 5 pillars, so 2 more. Missing on: Feasibility, Viability, Defensibility, Responsibility.')
   })
 
   it('names confirmed sources excluded for their age, and an incomplete scorecard', () => {

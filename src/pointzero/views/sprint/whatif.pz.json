@@ -1,33 +1,77 @@
 {
   "components": [
     {
-      "id": "decide.whatif.pillar",
-      "label": "What if: pillar score",
-      "description": "A pillar slider in What if, in Decide.",
-      "does": "Tries another score for that pillar and shows the score and verdict PointZero's code would give.",
+      "id": "decide.whatif.toggle",
+      "label": "Try other scores",
+      "description": "Button above the pillars in Pillars and evidence, on Decide.",
+      "does": "Turns on trying other pillar scores: each pillar gets a 0 to 10 strip and a point on the radar you can drag. Select it again to stop.",
       "appearsOn": [
         "page.sprint.decide"
       ],
-      "help": "Move it, read the result, Reset to go back. Nothing is saved.",
-      "explain": "Evidence is not simulated: Build still needs backed evidence on 60% of the pillars."
+      "help": "Try scores, read the result under the score gauge, then turn it off. Nothing is saved.",
+      "explain": "It replaces the What if section. Evidence is not simulated: Build still needs outside evidence on at least 60% of the pillars."
+    },
+    {
+      "id": "decide.whatif.pillar",
+      "label": "Try a score",
+      "description": "A number from 0 to 10 on a pillar while Try other scores is on.",
+      "does": "Tries that score for the pillar; the radar and the score gauge show the result.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "One click on the number you want. The real score is underlined in teal.",
+      "explain": "The score and verdict come from PointZero's own calculation, run on a copy. Nothing is saved."
+    },
+    {
+      "id": "decide.whatif.handle",
+      "label": "Radar point",
+      "description": "A purple point on the radar for each pillar while Try other scores is on.",
+      "does": "Drag it along its line to try another score for that pillar. With the keyboard, focus it and use the arrow keys.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Scores snap to whole numbers from 0 to 10.",
+      "explain": "Same as picking a number on the pillar's row. Nothing is saved."
     },
     {
       "id": "decide.whatif.reset",
       "label": "Reset",
-      "description": "Reset, in What if.",
-      "does": "Puts every slider back to the project's real scores.",
+      "description": "Reset, in the note under the pillars while trying other scores.",
+      "does": "Puts every tried score back to the project's real scores.",
       "appearsOn": [
         "page.sprint.decide"
       ],
       "help": "Nothing was saved anyway.",
       "explain": "The project's own score and verdict never changed."
+    },
+    {
+      "id": "decide.whatif.result",
+      "label": "Your try",
+      "description": "Line under the score gauge while you try other scores.",
+      "does": "Shows the score and verdict PointZero would give for the scores you are trying, with its reason.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "The dashed purple needle on the gauge points at the same score.",
+      "explain": "A simulation: nothing is saved, and evidence is not simulated."
+    },
+    {
+      "id": "decide.benchmark",
+      "label": "Compare with",
+      "description": "Switch above the pillar radar in Pillars and evidence: The Build line, or Your other projects.",
+      "does": "Draws the chosen benchmark as a dashed shape on the radar, and shows how far each pillar is above or below it.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "The Build line is 7 on every pillar, a score of exactly 70. Your other projects is the average of your other projects with all five pillars scored.",
+      "explain": "Both are worked out by PointZero from fixed rules or your own projects on this computer. Neither is market data."
     }
   ],
   "concepts": [
     {
       "id": "concept.what-if",
-      "term": "What if",
-      "definition": "A simulation in Decide: try other pillar scores and see the score and verdict PointZero's own calculation would give. Nothing is saved, and evidence is not simulated."
+      "term": "Try other scores",
+      "definition": "A simulation on Decide: try other pillar scores and see the score and verdict PointZero's own calculation would give. Nothing is saved, and evidence is not simulated."
     }
   ]
 }

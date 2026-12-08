@@ -16,7 +16,7 @@
     {
       "id": "define.continue",
       "label": "Continue to Analyse",
-      "description": "The button in the bar at the bottom of Define.",
+      "description": "The button in the bar at the bottom of Problem definition.",
       "does": "Opens Analyse, where you run the analysis on your answers.",
       "appearsOn": [
         "page.sprint.define"
@@ -28,7 +28,7 @@
       "id": "define.continue.interview",
       "label": "Go to User interview",
       "description": "Beside Continue to Analyse while the analysis waits for an answer.",
-      "does": "Opens the User interview part of Define, with the questions and their answer boxes.",
+      "does": "Opens the User interview part of Problem definition, with the questions and their answer boxes.",
       "appearsOn": [
         "page.sprint.define"
       ],
@@ -38,7 +38,7 @@
     {
       "id": "sprint.stepper.phase",
       "label": "Phase",
-      "description": "One of the four steps under the project title: Define, Analyse, Decide, Build.",
+      "description": "One of the four steps under the project title: Problem definition, Analyse, Decide, Build.",
       "does": "Opens that phase. Each step shows whether it is done, in progress, needs attention, or is locked, and why.",
       "appearsOn": [
         "page.sprint.define",
@@ -153,7 +153,7 @@
     {
       "id": "sprint.generated.edit",
       "label": "Edit",
-      "description": "Button on the Follow-up questions (named Add or edit there) and the Answers in Define, once there is text.",
+      "description": "Button on the Follow-up questions (named Add or edit there) and the Answers in Problem definition, once there is text.",
       "does": "Opens the text to change; Done editing shows it formatted again (the answers one question per cell, in two columns).",
       "appearsOn": [
         "page.sprint.define"
@@ -322,7 +322,7 @@
     {
       "id": "define.framing",
       "label": "Problem statement and framing",
-      "description": "Section in Define, below the problem and above the questionnaire.",
+      "description": "Section in Problem definition, below the problem and above the questionnaire.",
       "does": "Shows what is broken, for whom, when and where, the five whys and the root cause, as Agent .0 framed them or you wrote them.",
       "affects": "The framing the rest of the analysis builds on, and the report's problem section.",
       "appearsOn": [
@@ -491,7 +491,7 @@
     {
       "id": "define.personas",
       "label": "Personas and empathy maps",
-      "description": "Section in Define, below Intent-driven discovery.",
+      "description": "Section in Problem definition, below Intent-driven discovery.",
       "does": "Shows the kinds of people who have the problem, each with an empathy map: what they say, think, do and feel.",
       "affects": "The Personas and Empathy map outputs, and the report's people section.",
       "appearsOn": [
@@ -606,7 +606,7 @@
       "id": "define.intent.go-interview",
       "label": "Go to User interview",
       "description": "On the note that no competitive research or interview is on file yet.",
-      "does": "Opens the User interview part of Define.",
+      "does": "Opens the User interview part of Problem definition.",
       "appearsOn": [
         "page.sprint.define"
       ],
@@ -1471,14 +1471,25 @@
       "explain": "The verdict is computed by code from the score and the evidence; the reason is written by the same code."
     },
     {
+      "id": "decide.why",
+      "label": "Why not Build?",
+      "description": "The last card in Score and verdict, when the verdict is not Build.",
+      "does": "Lists what stands between the project and a Build verdict, with the way to fix each.",
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
+      "help": "Read each reason, then use Gather evidence or Go to Analyze.",
+      "explain": "Written by PointZero from the score and the evidence, not by the model."
+    },
+    {
       "id": "build.handoff.view",
       "label": "Build it as",
       "description": "Segmented control in Build it.",
-      "does": "Switches between the implementation prompts and the complete PRD.",
+      "does": "Switches between the launch readiness tasks and the complete PRD.",
       "appearsOn": [
         "page.sprint.build"
       ],
-      "help": "Prompts are for building it yourself with a coding tool; the PRD is for handing it to a team.",
+      "help": "The tasks are for building it yourself with a coding tool; the PRD is for handing it to a team.",
       "explain": "Both are written by code from the project, not by the model."
     },
     {
@@ -1494,9 +1505,9 @@
     },
     {
       "id": "build.handoff.download",
-      "label": "Download all",
+      "label": "Download .md",
       "description": "Button in Build it.",
-      "does": "Downloads every implementation prompt, in order, as one Markdown file.",
+      "does": "Downloads every launch readiness task, in order, with its purpose, its subtasks and its AI prompt, as one Markdown file.",
       "appearsOn": [
         "page.sprint.build"
       ],
@@ -1505,25 +1516,47 @@
     },
     {
       "id": "build.handoff.prompt",
-      "label": "Implementation prompt",
+      "label": "Launch readiness task",
       "description": "One prompt in Build it.",
-      "does": "Shows one step of the build as a prompt to paste into the coding tool.",
+      "does": "One step from brief to launch: its purpose, its subtasks and the AI prompt to paste into the coding tool.",
       "appearsOn": [
         "page.sprint.build"
       ],
-      "help": "Paste them in order and check each result before the next.",
+      "help": "Do them in order and check each result before the next.",
       "explain": "Written from the lead solution concept, its v1 scope, the pain points, the success signal, the assumptions and your specification. Where something is not recorded, the prompt tells the tool to ask you."
+    },
+    {
+      "id": "build.handoff.task",
+      "label": "Open a task",
+      "description": "The title row of a launch readiness task in Build it.",
+      "does": "Opens or closes the task: its purpose, its subtasks and its AI prompt.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Select the title to open it.",
+      "explain": "The first task is open to start with."
+    },
+    {
+      "id": "build.handoff.open-all",
+      "label": "Open all",
+      "description": "Button beside Download .md in Build it.",
+      "does": "Opens every task, or closes them all when they are open.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to read every task at once.",
+      "explain": "It reads Close all when every task is open."
     },
     {
       "id": "build.handoff.copy",
       "label": "Copy",
-      "description": "Button on an implementation prompt.",
+      "description": "Button on a task's AI prompt.",
       "does": "Copies that prompt.",
       "appearsOn": [
         "page.sprint.build"
       ],
       "help": "Paste it into the coding tool's chat.",
-      "explain": "If the browser blocks copying, use Download all."
+      "explain": "If the browser blocks copying, use Download .md."
     },
     {
       "id": "build.handoff.reason",
@@ -1735,7 +1768,7 @@
     {
       "id": "report.section.go",
       "label": "Go to the phase",
-      "description": "Beside a section without a Completed mark in the Project report panel, in an idea project. Reads Go to Define, Go to Analyze, Go to Decide or Go to Build.",
+      "description": "Beside a section without a Completed mark in the Project report panel, in an idea project. Reads Go to Problem definition, Go to Analyze, Go to Decide or Go to Build.",
       "does": "Closes the panel and opens the phase where that section is made.",
       "appearsOn": [
         "page.sprint.define",
@@ -2404,7 +2437,7 @@
       "id": "analyse.stage.failed.shorten",
       "label": "Shorten the problem",
       "description": "Link on the Stage did not finish panel, shown when the prompt overflowed the model.",
-      "does": "Opens Problem Definition, where you can shorten the problem statement.",
+      "does": "Opens Problem definition, where you can shorten the problem statement.",
       "appearsOn": [
         "page.sprint.analyse"
       ],
@@ -2413,9 +2446,9 @@
     },
     {
       "id": "analyse.status.define",
-      "label": "Go to Define",
-      "description": "Shown in Analyze while Define has no answer yet. Reads Go to Problem Definition in a client project.",
-      "does": "Opens Define, where you answer the discovery questions the analysis reads.",
+      "label": "Go to Problem definition",
+      "description": "Shown in Analyze while Problem definition has no answer yet. Reads Go to Problem definition in a client project.",
+      "does": "Opens Problem definition, where you answer the discovery questions the analysis reads.",
       "appearsOn": [
         "page.sprint.analyse"
       ],
@@ -2424,9 +2457,9 @@
     },
     {
       "id": "analyse.stages.define",
-      "label": "Go to Define",
-      "description": "In the Analysis stages dialog while Define has no answer yet.",
-      "does": "Opens Define, where you answer the discovery questions.",
+      "label": "Go to Problem definition",
+      "description": "In the Analysis stages dialog while Problem definition has no answer yet.",
+      "does": "Opens Problem definition, where you answer the discovery questions.",
       "appearsOn": [
         "page.sprint.analyse"
       ],
@@ -2459,7 +2492,7 @@
       "id": "analyse.stages.shorten",
       "label": "Shorten the problem",
       "description": "Under a stage whose prompt nearly filled the model's context, in the Analysis stages dialog.",
-      "does": "Opens Define, where you can shorten the problem statement.",
+      "does": "Opens Problem definition, where you can shorten the problem statement.",
       "appearsOn": [
         "page.sprint.analyse"
       ],

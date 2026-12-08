@@ -1,4 +1,4 @@
-// src/pointzero/core/intakeGuess.js — "Guess the rest" in Frame (user,
+// src/pointzero/core/intakeGuess.js — "Guess the rest" in Define (user,
 // 2026-12-02: let the model take its best guess, from what it knows or
 // assumes; the person reviews it). The model fills only empty fields; every
 // guess is saved as Assumed and marked as the model's, so it never counts as

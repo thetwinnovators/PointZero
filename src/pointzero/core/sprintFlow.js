@@ -10,8 +10,10 @@ import { coverageSummary, outsideEvidence } from './coverage.js'
 import { computeVerdict, computeCompositeScore } from './shared.js'
 import { hasLiveAnswers, interviewView } from './interviewAnswers.js'
 
-export const PHASES = ['define', 'analyse', 'decide', 'build']
-export const PHASE_LABELS = { define: 'Define', analyse: 'Analyze', decide: 'Decide', build: 'Build' }
+// Hypotheses & validation plan is on every project's path, an idea's too (user, 2026-12-08).
+// Define comes first in every project (user, 2026-12-08): what you want to do, and your files.
+export const PHASES = ['frame', 'define', 'analyse', 'validate', 'decide', 'build']
+export const PHASE_LABELS = { frame: 'Define', define: 'Problem definition', analyse: 'Analyze', validate: 'Hypotheses & validation plan', decide: 'Decide', build: 'Build' }
 
 const text = (v) => typeof v === 'string' && v.trim().length > 0
 
@@ -75,13 +77,14 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
 
   // Each stage's line says what it is waiting for, in its own terms (user, 2026-12-04: "These need to be contextual").
   const asked = interviewView(item).rows.length
+  const frame = text(item?.problemStatement) ? { state: 'done', note: 'Problem stated' } : { state: 'open', note: 'Say what you want to do' }
   const define = discoveryDone(item) || out
     ? { state: 'done', note: discoveryDone(item) ? 'Discovery answered' : 'Problem stated' }
     : { state: 'open', note: asked ? `${asked} ${asked === 1 ? 'question' : 'questions'} to answer` : 'Generate the discovery questions' }
 
   let analyse
   if (isRunning) analyse = { state: 'current', note: 'Running' }
-  else if (!discoveryDone(item) && !out) analyse = { state: 'locked', note: asked ? 'Runs once Define has an answer' : 'Runs on your discovery answers' }
+  else if (!discoveryDone(item) && !out) analyse = { state: 'locked', note: asked ? 'Runs once Problem definition has an answer' : 'Runs on your discovery answers' }
   else if (inPath.length && inPath.every((s) => s.state === 'done')) analyse = { state: 'done', note: `${inPath.length} of ${inPath.length} stages` }
   else if (!inPath.length) analyse = { state: 'done', note: 'No stages in your path' }
   else if (inPath.some((s) => s.state === 'failed' || s.state === 'empty')) analyse = { state: 'attention', note: `${inPath.filter((s) => s.state === 'done').length} of ${inPath.length} stages` }
@@ -99,7 +102,18 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
   else if (text(item?.prdNotes)) build = { state: 'done', note: 'Artefacts started' }
   else build = { state: 'open', note: 'Nothing generated yet' }
 
-  return { define, analyse, decide, build }
+  // Never locked: you can write a hypothesis down at any time.
+  const hs = Array.isArray(item?.hypotheses) ? item.hypotheses : []
+  const kept = hs.filter((h) => h?.review !== 'pending')
+  const drafts = hs.length - kept.length
+  const toCheck = kept.filter((h) => ['assumed', 'client-reported', 'sourced'].includes(h?.status)).length
+  const validate = !kept.length
+    ? { state: 'open', note: drafts ? `${drafts} ${drafts === 1 ? 'draft' : 'drafts'} to review` : 'No hypotheses yet' }
+    : toCheck
+      ? { state: 'open', note: `${toCheck} of ${kept.length} to check` }
+      : { state: 'done', note: `${kept.length} checked` }
+
+  return { frame, define, analyse, validate, decide, build }
 }
 
 
@@ -111,6 +125,7 @@ export function phaseStates(item, { running = false, now = new Date() } = {}) {
 export function nextBestAction(item, { running = false, now = new Date() } = {}) {
   if (running || item?.status === 'running') return { id: 'watch', label: 'Follow the analysis', phase: 'analyse', reason: 'The analysis is running.' }
   if (!hasOutput(item)) {
+    if (!text(item?.problemStatement) && !text(item?.followUpQuestions)) return { id: 'write-problem', label: 'Say what you want to do', phase: 'frame', reason: 'Everything after this reads what you want to do.' }
     if (!text(item?.followUpQuestions)) return { id: 'generate-questions', label: 'Generate discovery questions', phase: 'define', reason: 'Discovery questions come first: they draw out what the analysis needs to know.' }
     if (!discoveryDone(item)) return { id: 'answer-questions', label: 'Answer the discovery questions', phase: 'define', reason: 'The analysis reads your answers.' }
     const n = pathStagesOf(item).length
@@ -133,7 +148,7 @@ export function nextBestAction(item, { running = false, now = new Date() } = {})
   const verdict = itemVerdict(item, now)
   const cov = coverageSummary(item, { now })
   if (verdict && verdict.verdict !== 'BUILD' && verdict.verdict !== 'DROP' && cov && cov.evidence.fraction < 0.6) {
-    return { id: 'gather-evidence', label: 'Gather evidence', phase: 'decide', reason: `${outsideEvidence(cov.evidence.backed, cov.evidence.total)}. BUILD needs it on 60% of them.` }
+    return { id: 'gather-evidence', label: 'Gather evidence', phase: 'decide', reason: `${outsideEvidence(cov.evidence.backed, cov.evidence.total)}. Build needs it on at least ${Math.ceil(0.6 * cov.evidence.total)} of the ${cov.evidence.total} pillars.` }
   }
   if (verdict && (verdict.verdict === 'BUILD' || verdict.verdict === 'VALIDATE') && !text(item?.prdNotes)) {
     return { id: 'generate-prd', label: 'Generate PRD', phase: 'build', reason: `The verdict is ${verdict.verdict.toLowerCase()}; a PRD turns it into a plan.` }

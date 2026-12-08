@@ -1,5 +1,5 @@
 // The hypothesis register on screen, D2 (Client Discovery update §3.5; tests
-// 2, 3, 4, 5, 6 and 12 of §7): adding one, drafting from Frame with the model
+// 2, 3, 4, 5, 6 and 12 of §7): adding one, drafting from Define with the model
 // mocked, drafts pending review in the register and in Review, only you set
 // the status, and readiness computed by code.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -72,7 +72,7 @@ beforeEach(() => {
 const card = (statement) => screen.getByText(statement).closest('[data-pz-id="validate.hypothesis"]')
 
 describe('the register (CD-4)', () => {
-  it('opens on phase 5 with an empty state, and Draft from Frame is the one primary', async () => {
+  it('opens on phase 5 with an empty state, and Draft from Define is the one primary', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
     expect(await screen.findByRole('heading', { level: 2, name: 'Hypotheses & validation plan' })).toBeTruthy()
@@ -101,7 +101,7 @@ describe('the register (CD-4)', () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
     fireEvent.click(await screen.findByRole('button', { name: 'Add hypothesis' }))
-    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add hypothesis', 'Add to the register', 'Add my own question'])
+    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add hypothesis', 'Add to the register'])   // Questions to ask is its own tab now (2026-12-08)
     fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'short' } })
     fireEvent.click(document.querySelector('[data-pz-id="validate.form.save"]'))
     expect(screen.getByText(/at least 20 characters/)).toBeTruthy()
@@ -119,11 +119,11 @@ describe('the register (CD-4)', () => {
   })
 })
 
-describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
+describe('drafting from Define (CD-20, tests 4, 5 and 6)', () => {
   it('sends masked facts and only readable files, asks for JSON, and adds drafts pending review', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(2))
     const sent = llm.calls[0].messages.map((m) => m.content).join('\n')
     expect(sent).not.toMatch(/Northwind/)                                   // masked, files included
@@ -148,7 +148,7 @@ describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
   it('accept counts a draft, reject removes it; the Review queue agrees', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     await screen.findByRole('heading', { name: 'Drafts to review (2)' })
     fireEvent.click(within(card('We believe that older patients prefer the phone because they distrust apps.')).getByRole('button', { name: 'Reject' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
@@ -162,7 +162,7 @@ describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
   it('a draft accepted from the Review queue joins the register', async () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Review (2)' }))
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/view=review/))
     fireEvent.click((await screen.findAllByRole('button', { name: 'Approve' }))[0])
@@ -173,7 +173,7 @@ describe('drafting from Frame (CD-20, tests 4, 5 and 6)', () => {
     llm.answer = 'Sorry, I cannot help.'
     store.items = [client()]
     open('/sprints/c1?phase=validate')
-    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Frame' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Draft from Define' }))
     await waitFor(() => expect(store.items[0].hypothesisRuns).toHaveLength(1))
     expect(store.items[0].hypothesisRuns[0]).toMatchObject({ count: 0, raw: 'Sorry, I cannot help.', problem: expect.stringMatching(/expected form/) })
     expect(store.items[0].hypotheses).toHaveLength(0)

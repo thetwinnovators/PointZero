@@ -5,7 +5,7 @@ import { basisOf, isNonAnswer, trackerSummary } from '../clientDiscovery.js'
 import { problemLength, PROBLEM_WORDS } from '../newSprint.js'
 import { phasesForIntents } from '../clientIdea.js'
 
-describe('non-answers in Frame (F5)', () => {
+describe('non-answers in Define (F5)', () => {
   it('reads "not specified" and the like as missing, but keeps real answers', () => {
     for (const v of ['Not specified in the document', 'Unknown', 'N/A', 'TBC', 'not stated', '?']) expect(isNonAnswer(v)).toBe(true)
     for (const v of ['None', 'Phone and website', 'Notably large', 'North-west England']) expect(isNonAnswer(v)).toBe(false)
@@ -37,10 +37,10 @@ describe("Home's path preview (N1)", () => {
     expect(phasesForIntents(['other'])).toBeNull()
   })
 
-  it('gives the client tabs in order, Frame first', () => {
+  it('gives the client tabs in order, Define first', () => {
     const r = phasesForIntents(['client'])
     expect(r.client).toBe(true)
-    expect(r.phases[0].label).toBe('Frame')
+    expect(r.phases[0].label).toBe('Define')
     expect(r.phases.map((p) => p.n)).toEqual(r.phases.map((_, i) => i + 1))
   })
 

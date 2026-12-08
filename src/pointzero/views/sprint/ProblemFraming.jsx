@@ -1,5 +1,5 @@
 // src/pointzero/views/sprint/ProblemFraming.jsx — the problem statement and
-// framing (analysis stage 1) in Define, above the questionnaire (user,
+// framing (analysis stage 1) in Problem definition, above the questionnaire (user,
 // 2026-12-03: it belongs with the earlier steps, not in Analyse). The full
 // analysis still writes it; Frame the problem runs that one stage on its own.
 

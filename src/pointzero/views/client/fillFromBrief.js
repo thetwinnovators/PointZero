@@ -1,5 +1,5 @@
 // src/pointzero/views/client/fillFromBrief.js — runs "Fill from the brief" in
-// Frame (core/briefFill.js) through Ollama on this computer. It reads only
+// Define (core/briefFill.js) through Ollama on this computer. It reads only
 // files Agent .0 may read ("Upload and read file"); a file stored only is
 // left out until you allow it in Files.
 

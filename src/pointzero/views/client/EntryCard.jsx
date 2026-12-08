@@ -18,6 +18,7 @@ import EmpathyMap from './EmpathyMap.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
+import SourceDocs from './SourceDocs.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 
 /**
@@ -183,6 +184,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           <Button pzId="discovery.entry.accept" data-pz-entity-id={e.id} variant="secondary" size="sm" icon={Check} onClick={onAccept}>Accept</Button>
           {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit, then accept</Button>}
           <Button pzId="discovery.entry.reject" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={X} onClick={onReject}>Reject</Button>
+          <span className="ml-auto"><SourceDocs item={item} files={e.basis?.files} pzId="discovery.entry.source" /></span>
         </div>
       ) : (
         <div className={`flex flex-wrap items-center gap-1 border-t pt-3 ${note ? 'mt-auto border-ink/10' : 'border-line'}`}>
@@ -192,7 +194,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
               <Button pzId="discovery.entry.move-down" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={ArrowDown} aria-label="Move this step later" title="Later" disabled={lastOne} onClick={() => onMove(1)} />
             </>
           )}
-          {/* No register outside Understand a client (Define's personas pass no onToRegister). */}
+          {/* No register outside Understand a client (Problem definition's personas pass no onToRegister). */}
           {onToRegister && !noHypothesis(section, e) && (
             <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={added ? Check : ListPlus}
               aria-disabled={added || undefined} onClick={() => { if (!added) setMode('register') }}
@@ -204,6 +206,8 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           {!conflict && (compact
             ? <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="icon" icon={Pencil} aria-label="Edit this entry" title="Edit" onClick={() => setMode('edit')} />
             : <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit</Button>)}
+          {/* The client document it came from, when it came from one (user, 2026-12-08). */}
+          <SourceDocs item={item} files={e.basis?.files} pzId="discovery.entry.source" />
           <span className="ml-auto flex items-center gap-1">
             {mode === 'delete' ? (
               <span className="flex items-center gap-1" role="group" aria-label="Delete this entry?">

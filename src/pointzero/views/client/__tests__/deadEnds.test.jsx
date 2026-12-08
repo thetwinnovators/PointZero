@@ -12,25 +12,25 @@ function Where() {
   return <output data-testid="where">{search}</output>
 }
 
-describe('Frame first', () => {
-  it('says why and its Go to Frame opens Frame', () => {
+describe('Define first', () => {
+  it('says why and its Go to Define opens Define', () => {
     render(
       <MemoryRouter initialEntries={['/sprints/c1?phase=business&view=review']}>
         <FrameFirst pzId="business.to-frame" />
         <Where />
       </MemoryRouter>,
     )
-    expect(screen.getByText('Describe the problem in Frame to draft from it.')).toBeTruthy()
-    const go = screen.getByRole('button', { name: 'Go to Frame' })
+    expect(screen.getByText('Describe the problem in Define to draft from it.')).toBeTruthy()
+    const go = screen.getByRole('button', { name: 'Go to Define' })
     expect(go.getAttribute('data-pz-id')).toBe('business.to-frame')
     fireEvent.click(go)
     expect(screen.getByTestId('where').textContent).toBe('?phase=frame')
   })
 
   it('takes its own reason', () => {
-    render(<MemoryRouter><FrameFirst pzId="validate.to-frame">Describe the problem in Frame to draft hypotheses.</FrameFirst></MemoryRouter>)
-    expect(screen.getByText('Describe the problem in Frame to draft hypotheses.')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Go to Frame' })).toBeTruthy()
+    render(<MemoryRouter><FrameFirst pzId="validate.to-frame">Describe the problem in Define to draft hypotheses.</FrameFirst></MemoryRouter>)
+    expect(screen.getByText('Describe the problem in Define to draft hypotheses.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Go to Define' })).toBeTruthy()
   })
 })
 
@@ -58,7 +58,7 @@ describe('The drafting bar', () => {
     const r = run({ running: false, done: 0, total: 0, added: 0, problems: [], needs: [{ section: 'personas', label: 'Personas', need: 'Add user intents first.' }] })
     render(<ClientRunBar run={r} onReview={() => {}} goTo={goTo} />)
     fireEvent.click(screen.getByRole('button', { name: 'Go to Personas' }))
-    expect(goTo).toHaveBeenCalledWith('users', 'draft-personas')
+    expect(goTo).toHaveBeenCalledWith('business', 'draft-personas')
   })
 })
 

@@ -153,7 +153,7 @@ export function explainElement(manifest, anchorId, { entityId = null, item = nul
         ? [`${row.name} scores ${row.score ?? '—'}/10 and weighs ${row.weight} in the score.`,
           row.qualifying ? 'It is backed by evidence that is not the model\'s own.' : 'It is not backed yet: no evidence that is not the model\'s own.',
           `Evidence: ${row.counts.discovery} of yours, ${row.counts.web} confirmed web, ${row.counts.drafts} to review.`,
-          cov ? `Across the project, ${cov.evidence.backed} of ${cov.evidence.total} pillars are backed; BUILD needs 60%.` : null].filter(Boolean).join('\n')
+          cov ? `Across the project, ${cov.evidence.backed} of ${cov.evidence.total} pillars are backed; Build needs at least ${Math.ceil(0.6 * cov.evidence.total)}.` : null].filter(Boolean).join('\n')
         : `“${row.name}” is not one of the five pillars, so it is left out of the score and evidence on it does not count.`
       return { text, source: 'code', refs: ['concept.pillar', 'concept.evidence-coverage'], gap: false, model: null }
     }
@@ -195,7 +195,7 @@ export const QUICK_ACTIONS = {
 }
 
 const GO = [
-  ['go-define', 'Go to Define', 'G D'], ['go-analyse', 'Go to Analyze', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
+  ['go-define', 'Go to Problem definition', 'G D'], ['go-analyse', 'Go to Analyze', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
   ['go-build', 'Go to Build', 'G B'], ['go-ideas', 'Go to Projects', 'G I'], ['go-settings', 'Go to Settings', 'G S'],
 ]
 

@@ -4,6 +4,7 @@
 import { useId, useState } from 'react'
 import { HelpCircle } from 'lucide-react'
 import { lookup } from '../../manifest/index.js'
+import { ZERO } from './logoPaths.js'
 
 /** A white surface with a soft shadow. `interactive` cards (ones you open) lift on hover. */
 export function Card({ as: Tag = 'div', interactive = false, className = '', children, ...rest }) {
@@ -113,19 +114,72 @@ export function Meter({ value, label, valueText, done, total, what }) {
   )
 }
 
-export function EmptyState({ icon: Icon, title, children, action }) {
+// The zero's inner window, where the pictogram shows what fills it.
+const COUNTER = 'M28 18A2 2 0 0 1 30 16H50A2 2 0 0 1 52 18V46A2 2 0 0 1 50 48H30A2 2 0 0 1 28 46Z'
+
+/** Is there an Agent .0 button, or a link to another place, among these elements? */
+function actionKinds(node, out = { agent: false, elsewhere: false }) {
+  if (Array.isArray(node)) { node.forEach((n) => actionKinds(n, out)); return out }
+  if (!node || typeof node !== 'object' || !node.props) return out
+  if (node.props.variant === 'agent') out.agent = true
+  if (node.props.to) out.elsewhere = true
+  actionKinds(node.props.children, out)
+  return out
+}
+
+/**
+ * The .0 pictogram of an empty state (user, 2026-12-08: "use it for different
+ * scenarios"), drawn from the PointZero mark. 'add': an empty zero, the dot
+ * with a plus: nothing here yet, add it. 'agent': the dot in Agent .0's
+ * colour with sparks: Agent .0 can draft it. 'elsewhere': the section's own
+ * icon in the zero: what is missing comes from another place first.
+ */
+export function EmptyPictogram({ look = 'add', icon: Icon = null, size = 64 }) {
+  if (look === 'elsewhere' && Icon) {
+    return (
+      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false" className="shrink-0">
+        <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-primary" />
+        <path d={ZERO} fillRule="evenodd" className="fill-primary-soft" />
+        <path d={COUNTER} className="fill-primary-tint" />
+        <Icon x={31} y={23} size={18} strokeWidth={2} className="text-primary" />
+      </svg>
+    )
+  }
+  if (look === 'agent') {
+    return (
+      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false" className="shrink-0">
+        <path d={ZERO} fillRule="evenodd" className="fill-primary-soft" />
+        <path d={COUNTER} className="fill-copilot-tint" />
+        <path d="M34 26H46M34 32H46M34 38H41" strokeWidth="2.5" strokeLinecap="round" className="stroke-copilot-soft" />
+        <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-copilot" />
+        <path d="M9 37V32M3.5 39L1.5 36.5M14.5 39L16.5 36.5" strokeWidth="2" strokeLinecap="round" className="stroke-copilot" />
+      </svg>
+    )
+  }
   return (
-    // No background (user, 2026-12-04, later: "remove background color"; the
-    // light teal is now only behind the icon). No dashed border and not a tall
-    // centred box: that read as a drag-and-drop file uploader (user,
-    // 2026-12-04). A quiet note: the icon on the left, the words beside it,
-    // lined up with the text around it.
-    <div className="flex items-start gap-4 py-2">
-      {Icon && (
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-primary-tint">
-          <Icon size={20} strokeWidth={1.5} className="text-primary" />
-        </span>
-      )}
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" focusable="false" className="shrink-0">
+      <path d="M24 9.5H56A2.5 2.5 0 0 1 58.5 12V52A2.5 2.5 0 0 1 56 54.5H26.6L21.5 49.4V12A2.5 2.5 0 0 1 24 9.5Z" strokeWidth="3" className="fill-page stroke-primary-soft" />
+      <path d="M30 17.5H50A.5.5 0 0 1 50.5 18V46A.5.5 0 0 1 50 46.5H30A.5.5 0 0 1 29.5 46V18A.5.5 0 0 1 30 17.5Z" strokeWidth="2" className="fill-primary-tint stroke-primary-soft" />
+      <rect x="2" y="42" width="14" height="14" rx="1.5" className="fill-primary" />
+      <path d="M9 45.5V52.5M5.5 49H12.5" strokeWidth="2" strokeLinecap="round" className="stroke-page" />
+    </svg>
+  )
+}
+
+/**
+ * `look` picks the pictogram; left out, it follows the way forward on offer:
+ * an Agent .0 button gives 'agent', a link elsewhere gives 'elsewhere', else 'add'.
+ */
+export function EmptyState({ icon: Icon, title, children, action, look = null }) {
+  const kinds = actionKinds(action)
+  const picked = look ?? (kinds.agent ? 'agent' : kinds.elsewhere ? 'elsewhere' : 'add')
+  return (
+    // No background (user, 2026-12-04, later: "remove background color"). No
+    // dashed border and not a tall centred box: that read as a drag-and-drop
+    // file uploader (user, 2026-12-04). A quiet note: the .0 pictogram on the
+    // left, the words beside it, lined up with the text around it.
+    <div className="flex items-start gap-5 py-2" data-pz-look={picked}>
+      <EmptyPictogram look={picked} icon={Icon} />
       <div className="flex min-w-0 flex-col items-start gap-1">
         <h2 className="text-h3 text-heading">{title}</h2>
         {children && <p className="max-w-[70ch] text-body text-ink">{children}</p>}

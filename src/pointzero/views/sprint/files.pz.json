@@ -3,7 +3,7 @@
     {
       "id": "define.files.attach",
       "label": "Attach files",
-      "description": "Attach files, in Upload documents in Define.",
+      "description": "Attach files, in Upload documents in Problem definition.",
       "does": "Opens your computer's file picker to attach files to this project.",
       "appearsOn": [
         "page.sprint.define"

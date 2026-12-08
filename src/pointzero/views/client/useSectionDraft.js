@@ -1,4 +1,4 @@
-// src/pointzero/views/client/useSectionDraft.js — running "Draft from Frame"
+// src/pointzero/views/client/useSectionDraft.js — running "Draft from Define"
 // for a section of phases 2 and 3: which section is drafting, Stop, and the
 // message afterwards. One draft at a time per screen.
 

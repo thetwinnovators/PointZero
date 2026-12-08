@@ -7,7 +7,7 @@
 // which never ask what the text already says; the project type is inferred
 // from the answers and shown as "Looks like: … Change". Start new project
 // saves the answers, the type and the outputs they point to, and opens the
-// workspace for that type: Frame for client discovery, the discovery
+// workspace for that type: Define for client discovery, the discovery
 // questions for an idea.
 //
 // P3: after the questions, Your path (views/path/PathScreen.jsx) shows the
@@ -124,7 +124,7 @@ const FIRST_STEP = {
     button: 'Start with step 1: interview your target user',
   },
   client: {
-    name: 'Frame what you know about the client',
+    name: 'Define what you know about the client',
     short: 'framing the client',
     when: 'You, a few minutes',
     text: 'To make the outputs below, PointZero needs what you know about the client and the problem.',
@@ -183,7 +183,7 @@ export default function HomeView() {
     if (failed.length) showToast({ severity: 'error', title: failed.length === list.length ? 'The files were not attached' : 'Some files were not attached', body: `${failed.join('; ')}. Add them under Upload documents in the project.`,
       actions: [{ label: 'Open Upload documents', onClick: (tid) => {
         dismissToast(tid)
-        navigate(asClient ? `/sprints/${id}?phase=frame` : `/sprints/${id}?phase=define&part=documents`)
+        navigate(asClient ? `/sprints/${id}?phase=frame` : `/sprints/${id}?phase=frame`)
         setTimeout(() => document.getElementById('define-files')?.scrollIntoView({ block: 'start' }), 300)
       } }] })
     else showToast({ severity: 'success', title: list.length === 1 ? 'File attached' : `${list.length} files attached`, body: 'Agent .0 can read them. They are in Files in the project.', durationMs: 4000 })
@@ -367,7 +367,7 @@ export default function HomeView() {
         const typed = titleEdited && title.trim() ? maskClient(title.trim(), { clientProfile: { clientName: name }, anonymize: anon }) : null
         item = withOrigins({
           ...createItem(typed ?? uniqueName(agentTitle.title ? maskClient(agentTitle.title, { clientProfile: { clientName: name }, anonymize: anon }) : clientProjectTitle({ clientName: name, problem: text }, anon), taken), text, { mode: 'client_discovery', type }),
-          // Agent .0's name counts as one you chose: Frame does not swap it for the code's (ownName).
+          // Agent .0's name counts as one you chose: Define does not swap it for the code's (ownName).
           titleSource: typed ? 'user' : agentTitle.title ? 'suggested' : 'proposed',
           ...start,
           clientProfile: { problemYours: text, ...(name ? { clientName: name } : {}) },
@@ -392,7 +392,7 @@ export default function HomeView() {
         showToast({ severity: 'success', title: 'Saved as a draft', body: item.title, durationMs: 4000 })
         navigate('/ideas')
       } else if (asClient) {
-        // A brief uploaded on the start fills Frame as it opens (user, 2026-12-04).
+        // A brief uploaded on the start fills Define as it opens (user, 2026-12-04).
         navigate(`/sprints/${item.id}?phase=frame`, guess || attached ? { state: { guessIntake: guess, fillFromBrief: attached > 0 } } : undefined)
       } else {
         navigate(`/sprints/${item.id}?run=questions`)
@@ -645,7 +645,7 @@ export default function HomeView() {
               Save as draft
             </Button>
             {asClient && (
-              // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Frame, each guess marked for you to check.
+              // Do it for me (user, 2026-12-02): make the project and let the model fill the rest of Define, each guess marked for you to check.
               <Button pzId="home.client.do-it" className="ml-auto" variant="secondary" icon={MousePointerClick} onClick={() => finish({ guess: true })} disabled={!canStart || !selection.length || busy}>
                 Do it for me
               </Button>

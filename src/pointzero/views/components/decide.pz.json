@@ -5,7 +5,9 @@
       "label": "Build the scorecard",
       "description": "Shown in Decide while there is no scorecard and the analysis can run. Reads Retry the scorecard when stage 5 last failed.",
       "does": "Opens Analyze and runs the stages that are not done yet, ending with stage 5, which builds the scorecard.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Select it, then watch the stages finish in Analyze. Decide shows the scorecard once stage 5 is done.",
       "explain": "Decide never leaves you at an empty page: it always offers the step that fills it."
     },
@@ -14,16 +16,20 @@
       "label": "Go to Analyze",
       "description": "Shown in Decide while there is no scorecard.",
       "does": "Opens Analyze, where each stage can be run or retried, and the path can be changed.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Use it to see each stage, or to add stage 5 to your path when it is not on it.",
       "explain": "Stage 5 builds the scorecard; when it is not on your path, add it with Edit path under Outputs."
     },
     {
       "id": "decide.empty.define",
-      "label": "Go to Problem Definition",
-      "description": "Shown in Decide while there is no scorecard and the problem is not written yet. Reads Go to Define in an idea project.",
+      "label": "Go to Problem definition",
+      "description": "Shown in Decide while there is no scorecard and the problem is not written yet. Reads Go to Problem definition in an idea project.",
       "does": "Opens the phase where you write the problem, which the analysis needs first.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Write the problem there, then come back and build the scorecard.",
       "explain": "The analysis reads the problem statement and the discovery answers, so it cannot run before them."
     },
@@ -32,7 +38,9 @@
       "label": "Edit path",
       "description": "Shown in Decide when there is no scorecard because stage 5 is not on your path.",
       "does": "Opens Edit your path, where you can add the Idea scorecard and verdict.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Add it, save the path, then build the scorecard.",
       "explain": "Stage 5 builds the scorecard; it runs only when your path has the Idea scorecard and verdict."
     },
@@ -41,7 +49,9 @@
       "label": "Run stage 5 again",
       "description": "Under the score when it has no number or fewer than five pillars, and in a pillar that is not one of the five.",
       "does": "Runs stage 5, which scores the five pillars, again.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Select it, then check the pillars when the stage finishes.",
       "explain": "A score from fewer than five pillars is not comparable with other projects."
     },
@@ -50,7 +60,9 @@
       "label": "Find web sources",
       "description": "Under Web sources when no web source is on file.",
       "does": "Takes you to Web research, where you can search for sources.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Turn web research on there and run it.",
       "explain": "Dated web sources show how fresh the evidence is."
     },
@@ -59,25 +71,20 @@
       "label": "Go to Analyze",
       "description": "Under Why not Build? when the score or a pillar is too low.",
       "does": "Opens Analyze, where the pains, solutions and feasibility behind the scores are.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Strengthen the weak part there, then run stage 5 again.",
       "explain": "The pillar scores come from the analysis; PointZero computes the score from them."
-    },
-    {
-      "id": "decide.scorecard.pillars",
-      "label": "Pillar breakdown",
-      "description": "Panel with a radar chart and one bar per pillar, each with its score out of 10.",
-      "does": "Shows how the idea scored on each pillar. Hover a bar to see what that score means.",
-      "appearsOn": ["page.sprint.decide"],
-      "help": "Read the number beside each bar; the radar shows the same scores as a shape.",
-      "explain": "These are the pillar scores the analysis produced, from 1 to 10. They are displayed as given and never recalculated here."
     },
     {
       "id": "decide.scorecard.drivers",
       "label": "What's driving the score",
       "description": "List of the strongest reasons the score is as high as it is.",
       "does": "Lists the factors that raise the score, each with a short explanation.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Use this list to see which strengths the result depends on.",
       "explain": "The factors from the analysis that pushed the score up."
     },
@@ -86,7 +93,9 @@
       "label": "What's pulling it down",
       "description": "List of the main reasons the score is held back.",
       "does": "Lists the factors that lower the score, each with a short explanation.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Use this list to see which weaknesses to fix or test first.",
       "explain": "The factors from the analysis that pushed the score down."
     },
@@ -95,7 +104,9 @@
       "label": "Sub-factor scores",
       "description": "Panel grouping each pillar with the smaller factors behind its score.",
       "does": "Shows every sub-factor of each pillar as a bar with its score out of 10.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Look here to find which part of a pillar is strong or weak.",
       "explain": "The detailed factors that make up each pillar score, as given by the analysis."
     },
@@ -104,7 +115,9 @@
       "label": "Score audit",
       "description": "Highlighted box listing the top score, the lowest score and the most uncertain point.",
       "does": "Calls out where the score is most and least solid, and what would settle the biggest uncertainty.",
-      "appearsOn": ["page.sprint.decide"],
+      "appearsOn": [
+        "page.sprint.decide"
+      ],
       "help": "Check this box before trusting the score; it shows what to verify.",
       "explain": "A reality check on the scores: the highest, the lowest, and the item the analysis is least sure about."
     },
@@ -113,7 +126,12 @@
       "label": "Copy code",
       "description": "Button in the header of a code block.",
       "does": "Copies the code in that block to your clipboard.",
-      "appearsOn": ["page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
       "help": "Select Copy to put the code on your clipboard.",
       "explain": "Copies the whole code block so you can paste it elsewhere."
     },
@@ -123,7 +141,12 @@
       "description": "Button in the header of an HTML or untyped code block.",
       "does": "Opens the block's HTML in a new browser tab.",
       "affects": "Opens a new tab; nothing is saved.",
-      "appearsOn": ["page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
       "help": "Select Preview to see how the HTML looks in a new tab.",
       "explain": "Renders the block as a web page in a new tab so you can see the result."
     },
@@ -132,7 +155,12 @@
       "label": "Link in text",
       "description": "Underlined link inside written text.",
       "does": "Opens the page it points to; outside links open in a new tab.",
-      "appearsOn": ["page.sprint.define", "page.sprint.analyse", "page.sprint.decide", "page.sprint.build"],
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
       "help": "Select the underlined text to open the link.",
       "explain": "A link written into the text, to a page in PointZero or to an outside website."
     }

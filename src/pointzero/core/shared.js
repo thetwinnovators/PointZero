@@ -187,20 +187,20 @@ export function computeVerdict(item, ctx = {}) {
     return {
       verdict: 'VALIDATE',
       rationale: evidenceMissing
-        ? `Score ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only) — capped at VALIDATE until real evidence is gathered.`
-        : `Score ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed) — capped at VALIDATE.${blockedNote}`,
+        ? `Score ${composite} meets the BUILD bar, but the scores carry no recorded evidence (LLM-only), so it stays at VALIDATE until real evidence is gathered.`
+        : `Score ${composite} meets the BUILD bar, but only ${Math.round(coverage * 100)}% of pillars have qualifying non-LLM evidence (60% needed), so it stays at VALIDATE.${blockedNote}`,
     }
   }
   if (composite >= 55) {
     return {
       verdict: 'VALIDATE',
-      rationale: `Score ${composite} is promising; weakest pillar is ${min.name} at ${min.score}/10 — validate its assumptions first.`,
+      rationale: `Score ${composite} is promising; weakest pillar is ${min.name} at ${min.score}/10, so validate its assumptions first.`,
     }
   }
   if (composite >= 45) {
     return {
       verdict: 'PARK',
-      rationale: `Score ${composite} sits in the 45–54 park band; weakest pillar is ${min.name} at ${min.score}/10.`,
+      rationale: `Score ${composite} sits in the 45 to 54 park band; weakest pillar is ${min.name} at ${min.score}/10.`,
     }
   }
   return { verdict: 'DROP', rationale: `Score ${composite} is below the 45 floor.` }

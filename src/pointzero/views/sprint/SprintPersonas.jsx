@@ -1,4 +1,4 @@
-// src/pointzero/views/sprint/SprintPersonas.jsx — Define's Personas section
+// src/pointzero/views/sprint/SprintPersonas.jsx — Problem definition's Personas section
 // (user, 2026-12-03): the kinds of people who have the problem, each with its
 // empathy map (says, thinks, does, feels). Drafted by the model from the
 // problem, the interview answers and the discovery; every draft waits for

@@ -2,16 +2,18 @@
 // client, D3 (Client Discovery update §3.2, CD-6): the business model as
 // Canvas cards, how work flows from request to delivery, and who has a say.
 // Each is a set of labelled hypotheses you add or have the model draft from
-// Frame; drafts count for nothing until you accept them. The column on the
+// Define; drafts count for nothing until you accept them. The column on the
 // right says what is there, computed by code: empty Canvas blocks, the
-// stakeholders you have not heard from, the likely bottlenecks.
+// stakeholders you have not heard from, the likely bottlenecks. Personas
+// live here too (user, 2026-12-08: "move personas here").
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { ArrowDown, Building, Plus, Square, Users, Workflow, CheckCheck } from 'lucide-react'
+import { ArrowDown, Building, Plus, Square, UserRound, Users, Workflow, CheckCheck } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Segmented, EmptyState } from '../../design/components/Misc.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
@@ -28,19 +30,21 @@ import PhaseHeader from '../sprint/PhaseHeader.jsx'
 import FrameFirst from './FrameFirst.jsx'
 
 /** The output each section downloads as (user, 2026-12-04). */
-const OUTPUT_OF = { canvas: 'businessModel', operations: 'operations', stakeholders: 'stakeholders' }
-const OUTPUT_NAME = { canvas: 'Business model', operations: 'Operations map', stakeholders: 'Stakeholder map' }
+const OUTPUT_OF = { canvas: 'businessModel', operations: 'operations', stakeholders: 'stakeholders', personas: 'personas' }
+const OUTPUT_NAME = { canvas: 'Business model', operations: 'Operations map', stakeholders: 'Stakeholder map', personas: 'Personas' }
 
 const TABS = [
   { value: 'canvas', label: 'Business model', icon: Building },
   { value: 'operations', label: 'Operations', icon: Workflow },
   { value: 'stakeholders', label: 'Stakeholders', icon: Users },
+  { value: 'personas', label: 'Personas', icon: UserRound },
 ]
-const ADD_LABEL = { operations: 'Add a step', stakeholders: 'Add a stakeholder' }
+const ADD_LABEL = { operations: 'Add a step', stakeholders: 'Add a stakeholder', personas: 'Add persona' }
 const READ = {
   canvas: 'How to read this: each block of the Business Model Canvas holds what you believe about that part of the business; the number is the order to fill it in, customers first. The label on each card says what backs it. Costs and revenue are drafted only from what the research states; otherwise ask the client, and edit any figure.',
   operations: 'How to read this: the steps run top to bottom, from a request coming in to it being delivered. A step marked as a likely bottleneck is worth asking about.',
   stakeholders: 'How to read this: rows are how much say each person or group has, highest first. "Not heard from yet" means you have only guessed what they want.',
+  personas: 'How to read this: short cards for the kinds of people the user intents describe. Each is a hypothesis, not based on research, until it is checked with real users. Their journeys are drawn in CX & UX research.',
 }
 // Desktop layout of the Canvas blocks (a 10-column grid, the usual Canvas
 // arrangement). The blocks are listed in the order they are filled in, so
@@ -60,7 +64,7 @@ const AREA = {
 export default function BusinessPhase({ s }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
-  const tabs = curatedTabs(item, TABS, { canvas: ['businessModel'], operations: ['operations'], stakeholders: ['stakeholders'] })
+  const tabs = curatedTabs(item, TABS, { canvas: ['businessModel'], operations: ['operations'], stakeholders: ['stakeholders'], personas: ['personas', 'empathyMap', 'journey', 'painMap'] })
   const [picked, setSection] = useState('canvas')
   const has = (v) => tabs.some((t) => t.value === v)
   const section = has(picked) ? picked : tabs[0].value
@@ -71,7 +75,14 @@ export default function BusinessPhase({ s }) {
   const showInRegister = useShowInRegister()
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
   // From the header's "Draft the business model".
-  useRequestedDraft({ 'draft-business': () => { if (!hasProblem || draft.drafting) return; setSection('canvas'); setAdding(null); draft.start('canvas') } })
+  // And Draft personas, from the next step or CX & UX research.
+  useRequestedDraft({
+    'draft-business': () => { if (!hasProblem || draft.drafting) return; setSection('canvas'); setAdding(null); draft.start('canvas') },
+    'draft-personas': () => { if (!hasProblem || draft.drafting) return; setSection('personas'); setAdding(null); draft.start('personas') },
+  })
+  // A persona links to user intents, which are written in Intent discovery.
+  const [, setParams] = useSearchParams()
+  const toIntents = () => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'users'); n.delete('view'); return n })
   const sum = businessSummary(item)
   const save = (fn) => s.save(fn(s.latest.current))
   const drafts = entries(item, section).filter(isPending)
@@ -85,19 +96,20 @@ export default function BusinessPhase({ s }) {
       onAccept={() => save((it) => acceptEntry(it, section, e.id))}
       onReject={() => save((it) => discardEntry(it, section, e.id))}
       onDelete={() => save((it) => removeEntry(it, section, e.id))}
-      onToRegister={(fields) => addToRegister(s, section, e.id, fields, showInRegister)} onShowHypothesis={showInRegister} />
+      onToRegister={(fields) => addToRegister(s, section, e.id, fields, showInRegister)} onShowHypothesis={showInRegister}
+      onAddIntent={section === 'personas' ? toIntents : undefined} />
   )
   const form = (initial) => (
     <div className="rounded-md bg-page p-3 shadow-card">
-      <EntryForm item={item} section={section} initial={initial} onCancel={() => setAdding(null)}
+      <EntryForm item={item} section={section} initial={initial} onCancel={() => setAdding(null)} onAddIntent={section === 'personas' ? toIntents : undefined}
         onSave={async (fields) => { await save((it) => addEntry(it, section, fields).item); setAdding(null) }} />
     </div>
   )
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-        <PhaseHeader title="Business Understanding"
-          description="How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check."
+        <PhaseHeader title="Business & users"
+          description="How the client most likely works: how they make money, how work gets done, who has a say and who its users are. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check."
           note={hasProblem ? null : <FrameFirst pzId="business.to-frame" />}
           download={<DownloadArtifact item={item} outputKey={OUTPUT_OF[section]} name={OUTPUT_NAME[section]} />}
           actions={<>
@@ -106,8 +118,8 @@ export default function BusinessPhase({ s }) {
             )}
             {!draft.drafting && (
               <Button pzId="business.draft" variant="agent" icon={PointIcon}
-                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
-                Draft from Frame
+                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Define first.'} onClick={() => draft.start(section)}>
+                {section === 'personas' ? 'Draft personas' : 'Draft from Define'}
               </Button>
             )}
           </>} />
@@ -125,7 +137,7 @@ export default function BusinessPhase({ s }) {
           onSteps={has('operations') ? () => { setSection('operations'); setAdding(null) } : null} />
 
         {draft.drafting && (
-          <Generating label={`Drafting ${SECTIONS[draft.drafting].title.toLowerCase()} from Frame…`}
+          <Generating label={draft.drafting === 'personas' ? 'Drafting personas from the user intents and the value proposition…' : `Drafting ${SECTIONS[draft.drafting].title.toLowerCase()} from Define…`}
             action={<Button pzId="business.draft.stop" variant="secondary" size="sm" icon={Square} onClick={draft.stop}>Stop</Button>} />
         )}
 
@@ -134,7 +146,7 @@ export default function BusinessPhase({ s }) {
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
               <div className="flex flex-col gap-0.5">
                 <h3 id="bdrafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-                <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+                <p className="text-caption font-normal text-ink-soft">{`The model drafted these from ${section === 'personas' ? 'the user intents and the value proposition' : 'Define'}. They count for nothing until you accept them; they are also in Review.`}</p>
               </div>
               <Button pzId="business.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
@@ -195,7 +207,8 @@ export default function BusinessPhase({ s }) {
                 ))}
               </ol>
             ) : adding !== 'operations' && (
-              <EmptyState icon={Workflow} title="No steps yet">Draft them from Frame, or add the first step: how does a request reach the client?</EmptyState>
+              <EmptyState icon={Workflow} title="No steps yet"
+                action={<Button pzId="business.empty.add" data-pz-entity-id="operations" variant="secondary" size="sm" icon={Plus} onClick={() => setAdding('operations')}>Add the first step</Button>}>Draft them from Define, or add the first step: how does a request reach the client?</EmptyState>
             )}
           </>
         )}
@@ -212,8 +225,21 @@ export default function BusinessPhase({ s }) {
                 </section>
               )
             }) : adding !== 'stakeholders' && (
-              <EmptyState icon={Users} title="No stakeholders yet">Draft them from Frame, or add who decides, who uses it, who runs it and who regulates it.</EmptyState>
+              <EmptyState icon={Users} title="No stakeholders yet"
+                action={<Button pzId="business.empty.add" data-pz-entity-id="stakeholders" variant="secondary" size="sm" icon={Plus} onClick={() => setAdding('stakeholders')}>Add the first stakeholder</Button>}>Draft them from Define, or add who decides, who uses it, who runs it and who regulates it.</EmptyState>
             )}
+          </>
+        )}
+
+        {section === 'personas' && (
+          <>
+            {adding === 'personas' && form(null)}
+            {list.length
+              ? <section aria-label={`Personas (${list.length})`} className="grid items-start gap-4 lg:grid-cols-2">{list.map((e) => card(e))}</section>
+              : adding !== 'personas' && !drafts.length && (
+                <EmptyState icon={UserRound} title="No personas yet"
+                  action={<Button pzId="business.empty.add" data-pz-entity-id="personas" variant="secondary" size="sm" icon={Plus} onClick={() => setAdding('personas')}>Add the first persona</Button>}>Draft them from the user intents and the value proposition, or add one yourself.</EmptyState>
+              )}
           </>
         )}
     </div>

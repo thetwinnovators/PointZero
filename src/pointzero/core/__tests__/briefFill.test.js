@@ -1,5 +1,5 @@
 // Fill from the brief (user, 2026-12-04): facts the client's files state go
-// into Frame as Known (from client), with the file as the source; your own
+// into Define as Known (from client), with the file as the source; your own
 // entries stay; the problem in your words is offered, never replaced.
 import { describe, it, expect } from 'vitest'
 import { briefMessages, briefText, parseBrief, applyBrief, takeBriefProblem, MAX_BRIEF_CHARS } from '../briefFill.js'

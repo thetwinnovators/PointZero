@@ -82,7 +82,7 @@
     {
       "id": "ideas.card.score-link",
       "label": "Go to Analyze",
-      "description": "Under Not scored yet on a project's card. Reads Go to Define while the analysis waits for an answer.",
+      "description": "Under Not scored yet on a project's card. Reads Go to Problem definition while the analysis waits for an answer.",
       "does": "Opens the project in the phase that leads to a score.",
       "appearsOn": [
         "page.ideas"

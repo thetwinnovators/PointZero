@@ -145,12 +145,12 @@ export function projectAudit(item, log = []) {
     }
   }
 
-  // Client research and guesses in Frame.
+  // Client research and guesses in Define.
   const cr = item.clientResearch
-  if (cr?.ranAt) add({ at: cr.ranAt, actor: 'agent', title: 'Researched the client', body: `${cr.results?.length ?? 0} pages read, ${cr.suggestions?.length ?? 0} facts suggested`, where: 'Frame' })
-  for (const s of cr?.suggestions ?? []) if (s.usedAt) add({ at: s.usedAt, actor: 'you', kind: 'validation', title: `Used a researched fact: ${INTAKE_LABEL[s.field] ?? s.field}`, body: clip(s.value, 140), where: 'Frame' })
+  if (cr?.ranAt) add({ at: cr.ranAt, actor: 'agent', title: 'Researched the client', body: `${cr.results?.length ?? 0} pages read, ${cr.suggestions?.length ?? 0} facts suggested`, where: 'Define' })
+  for (const s of cr?.suggestions ?? []) if (s.usedAt) add({ at: s.usedAt, actor: 'you', kind: 'validation', title: `Used a researched fact: ${INTAKE_LABEL[s.field] ?? s.field}`, body: clip(s.value, 140), where: 'Define' })
   for (const [key, k] of Object.entries(item.knownUnknown ?? {})) {
-    if (k?.by === 'model') add({ at: k.at, actor: 'agent', title: `Guessed ${INTAKE_LABEL[key] ?? key}`, body: 'Marked AI assumed until you check it.', where: 'Frame' })
+    if (k?.by === 'model') add({ at: k.at, actor: 'agent', title: `Guessed ${INTAKE_LABEL[key] ?? key}`, body: 'Marked AI assumed until you check it.', where: 'Define' })
   }
 
   // Agent .0's audit log (server): its actions, your answers to them, and comments.

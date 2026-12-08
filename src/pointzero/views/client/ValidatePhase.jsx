@@ -1,9 +1,9 @@
 // src/pointzero/views/client/ValidatePhase.jsx — phase 5 of Understand a
 // client, D2 (Client Discovery update §3.5, CD-4, CD-5, CD-12, CD-20): the
 // hypothesis register, with readiness in the right-hand column (the same
-// column Frame, Analyse and Decide use, PZ-UX-012).
+// column Define, Analyse and Decide use, PZ-UX-012).
 //
-// You add hypotheses, or have the model draft some from Frame. Drafts are
+// You add hypotheses, or have the model draft some from Define. Drafts are
 // Pending review and count for nothing until you accept them. Confidence,
 // priority and readiness are computed by code; you set only the risk, and
 // only you mark a hypothesis Validated or Invalidated.
@@ -12,10 +12,10 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useShownHypothesis, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
-import { CheckCheck, Lightbulb, Plus, Square } from 'lucide-react'
+import { CheckCheck, Globe, Lightbulb, MessagesSquare, Plus, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
-import { EmptyState } from '../../design/components/Misc.jsx'
+import { EmptyState, Segmented } from '../../design/components/Misc.jsx'
 import { showToast, dismissToast } from '../../ui/toastStore.js'
 import {
   addHypothesis, updateHypothesis, setStatus, removeHypothesis, acceptDraft, discardDraft, sortedRegister, isPending, hypothesisRefs, withRefs,
@@ -24,7 +24,9 @@ import HypothesisCard from './HypothesisCard.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import ReadinessButton from './ReadinessPanel.jsx'
 import QuestionsToAsk from './QuestionsToAsk.jsx'
-import { answersFor } from '../../core/questions.js'
+import { answersFor, questionsOf } from '../../core/questions.js'
+import { isClientProject } from '../../core/clientDiscovery.js'
+import ResearchSources from './ResearchSources.jsx'
 import { draftFromFrame } from './draftHypotheses.js'
 import PhaseHeader from '../sprint/PhaseHeader.jsx'
 import FrameFirst from './FrameFirst.jsx'
@@ -35,6 +37,7 @@ export default function ValidatePhase({ s }) {
   const [addType, setAddType] = useState(null)       // the type a new hypothesis starts as, from Readiness
   const [editing, setEditing] = useState(null)
   const [drafting, setDrafting] = useState(false)
+  const [tab, setTab] = useState('register')        // Hypotheses, Questions to ask, Research sources
   const abort = useRef(null)
   const lit = useShownHypothesis()
   useEffect(() => () => abort.current?.abort(), [])
@@ -42,7 +45,12 @@ export default function ValidatePhase({ s }) {
   const list = sortedRegister(item)
   const drafts = list.filter(isPending)
   const accepted = list.filter((h) => !isPending(h))
-  const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
+  // A client project drafts from Define; an idea project from Problem definition (user, 2026-12-08).
+  const client = isClientProject(item)
+  const source = client
+    ? { name: 'Define', first: 'Describe the problem in Define first.' }
+    : { name: 'Problem definition', first: 'State the problem in Problem definition first.' }
+  const hasProblem = !!String((client ? item.clientProfile?.problemYours : item.problemStatement) ?? '').trim()
 
   // Every save stores the H-01 labels, so they stay put when one is removed.
   const save = (fn) => s.save(withRefs(fn(s.latest.current)))
@@ -51,7 +59,7 @@ export default function ValidatePhase({ s }) {
 
   // From the header's "Draft hypotheses".
   useRequestedDraft({ draft: () => { if (hasProblem && !drafting) draft() } })
-  const add = (type = null) => { setAddType(type); setAdding(true); setEditing(null) }
+  const add = (type = null) => { setTab('register'); setAddType(type); setAdding(true); setEditing(null) }
 
   async function draft() {
     const ctrl = new AbortController()
@@ -72,6 +80,7 @@ export default function ValidatePhase({ s }) {
   const card = (h) => (
     <HypothesisCard
       key={h.id}
+      item={item}
       h={h}
       refLabel={refs.get(h.id)}
       answers={answersFor(item, h.id)}
@@ -94,21 +103,44 @@ export default function ValidatePhase({ s }) {
   return (
       <div className="flex min-w-0 flex-col gap-8">
         <PhaseHeader title="Hypotheses & validation plan"
-          description="Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong."
-          note={hasProblem ? null : <FrameFirst pzId="validate.to-frame">Describe the problem in Frame to draft hypotheses.</FrameFirst>}
-          actions={<>
-            <ReadinessButton item={item} onAdd={add} />
+          description={`Everything here is a hypothesis until you check it with ${client ? 'the client or real users' : 'real users'}. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.`}
+          note={hasProblem ? null : <FrameFirst pzId="validate.to-frame" phase={client ? 'frame' : 'define'}>{`Describe the problem in ${source.name} to draft hypotheses.`}</FrameFirst>}
+          actions={<ReadinessButton item={item} onAdd={add} />} />
+
+        {/* Three tabs (user, 2026-12-08, mockup approved), at the top as you scroll, like the other phases. */}
+        <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+          <Segmented pzId="validate.view" label="Show" size="bar" value={tab} onChange={setTab}
+            options={[
+              { value: 'register', label: `Hypotheses ${accepted.length + drafts.length}`, icon: Lightbulb },
+              { value: 'questions', label: `Questions to ask ${questionsOf(item).length}`, icon: MessagesSquare },
+              { value: 'sources', label: 'Research sources', icon: Globe },
+            ]} />
+        </div>
+
+        {tab === 'questions' && (
+          <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => { setTab('register'); add() }} />
+        )}
+        {tab === 'sources' && <ResearchSources item={item} />}
+
+        {tab === 'register' && (<>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="flex flex-col gap-0.5">
+            <h3 id="register-h" className="text-h3 text-heading">Register ({accepted.length})</h3>
+            <p className="text-caption font-normal text-ink-soft">Highest priority first: a high risk if wrong and little to back it.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => add()}>Add hypothesis</Button>
             {!drafting && (
               <Button pzId="validate.draft" variant="agent" icon={PointIcon} disabled={!hasProblem} onClick={draft}
-                title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
-                Draft from Frame
+                title={hasProblem ? undefined : source.first}>
+                Draft from {source.name}
               </Button>
             )}
-          </>} />
+          </div>
+        </div>
 
         {drafting && (
-          <Generating label="Drafting hypotheses from Frame…"
+          <Generating label={`Drafting hypotheses from ${source.name}…`}
             action={<Button pzId="validate.draft.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
         )}
 
@@ -123,7 +155,7 @@ export default function ValidatePhase({ s }) {
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
               <div className="flex flex-col gap-0.5">
                 <h3 id="drafts-h" className="text-h3 text-heading">Drafts to review ({drafts.length})</h3>
-                <p className="text-caption font-normal text-ink-soft">The model drafted these from Frame. They count for nothing until you accept them; they are also in Review.</p>
+                <p className="text-caption font-normal text-ink-soft">{`The model drafted these from ${source.name}. They count for nothing until you accept them; they are also in Review.`}</p>
               </div>
               {/* Accept every draft at once (user, 2026-12-06); each stays a hypothesis to check. */}
               <Button pzId="validate.accept-all" variant="primary" icon={CheckCheck}
@@ -137,20 +169,15 @@ export default function ValidatePhase({ s }) {
 
         {accepted.length > 0 ? (
           <section aria-labelledby="register-h" className="flex flex-col gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h3 id="register-h" className="text-h3 text-heading">Register ({accepted.length})</h3>
-              <p className="text-caption font-normal text-ink-soft">Highest priority first: a high risk if wrong and little to back it.</p>
-            </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{accepted.map(card)}</div>
           </section>
         ) : !drafts.length && !adding && (
-          <EmptyState icon={Lightbulb} title="No hypotheses yet">
-            Draft some from Frame, or add your own. Each is a belief to check with the client, such as &ldquo;We believe that patients phone because they cannot see whether a prescription is ready.&rdquo;
+          <EmptyState icon={Lightbulb} title="No hypotheses yet"
+            action={<Button pzId="validate.empty.add" variant="secondary" size="sm" icon={Plus} onClick={() => add()}>Add the first hypothesis</Button>}>
+            {`Draft some from ${source.name}, or add your own. Each is a belief to check${client ? ' with the client' : ''}, such as “We believe that patients phone because they cannot see whether a prescription is ready.”`}
           </EmptyState>
         )}
-
-        {/* The validation plan's questions, under the Register (approved mockup, 2026-12-08). */}
-        <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} onAddHypothesis={() => add()} />
+        </>)}
       </div>
   )
 }

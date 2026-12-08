@@ -2,10 +2,10 @@
   "pages": [
     {
       "id": "page.client.frame",
-      "title": "Frame",
+      "title": "Define",
       "route": "/sprints/:id?phase=frame",
       "purpose": "Phase 1 of Understand a client: say what you know about the client and the problem, and where each fact came from. The tracker on the right shows how much is known and what is most worth finding out.",
-      "phase": "Frame",
+      "phase": "Define",
       "prerequisites": [
         "A client project started from the New project page (Understand a client)"
       ]
@@ -99,7 +99,7 @@
     {
       "id": "frame.intake.field",
       "label": "Intake field",
-      "description": "One fact about the client or the problem, in the Frame form.",
+      "description": "One fact about the client or the problem, in the Define form.",
       "does": "Saves what you type a moment after you stop. An empty field counts as Unknown; a filled one counts as Assumed until you say where it came from.",
       "affects": "The tracker's Known percentage and the list of what is most worth finding out.",
       "appearsOn": [
@@ -126,9 +126,9 @@
     {
       "id": "frame.guess",
       "label": "Guess the rest",
-      "description": "The button under the Frame heading.",
+      "description": "The button under the Define heading.",
       "does": "Asks the model on this computer for its best guess at each empty field: the industry, size, where they operate, what they asked for, what success looks like, deadlines, stakeholders and channels. Each guess is saved as Assumed and marked as the model's. Fields you have filled are left alone. It never guesses the client's name, a quote in the client's words or links.",
-      "affects": "The intake fields, and so everything drafted from Frame. The Known percentage does not go up: a guess is an assumption until you say it came from the client or a public source.",
+      "affects": "The intake fields, and so everything drafted from Define. The Known percentage does not go up: a guess is an assumption until you say it came from the client or a public source.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -138,8 +138,8 @@
     {
       "id": "frame.fill-brief",
       "label": "Fill from the brief",
-      "description": "The Fill from the brief button at the top of Frame.",
-      "does": "Reads the client's files that Agent .0 may read, and fills the Frame facts they state, each marked From client with the file as its source.",
+      "description": "The Fill from the brief button at the top of Define.",
+      "does": "Reads the client's files that Agent .0 may read, and fills the Define facts they state, each marked From client with the file as its source.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -351,7 +351,7 @@
       "label": "Use",
       "description": "Button on a suggested fact.",
       "does": "Puts the fact in its intake field and marks it Public source, with the page's title, address and the date.",
-      "affects": "The intake field, the Known percentage, and everything drafted from Frame.",
+      "affects": "The intake field, the Known percentage, and everything drafted from Define.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -397,7 +397,7 @@
     {
       "id": "frame.intake.guessed",
       "label": "Guessed by the model",
-      "description": "A note at the top of a Frame section that holds the model's guesses.",
+      "description": "A note at the top of a Define section that holds the model's guesses.",
       "does": "Says that the fields marked AI assumed were guessed by the model and need checking with the client. It goes when no field in the section is marked AI assumed.",
       "appearsOn": [
         "page.client.frame"
@@ -442,7 +442,7 @@
     {
       "id": "frame.tracker",
       "label": "What you know",
-      "description": "The panel on the right of Frame.",
+      "description": "The panel on the right of Define.",
       "does": "Shows how much of the intake is known, how many facts are in each state (From client, Public source, Assumed, Unknown), and the three facts most worth finding out.",
       "appearsOn": [
         "page.client.frame"
@@ -633,7 +633,7 @@
       "id": "client.assumptions.draft",
       "label": "Draft hypotheses",
       "description": "The button in the Info registry when the project has nothing in it yet and the problem is described.",
-      "does": "Closes the list, opens the register and has Agent .0 draft hypotheses from Frame.",
+      "does": "Closes the list, opens the register and has Agent .0 draft hypotheses from Define.",
       "appearsOn": [
         "page.client.frame",
         "page.client.business",
@@ -654,7 +654,7 @@
         "page.client.users",
         "page.client.validate"
       ],
-      "help": "Add a hypothesis there, or describe the problem in Frame and draft some.",
+      "help": "Add a hypothesis there, or describe the problem in Define and draft some.",
       "explain": "Nothing is changed."
     },
     {

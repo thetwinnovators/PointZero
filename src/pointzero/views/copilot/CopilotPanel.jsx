@@ -424,7 +424,7 @@ export default function CopilotPanel() {
                 <span className="text-caption font-normal text-ink-soft">Sources:</span>
                 {m.citations.map((c) => (
                   <button key={c.tag} type="button" data-pz-id="copilot.citation" data-pz-entity-id={c.attachmentId}
-                    onClick={() => routerNavigate(`/sprints/${sprintId}?phase=define&file=${c.attachmentId}&p=${c.n}`)}
+                    onClick={() => routerNavigate(`/sprints/${sprintId}?phase=frame&file=${c.attachmentId}&p=${c.n}`)}
                     className="inline-flex h-7 items-center gap-1 rounded-sm border border-line px-2 text-caption text-ink-soft hover:bg-subtle">
                     <FileText size={12} strokeWidth={1.5} aria-hidden="true" />[{c.tag}] {c.name}, passage {c.n + 1}
                   </button>

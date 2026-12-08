@@ -29,8 +29,8 @@ import { outputOf } from '../../core/outputs.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { openEditPath } from '../path/editPath.js'
 
-/** Define's name: "Problem Definition" in a client project. */
-const defineName = (item) => (isClientProject(item) ? 'Problem Definition' : PHASE_LABELS.define)
+/** Problem definition's name: "Problem definition" in a client project. */
+const defineName = (item) => (isClientProject(item) ? 'Problem definition' : PHASE_LABELS.define)
 
 const STATE = {
   done: { icon: CheckCircle2, word: 'Done', cls: 'text-build' },
@@ -43,7 +43,7 @@ const STATE = {
 
 
 /** Which results tab shows each stage's output (the scorecard, stage 5, is read in Decide). */
-// The framing (stage 1) is read in Define (user, 2026-12-03), the scorecard (stage 5) in Decide.
+// The framing (stage 1) is read in Problem definition (user, 2026-12-03), the scorecard (stage 5) in Decide.
 const STAGE_TAB = { stage2: 'ideation', stage3: 'ideation', stage4: 'feasibility', stage6: 'report' }
 
 /**
@@ -180,7 +180,7 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
                   </p>
                 )}
                 {ctx && (
-                  <Button pzId="analyse.stages.shorten" data-pz-entity-id={st.key} variant="tertiary" size="sm" iconRight={ArrowRight} className="ml-6 self-start" to={`/sprints/${item.id}?phase=define`}>Shorten the problem</Button>
+                  <Button pzId="analyse.stages.shorten" data-pz-entity-id={st.key} variant="tertiary" size="sm" iconRight={ArrowRight} className="ml-6 self-start" to={`/sprints/${item.id}?phase=${isClientProject(item) ? 'define' : 'frame'}`}>Shorten the problem</Button>
                 )}
                 {raw && (
                   <details className="pl-6 text-caption">
@@ -202,7 +202,7 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
  * A stage that failed says so above whatever it left behind (UX review F1,
  * 2026-12-07): a failed run used to show its half-read output as if it were a
  * result. Retry runs that one stage; when the prompt overflowed the model,
- * Shorten the problem goes to Define.
+ * Shorten the problem goes to Problem definition.
  */
 function StageFailure({ s, st }) {
   const { item } = s
@@ -222,7 +222,7 @@ function StageFailure({ s, st }) {
       <div className="flex flex-wrap gap-2">
         <Button pzId="analyse.stage.failed.retry" data-pz-entity-id={st.key} variant="secondary" size="sm" icon={RotateCcw}
           onClick={() => s.run({ only: [st.key] })} disabled={isRunning || !!s.generating}>Retry this stage</Button>
-        {ctx && <Button pzId="analyse.stage.failed.shorten" variant="tertiary" size="sm" to={`/sprints/${item.id}?phase=define`}>Shorten the problem</Button>}
+        {ctx && <Button pzId="analyse.stage.failed.shorten" variant="tertiary" size="sm" to={`/sprints/${item.id}?phase=${isClientProject(item) ? 'define' : 'frame'}`}>Shorten the problem</Button>}
       </div>
     </div>
   )
@@ -243,7 +243,7 @@ function StageSlot({ s, keys, children }) {
   }
   const st = states.find((x) => x.key === keys.at(-1))
   // Never a dead end (user, 2026-12-08): the empty slot runs, retries or adds its stage.
-  // Before any run, Run analysis (or, before Define has an answer, Go to Define) sits
+  // Before any run, Run analysis (or, before Problem definition has an answer, Go to Problem definition) sits
   // right above, so it is not offered twice (PZ-UX-011).
   const todo = hasOutput(item) ? states.filter((x) => keys.includes(x.key) && needsWork(x)).map((x) => x.key) : []
   const fresh = st.state === 'not-started'
@@ -298,7 +298,7 @@ export default function AnalysePhase({ s, next }) {
   const { id: projectId } = useParams()
   const [team] = useTeam(projectId)
   const { item } = s
-  // ?tab= opens a result directly (Define's "no competitive research" note links to Competitors).
+  // ?tab= opens a result directly (Problem definition's "no competitive research" note links to Competitors).
   const [params] = useSearchParams()
   const [tab, setTab] = useState(() => (TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'ideation'))
   // A short skeleton while the page settles; none in tests or with reduced motion.
@@ -328,7 +328,7 @@ export default function AnalysePhase({ s, next }) {
       <div className={`flex flex-wrap items-start justify-between gap-4 ${rise(0).className}`} style={rise(0).style}>
         <div className="flex flex-col gap-1">
           <h2 className="text-h2 text-heading">Analysis results</h2>
-          <p className="max-w-[80ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each stage went.</p>
+          <p className="max-w-[120ch] text-body text-ink">What PointZero found. Choose a result to read; Stages shows how each stage went.</p>
         </div>
         <RunBar s={s} tab={tab} onView={setTab} next={next} part="buttons" />
       </div>

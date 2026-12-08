@@ -2,7 +2,7 @@
 // blocks (base.css .pz-bleed; user, 2026-12-04). The workspace's outer element
 // gets --pz-page-w, its width in px, kept current as the window or the Agent .0
 // panel changes it. A CSS size container would do this without script, but it
-// would also trap fixed-position overlays inside it (the file viewer in Frame).
+// would also trap fixed-position overlays inside it (the file viewer in Define).
 
 import { useEffect } from 'react'
 

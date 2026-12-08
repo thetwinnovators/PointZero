@@ -76,11 +76,11 @@ describe('Questions to ask', () => {
     expect(questionsOf(latest)).toHaveLength(questionsOf(item).length)
   })
 
-  it('with no brief, sends you to Frame instead of drafting from nothing', () => {
+  it('with no brief, sends you to Define instead of drafting from nothing', () => {
     const { item } = questionsSample()
     open({ ...item, clientProfile: { ...item.clientProfile, problemYours: '' }, questionsToAsk: [] })
-    expect(screen.getByText("Add the client's brief in Frame first")).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Go to Frame' })).toBeTruthy()
+    expect(screen.getByText("Add the client's brief in Define first")).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Go to Define' })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Draft with Agent \.0/ }).disabled).toBe(true)
     expect(screen.getByRole('button', { name: 'Add my own question' }).disabled).toBe(false)
   })

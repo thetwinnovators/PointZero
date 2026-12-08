@@ -83,7 +83,7 @@ function Detail({ s, r, onDone }) {
     } finally { setBusy(false) }
   }
 
-  /** Reject and redo (RV-3, RV-4): stages re-run from the target on; fields are rewritten in Define. */
+  /** Reject and redo (RV-3, RV-4): stages re-run from the target on; fields are rewritten in Problem definition. */
   async function rejectAndRedo() {
     await run('reject')
     if (isStage) {

@@ -4,7 +4,7 @@
 //
 //   /                          the composer: start a sprint (home)
 //   /ideas                     every sprint, with filters, and Scout's suggestions
-//   /sprints/:id               one sprint: Define, Analyse, Decide, Build (?phase=)
+//   /sprints/:id               one sprint: Problem definition, Analyse, Decide, Build (?phase=)
 //   /sprints/:id/print/:type   printable sprint, user-test and PRD views
 //   /settings                  the model and web research
 //   /help                      the Help center, from the manifest

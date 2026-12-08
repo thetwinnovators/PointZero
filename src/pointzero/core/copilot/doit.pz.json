@@ -163,7 +163,7 @@
         {
           "id": "write-questions",
           "label": "Write the discovery questions",
-          "does": "Generates the follow-up questions in Define.",
+          "does": "Generates the follow-up questions in Problem definition.",
           "why": "The analysis reads the answers to them.",
           "anchor": "define.questions.generate",
           "action": "action.write-questions",
@@ -208,7 +208,7 @@
         {
           "id": "intent-discovery",
           "label": "Run Intent-driven discovery",
-          "does": "Runs the discovery exercises in Define: the intent beneath the idea, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months.",
+          "does": "Runs the discovery exercises in Problem definition: the intent beneath the idea, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months.",
           "why": "The analysis reads its reframed request and guardrails, so it judges the need, not only the idea as first written.",
           "anchor": "define.intent.generate",
           "action": "action.run-intent-discovery",
@@ -327,7 +327,7 @@
         {
           "id": "write-questions",
           "label": "Write the discovery questions",
-          "does": "Generates the follow-up questions in Define.",
+          "does": "Generates the follow-up questions in Problem definition.",
           "why": "The analysis reads the answers to them.",
           "anchor": "define.questions.generate",
           "action": "action.write-questions",
@@ -369,7 +369,7 @@
         {
           "id": "intent-discovery",
           "label": "Run Intent-driven discovery",
-          "does": "Runs the discovery exercises in Define: the intent beneath the idea, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months.",
+          "does": "Runs the discovery exercises in Problem definition: the intent beneath the idea, the boundaries that must hold, and what the solution sets in motion over 6 to 18 months.",
           "why": "The analysis reads its reframed request and guardrails, so it judges the need, not only the idea as first written.",
           "anchor": "define.intent.generate",
           "action": "action.run-intent-discovery",
@@ -480,7 +480,7 @@
     {
       "id": "action.write-questions",
       "name": "Write the discovery questions",
-      "description": "Generates the follow-up questions in Define, through the page's own Generate.",
+      "description": "Generates the follow-up questions in Problem definition, through the page's own Generate.",
       "risk": "low",
       "gates": [
         "apply"
@@ -506,7 +506,7 @@
     {
       "id": "action.run-intent-discovery",
       "name": "Run Intent-driven discovery",
-      "description": "Runs Intent-driven discovery in Define through the page's own Run discovery; the text is marked as written by the AI.",
+      "description": "Runs Intent-driven discovery in Problem definition through the page's own Run discovery; the text is marked as written by the AI.",
       "risk": "low",
       "gates": [
         "apply"

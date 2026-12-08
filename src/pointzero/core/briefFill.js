@@ -1,5 +1,5 @@
-// src/pointzero/core/briefFill.js — "Fill from the brief" in Frame (user,
-// 2026-12-04: an uploaded brief fills in the Frame facts and the problem
+// src/pointzero/core/briefFill.js — "Fill from the brief" in Define (user,
+// 2026-12-04: an uploaded brief fills in the Define facts and the problem
 // statement). Pure; no React. views/client/fillFromBrief.js runs it.
 //
 // A brief is the client's own document, so what the model takes from it is

@@ -303,9 +303,9 @@
     },
     {
       "id": "define.part.tab",
-      "label": "Define part",
-      "description": "The switcher under the Define title: Problem discovery, User interview, Intent discovery, Upload documents.",
-      "does": "Takes you to that part of Define; the part you are reading is marked.",
+      "label": "Problem definition part",
+      "description": "The switcher under the Problem definition title: Problem discovery, User interview, Intent discovery, Upload documents.",
+      "does": "Takes you to that part of Problem definition; the part you are reading is marked.",
       "appearsOn": [
         "page.sprint.define"
       ],
@@ -315,7 +315,7 @@
     {
       "id": "define.problem.improve",
       "label": "Improve with Agent .0",
-      "description": "Button on the Problem section in Define.",
+      "description": "Button on the Problem section in Problem definition.",
       "does": "Asks Agent .0 for a sharper problem statement, as a draft to apply.",
       "appearsOn": [
         "page.sprint.define"

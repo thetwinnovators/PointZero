@@ -1,4 +1,4 @@
-// src/pointzero/views/client/SourcePicker.jsx — where a Frame fact came from, as
+// src/pointzero/views/client/SourcePicker.jsx — where a Define fact came from, as
 // one chip beside the field's label that opens a short menu (UX review X1,
 // user 2026-12-08: "improve the look and feel"). It replaced four always-on
 // choices under every field. The chip uses the same icon, word and tint as the

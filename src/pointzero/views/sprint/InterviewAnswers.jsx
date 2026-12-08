@@ -2,7 +2,7 @@
 // follow-up question, for writing down what the person says during a live
 // interview (user, 2026-12-02). Two columns on a wide screen; saved as you
 // type. Answers whose question was changed or removed are kept and listed.
-// It sits inside Define's "Target user questionnaire" card (user, 2026-12-02).
+// It sits inside Problem definition's "Target user questionnaire" card (user, 2026-12-02).
 
 import { MessageSquare, Trash2 } from 'lucide-react'
 import { TextArea } from '../../design/components/Field.jsx'

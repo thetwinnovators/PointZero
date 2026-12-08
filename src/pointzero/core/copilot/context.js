@@ -61,7 +61,7 @@ const PAGES = [
   [/^\/$/, 'the New project page (home), where a project is started by writing a problem statement and a title'],
   [/^\/ideas/, 'Projects, the list of every project with its score and verdict'],
   [/^\/sprints\/[^/]+\/print/, 'a printable view of a project'],
-  [/^\/sprints\//, 'a project workspace (Define, Analyze, Decide, Build)'],
+  [/^\/sprints\//, 'a project workspace (Problem definition, Analyze, Decide, Build)'],
   [/^\/settings/, 'Settings (the local model and web research)'],
   [/^\/help/, 'Help, the guide to every part of PointZero'],
   [/^\/review/, 'Review, the items waiting for the person across projects'],

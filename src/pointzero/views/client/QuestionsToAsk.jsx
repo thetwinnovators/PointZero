@@ -8,6 +8,7 @@
 // register's own rules. "Take to the meeting" prints what the filters show.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { isClientProject } from '../../core/clientDiscovery.js'
 import { useSearchParams } from 'react-router-dom'
 import { CheckCheck, Download, MessagesSquare, PenLine, Plus, Printer, Square, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -70,7 +71,10 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
   const sum = summary(item)
   const gaps = gapCounts(item)
   const totalGaps = Object.values(gaps).reduce((a, b) => a + b, 0)
-  const hasBrief = !!String(item.clientProfile?.problemYours ?? '').trim()
+  // An idea project's brief is its problem in Problem definition (user, 2026-12-08).
+  const client = isClientProject(item)
+  const briefPhase = client ? 'frame' : 'define'
+  const hasBrief = !!String((client ? item.clientProfile?.problemYours : item.problemStatement) ?? '').trim()
   const list = filterQuestions(item, filters)
   const groups = groupQuestions(item, list, by).filter((g) => by === 'hypothesis' || filters.audience === 'all' || g.key === filters.audience)
   const drafts = all.filter(isDraft)
@@ -183,14 +187,14 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
           <Button pzId="validate.questions.add" variant="secondary" icon={Plus} disabled={!!adding} onClick={() => { setAdding(true); setEditing(null) }}>Add my own question</Button>
           {!drafting && (
             <Button pzId="validate.questions.draft" variant="agent" icon={PointIcon} disabled={!hasBrief || !totalGaps}
-              title={!hasBrief ? 'Describe the problem in Frame first.' : !totalGaps ? 'There are no open gaps to ask about.' : undefined}
+              title={!hasBrief ? 'Describe the problem in Define first.' : !totalGaps ? 'There are no open gaps to ask about.' : undefined}
               onClick={() => draft()}>Draft with Agent .0</Button>
           )}
         </div>
         {/* Why Draft is off, in words, with the way to fix it (user, 2026-12-08: no dead ends). */}
         {!drafting && all.length > 0 && !hasBrief && (
           <div className="basis-full text-caption font-normal text-ink-soft">
-            <FrameFirst pzId="validate.questions.frame-first">Describe the problem in Frame to draft questions.</FrameFirst>
+            <FrameFirst pzId="validate.questions.frame-first">Describe the problem in Define to draft questions.</FrameFirst>
           </div>
         )}
         {!drafting && hasBrief && !totalGaps && all.length > 0 && (
@@ -212,9 +216,11 @@ export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis, 
       )}
 
       {!hasBrief && !all.length ? (
-        <EmptyState icon={MessagesSquare} title="Add the client's brief in Frame first"
-          action={<Button pzId="validate.questions.to-frame" variant="secondary" icon={PenLine} onClick={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.delete('view'); return n })}>Go to Frame</Button>}>
-          Questions come from the gaps in what you know about the client. Describe the problem and what you know so far, then come back.
+        <EmptyState icon={MessagesSquare} title={client ? "Add the client's brief in Define first" : 'State the problem in Problem definition first'}
+          action={<Button pzId="validate.questions.to-frame" data-pz-entity-id={briefPhase} variant="secondary" icon={PenLine} onClick={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', briefPhase); n.delete('view'); return n })}>{client ? 'Go to Define' : 'Go to Problem definition'}</Button>}>
+          {client
+            ? 'Questions come from the gaps in what you know about the client. Describe the problem and what you know so far, then come back.'
+            : 'Questions come from the gaps in what you know about the idea. State the problem, then come back.'}
         </EmptyState>
       ) : !all.length ? (
         <EmptyState icon={MessagesSquare} title={totalGaps ? 'No questions yet' : 'No open gaps found'}

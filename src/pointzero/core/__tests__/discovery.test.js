@@ -91,7 +91,7 @@ describe('model drafts (CD-20)', () => {
 
   it('parses each section, dropping placeholders, repeats and unknown links', () => {
     const canvas = parseSection('canvas', '{"cards":[{"block":"Customer Segments","text":"Patients on repeat medication","basedOn":["industry","nope"]},{"block":"value","text":"..."},{"block":"x","text":"Something"}]}', { existing: [] })
-    expect(canvas.drafts).toEqual([{ kind: 'canvas', block: 'segments', text: 'Patients on repeat medication', fields: ['industry'] }])
+    expect(canvas.drafts).toEqual([{ kind: 'canvas', block: 'segments', text: 'Patients on repeat medication', fields: ['industry'], files: [] }])
     const ops = parseSection('operations', '{"steps":[{"step":"Request comes in","who":"the role that does it","bottleneck":""},{"step":"Request comes in"}]}', {})
     expect(ops.drafts).toHaveLength(1)
     expect(ops.drafts[0].who).toBe('')

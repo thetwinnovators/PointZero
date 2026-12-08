@@ -1,7 +1,7 @@
 // src/pointzero/views/sprint/SprintWorkspace.jsx — one sprint (PRD §6.1–6.2).
 //
 // A sticky header (title, status, verdict, Next best action), the four-phase
-// stepper, and the current phase: Define, Analyse, Decide, Build. The phase is
+// stepper, and the current phase: Problem definition, Analyse, Decide, Build. The phase is
 // in the address (?phase=), so links, Back and Copilot's Show me can reach it.
 // Replaces the old eight-tab page (views/SprintView.jsx, deleted in Phase 4b).
 // An Understand a client project opens ClientWorkspace instead.
@@ -28,7 +28,8 @@ import { Hourglass } from 'lucide-react'
 import { Skeleton } from '../../design/components/Misc.jsx'
 import { PhaseTabs, WorkspaceBody } from './parts.jsx'
 import { useSprint } from './useSprint.js'
-import DefinePhase from './DefinePhase.jsx'
+import DefinePhase, { DefineStart } from './DefinePhase.jsx'
+import { openProblemEditor } from './problemEditor.js'
 import AnalysePhase from './AnalysePhase.jsx'
 import DecidePhase from './DecidePhase.jsx'
 import BuildPhase from './BuildPhase.jsx'
@@ -48,6 +49,7 @@ import OutputsPanel from '../path/OutputsPanel.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import ClientWorkspace from '../client/ClientWorkspace.jsx'
+import ValidatePhase from '../client/ValidatePhase.jsx'
 import { projectName, nameSuggestion, nameIsSuggested, applySuggestedName, keepOwnName, renameProject } from '../../core/projectName.js'
 import EditableTitle from '../../ui/EditableTitle.jsx'
 import TeamBar, { PhaseTeam } from '../team/TeamBar.jsx'
@@ -55,7 +57,8 @@ import { openReview as openReviewHub, setReviewHost, useClaudeWaiting } from '..
 import { useTeam } from '../team/presence.js'
 import PresenceLayer from '../team/PresenceLayer.jsx'
 
-const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecidePhase, build: BuildPhase }
+// An idea project gets the client's hypothesis register, drafted from Problem definition (user, 2026-12-08).
+const PHASE_VIEW = { frame: DefineStart, define: DefinePhase, analyse: AnalysePhase, validate: ValidatePhase, decide: DecidePhase, build: BuildPhase }
 
 /**
  * One primary per screen, and no button twice (PZ-UX-001, 002, 011). Where
@@ -63,9 +66,9 @@ const PHASE_VIEW = { define: DefinePhase, analyse: AnalysePhase, decide: DecideP
  * primary and the header gives only the reason. Build's own job (the launch
  * kit) keeps the primary, so the header's step is secondary there.
  */
-// Define's questions and answers are their own controls on the page (user, 2026-12-03).
+// Problem definition's questions and answers are their own controls on the page (user, 2026-12-03).
 // Analyse shows Retry beside Re-run, and the run's progress, on the page (user, 2026-12-05).
-const ON_SCREEN = { define: ['generate-questions', 'answer-questions'], analyse: ['run', 'retry-failed', 'watch'], decide: ['gather-evidence'] }
+const ON_SCREEN = { frame: ['write-problem'], define: ['generate-questions', 'answer-questions'], analyse: ['run', 'retry-failed', 'watch'], decide: ['gather-evidence'] }
 function headerAction(nba, phase, item) {
   if (!nba) return 'none'
   if (nba.phase === phase && ON_SCREEN[phase]?.includes(nba.id)) {
@@ -99,7 +102,7 @@ const RETRY = {
   },
 }
 
-/** Define's User interview part, opened and in view (DefinePhase opens a part on pz:reveal). */
+/** Problem definition's User interview part, opened and in view (DefinePhase opens a part on pz:reveal). */
 function showInterview() {
   document.getElementById('define-interview')?.dispatchEvent(new CustomEvent('pz:reveal', { bubbles: true }))
   scrollTo('define-interview')
@@ -120,7 +123,7 @@ export default function SprintWorkspace() {
   const nba = item ? nextBestAction(item, { running: s.running }) : null
   // A locked phase cannot be opened, even from a link: it falls back to the next step.
   const lockedNow = item && shown.includes(requested) && phaseStates(item, { running: s.running })[requested]?.state === 'locked'
-  const phase = shown.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'define')
+  const phase = shown.includes(requested) && !lockedNow ? requested : (nba?.phase ?? 'frame')
   const goTo = (p) => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', p); n.delete('run'); n.delete('view'); n.delete('item'); return n })
   const reviewing = params.get('view') === 'review'
   const claudeWaiting = useClaudeWaiting(id)
@@ -169,7 +172,7 @@ export default function SprintWorkspace() {
         catch (e) { showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}` }); throw e }
       },
       startResearch: async (body) => { await apiStartResearch(s.latest.current.id, body); goTo('decide'); setTimeout(() => s.refresh(), 1500) },
-      // Do it for me (Copilot update §4): the same Generate the Define buttons use.
+      // Do it for me (Copilot update §4): the same Generate the Problem definition buttons use.
       typeField: (field, value) => s.editField(field, value, { by: 'ai' }),
       saveCopilot: (patch) => s.save({ ...s.latest.current, ...patch }),
       generateQuestions: () => generated('followUpQuestions', s.generateQuestions()),
@@ -229,7 +232,8 @@ export default function SprintWorkspace() {
   function doNext() {
     const a = nba
     goTo(a.phase)
-    if (a.id === 'generate-questions') s.generateQuestions()
+    if (a.id === 'write-problem') setTimeout(openProblemEditor, 60)
+    else if (a.id === 'generate-questions') s.generateQuestions()
     else if (a.id === 'answer-questions') scrollTo('define-problem')
     else if (a.id === 'run') s.run()
     else if (a.id === 'retry-failed') {
@@ -323,10 +327,24 @@ export default function SprintWorkspace() {
           {/* The next step, at the end of the phase's work (user, 2026-12-03: it was in
               the header, away from where it applies). Not shown when the phase already
               has that action on screen. */}
-          {/* Define always ends on the way forward (user, 2026-12-03: "How would the user
+          {/* Problem definition always ends on the way forward (user, 2026-12-03: "How would the user
               know when to move to the next screen?"): Continue to Analyse, locked with the
               reason until there are answers. */}
-          {!reviewing && phase === 'define' ? (
+          {!reviewing && phase === 'frame' ? (
+            <>
+              <div aria-hidden="true" className="h-8" />
+              <StickyActionBar full>
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                  <span className="text-caption font-normal text-ink-soft" id="frame-next-reason">
+                    {states.frame?.state === 'done' ? 'Next, the discovery questions in Problem definition.' : 'Say what you want to do first.'}
+                  </span>
+                  <Button pzId="frame.continue" variant="primary" iconRight={ArrowRight} onClick={() => goTo('define')} aria-describedby="frame-next-reason">
+                    Continue to Problem definition
+                  </Button>
+                </div>
+              </StickyActionBar>
+            </>
+          ) : !reviewing && phase === 'define' ? (
             <>
               <div aria-hidden="true" className="h-8" />
               <StickyActionBar full>
