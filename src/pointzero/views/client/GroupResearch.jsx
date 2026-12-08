@@ -36,7 +36,7 @@ export default function GroupResearch({ item, title, items, onShow, headingId })
       {open && (
         <div className="flex flex-col gap-3 rounded-xs bg-page p-4 shadow-card">
           <p className="text-body text-ink">Paste this into any research assistant. It asks for the data that would confirm or rule out each item, where to find it, and a source for every figure.</p>
-          <textarea readOnly value={prompt} aria-label="Research prompt" rows={12}
+          <textarea data-pz-id="client.assumptions.prompt.text" readOnly value={prompt} aria-label="Research prompt" rows={12}
             className="w-full resize-y rounded-xs border border-line-field bg-canvas p-3 font-data text-caption text-ink" />
           <div className="flex flex-wrap gap-2">
             <Button pzId="client.assumptions.prompt.copy" variant="primary" size="sm" icon={Copy} onClick={copy}>Copy prompt</Button>

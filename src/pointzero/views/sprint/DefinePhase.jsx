@@ -282,7 +282,7 @@ function IntentEditor({ fields, onSave, onCancel, onRemove, removeLabel = 'Remov
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }))
   const empty = fields.every((f) => !String(draft[f.key]).trim())
   return (
-    <div className="flex flex-col gap-4" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
+    <div data-pz-id="define.intent.edit" className="flex flex-col gap-4" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}>
       {fields.map((f) => (f.short
         ? <TextField key={f.key} pzId="define.intent.edit.name" label={f.label} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />
         : <TextArea key={f.key} pzId="define.intent.edit.text" label={f.label} rows={3} value={draft[f.key]} onChange={set(f.key)} autoFocus={f === fields[0]} />))}

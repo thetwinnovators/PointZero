@@ -83,6 +83,7 @@ export function SourcePicker({ pzId, fieldLabel, value, unknown = false, onChang
       {open && (
         <div
           id={menuId}
+          data-pz-id="frame.intake.basis.menu"
           role="menu"
           aria-label={`Where "${fieldLabel}" came from`}
           onKeyDown={onMenuKey}

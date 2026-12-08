@@ -214,6 +214,17 @@
       "explain": "Unknown shows when the answer only says it is missing, such as Not specified."
     },
     {
+      "id": "frame.intake.basis.menu",
+      "label": "Where it came from: choices",
+      "description": "The short menu under the chip: From client, Public source, Assumed or AI assumed.",
+      "does": "Changes where the fact came from.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Choose one; Escape closes the menu.",
+      "explain": "The choice changes the tracker's Known percentage."
+    },
+    {
       "id": "frame.intake.missing",
       "label": "Answer missing",
       "description": "The note under a field whose answer only says it is missing.",
@@ -578,6 +589,20 @@
       ],
       "help": "Paste it where you research.",
       "explain": "When Anonymize is on, the prompt uses the alias."
+    },
+    {
+      "id": "client.assumptions.prompt.text",
+      "label": "Research prompt",
+      "description": "The prompt PointZero wrote for the open items, ready to copy.",
+      "does": "Shows the full prompt so you can read it before copying.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Select Copy prompt, then paste it into any research assistant.",
+      "explain": "It asks for the data that would confirm or rule out each item, with a source for every figure."
     }
   ]
 }

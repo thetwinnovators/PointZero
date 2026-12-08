@@ -58,7 +58,7 @@ function FileKnowledge({ a, state, review }) {
     // No grey fill (user, 2026-12-08): a plain disclosure with a chevron, the
     // notes indented under it once open.
     <details className="group flex flex-col gap-1">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-caption text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+      <summary data-pz-id="define.files.notes" className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-caption text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
         <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" className="transition-transform duration-150 ease-out-soft group-open:rotate-90" />
         Agent .0's notes, in the project's context {review && ['pending', 'skipped', 'stale'].includes(review.state) && <PendingReview />}
       </summary>

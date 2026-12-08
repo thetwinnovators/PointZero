@@ -85,7 +85,8 @@ jobs:
 
   daemon:
     name: Daemon — tests
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest`: see the PointZero job below.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
@@ -167,7 +168,12 @@ jobs:
   #                              warnings until the Phase 4 view split
   pointzero:
     name: PointZero — build, isolation, names, lint, tests
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest` (2026-12-08). `ubuntu-latest` moved to 26.04,
+    # where the daemon's Playwright (1.60) cannot install Chromium: "Cannot
+    # install dependencies for ubuntu26.04-x64", so the browser step failed in
+    # one second and `ci:pointzero` never ran. Move to the newer image when a
+    # Playwright release supports it, together with that upgrade.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

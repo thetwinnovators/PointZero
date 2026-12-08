@@ -66,7 +66,7 @@ function PhotoPicker({ member, onPhoto }) {
           <Camera size={16} strokeWidth={2} />
         </span>
       </button>
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={chosen} tabIndex={-1} aria-hidden="true" />
+      <input ref={input} data-pz-id="team.member.photo-input" type="file" accept="image/*" className="hidden" onChange={chosen} tabIndex={-1} aria-hidden="true" />
       {member.photo && (
         <button type="button" data-pz-id="team.member.photo.remove" onClick={() => onPhoto(null)} className="text-caption text-primary hover:underline">Remove</button>
       )}
@@ -190,7 +190,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
       close={<Button pzId="team.panel.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={onClose} />}>
       {/* Collapsed (user, 2026-12-06): one line until opened. */}
       <details className="group rounded-md bg-primary-tint px-4 py-2 text-caption font-normal text-ink">
-        <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold text-heading [&::-webkit-details-marker]:hidden">
+        <summary data-pz-id="team.panel.note" className="flex cursor-pointer list-none items-center gap-2 font-semibold text-heading [&::-webkit-details-marker]:hidden">
           <Info size={16} strokeWidth={1.5} className="shrink-0 text-primary" aria-hidden="true" />
           A simulation: nobody is emailed
           <ChevronDown size={14} strokeWidth={1.5} className="ml-auto transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -273,7 +273,7 @@ function TeamPanel({ open, onClose, projectId, members, onSave, presence }) {
               <>
                 <p className="text-caption font-normal text-ink">Tools for {roleLabel(picked.role).toLowerCase()}: {toolsFor(picked.role).map((t) => t.name).join(', ')}.</p>
                 <details className="group rounded-xs border border-line bg-subtle">
-                  <summary className="cursor-pointer list-none px-3 py-2 text-caption font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                  <summary data-pz-id="team.claude.settings" className="cursor-pointer list-none px-3 py-2 text-caption font-semibold text-primary [&::-webkit-details-marker]:hidden">
                     <span className="group-open:hidden">Show connector settings</span><span className="hidden group-open:inline">Hide connector settings</span>
                   </summary>
                   <div className="flex items-start gap-2 border-t border-line px-3 py-2">

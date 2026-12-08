@@ -19,7 +19,7 @@ export function StartFilesButton({ files, onFiles, disabled }) {
   const full = files.length >= MAX_START_FILES
   return (
     <>
-      <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true"
+      <input ref={input} data-pz-id="home.composer.file-input" type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true"
         onChange={(e) => {
           const picked = [...(e.target.files ?? [])]
           const names = new Set(files.map((f) => `${f.name}:${f.size}`))

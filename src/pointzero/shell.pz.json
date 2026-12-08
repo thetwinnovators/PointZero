@@ -239,6 +239,20 @@
       "explain": "A demo: no password and no real provider. Nothing leaves this computer."
     },
     {
+      "id": "shell.user.photo-input",
+      "label": "Photo picker",
+      "description": "The hidden picker behind Change photo in the account menu.",
+      "does": "Receives the picture you choose for your profile.",
+      "appearsOn": [
+        "page.home",
+        "page.ideas",
+        "page.sprint.define",
+        "page.settings"
+      ],
+      "help": "Use Change photo in the account menu.",
+      "explain": "The photo stays on this computer."
+    },
+    {
       "id": "shell.user.settings",
       "label": "Settings",
       "description": "Settings item in your account menu.",

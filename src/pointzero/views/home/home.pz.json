@@ -345,6 +345,17 @@
       "explain": "The files are uploaded as \"Upload and read file\", so Agent .0 can read them. Change that, or add more files, in Files in the project."
     },
     {
+      "id": "home.composer.file-input",
+      "label": "File picker",
+      "description": "The hidden picker behind Attach files on Home.",
+      "does": "Receives the files you choose for the new project.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Use Attach files.",
+      "explain": "Files stay on this computer, in PointZero's own folder."
+    },
+    {
       "id": "home.composer.file",
       "label": "File to attach",
       "description": "One file chosen on the start, with its size.",

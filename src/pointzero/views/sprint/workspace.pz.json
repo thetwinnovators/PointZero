@@ -1763,6 +1763,17 @@
       "explain": "It becomes the card heading."
     },
     {
+      "id": "define.intent.edit",
+      "label": "Edit an intent",
+      "description": "The fields for changing an intent in place.",
+      "does": "Holds the intent's name and text while you edit; Escape cancels.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Change the fields, then save; Escape cancels.",
+      "explain": "Nothing changes until you save."
+    },
+    {
       "id": "define.intent.edit.text",
       "label": "Text field",
       "description": "Text box in an intent, business problem or target user editor.",
@@ -2043,6 +2054,48 @@
       ],
       "help": "Select it to go back to initials.",
       "explain": "Nothing else about the teammate changes."
+    },
+    {
+      "id": "team.member.photo-input",
+      "label": "Photo picker",
+      "description": "The hidden picker behind a teammate's photo.",
+      "does": "Receives the picture you choose for the teammate.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select the teammate's photo to change it.",
+      "explain": "The photo stays on this computer."
+    },
+    {
+      "id": "team.panel.note",
+      "label": "A simulation",
+      "description": "A one-line note that opens to explain the simulated team.",
+      "does": "Opens and closes the explanation.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select it to read how the simulation works.",
+      "explain": "Nobody is emailed; teammates are simulated on this computer."
+    },
+    {
+      "id": "team.claude.settings",
+      "label": "Connector settings",
+      "description": "A disclosure with the connector settings for the chosen role.",
+      "does": "Shows or hides the settings to copy.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.sprint.analyse",
+        "page.sprint.decide",
+        "page.sprint.build"
+      ],
+      "help": "Select Show connector settings.",
+      "explain": "The settings stay on this computer until you copy them."
     },
     {
       "id": "team.claude",

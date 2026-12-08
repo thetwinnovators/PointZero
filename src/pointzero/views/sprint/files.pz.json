@@ -12,6 +12,17 @@
       "explain": "For every file you choose whether Agent .0 may read it."
     },
     {
+      "id": "define.files.notes",
+      "label": "Agent .0's notes",
+      "description": "A disclosure under a readable file with what Agent .0 took from it.",
+      "does": "Opens and closes the notes that go into the project's context.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Select it to read the notes.",
+      "explain": "The notes are written from the whole file, on this computer."
+    },
+    {
       "id": "define.files.uploader",
       "label": "Add files",
       "description": "The first container in Upload documents: what to upload and the drop area.",

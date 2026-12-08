@@ -55,7 +55,7 @@ export default function UserMenu() {
         className={`inline-flex h-9 w-9 items-center justify-center overflow-hidden rounded-pill bg-primary text-caption font-semibold text-page transition-[box-shadow,transform] duration-150 ease-out-soft hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${open ? 'ring-2 ring-focus' : ''}`}>
         {session.photo ? <img src={session.photo} alt="" className="h-full w-full object-cover" draggable="false" /> : <span aria-hidden="true">{initials(session.name)}</span>}
       </button>
-      <input ref={file} type="file" accept="image/*" className="hidden" tabIndex={-1} aria-hidden="true" onChange={chosen} />
+      <input ref={file} data-pz-id="shell.user.photo-input" type="file" accept="image/*" className="hidden" tabIndex={-1} aria-hidden="true" onChange={chosen} />
       {open && (
         <div role="menu" aria-label="Account" data-pz-id="shell.user.menu"
           className="absolute right-0 top-11 z-50 flex w-72 flex-col rounded-md border border-line bg-page p-2 shadow-raised">
