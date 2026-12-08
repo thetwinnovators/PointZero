@@ -72,11 +72,12 @@
   --text-caption: 14px;
   --text-caption--line-height: 20px;
   --text-caption--font-weight: 500;
-  /* The one exception to the 14 px floor: the start page's starter chips (user, 2026-12-03). */
+  /* The exceptions to the 14 px floor: the start page's starter chips (user, 2026-12-03)
+     and the Project audit list and its filters (user, 2026-12-08). */
   --text-chip: 13px;
   --text-chip--line-height: 18px;
   --text-chip--font-weight: 500;
-  --text-eyebrow: 10px;               /* the project card's label, e.g. LOCAL RESEARCH ONLY (user, 2026-12-05) */
+  --text-eyebrow: 10px;               /* the project card's label, e.g. LOCAL RESEARCH ONLY (user, 2026-12-05; kept 2026-12-08) */
   --text-eyebrow--line-height: 14px;
   --text-eyebrow--font-weight: 600;
 

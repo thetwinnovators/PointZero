@@ -1,0 +1,6 @@
+// src/pointzero/views/client/basisIcons.js — the icon for each place a fact can
+// come from, shared by BasisBadge and the Frame source chip.
+
+import { MessageSquareQuote, Globe, CircleHelp, CircleDashed } from 'lucide-react'
+
+export const BASIS_ICON = { 'known-client': MessageSquareQuote, 'known-public': Globe, assumed: CircleHelp, unknown: CircleDashed }

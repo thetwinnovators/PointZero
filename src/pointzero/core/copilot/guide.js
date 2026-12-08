@@ -95,6 +95,19 @@ export function unavailableReason(anchorId, ctx = {}) {
 }
 
 const firstSentence = (s) => String(s ?? '').split(/(?<=\.)\s/)[0]
+const clip = (s, n = 400) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t }
+
+/**
+ * The lines about the one you pointed at (user, 2026-12-07: "explain what this
+ * is and the context of the content"): what it says, and where it sits.
+ */
+function aboutThisOne(label, content, where) {
+  const said = clip(content)
+  return [
+    said && said.toLowerCase() !== String(label ?? '').toLowerCase() ? `This one: ${said}` : null,
+    where ? `Where it sits: ${clip(where, 160)}.` : null,
+  ].filter(Boolean)
+}
 
 /**
  * Explain a control (EX-1, EX-3): a one-sentence answer, the detail, where it
@@ -104,7 +117,7 @@ const firstSentence = (s) => String(s ?? '').split(/(?<=\.)\s/)[0]
  * guide does not describe is reported as a gap (EX-6).
  * @returns {{ text, source, refs, gap: boolean, model: null }}
  */
-export function explainElement(manifest, anchorId, { entityId = null, item = null, depth = 'brief', lookup = null } = {}) {
+export function explainElement(manifest, anchorId, { entityId = null, item = null, depth = 'brief', lookup = null, content = '', where = '' } = {}) {
   const c = manifest.components.find((x) => x.id === anchorId || (x.aliases ?? []).includes(anchorId))
   const now = new Date()
 
@@ -137,9 +150,10 @@ export function explainElement(manifest, anchorId, { entityId = null, item = nul
   }
 
   if (!c) {
-    return { text: `This is an element the app guide does not describe${anchorId ? ` (${anchorId})` : ''}. That is a gap in the guide; it has been noted.`, source: 'none', refs: [], gap: true, model: null }
+    const about = aboutThisOne('', content, where)
+    return { text: [`This is an element the app guide does not describe${anchorId ? ` (${anchorId})` : ''}. That is a gap in the guide; it has been noted.`, ...about].join('\n'), source: 'none', refs: [], gap: true, model: null }
   }
-  const lines = [c.does, c.explain]
+  const lines = [...aboutThisOne(c.label, content, where), c.does, c.explain]
   if (depth === 'detailed') {
     lines.push(c.help)
     if (c.affects) lines.push(`What it affects: ${c.affects}`)
@@ -162,7 +176,7 @@ export const QUICK_ACTIONS = {
 }
 
 const GO = [
-  ['go-define', 'Go to Define', 'G D'], ['go-analyse', 'Go to Analyse', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
+  ['go-define', 'Go to Define', 'G D'], ['go-analyse', 'Go to Analyze', 'G A'], ['go-decide', 'Go to Decide', 'G C'],
   ['go-build', 'Go to Build', 'G B'], ['go-ideas', 'Go to Projects', 'G I'], ['go-settings', 'Go to Settings', 'G S'],
 ]
 

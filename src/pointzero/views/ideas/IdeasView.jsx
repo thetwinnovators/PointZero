@@ -12,7 +12,7 @@ import { isPractice } from '../../core/practice.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { INTENTS, intentsOf, intentByKey } from '../../core/intents.js'
-import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX } from 'lucide-react'
+import { Plus, Telescope, LayoutGrid, Table2, ChevronLeft, ChevronRight, Lightbulb, SearchX, Search, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TechFrame } from '../../design/components/Frame.jsx'
 import { TextField } from '../../design/components/Field.jsx'
@@ -31,22 +31,24 @@ import { usePaged } from '../../ui/usePaged.js'
 const PAGE = { cards: 12, table: 12 }
 
 /** One list of projects (user, 2026-12-06: no more two kinds), narrowed by what each is for. */
-function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retryBusy, actions = null }) {
+function ProjectGroup({ group, rows, view, sort, onSort, onDelete, onRetry, retryBusy, actions = null, toolbar = null }) {
   const paged = usePaged(rows, PAGE[view])
   if (!rows.length) return null
   const id = `projects-${group.key}`
   return (
     <section aria-labelledby={`${id}-h`} data-pz-id="ideas.group" data-pz-entity-id={group.key} className="flex flex-col gap-4">
-      {/* The first group's heading shares its row with the page's actions (user, 2026-12-05). */}
+      {/* The heading, the view switch at its end, then search and filters right above
+          the projects they narrow (user, 2026-12-08: "improve the page layout"). */}
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-1 flex-col gap-1">
           <h2 id={`${id}-h`} className="flex items-baseline gap-2 text-h2 text-heading">
-            {group.title}<span className="font-data text-body font-normal text-ink">{rows.length}</span>
+            {group.title}<span className="font-data text-body font-normal text-ink-soft">{rows.length}</span>
           </h2>
-          <p className="max-w-[80ch] text-body text-ink">{group.description}</p>
+          {group.description && <p className="max-w-[80ch] text-body text-ink">{group.description}</p>}
         </div>
         {actions}
       </div>
+      {toolbar}
       {view === 'cards' ? (
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(270px,1fr))]">
           {paged.slice.map((r, i) => <IdeaCard key={r.id} index={i} row={r} onDelete={onDelete} onRetry={onRetry} retryBusy={retryBusy} />)}
@@ -89,16 +91,19 @@ const FILTERS = [
   { key: 'source', label: 'Source', options: [['all', 'Any source'], ['user', 'Yours'], ['scout', 'From Agent .0']] },
 ]
 
+// In the toolbar the first option names the filter ("Any status"), so the label
+// is for screen readers only; a set filter is drawn in the accent.
 function Select({ filterKey, label, value, options, onChange }) {
+  const set = value !== 'all'
   return (
-    <label className="flex flex-col gap-1.5 text-caption text-ink-soft">
-      {label}
+    <label className="flex">
+      <span className="sr-only">{label}</span>
       <select
         data-pz-id="ideas.filter"
         data-pz-entity-id={filterKey}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-xs border border-line-field bg-page pl-2 pr-4 text-body font-normal text-ink transition-colors duration-150 ease-out-soft hover:border-primary-soft"
+        className={`h-9 rounded-xs border pl-2 pr-4 text-caption transition-colors duration-150 ease-out-soft hover:border-primary-soft ${set ? 'border-primary bg-primary-tint font-semibold text-heading' : 'border-line-field bg-page font-normal text-ink'}`}
       >
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -244,24 +249,24 @@ export default function IdeasView() {
     } finally { setScouting(false) }
   }
 
-  // New project, Suggest ideas and Cards/Table: beside the first group's heading, or on their own when no group shows.
-  const actions = (
-    <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-        <Button pzId="ideas.new-sprint" variant="primary" size="inner" icon={Plus} to="/">New project</Button>
-        <Button variant="agent" pzId="ideas.scout" size="inner" icon={Telescope} onClick={scout} loading={scouting} className="border-transparent!">
-          {scouting ? 'Scouting…' : 'Suggest ideas'}
-        </Button>
-        <div className="ml-2">
-          <Segmented
-            pzId="ideas.view-toggle"
-            size="lg"
-            label="Show as"
-            value={view}
-            onChange={changeView}
-            options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
-          />
-        </div>
+  // The page's own actions sit in its header; Cards/Table sits with the projects (user, 2026-12-08).
+  const pageActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button pzId="ideas.new-sprint" variant="primary" size="inner" icon={Plus} to="/">New project</Button>
+      <Button variant="agent" pzId="ideas.scout" size="inner" icon={Telescope} onClick={scout} loading={scouting} className="border-transparent!">
+        {scouting ? 'Scouting…' : 'Suggest ideas'}
+      </Button>
     </div>
+  )
+  const viewToggle = (
+    <Segmented
+      pzId="ideas.view-toggle"
+      size="lg"
+      label="Show as"
+      value={view}
+      onChange={changeView}
+      options={[{ value: 'cards', label: 'Cards', icon: LayoutGrid }, { value: 'table', label: 'Table', icon: Table2 }]}
+    />
   )
   const showGroups = items !== null && total > 0 && rows.length > 0
   // What each project is for, as pills with counts (user, 2026-12-06).
@@ -279,24 +284,35 @@ export default function IdeasView() {
       })}
     </div>
   )
+  // What each project is for, then search and the filters: one block over the projects.
+  const toolbar = (
+    <div className="flex flex-col gap-3 rounded-md bg-page px-4 py-3 shadow-card">
+      {intentPills}
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <div className="w-full sm:w-72">
+          <TextField pzId="ideas.search" aria-label="Search by title" type="search" icon={Search} className="rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Search by title" />
+        </div>
+        {FILTERS.map((f) => (
+          <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
+        ))}
+        {filtered && (
+          <Button pzId="ideas.clear-filters" variant="tertiary" size="sm" icon={X} onClick={() => setParams({}, { replace: true })}>Clear</Button>
+        )}
+      </div>
+    </div>
+  )
 
   return (
     <TechFrame wide>
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
-      <div className="flex w-full flex-col gap-6 px-10 py-8">
-        <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
+      <div className="flex w-full flex-col gap-8 px-10 py-8">
+        {/* The page's heading and its own actions (user, 2026-12-08: "improve the page layout"). */}
+        <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-h1 text-heading">Projects</h1>
             <p className="text-body text-ink">Every project, what it is for, and where it stands.</p>
           </div>
-          <div className="flex flex-1 flex-wrap items-end justify-end gap-3">
-            <div className="w-full sm:w-72">
-              <TextField pzId="ideas.search" label="Search by title" type="search" className="rounded-xs! hover:border-primary-soft!" value={filters.query} onChange={(e) => setFilter('query', e.target.value)} placeholder="Title contains…" />
-            </div>
-            {FILTERS.map((f) => (
-              <Select key={f.key} filterKey={f.key} label={f.label} value={filters[f.key]} options={f.options} onChange={(v) => setFilter(f.key, v)} />
-            ))}
-          </div>
+          {pageActions}
         </div>
 
         {loadError && (
@@ -314,9 +330,8 @@ export default function IdeasView() {
           onReject={(it) => onIdea(() => deleteItem(it.id), { severity: 'info', title: 'Suggestion dismissed', body: it.title, durationMs: 3000 })}
           onDefer={(it) => setLater((d) => new Set(d).add(it.id))} />
 
-        {total > 0 && intentPills}
-
-        {!showGroups && actions}
+        {/* With nothing to list, the toolbar stays so a filter can be changed. */}
+        {!showGroups && total > 0 && toolbar}
 
         {items === null && !loadError ? (
           <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(300px,1fr))]" role="status" aria-label="Loading projects">
@@ -333,8 +348,8 @@ export default function IdeasView() {
         ) : (
           <div className="flex flex-col gap-8">
             <ProjectGroup
-              group={chosen ? { key: chosen.key, client: false, title: chosen.label, description: `What you walk away with: ${chosen.outcome.charAt(0).toLowerCase()}${chosen.outcome.slice(1)}` } : { key: 'all', client: false, title: 'All projects', description: 'Every project, with what it is for and how far it has got.' }}
-              rows={rows} view={view} sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} actions={actions} />
+              group={chosen ? { key: chosen.key, client: false, title: chosen.label, description: `What you walk away with: ${chosen.outcome.charAt(0).toLowerCase()}${chosen.outcome.slice(1)}` } : { key: 'all', client: false, title: 'Your projects', description: '' }}
+              rows={rows} view={view} sort={sort} onSort={changeSort} onDelete={handleDelete} onRetry={handleRetry} retryBusy={retrying} actions={viewToggle} toolbar={toolbar} />
           </div>
         )}
       </div>

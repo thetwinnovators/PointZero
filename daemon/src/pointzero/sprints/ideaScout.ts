@@ -35,6 +35,8 @@ export interface ScoutResult {
   generated: number
   saved: number
   skippedDuplicates: number
+  /** Drafts dropped for citing unrelated projects (agent-quality F5). */
+  skippedBlends?: number
   titles: string[]
   message?: string
 }
@@ -57,6 +59,19 @@ export interface IdeaScoutDeps {
 const MIN_EVIDENCE = 3
 const MAX_IDEAS = 3
 const CAPS = { topic: 12, search: 12, save: 15, document: 12, memory: 8, signal: 15, cluster: 6 }
+
+/** Prompt version, kept on the drafts it writes (agent-quality). 2: no forced pairing, no client projects. */
+export const SCOUT_PROMPT_VERSION = 2
+/** Lower than the 0.7 it was: at 0.7 it drew links between projects that have none (agent-quality F5). */
+export const SCOUT_TEMPERATURE = 0.4
+
+/**
+ * Whether Scout may read a project as evidence (agent-quality F5): never a
+ * client project, nor a project Scout wrote, a proposed one or a practice one.
+ */
+export function scoutMayRead(i: { projectMode?: string; source?: string | null; status?: string }): boolean {
+  return i?.projectMode !== 'client_discovery' && i?.source !== 'idea_scout' && i?.status !== 'proposed' && i?.source !== 'practice'
+}
 
 // ── Evidence bundling ─────────────────────────────────────────────────────────
 
@@ -175,6 +190,27 @@ export function isDuplicate(candidate: { title: string; problem_statement?: stri
   return false
 }
 
+/**
+ * Whether an idea cites two projects that share no subject (agent-quality F5):
+ * the "telehealth for physio patients and fibre customers" kind of draft.
+ * Only project entries ([document]) are compared; a followed topic or a search
+ * is short and legitimately shares few words with what it led to.
+ */
+export function blendsUnrelated(cited: string[]): boolean {
+  const STOP = new Set(['document', 'with', 'that', 'this', 'their', 'they', 'from', 'have', 'will', 'into', 'about', 'more', 'than', 'what', 'when', 'which', 'users', 'user', 'customers', 'people', 'need', 'needs'])
+  const docs = cited.filter((c) => c.startsWith('[document]')).map((c) => new Set([...tokens(c)].filter((w) => !STOP.has(w))))
+  for (let i = 0; i < docs.length; i++) {
+    for (let j = i + 1; j < docs.length; j++) {
+      const a = docs[i]!, b = docs[j]!
+      if (!a.size || !b.size) continue
+      let inter = 0
+      for (const w of a) if (b.has(w)) inter++
+      if (inter / (a.size + b.size - inter) < 0.06) return true
+    }
+  }
+  return false
+}
+
 // ── The scout ─────────────────────────────────────────────────────────────────
 
 export class IdeaScout {
@@ -238,9 +274,12 @@ export class IdeaScout {
       avoidList,
       '',
       'Rules:',
-      '- Every idea MUST cite 2+ evidence entries by number (e.g. "E3", "E7") in its citations array.',
-      '- Ground ideas in real pains/interests visible in the evidence — no generic startup ideas.',
+      '- Cite the evidence entries each idea rests on by number (e.g. "E3") in its citations array: one is enough.',
+      '- Cite two or more only when they are about the same people and the same problem. Never combine entries about different organisations, industries or problems into one idea.',
+      '- Ground ideas in real pains/interests visible in the evidence; no generic startup ideas.',
+      '- Use only facts in the evidence. Never invent a number, a name or a source.',
       '- Be specific about the wedge (the narrow first foothold).',
+      '- If the evidence supports no new idea, reply with [].',
       '',
       'Reply with ONLY a JSON array, no prose:',
       '[{"title": "...", "problem_statement": "2-3 sentences", "target_user": "...", "wedge": "...", "why_now": "1 sentence", "citations": ["E1","E4"]}]',
@@ -258,7 +297,7 @@ export class IdeaScout {
     }
 
     const candidates = extractIdeaArray(raw)
-    let saved = 0, skippedDuplicates = 0
+    let saved = 0, skippedDuplicates = 0, blended = 0
     const titles: string[] = []
 
     for (const c of candidates.slice(0, MAX_IDEAS)) {
@@ -271,6 +310,8 @@ export class IdeaScout {
         })
         .filter(Boolean) as string[]
       if (cited.length === 0) continue
+      // Two projects with nothing in common, made into one idea (agent-quality F5).
+      if (blendsUnrelated(cited)) { blended++; continue }
 
       if (isDuplicate(c as any, existing)) { skippedDuplicates++; continue }
 
@@ -316,6 +357,7 @@ export class IdeaScout {
       evidenceCount: evidence.length,
       generated: candidates.length,
       saved, skippedDuplicates, titles,
+      ...(blended ? { skippedBlends: blended } : {}),
     }
   }
 }

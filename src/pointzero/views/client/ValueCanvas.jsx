@@ -49,27 +49,31 @@ export default function ValueCanvas({ item, adding, setAdding, card, form }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col gap-5 rounded-md bg-page px-6 py-5 shadow-card">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="text-h3 text-heading">What the canvas holds</h3>
-          <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the cards you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
-        </div>
-        <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
-          <dl className="grid grid-cols-3 gap-3 text-center">
-            {[['Cards', sum.cards], ['Product', sum.product], ['Customer', sum.customer]].map(([k, v]) => (
-              <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2 bg-page"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
+      {/* One summary panel (user, 2026-12-08): counts in the title row, then what
+          is missing beside how to read the canvas, instead of three loose blocks. */}
+      <section aria-label="What the canvas holds" data-pz-id="users.value.summary" className="flex flex-col rounded-md bg-page shadow-card">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-6 pb-4 pt-5">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-h3 text-heading">What the canvas holds</h3>
+            <p className="text-caption font-normal text-ink-soft">Counted by PointZero from the cards you accepted.{sum.pending > 0 ? ` ${sum.pending} ${sum.pending === 1 ? 'draft waits' : 'drafts wait'} for review and ${sum.pending === 1 ? 'is' : 'are'} not counted.` : ''}</p>
+          </div>
+          <dl className="flex flex-wrap gap-x-6 gap-y-1">
+            {[['cards', sum.cards], ['product side', sum.product], ['customer side', sum.customer]].map(([k, v]) => (
+              <div key={k} className="flex items-baseline gap-2"><dd className="font-data text-h3 text-heading">{v}</dd><dt className="text-caption font-normal text-ink-soft">{k}</dt></div>
             ))}
           </dl>
-          <div className="flex flex-col gap-1.5">
-            <h4 className="text-caption text-ink-soft">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
-            <p className="max-w-[80ch] text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
+        </div>
+        <div className="grid gap-px border-t border-line bg-line lg:grid-cols-2">
+          <div className="flex flex-col gap-1.5 bg-page px-6 py-5">
+            <h4 className="text-body font-semibold text-heading">Blocks with nothing yet ({sum.emptyBlocks.length})</h4>
+            <p className="text-body text-ink">{sum.emptyBlocks.length ? sum.emptyBlocks.map((b) => b.label).join(', ') : 'None: every block has a card.'}</p>
+          </div>
+          <div className="flex flex-col gap-1.5 bg-page px-6 py-5">
+            <h4 className="text-body font-semibold text-heading">How to read it</h4>
+            <p className="max-w-[80ch] text-caption font-normal text-ink">The customer side, on the right, is what the client&apos;s customers want, need and fear, and what they use today instead. The product side, on the left, is what the client offers in answer. Where a want, need or fear has nothing on the product side to answer it, there is a question to ask the client.</p>
           </div>
         </div>
       </section>
-
-      <p className="max-w-[80ch] text-caption font-normal text-ink-soft">
-        How to read this: the customer side, on the right, is what the client&apos;s customers want, need and fear, and what they use today instead. The product side, on the left, is what the client offers in answer. Where a want, need or fear has nothing on the product side to answer it, there is a question to ask the client.
-      </p>
 
       <div className="grid items-stretch gap-6 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" aria-label={VALUE_CANVAS.label}>
         <section aria-labelledby="vp-side-product" className="flex flex-col gap-4">

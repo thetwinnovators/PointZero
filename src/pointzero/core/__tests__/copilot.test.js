@@ -150,6 +150,16 @@ describe('the engine', () => {
     expect(r.proposals.every((p) => p.action === 'addEvidenceDraft' && p.args.pillar === 'Viability')).toBe(true)
   })
 
+  it('/about explains one item from the project facts, with the item as data', async () => {
+    const chat = chatReplying('This hypothesis tests whether reminders cut no-shows.')
+    const r = await respond({ text: '/about Hypothesis: We believe reminders cut no-shows. (in Hypotheses, in Intent map)', item: sprint(), manifest, chat })
+    expect(r).toMatchObject({ source: 'model', text: 'This hypothesis tests whether reminders cut no-shows.' })
+    const [messages] = chat.mock.calls[0]
+    expect(messages[0].content).toMatch(/context behind it/)
+    expect(messages[1].content).toMatch(/<data>[\s\S]*We believe reminders cut no-shows[\s\S]*PROJECT FACTS[\s\S]*<\/data>/)
+    expect((await respond({ text: '/about', item: sprint(), manifest, chat: chatReplying('') })).text).toMatch(/Point at something/)
+  })
+
   it('the prompt stays inside the context budget (window minus 1500)', () => {
     const big = sprint({ problemStatement: 'x '.repeat(6000) })
     const { estimatedTokens } = buildCopilotMessages({ question: 'how do I confirm a source', item: big, manifest, numCtx: 4096 })

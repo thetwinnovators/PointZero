@@ -178,6 +178,28 @@
       "explain": "Automatic asks before every step in your first three runs, then only at decision points. Ask only for risky steps lets the problem statement and the drafted answers go ahead as provisional drafts that wait for you in Review."
     },
     {
+      "id": "settings.mcp",
+      "label": "MCP connector",
+      "description": "The MCP connector section of Settings: the simulated server Claude uses, its tools and how to connect.",
+      "does": "Shows the connector's name, address and transport, each tool with the least permission it needs, and the steps to connect Claude in a project.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "To connect Claude, open a project, choose Team and use Connect Claude with an invited person's account.",
+      "explain": "The connector is a simulation: nothing is served at the address and nothing leaves this computer. Claude can do only what the account's permission allows."
+    },
+    {
+      "id": "settings.mcp.tool",
+      "label": "Connector tool",
+      "description": "One row in the MCP connector's tool table.",
+      "does": "Names a tool Claude can call, what it does and the least permission it needs.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "An account with View gets the reading tools; Comment adds add_comment; Edit adds update_card.",
+      "explain": "Every tool Claude calls is listed in the Project audit with its name."
+    },
+    {
       "id": "settings.research.test",
       "label": "Test connection",
       "description": "Button in Settings, Web research.",
@@ -455,6 +477,105 @@
       ],
       "help": "The section you are reading is highlighted as you scroll.",
       "explain": "The list stays in place while the page scrolls. It shows on wider windows; narrower ones keep one column."
+    },
+    {
+      "id": "settings.company.name",
+      "label": "Company name",
+      "description": "Field in Settings, Your company.",
+      "does": "Sets the name on proposal covers, footers and signatures.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Type your company's name as clients know it.",
+      "explain": "Approval stays closed until a company name is set."
+    },
+    {
+      "id": "settings.company.website",
+      "label": "Website",
+      "description": "Field in Settings, Your company.",
+      "does": "Sets the website shown on proposals.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Type the address, for example example.com.",
+      "explain": "Kept on this computer."
+    },
+    {
+      "id": "settings.company.positioning",
+      "label": "One-line positioning",
+      "description": "Field in Settings, Your company.",
+      "does": "Sets the line about what you do, used on the cover and summary.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Keep it to one plain sentence.",
+      "explain": "Agent .0 uses it as a fact about you."
+    },
+    {
+      "id": "settings.company.contact",
+      "label": "Who signs",
+      "description": "Field in Settings, Your company.",
+      "does": "Sets the name and role in your signature block.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "For example: Sam Lee, Director.",
+      "explain": "Shown on the Next steps slide."
+    },
+    {
+      "id": "settings.company.accent",
+      "label": "Accent colour",
+      "description": "Colour picker in Settings, Your company.",
+      "does": "Sets the colour of the proposal's accent bar, headings and highlights.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Pick your brand colour.",
+      "explain": "With none set, proposals use the PointZero teal."
+    },
+    {
+      "id": "settings.company.logo",
+      "label": "Add logo",
+      "description": "Button in Settings, Your company.",
+      "does": "Opens a file picker for your logo.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Choose a PNG, JPEG or WebP under 300 KB.",
+      "explain": "The logo appears on the cover and in every footer."
+    },
+    {
+      "id": "settings.company.logo.file",
+      "label": "Logo file",
+      "description": "Hidden file picker behind Add logo.",
+      "does": "Reads the logo you chose.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Use Add logo to open it.",
+      "explain": "The image stays on this computer."
+    },
+    {
+      "id": "settings.company.logo.remove",
+      "label": "Remove logo",
+      "description": "Button beside the logo in Settings, Your company.",
+      "does": "Takes the logo off.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Save afterwards to keep the change.",
+      "explain": "Proposals then show the company name only."
+    },
+    {
+      "id": "settings.company.save",
+      "label": "Save company details",
+      "description": "Button in Settings, Your company.",
+      "does": "Saves your company details.",
+      "appearsOn": [
+        "page.settings"
+      ],
+      "help": "Save after any change; drafts take them up when next opened.",
+      "explain": "Approved proposals keep the details they were approved with."
     }
   ]
 }

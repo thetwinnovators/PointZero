@@ -9,6 +9,7 @@
 import PracticeBanner from '../../ui/PracticeBanner.jsx'
 import { isPractice } from '../../core/practice.js'
 import { useEffect, useRef } from 'react'
+import { loadFileKnowledge } from '../../core/fileKnowledge.js'
 import { ProjectContext } from '../../design/components/classic.js'
 import { useArrival } from '../../ui/arrival.js'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -34,7 +35,7 @@ import BuildPhase from './BuildPhase.jsx'
 import { whyNotBuild } from '../../core/decision.js'
 import { wantsVerdict } from '../../core/intents.js'
 import { PHASES, PHASE_LABELS, phaseStates, nextBestAction, itemVerdict, stageStates, needsWork } from '../../core/sprintFlow.js'
-import { buildProblemDiscoveryPayload } from '../../core/sprintDocs.js'
+import { buildProblemDiscoveryBatches } from '../../core/sprintDocs.js'
 import { DISCOVERY_NOTE } from '../../core/copilot/doit.js'
 import { applyOrigin } from '../../core/provenance.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
@@ -111,6 +112,8 @@ export default function SprintWorkspace() {
     setReviewHost({ projectId: id, latest: () => s.latest.current, save: s.save })
     return () => setReviewHost(null)
   }, [id, s.latest, s.save])
+  // Agent .0's notes on this project's files go with every prompt about it (user, 2026-12-07).
+  useEffect(() => { if (id) loadFileKnowledge(id) }, [id])
   // Another phase starts at the top of the page (usability test, 2026-12-03). Focus on a
   // phase tab or header button stays there; focus that was in the old phase moves to the new one.
   const phaseRegion = useRef(null)
@@ -154,9 +157,9 @@ export default function SprintWorkspace() {
       generateQuestions: () => generated('followUpQuestions', s.generateQuestions()),
       generateDiscovery: async (context) => {
         const base = s.latest.current
-        const p = buildProblemDiscoveryPayload(base)
-        const message = context ? [p.message, '', '<data>', context, '</data>'].join('\n') : p.message
-        const r = await generated('problemDiscovery', s.generate('problemDiscovery', { ...p, message }))
+        // Every item a question, then every question answered, 20 per call (user, 2026-12-07).
+        await s.rewriteQuestions()
+        const r = await generated('problemDiscovery', s.generate('problemDiscovery', buildProblemDiscoveryBatches(s.latest.current ?? base, { context, numCtx: OLLAMA_CONFIG.numCtx })))
         if (r.ok) await s.save({ ...s.latest.current, problemDiscovery: `> ${DISCOVERY_NOTE}\n\n${s.latest.current.problemDiscovery}`, updatedAt: new Date().toISOString() })
         return r
       },
@@ -173,7 +176,7 @@ export default function SprintWorkspace() {
   useEffect(() => {
     const el = headRef.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
-    const set = () => document.documentElement.style.setProperty('--pz-sprint-top', `${Math.round(el.getBoundingClientRect().height) + 64 + 16}px`)
+    const set = () => document.documentElement.style.setProperty('--pz-sprint-top', `${Math.round(el.getBoundingClientRect().height) + 16 + 16}px`)
     set()
     const ro = new ResizeObserver(set)
     ro.observe(el)
@@ -227,7 +230,7 @@ export default function SprintWorkspace() {
       {/* The graph-paper grid behind the page, as on Review (user, 2026-12-04). */}
       <ProjectContext.Provider value>
       <div className="flex flex-col">
-        <div ref={headRef} className="sticky top-16 z-20 bg-page shadow-raised">
+        <div ref={headRef} className="sticky top-4 z-20 bg-page shadow-raised">
           {/* No bottom padding: the phase tabs sit on the header's bottom edge. */}
           {/* One line (user, 2026-12-03: "streamline this header"): Projects, the
               name, its status, then Outputs and the PDF. The next step is not up

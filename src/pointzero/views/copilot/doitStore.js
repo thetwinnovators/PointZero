@@ -875,7 +875,7 @@ function gateCard(s) {
     case 'run-analysis': {
       const n = analysisLabel(s.plan?.path).n
       return { step, kind: 'hard', title: `Start the analysis (${n} ${n === 1 ? 'stage' : 'stages'})?`, proposes: `Run the ${n === 1 ? 'stage' : `${n} stages`} your path needs with ${OLLAMA_CONFIG.model}.`, why: step.why,
-        alternatives: 'Skip it and run it yourself later from Analyse.', consequences: 'It takes a few minutes with a local model. Agent .0 waits and shows the progress; Cancel run stops it.' }
+        alternatives: 'Skip it and run it yourself later from Analyze.', consequences: 'It takes a few minutes with a local model. Agent .0 waits and shows the progress; Cancel run stops it.' }
     }
     case 'research':
       return { step, kind: 'hard', title: 'Search the web for this project?', proposes: 'Turn on web research for this project and send search queries for the pillars without backed evidence.', why: step.why,

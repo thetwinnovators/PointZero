@@ -1116,7 +1116,7 @@ export function entryFacts(section, e) {
     if (f.key === 'text' || (section === 'intents' && e.kind === 'ui' && f.key === 'screen')) continue
     if (f.key === 'block' || f.key === 'lane' || !appliesTo(f, e)) continue
     const v = f.kind === 'select' ? optLabel(f.options, e[f.key]) : e[f.key]
-    if (v) out.push({ label: f.label, value: v })
+    if (v) out.push({ label: f.label, value: v, short: f.kind === 'select' })
   }
   return out
 }

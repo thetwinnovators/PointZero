@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { PointIcon } from '../../design/components/Logo.jsx'
-import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive } from 'lucide-react'
+import { Cpu, Globe, ShieldAlert, CheckCircle2, AlertTriangle, RefreshCw, Save, Lock, Image as ImageIcon, ShieldCheck, Wand2, Archive, Building2, Plug } from 'lucide-react'
 import { TRUST_LEVELS } from '../../core/copilot/doit.js'
 import { getTrustSetting, setTrustSetting } from '../../core/copilot/trustSetting.js'
 import Button from '../../design/components/Button.jsx'
@@ -24,8 +24,10 @@ import { resetCovers } from '../../core/coverStore.js'
 import { shareModelChoice } from '../../core/modelSetting.js'
 import { showToast } from '../../ui/toastStore.js'
 import ImageGenerationSettings from './ImageGenerationSettings.jsx'
+import CompanySettings from './CompanySettings.jsx'
 import BackupSettings from './BackupSettings.jsx'
 import OutsideServices from './OutsideServices.jsx'
+import McpSettings from './McpSettings.jsx'
 
 const CONTEXT_OPTIONS = [2048, 3072, 4096]
 const RECOMMENDED = 'qwen2.5:7b'
@@ -270,6 +272,8 @@ const SETTINGS_NAV = [
   { id: 'settings-covers', label: 'Card photos', icon: ImageIcon },
   { id: 'settings-images', label: 'Image generation', icon: Wand2 },
   { id: 'settings-copilot', label: 'Agent .0', icon: PointIcon },
+  { id: 'settings-mcp', label: 'MCP connector', icon: Plug },
+  { id: 'settings-company', label: 'Your company', icon: Building2 },
   { id: 'settings-backups', label: 'Backups', icon: Archive },
 ]
 
@@ -340,7 +344,7 @@ export default function SettingsView() {
         <div className="flex min-w-0 max-w-[880px] flex-1 flex-col gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-h1 text-heading">Settings</h1>
-            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, and backups of your projects.</p>
+            <p className="text-body text-ink">What can leave this computer, the local model PointZero uses, the search service for web research, card photos, image generation, how often Agent .0 asks, who your client proposals are from, and backups of your projects.</p>
           </div>
           <OutsideServices />
           <ModelSettings />
@@ -348,6 +352,8 @@ export default function SettingsView() {
           <CoverSettings />
           <ImageGenerationSettings />
           <CopilotSettings />
+          <McpSettings />
+          <CompanySettings />
           <BackupSettings />
         </div>
         </SectionLook.Provider>

@@ -18,6 +18,7 @@ import { downloadSprintPptx } from '../../core/exportPptx.js'
 import { coverageSummary } from '../../core/coverage.js'
 import { itemVerdict } from '../../core/sprintFlow.js'
 import { showToast } from '../../ui/toastStore.js'
+import ProposalCard from '../proposal/ProposalCard.jsx'
 
 function Exports({ s }) {
   const { item } = s
@@ -138,7 +139,11 @@ export default function BuildPhase({ s }) {
     // Each section is the shared panel (user, 2026-12-06).
     <SectionLook.Provider value="panel">
     <div className="flex flex-col gap-4">
-      <Readiness item={item} />
+      {/* Client proposal sits to the right of Readiness (user, 2026-12-07); under it on narrow screens. Wider (user, 2026-12-08). */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_600px] [&>*]:min-w-0">
+        <Readiness item={item} />
+        <ProposalCard s={s} />
+      </div>
 
       {field('prdNotes', {
         pzId: 'build.prd.generate', title: 'Product requirements document', icon: BookOpen,

@@ -43,14 +43,15 @@ function Event({ e }) {
         </span>
       )}
       <div className="flex min-w-0 flex-col gap-0.5">
-        <p className="flex flex-wrap items-center gap-1.5 text-caption font-semibold text-heading">
+        {/* 13 px through the audit list, tags without an outline (user, 2026-12-08). */}
+        <p className="flex flex-wrap items-center gap-1.5 text-chip font-semibold text-heading">
           <span>{e.title}</span>
-          {e.actor === 'agent' && <span className="rounded-pill border border-copilot bg-copilot-tint px-2 text-caption font-semibold text-ink">Agent .0</span>}
-          {KIND_TAG[e.kind] && <span className="rounded-pill border border-line bg-subtle px-2 text-caption font-normal text-ink-soft">{KIND_TAG[e.kind]}</span>}
+          {e.actor === 'agent' && <span className="rounded-pill bg-copilot-tint px-2 text-chip font-semibold text-copilot">Agent .0</span>}
+          {KIND_TAG[e.kind] && <span className="rounded-pill bg-subtle px-2 text-chip font-normal text-ink-soft">{KIND_TAG[e.kind]}</span>}
         </p>
-        {e.body && <p className={`break-words text-caption font-normal text-ink/80 ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
-        {e.tool && <p className="text-caption font-normal text-ink-soft">MCP tool: <code className="font-data">{e.tool}</code></p>}
-        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-caption font-normal text-ink-soft">
+        {e.body && <p className={`break-words text-chip font-normal text-ink/80 ${e.kind === 'comment' ? 'whitespace-pre-wrap' : ''}`}>{e.body}</p>}
+        {e.tool && <p className="text-chip font-normal text-ink-soft">MCP tool: <code className="font-data">{e.tool}</code></p>}
+        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-chip font-normal text-ink-soft">
           {e.actor === 'team' ? e.who : ACTORS[e.actor]}
           {/* Claude, through this person's account (core/claudeConnector.js). */}
           {e.via === 'claude' && <><ClaudeMark size={14} label="Claude" /><span>via Claude</span></>} · <time dateTime={e.at}>{time(e.at)}</time>{e.where ? ` · ${e.where}` : ''}
@@ -88,14 +89,14 @@ export default function ProjectAudit({ host }) {
   return (
     <div className="flex flex-col gap-4" data-pz-id="audit.panel">
       {/* Which project this audit is for (user, 2026-12-04). */}
-      <p className="flex items-start gap-1.5 text-body font-semibold text-heading">
-        <FolderOpen size={16} strokeWidth={1.5} aria-hidden="true" className="mt-1 shrink-0 text-primary" />
+      <p className="flex items-start gap-1.5 text-caption font-semibold text-heading">
+        <FolderOpen size={16} strokeWidth={1.5} aria-hidden="true" className="mt-0.5 shrink-0 text-primary" />
         <span><span className="sr-only">Project: </span>{projectTitle({ ...item, title: projectName(item) })}</span>
       </p>
       <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
         {AUDIT_FILTERS.map((f) => (
           <button key={f.id} type="button" data-pz-id="audit.filter" data-pz-entity-id={f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}
-            className={`h-8 rounded-sm border px-2.5 text-caption ${filter === f.id ? 'border-heading bg-heading font-semibold text-page' : 'border-line bg-page text-ink hover:border-primary'}`}>
+            className={`h-7 rounded-sm border px-2.5 text-chip ${filter === f.id ? 'border-heading bg-heading font-semibold text-page' : 'border-line bg-page text-ink hover:border-primary'}`}>
             {f.label}
           </button>
         ))}
@@ -107,9 +108,9 @@ export default function ProjectAudit({ host }) {
         ? <p className="text-body text-ink">{filter === 'comments' ? 'No comments yet.' : 'Nothing recorded for this filter yet.'}</p>
         : byDay(shown).map((g) => (
           <section key={g.day} aria-label={dayLabel(g.day)} className="flex flex-col gap-3">
-            <h3 className="flex items-center gap-2 text-body font-semibold text-heading">
+            <h3 className="flex items-center gap-2 text-caption font-semibold text-heading">
               <span aria-hidden="true" className="h-2 w-2 rounded-pill bg-primary" />{dayLabel(g.day)}
-              <span className="rounded-pill bg-subtle px-2 text-caption font-normal text-ink-soft">{g.events.length}</span>
+              <span className="rounded-pill bg-subtle px-2 text-chip font-normal text-ink-soft">{g.events.length}</span>
             </h3>
             <ol className="relative flex flex-col pl-0.5 before:absolute before:bottom-3 before:left-[12px] before:top-3 before:w-px before:bg-line">
               {g.events.map((e) => <Event key={e.id} e={e} />)}

@@ -14,14 +14,14 @@ const runSprint = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('../../core/runner.js', () => ({ runSprint }))
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'A summary of the interview notes.' }) }))
 const api = vi.hoisted(() => ({
-  upload: vi.fn(), permission: vi.fn(), del: vi.fn(), retrieve: vi.fn(), audit: vi.fn(async () => ({})),
+  upload: vi.fn(), permission: vi.fn(), del: vi.fn(), retrieve: vi.fn(), notes: vi.fn(), audit: vi.fn(async () => ({})),
 }))
 vi.mock('../../core/api.js', () => ({
   auditCopilot: api.audit, researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })),
   planResearch: vi.fn(), startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),
   listAttachments: vi.fn(async () => ({ attachments: store.files.map((f) => ({ ...f })) })),
   attachmentInfo: vi.fn(async () => ({ maxBytes: 20 * 1024 * 1024, types: ['pdf', 'docx', 'txt', 'md', 'csv'], ollamaRemote: true })),
-  uploadAttachment: api.upload, setAttachmentPermission: api.permission, deleteAttachment: api.del, retrieveAttachments: api.retrieve,
+  uploadAttachment: api.upload, setAttachmentPermission: api.permission, deleteAttachment: api.del, retrieveAttachments: api.retrieve, saveAttachmentNotes: api.notes,
   attachmentText: vi.fn(async () => ({ passages: ['First passage.', 'Second passage.'] })), attachmentFile: vi.fn(),
 }))
 
@@ -40,11 +40,12 @@ beforeEach(() => {
   store.items = [sprint()]; store.files = []
   for (const f of Object.values(api)) f.mockReset?.()
   api.audit.mockImplementation(async () => ({}))
+  api.notes.mockImplementation(async (id, aid, notes) => { store.files = store.files.map((x) => (x.id === aid ? { ...x, notes } : x)); return { attachment: store.files.find((x) => x.id === aid) } })
   api.retrieve.mockImplementation(async () => ({ passages: [{ attachmentId: 'at_0000000002', name: 'interview.txt', n: 0, text: 'Lifters copy sets by hand.' }], storedOnly: [] }))
 })
 
 describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
-  it('every file needs a choice before it uploads; a file to read gets a summary pending review', async () => {
+  it('every file needs a choice before it uploads; a file to read is read whole, and its notes wait for review', async () => {
     open('/sprints/s1?phase=define&part=documents')
     await screen.findByText('No files yet.')
     api.upload.mockImplementation(async (id, body) => { const a = file({ id: 'at_0000000002', name: body.name, permission: body.permission }); store.files.push(a); return { attachment: a } })
@@ -62,9 +63,10 @@ describe('Files in Define (AT-1, AT-2, AT-5, AT-11, AT-13)', () => {
     await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(2))
     expect(api.upload.mock.calls.map(([, b]) => [b.name, b.permission])).toEqual([['interview.txt', 'read'], ['other.md', 'stored_only']])
     expect(atob(api.upload.mock.calls[0][1].data)).toBe('Lifters copy sets by hand.')
-    // The summary is written through the same permission-checked retrieval, and waits for review.
+    // Agent .0 reads it through the same permission-checked retrieval; its notes stay with the file and wait for review.
     await waitFor(() => expect(store.items[0].reviewItems?.[0]).toMatchObject({ id: 'rv_file_at_0000000002', kind: 'attachment-summary', state: 'pending', text: 'A summary of the interview notes.' }), { timeout: 5000 })
-    expect(api.retrieve).toHaveBeenCalledWith('s1', '', { k: 3, only: ['at_0000000002'] })
+    expect(api.retrieve).toHaveBeenCalledWith('s1', '', { k: 8, only: ['at_0000000002'], start: 0 })
+    expect(api.notes).toHaveBeenCalledWith('s1', 'at_0000000002', 'A summary of the interview notes.')
   })
 
   it('shows each file\'s access with an icon and label; switching it and deleting it go to the server', async () => {

@@ -18,7 +18,7 @@
 // approved, and the whole approval chain would be decorative.
 
 import { chromium, type Browser } from 'playwright'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, PDFDict, PDFName, PDFHexString } from 'pdf-lib'
 
 let shared: Browser | null = null
 
@@ -124,6 +124,19 @@ export interface HtmlPdfOptions {
     /** CSS lengths, e.g. '22mm'. The header and footer are drawn INSIDE these. */
     margin: { top: string; right: string; bottom: string; left: string }
   }
+  /** The page size in millimetres; A4 landscape when not given. A slide deck
+   *  prints at 16:9 (338.67 × 190.5 mm) and is measured at that size too. */
+  page?: { widthMm: number; heightMm: number }
+  /** Who the document is from (the PDF's Author). */
+  author?: string
+  /**
+   * The bookmark titles, top level, in page order. Chromium builds bookmarks
+   * from the headings but drops the space where a heading wraps
+   * ("no-showrates"); when the count matches, these replace its titles.
+   */
+  outlineTitles?: string[]
+  /** Bookmarks from the document's headings, and a tagged (accessible) PDF. */
+  outline?: boolean
 }
 
 /**
@@ -356,8 +369,10 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
   // classification footer.
   //
   // One viewport, the same one, for both.
+  const wMm = o.page?.widthMm ?? 297
+  const hMm = o.page?.heightMm ?? 210
   const page = await b.newPage({
-    viewport: { width: Math.round(297 * (96 / 25.4)), height: Math.round(210 * (96 / 25.4)) },
+    viewport: { width: Math.round(wMm * (96 / 25.4)), height: Math.round(hMm * (96 / 25.4)) },
       // Sprint text comes from the model and the user: the page runs no script
       // of its own (our page.evaluate calls still work) and reaches no network.
       javaScriptEnabled: false,
@@ -372,10 +387,11 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
 
     await repaginate(page)
     const raw = await page.pdf({
-      width: '297mm',
-      height: '210mm',
+      width: `${wMm}mm`,
+      height: `${hMm}mm`,
       printBackground: true,
       preferCSSPageSize: true,
+      ...(o.outline ? { outline: true, tagged: true } : {}),
       ...(o.running
         ? {
           displayHeaderFooter: true,
@@ -393,6 +409,8 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
     const doc = await PDFDocument.load(raw)
     doc.setTitle(o.title)
     if (o.subject) doc.setSubject(o.subject)
+    if (o.author) doc.setAuthor(o.author)
+    if (o.outlineTitles?.length) retitleOutline(doc, o.outlineTitles)
     doc.setProducer('PointZero')
     doc.setCreator('PointZero project export')
     doc.setCreationDate(o.stamp)
@@ -401,4 +419,19 @@ export async function htmlToPdf(html: string, o: HtmlPdfOptions): Promise<Buffer
   } finally {
     await page.close().catch(() => {})
   }
+}
+
+/** Replace the top-level bookmark titles in order, only when the count matches. */
+export function retitleOutline(doc: PDFDocument, titles: string[]): boolean {
+  const outlines = doc.catalog.lookupMaybe(PDFName.of('Outlines'), PDFDict)
+  if (!outlines) return false
+  const items: PDFDict[] = []
+  let item = outlines.lookupMaybe(PDFName.of('First'), PDFDict)
+  while (item && items.length <= titles.length) {
+    items.push(item)
+    item = item.lookupMaybe(PDFName.of('Next'), PDFDict)
+  }
+  if (items.length !== titles.length) return false
+  items.forEach((it, i) => it.set(PDFName.of('Title'), PDFHexString.fromText(titles[i] ?? "")))
+  return true
 }

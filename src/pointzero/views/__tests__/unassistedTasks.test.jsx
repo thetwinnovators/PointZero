@@ -167,8 +167,8 @@ describe('core tasks with no Agent .0 and no help', () => {
     fireEvent.change(screen.getByLabelText(/^Figure/), { target: { value: 'About 70% of revenue' } })
     use(document.querySelector('[data-pz-id="discovery.form.save"]'))
     await waitFor(() => expect(store.items[0].businessModel[0]).toMatchObject({ block: 'revenue', figure: 'About 70% of revenue', basis: { kind: 'client' } }))
-    use(await screen.findByRole('button', { name: 'Make a hypothesis' }))
-    use(screen.getByRole('button', { name: 'Add to the register' }))
+    use(await screen.findByRole('button', { name: 'Add to the register' }))
+    use(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add to the register' }))
     await waitFor(() => expect(store.items[0].hypotheses).toHaveLength(1))
     expect(store.items[0].businessModel[0].hypothesisIds).toEqual([store.items[0].hypotheses[0].id])
   })
@@ -180,7 +180,9 @@ describe('core tasks with no Agent .0 and no help', () => {
     app('/sprints/c1?phase=users')
     const gaps = await screen.findByRole('complementary', { name: 'Gaps and conflicts' })
     const gap = within(gaps).getByRole('button', { name: /No screen or step lets users do this/ })
-    use(gap)
+    use(gap)                                           // Show on map: focus lands on that intent
+    expect(document.activeElement?.dataset.pzEntityId).toBe('in_u')
+    use(document.activeElement)                        // open it to read why it matters
     const selected = await screen.findByRole('dialog')
     expect(selected.textContent).toMatch(/No screen or step lets users do this\. Edit it to link it, or ask the client\./)
   })

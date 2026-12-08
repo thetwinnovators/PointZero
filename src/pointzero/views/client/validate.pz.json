@@ -383,6 +383,674 @@
       ],
       "help": "Escape does the same.",
       "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.hypothesis.ref",
+      "label": "Short label",
+      "description": "The H-01 style label at the top of a hypothesis card.",
+      "does": "Names the hypothesis in a few characters, so questions and answers can point at it.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Questions to ask link to hypotheses by this label.",
+      "explain": "Given when the hypothesis is added and kept for good; removing one never moves another's label."
+    },
+    {
+      "id": "validate.hypothesis.answers",
+      "label": "Answers from the client meeting",
+      "description": "The answers on a hypothesis card.",
+      "does": "Lists the answers recorded in Questions to ask that support this hypothesis, with who gave them, when and what each did to it.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Record an answer on a question to add one here.",
+      "explain": "The evidence behind any change of status that an answer made."
+    },
+    {
+      "id": "validate.questions",
+      "label": "Questions to ask",
+      "description": "The section under the Register.",
+      "does": "Holds the questions for the client meeting, each from a gap in the project, with filters, groups and the meeting sheet.",
+      "affects": "The research report's open questions and the proposal's assumptions (High priority only).",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "terms": [
+        "hypothesis"
+      ],
+      "help": "Add your own question or draft them with Agent .0, then take them to the meeting and record the answers.",
+      "explain": "Code finds the gaps and computes priority and evidence; Agent .0 only words the questions, and its drafts wait for you."
+    },
+    {
+      "id": "validate.questions.summary",
+      "label": "Questions summary",
+      "description": "The line under the Questions to ask heading.",
+      "does": "Counts the open, answered and High priority questions, and the drafts to review.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Read it to see how much is left to ask.",
+      "explain": "Counted by PointZero; drafts are counted apart."
+    },
+    {
+      "id": "validate.questions.meeting",
+      "label": "Take to the meeting",
+      "description": "The button at the top of Questions to ask.",
+      "does": "Opens the meeting sheet: the questions the filters show, the five most worth asking first, then each audience with room for notes.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Set the filters first, then print the sheet or save it as a PDF.",
+      "explain": "Drafts are left out. The client's name is masked when Anonymize is on."
+    },
+    {
+      "id": "validate.questions.add",
+      "label": "Add my own question",
+      "description": "The button at the top of Questions to ask.",
+      "does": "Opens a form to write a question yourself, with the same fields Agent .0 fills.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Write one question ending in a question mark, and link it to at least one thing it supports.",
+      "explain": "Whatever Agent .0 can draft, you can write yourself."
+    },
+    {
+      "id": "validate.questions.draft",
+      "label": "Draft with Agent .0",
+      "description": "The button at the top of Questions to ask.",
+      "does": "Has the local model word one question for each gap PointZero found: at most 5 per audience and 24 in all. Research-plan questions are reused as they are.",
+      "affects": "Questions to ask. The client's name is masked first when Anonymize is on.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, then accept, edit or discard each draft.",
+      "explain": "PointZero checks every question: one question, under 25 words, linked to a real gap, no invented figure, no repeat. Anything that fails is refused, never padded."
+    },
+    {
+      "id": "validate.questions.stop",
+      "label": "Stop",
+      "description": "The Stop button while questions are drafting.",
+      "does": "Stops drafting. Nothing is added.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select Stop to cancel the run.",
+      "explain": "A stopped run adds nothing."
+    },
+    {
+      "id": "validate.questions.to-frame",
+      "label": "Go to Frame",
+      "description": "The button in the empty Questions to ask section.",
+      "does": "Opens Frame, where you describe the client's problem and what you know.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Add the brief, then come back.",
+      "explain": "Questions come from the gaps in the brief and the rest of the project."
+    },
+    {
+      "id": "validate.questions.filter.audience",
+      "label": "Audience filter",
+      "description": "The audience pills: All, Business, Users, Team, UX and brand, Technical, Workflow.",
+      "does": "Shows only the questions for one audience, with how many each has.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick the people you are meeting.",
+      "explain": "The meeting sheet follows the filter."
+    },
+    {
+      "id": "validate.questions.filter.type",
+      "label": "Type filter",
+      "description": "The type pills: Clarification, Verification, Follow-up.",
+      "does": "Shows only one type of question; select it again to show all.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "A clarification resolves something unclear, a verification tests a claim, a follow-up goes deeper after an answer.",
+      "explain": "The type is set when the question is written; you can change it."
+    },
+    {
+      "id": "validate.questions.filter.priority",
+      "label": "Priority filter",
+      "description": "The priority list in the filters.",
+      "does": "Shows only High, Medium, Low or Not ranked questions.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick High to see what to ask first.",
+      "explain": "Priority is computed from the risk of what the question supports and how much depends on it."
+    },
+    {
+      "id": "validate.questions.filter.status",
+      "label": "Status filter",
+      "description": "The status list in the filters.",
+      "does": "Shows open and asked questions, answered ones, the ones not needed, or all.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick Answered to see what you learned.",
+      "explain": "Open and asked is the default."
+    },
+    {
+      "id": "validate.questions.filter.supports",
+      "label": "Supports filter",
+      "description": "The supports list in the filters.",
+      "does": "Shows only the questions linked to one hypothesis, fact, intent or entry.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick a hypothesis to see every question that checks it.",
+      "explain": "Lists only what some question supports."
+    },
+    {
+      "id": "validate.questions.group-by",
+      "label": "Group by",
+      "description": "The By audience and By hypothesis switch.",
+      "does": "Groups the questions by who to ask, or by the hypothesis each supports.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Group by hypothesis to plan how to check each one.",
+      "explain": "A question about no hypothesis goes in its own group."
+    },
+    {
+      "id": "validate.questions.accept-all",
+      "label": "Accept all",
+      "description": "The button beside the drafts waiting count.",
+      "does": "Accepts every Agent .0 draft at once.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Accept all, or accept, edit or discard each one.",
+      "explain": "A draft counts for nothing until you accept it."
+    },
+    {
+      "id": "validate.questions.group",
+      "label": "Question group",
+      "description": "One audience or hypothesis group of questions.",
+      "does": "Shows its questions, highest priority first, or says when the audience has no open gaps.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Read across the groups to plan the meeting.",
+      "explain": "An audience with no gaps says so; nothing is padded."
+    },
+    {
+      "id": "validate.questions.show-all",
+      "label": "Show all",
+      "description": "The link under a group with more than four questions.",
+      "does": "Shows every question in the group, or fewer again.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to see the rest.",
+      "explain": "The first four are the highest priority."
+    },
+    {
+      "id": "validate.questions.draft-more",
+      "label": "Draft more",
+      "description": "The button on an audience group that still has gaps.",
+      "does": "Has Agent .0 draft up to 5 more questions for that audience, from gaps nothing asks about yet.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it when you need more for that audience.",
+      "explain": "Gaps that already have a question are never asked again."
+    },
+    {
+      "id": "validate.questions.draft-audience",
+      "label": "Draft for this audience",
+      "description": "The button on an empty audience group that has gaps.",
+      "does": "Has Agent .0 draft up to 5 questions for that audience.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it, then review the drafts.",
+      "explain": "Each draft answers a gap PointZero found."
+    },
+    {
+      "id": "validate.questions.meeting-dialog",
+      "label": "Meeting sheet",
+      "description": "The Take to the meeting window.",
+      "does": "Shows the sheet as it will print.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Print it or save it as a PDF.",
+      "explain": "It holds the questions the filters show, without drafts."
+    },
+    {
+      "id": "validate.questions.meeting-dialog.close",
+      "label": "Close",
+      "description": "The close button of the meeting sheet.",
+      "does": "Closes the sheet.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to go back to the questions.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.questions.meeting.print",
+      "label": "Print",
+      "description": "The Print button of the meeting sheet.",
+      "does": "Opens the browser's print dialog for the sheet.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Choose a printer, or Save as PDF.",
+      "explain": "Works without the PointZero server."
+    },
+    {
+      "id": "validate.questions.meeting.pdf",
+      "label": "Save as PDF",
+      "description": "The Save as PDF button of the meeting sheet.",
+      "does": "Has the PointZero server print the sheet as a PDF and saves it.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "If the server cannot make it, use Print instead.",
+      "explain": "Made on this computer."
+    },
+    {
+      "id": "validate.question",
+      "label": "Question",
+      "description": "One question card in Questions to ask.",
+      "does": "Shows the question, its type, audience, computed priority, status, why we are asking, what it supports and its details.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Mark it as asked, record the answer, edit it, or mark it not needed.",
+      "explain": "Priority and evidence are computed by PointZero from what the question supports."
+    },
+    {
+      "id": "validate.question.status",
+      "label": "Status of this question",
+      "description": "The status list on a question card.",
+      "does": "Sets it to Open, Asked or Not needed; Answered opens Record answer.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Mark it Asked once you have asked it.",
+      "explain": "An answered question keeps its answer as evidence."
+    },
+    {
+      "id": "validate.question.link",
+      "label": "Supported hypothesis",
+      "description": "A hypothesis link under What it supports.",
+      "does": "Shows that hypothesis in the register.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to see the hypothesis.",
+      "explain": "Every question supports at least one thing in the project."
+    },
+    {
+      "id": "validate.question.details",
+      "label": "Details",
+      "description": "The Details toggle on a question card.",
+      "does": "Shows who to ask, the evidence now, how to get it, what a good answer changes and where the priority comes from.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Open it before the meeting.",
+      "explain": "The evidence is the weakest of the linked items."
+    },
+    {
+      "id": "validate.question.accept",
+      "label": "Accept",
+      "description": "The Accept button on an Agent .0 draft.",
+      "does": "Keeps the draft as a question.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Accept it as it is, or edit it first.",
+      "explain": "A draft counts for nothing until you accept it."
+    },
+    {
+      "id": "validate.question.edit",
+      "label": "Edit",
+      "description": "The Edit button on a question card.",
+      "does": "Opens the question to edit; its links are kept. On a draft, saving accepts it.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Change the wording, audience, links or anything else.",
+      "explain": "Edits are yours; the history records them."
+    },
+    {
+      "id": "validate.question.discard",
+      "label": "Discard",
+      "description": "The Discard button on an Agent .0 draft.",
+      "does": "Removes the draft.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Discard a draft you do not need.",
+      "explain": "Its gap can be drafted again later."
+    },
+    {
+      "id": "validate.question.asked",
+      "label": "Mark as asked",
+      "description": "The Mark as asked button on an open question.",
+      "does": "Sets the question to Asked.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it when you have asked but have no answer yet.",
+      "explain": "It stays in the open count."
+    },
+    {
+      "id": "validate.question.answer",
+      "label": "Record answer",
+      "description": "The Record answer button on a question card.",
+      "does": "Opens Record answer, to write the answer and say what it does to each linked hypothesis.",
+      "affects": "The question's status and, through the register's own rules, the linked hypotheses.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Record the answer soon after the meeting.",
+      "explain": "Confirms from the client makes an assumed hypothesis Client-reported; Contradicts makes it Invalidated. Only you can mark Validated."
+    },
+    {
+      "id": "validate.question.follow-ups",
+      "label": "Suggest follow-ups",
+      "description": "The button on an answered question.",
+      "does": "Has Agent .0 draft up to 2 follow-up questions from the answer.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Accept or discard the drafts it adds.",
+      "explain": "Follow-ups are checked like every other draft."
+    },
+    {
+      "id": "validate.question.not-needed",
+      "label": "Not needed",
+      "description": "The Not needed button on an open question.",
+      "does": "Sets the question to Not needed; its gap is not asked again.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use it when the question no longer matters.",
+      "explain": "Reopen it any time."
+    },
+    {
+      "id": "validate.question.reopen",
+      "label": "Reopen",
+      "description": "The Reopen button on a question marked not needed.",
+      "does": "Sets the question to Open again.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Reopen it if it matters after all.",
+      "explain": "Nothing else changes."
+    },
+    {
+      "id": "validate.question.delete",
+      "label": "Delete",
+      "description": "The bin on a question card.",
+      "does": "Asks whether to delete the question.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Confirm to delete, or keep it.",
+      "explain": "Deleting frees its gap to be drafted again."
+    },
+    {
+      "id": "validate.question.delete-confirm",
+      "label": "Delete",
+      "description": "The Delete button after you select the bin.",
+      "does": "Deletes the question.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select Delete to remove it.",
+      "explain": "The answer, if any, goes with it."
+    },
+    {
+      "id": "validate.question.delete-cancel",
+      "label": "Keep",
+      "description": "The Keep button after you select the bin.",
+      "does": "Keeps the question.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select Keep if you selected the bin by mistake.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.question.form",
+      "label": "Question form",
+      "description": "The form to add or edit a question.",
+      "does": "Records the question, its type, audience, method, who to ask, why, what it supports and what a good answer changes.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Fill in the question and at least one link, then save.",
+      "explain": "The same fields Agent .0 fills."
+    },
+    {
+      "id": "validate.question.text",
+      "label": "The question",
+      "description": "The question field.",
+      "does": "Holds the question as you will read it aloud.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "One question, ending in a question mark.",
+      "explain": "Short and neutral works best."
+    },
+    {
+      "id": "validate.question.type",
+      "label": "Type",
+      "description": "The type list in the question form.",
+      "does": "Sets Clarification, Verification or Follow-up.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "The hint under it says what each type is for.",
+      "explain": "Used by the type filter."
+    },
+    {
+      "id": "validate.question.audience",
+      "label": "Audience",
+      "description": "The audience list in the question form.",
+      "does": "Sets who the question is for.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick the group whose answer you need.",
+      "explain": "Questions are grouped by audience."
+    },
+    {
+      "id": "validate.question.method",
+      "label": "How to get it",
+      "description": "The method list in the question form.",
+      "does": "Sets how the answer is found: in the meeting, an interview, a survey, a data pull, a usability test, documents or a technical spike.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Pick the quickest way to a reliable answer.",
+      "explain": "Shown in the card's details."
+    },
+    {
+      "id": "validate.question.ask-who",
+      "label": "Who to ask",
+      "description": "The Who to ask field.",
+      "does": "Names the person or role to ask.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use a name from the project, or a role.",
+      "explain": "Agent .0 never makes up a name."
+    },
+    {
+      "id": "validate.question.why",
+      "label": "Why we are asking",
+      "description": "The Why field.",
+      "does": "Says which gap in the project the question closes.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "One sentence is enough.",
+      "explain": "Printed on the meeting sheet."
+    },
+    {
+      "id": "validate.question.link.add",
+      "label": "Add a link",
+      "description": "The list of things a question can support.",
+      "does": "Links the question to a hypothesis, fact, intent or entry.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Every question needs at least one link.",
+      "explain": "Links set the question's priority and evidence."
+    },
+    {
+      "id": "validate.question.link.remove",
+      "label": "Remove link",
+      "description": "The x on a link in the question form.",
+      "does": "Removes that link.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Keep at least one.",
+      "explain": "Nothing else changes."
+    },
+    {
+      "id": "validate.question.answer-effect",
+      "label": "What a good answer changes",
+      "description": "The answer-effect field.",
+      "does": "Says in one line what a good answer would change.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Name the hypothesis or fact it moves.",
+      "explain": "Shown in the card's details."
+    },
+    {
+      "id": "validate.question.cancel",
+      "label": "Cancel",
+      "description": "The Cancel button in the question form.",
+      "does": "Closes the form without saving.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select Cancel to leave it as it was.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.question.save",
+      "label": "Save the question",
+      "description": "The save button in the question form.",
+      "does": "Saves the question; on a draft it also accepts it.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "The question needs a question mark and a link.",
+      "explain": "Saved with the project, on this computer."
+    },
+    {
+      "id": "validate.question.answer-dialog",
+      "label": "Record answer",
+      "description": "The Record answer window.",
+      "does": "Records the answer, who gave it, the date and the source, and what it does to each linked hypothesis.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Fill in the answer, pick an effect for each hypothesis, then save.",
+      "explain": "PointZero says what will happen to each hypothesis before you save."
+    },
+    {
+      "id": "validate.question.answer-dialog.close",
+      "label": "Close",
+      "description": "The close button of Record answer.",
+      "does": "Closes it without saving.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select it to cancel.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.question.answer-dialog.cancel",
+      "label": "Cancel",
+      "description": "The Cancel button of Record answer.",
+      "does": "Closes it without saving.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Select Cancel to leave it as it was.",
+      "explain": "Nothing changes."
+    },
+    {
+      "id": "validate.question.answer-dialog.save",
+      "label": "Save answer",
+      "description": "The Save answer button.",
+      "does": "Saves the answer, moves linked hypotheses as shown, and has Agent .0 suggest up to 2 follow-up questions as drafts.",
+      "affects": "The question, the linked hypotheses' status and confidence.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Accept or discard the follow-ups it suggests.",
+      "explain": "Changes it opens the hypothesis for you to edit; it does not change its status."
+    },
+    {
+      "id": "validate.question.answer-text",
+      "label": "Answer",
+      "description": "The answer field in Record answer.",
+      "does": "Holds what was said.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Use their words where you can.",
+      "explain": "Kept as evidence on the linked hypotheses."
+    },
+    {
+      "id": "validate.question.answered-by",
+      "label": "Who answered",
+      "description": "The Who answered field.",
+      "does": "Names who gave the answer.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "A name or a role.",
+      "explain": "Shown with the answer."
+    },
+    {
+      "id": "validate.question.answered-at",
+      "label": "Date",
+      "description": "The date of the answer.",
+      "does": "Records when it was given.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "Today by default.",
+      "explain": "Shown with the answer."
+    },
+    {
+      "id": "validate.question.answer-source",
+      "label": "Source",
+      "description": "Where the answer came from.",
+      "does": "Records From client, Public source or Assumed.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "From client when the client said it.",
+      "explain": "An assumed answer does not move a hypothesis."
+    },
+    {
+      "id": "validate.question.effect",
+      "label": "What the answer does",
+      "description": "The Confirms, Contradicts, Changes it, No effect switch for each linked hypothesis.",
+      "does": "Says what the answer does to that hypothesis.",
+      "affects": "The hypothesis's status, through the register's own rules.",
+      "appearsOn": [
+        "page.client.validate"
+      ],
+      "help": "The line under it says what will happen.",
+      "explain": "Confirms from the client gives Client-reported, never Validated; only you mark Validated."
     }
   ]
 }

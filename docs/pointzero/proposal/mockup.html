@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client proposal: mockup</title>
+<style>
+  /* Mockup only. Colours are the app's tokens written out; the app itself uses the tokens. */
+  :root { --title:#0193A9; --heading:#231F20; --ink:#333E48; --muted:#6B7480; --line:#EBEBEB; --tint:#E6F4F6; --bar:#1E2530; --magenta:#A3237E; --ok:#2E8540; --warn:#B25E00; --drop:#B42318; --page:#fff; --subtle:#F6F7F8; }
+  * { box-sizing:border-box }
+  body { margin:0; font:16px/1.5 "Public Sans", system-ui, sans-serif; color:var(--ink); background:#EEF1F3 }
+  h1 { font-size:28px; color:var(--heading); margin:0 0 8px }
+  h2 { font-size:20px; color:var(--heading); margin:0 }
+  .wrap { max-width:1280px; margin:0 auto; padding:40px 32px 80px; display:flex; flex-direction:column; gap:56px }
+  .lead { font-size:18px; max-width:80ch; margin:0 }
+  .state { display:flex; flex-direction:column; gap:16px }
+  .state > p { margin:0; max-width:80ch }
+  .tag { display:inline-block; font-size:14px; font-weight:600; color:var(--title) }
+  .panel { background:var(--page); border:1px solid var(--line); border-radius:10px; padding:28px 32px }
+  .row { display:grid; grid-template-columns: 1fr 360px; gap:16px; align-items:stretch }
+  .sec-title { color:var(--title); font-weight:600; font-size:18px; margin:0 0 16px; display:flex; gap:8px; align-items:center }
+  .checks { display:grid; grid-template-columns:1fr 1fr; gap:6px 24px; list-style:none; margin:0; padding:0; font-size:16px }
+  .checks li::before { content:"○  "; }
+  .checks li.ok::before { content:"✓  "; color:var(--ok) }
+  .btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 16px; border:0; border-radius:0; font:600 16px "Public Sans", sans-serif; cursor:pointer }
+  .btn.sm { height:32px; font-size:14px; padding:0 12px }
+  .btn.agent { color:#fff; background:linear-gradient(90deg, var(--title), var(--magenta)) }
+  .btn.primary { color:#fff; background:var(--title) }
+  .btn.secondary { color:var(--title); background:#fff; border:1px solid var(--title) }
+  .btn.tertiary { color:var(--title); background:transparent }
+  .btn[disabled] { background:#D5D9DD; color:#6B7480; cursor:not-allowed }
+  .pill { display:inline-block; font-size:14px; padding:2px 10px; border-radius:20px; background:var(--subtle) }
+  .pill.ok { background:#E7F3EA; color:var(--ok) } .pill.warn { background:#FFF3E0; color:var(--warn) } .pill.drop { background:#FDECEA; color:var(--drop) }
+  .muted { color:var(--muted); font-size:14px }
+  /* modal */
+  .modal { background:var(--page); border-radius:10px; box-shadow:0 20px 60px rgba(0,0,0,.18); overflow:hidden; border:1px solid var(--line) }
+  .mhead { display:flex; align-items:center; gap:12px; padding:16px 24px; border-bottom:1px solid var(--line) }
+  .mhead h2 { flex:1 }
+  .mbody { display:grid; grid-template-columns:200px 1fr 320px; min-height:560px }
+  .rail { border-right:1px solid var(--line); padding:16px; display:flex; flex-direction:column; gap:10px; background:var(--subtle) }
+  .thumb { background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px; font-size:14px }
+  .thumb .mini { height:46px; border-radius:4px; background:linear-gradient(135deg, #F2F8F9, #fff); margin-bottom:6px; border:1px solid var(--line) }
+  .thumb.on { outline:2px solid var(--title) }
+  .thumb.hidden { opacity:.5 }
+  .centre { padding:24px; display:flex; flex-direction:column; gap:12px; background:#F9FAFB }
+  .slide { aspect-ratio:16/9; background:#fff; border:1px solid var(--line); border-radius:6px; padding:36px 44px; display:flex; flex-direction:column; gap:18px; position:relative }
+  .slide h3 { font-size:30px; line-height:1.2; color:var(--heading); margin:0; max-width:24ch }
+  .slide .foot { position:absolute; left:44px; right:44px; bottom:16px; display:flex; justify-content:space-between; font-size:14px; color:var(--muted); border-top:1px solid var(--line); padding-top:8px }
+  .phases { display:grid; grid-template-columns:repeat(4,1fr); gap:10px }
+  .phase { border-top:4px solid var(--title); padding-top:10px; font-size:14px }
+  .phase b { display:block; font-size:16px; color:var(--heading) }
+  .edit { outline:2px dashed var(--title); outline-offset:3px }
+  .tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+  .review { border-left:1px solid var(--line); padding:20px; display:flex; flex-direction:column; gap:16px }
+  .review h4 { margin:0; font-size:16px; color:var(--heading) }
+  .item { border:1px solid var(--line); border-radius:6px; padding:10px 12px; font-size:14px; display:flex; flex-direction:column; gap:6px }
+  .item a { color:var(--title); font-weight:600; text-decoration:none }
+  .item.done { background:#F4FAF6 }
+  .progress { height:8px; background:var(--subtle); border-radius:20px; overflow:hidden }
+  .progress i { display:block; height:100%; width:46%; background:linear-gradient(90deg, var(--title), var(--magenta)) }
+  .steps { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; font-size:16px }
+  .steps .done::before { content:"✓  "; color:var(--ok) } .steps .now::before { content:"●  "; color:var(--title) } .steps .todo::before { content:"○  "; color:var(--muted) }
+  .lock { display:flex; gap:10px; align-items:center; padding:12px 16px; background:#E7F3EA; border-radius:6px; color:var(--heading) }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Client proposal: mockup for approval</h1>
+  <p class="lead">Four pictures: where the new container sits on Build, then the modal in its three states (generating, review, approved). The made-up client is Harbourline Physiotherapy. Every number shown is a placeholder in this mockup, not a generated figure.</p>
+</header>
+
+<!-- 0. Placement -->
+<section class="state">
+  <span class="tag">Build page</span>
+  <h2>The Client proposal container, right of Readiness</h2>
+  <p>Readiness keeps its checklist on the left. The new container on the right shows the proposal's state and one button. On a narrow screen it drops under Readiness.</p>
+  <div class="row">
+    <div class="panel">
+      <p class="sec-title">✓ Readiness</p>
+      <ul class="checks">
+        <li class="ok">Verdict: validate</li><li>Evidence on 0 of 5 pillars</li>
+        <li>No decision recorded (Decide)</li><li class="ok">Product requirements document</li>
+        <li>Technical specification</li>
+      </ul>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:14px">
+      <p class="sec-title" style="margin:0">▣ Client proposal</p>
+      <p style="margin:0">A client-ready proposal deck from this project. You review and approve it before any PDF is made.</p>
+      <p class="muted" style="margin:0">Not started. Draft v2 shows “Draft v2, 3 items to check”; approved shows “Approved v2, 7 Dec”.</p>
+      <div><button class="btn agent">Build client proposal PDF</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 1. Generating -->
+<section class="state">
+  <span class="tag">State 1 of 3</span>
+  <h2>Generating: the whole deck first</h2>
+  <p>Agent .0 writes every slide from the project, on this computer. Slides appear in the list as they finish. You can stop, and nothing written so far is lost.</p>
+  <div class="modal">
+    <div class="mhead"><h2>Client proposal: Harbourline Physiotherapy</h2><span class="pill">Draft v1</span><button class="btn tertiary sm" aria-label="Close">✕</button></div>
+    <div class="mbody">
+      <div class="rail">
+        <div class="thumb"><div class="mini"></div>1. Cover</div>
+        <div class="thumb"><div class="mini"></div>2. Executive summary</div>
+        <div class="thumb"><div class="mini"></div>3. What we heard</div>
+        <div class="thumb"><div class="mini"></div>4. The opportunity</div>
+        <div class="thumb" style="opacity:.45"><div class="mini"></div>5. Our approach</div>
+        <div class="muted">and 9 more</div>
+      </div>
+      <div class="centre" style="justify-content:center;align-items:center">
+        <div style="width:min(520px,100%);display:flex;flex-direction:column;gap:16px">
+          <h3 style="margin:0;font-size:22px;color:var(--heading)">Writing slide 5 of 14: Our approach</h3>
+          <div class="progress"><i></i></div>
+          <ul class="steps">
+            <li class="done">Read the project: problem, users, hypotheses, verdict, PRD</li>
+            <li class="done">Built the proposal outline</li>
+            <li class="now">Writing the slides</li>
+            <li class="todo">Checking the deck (placeholders, word counts, dates, totals)</li>
+          </ul>
+          <div><button class="btn secondary sm">Stop</button></div>
+        </div>
+      </div>
+      <div class="review"><h4>Review</h4><p class="muted" style="margin:0">The checklist fills in once the deck is written.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Review -->
+<section class="state">
+  <span class="tag">State 2 of 3</span>
+  <h2>Review: edit anything, clear the checklist</h2>
+  <p>Click any text on the slide to edit it. Phases, pricing options, team and deliverables open small forms. The Review panel lists what you must clear. <b>Approve and export PDF</b> stays off until every blocker is fixed and every “Please confirm” item is confirmed.</p>
+  <div class="modal">
+    <div class="mhead"><h2>Client proposal: Harbourline Physiotherapy</h2><span class="pill">Draft v1</span><span class="muted">Saved</span><button class="btn tertiary sm">Versions</button><button class="btn tertiary sm" aria-label="Close">✕</button></div>
+    <div class="mbody">
+      <div class="rail">
+        <div class="thumb"><div class="mini"></div>1. Cover</div>
+        <div class="thumb"><div class="mini"></div>2. Executive summary</div>
+        <div class="thumb"><div class="mini"></div>3. What we heard</div>
+        <div class="thumb"><div class="mini"></div>4. The opportunity</div>
+        <div class="thumb on"><div class="mini"></div>5. Our approach</div>
+        <div class="thumb"><div class="mini"></div>12. Investment <span class="pill drop">1</span></div>
+        <div class="thumb hidden"><div class="mini"></div>15. Appendix (hidden)</div>
+      </div>
+      <div class="centre">
+        <div class="tools">
+          <button class="btn secondary sm">Regenerate this slide</button>
+          <input aria-label="Instruction" placeholder="Optional: shorter, more formal…" style="height:32px;border:1px solid #C9CED3;border-radius:4px;padding:0 10px;font:14px 'Public Sans';min-width:220px">
+          <button class="btn tertiary sm">Undo</button><button class="btn tertiary sm">Redo</button>
+          <button class="btn tertiary sm">Reset</button><button class="btn tertiary sm">Hide</button>
+        </div>
+        <div class="slide">
+          <h3 class="edit">Four short phases take you from no-shows to a tested booking flow</h3>
+          <div class="phases">
+            <div class="phase"><b>Discover</b>Interview patients and front desk staff.</div>
+            <div class="phase"><b>Define</b>Agree the three changes worth testing.</div>
+            <div class="phase"><b>Prototype</b>Build the reminder and confirm step.</div>
+            <div class="phase"><b>Test</b>Run it in two clinics and measure.</div>
+          </div>
+          <div class="foot"><span>Your company · HP-2026-014</span><span>Confidential</span><span>5</span></div>
+        </div>
+        <p class="muted" style="margin:0">54 of 60 words. Edits to dates and prices update every slide that uses them.</p>
+      </div>
+      <div class="review">
+        <h4>Blockers <span class="pill drop">1</span></h4>
+        <div class="item"><span>No price for the Recommended option. Add your rates, or type the price.</span><a href="#">Go to Investment</a></div>
+        <h4>Please confirm <span class="pill warn">2 of 3</span></h4>
+        <div class="item done"><span>✓ Phase lengths estimated from the validation plan.</span></div>
+        <div class="item done"><span>✓ “Booking loses 58% of new patients” comes from the brief.</span></div>
+        <div class="item"><span>Client goal paraphrased, not quoted.</span><a href="#">Go to What we heard</a><button class="btn secondary sm" style="align-self:flex-start">Confirm</button></div>
+        <h4>Quality checks <span class="pill ok">All clear</span></h4>
+        <div style="margin-top:auto"><button class="btn primary" disabled>Approve and export PDF</button><p class="muted" style="margin:6px 0 0">Clear 1 blocker and confirm 1 item first.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Approved -->
+<section class="state">
+  <span class="tag">State 3 of 3</span>
+  <h2>Approved: locked, with the PDF saved</h2>
+  <p>Approval records who, when and which version. The proposal is then read-only. The PDF is saved with the project to download again. Nothing is emailed. <b>Edit again</b> starts v2 and clears the approval.</p>
+  <div class="modal">
+    <div class="mhead"><h2>Client proposal: Harbourline Physiotherapy</h2><span class="pill ok">Approved v1</span><button class="btn tertiary sm" aria-label="Close">✕</button></div>
+    <div class="mbody">
+      <div class="rail">
+        <div class="thumb on"><div class="mini"></div>1. Cover</div>
+        <div class="thumb"><div class="mini"></div>2. Executive summary</div>
+        <div class="thumb"><div class="mini"></div>3. What we heard</div>
+        <div class="muted">and 11 more</div>
+      </div>
+      <div class="centre">
+        <div class="lock">🔒 <span>Approved by Chech A. on 7 Dec 2026, 14:32. Version 1. Read-only.</span></div>
+        <div class="slide">
+          <span class="muted">Proposal for Harbourline Physiotherapy</span>
+          <h3>A guided pilot gets you to a tested booking flow in 10 weeks</h3>
+          <span>Prepared by your company · 7 December 2026 · Valid until 6 January 2027</span>
+          <div class="foot"><span>Your company · HP-2026-014</span><span>Confidential</span><span>1</span></div>
+        </div>
+      </div>
+      <div class="review">
+        <h4>Exported</h4>
+        <div class="item"><span>Harbourline-Physiotherapy-Proposal-HP-2026-014-v1.pdf</span><span class="muted">14 pages · 1.2 MB</span><button class="btn primary sm" style="align-self:flex-start">Download PDF</button></div>
+        <div style="margin-top:auto"><button class="btn secondary">Edit again (starts v2)</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

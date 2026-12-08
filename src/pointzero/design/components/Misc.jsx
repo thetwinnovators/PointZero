@@ -43,22 +43,69 @@ export function Segmented({ pzId, label, value, options, onChange, size = 'md' }
   )
 }
 
-/** A 0–1 bar with its value spelled out (never a bar alone). */
-export function Meter({ value, label, valueText }) {
-  const pct = Math.round(Math.max(0, Math.min(1, value ?? 0)) * 100)
+// One square per thing counted, never a horizontal bar (user, 2026-12-08: "no
+// horizontal bar graphs any where"). Shape and fill carry the state, so it is
+// never colour alone: solid (from the client, or done), ring (public source),
+// dashed (assumed, or unknown when empty). Each square names its thing on hover.
+const UNIT_MARK = {
+  'known-client': 'bg-primary',
+  'known-public': 'border border-primary bg-primary-tint',
+  assumed: 'border border-dashed border-ink-soft bg-park-tint',
+  unknown: 'border border-dashed border-ink-muted bg-page',   // 3.1:1 on white, the floor for a mark
+  done: 'bg-primary',
+  open: 'border border-ink-muted bg-page',
+}
+const UNIT_PX = { sm: 8, md: 12, lg: 18 }
+
+/**
+ * `units`: [{ key, state, title }] with state one of UNIT_MARK's keys. `pct`
+ * (0–100) is what the meter reports to assistive technology; `cols` wraps the
+ * squares into rows (a 6 × 2 block on a card).
+ */
+export function UnitMeter({ units, label, valueText, pct, size = 'sm', cols, className = '' }) {
+  const px = UNIT_PX[size] ?? UNIT_PX.sm
+  const n = cols ?? units.length
+  return (
+    <span
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      aria-valuetext={valueText}
+      className={`inline-grid shrink-0 ${size === 'lg' ? 'gap-1' : 'gap-0.5'} ${className}`}
+      style={{ gridTemplateColumns: `repeat(${n}, ${px}px)` }}
+    >
+      {units.map((u, i) => (
+        <span key={u.key ?? i} title={u.title} className={`block rounded-xs ${UNIT_MARK[u.state] ?? UNIT_MARK.open}`} style={{ width: px, height: px }} />
+      ))}
+    </span>
+  )
+}
+
+/** One square on its own, for a legend. Decorative: the words beside it carry the meaning. */
+export function UnitMark({ state, size = 'md' }) {
+  const px = UNIT_PX[size] ?? UNIT_PX.md
+  return <span aria-hidden="true" className={`block shrink-0 rounded-xs ${UNIT_MARK[state] ?? UNIT_MARK.open}`} style={{ width: px, height: px }} />
+}
+
+/** `done` of `total`, as squares: done first, then open. */
+function countUnits(done, total, what = 'item') {
+  return Array.from({ length: Math.max(0, total) }, (_, i) => ({ key: i, state: i < done ? 'done' : 'open', title: `${what} ${i + 1}: ${i < done ? 'yes' : 'not yet'}` }))
+}
+
+/**
+ * A count with its value spelled out (never a mark alone). Pass `done` and
+ * `total` for whole things (pillars); a bare `value` (0–1) shows ten squares,
+ * one per tenth.
+ */
+export function Meter({ value, label, valueText, done, total, what }) {
+  const whole = Number.isFinite(done) && Number.isFinite(total) && total > 0
+  const frac = whole ? done / total : Math.max(0, Math.min(1, value ?? 0))
+  const units = whole ? countUnits(done, total, what) : countUnits(Math.round(frac * 10), 10, 'Tenth')
   return (
     <div className="flex items-center gap-2">
-      <div
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-        aria-valuetext={valueText}
-        className="h-1.5 w-16 overflow-hidden rounded-xs bg-line-field"
-      >
-        <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-      </div>
+      <UnitMeter units={units} label={label} valueText={valueText} pct={Math.round(frac * 100)} />
       <span className="text-caption font-normal tabular-nums text-ink-soft">{valueText}</span>
     </div>
   )

@@ -11,7 +11,8 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { StatusChip, VerdictBadge } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
-import { Meter } from '../../design/components/Misc.jsx'
+import { Meter, UnitMeter } from '../../design/components/Misc.jsx'
+import { factUnits } from '../../core/clientDiscovery.js'
 import { PILLAR_NAMES } from '../../core/coverage.js'
 import { timeAgo } from '../../core/shared.js'
 
@@ -59,7 +60,12 @@ function ClientTable({ rows, sort, onSort, onDelete }) {
                 <Link to={`/sprints/${r.id}`} data-pz-id="ideas.table.open" data-pz-entity-id={r.id} className="line-clamp-1 font-medium text-ink hover:text-primary hover:underline underline-offset-2">{r.title}</Link>
               </td>
               <td className="px-3 py-2"><StatusChip status={r.status} /></td>
-              <td className="w-56 px-3 py-2"><Meter value={(r.known ?? 0) / 100} label="How much of the intake is known" valueText={`${r.known ?? 0}%`} /></td>
+              <td className="w-56 px-3 py-2">
+                <span className="flex items-center gap-2">
+                  <UnitMeter units={factUnits(r.item)} pct={r.known ?? 0} label="How much of the intake is known" valueText={`${r.known ?? 0}% known`} />
+                  <span className="text-caption font-normal tabular-nums text-ink-soft">{r.known ?? 0}%</span>
+                </span>
+              </td>
               <td className="px-3 py-2 text-caption font-normal tabular-nums">
                 {r.readiness ? `${r.readiness.total}, ${r.readiness.high} high priority${r.readiness.pending ? `, ${r.readiness.pending} to review` : ''}` : '—'}
               </td>
@@ -112,7 +118,7 @@ export default function IdeaTable({ rows, sort, onSort, onDelete, client = false
                 <td className="px-3 py-2">{r.verdict ? <VerdictBadge verdict={r.verdict.verdict} title={r.verdict.rationale} provisional={provisional(r.item)?.reason} /> : <span className="text-caption font-normal">—</span>}</td>
                 <td className="px-3 py-2 text-right font-medium tabular-nums">{r.score ?? '—'}</td>
                 <td className="px-3 py-2 text-caption font-normal tabular-nums">{pc ? `${pc.scored}/${pc.total}` : '—'}</td>
-                <td className="px-3 py-2">{ev ? <Meter value={ev.fraction} label="Evidence coverage" valueText={`${ev.backed}/${ev.total}`} /> : <span className="text-caption font-normal">—</span>}</td>
+                <td className="px-3 py-2">{ev ? <Meter done={ev.backed} total={ev.total} what="Pillar" label="Evidence coverage" valueText={`${ev.backed}/${ev.total}`} /> : <span className="text-caption font-normal">—</span>}</td>
                 {PILLAR_NAMES.map((p) => (
                   <td key={p} className="px-3 py-2 text-right tabular-nums">{r.pillarScores[p] ?? '—'}</td>
                 ))}

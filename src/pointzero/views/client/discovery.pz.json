@@ -212,8 +212,56 @@
       "explain": "The order is the flow from request to delivery."
     },
     {
+      "id": "discovery.entry.edit-dialog",
+      "label": "Edit this entry",
+      "description": "The dialog the Edit button opens, with the entry's form.",
+      "does": "Saves your changes to the entry, or accepts a draft with your changes.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Change what you need and save. Close or press Escape to leave it unchanged.",
+      "explain": "Editing in a dialog keeps the card list still while you work."
+    },
+    {
+      "id": "discovery.entry.edit-dialog.close",
+      "label": "Close",
+      "description": "The close button of the Edit this entry dialog.",
+      "does": "Closes the dialog without saving.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing changes until you save."
+    },
+    {
+      "id": "discovery.entry.register-dialog",
+      "label": "Add to the register",
+      "description": "The dialog Add to the register opens: the entry, then the hypothesis form with a first wording.",
+      "does": "Adds the hypothesis to the register, linked to the entry.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Edit the wording so the client can say yes or no, set the risk, and add it.",
+      "explain": "The entry's Status is what you know about it now; the register is where you plan to check it."
+    },
+    {
+      "id": "discovery.entry.register-dialog.close",
+      "label": "Close",
+      "description": "The close button of the Add to the register dialog.",
+      "does": "Closes the dialog without adding anything.",
+      "appearsOn": [
+        "page.client.business",
+        "page.client.users"
+      ],
+      "help": "Escape does the same.",
+      "explain": "Nothing is added until you press Add to the register in the dialog."
+    },
+    {
       "id": "discovery.entry.to-register",
-      "label": "Make a hypothesis",
+      "label": "Add to the register",
       "description": "The button on an accepted entry.",
       "does": "Opens the hypothesis form with a first wording from the entry; adding it puts it in the register, linked to the entry.",
       "affects": "The hypothesis register and the entry's label.",
@@ -482,13 +530,13 @@
     {
       "id": "users.map.node",
       "label": "Intent on the map",
-      "description": "One intent or hypothesis in the intent map.",
+      "description": "One card on the intent map: a business intent, a user intent, a UI intent or a hypothesis.",
       "does": "Selects it: everything linked to it is highlighted and its details open below the map.",
       "appearsOn": [
         "page.client.users"
       ],
       "help": "Select it again to clear the highlight.",
-      "explain": "Its name lists what it serves, what serves it and any gap, so the map reads the same with a keyboard or a screen reader."
+      "explain": "The map reads from right to left: each UI intent (what a screen must let people do) serves a user intent (what people are trying to get done), which serves a business intent (what the organisation wants to achieve). Hypotheses are the bets that test them. A gap means nothing serves an intent yet; untested means no hypothesis tests it."
     },
     {
       "id": "users.map.clear",
@@ -570,13 +618,46 @@
     {
       "id": "users.gap",
       "label": "Gap",
-      "description": "One gap in the list on the right.",
+      "description": "One row in Gaps to review: what is missing, the intent it is about, and Show on map.",
       "does": "Shows its intent on the map, selected.",
       "appearsOn": [
         "page.client.users"
       ],
       "help": "Select it, then link the intent or note the question for the client.",
       "explain": "A gap is a missing link, not a mistake: it is something you do not know yet."
+    },
+    {
+      "id": "users.gaps.more",
+      "label": "Show all gaps",
+      "description": "Under Gaps to review when there are more than six.",
+      "does": "Shows every gap, or only the first six again.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "The first six are shown so the panel stays short.",
+      "explain": "Nothing is hidden for good: the count beside the heading is the full number."
+    },
+    {
+      "id": "users.conflict",
+      "label": "Conflict",
+      "description": "One row in Conflicts you marked: the two intents that pull against each other and your note.",
+      "does": "Shows the first of the two intents on the map, selected.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Use it to find the pair on the map and decide which one the client puts first.",
+      "explain": "Conflicts are only the ones you marked; PointZero does not guess them."
+    },
+    {
+      "id": "users.untested",
+      "label": "Untested intents",
+      "description": "The note under Conflicts you marked when some intents have nothing in the register testing them.",
+      "does": "Says how many accepted intents have no hypothesis yet.",
+      "appearsOn": [
+        "page.client.users"
+      ],
+      "help": "Use Add to the register on an intent to write a check for it.",
+      "explain": "An untested intent is a belief you have not planned to check with the client."
     },
     {
       "id": "users.inventory",
@@ -1255,6 +1336,18 @@
       ],
       "help": "Read the drafts first; each stays a hypothesis until it is checked.",
       "explain": "Accepting makes a draft count; it is still a hypothesis until it is checked."
+    },
+    {
+      "id": "research.persona.draft",
+      "label": "Draft personas",
+      "description": "Button on the No personas yet note in CX & UX research.",
+      "does": "Opens Users & intents and asks Agent .0 to draft personas from your user intents.",
+      "affects": "Adds draft personas for you to accept.",
+      "appearsOn": [
+        "page.client.research"
+      ],
+      "help": "A journey belongs to a persona; accept the drafts that fit.",
+      "explain": "Drafts are hypotheses until you check them."
     }
   ]
 }

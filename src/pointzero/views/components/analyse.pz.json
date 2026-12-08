@@ -586,6 +586,17 @@
         "click": "analyse.results.tab",
         "entity": "feasibility"
       }
+    },
+    {
+      "id": "analyse.ideation.solution-gone",
+      "label": "Links to missing pain points",
+      "description": "Note on a solution card that links to pain points which no longer exist.",
+      "does": "Counts the dead links instead of showing their ids.",
+      "appearsOn": [
+        "page.sprint.analyse"
+      ],
+      "help": "Edit the solution to link it to the pain points it addresses.",
+      "explain": "Usually left by a pain point stage that failed or was re-run."
     }
   ]
 }

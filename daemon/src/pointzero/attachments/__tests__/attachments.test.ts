@@ -8,6 +8,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Document, Packer, Paragraph } from 'docx'
+import JSZip from 'jszip'
 import { AttachmentStore, registerAttachmentRoutes } from '../store.js'
 import { extractText, chunkText, MAX_BYTES } from '../extract.js'
 import { CopilotAudit } from '../../copilot/audit.js'
@@ -64,6 +65,36 @@ describe('extracting text (AT-9, AT-10)', () => {
     const parts = chunkText(Array.from({ length: 20 }, (_, i) => `Paragraph ${i} ${'word '.repeat(40)}`).join('\n\n'))
     expect(parts.length).toBeGreaterThan(3)
     expect(parts.every((p) => p.length <= 900)).toBe(true)
+  })
+})
+
+/** A two-slide PowerPoint file with speaker notes on the first, built by hand. */
+async function pptx(): Promise<Buffer> {
+  const z = new JSZip()
+  const shape = (lines: string[]) => `<p:sld xmlns:a="a" xmlns:p="p"><p:txBody>${lines.map((l) => `<a:p><a:r><a:t>${l}</a:t></a:r></a:p>`).join('')}</p:txBody></p:sld>`
+  z.file('ppt/slides/slide2.xml', shape(['Next steps', 'Pilot with 3 gyms']))
+  z.file('ppt/slides/slide1.xml', shape(['Workshop findings', 'Members drop off in week 6 &amp; rarely return']))
+  z.file('ppt/notesSlides/notesSlide1.xml', shape(['Say: churn peaks after the free trial', '1']))
+  return z.generateAsync({ type: 'nodebuffer' })
+}
+
+describe("PowerPoint files, and Agent .0's notes on a file (2026-12-07)", () => {
+  it('reads slide text and speaker notes, slide by slide', async () => {
+    const r = await extractText('deck.pptx', await pptx())
+    expect(r).toMatchObject({ status: 'indexed', pages: 2 })
+    expect(r.text).toBe('Slide 1\nWorkshop findings\nMembers drop off in week 6 & rarely return\nNotes: Say: churn peaks after the free trial\n\nSlide 2\nNext steps\nPilot with 3 gyms')
+    expect(await extractText('fake.pptx', Buffer.from('not a zip'))).toMatchObject({ status: 'unreadable' })
+  })
+  it('keeps notes only on a file Agent .0 may read; stored only clears them', async () => {
+    const open = (await upload('s1', 'notes.txt', 'Members drop off in week 6.', 'read')).json().attachment
+    const closed = (await upload('s1', 'private.txt', 'Prices.', 'stored_only')).json().attachment
+    const put = (id: string, notes: string) => app.inject({ method: 'PUT', url: `/sprints/s1/attachments/${id}/notes`, payload: { notes } })
+    expect((await put(open.id, 'Churn peaks in week 6.')).json().attachment).toMatchObject({ notes: 'Churn peaks in week 6.', notesAt: expect.any(String) })
+    expect((await put(closed.id, 'x')).statusCode).toBe(409)
+    expect((await put('at_00000000', 'x')).statusCode).toBe(404)
+    await app.inject({ method: 'PATCH', url: `/sprints/s1/attachments/${open.id}`, payload: { permission: 'stored_only' } })
+    await app.inject({ method: 'PATCH', url: `/sprints/s1/attachments/${open.id}`, payload: { permission: 'read' } })
+    expect(store.get('s1', open.id)).toMatchObject({ notes: null, notesAt: null })
   })
 })
 

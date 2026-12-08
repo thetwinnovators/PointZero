@@ -120,6 +120,9 @@ function forComposer(statement = '') {
   return ['/improve', '/improve title', '/do']
 }
 
+/** In a client project: questions about it, never offers to change it (Agent .0 cannot, there). */
+const CLIENT = ['What is this page for?', 'What is still unknown in this project?', 'What should I ask the client next?']
+
 const FILL = {
   define: ['What makes a good problem statement?'],
   analyse: ['What does each analysis stage do?'],
@@ -141,9 +144,13 @@ const FILL = {
 export function quickReplies({ kind = null, phase = null, item = null, messages = [], running = false, path = '', statement = '' } = {}) {
   const asked = new Set(messages.filter((m) => m?.role === 'user').map((m) => String(m.text ?? '').trim().toLowerCase()))
   const lastAnswer = [...messages].reverse().find((m) => m?.role === 'copilot' && m.text)
-  const fromAnswer = lastAnswer ? [...offerOf(lastAnswer.text), ...commandsIn(lastAnswer.text)] : []
+  // A question back (clarify.js) offers its own choices: they come first.
+  const choices = Array.isArray(lastAnswer?.choices) ? lastAnswer.choices.filter((c) => typeof c === 'string' && c.trim()) : []
+  const fromAnswer = lastAnswer ? [...choices, ...offerOf(lastAnswer.text), ...commandsIn(lastAnswer.text)] : []
   const inProject = (kind === 'sprint' || kind === 'client') && phase
-  const page = kind === 'composer' ? forComposer(statement) : inProject ? [...forPhase(phase, item, { running }), ...(FILL[phase] ?? [])] : forPage(path)
+  const page = kind === 'composer' ? forComposer(statement)
+    : kind === 'client' && phase ? CLIENT
+      : inProject ? [...forPhase(phase, item, { running }), ...(FILL[phase] ?? [])] : forPage(path)
   const out = []
   for (const send of [...fromAnswer, ...page]) {
     const c = chip(send)

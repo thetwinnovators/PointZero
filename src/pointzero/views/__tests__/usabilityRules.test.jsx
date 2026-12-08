@@ -12,6 +12,7 @@ vi.mock('../../core/storage.js', async (orig) => ({ ...(await orig()), loadItems
 vi.mock('../../core/runner.js', () => ({ runSprint: vi.fn(async () => {}) }))
 vi.mock('../../lib/llm/ollama.js', () => ({ streamChat: vi.fn(async function* () { yield 'text' }) }))
 vi.mock('../../core/api.js', () => ({
+  getProposalSettings: vi.fn(async () => ({ company: {}, rates: {} })), saveProposalSettings: vi.fn(async (x) => x),
   auditCopilot: vi.fn(async () => ({})), scoutIdeas: vi.fn(), guideHealth: vi.fn(async () => ({ items: [] })),
   researchSearch: vi.fn(), researchHealth: vi.fn(async () => ({ health: { ok: true } })), planResearch: vi.fn(),
   startResearch: vi.fn(), getResearchRun: vi.fn(), cancelResearch: vi.fn(), exportSprintPdf: vi.fn(),

@@ -11,6 +11,8 @@
 import { CD_PHASES, isClientProject, maskClient } from './clientDiscovery.js'
 import { register, isPending, STATUS } from './hypotheses.js'
 import { phasesInUse } from './outputState.js'
+import { outputsForIntents, typeForIntents } from './intents.js'
+import { buildPath, pathPlanOf } from './pathBuilder.js'
 
 export const CLIENT_IDEA_PHASES = [
   { key: 'define', label: 'Problem Definition', who: 'You', purpose: 'The problem statement, its framing, and the discovery questions with your answers.', ready: true },
@@ -33,6 +35,21 @@ export function clientPhases(item) {
   return ORDER.filter((k) => k === 'frame' || used.has(k))
     .map((k) => CD_PHASES.find((p) => p.key === k) ?? CLIENT_IDEA_PHASES.find((p) => p.key === k))
     .map((p, i) => ({ ...p, n: i + 1 }))
+}
+
+/**
+ * The phases a new project will have, from the intents picked on Home (user,
+ * 2026-12-07: "How it runs" shows the chosen path). Null when nothing curated
+ * is picked, so Home keeps its neutral steps. A client path gives the client
+ * phases in tab order; an idea path gives the set of idea phase keys.
+ */
+export function phasesForIntents(intents) {
+  const outputs = outputsForIntents(intents)
+  if (!outputs.length) return null
+  const type = typeForIntents(intents)
+  const pathPlan = pathPlanOf(buildPath(outputs.map((key) => ({ key }))), { by: 'pointzero', change: 'preview', at: null })
+  if (type === 'client' || type === 'mixed') return { client: true, phases: clientPhases({ projectMode: 'client_discovery', pathPlan }) }
+  return { client: false, keys: phasesInUse({ pathPlan }) }
 }
 
 const CHECKED = ['validated', 'invalidated', 'client-reported', 'sourced']

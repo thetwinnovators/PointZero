@@ -92,6 +92,7 @@ const CLIENT: Record<string, [unknown, string?]> = {
   uxSource: [{ text: m('uxSource') }, m('uxSource')],
   researchPlan: [[{ id: 'q1', text: m('researchPlan'), method: 'interview' }], m('researchPlan')],
   hypotheses: [[{ id: 'h1', statement: m('hypotheses'), type: 'user', status: 'sourced', risk: 'high', method: 'Ask five', basis: { kind: 'public' } }], m('hypotheses')],
+  questionsToAsk: [[{ id: 'qa1', text: m('questionsToAsk'), status: 'open', audience: 'business', type: 'clarification', review: null }], `To ask: ${m('questionsToAsk')}`],
   copilotAssumptions: IDEA['copilotAssumptions']!,
   projectContext: IDEA['projectContext']!,
   reviewItems: IDEA['reviewItems']!,

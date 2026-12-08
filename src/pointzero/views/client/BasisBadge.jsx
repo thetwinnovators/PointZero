@@ -2,16 +2,15 @@
 // same pill everywhere (Client Discovery update CD-5, UX-13): an icon and a
 // word, never colour alone.
 
-import { MessageSquareQuote, Globe, CircleHelp, CircleDashed } from 'lucide-react'
+import { CircleDashed } from 'lucide-react'
 import { BASIS } from '../../core/clientDiscovery.js'
-
-const BASIS_ICON = { 'known-client': MessageSquareQuote, 'known-public': Globe, assumed: CircleHelp, unknown: CircleDashed }
+import { BASIS_ICON } from './basisIcons.js'
 
 export default function BasisBadge({ state, short = false }) {
   const b = BASIS[state] ?? BASIS.unknown
   const Icon = BASIS_ICON[state] ?? CircleDashed
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border h-5 px-2 text-chip font-normal text-ink-soft ${b.cls}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-pill border h-5 px-2 text-caption font-normal text-ink-soft ${b.cls}`}>
       <Icon size={11} strokeWidth={1.5} aria-hidden="true" />
       {short ? b.short : b.label}
     </span>

@@ -257,6 +257,8 @@ export function openQuestions(item: Rec): string[] {
   const drafts = ['businessModel', 'operationsMap', 'stakeholders', 'intents', 'valueProposition', 'personas', 'journeys', 'uxFindings', 'researchPlan', 'hypotheses']
     .reduce((n, k) => n + arr(item[k]).filter(isPending).length, 0)
   if (drafts) out.push(`${drafts} ${drafts === 1 ? 'draft is' : 'drafts are'} still waiting in Review and ${drafts === 1 ? 'is' : 'are'} not counted in the findings.`)
+  // Questions to ask (schema 20): the open ones, as written; drafts are not counted.
+  for (const q of arr(item['questionsToAsk']).filter((q) => !isPending(q) && ['open', 'asked'].includes(str(q['status']))).slice(0, 12)) out.push(`To ask: ${str(q['text'])}`)
   return out
 }
 

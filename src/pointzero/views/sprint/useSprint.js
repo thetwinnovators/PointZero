@@ -31,6 +31,7 @@ import { buildCompetitiveResearchPayload, buildFollowUpQuestionsPayload } from '
 import { syncDerived } from '../../core/evidenceOps.js'
 import { markAI, markEdited } from '../../core/provenance.js'
 import { withOutputStatus } from '../../core/outputState.js'
+import { needsRewrite, rewriteAsQuestions } from '../../core/questionRewrite.js'
 
 export const TEXT_FIELDS = [
   'followUpQuestions', 'problemDiscovery', 'competitiveResearch', 'intentDiscovery',
@@ -225,18 +226,50 @@ export function useSprint(id) {
     setItem({ ...base, [field]: '' })
     let text = ''
     const meta = {}
-    const messages = [
-      { role: 'system', content: payload.systemOverride },
-      { role: 'user', content: payload.message },
-    ]
-    // FR-18: say so before sending a prompt that leaves little room to answer.
-    const pressure = contextPressure(messages, OLLAMA_CONFIG.numCtx)
-    if (pressure.tight) showToast({ severity: 'warning', title: 'Long prompt', body: `This uses about ${pressure.estimatedTokens} of the model's ${pressure.numCtx} tokens, so the answer may be cut short. Shorter source text leaves more room.`, durationMs: 9000 })
+    // A list of payloads runs one call after another, each part added to the
+    // same text (user, 2026-12-07: the answers in calls of 20 questions).
+    const parts = Array.isArray(payload) ? payload : [payload]
+    let told = false
     try {
-      for await (const chunk of streamChat(messages, { signal: ctrl.signal, meta })) {
+      for (const p of parts) {
         if (ctrl.signal.aborted) break
-        text += chunk
-        setItem({ ...latest.current, [field]: text })
+        const messages = [
+          { role: 'system', content: p.systemOverride },
+          { role: 'user', content: p.message },
+        ]
+        // The statement was shortened to fit (agent-quality F2): say so once.
+        if (p.shortened && !told) {
+          told = true
+          showToast({ severity: 'info', title: 'Problem statement shortened', body: `The model can read about ${OLLAMA_CONFIG.numCtx} tokens at once, so it was given the first ${p.shortened.keptWords} of ${p.shortened.totalWords} words.`, durationMs: 9000 })
+        }
+        // FR-18: say so before sending a prompt that leaves little room to answer.
+        const pressure = contextPressure(messages, OLLAMA_CONFIG.numCtx)
+        if (pressure.tight && !p.shortened) showToast({ severity: 'warning', title: 'Long prompt', body: `This uses about ${pressure.estimatedTokens} of the model's ${pressure.numCtx} tokens, so the answer may be cut short. Shorter source text leaves more room.`, durationMs: 9000 })
+        const kept = text
+        const lead = text.trim() ? `${text.trimEnd()}\n\n` : ''
+        let part = ''
+        const callMeta = {}
+        try {
+          for await (const chunk of streamChat(messages, { signal: ctrl.signal, meta: callMeta })) {
+            if (ctrl.signal.aborted) break
+            part += chunk
+            text = lead + part
+            setItem({ ...latest.current, [field]: text })
+          }
+        } catch (err) {
+          // A cut prompt (agent-quality F1): this part is dropped, earlier parts stay.
+          text = kept
+          throw err
+        } finally {
+          if (callMeta.thinking) meta.thinking = true
+        }
+        // The answer ran out of room (agent-quality F3): drop this part and say so.
+        if (callMeta.answerCut && !ctrl.signal.aborted) {
+          text = kept
+          setGenerateError({ field, message: `The model ran out of room part-way through${parts.length > 1 ? ` part ${parts.indexOf(p) + 1} of ${parts.length}` : ''}, so that part was not used${kept ? '; the parts before it were kept' : ''}. Try again, or shorten the problem statement.` })
+          break
+        }
+        if (p.promptVersion) meta.promptVersion = p.promptVersion
       }
     } catch (err) {
       if (!ctrl.signal.aborted) setGenerateError({ field, message: String(err?.message ?? err) })
@@ -249,13 +282,42 @@ export function useSprint(id) {
           : 'The model sent back nothing. Ollama may be offline, or the model failed to load.' })
       }
       // Keep what was there if nothing came back; otherwise save the new text, written by the AI.
-      const written = text ? markAI(latest.current, field, { model: OLLAMA_CONFIG.model, via: 'generate' }) : latest.current
+      const written = text ? markAI(latest.current, field, { model: OLLAMA_CONFIG.model, via: 'generate', prompt: meta.promptVersion ? `${field}@${meta.promptVersion}` : null }) : latest.current
       await save({ ...written, [field]: text || base[field] || '', updatedAt: now() })
     }
     return { text, stopped: ctrl.signal.aborted, thinking: !!meta.thinking }
   }, [save, setItem])
 
   const stopGenerating = useCallback(() => genAbort.current?.abort(), [])
+
+  /**
+   * Every item in the questions as a coherent question (user, 2026-12-07):
+   * labels and statements the model wrote among them are rewritten by the
+   * model, 20 per call, and saved. Nothing to do when all are questions.
+   */
+  const rewriteQuestions = useCallback(async () => {
+    const base = latest.current
+    if (!base || !needsRewrite(base.followUpQuestions)) return { ok: true, rewritten: 0 }
+    genAbort.current?.abort()
+    const ctrl = new AbortController()
+    genAbort.current = ctrl
+    setGenerating('followUpQuestions')
+    setGenerateError(null)
+    let r = { text: base.followUpQuestions, rewritten: 0, total: 0 }
+    try {
+      r = await rewriteAsQuestions(base.followUpQuestions, { chat: streamChat, signal: ctrl.signal, problem: base.problemStatement })
+    } catch (err) {
+      if (!ctrl.signal.aborted) setGenerateError({ field: 'followUpQuestions', message: `The questions could not be rewritten: ${err?.message ?? err}` })
+    } finally {
+      setGenerating(null)
+      genAbort.current = null
+    }
+    if (r.rewritten) {
+      const written = markAI(latest.current, 'followUpQuestions', { model: OLLAMA_CONFIG.model, via: 'generate' })
+      await save({ ...written, followUpQuestions: r.text, updatedAt: now() })
+    }
+    return { ok: !ctrl.signal.aborted, rewritten: r.rewritten, total: r.total }
+  }, [save])
 
   /**
    * The questionnaire's questions, after the framing (user, 2026-12-04): with
@@ -267,8 +329,10 @@ export function useSprint(id) {
     const base = latest.current
     if (!base) return undefined
     if (base.stage1 == null && String(base.problemStatement ?? '').trim()) await run({ only: ['stage1'] })
-    return generate('followUpQuestions', buildFollowUpQuestionsPayload(latest.current))
-  }, [run, generate])
+    const r = await generate('followUpQuestions', buildFollowUpQuestionsPayload(latest.current))
+    if (r?.text && !r.stopped) await rewriteQuestions()
+    return r
+  }, [run, generate, rewriteQuestions])
 
   /** Competitive research: live results through the server first, then the cited synthesis. */
   const generateCompetitors = useCallback(async () => {
@@ -378,7 +442,7 @@ export function useSprint(id) {
     item, missing, latest,
     save, editField, apply, refresh,
     run, cancelRun, running, runningStage, progress, runStartedAt,
-    generate, generateQuestions, generateCompetitors, generateIntentDiscovery, generateDiscoveryIntents, stopGenerating,
+    generate, generateQuestions, rewriteQuestions, generateCompetitors, generateIntentDiscovery, generateDiscoveryIntents, stopGenerating,
     generating, discoveryStep, generateError, clearGenerateError: () => setGenerateError(null),
     reportError: (field, message) => setGenerateError({ field, message }),
   }

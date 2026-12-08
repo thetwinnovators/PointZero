@@ -133,7 +133,7 @@
       "id": "home.client.do-it",
       "label": "Do it for me",
       "description": "Secondary button beside Start with step 1, for client discovery.",
-      "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked Assumed by AI.",
+      "does": "Creates the client project, opens Frame and asks the model on this computer to fill the empty intake fields with its best guess, each marked AI assumed.",
       "affects": "Creates a new project and fills its intake with guesses for you to check.",
       "appearsOn": [
         "page.home"
@@ -365,6 +365,17 @@
       ],
       "help": "Select Remove to leave that file out.",
       "explain": "The file on your computer is not touched."
+    },
+    {
+      "id": "home.how.switch",
+      "label": "Change it",
+      "description": "Link under How it runs.",
+      "does": "Takes you to What do you want to do, where your picks set the path shown.",
+      "appearsOn": [
+        "page.home"
+      ],
+      "help": "Pick one or more; How it runs shows the steps they make.",
+      "explain": "With nothing picked, How it runs shows the usual steps."
     }
   ]
 }

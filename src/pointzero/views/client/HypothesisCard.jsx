@@ -4,7 +4,7 @@
 // check it, and what you learned. A model draft waits for Accept or Reject.
 
 import { useRef, useState } from 'react'
-import { Check, CircleX, Flag, Gauge, Pencil, Search, Trash2, Waypoints, X } from 'lucide-react'
+import { Check, CircleX, Flag, Gauge, MessageSquareReply, Pencil, Search, Trash2, Waypoints, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { Chip, PendingReview } from '../../design/components/Badge.jsx'
 import { OriginChip } from '../../design/components/Origin.jsx'
@@ -16,6 +16,7 @@ import HypothesisForm from './HypothesisForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 
 const STATUS_OPTIONS = STATUS_ORDER.map((s) => ({ value: s, label: STATUS[s].label }))
+const EFFECT_WORD = { confirms: 'confirms it', contradicts: 'contradicts it', changes: 'changes it', none: 'no effect on it' }
 
 // Each fact is a small tile with an icon, two to a row, so a card scans at a
 // glance (user, 2026-12-06: "easier to scan and read ... a grid layout").
@@ -35,7 +36,7 @@ function Fact({ label, icon: Icon, children }) {
  * onEdit(open), onSave(fields), onStatus(status), onOutcome(text), onRisk(risk),
  * onAccept(text?), onReject(), onDelete().
  */
-export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
+export default function HypothesisCard({ h, refLabel = null, answers = [], lit = false, editing, onEdit, onSave, onStatus, onOutcome, onRisk, onAccept, onReject, onDelete }) {
   const [confirm, setConfirm] = useState(false)
   const card = useRef(null)
   const [outcome, setOutcome] = useState(h.outcome ?? '')
@@ -65,6 +66,8 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
             </select>
           </span>
         ) : <HypothesisBadge status={h.status} />}
+        {/* Its short label, used by Questions to ask (approved 2026-12-08). */}
+        {refLabel && <span className="font-data text-caption font-semibold text-heading" data-pz-id="validate.hypothesis.ref">{refLabel}</span>}
         <Chip>{typeLabel(h.type)}</Chip>
         {pending && <PendingReview title="A model draft: it adds no confidence until you accept it." />}
         {origin && <OriginChip origin={origin} />}
@@ -84,6 +87,20 @@ export default function HypothesisCard({ h, lit = false, editing, onEdit, onSave
             {h.changeIf && <Fact label="What would show it is wrong" icon={CircleX}>{h.changeIf}</Fact>}
             {!pending && pri.note && <Fact label="Priority" icon={Flag}>{pri.note}</Fact>}
           </dl>
+          {/* Answers recorded in Questions to ask: the evidence behind any move. */}
+          {answers.length > 0 && (
+            <div className="flex flex-col gap-1.5" data-pz-id="validate.hypothesis.answers">
+              <h4 className="flex items-center gap-1.5 text-caption font-semibold text-heading"><MessageSquareReply size={14} strokeWidth={1.75} className="text-title" aria-hidden="true" />Answers from the client meeting</h4>
+              <ul className="flex flex-col gap-1.5">
+                {answers.map((a) => (
+                  <li key={a.id} className="rounded-xs bg-tray p-3 text-caption text-ink">
+                    <span className="font-semibold text-heading">{a.text}</span> &ldquo;{a.answer}&rdquo;
+                    <span className="block text-ink-soft">{[a.answeredBy, a.answeredAt, a.effect && EFFECT_WORD[a.effect]].filter(Boolean).join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
 

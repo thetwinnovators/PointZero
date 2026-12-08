@@ -3,64 +3,80 @@
 // many facts are in each state, and what is most worth finding out next.
 // Everything shown is computed by code (trackerSummary); nothing here is the
 // model's.
+//
+// Redesigned 2026-12-08 (user: "improve the design", "no horizontal bar graphs"):
+// one square per fact instead of a bar, the legend doubles as the counts, and
+// what is worth finding out reads as questions to ask the client.
 
 import { ArrowRight } from 'lucide-react'
-import { BASIS, BASIS_ORDER, trackerSummary } from '../../core/clientDiscovery.js'
-import BasisBadge from './BasisBadge.jsx'
+import { BASIS, BASIS_ORDER, trackerSummary, factUnits, INTAKE_FIELDS } from '../../core/clientDiscovery.js'
+import { UnitMeter, UnitMark } from '../../design/components/Misc.jsx'
+
+const LEGEND = { 'known-client': 'From client', 'known-public': 'Public source', assumed: 'Assumed', unknown: 'Unknown' }
 
 export default function KnownTracker({ item, onFind }) {
   const t = trackerSummary(item)
+  const units = factUnits(item)
+  const known = t.counts['known-client'] + t.counts['known-public']
   return (
-    <section aria-labelledby="tracker-h" data-pz-id="frame.tracker" className="flex flex-col gap-4 rounded-md bg-page p-4 shadow-card">
-      <div className="flex flex-col gap-1">
-        <h2 id="tracker-h" className="text-h3 text-heading">What you know</h2>
-        <p className="text-caption font-normal text-ink-soft">How to read this: known facts came from the client or a public source; assumed ones are yours to check; unknown ones are empty.</p>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between">
-          <span className="text-body font-medium text-ink">Known</span>
-          <span className="font-data text-h3 font-normal tabular-nums text-heading">{t.completeness}%</span>
+    <section aria-labelledby="tracker-h" data-pz-id="frame.tracker" className="flex flex-col gap-5 rounded-md bg-page p-5 shadow-card">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="tracker-h" className="text-h3 text-heading">What you know</h2>
+          <span className="font-data text-h2 font-normal tabular-nums text-heading">{t.completeness}%</span>
         </div>
-        <div role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={t.completeness} aria-valuetext={`${t.completeness}% known`} className="h-2 overflow-hidden rounded-xs bg-line">
-          <div className="h-full bg-primary transition-[width] duration-200 ease-out-soft" style={{ width: `${t.completeness}%` }} />
-        </div>
-        <p className="text-caption font-normal text-ink-soft">Weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.</p>
+        <UnitMeter units={units} size="lg" cols={6} pct={t.completeness}
+          label="How much of the intake is known" valueText={`${t.completeness}% known`} />
+        <p className="text-caption font-normal text-ink-soft">{known} of {INTAKE_FIELDS.length} facts known, one square each. Point at a square to see which.</p>
       </div>
 
       {/* The legend is also the count of each state. */}
-      <ul aria-label="Facts by where they came from" className="flex flex-col gap-1.5">
+      <ul aria-label="Facts by where they came from" className="grid grid-cols-2 gap-x-4 gap-y-2">
         {BASIS_ORDER.map((s) => (
-          <li key={s} className="flex items-center justify-between gap-2">
-            <BasisBadge state={s} />
-            <span className="font-data text-body font-normal tabular-nums text-ink" aria-label={`${t.counts[s]} ${BASIS[s].label}`}>{t.counts[s]}</span>
+          <li key={s} className="flex items-center gap-2">
+            <UnitMark state={s} />
+            <span className="flex-1 text-caption font-normal text-ink">{LEGEND[s]}</span>
+            <span className="font-data text-body font-normal tabular-nums text-heading" aria-label={`${t.counts[s]} ${BASIS[s].label}`}>{t.counts[s]}</span>
           </li>
         ))}
       </ul>
 
-      <div className="flex flex-col gap-2 border-t border-line pt-3">
-        <h3 className="text-body font-semibold text-ink">Most worth finding out</h3>
+      <div className="-mx-5 -mb-5 flex flex-col gap-2 rounded-b-md border-t border-line bg-tray px-5 pb-5 pt-4">
+        <div className="flex flex-col">
+          <h3 className="text-body font-semibold text-heading">Most worth finding out</h3>
+          <p className="text-caption font-normal text-ink-soft">Ask the client these next.</p>
+        </div>
         {t.worthFindingOut.length ? (
-          <ol className="flex flex-col gap-1">
-            {t.worthFindingOut.map((w) => (
+          <ol className="-mx-2 flex flex-col">
+            {t.worthFindingOut.map((w, i) => (
               <li key={w.key}>
                 <button
                   type="button"
                   data-pz-id="frame.tracker.find"
                   data-pz-entity-id={w.key}
                   onClick={() => onFind?.(w.key)}
-                  className="group flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-body text-ink transition-colors duration-150 ease-out-soft hover:bg-subtle"
+                  aria-label={`${w.ask ?? w.label} Go to ${w.label}, ${BASIS[w.state].label}`}
+                  className="group flex w-full items-start gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-150 ease-out-soft hover:bg-page"
                 >
-                  <span className="flex-1">{w.label}</span>
-                  <BasisBadge state={w.state} short />
-                  <ArrowRight size={14} strokeWidth={1.5} className="text-primary transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
+                  <span className="mt-0.5 font-data text-caption font-normal tabular-nums text-ink-soft" aria-hidden="true">{i + 1}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-body text-ink">{w.ask ?? w.label}</span>
+                    <span className="text-caption font-normal text-ink-soft">{w.label}, {BASIS[w.state].short.toLowerCase()}</span>
+                  </span>
+                  <ArrowRight size={16} strokeWidth={1.5} className="mt-1 shrink-0 text-primary transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden="true" />
                 </button>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="text-caption font-normal text-ink-soft">Every fact is known. Check them with the client when you meet.</p>
+          // Only claim "every fact" when nothing at all is open (UX review F5, 2026-12-07).
+          <p className="text-caption font-normal text-ink-soft">
+            {t.optionalOpen.length
+              ? `The facts that matter are known. Still open, optional: ${t.optionalOpen.map((o) => o.label).join(', ')}.`
+              : 'Every fact is known. Check them with the client when you meet.'}
+          </p>
         )}
+        <p className="pt-1 text-caption font-normal text-ink-soft">The percentage is weighted by how much each fact matters for good hypotheses. Computed by PointZero, not the model.</p>
       </div>
     </section>
   )

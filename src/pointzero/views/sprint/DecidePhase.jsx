@@ -63,7 +63,7 @@ function PillarRow({ s, row, now }) {
         <span className="col-start-2 flex flex-wrap items-center gap-3 text-caption font-normal text-ink-soft md:col-start-auto">
           {row.qualifying
             ? <span className="inline-flex items-center gap-1 rounded-pill border border-build-accent bg-build-tint px-2 text-build">Backed</span>
-            : <span className="inline-flex h-5 items-center rounded-pill bg-note-blush px-2 text-chip font-semibold text-heading">Not backed</span>}
+            : <span className="inline-flex h-5 items-center rounded-pill bg-note-blush px-2 text-caption font-semibold text-heading">Not backed</span>}
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>{row.counts.discovery} yours</span>
             <span>{row.counts.web} confirmed web</span>
@@ -192,7 +192,7 @@ export default function DecidePhase({ s, next }) {
               </span>
             </Term>
             <Term concept="concept.evidence-coverage">
-              <Meter value={cov.evidence.fraction} label="Evidence coverage" valueText={`${cov.evidence.backed} of ${cov.evidence.total} pillars backed (BUILD needs 60%)`} />
+              <Meter done={cov.evidence.backed} total={cov.evidence.total} what="Pillar" label="Evidence coverage" valueText={`${cov.evidence.backed} of ${cov.evidence.total} pillars backed (BUILD needs 60%)`} />
             </Term>
             <Term concept="concept.freshness">
               <span className="text-caption font-normal text-ink-soft">Web sources: {freshnessLine(fresh)}{fresh.oldest ? `; oldest source ${fresh.oldest.slice(0, 10)}` : ''}</span>

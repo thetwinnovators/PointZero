@@ -12,7 +12,7 @@ import { PointIcon } from '../../design/components/Logo.jsx'
 import { useState } from 'react'
 import { curatedTabs } from '../../core/outputState.js'
 import { addToRegister, useShowInRegister } from './registerAdd.js'
-import { useRequestedDraft } from './requestedDraft.js'
+import { useRequestedDraft, requestDraft } from './requestedDraft.js'
 import { showToast } from '../../ui/toastStore.js'
 import { CheckCheck, ClipboardList, FileDown, Flame, ImagePlus, Plus, Route, ScanSearch, Square, Trash2, UserRound, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -37,6 +37,7 @@ import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import EntryForm from './EntryForm.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
+import PhaseHeader from '../sprint/PhaseHeader.jsx'
 
 const TABS = [
   { value: 'journeys', label: 'Journey maps', icon: Route },
@@ -179,7 +180,13 @@ export default function ResearchPhase({ s, next }) {
     <SelectField pzId="research.persona" label="Persona" value={personaId ?? ''} onChange={(e) => { setPersona(e.target.value); setAdding(null) }}
       options={personas.map((p) => ({ value: p.id, label: p.text.slice(0, 80) }))} className="min-w-[16rem] h-10! text-caption!" />
   )
-  const noPersona = <EmptyState icon={UserRound} title="No personas yet">A journey belongs to a persona. Add or draft personas in Users & intents, under Personas, and accept them.</EmptyState>
+  // The way to personas is a button here, not directions to a tab (UX review F4, 2026-12-07).
+  const noPersona = (
+    <EmptyState icon={UserRound} title="No personas yet"
+      action={<Button pzId="research.persona.draft" variant="agent" size="sm" icon={PointIcon} to="?phase=users" onClick={() => requestDraft('draft-personas')}>Draft personas</Button>}>
+      A journey belongs to a persona. Agent .0 drafts them from your user intents in Users &amp; intents; accept the ones that fit.
+    </EmptyState>
+  )
 
   // The persona and actions; on a drawn journey map they sit in the map's title row (user, 2026-12-06).
   const tools = (
@@ -201,10 +208,9 @@ export default function ResearchPhase({ s, next }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <h2 className="text-h2 text-heading">CX & UX research</h2>
-        <p className="max-w-[130ch] text-body text-ink">How each persona likely moves through the client&apos;s service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users.</p>
-      </div>
+      <PhaseHeader title="CX & UX research"
+        description="How each persona likely moves through the client's service, where it hurts, which usability problems the interface may have, and the research that would check it. All of it is a hypothesis until you check it with real users."
+        download={tab === 'journeys' && personaId && journey.stages.length > 0 ? <DownloadArtifact item={item} outputKey="journey" name="Journey map" /> : null} />
 
       {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
       <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
@@ -242,7 +248,6 @@ export default function ResearchPhase({ s, next }) {
                       Accept all ({pendingJ})
                     </Button>
                   )}
-                  <span className="pb-2"><DownloadArtifact item={item} outputKey="journey" name="Journey map" /></span>
                 </div>
                 </div>
                 <div className="overflow-x-auto rounded-md bg-page shadow-card">

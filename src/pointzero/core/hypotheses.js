@@ -129,9 +129,37 @@ export function readiness(item, now = new Date()) {
   return { total: n, open: open.length, high, pending: all.length - n, resolved: n - open.length, gaps, byStatus, text }
 }
 
+// ── Short labels: H-01, H-02… (Questions to ask, approved 2026-12-08) ────────
+
+const REF_RE = /^H-(\d+)$/
+export const refLabel = (n) => `H-${String(n).padStart(2, '0')}`
+
+/**
+ * Every hypothesis's short label, by id. A label once given is kept; the rest
+ * are numbered after the highest in the order they were added, so a label
+ * never moves to another hypothesis. Drafts get one too.
+ */
+export function hypothesisRefs(item) {
+  const list = register(item)
+  const used = list.map((h) => Number(REF_RE.exec(h?.ref ?? '')?.[1])).filter((n) => n > 0)
+  let next = used.length ? Math.max(...used) + 1 : 1
+  const out = new Map()
+  const order = list.map((h, i) => [h, i]).sort(([a, i], [b, j]) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')) || i - j)
+  for (const [h] of order) out.set(h.id, REF_RE.test(h.ref ?? '') ? h.ref : refLabel(next++))
+  return out
+}
+export const refOf = (item, id) => hypothesisRefs(item).get(id) ?? null
+
+/** The item with every label stored, so they stay put when one is removed. Unchanged when all are stored. */
+export function withRefs(item) {
+  const refs = hypothesisRefs(item)
+  if (register(item).every((h) => h.ref === refs.get(h.id))) return item
+  return { ...item, hypotheses: register(item).map((h) => (h.ref === refs.get(h.id) ? h : { ...h, ref: refs.get(h.id) })) }
+}
+
 // ── Changes (all return a new item) ───────────────────────────────────────────
 
-function withRegister(item, list) { return { ...item, hypotheses: list, updatedAt: iso() } }
+function withRegister(item, list) { return withRefs({ ...item, hypotheses: list, updatedAt: iso() }) }
 
 /** A hypothesis you wrote. */
 export function addHypothesis(item, fields, { at = iso() } = {}) {
@@ -150,7 +178,8 @@ export function addHypothesis(item, fields, { at = iso() } = {}) {
     origin: 'you', model: null, review: null,
     createdAt: at, updatedAt: at, history: [{ at, by: 'you', change: 'added' }],
   }
-  return { item: withRegister(item, [...register(item), h]), hypothesis: h }
+  const next = withRegister(item, [...register(item), h])
+  return { item: next, hypothesis: register(next).find((x) => x.id === h.id) }
 }
 
 const EDITABLE = ['statement', 'type', 'basis', 'risk', 'method', 'changeIf', 'owner', 'due', 'outcome']
@@ -174,11 +203,14 @@ export function updateHypothesis(item, id, patch, { at = iso() } = {}) {
  */
 export function setStatus(item, id, status, { by, note = '', at = iso() } = {}) {
   if (by !== 'you' || !STATUS[status]) return item
-  return withRegister(item, register(item).map((h) => {
+  const before = register(item)
+  const list = before.map((h) => {
     if (h.id !== id || isPending(h) || h.status === status) return h
     const outcome = STATUS[status].resolved ? String(note).trim() : h.outcome
     return { ...h, status, outcome, updatedAt: at, history: [...(h.history ?? []), { at, by: 'you', change: 'status', from: h.status, to: status, note: String(note).trim() || null }] }
-  }))
+  })
+  // Nothing changed (a pending draft, or the same status): the same item, not a new save.
+  return list.every((h, i) => h === before[i]) ? item : withRegister(item, list)
 }
 
 /** Remove a hypothesis; a pending draft is rejected in the review queue too. */
@@ -296,7 +328,9 @@ export function addDrafts(item, drafts, { raw = '', model = null, at = iso(), pr
     why: 'It goes into the register you will check with the client.', alternatives: 'Accept it, edit it, or reject it.', risk: 'medium',
   }))
   const runs = [{ at, model, count: hs.length, problem, raw: String(raw).slice(0, 12000) }, ...(Array.isArray(item?.hypothesisRuns) ? item.hypothesisRuns : [])].slice(0, 5)
-  return { item: addReviewItems({ ...withRegister(item, [...register(item), ...hs]), hypothesisRuns: runs }, reviews), added: hs }
+  const next = addReviewItems({ ...withRegister(item, [...register(item), ...hs]), hypothesisRuns: runs }, reviews)
+  const ids = new Set(hs.map((h) => h.id))
+  return { item: next, added: register(next).filter((h) => ids.has(h.id)) }
 }
 
 // ── Words, for the screen and for Copilot ─────────────────────────────────────
@@ -318,9 +352,10 @@ export function registerFacts(item, { limit = 8, now = new Date() } = {}) {
   const list = sortedRegister(item, now).slice(0, limit)
   if (!list.length) return 'Hypothesis register: empty.'
   const r = readiness(item, now)
+  const refs = hypothesisRefs(item)
   return [
     `Hypothesis register (labels and numbers computed by PointZero): ${r.text}.`,
-    ...list.map((h) => `- [${isPending(h) ? 'Pending review' : STATUS[h.status]?.label}; ${typeLabel(h.type)}; confidence ${confidenceOf(h, now).level}; priority ${priorityOf(h, now).level}] ${maskClient(h.statement, item).slice(0, 220)}`),
+    ...list.map((h) => `- ${refs.get(h.id)} [${isPending(h) ? 'Pending review' : STATUS[h.status]?.label}; ${typeLabel(h.type)}; confidence ${confidenceOf(h, now).level}; priority ${priorityOf(h, now).level}] ${maskClient(h.statement, item).slice(0, 220)}`),
   ].join('\n')
 }
 

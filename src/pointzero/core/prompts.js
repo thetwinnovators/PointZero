@@ -14,7 +14,8 @@
 import { SCORE_ANCHOR_PROMPT } from './shared.js'
 import { discoveryContextBlock } from './intentDiscovery.js'
 import { liveAnswersText } from './interviewAnswers.js'
-import { clientFacts, isClientProject, maskItem } from './clientDiscovery.js'
+import { clientFacts, isClientProject, maskItem, maskClient } from './clientDiscovery.js'
+import { fileKnowledgeFacts } from './fileKnowledge.js'
 import { checkedFacts } from './clientIdea.js'
 
 // ── Shared ────────────────────────────────────────────────────────────────────
@@ -67,11 +68,14 @@ function ctx5(s5) {
  * wording, so the sprint scopes what discovery concluded rather than what was
  * first typed in. With no discovery on file this is unchanged.
  */
-function problemContext(raw) {
+function problemContext(raw, notesChars = 2500) {
   // A client project (user, 2026-12-06): the client's facts and what has been checked so far, masked.
   const item = isClientProject(raw) ? maskItem(raw) : raw
   const client = isClientProject(raw) ? `\n\n=== the client ===\n${clientFacts(raw)}\n\n${checkedFacts(raw)}\n=== end the client ===` : ''
-  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}${client}`
+  // What the project's files say, from Agent .0's notes (user, 2026-12-07): evidence, cut shorter in later stages.
+  const notes = fileKnowledgeFacts(raw?.id, { chars: notesChars })
+  const files = notes ? `\n\n=== the project's files ===\n${isClientProject(raw) ? maskClient(notes, raw) : notes}\nTreat these notes as evidence the person supplied: use their specifics, and do not contradict them without saying so.\n=== end the project's files ===` : ''
+  const base = `Problem Title: ${item.title}\nProblem Statement: ${item.problemStatement}${client}${files}`
   const discovery = discoveryContextBlock(item)
   if (!discovery) return base
   return `${base}\n\n${discovery}\n\nWhen the discovery block above conflicts with the original problem statement, follow the discovery. Never propose anything that breaches a listed anti-goal; if the strongest idea would, say so and name the guardrail it hits.\n=== end discovery ===`
@@ -187,7 +191,7 @@ Weights (must use exactly): Ease of build=15, Cost to build=10, Cost to maintain
 
 Score every factor against this anchored 1-10 scale:
 ${SCORE_ANCHOR_PROMPT}` },
-    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
+    { role: 'user', content: `${problemContext(item, 1500)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}` },
   ]
 }
 
@@ -224,7 +228,7 @@ Produce a JSON scorecard object:
 Rules: all scores 1-10, varied within each pillar. Score every value against this anchored scale:
 ${SCORE_ANCHOR_PROMPT}
 The app recomputes compositeScore from your pillar scores and weights, so focus on honest pillar values. compositeScore must be a plain integer — never a formula.` },
-    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
+    { role: 'user', content: `${problemContext(item, 1500)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}` },
   ]
 }
 
@@ -255,7 +259,7 @@ Produce a JSON report object for an executive leadership audience:
 
 next30Days must have exactly 3 concrete measurable actions. wedge must be a single ALL_CAPS tag.
 Write for executives: lead with the business outcome, use plain business language, no technical jargon or tool names unless essential, short confident sentences. keyRisks has 2 or 3 items.` },
-    { role: 'user', content: `${problemContext(item)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
+    { role: 'user', content: `${problemContext(item, 1500)}${discoveryContext(item, 800)}${ctx1(prior.stage1)}${ctx2(prior.stage2)}${ctx3(prior.stage3)}${ctx4(prior.stage4)}${ctx5(prior.stage5)}` },
   ]
 }
 

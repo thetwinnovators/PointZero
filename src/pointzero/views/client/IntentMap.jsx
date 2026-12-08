@@ -22,14 +22,29 @@ const COLUMNS = [
   { key: 'hypotheses', title: 'Hypotheses' },
 ]
 
-/** `map` is intentMap(item); `selected` an id or null; `onSelect(id)`. */
-export default function IntentMap({ item, map, selected, onSelect }) {
+/**
+ * `map` is intentMap(item); `selected` an id or null; `onSelect(id)`.
+ * `spotlight` { id, at }: Show on map from Gaps and conflicts (user, 2026-12-08)
+ * scrolls to that card and locks its links on, without opening its dialog.
+ */
+export default function IntentMap({ item, map, selected, onSelect, spotlight = null }) {
   const box = useRef(null)
   const [lines, setLines] = useState([])
   // Hovering (or focusing) a card shows its links as a selection does (user, 2026-12-07).
   const [hovered, setHovered] = useState(null)
-  // A locked card keeps its links shown whatever the pointer does.
-  const [locked, setLocked] = useState(null)
+  // A locked card keeps its links shown whatever the pointer does. The newer of
+  // your own lock and a spotlight wins, so no effect has to copy one into the other.
+  const [own, setOwn] = useState({ id: null, at: 0 })
+  const locked = spotlight && spotlight.at > own.at ? spotlight.id : own.id
+  const setLocked = (id) => setOwn({ id, at: Date.now() })
+  useEffect(() => {
+    if (!spotlight?.id) return
+    const node = box.current?.querySelector(`[data-map-node="${spotlight.id}"]`)
+    if (!node) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    node.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    node.focus?.({ preventScroll: true })
+  }, [spotlight])
   const showing = locked ?? hovered
   const focus = showing ?? selected
   const lit = focus ? connectedTo(map, focus) : null
@@ -121,6 +136,16 @@ export default function IntentMap({ item, map, selected, onSelect }) {
 
   return (
     <figure className="flex flex-col gap-5" data-pz-id="users.map" aria-label="Intent map">
+      <figcaption className="flex max-w-[80ch] flex-col gap-2 text-caption font-normal text-ink-soft">
+        <span>How to read this: each column serves the one to its left; a line joins two linked intents, and a dashed line joins an intent to a hypothesis that tests it. Point at an intent to see its links; lock it while you scroll.</span>
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
+          <span className="inline-flex items-center gap-1.5"><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" className="stroke-ink-muted" strokeWidth="1.25" /></svg>Serves</span>
+          <span className="inline-flex items-center gap-1.5"><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" className="stroke-primary-soft" strokeWidth="1.25" strokeDasharray="4 3" /></svg>Tested by</span>
+          <span className="inline-flex items-center gap-1"><AlertTriangle size={12} strokeWidth={1.5} aria-hidden="true" />Gap: something is missing a link</span>
+          <span className="inline-flex items-center gap-1"><CircleDashed size={12} strokeWidth={1.5} aria-hidden="true" />Untested: no hypothesis checks it</span>
+          <span className="inline-flex items-center gap-1"><Zap size={12} strokeWidth={1.5} aria-hidden="true" />Conflict: you marked it</span>
+        </span>
+      </figcaption>
       <div ref={box} className="relative">
         <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
           {lines.map((l) => {
@@ -153,16 +178,6 @@ export default function IntentMap({ item, map, selected, onSelect }) {
           <Button pzId="users.map.unlock" variant="secondary" size="sm" icon={LockOpen} onClick={() => setLocked(null)}>Unlock (Esc)</Button>
         </div>
       )}
-      <figcaption className="flex max-w-[80ch] flex-col gap-2 text-caption font-normal text-ink-soft">
-        <span>How to read this: each column serves the one to its left; a line joins two linked intents, and a dashed line joins an intent to a hypothesis that tests it. Point at an intent to see its links; lock it while you scroll.</span>
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legend">
-          <span className="inline-flex items-center gap-1.5"><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" className="stroke-ink-muted" strokeWidth="1.25" /></svg>Serves</span>
-          <span className="inline-flex items-center gap-1.5"><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" className="stroke-primary-soft" strokeWidth="1.25" strokeDasharray="4 3" /></svg>Tested by</span>
-          <span className="inline-flex items-center gap-1"><AlertTriangle size={12} strokeWidth={1.5} aria-hidden="true" />Gap: something is missing a link</span>
-          <span className="inline-flex items-center gap-1"><CircleDashed size={12} strokeWidth={1.5} aria-hidden="true" />Untested: no hypothesis checks it</span>
-          <span className="inline-flex items-center gap-1"><Zap size={12} strokeWidth={1.5} aria-hidden="true" />Conflict: you marked it</span>
-        </span>
-      </figcaption>
     </figure>
   )
 }

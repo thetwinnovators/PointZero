@@ -145,8 +145,18 @@
   /* Draft buttons: the teal-to-magenta fill; hover darkens it a little,
      disabled drops it for the plain outline. */
   .pz-agent-button { background-image: var(--gradient-agent); transition: filter 150ms var(--ease-out-soft), box-shadow 150ms var(--ease-out-soft), transform 150ms var(--ease-out-soft); }
-  .pz-agent-button:not(:disabled):not([aria-disabled=true]):hover { filter: brightness(0.92); }
+  /* A clear hover (user, 2026-12-07: "add hover state"): darker, so the white label keeps its contrast, and lifted a pixel. */
+  .pz-agent-button:not(:disabled):not([aria-disabled=true]):hover { filter: brightness(0.8) saturate(1.15); transform: translateY(-1px); }
   .pz-agent-button:is(:disabled, [aria-disabled=true]) { background-image: none; }
+
+  /* On a project page the top bar folds to a 16 px strip (user, 2026-12-07)
+     and slides open over the page on hover, or when a key moves focus into it.
+     The full bar stays in place, pushed up out of view, so its menus keep working. */
+  .pz-bar-peek-inner { position: absolute; inset-inline: 0; top: 0; transform: translateY(-3rem); transition: transform 220ms var(--ease-out-soft), box-shadow 220ms var(--ease-out-soft); }
+  .pz-bar-peek-inner > * { opacity: 0; transition: opacity 160ms var(--ease-out-soft); }
+  .pz-bar-peek:is(:hover, :focus-within) .pz-bar-peek-inner { transform: none; box-shadow: var(--shadow-raised); }
+  .pz-bar-peek:is(:hover, :focus-within) .pz-bar-peek-inner > * { opacity: 1; transition-delay: 60ms; }
+  @media (prefers-reduced-motion: reduce) { .pz-bar-peek-inner, .pz-bar-peek-inner > * { transition: none; } }
 
   /* The intent map's linked lines: the dashes run along the line. */
   .pz-line-flow { animation: pz-dash 700ms linear infinite; }
@@ -231,6 +241,13 @@
   }
   .pz-splash-letter { transform-box: fill-box; animation: pz-splash-letter 380ms var(--ease-out-soft) both; }
   .pz-splash-leave { animation: pz-splash-leave 360ms var(--ease-in-out-strong) forwards; }
+  /* The sign-in bulb (user, 2026-12-07): when the hand-off connects the box turns
+     teal and the bulb glows white, its white outline kept. */
+  .pz-bulb { color: var(--color-page); transition: filter 400ms var(--ease-out-soft), fill 400ms var(--ease-out-soft); fill: transparent; }
+  .pz-bulb-on {
+    fill: color-mix(in srgb, var(--color-page) 30%, transparent);
+    filter: drop-shadow(0 0 3px var(--color-page)) drop-shadow(0 0 10px color-mix(in srgb, var(--color-page) 75%, transparent));
+  }
   /* No glow around the finished logo (user, 2026-12-03: the teal halo was removed). */
   /* The gleam (user, 2026-12-02): a thin light outline of every shape, shown
      only inside a soft slanted band that wipes once across the logo, left to
@@ -264,6 +281,17 @@
   /* The headline's question mark (user, 2026-12-02): only its dot is teal,
      the bright teal of the logo's dot. A teal copy of the mark sits on top,
      clipped to the dot; the hook stays ink. */
+  /* The start question running from magenta into teal, at 45 degrees from the
+     top left (user, 2026-12-07). The question mark's teal dot stays teal. */
+  .pz-gradient-text {
+    /* Lifted 18% towards white so the colours read slightly brighter; both ends still pass 4.5:1 on white. */
+    background-image: linear-gradient(135deg, color-mix(in oklab, var(--color-copilot) 82%, var(--color-page)), color-mix(in oklab, var(--color-primary) 82%, var(--color-page)));
+    /* More saturated (user, 2026-12-07): half as much colour again; the teal end a touch deeper so both ends still pass 4.5:1 on white. */
+    background-image: linear-gradient(135deg, oklch(from color-mix(in oklab, var(--color-copilot) 82%, var(--color-page)) l calc(c * 1.5) h), oklch(from color-mix(in oklab, var(--color-primary) 82%, var(--color-page)) calc(l - 0.035) calc(c * 1.5) h));
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+  }
+  .pz-gradient-text .pz-teal-dot > span { -webkit-text-fill-color: var(--color-focus); }
   .pz-teal-dot { position: relative; display: inline-block; }
   .pz-teal-dot > span {
     position: absolute; inset: 0;

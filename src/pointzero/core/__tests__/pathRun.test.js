@@ -57,7 +57,10 @@ describe('the path decides which stages run (§7 test 6)', () => {
     expect([...asked]).toEqual([1, 2])
     expect(asked.repairs).toEqual([2])
     const final = saveItem.mock.calls.at(-1)[0]
-    expect(final.status).toBe('complete')                 // complete: everything the path needs is there
+    // Partial: the repaired stage 2 still has 5 pain points (6 to 10 asked).
+    // It is kept and shown, but an incomplete stage is not done (agent-quality F3).
+    expect(final.status).toBe('partial')
+    expect(final.stageErrors.stage2).toBe('model-incomplete')
     expect(final.stage1).toBeTruthy()
     expect(final.stage2).toBeTruthy()
     for (const k of ['stage3', 'stage4', 'stage5', 'stage6']) {
@@ -71,7 +74,35 @@ describe('the path decides which stages run (§7 test 6)', () => {
     const asked = replyPerStage()
     await runSprint(item)
     expect([...asked]).toEqual([1, 2, 3, 4, 5, 6])
-    expect(saveItem.mock.calls.at(-1)[0].status).toBe('complete')
+    expect(saveItem.mock.calls.at(-1)[0].status).toBe('partial')   // stage 2 incomplete, as above
+  })
+
+  it('later stages are not given an incomplete stage (agent-quality F3)', async () => {
+    const item = { ...base, pathPlan: planFor(['framing', 'painMap', 'concepts']) }
+    const seen = []
+    replyPerStage()
+    const impl = streamChat.getMockImplementation()
+    streamChat.mockImplementation(async function* (messages) { seen.push(messages.map((m) => m.content).join('\n')); yield* impl(messages) })
+    await runSprint(item)
+    const stage3Prompt = seen.find((t) => t.startsWith(SYSTEMS[2].slice(0, 200)))
+    expect(stage3Prompt).toBeTruthy()
+    // Stage 2's pain point ids (pp_1...) would appear in stage 3's prompt if it were passed on.
+    expect(stage3Prompt).not.toMatch(/pp_1/)
+  })
+
+  it('a full run keeps a stage you wrote yourself; only its own rerun replaces it (user, 2026-12-08)', async () => {
+    const mine = { what: 'Written by hand', who: { primary: 'Riders' } }
+    const item = { ...base, stage1: mine, provenance: { stage1: { by: 'you', at: '2026-12-08T00:00:00Z' } } }
+    const asked = replyPerStage()
+    await runSprint(item)
+    expect([...asked]).toEqual([2, 3, 4, 5, 6])
+    const last = saveItem.mock.calls.at(-1)[0]
+    expect(last.stage1).toEqual(mine)
+    expect(last.provenance.stage1.by).toBe('you')
+    saveItem.mockClear()
+    const again = replyPerStage()
+    await runSprint(item, null, null, { only: ['stage1'] })
+    expect([...again]).toEqual([1])
   })
 
   it('a project with no saved path (made before paths) still runs all six', async () => {

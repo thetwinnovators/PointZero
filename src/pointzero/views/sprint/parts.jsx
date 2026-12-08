@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import ChatMessage from '../../ui/Markdown.jsx'
+import { splitTopic } from '../../core/interviewAnswers.js'
 import DictateButton from '../../ui/DictateButton.jsx'
 import { questionBlocks } from '../../core/answerBlocks.js'
 import { classifyFreshness } from '../../core/freshness.js'
@@ -145,7 +146,7 @@ export function GeneratedActions({ pzId, value, origin, generating, disabled, on
 export function GeneratedField({
   pzId, title, icon, description, value, onChange, onGenerate, onStop,
   generating, busyText, generateLabel, regenerateLabel = 'Regenerate', editLabel = 'Edit', placeholder, disabled, rows = 8, extraActions, reviewTarget = null, badge = null, origin = null, previewOpen = true, previewColumns = false, bare = false, readFirst = false, summary = null,
-  headless = false, editing: editingProp, onEditing, readAsDocument = false, formatted = false,
+  headless = false, editing: editingProp, onEditing, readAsDocument = false, formatted = false, questions = null,
 }) {
   const id = useId()
   const [preview, setPreview] = useState(previewOpen)
@@ -197,11 +198,26 @@ export function GeneratedField({
         // Read first: the answers formatted, one question per cell, two columns on wide screens, row by row (1 2 / 3 4).
         <div data-pz-id="sprint.generated.text" data-pz-entity-id={pzId} data-pz-review-target={reviewTarget ?? undefined}
           className={`grid gap-4 ${blocks.length > 1 ? 'md:grid-cols-2 2xl:grid-cols-3' : previewColumns ? TWO_COLUMNS : ''}`}>
-          {blocks.map((b, i) => (
-            <div key={i} className="min-w-0 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none [&_li]:text-ink/80 [&_p]:text-ink/80 [&_p>strong:only-child]:text-lead [&_p>strong:only-child]:text-title [&_li>strong]:text-heading">
-              <ChatMessage content={b} />
-            </div>
-          ))}
+          {blocks.map((b, i) => {
+            // The question on top, bigger and bold, then the answer (user, 2026-12-07).
+            const m = questions ? /^\s*\**\s*Q(\d+)\s*[:.)]\s*\**\s*/i.exec(b) : null
+            const q = m ? questions.find((x) => x.n === Number(m[1])) : null
+            const { topic, question } = q ? splitTopic(q.text) : {}
+            return (
+              <div key={i} className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-page px-5 py-4 [&_p]:max-w-none [&_ul]:max-w-none [&_li]:text-ink/80 [&_p]:text-ink/80 [&_p>strong:only-child]:text-lead [&_p>strong:only-child]:text-title [&_li>strong]:text-heading">
+                {q && (
+                  <div className="flex flex-col gap-1">
+                    <p className="flex gap-2 text-body font-normal text-ink">
+                      <span className="font-data" aria-hidden="true">{String(q.n).padStart(2, '0')}</span>
+                      {topic && <span>{topic}:</span>}
+                    </p>
+                    <h4 className="text-lead font-bold text-heading">{question}</h4>
+                  </div>
+                )}
+                <ChatMessage content={q ? b.slice(m[0].length) : b} />
+              </div>
+            )
+          })}
         </div>
       ) : (
       // Dictate inside the box, as on every long box (user, 2026-12-04).

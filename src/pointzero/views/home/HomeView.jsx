@@ -33,6 +33,7 @@ import { startSample } from '../../core/startSample.js'
 import { GraduationCap, Pencil } from 'lucide-react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import StepTimeline from './StepTimeline.jsx'
+import { phasesForIntents } from '../../core/clientIdea.js'
 import { TypeTag, Question, PeekPanel, QuestionsSkeleton } from './StartQuestions.jsx'
 import PathScreen from '../path/PathScreen.jsx'
 import { buildPath, pathPlanOf, timeBox, timeBoxFor } from '../../core/pathBuilder.js'
@@ -61,11 +62,11 @@ import { ZERO } from '../../design/components/logoPaths.js'
 const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx'))
 
 const IDEA_STEPS = [
-  { n: 1, phase: 'Define', who: 'You', text: 'Say what you are figuring out and answer a few quick questions.' },
-  { n: 2, phase: 'Analyse', who: 'PointZero', text: 'The problem, pain points, solutions, feasibility, a scorecard and a report.' },
-  { n: 3, phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Only if you allow web research.' },
-  { n: 4, phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
-  { n: 5, phase: 'Build', who: 'PointZero', text: 'A PRD, a technical specification and exports.' },
+  { n: 1, key: 'define', phase: 'Define', who: 'You', text: 'Say what you are figuring out and answer a few quick questions.' },
+  { n: 2, key: 'analyse', phase: 'Analyze', who: 'PointZero', text: 'The problem, pain points, solutions, feasibility, a scorecard and a report.' },
+  { n: 3, key: 'analyse', phase: 'Web research', who: 'PointZero', text: 'Recent sources from the web, for you to confirm.', research: true, offText: 'Only if you allow web research.' },
+  { n: 4, key: 'decide', phase: 'Decide', who: 'You', text: 'Read the score, the evidence behind it and the verdict; set what happens next.' },
+  { n: 5, key: 'build', phase: 'Build', who: 'PointZero', text: 'A PRD, a technical specification and exports.' },
 ]
 const CLIENT_STEPS = CD_PHASES.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
 
@@ -289,7 +290,14 @@ export default function HomeView() {
   const statementError = (tried || touched) && check.errors.statement
   const titleCheck = validateNewSprint({ title: effectiveTitle, statement })
   const canStart = asClient ? check.ok : titleCheck.ok
-  const steps = asClient ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
+  // "How it runs" shows the path the picked intents make (user, 2026-12-07,
+  // approved for this block only); nothing picked keeps the neutral steps.
+  const chosen = useMemo(() => phasesForIntents(intents), [intents])
+  const steps = chosen?.client
+    ? chosen.phases.map((p) => ({ n: p.n, phase: p.label, who: p.who, text: p.purpose }))
+    : chosen
+      ? IDEA_STEPS.filter((x) => x.key === 'define' || chosen.keys.has(x.key)).map((x, i) => ({ ...x, n: i + 1, off: x.research && !research }))
+      : asClient ? CLIENT_STEPS : IDEA_STEPS.map((x) => ({ ...x, off: x.research && !research }))
 
   function goQuestions() {
     setTried(true)
@@ -399,7 +407,7 @@ export default function HomeView() {
         {/* The tagline above the heading was removed (user, 2026-12-03); it stays in the footer. */}
         {/* The title says what each step is for (user, 2026-12-03); the final mark stays teal. */}
         {step === 'start' && <p className="text-h1 font-medium text-ink/80">{greetingFor(session?.name)}</p>}
-        <h1 ref={heading} className="outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
+        <h1 ref={heading} className="pz-gradient-text outline-none text-balance text-display font-semibold tracking-[-0.025em] text-heading md:text-[56px] md:leading-[60px]">{PAGE_TITLES[step].text}<span className="pz-teal-dot">{PAGE_TITLES[step].mark}<span aria-hidden="true">{PAGE_TITLES[step].mark}</span></span></h1>
         <p className="mx-auto mb-6 max-w-[960px] text-h3 font-normal text-heading">{PAGE_TITLES[step].lead}</p>
       </div>
 
@@ -660,6 +668,12 @@ export default function HomeView() {
       <section aria-labelledby="how-heading" className="flex flex-col gap-5 pt-6">
         <h2 id="how-heading" className="text-center text-h2 tracking-[-0.01em] text-heading">{asClient ? 'How client discovery runs' : 'How it runs'}</h2>
         <StepTimeline steps={steps} label={asClient ? 'The phases of client discovery' : `The steps of ${PROJECT_TYPES[type].label.toLowerCase()}`} />
+        <p className="text-center text-body text-ink-soft">
+          {chosen ? 'Your path, from what you picked. ' : 'The usual steps. Pick what you want to do to see your path. '}
+          <a href="#home-examples" data-pz-id="home.how.switch" onClick={(e) => { e.preventDefault(); document.getElementById('home-examples')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }}>
+            {chosen ? 'Change it' : 'Pick now'}
+          </a>
+        </p>
       </section>
     </div>
     </TechFrame>

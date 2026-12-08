@@ -114,13 +114,13 @@
     {
       "id": "frame.intake.basis",
       "label": "Where it came from",
-      "description": "The choices under a filled field: From the client, Public source, Assumed, Assumed by AI.",
-      "does": "Records where the fact came from. From the client and Public source count as known; Assumed and Assumed by AI do not. Assumed by AI marks a guess the model made that nobody has checked yet.",
+      "description": "The choices in the menu that the chip beside a filled field opens: From client, Public source, Assumed, AI assumed.",
+      "does": "Records where the fact came from. From client and Public source count as known; Assumed and AI assumed do not. AI assumed marks a guess the model made that nobody has checked yet.",
       "affects": "The tracker's Known percentage and its counts.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Choose From the client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief. Assumed by AI is chosen for the model's guesses; change it once you have checked one.",
+      "help": "Choose From client when they told you, Public source when you read it somewhere you can cite, and Assumed when it is your own belief. AI assumed is chosen for the model's guesses; change it once you have checked one.",
       "explain": "Keeping known facts apart from assumptions is what makes later hypotheses honest: an assumption is something to check with the client."
     },
     {
@@ -139,7 +139,7 @@
       "id": "frame.fill-brief",
       "label": "Fill from the brief",
       "description": "The Fill from the brief button at the top of Frame.",
-      "does": "Reads the client's files that Agent .0 may read, and fills the Frame facts they state, each marked From the client with the file as its source.",
+      "does": "Reads the client's files that Agent .0 may read, and fills the Frame facts they state, each marked From client with the file as its source.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -172,7 +172,7 @@
       "id": "frame.brief-problem.use",
       "label": "Use it",
       "description": "Uses the brief's problem statement.",
-      "does": "Makes it the problem in your words and the project's problem statement, marked From the client.",
+      "does": "Makes it the problem in your words and the project's problem statement, marked From client.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -198,8 +198,31 @@
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Check the fact against that file.",
+      "help": "Check the fact against that file. Point at the line to see the full file name.",
       "explain": "Written by Fill from the brief."
+    },
+    {
+      "id": "frame.intake.basis.chip",
+      "label": "Where it came from",
+      "description": "The chip beside a filled field's label: From client, Public source, Assumed, AI assumed or Unknown.",
+      "does": "Shows where the fact came from and opens a short menu to change it.",
+      "affects": "The tracker's Known percentage and its counts.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Select the chip, then choose From client, Public source, Assumed or AI assumed.",
+      "explain": "Unknown shows when the answer only says it is missing, such as Not specified."
+    },
+    {
+      "id": "frame.intake.missing",
+      "label": "Answer missing",
+      "description": "The note under a field whose answer only says it is missing.",
+      "does": "Explains why the field counts as Unknown.",
+      "appearsOn": [
+        "page.client.frame"
+      ],
+      "help": "Ask the client, then replace the text with their answer.",
+      "explain": "Answers such as Not specified or TBC count as Unknown, so the tracker lists them as worth finding out."
     },
     {
       "id": "frame.guess.stop",
@@ -353,11 +376,11 @@
       "id": "frame.intake.guessed",
       "label": "Guessed by the model",
       "description": "A note at the top of a Frame section that holds the model's guesses.",
-      "does": "Says that the fields marked Assumed by AI were guessed by the model and need checking with the client. It goes when no field in the section is marked Assumed by AI.",
+      "does": "Says that the fields marked AI assumed were guessed by the model and need checking with the client. It goes when no field in the section is marked AI assumed.",
       "appearsOn": [
         "page.client.frame"
       ],
-      "help": "Check each field marked Assumed by AI with the client, edit it, then choose where it came from.",
+      "help": "Check each field marked AI assumed with the client, edit it, then choose where it came from.",
       "explain": "A guess is the model's, not a fact: it stays Assumed and is not counted as known."
     },
     {
@@ -398,7 +421,7 @@
       "id": "frame.tracker",
       "label": "What you know",
       "description": "The panel on the right of Frame.",
-      "does": "Shows how much of the intake is known, how many facts are in each state (From the client, Public source, Assumed, Unknown), and the three facts most worth finding out.",
+      "does": "Shows how much of the intake is known, how many facts are in each state (From client, Public source, Assumed, Unknown), and the three facts most worth finding out.",
       "appearsOn": [
         "page.client.frame"
       ],
@@ -471,6 +494,20 @@
       ],
       "help": "Hypotheses open the register; other items open their phase.",
       "explain": "Nothing is changed."
+    },
+    {
+      "id": "client.assumptions.status",
+      "label": "Status",
+      "description": "The status badge at the start of each row in the Still to check list. It is a picker.",
+      "does": "Sets what backs the item: Hypothesis, Client-reported, Sourced, Validated or Invalidated, and saves it at once.",
+      "appearsOn": [
+        "page.client.frame",
+        "page.client.business",
+        "page.client.users",
+        "page.client.validate"
+      ],
+      "help": "Validated and Invalidated take the item off the list, since it is no longer open.",
+      "explain": "Only you set Validated or Invalidated; the change is recorded in the item's history."
     },
     {
       "id": "client.assumptions.close",

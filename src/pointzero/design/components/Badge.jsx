@@ -7,7 +7,7 @@ import { ClipboardList } from 'lucide-react'
 import { VERDICTS, STATUSES } from './badgeTables.js'
 
 // A fill, no outline: the border is transparent so the size holds and high-contrast mode still draws it.
-const CHIP = 'inline-flex items-center gap-1 rounded-pill border border-transparent px-2 h-5 text-chip whitespace-nowrap'
+const CHIP = 'inline-flex items-center gap-1 rounded-pill border border-transparent px-2 h-5 text-caption whitespace-nowrap'
 
 /**
  * `provisional` (a reason string): the verdict rests on input the person has

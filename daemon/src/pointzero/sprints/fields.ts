@@ -44,8 +44,10 @@ export interface FieldSpec {
 // 16: pathPlan (One Start, P3).
 // 17: outputStatus (One Start, P4).
 // 18: clientResearch (Research the client).
+// 19: proposal (the client proposal deck, its versions and its approval).
+// 20: questionsToAsk, questionRuns (Questions to ask, validation plan).
 // Upgrades are in db.ts.
-export const SCHEMA_VERSION = 18
+export const SCHEMA_VERSION = 20
 
 export const FIELDS: readonly FieldSpec[] = [
   { key: 'id',                  column: 'id',                    kind: 'text', required: true },
@@ -201,6 +203,14 @@ export const FIELDS: readonly FieldSpec[] = [
   // ── Schema 18 ── Research the client (src/pointzero/core/clientResearch.js):
   // { ranAt, queries, results, suggestions, problem } from the last search.
   { key: 'clientResearch',      column: 'client_research_json',  kind: 'json', empty: null },
+  // ── Schema 19 ── The client proposal (src/pointzero/core/proposal.js): the
+  // draft deck, its last versions, and who approved which version when.
+  { key: 'proposal',            column: 'proposal_json',         kind: 'json', empty: null },
+  // ── Schema 20 ── Questions to ask (src/pointzero/core/questions.js): the
+  // questions for the client meeting with their answers, and Agent .0's last
+  // drafting runs (raw answer and what was refused).
+  { key: 'questionsToAsk',      column: 'questions_to_ask_json', kind: 'json', empty: [], sqlDefault: "'[]'" },
+  { key: 'questionRuns',        column: 'question_runs_json',    kind: 'json', empty: [], sqlDefault: "'[]'" },
 ]
 
 export const FIELD_KEYS: ReadonlySet<string> = new Set(FIELDS.map((f) => f.key))

@@ -45,3 +45,14 @@ export function proposeTitle(statement, maxWords = 8) {
   const title = cut.charAt(0).toUpperCase() + cut.slice(1)
   return words.length > maxWords ? `${title}…` : title
 }
+
+/**
+ * The problem statement's length against what the local model reads well
+ * (UX review F2, 2026-12-07). A whole pasted document crowded the analysis
+ * prompt to three times the model's context, and the stages failed.
+ */
+export const PROBLEM_WORDS = 600
+export function problemLength(text) {
+  const words = String(text ?? '').trim().split(/\s+/).filter(Boolean).length
+  return { words, limit: PROBLEM_WORDS, tooLong: words > PROBLEM_WORDS }
+}

@@ -18,26 +18,19 @@ import { guessIntake } from './guessIntake.js'
 import { fillFromBrief } from './fillFromBrief.js'
 import { takeBriefProblem } from '../../core/briefFill.js'
 import { TextArea, TextField, Checkbox } from '../../design/components/Field.jsx'
-import { Segmented } from '../../design/components/Misc.jsx'
 import { Section } from '../sprint/parts.jsx'
 import AttachmentsPanel from '../sprint/AttachmentsPanel.jsx'
 import { attachmentInfo } from '../../core/api.js'
 import { markYou } from '../../core/provenance.js'
 import {
-  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS, maskClient,
+  INTAKE_GROUPS, INTAKE_FIELDS, basisOf, clientProjectTitle, DEFAULT_ALIAS, maskClient, isNonAnswer,
 } from '../../core/clientDiscovery.js'
+import { SourcePicker, SourceLine } from './SourcePicker.jsx'
 import KnownTracker from './KnownTracker.jsx'
 import ClientResearch from './ClientResearch.jsx'
 import BasisBadge from './BasisBadge.jsx'
 import { focusIntake } from './focusIntake.js'
 import { SectionLook } from '../sprint/sectionLook.js'
-
-const BASIS_OPTIONS = [
-  { value: 'known-client', label: 'From the client' },
-  { value: 'known-public', label: 'Public source' },
-  { value: 'assumed', label: 'Assumed' },
-  { value: 'assumed-ai', label: 'Assumed by AI' },
-]
 
 const now = () => new Date().toISOString()
 
@@ -67,7 +60,7 @@ export default function FramePhase({ s }) {
     delete rest.at
     s.save({ ...s.latest.current, knownUnknown: { ...cur, [key]: { ...rest, ...patch } }, updatedAt: now() })
   }
-  /** Assumed by AI (user, 2026-12-02) is Assumed with the model's mark; the other choices clear the mark. */
+  /** AI assumed (user, 2026-12-02) is Assumed with the model's mark; the other choices clear the mark. */
   const setBasis = (key, v) => (v === 'assumed-ai' ? setState(key, { state: 'assumed', by: 'model', at: now() }) : setState(key, { state: v }))
 
   /** Guess the rest (core/intakeGuess.js): the model fills the empty fields as Assumed, for you to check. */
@@ -100,7 +93,7 @@ export default function FramePhase({ s }) {
       else {
         if (r.offer) setOffer({ text: r.offer, names: r.names })
         showToast({ severity: 'success', title: r.filled.length ? `${r.filled.length} ${r.filled.length === 1 ? 'field' : 'fields'} filled from the brief` : 'The brief has a problem statement for you',
-          body: `Marked From the client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Frame.' : ''}`, durationMs: 8000 })
+          body: `Marked From client, with ${r.names.length === 1 ? 'the file' : 'the files'} as the source. Check each against the brief.${r.offer ? ' Its problem statement is shown at the top of Frame.' : ''}`, durationMs: 8000 })
       }
       return r
     } finally {
@@ -194,13 +187,13 @@ export default function FramePhase({ s }) {
         <SectionLook.Provider value="panel">
         {INTAKE_GROUPS.map((g) => (
           <Section key={g.key} id={`frame-${g.key}`} title={g.title}>
-            {/* Three columns on wide screens (user, 2026-12-05: "3column layout"),
-                two on medium, one on narrow; long answers and notes take the full row. */}
-            <div className="grid grid-cols-1 items-start gap-x-6 gap-y-5 md:grid-cols-2 2xl:grid-cols-3">
+            {/* Two columns from medium screens up (user, 2026-12-07: "2 column design";
+                was three on wide), one on narrow; long answers and notes take the full row. */}
+            <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 md:grid-cols-2">
               {INTAKE_FIELDS.some((f) => f.group === g.key && isGuess(item, f.key)) && (
                 <p data-pz-id="frame.intake.guessed" role="note" className="col-span-full flex items-start gap-2 rounded-md border border-copilot bg-copilot-tint px-3 py-2 text-body text-ink">
                   <PointIcon size={16} className="mt-1 shrink-0 text-primary" />
-                  <span>Fields marked Assumed by AI were guessed by the model. Check each one with the client, then say where it came from.</span>
+                  <span>Fields marked AI assumed were guessed by the model. Check each one with the client, then say where it came from.</span>
                 </p>
               )}
               {INTAKE_FIELDS.filter((f) => f.group === g.key).map((f) => {
@@ -208,12 +201,19 @@ export default function FramePhase({ s }) {
                 const state = basisOf(item, f.key)
                 const Input = f.multiline ? TextArea : TextField
                 const empty = !value.trim()
+                const missing = !empty && isNonAnswer(value)
+                const stored = ku[f.key]?.state
+                const chosen = isGuess(item, f.key) ? 'assumed-ai' : (stored && stored !== 'unknown' ? stored : 'assumed')
                 return (
                   <div key={f.key} className={`flex min-w-0 flex-col gap-2 ${f.multiline ? 'col-span-full' : ''}`}>
                     <Input
                       pzId="frame.intake.field"
                       data-pz-entity-id={f.key}
                       label={f.label}
+                      // Where it came from: one chip beside the label (UX review X1, user 2026-12-08).
+                      aside={empty
+                        ? <BasisBadge state="unknown" short />
+                        : <SourcePicker pzId="frame.intake.basis" fieldLabel={f.label} value={chosen} unknown={missing} onChange={(v) => setBasis(f.key, v)} />}
                       required={!!f.required}
                       rows={f.multiline ? 3 : undefined}
                       value={value}
@@ -225,24 +225,11 @@ export default function FramePhase({ s }) {
                       onBlur={() => settle(f.key)}
                       className={f.multiline ? 'resize-y' : ''}
                     />
-                    <div className="flex flex-wrap items-center gap-2">
-                      {empty ? (
-                        <BasisBadge state="unknown" />
-                      ) : (
-                        <>
-                          <span className="text-caption font-normal text-ink-soft" id={`basis-${f.key}`}>Where it came from:</span>
-                          <Segmented
-                            pzId="frame.intake.basis"
-                            label={`Where "${f.label}" came from`}
-                            value={isGuess(item, f.key) ? 'assumed-ai' : state}
-                            options={BASIS_OPTIONS}
-                            onChange={(v) => setBasis(f.key, v)}
-                          />
-                        </>
-                      )}
-                    </div>
-                    {!empty && state === 'known-client' && ku[f.key]?.source && (
-                      <p data-pz-id="frame.intake.brief-source" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">Source: {ku[f.key].source}</p>
+                    {missing && (
+                      <p data-pz-id="frame.intake.missing" data-pz-entity-id={f.key} className="text-caption font-normal text-ink-soft">This only says the answer is missing, so it counts as Unknown. Ask the client.</p>
+                    )}
+                    {!empty && !missing && state === 'known-client' && ku[f.key]?.source && (
+                      <SourceLine pzId="frame.intake.brief-source" entityId={f.key} source={ku[f.key].source} />
                     )}
                     {!empty && state === 'known-public' && (
                       <TextField

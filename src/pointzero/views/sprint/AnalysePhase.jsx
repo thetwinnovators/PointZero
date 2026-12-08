@@ -170,17 +170,50 @@ function RunBar({ s, tab, onView, next, part = 'all' }) {
 }
 
 /** A stage's slot: its content, or why it is empty and a retry. */
+/**
+ * A stage that failed says so above whatever it left behind (UX review F1,
+ * 2026-12-07): a failed run used to show its half-read output as if it were a
+ * result. Retry runs that one stage; when the prompt overflowed the model,
+ * Shorten the problem goes to Define.
+ */
+function StageFailure({ s, st }) {
+  const { item } = s
+  const isRunning = s.running || item.status === 'running'
+  const ctx = item.contextWarnings?.[st.key] ?? Object.values(item.contextWarnings ?? {}).find(Boolean)
+  return (
+    <div role="alert" data-pz-id="analyse.stage.failed" data-pz-entity-id={st.key} className="flex flex-col gap-3 rounded-md border border-drop-accent bg-drop-tint p-4">
+      <p className="flex items-start gap-2 text-body font-semibold text-heading">
+        <AlertTriangle size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-drop-accent" aria-hidden="true" />
+        {st.label} did not finish on the last run.
+      </p>
+      <p className="text-body text-ink">
+        {STAGE_ERROR_TEXT[st.error] ?? STAGE_ERROR_TEXT.missing}
+        {ctx ? ` The prompt was about ${ctx.estimatedTokens} tokens and the model reads ${ctx.numCtx}, so a shorter problem statement is the likeliest fix.` : ''}
+        {' '}Anything shown below is from an earlier or incomplete run; check it before you rely on it.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button pzId="analyse.stage.failed.retry" data-pz-entity-id={st.key} variant="secondary" size="sm" icon={RotateCcw}
+          onClick={() => s.run({ only: [st.key] })} disabled={isRunning || !!s.generating}>Retry this stage</Button>
+        {ctx && <Button pzId="analyse.stage.failed.shorten" variant="tertiary" size="sm" to={`/sprints/${item.id}?phase=define`}>Shorten the problem</Button>}
+      </div>
+    </div>
+  )
+}
+
 function StageSlot({ s, keys, children }) {
   const { item } = s
   const has = keys.some((k) => item[k] != null)
+  const isRunning = s.running || item.status === 'running'
+  const states = stageStates(item, { running: isRunning })
+  const broken = states.find((x) => keys.includes(x.key) && (x.state === 'failed' || x.state === 'empty'))
   if (has) {
     const origin = combinedOrigin(item, keys)
     // The pill sits inside the panels it labels (user, 2026-12-06), so StageSlot
     // passes it down instead of drawing it above them.
-    return <AIContent origin={origin}>{typeof children === 'function' ? children(<OriginChip origin={origin} />) : (<div className="flex flex-col gap-2"><OriginChip origin={origin} />{children}</div>)}</AIContent>
+    const body = <AIContent origin={origin}>{typeof children === 'function' ? children(<OriginChip origin={origin} />) : (<div className="flex flex-col gap-2"><OriginChip origin={origin} />{children}</div>)}</AIContent>
+    return broken ? <div className="flex flex-col gap-4"><StageFailure s={s} st={broken} />{body}</div> : body
   }
-  const isRunning = s.running || item.status === 'running'
-  const st = stageStates(item, { running: isRunning }).find((x) => x.key === keys.at(-1))
+  const st = states.find((x) => x.key === keys.at(-1))
   return (
     <div className="flex flex-col items-start gap-2 rounded-md border border-dashed border-ink-muted p-4">
       <p className="text-body text-ink">
@@ -326,6 +359,9 @@ export default function AnalysePhase({ s, next }) {
               placeholder="Research competitors, or paste your own notes."
               disabled={!!s.generating && s.generating !== 'competitiveResearch'}
               rows={14}
+              // Once Agent .0 has written it, only the formatted result shows (user, 2026-12-07); Edit opens the text box.
+              formatted
+              previewColumns   // two columns (user, 2026-12-07)
             />
           )}
         </div>

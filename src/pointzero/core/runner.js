@@ -15,6 +15,7 @@ import { contextPressure }     from '../lib/llm/context.js'
 import { recompute }           from './evidenceOps.js'
 import { markAI }              from './provenance.js'
 import { pathStagesOf }        from './stageMeta.js'
+import { loadFileKnowledge }   from './fileKnowledge.js'
 
 // Stage problems are recorded on the item (stageErrors) for the UI; this is
 // the developer-facing trace of the same event.
@@ -113,11 +114,20 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   // the others keep what they have. A project without a path needs all six.
   const needed = pathStagesOf(item)
   if (!retry && needed.length === 0) throw new Error('Your path has no analysis stages to run. Add one with Edit path.')
-  const selected = retry
+  // A stage you wrote yourself stays on a full run and feeds the later ones;
+  // only that stage's own rerun replaces it (user, 2026-12-08).
+  const yours = retry ? [] : STAGES.map((s) => s.key).filter((k) => item.provenance?.[k]?.by === 'you' && item[k] != null)
+  let selected = retry
     ? new Set(STAGES.map((s) => s.key).filter((k) => only.includes(k)))
     : needed.length < STAGES.length ? new Set(needed) : null
   if (retry && selected.size === 0) throw new Error(`Unknown stage: ${only.join(', ')}`)
+  if (yours.length) {
+    selected = new Set([...(selected ?? STAGES.map((s) => s.key))].filter((k) => !yours.includes(k)))
+    if (selected.size === 0) throw new Error('You wrote every stage on this path yourself, so there is nothing for the analysis to run.')
+  }
   const statusBefore = item.status
+  // The notes on this project's files, fresh, for every stage (a run can start before the project page loads them).
+  await loadFileKnowledge(item.id)
 
   // ── Initial save — mark as running ────────────────────────────────────────
   await saveItem({
@@ -136,12 +146,16 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
   // Stages the model wrote on this run: they are AI content (provenance.js).
   const aiDone      = []
   const aiOrigin    = () => markAI(item, aiDone, { model: OLLAMA_CONFIG.model, via: 'analysis' }).provenance
+  // Stages whose answer did not pass their check: shown, never built on (agent-quality F3).
+  const incomplete  = new Set()
+  const usable      = () => Object.fromEntries(Object.entries(stageData).filter(([k]) => !incomplete.has(k)))
   if (selected) {
     // Stages not being retried keep what they have, and feed the ones that are.
     for (const { key } of STAGES) {
       if (selected.has(key)) continue
       stageData[key]   = item[key] ?? null
       stageErrors[key] = item.stageErrors?.[key] ?? null
+      if (stageErrors[key]) incomplete.add(key)
       if (item.stageRaw?.[key] != null) stageRaw[key] = item.stageRaw[key]
     }
   }
@@ -155,7 +169,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       onProgress?.(`Stage ${n}: ${label}…`)
 
       // Build messages for this stage, passing all prior parsed data as context
-      const messages = buildStageMessages(n, item, stageData)
+      const messages = buildStageMessages(n, item, usable())
 
       // §3 — warn if the prompt is approaching the context window limit
       const pressure = warnIfContextTight(messages, OLLAMA_CONFIG.numCtx, `stage${n}`)
@@ -165,7 +179,19 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       // Ask through the model-call layer (F-2): structured output where the
       // stage has a schema, the stage's parser as the check, one repair.
       const meta = {}
-      const { rawText } = await callStage({ n, key, label, extract, messages, signal, meta })
+      let rawText
+      try {
+        ;({ rawText } = await callStage({ n, key, label, extract, messages, signal, meta }))
+      } catch (err) {
+        if (err?.name !== 'PromptCutError') throw err
+        // Ollama cut the prompt (agent-quality F1): the answer lost its
+        // instructions, so the stage failed. Later stages run without it.
+        stageErrors[key] = 'prompt-cut'
+        stageRaw[key]    = ''
+        stageData[key]   = null
+        captureError({ type: 'sprint.stage-prompt-cut', message: `${key}: ${err.message}`, source: 'runner.js' })
+        continue
+      }
 
       if (signal?.aborted) throw new DOMException('Cancelled by user', 'AbortError')
 
@@ -192,6 +218,9 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
       // 1–3 KB at the 4096-token context ceiling.
       stageRaw[key]    = rawText
       if (stageData[key] != null) aiDone.push(key)
+      // An incomplete answer is kept and shown as failed, but it is not done
+      // and later stages do not build on it (agent-quality F3).
+      if (status !== 'success') incomplete.add(key)
 
       if (status !== 'success') {
         captureError({
@@ -238,7 +267,7 @@ export async function runSprint(item, onProgress, signal, { only } = {}) {
 
     // §4.2 — Reflect completeness honestly: partial run if any stage the
     // path needs failed. Stages outside the path do not count (CP-8).
-    const neededDone = needed.filter((k) => stageData[k] != null).length
+    const neededDone = needed.filter((k) => stageData[k] != null && !incomplete.has(k)).length
     const finalStatus = neededDone === needed.length ? 'complete' : 'partial'
 
     // ── Extract top-level convenience fields ──────────────────────────────

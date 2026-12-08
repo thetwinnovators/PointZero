@@ -51,7 +51,7 @@ import { SprintService } from './sprints/service.js'
 import { registerSprintRoutes } from './sprints/routes.js'
 import { CopilotAudit, registerCopilotRoutes } from './copilot/audit.js'
 import { AttachmentStore, registerAttachmentRoutes } from './attachments/store.js'
-import { IdeaScout } from './sprints/ideaScout.js'
+import { IdeaScout, scoutMayRead, SCOUT_TEMPERATURE } from './sprints/ideaScout.js'
 import { OllamaClient } from './llm/ollama.js'
 import { callModel } from './llm/callModel.js'
 import { ModelSetting, registerModelRoutes } from './llm/modelSetting.js'
@@ -60,6 +60,7 @@ import { ResearchService } from './research/service.js'
 import { ResearchRunner } from './research/runner.js'
 import { registerResearchRoutes } from './research/routes.js'
 import { registerPreferenceRoutes } from './preferences.js'
+import { registerProposalSettingsRoutes } from './proposalSettings.js'
 import { fetchPageDate } from './research/pageDate.js'
 import { registerSpeechModelRoutes } from './speech/models.js'
 import { CoverService, registerCoverRoutes } from './covers/unsplash.js'
@@ -247,6 +248,7 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
   // Files attached to sprints (5d). Files of deleted sprints go at start-up.
   const attachments = new AttachmentStore(svc.db, home)
   attachments.prune((id) => !!svc.getItem(id))
+  attachments.reextract().catch(() => 0)
   // Before any request: sprints from the previous product, once.
   const legacyImport = legacyDbPath === false ? null
     : await importLegacySprints({ db: svc.db, home, ...(legacyDbPath ? { legacyDbPath } : {}) })
@@ -282,13 +284,16 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
 
   // Idea Scout works from PointZero's own sprints: they stand in for the
   // documents and saved research it would otherwise read as evidence.
+  // Never client projects (agent-quality F5): one client's facts must not
+  // reach another project, and Scout's own drafts are not evidence either,
+  // or each run would blend the blends of the last.
   const ideaScout = new IdeaScout({
     loadState: async () => null,
     listDocuments: () => svc.listItems({ limit: 200 })
-      .filter((i: any) => i.status !== 'proposed' && i.source !== 'practice')   // practice sprints are sample data
+      .filter((i: any) => scoutMayRead(i))
       .map((i: any) => ({ title: i.title, excerpt: i.shortSummary || i.problemStatement || null, tags: ['sprint'] })),
-    listVentureItems: () => svc.listItems({ limit: 200 }) as any[],
-    generate: async (prompt) => (await ollama.generate(prompt, { temperature: 0.7, timeoutMs: 180_000 })).text,
+    listVentureItems: () => (svc.listItems({ limit: 200 }) as any[]).filter((i: any) => i.projectMode !== 'client_discovery'),
+    generate: async (prompt) => (await ollama.generate(prompt, { temperature: SCOUT_TEMPERATURE, timeoutMs: 180_000 })).text,
     saveItem: (item) => { svc.upsertItem(item as any) },
     notify: (n) => { console.info(`[PointZero] ${n.title}${n.body ? ` — ${n.body}` : ''}`) },
   })
@@ -298,6 +303,8 @@ export async function createPointZeroServer(o: PointZeroOptions = {}): Promise<{
     registerSprintRoutes(api, svc, requireAuth, { scout: () => ideaScout, attachments: (id) => attachments.list(id) })
     registerResearchRoutes(api, { research, runner, sprints: svc }, requireAuth)
     registerPreferenceRoutes(api, { home }, requireAuth)
+    // Who a client proposal is from, and its rates (proposalSettings.ts).
+    registerProposalSettingsRoutes(api, { home }, requireAuth)
     registerCopilotRoutes(api, copilotAudit, requireAuth)
     // Dictation's speech model: fetched once from huggingface.co, then served from <home>/models/.
     registerSpeechModelRoutes(api, { home, requireAuth })

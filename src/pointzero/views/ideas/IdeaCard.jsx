@@ -13,7 +13,8 @@ import { intentsOf, intentsLabel } from '../../core/intents.js'
 import { Link } from 'react-router-dom'
 import { Trash2, RotateCcw, Loader2, AlertTriangle, ArrowRight, Globe, Laptop } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
-import { Card, Meter, Term } from '../../design/components/Misc.jsx'
+import { Card, Meter, Term, UnitMeter } from '../../design/components/Misc.jsx'
+import { factUnits } from '../../core/clientDiscovery.js'
 import { StatusChip, VerdictBadge, Chip } from '../../design/components/Badge.jsx'
 import { provisional } from '../../core/assumptions.js'
 import { timeAgo } from '../../core/shared.js'
@@ -47,7 +48,7 @@ export function ScoreBlock({ row, compact = false }) {
           </Term>
           {ev && (
             <Term concept="concept.evidence-coverage">
-              <Meter value={ev.fraction} label="Evidence coverage" valueText={`${ev.backed} of ${ev.total} backed`} />
+              <Meter done={ev.backed} total={ev.total} what="Pillar" label="Evidence coverage" valueText={`${ev.backed} of ${ev.total} backed`} />
             </Term>
           )}
         </div>
@@ -107,7 +108,8 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
       <div className="flex min-h-5 items-center gap-2 px-2 pt-1.5">
         {row.client ? <Building2 size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : item.researchSettings?.enabled ? <Globe size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" /> : <Laptop size={16} strokeWidth={1.5} className="text-open" aria-hidden="true" />}
         <span className="text-eyebrow uppercase tracking-wider text-ink-soft">
-          {/* What the project is for (user, 2026-12-06), then whether it searches the web. */}
+          {/* What the project is for (user, 2026-12-06), then whether it searches the web.
+              Stays 10 px (user, 2026-12-05; confirmed 2026-12-08). */}
           {intentsLabel(intentsOf(item))}{!row.client && item.researchSettings?.enabled ? ' · Web research' : ''}
         </span>
         <div className="relative z-10 -my-1.5 ml-auto flex items-center gap-1">
@@ -191,17 +193,26 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
 
       {/* The three numbers, in a row. The help buttons sit above the card's link. */}
       {row.client ? (
-        <div className="mt-auto flex flex-col gap-1.5 pt-1">
-          {/* The verdict score on every card (user, 2026-12-07). */}
-          <span className="flex items-baseline justify-between text-caption font-normal text-ink-soft" data-pz-role="verdict-score">Verdict score
-            {row.score == null
-              ? <span className="text-body text-ink">Not scored yet</span>
-              : <span className="flex items-baseline gap-0.5" data-numeric><span className="font-data text-body text-ink">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
-          </span>
-          <span className="flex items-baseline justify-between text-caption font-normal text-ink-soft">What you know<span className="font-data text-body text-ink">{row.known}%</span></span>
-          <span role="meter" aria-label="How much of the intake is known" aria-valuemin={0} aria-valuemax={100} aria-valuenow={row.known} aria-valuetext={`${row.known}% known`} className="block h-1 w-full overflow-hidden rounded-xs bg-line">
-            <span className="block h-full bg-primary" style={{ width: `${row.known}%` }} />
-          </span>
+        // Two numbers side by side over a hairline, then the hypotheses (user,
+        // 2026-12-08: "improve the card layout", no horizontal bars). What you
+        // know shows one square per fact, solid when known, dashed when not.
+        <div className="mt-auto flex flex-col gap-3 border-t border-line pt-3">
+          <div className="grid grid-cols-2 gap-x-4">
+            {/* The verdict score on every card (user, 2026-12-07). */}
+            <div className="flex min-w-0 flex-col gap-1" data-pz-role="verdict-score">
+              <span className="text-caption font-normal text-ink-soft">Verdict score</span>
+              {row.score == null
+                ? <span className="flex min-h-7 items-center text-caption font-normal text-ink">Not scored yet</span>
+                : <span className="flex min-h-7 items-baseline gap-0.5" data-numeric><span className="font-data text-h3 font-normal text-heading">{row.score}</span><span className="text-caption font-normal text-ink-soft">/100</span></span>}
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="text-caption font-normal text-ink-soft">What you know</span>
+              <span className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="font-data text-h3 font-normal text-heading" data-numeric>{row.known}%</span>
+                <UnitMeter units={factUnits(item)} cols={6} pct={row.known} label="How much of the intake is known" valueText={`${row.known}% known`} />
+              </span>
+            </div>
+          </div>
           <span className="text-caption font-normal text-ink-soft">
             {row.readiness.total} {row.readiness.total === 1 ? 'hypothesis' : 'hypotheses'}, {row.readiness.high} high priority{row.readiness.pending ? `, ${row.readiness.pending} to review` : ''}
           </span>
@@ -235,7 +246,7 @@ export default function IdeaCard({ row, onDelete, onRetry, retryBusy, index = 0 
       </div>
 
       <div className="flex items-center gap-2 px-4 pb-2 pt-1">
-        <span className="font-data text-eyebrow font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
+        <span className="font-data text-caption font-normal text-ink">{row.updatedAt ? timeAgo(row.updatedAt) : ''}</span>
         <span className="ml-auto inline-flex items-center gap-1 text-body font-semibold text-open" aria-hidden="true">
           Open project<ArrowRight size={16} strokeWidth={1.5} className="transition-transform duration-200 ease-out-soft group-hover/card:translate-x-0.5" />
         </span>

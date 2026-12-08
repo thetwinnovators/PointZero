@@ -16,7 +16,7 @@
     {
       "id": "term.phase",
       "use": "phase",
-      "definition": "One of the parts of a project. Most have Define, Analyse, Decide and Build (Decide only when the path ends in a verdict); understanding a client's needs has five: Frame, Business Understanding, Users & intents, CX & UX research, Hypotheses & validation plan.",
+      "definition": "One of the parts of a project. Most have Define, Analyze, Decide and Build (Decide only when the path ends in a verdict); understanding a client's needs has five: Frame, Business Understanding, Users & intents, CX & UX research, Hypotheses & validation plan.",
       "avoid": []
     },
     {

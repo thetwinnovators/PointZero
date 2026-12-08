@@ -1,0 +1,288 @@
+// src/pointzero/views/client/QuestionsToAsk.jsx — "Questions to ask", the last
+// section of the Hypotheses & validation plan tab, under the Register
+// (questions-to-ask/PLAN.md and mockup, approved 2026-12-08).
+//
+// Each question comes from a gap code found in the project. You can write
+// your own, or have Agent .0 draft them; its drafts wait for you. Priority and
+// evidence are computed; an answer moves a hypothesis only through the
+// register's own rules. "Take to the meeting" prints what the filters show.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { CheckCheck, Download, MessagesSquare, PenLine, Plus, Printer, Square, X } from 'lucide-react'
+import Button from '../../design/components/Button.jsx'
+import { PointIcon } from '../../design/components/Logo.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
+import { Generating } from '../../design/components/Generating.jsx'
+import { EmptyState, Segmented } from '../../design/components/Misc.jsx'
+import { showToast } from '../../ui/toastStore.js'
+import { hypothesisRefs, withRefs } from '../../core/hypotheses.js'
+import {
+  AUDIENCES, Q_TYPES, PRIORITY_ORDER, audienceLabel, questionsOf, isDraft, summary, filterQuestions, groupQuestions, supportsChoices, gapCounts, openGaps,
+  addQuestion, updateQuestion, acceptQuestion, acceptAllQuestions, removeQuestion, setQuestionStatus, recordAnswer, priorityOf,
+} from '../../core/questions.js'
+import QuestionCard from './QuestionCard.jsx'
+import QuestionForm from './QuestionForm.jsx'
+import RecordAnswer from './RecordAnswer.jsx'
+import { draftQuestions, draftFollowUps } from './draftQuestions.js'
+import { meetingHtml, downloadMeetingPdf, printMeetingSheet } from './meetingSheet.js'
+
+const SHOWN = 4
+
+function Pill({ pzId, value, pressed, onClick, label, children }) {
+  return (
+    <button type="button" data-pz-id={pzId} data-pz-entity-id={value} aria-pressed={pressed} aria-label={label} onClick={onClick}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 text-caption transition-colors duration-150 ${pressed ? 'border-primary bg-primary-tint font-semibold text-heading' : 'border-line-field bg-page text-ink hover:bg-subtle'}`}>
+      {children}
+    </button>
+  )
+}
+
+const SELECT = 'h-8 cursor-pointer rounded-xs border border-line-field bg-page px-2 text-caption text-ink'
+
+export default function QuestionsToAsk({ s, onShowHypothesis, onEditHypothesis }) {
+  const { item } = s
+  const [, setParams] = useSearchParams()
+  const refs = useMemo(() => hypothesisRefs(item), [item])
+  const [filters, setFilters] = useState({ audience: 'all', type: 'all', priority: 'all', status: 'active', supports: 'all' })
+  const [by, setBy] = useState('audience')
+  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [answering, setAnswering] = useState(null)
+  const [drafting, setDrafting] = useState(null)       // null | 'all' | an audience
+  const [following, setFollowing] = useState(null)     // the question whose follow-ups are drafting
+  const [expanded, setExpanded] = useState({})
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const abort = useRef(null)
+  useEffect(() => () => abort.current?.abort(), [])
+
+  const all = questionsOf(item)
+  const sum = summary(item)
+  const gaps = gapCounts(item)
+  const totalGaps = Object.values(gaps).reduce((a, b) => a + b, 0)
+  const hasBrief = !!String(item.clientProfile?.problemYours ?? '').trim()
+  const list = filterQuestions(item, filters)
+  const groups = groupQuestions(item, list, by).filter((g) => by === 'hypothesis' || filters.audience === 'all' || g.key === filters.audience)
+  const drafts = all.filter(isDraft)
+  const choices = supportsChoices(item)
+  const counts = Object.fromEntries(AUDIENCES.map((a) => [a.value, filterQuestions(item, { ...filters, audience: a.value }).length]))
+  const forSheet = list.filter((q) => !isDraft(q))
+
+  const save = (fn) => s.save(withRefs(fn(s.latest.current)))
+  const setFilter = (k, v) => setFilters((cur) => ({ ...cur, [k]: v }))
+
+  async function draft(audience = null) {
+    const ctrl = new AbortController()
+    abort.current = ctrl
+    setDrafting(audience ?? 'all')
+    try {
+      const r = await draftQuestions(s, { audience, signal: ctrl.signal })
+      const refused = r.refused?.length ? ` PointZero's checks refused ${r.refused.length}: ${r.refused[0].reason.toLowerCase()}` : ''
+      if (r.stopped) showToast({ severity: 'info', title: 'Drafting stopped', body: 'Nothing was added.', durationMs: 4000 })
+      else if (!r.added.length && !r.reused.length && r.problems.length) showToast({ severity: 'error', title: 'No questions drafted', body: `${r.problems[0]} Nothing is shown as a question.`, durationMs: 10000 })
+      else if (!r.added.length && !r.reused.length) showToast({ severity: 'info', title: 'No new questions', body: `${r.empty.length === AUDIENCES.length || (audience && r.empty.includes(audience)) ? 'There are no open gaps to ask about.' : 'Agent .0 wrote nothing that passed the checks.'}${refused}`, durationMs: 9000 })
+      else if (!r.added.length) showToast({ severity: 'info', title: `${r.reused.length} ${r.reused.length === 1 ? 'question' : 'questions'} taken from the research plan`, body: `Agent .0 drafted no new ones.${refused}${r.problems.length ? ` Not drafted: ${r.problems.join(' ')}` : ''}`, durationMs: 9000 })
+      else showToast({ severity: r.problems.length ? 'warning' : 'success', title: `${r.added.length} ${r.added.length === 1 ? 'question' : 'questions'} drafted${r.reused.length ? `, ${r.reused.length} from the research plan` : ''}`, body: `Review each one: accept, edit or discard it.${refused}${r.problems.length ? ` Not drafted: ${r.problems.join(' ')}` : ''}`, durationMs: 10000 })
+    } finally {
+      setDrafting(null)
+      abort.current = null
+    }
+  }
+
+  async function followUps(qid) {
+    const ctrl = new AbortController()
+    abort.current = ctrl
+    setFollowing(qid)
+    try {
+      const r = await draftFollowUps(s, qid, { signal: ctrl.signal })
+      if (r.stopped) return
+      if (r.added.length) showToast({ severity: 'success', title: `Agent .0 suggests ${r.added.length} follow-up ${r.added.length === 1 ? 'question' : 'questions'}`, body: 'They are drafts in the same audience: accept or discard them.', durationMs: 8000 })
+      else showToast({ severity: 'info', title: 'No follow-ups suggested', body: r.problem, durationMs: 8000 })
+    } finally {
+      setFollowing(null)
+      abort.current = null
+    }
+  }
+
+  async function saveAnswer(q, fields) {
+    let toEdit = []
+    await save((it) => { const r = recordAnswer(it, q.id, fields); toEdit = r.toEdit; return r.item })
+    setAnswering(null)
+    if (toEdit.length) onEditHypothesis?.(toEdit[0])
+    followUps(q.id)
+  }
+
+  const card = (q) => (
+    <QuestionCard key={q.id} item={item} q={q} refs={refs}
+      editing={editing === q.id}
+      onEdit={(open) => { setEditing(open ? q.id : null); setAdding(false) }}
+      onSave={async (fields) => { await save((it) => updateQuestion(it, q.id, fields)); setEditing(null) }}
+      onStatus={(status) => save((it) => setQuestionStatus(it, q.id, status))}
+      onAnswer={() => setAnswering(q.id)}
+      onAccept={() => save((it) => acceptQuestion(it, q.id))}
+      onDiscard={() => save((it) => removeQuestion(it, q.id))}
+      onDelete={() => save((it) => removeQuestion(it, q.id))}
+      onFollowUps={() => followUps(q.id)} followingUp={following === q.id}
+      onShowHypothesis={onShowHypothesis} />
+  )
+
+  const groupHead = (g) => {
+    const high = g.questions.filter((q) => priorityOf(item, q, refs).level === 'High').length
+    const more = by === 'audience' && gaps[g.key] > 0
+    return (
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h4 className="text-body font-semibold text-heading">{g.title}</h4>
+        <span className="text-caption text-ink-soft">{g.questions.length} {g.questions.length === 1 ? 'question' : 'questions'}{high ? `, ${high} High` : ''}</span>
+        {more && g.questions.length > 0 && !drafting && (
+          <Button pzId="validate.questions.draft-more" data-pz-entity-id={g.key} className="ml-auto" variant="tertiary" size="sm" icon={PointIcon} onClick={() => draft(g.key)}>
+            Draft more for {g.title}
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  const emptyGroup = (g) => (gaps[g.key] > 0 ? (
+    <div className="flex flex-wrap items-center gap-3">
+      <p className="text-body text-ink-soft">No questions for {g.title} yet. {gaps[g.key]} {gaps[g.key] === 1 ? 'gap' : 'gaps'} in the project could become {gaps[g.key] === 1 ? 'one' : 'questions'}.</p>
+      {!drafting && <Button pzId="validate.questions.draft-audience" data-pz-entity-id={g.key} variant="tertiary" size="sm" icon={PointIcon} onClick={() => draft(g.key)}>Draft for {g.title}</Button>}
+    </div>
+  ) : <p className="text-body text-ink-soft">No open gaps for {g.title}. Add your own question if you know of one.</p>)
+
+  return (
+    <section aria-labelledby="questions-h" data-pz-id="validate.questions" className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-0.5">
+          <h3 id="questions-h" className="text-h3 text-heading">Questions to ask</h3>
+          {all.length > 0 && (
+            <p className="text-body text-ink" data-pz-id="validate.questions.summary">
+              <b className="font-semibold">{sum.open} open</b>, {sum.answered} answered, <b className="font-semibold">{sum.high} High priority</b>{sum.drafts ? `, ${sum.drafts} ${sum.drafts === 1 ? 'draft' : 'drafts'} to review` : ''}
+            </p>
+          )}
+          <p className="text-caption font-normal text-ink-soft">Each question comes from a gap in this project: an unknown fact, an untested hypothesis, a conflict, a workflow step nobody owns, or an answer that needs a follow-up.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button pzId="validate.questions.meeting" variant="tertiary" icon={Printer} disabled={!forSheet.length} onClick={() => setSheetOpen(true)}
+            title={forSheet.length ? undefined : 'Nothing to take: add or accept a question first.'}>Take to the meeting</Button>
+          <Button pzId="validate.questions.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add my own question</Button>
+          {!drafting && (
+            <Button pzId="validate.questions.draft" variant="agent" icon={PointIcon} disabled={!hasBrief || !totalGaps}
+              title={!hasBrief ? 'Describe the problem in Frame first.' : !totalGaps ? 'There are no open gaps to ask about.' : undefined}
+              onClick={() => draft()}>Draft with Agent .0</Button>
+          )}
+        </div>
+      </div>
+
+      {(drafting || following) && (
+        <Generating label={drafting ? `Drafting questions${drafting === 'all' ? '' : ` for ${audienceLabel(drafting)}`} from the gaps in this project…` : 'Drafting follow-up questions from the answer…'}
+          action={<Button pzId="validate.questions.stop" variant="secondary" size="sm" icon={Square} onClick={() => abort.current?.abort()}>Stop</Button>} />
+      )}
+
+      {adding && (
+        <div className="rounded-md bg-page p-4 shadow-card">
+          <QuestionForm item={item} onCancel={() => setAdding(false)}
+            onSave={async (fields) => { await save((it) => addQuestion(it, fields).item); setAdding(false) }} />
+        </div>
+      )}
+
+      {!hasBrief && !all.length ? (
+        <EmptyState icon={MessagesSquare} title="Add the client's brief in Frame first"
+          action={<Button pzId="validate.questions.to-frame" variant="secondary" icon={PenLine} onClick={() => setParams((cur) => { const n = new URLSearchParams(cur); n.set('phase', 'frame'); n.delete('view'); return n })}>Go to Frame</Button>}>
+          Questions come from the gaps in what you know about the client. Describe the problem and what you know so far, then come back.
+        </EmptyState>
+      ) : !all.length ? (
+        <EmptyState icon={MessagesSquare} title={totalGaps ? 'No questions yet' : 'No open gaps found'}>
+          {totalGaps
+            ? `${totalGaps} ${totalGaps === 1 ? 'gap' : 'gaps'} in this project could become questions: ${openGaps(item).slice(0, 2).map((g) => g.about.replace(/[.:]$/, '')).join('; ')}. Draft them with Agent .0, or add your own.`
+            : 'Add hypotheses or brief facts, or add your own question.'}
+        </EmptyState>
+      ) : (<>
+        <div role="group" aria-label="Filter the questions" className="flex flex-col gap-3 rounded-xs bg-tray p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-20 text-caption font-semibold text-heading">Audience</span>
+            <Pill pzId="validate.questions.filter.audience" value="all" pressed={filters.audience === 'all'} label={`All audiences, ${list.length} ${list.length === 1 ? 'question' : 'questions'}`} onClick={() => setFilter('audience', 'all')}>All <span className="font-data">{list.length}</span></Pill>
+            {AUDIENCES.map((a) => (
+              <Pill key={a.value} pzId="validate.questions.filter.audience" value={a.value} pressed={filters.audience === a.value} label={`Audience: ${a.label}, ${counts[a.value]} ${counts[a.value] === 1 ? 'question' : 'questions'}`} onClick={() => setFilter('audience', a.value)}>
+                {a.label} <span className="font-data">{counts[a.value]}</span>
+              </Pill>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-20 text-caption font-semibold text-heading">Type</span>
+            {Q_TYPES.map((t) => (
+              <Pill key={t.value} pzId="validate.questions.filter.type" value={t.value} pressed={filters.type === t.value} label={`Type: ${t.label}`} onClick={() => setFilter('type', filters.type === t.value ? 'all' : t.value)}>
+                {t.label}
+              </Pill>
+            ))}
+            <span className="flex-1" />
+            <select data-pz-id="validate.questions.filter.priority" aria-label="Priority" className={SELECT} value={filters.priority} onChange={(e) => setFilter('priority', e.target.value)}>
+              <option value="all">Any priority</option>
+              {PRIORITY_ORDER.map((p) => <option key={p} value={p}>{p}</option>)}
+            </select>
+            <select data-pz-id="validate.questions.filter.status" aria-label="Status" className={SELECT} value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
+              <option value="active">Open and asked</option>
+              <option value="answered">Answered</option>
+              <option value="not-needed">Not needed</option>
+              <option value="all">All</option>
+            </select>
+            <select data-pz-id="validate.questions.filter.supports" aria-label="Supports" className={`${SELECT} max-w-64`} value={filters.supports} onChange={(e) => setFilter('supports', e.target.value)}>
+              <option value="all">Supports anything</option>
+              {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+            <Segmented pzId="validate.questions.group-by" label="Group by" value={by} onChange={setBy}
+              options={[{ value: 'audience', label: 'By audience' }, { value: 'hypothesis', label: 'By hypothesis' }]} />
+          </div>
+        </div>
+
+        {drafts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-body text-ink">{drafts.length} Agent .0 {drafts.length === 1 ? 'draft waits' : 'drafts wait'} for you. They count for nothing until you accept them.</p>
+            <Button pzId="validate.questions.accept-all" variant="secondary" size="sm" icon={CheckCheck} onClick={() => save((it) => acceptAllQuestions(it))}>Accept all ({drafts.length})</Button>
+          </div>
+        )}
+
+        {groups.length === 0 && <p className="text-body text-ink-soft">No questions match these filters.</p>}
+        {groups.map((g) => {
+          const open = expanded[g.key]
+          const shown = open ? g.questions : g.questions.slice(0, SHOWN)
+          return (
+            <div key={g.key} className="flex flex-col gap-3 border-t border-line pt-4" data-pz-id="validate.questions.group" data-pz-entity-id={g.key}>
+              {groupHead(g)}
+              {g.questions.length ? (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{shown.map(card)}</div>
+              ) : by === 'audience' && emptyGroup(g)}
+              {g.questions.length > SHOWN && (
+                <p className="text-caption text-ink-soft">
+                  {open ? null : `${g.questions.length - SHOWN} more in ${g.title}. `}
+                  <button type="button" data-pz-id="validate.questions.show-all" data-pz-entity-id={g.key} className="font-semibold text-primary underline-offset-2 hover:underline"
+                    onClick={() => setExpanded((cur) => ({ ...cur, [g.key]: !open }))}>{open ? 'Show fewer' : `Show all ${g.questions.length}`}</button>
+                </p>
+              )}
+            </div>
+          )
+        })}
+      </>)}
+
+      {answering && all.find((q) => q.id === answering) && (
+        <RecordAnswer item={item} q={all.find((q) => q.id === answering)} refs={refs} onClose={() => setAnswering(null)}
+          onSave={(fields) => saveAnswer(all.find((q) => q.id === answering), fields)} />
+      )}
+
+      {sheetOpen && (
+        <Dialog open pzId="validate.questions.meeting-dialog" onClose={() => setSheetOpen(false)} width="max-w-[880px]" height="h-[85vh]"
+          title="Take to the meeting" description={`${forSheet.length} ${forSheet.length === 1 ? 'question' : 'questions'}, as the filters show them: the five most worth asking first, then each audience with room for notes.`}
+          close={<Button pzId="validate.questions.meeting-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={() => setSheetOpen(false)} />}
+          footer={<>
+            <Button pzId="validate.questions.meeting.print" variant="secondary" icon={Printer} onClick={() => printMeetingSheet(item, forSheet)}>Print</Button>
+            <Button pzId="validate.questions.meeting.pdf" variant="primary" icon={Download} onClick={async () => {
+              try { const name = await downloadMeetingPdf(item, forSheet); showToast({ severity: 'success', title: 'PDF saved', body: name }) } catch (e) {
+                showToast({ severity: 'error', title: 'The PDF could not be made', body: `${e?.message ?? e}. Use Print and choose Save as PDF instead.`, durationMs: 9000 })
+              }
+            }}>Save as PDF</Button>
+          </>}>
+          <iframe title="The meeting sheet, as it will print" srcDoc={meetingHtml(item, forSheet)} className="min-h-[60vh] w-full flex-1 rounded-xs border border-line bg-page" />
+        </Dialog>
+      )}
+    </section>
+  )
+}

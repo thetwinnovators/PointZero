@@ -9,6 +9,18 @@
 import { isClientProject, maskItem, aliasOf, INTAKE_FIELDS, BASIS, basisOf } from './clientDiscovery.js'
 import { buildMarkdownSummary } from './sprintDocs.js'
 import { STATUS, typeLabel, isPending } from './hypotheses.js'
+import { reportLines } from './questions.js'
+
+/** Questions to ask: the open ones, then the answers as evidence. Nothing when there are none. */
+function questionsBlock(it) {
+  const { open, answered } = reportLines(it)
+  if (!open.length && !answered.length) return []
+  return [
+    '## Questions to ask', '',
+    ...(open.length ? open.map((t) => `- ${t}`) : ['_No open questions._']), '',
+    ...(answered.length ? ['### Answered', '', ...answered.map((t) => `- ${t}`), ''] : []),
+  ]
+}
 
 const has = (v) => (typeof v === 'string' ? v.trim().length > 0
   : Array.isArray(v) ? v.length > 0
@@ -137,6 +149,7 @@ export function clientReportMarkdown(raw, { at = new Date().toISOString() } = {}
     ...block('Research plan', list(it, 'researchPlan'), 'No research questions yet.'),
     '## Hypothesis register', '',
     ...(hyp.length ? hyp.map((h) => `- ${h.statement} — ${typeLabel(h.type)}, ${isPending(h) ? 'Pending review' : STATUS[h.status]?.label ?? 'Hypothesis'}${h.risk ? `, ${h.risk} risk` : ''}${h.method ? `. Check: ${h.method}` : ''}`) : ['_No hypotheses yet._']), '',
+    ...questionsBlock(it),
     '## Assumptions and context', '',
     ...(ledger.length ? ledger.map((a) => `- ${a.text} — ${a.reviewedAt ? 'reviewed' : '**not reviewed**'}`) : ['_Nothing was assumed for you._']), '',
     '## Review status', '',

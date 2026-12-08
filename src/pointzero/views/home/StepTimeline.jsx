@@ -31,13 +31,14 @@ export default function StepTimeline({ steps, label }) {
               {s.n}
             </span>
             {/* Who does it (user, 2026-12-02): You in teal, PointZero in magenta. */}
-            <span className={`inline-flex items-center gap-1 rounded-pill border h-5 px-2 text-chip font-normal ${tone(s.who)}`}>
+            <span className={`inline-flex items-center gap-1 rounded-pill border h-5 px-2 text-caption font-normal ${tone(s.who)}`}>
               <Who size={11} strokeWidth={1.5} aria-hidden="true" />{s.who}
             </span>
             <span className="text-h3 font-semibold text-heading">
               <span className="sr-only">{`Step ${s.n}: `}</span>{s.phase}{s.off && <span className="font-normal"> (off)</span>}
             </span>
-            <span className="max-w-[24ch] text-body font-normal text-ink">{s.off ? s.offText : s.text}</span>
+            {/* 14 px (user, 2026-12-08; was 13 px from 2026-12-07). */}
+            <span className="max-w-[24ch] text-caption font-normal text-ink">{s.off ? s.offText : s.text}</span>
           </li>
         )
       })}

@@ -267,7 +267,7 @@ function AddPainCard({ onAdd }) {
 
 // ── Solution card ─────────────────────────────────────────────────────────────
 
-function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
+function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null, painById = null }) {
   if (!solution) return null
 
   const { id, title, pitch, mechanism, v1Scope, successSignal, addressesPainIds = [] } = solution
@@ -307,18 +307,31 @@ function SolutionCard({ solution, onMouseEnter, onMouseLeave, onEdit = null }) {
           </span>
         </div>
       )}
-      {addressesPainIds.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {addressesPainIds.map((pid) => (
-            <span
-              key={pid}
-              className="rounded-xs border border-primary-soft bg-primary-tint px-1.5 py-0.5 text-caption font-normal text-ink-soft"
-            >
-              {pid}
-            </span>
-          ))}
-        </div>
-      )}
+      {/* Pain points by name, never by id; a link to one that no longer exists is
+          counted, not shown (UX review F3, 2026-12-07). */}
+      {(() => {
+        const known = painById ? addressesPainIds.filter((pid) => painById.has(pid)) : addressesPainIds
+        const gone = addressesPainIds.length - known.length
+        if (!known.length && !gone) return null
+        return (
+          <div className="mt-2 flex flex-col gap-1">
+            {known.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {known.map((pid) => (
+                  <span key={pid} className="rounded-xs border border-primary-soft bg-primary-tint px-1.5 py-0.5 text-caption font-normal text-ink-soft">
+                    {painById?.get(pid) ?? pid}
+                  </span>
+                ))}
+              </div>
+            )}
+            {gone > 0 && (
+              <span data-pz-id="analyse.ideation.solution-gone" className="text-caption font-normal text-ink-soft">
+                {gone === 1 ? '1 link pointed to a pain point that no longer exists.' : `${gone} links pointed to pain points that no longer exist.`}
+              </span>
+            )}
+          </div>
+        )
+      })()}
     </div>
   )
 }
@@ -491,7 +504,11 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
   // Editing in a dialog (user, 2026-12-03): the AI's pain points and solutions can be changed.
   const [editPain, setEditPain]         = useState(null)
   const [editSolution, setEditSolution] = useState(null)
-  const painIds = (Array.isArray(stage2) ? stage2 : []).map((p) => p.id)
+  // Only real pain points: an entry with no title and no description (a failed
+  // or mis-shaped run) is never drawn as an empty note (UX review F1, 2026-12-07).
+  const pains = (Array.isArray(stage2) ? stage2 : []).filter((p) => p && p.id && (String(p.title ?? '').trim() || String(p.description ?? '').trim()))
+  const painIds = pains.map((p) => p.id)
+  const painById = new Map(pains.map((p) => [p.id, String(p.title ?? '').trim() || String(p.description).trim().slice(0, 60)]))
   const containerRef      = useRef(null)
   const [arrowPaths, setArrowPaths]           = useState([])
   const [hoveredSolutionId, setHoveredSolutionId] = useState(null)
@@ -543,7 +560,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
   // ── Empty states ────────────────────────────────────────────────────────────
 
-  const hasPains     = Array.isArray(stage2) && stage2.length > 0
+  const hasPains     = pains.length > 0
   const hasSolutions = stage3 && stage3.length > 0
   const showPainCol  = hasPains || !!onAddPain
 
@@ -569,11 +586,11 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
 
         {/* Left column: pain notes grid (40%) */}
         {showPainCol && (
-          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={Array.isArray(stage2) ? stage2.length : 0} actions={badge} className="w-full md:w-[40%]"
+          <TrayPanel as="h4" icon={MapPin} title="Pain points" count={pains.length} actions={badge} className="w-full md:w-[40%]"
             trayClassName="grid grid-cols-2 gap-3 2xl:grid-cols-3">
             <>
               {onAddPain && <AddPainCard onAdd={onAddPain} />}
-              {(Array.isArray(stage2) ? stage2 : []).map((painPoint) => (
+              {pains.map((painPoint) => (
                 <StickyNote
                   data-pz-id="analyse.ideation.note"
                   key={painPoint.id}
@@ -604,6 +621,7 @@ export default function PainSolutionMap({ stage2, stage3, onPainClick, onAddPain
                 onMouseEnter={(sid) => setHoveredSolutionId(sid)}
                 onMouseLeave={() => setHoveredSolutionId(null)}
                 onEdit={onEditSolution ? (x) => setEditSolution(x) : null}
+                painById={painById}
               />
             ))
           ) : (

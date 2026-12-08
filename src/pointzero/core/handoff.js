@@ -51,7 +51,7 @@ function painPoints(item) {
 /** Whether there is anything to build. The reason says what is missing. */
 export function handoffReadiness(item) {
   const lead = list(item?.stage3).find((s) => str(s?.title))
-  if (!lead) return { ok: false, reason: 'The analysis has no solution concept yet (Analyse, stage 3), so there is nothing to build. Run the analysis first.' }
+  if (!lead) return { ok: false, reason: 'The analysis has no solution concept yet (Analyze, stage 3), so there is nothing to build. Run the analysis first.' }
   // Local models often leave v1 scope out; then the prompts have the coding
   // tool propose one and wait for your yes, rather than refusing.
   return { ok: true, lead, scoped: !!str(lead.v1Scope) }

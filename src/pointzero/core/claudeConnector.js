@@ -19,7 +19,7 @@ export const CONNECTOR = {
 export const TOOLS = [
   { name: 'list_projects', role: 'view', does: 'List the projects this account can open' },
   { name: 'get_project', role: 'view', does: 'Read a project, its phases and cards' },
-  { name: 'read_phase', role: 'view', does: 'Read one phase: Define, Analyse, Decide or Build' },
+  { name: 'read_phase', role: 'view', does: 'Read one phase: Define, Analyze, Decide or Build' },
   { name: 'search_project', role: 'view', does: 'Find words in a project' },
   { name: 'add_comment', role: 'comment', does: 'Leave a comment on a card' },
   { name: 'update_card', role: 'edit', does: 'Change the text of a card' },

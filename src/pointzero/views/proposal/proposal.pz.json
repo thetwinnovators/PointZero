@@ -1,0 +1,356 @@
+{
+  "components": [
+    {
+      "id": "build.proposal.state",
+      "label": "Proposal status",
+      "description": "Line under the Client proposal heading on Build.",
+      "does": "Says whether the proposal is not started, a draft with items to check, or approved.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Read it to see what is left before you can approve.",
+      "explain": "The status counts what still blocks approval: missing details, figures to confirm and quality checks."
+    },
+    {
+      "id": "build.proposal.open",
+      "label": "Build client proposal PDF",
+      "description": "Button in the Client proposal container on Build.",
+      "does": "Opens the proposal window. The first time, it drafts a deck from this project.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Open it to draft, edit, review and approve the client proposal.",
+      "explain": "The deck is drafted from what this project already knows. You check and approve it before a PDF is made; nothing is sent."
+    },
+    {
+      "id": "build.proposal.download",
+      "label": "Download proposal PDF",
+      "description": "Button beside Open client proposal, once approved.",
+      "does": "Makes the PDF of the approved version and saves it.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to save the approved proposal again.",
+      "explain": "The PDF is printed from the locked, approved version, so it matches what you approved."
+    },
+    {
+      "id": "proposal.dialog",
+      "label": "Client proposal window",
+      "description": "The window that opens from the Client proposal container.",
+      "does": "Shows the slides, the editor for each slide and the review list.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Pick a slide on the left, edit it in the middle, and work through the review list on the right.",
+      "explain": "Everything stays on this computer. Agent .0 writes the drafts; you decide what goes out."
+    },
+    {
+      "id": "proposal.close",
+      "label": "Close",
+      "description": "Close button at the top of the proposal window.",
+      "does": "Closes the window. Your edits are already saved.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Close it when you are done; it asks first if Agent .0 is still writing.",
+      "explain": "Edits save as you type, so closing loses nothing."
+    },
+    {
+      "id": "proposal.close.confirm",
+      "label": "Stop and close",
+      "description": "Button in the question shown when you close while Agent .0 is writing.",
+      "does": "Stops the writing and closes the window.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Choose it to stop the draft and close.",
+      "explain": "Slides already written are kept."
+    },
+    {
+      "id": "proposal.close.cancel",
+      "label": "Keep writing",
+      "description": "Button in the question shown when you close while Agent .0 is writing.",
+      "does": "Keeps the window open and lets Agent .0 finish.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Choose it to let the draft finish.",
+      "explain": "Nothing is stopped."
+    },
+    {
+      "id": "proposal.versions",
+      "label": "Versions",
+      "description": "Button in the proposal window's toolbar.",
+      "does": "Shows the saved versions of this proposal.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Open it to go back to an earlier version.",
+      "explain": "A version is saved when the deck is drafted, generated, approved or restored. The last ten are kept."
+    },
+    {
+      "id": "proposal.versions.restore",
+      "label": "Restore version",
+      "description": "Button beside each saved version.",
+      "does": "Replaces the current draft with that version.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to undo a run of changes at once.",
+      "explain": "The current draft is saved as a version first, so restoring can be undone."
+    },
+    {
+      "id": "proposal.slide.select",
+      "label": "Slide",
+      "description": "A slide in the list on the left of the proposal window.",
+      "does": "Opens that slide in the editor.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Click a slide to edit it.",
+      "explain": "Hidden slides are dimmed; they are not in the PDF."
+    },
+    {
+      "id": "proposal.slide.text",
+      "label": "Editable text",
+      "description": "Any text on the slide preview with a dotted outline on hover.",
+      "does": "Turns the text into a box you can type in.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Click the text, type, then press Enter or click away to keep it. Escape cancels.",
+      "explain": "What you type is yours: it clears the matching item to confirm."
+    },
+    {
+      "id": "proposal.slide.input",
+      "label": "Text box",
+      "description": "The box that appears when you click text on a slide.",
+      "does": "Holds your edit until you keep or cancel it.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Enter keeps it, Escape cancels. In longer text, Ctrl+Enter keeps it.",
+      "explain": "Dashes and emojis are tidied when you approve."
+    },
+    {
+      "id": "proposal.slide.regenerate",
+      "label": "Rewrite slide",
+      "description": "Button in the toolbar above the slide.",
+      "does": "Asks Agent .0 to rewrite this slide's title and text.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Add an instruction first if you want a particular angle.",
+      "explain": "Agent .0 only uses facts from this project. Any new number it adds is flagged for you to confirm."
+    },
+    {
+      "id": "proposal.slide.instruction",
+      "label": "Instruction for Agent .0",
+      "description": "Text box beside Rewrite slide.",
+      "does": "Tells Agent .0 how to rewrite this slide.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "For example: shorter, or lead with the cost saving.",
+      "explain": "The instruction is used once, for this rewrite."
+    },
+    {
+      "id": "proposal.slide.reset",
+      "label": "Reset slide",
+      "description": "Button in the toolbar above the slide.",
+      "does": "Puts the slide back to the first draft from the project.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it if a rewrite went the wrong way.",
+      "explain": "Undo brings your version back."
+    },
+    {
+      "id": "proposal.slide.hide",
+      "label": "Hide or show slide",
+      "description": "Button in the toolbar above the slide.",
+      "does": "Leaves the slide out of the PDF, or puts it back.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Hide slides the client does not need. Required slides cannot be hidden.",
+      "explain": "Items to confirm on a hidden slide are skipped."
+    },
+    {
+      "id": "proposal.slide.up",
+      "label": "Move slide up",
+      "description": "Arrow button in the toolbar above the slide.",
+      "does": "Moves the slide one place earlier in the deck.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to change the order.",
+      "explain": "The cover stays first."
+    },
+    {
+      "id": "proposal.slide.down",
+      "label": "Move slide down",
+      "description": "Arrow button in the toolbar above the slide.",
+      "does": "Moves the slide one place later in the deck.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to change the order.",
+      "explain": "The cover stays first."
+    },
+    {
+      "id": "proposal.undo",
+      "label": "Undo",
+      "description": "Button in the proposal window's toolbar.",
+      "does": "Takes back the last change.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it after a change you did not mean.",
+      "explain": "Up to fifty changes are kept while the window is open."
+    },
+    {
+      "id": "proposal.redo",
+      "label": "Redo",
+      "description": "Button in the proposal window's toolbar.",
+      "does": "Puts back a change you undid.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it after an undo you did not mean.",
+      "explain": "Redo is cleared when you make a new change."
+    },
+    {
+      "id": "proposal.generate.stop",
+      "label": "Stop writing",
+      "description": "Button shown while Agent .0 writes the slides.",
+      "does": "Stops Agent .0 after the current slide.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Stop it if you want to write the rest yourself.",
+      "explain": "Slides already written are kept."
+    },
+    {
+      "id": "proposal.review.go",
+      "label": "Go to",
+      "description": "Link beside each item in the review list.",
+      "does": "Opens the slide the item is about.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to jump to what needs fixing.",
+      "explain": "Each item names its slide."
+    },
+    {
+      "id": "proposal.review.confirm",
+      "label": "Confirm",
+      "description": "Button beside each item to confirm in the review list.",
+      "does": "Marks an estimate or a new figure as checked by you.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Confirm only what you have checked against the facts.",
+      "explain": "Approval stays closed until every figure on a visible slide is confirmed."
+    },
+    {
+      "id": "proposal.approve",
+      "label": "Approve and export PDF",
+      "description": "Button at the foot of the review list.",
+      "does": "Locks this version, tidies the text and saves the PDF.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "It opens once nothing blocks approval.",
+      "explain": "Approval records who approved and when. To change the deck afterwards, choose Edit again; that starts a new version."
+    },
+    {
+      "id": "proposal.export.retry",
+      "label": "Try again",
+      "description": "Button shown when the PDF could not be made.",
+      "does": "Tries to make the PDF again.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Check that the PointZero server is running, then try again.",
+      "explain": "The approval is kept; only the PDF is retried."
+    },
+    {
+      "id": "proposal.download",
+      "label": "Download PDF",
+      "description": "Button on the approved banner in the proposal window.",
+      "does": "Saves the PDF of the approved version.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to save another copy.",
+      "explain": "The PDF is made from the locked version."
+    },
+    {
+      "id": "proposal.edit-again",
+      "label": "Edit again",
+      "description": "Button on the approved banner in the proposal window.",
+      "does": "Unlocks the deck as a new draft version.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to change an approved proposal.",
+      "explain": "The approved version stays in Versions; the new draft needs approving again."
+    },
+    {
+      "id": "proposal.details.field",
+      "label": "Slide detail",
+      "description": "A field in the forms under a slide.",
+      "does": "Changes one part of the slide, such as a phase, an option's price or a date.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Fill it in; the slide updates as you type.",
+      "explain": "What you type clears the matching item to confirm."
+    },
+    {
+      "id": "proposal.details.add",
+      "label": "Add row",
+      "description": "Button under a list in the forms under a slide.",
+      "does": "Adds a row to the list, such as a phase, a risk or a past project.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Add what the slide needs.",
+      "explain": "Only add real past projects and results to Proof."
+    },
+    {
+      "id": "proposal.details.remove",
+      "label": "Remove row",
+      "description": "Bin button beside a row in the forms under a slide.",
+      "does": "Removes that row.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Remove what does not belong.",
+      "explain": "Undo brings it back."
+    },
+    {
+      "id": "proposal.details.up",
+      "label": "Move row up",
+      "description": "Arrow button beside a row in the forms under a slide.",
+      "does": "Moves the row one place up.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to change the order.",
+      "explain": "Order is kept in the PDF."
+    },
+    {
+      "id": "proposal.details.down",
+      "label": "Move row down",
+      "description": "Arrow button beside a row in the forms under a slide.",
+      "does": "Moves the row one place down.",
+      "appearsOn": [
+        "page.sprint.build"
+      ],
+      "help": "Use it to change the order.",
+      "explain": "Order is kept in the PDF."
+    }
+  ]
+}

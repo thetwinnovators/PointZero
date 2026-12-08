@@ -53,6 +53,16 @@ describe('Explain this (EX-1 to EX-6)', () => {
     expect(brief).toMatchObject({ source: 'manifest', refs: ['ideas.search'], gap: false })
     expect(detailed.text.length).toBeGreaterThan(brief.text.length)
   })
+  it('says what the one you pointed at says, and where it sits', () => {
+    const content = 'Business intent: Cut missed appointments. Served by 2 intents. Untested: no hypothesis tests it yet.'
+    const r = explainElement(manifest, 'users.map.node', { content, where: 'Business intents, in Intent map, in Users & intents' })
+    expect(r.text).toMatch(/^Intent on the map: One card on the intent map/)
+    expect(r.text).toContain(`This one: ${content}`)
+    expect(r.text).toContain('Where it sits: Business intents, in Intent map, in Users & intents.')
+    expect(r.text).toMatch(/serves a business intent/)
+    // A control whose text is just its own name adds nothing.
+    expect(explainElement(manifest, 'users.map.node', { content: 'Intent on the map' }).text).not.toContain('This one:')
+  })
   it('an element the guide does not describe is reported as a gap (EX-6)', () => {
     expect(explainElement(manifest, 'nope.unknown', {})).toMatchObject({ gap: true, source: 'none' })
   })

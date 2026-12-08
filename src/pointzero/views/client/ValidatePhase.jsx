@@ -10,7 +10,7 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { useShownHypothesis } from './registerAdd.js'
+import { useShownHypothesis, useShowInRegister } from './registerAdd.js'
 import { useRequestedDraft } from './requestedDraft.js'
 import { CheckCheck, Lightbulb, Plus, Square } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
@@ -18,12 +18,15 @@ import { Generating } from '../../design/components/Generating.jsx'
 import { EmptyState } from '../../design/components/Misc.jsx'
 import { showToast } from '../../ui/toastStore.js'
 import {
-  addHypothesis, updateHypothesis, setStatus, removeHypothesis, acceptDraft, discardDraft, sortedRegister, isPending,
+  addHypothesis, updateHypothesis, setStatus, removeHypothesis, acceptDraft, discardDraft, sortedRegister, isPending, hypothesisRefs, withRefs,
 } from '../../core/hypotheses.js'
 import HypothesisCard from './HypothesisCard.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import ReadinessButton from './ReadinessPanel.jsx'
+import QuestionsToAsk from './QuestionsToAsk.jsx'
+import { answersFor } from '../../core/questions.js'
 import { draftFromFrame } from './draftHypotheses.js'
+import PhaseHeader from '../sprint/PhaseHeader.jsx'
 
 export default function ValidatePhase({ s }) {
   const { item } = s
@@ -39,7 +42,10 @@ export default function ValidatePhase({ s }) {
   const accepted = list.filter((h) => !isPending(h))
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
 
-  const save = (fn) => s.save(fn(s.latest.current))
+  // Every save stores the H-01 labels, so they stay put when one is removed.
+  const save = (fn) => s.save(withRefs(fn(s.latest.current)))
+  const refs = hypothesisRefs(item)
+  const show = useShowInRegister()
 
   // From the header's "Draft hypotheses".
   useRequestedDraft({ draft: () => { if (hasProblem && !drafting) draft() } })
@@ -63,6 +69,8 @@ export default function ValidatePhase({ s }) {
     <HypothesisCard
       key={h.id}
       h={h}
+      refLabel={refs.get(h.id)}
+      answers={answersFor(item, h.id)}
       lit={lit === h.id}
       editing={editing === h.id}
       onEdit={(open) => { setEditing(open ? h.id : null); setAdding(false) }}
@@ -81,22 +89,19 @@ export default function ValidatePhase({ s }) {
 
   return (
       <div className="flex min-w-0 flex-col gap-8">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-heading">Hypotheses & validation plan</h2>
-          <p className="max-w-[130ch] text-body text-ink">Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong.</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!drafting && (
-            <Button pzId="validate.draft" variant="agent" icon={PointIcon} disabled={!hasProblem} onClick={draft}
-              title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
-              Draft from Frame
-            </Button>
-          )}
-          <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
-          {!hasProblem && <span className="text-caption font-normal text-ink-soft">Describe the problem in Frame to draft hypotheses.</span>}
-          <span className="ml-auto"><ReadinessButton item={item} /></span>
-        </div>
+        <PhaseHeader title="Hypotheses & validation plan"
+          description="Everything here is a hypothesis until you check it with the client or real users. PointZero works out how sure you can be and what to check first; you say how much it would matter if one were wrong."
+          note={hasProblem ? null : 'Describe the problem in Frame to draft hypotheses.'}
+          actions={<>
+            <ReadinessButton item={item} />
+            <Button pzId="validate.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => { setAdding(true); setEditing(null) }}>Add hypothesis</Button>
+            {!drafting && (
+              <Button pzId="validate.draft" variant="agent" icon={PointIcon} disabled={!hasProblem} onClick={draft}
+                title={hasProblem ? undefined : 'Describe the problem in Frame first.'}>
+                Draft from Frame
+              </Button>
+            )}
+          </>} />
 
         {drafting && (
           <Generating label="Drafting hypotheses from Frame…"
@@ -139,6 +144,9 @@ export default function ValidatePhase({ s }) {
             Draft some from Frame, or add your own. Each is a belief to check with the client, such as &ldquo;We believe that patients phone because they cannot see whether a prescription is ready.&rdquo;
           </EmptyState>
         )}
+
+        {/* The validation plan's questions, under the Register (approved mockup, 2026-12-08). */}
+        <QuestionsToAsk s={s} onShowHypothesis={show} onEditHypothesis={(id) => { setEditing(id); setAdding(false); show(id) }} />
       </div>
   )
 }

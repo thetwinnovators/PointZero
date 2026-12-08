@@ -17,11 +17,13 @@ import { SelectField, TextField } from '../../design/components/Field.jsx'
 import { Generating } from '../../design/components/Generating.jsx'
 import { isPending } from '../../core/hypotheses.js'
 import {
-  SECTIONS, entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, markConflict, conflicts,
+  SECTIONS, entries, intentMap, findEntry, entryTitle, INTENT_KINDS, addEntry, updateEntry, removeEntry, acceptEntry, discardEntry, markConflict,
 } from '../../core/discovery.js'
 import EntryCard from './EntryCard.jsx'
 import EntryForm from './EntryForm.jsx'
 import IntentMap from './IntentMap.jsx'
+import GapsPanel from './GapsPanel.jsx'
+import PhaseHeader from '../sprint/PhaseHeader.jsx'
 import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import HypothesisBadge from './HypothesisBadge.jsx'
 import { DoItButton, IntentFixPanel } from './IntentFix.jsx'
@@ -63,13 +65,14 @@ const VIEWS = [
 export default function UsersPhase({ s }) {
   const { item } = s
   // Only the sub-tabs for outputs the project uses (user, 2026-12-07: "customize the sub tabs to the user's intentions").
-  const tabs = curatedTabs(item, VIEWS, { map: ['intents'], value: ['valueProp'], personas: ['personas', 'empathyMap'], inventory: ['intents'] })
+  const tabs = curatedTabs(item, VIEWS, { map: ['intents'], value: ['valueProp'], personas: ['personas', 'empathyMap', 'journey', 'painMap'], inventory: ['intents'] })
   const [picked, setView] = useState('map')
   const view = tabs.some((t) => t.value === picked) ? picked : tabs[0].value
   const [adding, setAdding] = useState(false)
   const [addingBlock, setAddingBlock] = useState(null)   // a Value Proposition Canvas block
   const [selected, setSelected] = useState(null)
   const [marking, setMarking] = useState(false)
+  const [spot, setSpot] = useState(null)        // Show on map: { id, at }
   const draft = useSectionDraft(s)
   const showInRegister = useShowInRegister()
   const hasProblem = !!String(item.clientProfile?.problemYours ?? '').trim()
@@ -81,7 +84,6 @@ export default function UsersPhase({ s }) {
   const section = view === 'value' ? 'valueProp' : view === 'personas' ? 'personas' : 'intents'
   const personas = entries(item, 'personas').filter((e) => !isPending(e))
   const drafts = entries(item, section).filter(isPending)
-  const marked = conflicts(item)
   const sel = selected ? findEntry(item, 'intents', selected) : null
   const fix = useIntentFix(s, sel)
   const selHyp = selected && !sel ? map.hypotheses.find((h) => h.id === selected && !isPending(h)) ?? null : null
@@ -108,28 +110,25 @@ export default function UsersPhase({ s }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-heading">Users & intents</h2>
-          <p className="max-w-[130ch] text-body text-ink">What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client.</p>
-        </div>
+        <PhaseHeader title="Users & intents"
+          description="What the business wants, what its users want to do, and what each screen or step must let them do, linked together. A gap in the links is a question to ask the client."
+          download={<DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />}
+          actions={<>
+            {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>}
+            {section === 'personas' && <Button pzId="users.persona.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add persona</Button>}
+            {!draft.drafting && (
+              <Button pzId="users.draft" variant="agent" icon={PointIcon}
+                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
+                Draft from Frame
+              </Button>
+            )}
+          </>} />
 
-        {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
-      <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+        {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header.
+            They sit straight in the page column: a wrapper would end the sticky at its own bottom. */}
+        <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
           <Segmented pzId="users.view" label="Show" size="bar" value={view} onChange={(v) => { setView(v); setAdding(false); setAddingBlock(null) }}
             options={tabs} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* PDF, HTML and Markdown, with PointZero's branding (user, 2026-12-06). */}
-          <DownloadArtifact item={item} outputKey={section} name={SECTIONS[section].title} />
-          <span className="flex-1" />
-          {!draft.drafting && (
-            <Button pzId="users.draft" variant="agent" icon={PointIcon}
-              disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
-              Draft from Frame
-            </Button>
-          )}
-          {section === 'intents' && <Button pzId="users.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add intent</Button>}
-          {section === 'personas' && <Button pzId="users.persona.add" variant="secondary" icon={Plus} disabled={adding} onClick={() => setAdding(true)}>Add persona</Button>}
         </div>
 
         {draft.drafting && (
@@ -138,35 +137,10 @@ export default function UsersPhase({ s }) {
         )}
 
 
-        {section === 'intents' && <aside aria-label="Gaps and conflicts" data-pz-id="users.gaps" className="flex flex-col gap-5 rounded-md bg-page px-6 py-5 shadow-card">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h3 className="text-h3 text-heading">Gaps and conflicts</h3>
-            <p className="text-caption font-normal text-ink-soft">Found by PointZero from the links between accepted intents. Conflicts are the ones you marked.</p>
-          </div>
-          <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[auto_minmax(0,1fr)]">
-            <dl className="grid grid-cols-3 gap-3 text-center">
-              {[['Intents', map.counts.intents], ['Gaps', map.counts.gaps], ['Conflicts', map.counts.conflicts]].map(([k, v]) => (
-                <div key={k} className="flex min-w-[4.5rem] flex-col gap-1 rounded-sm border border-line px-3 py-2 bg-page"><dt className="text-caption font-normal text-ink-soft">{k}</dt><dd className="font-data text-h3 text-heading">{v}</dd></div>
-              ))}
-            </dl>
-            <div className="flex flex-col gap-3">
-              {map.counts.gaps ? (
-                <ul className="grid gap-x-6 gap-y-2 md:grid-cols-2">
-                  {map.gaps.filter((g) => g.severity === 'gap').map((g) => (
-                    <li key={g.id}>
-                      <button type="button" data-pz-id="users.gap" data-pz-entity-id={g.intentId} onClick={() => { setView('map'); select(g.intentId) }}
-                        className="flex w-full items-start gap-2 rounded-sm px-2 py-1.5 text-left text-body text-ink hover:bg-subtle">
-                        <AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />
-                        <span className="flex flex-col gap-0.5"><span>{g.text}</span><span className="text-caption font-normal">{g.about.slice(0, 90)}</span></span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="text-body text-ink">{map.counts.intents ? 'No gaps: every intent is linked.' : 'Add intents to see the gaps.'}</p>}
-              {map.counts.untested > 0 && <p className="text-body text-ink">{map.counts.untested} {map.counts.untested === 1 ? 'intent has' : 'intents have'} no hypothesis to test {map.counts.untested === 1 ? 'it' : 'them'}. Use Make a hypothesis on an intent.</p>}
-            </div>
-          </div>
-        </aside>}
+        {/* Separated into a summary, a review list of gaps, the conflicts you
+            marked and the untested note; each row reads as a link to the map
+            (user, 2026-12-08). */}
+        {view === 'map' && <GapsPanel map={map} onShow={(id) => { setView('map'); setSpot({ id, at: Date.now() }) }} renderConflict={(c) => card(c)} />}
 
         {adding && section === 'intents' && (
           <div className="rounded-md bg-page p-4 shadow-card">
@@ -195,13 +169,14 @@ export default function UsersPhase({ s }) {
               {/* Accept every draft at once (user, 2026-12-06); intents before the conflicts between them. */}
               <Button pzId="users.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => [...drafts].sort((a, b) => (a.kind === 'conflict') - (b.kind === 'conflict')).reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
+            {/* Three columns on wide screens (user, 2026-12-08). */}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
         {view === 'map' ? (map.counts.intents ? (
           <>
-            <IntentMap item={item} map={map} selected={selected} onSelect={select} />
+            <IntentMap item={item} map={map} selected={selected} onSelect={select} spotlight={spot} />
             {/* Selecting a node opens it in a modal (user, 2026-12-06: "clicking these should open a modal"); the map keeps the highlight behind it. */}
             <Dialog open={!!(sel || selHyp)} onClose={() => select(null)} pzId="users.map.dialog" width="max-w-[720px]" surface="bg-canvas"
               title={sel ? INTENT_KINDS[sel.kind]?.label : 'Hypothesis'}
@@ -210,13 +185,14 @@ export default function UsersPhase({ s }) {
               footer={<div className="flex w-full flex-wrap items-center justify-between gap-2">{sel ? <DoItButton fix={fix} /> : <span />}<Button pzId="users.map.done" variant="secondary" onClick={() => select(null)}>Close</Button></div>}>
               {sel && (
                 <div className="flex flex-col gap-3">
-                  <IntentFixPanel fix={fix} />
                   {!marking && <div><Button pzId="users.conflict.mark" variant="secondary" size="sm" icon={Zap} onClick={() => setMarking(true)}>Mark a conflict</Button></div>}
                   {map.gaps.filter((g) => g.intentId === sel.id).map((g) => (
                     <p key={g.id} className="flex items-start gap-1.5 text-body text-ink"><AlertTriangle size={14} strokeWidth={1.5} className="mt-1 flex-shrink-0 text-park-accent" aria-hidden="true" />{g.text} Edit it to link it, or ask the client.</p>
                   ))}
                   {marking && <ConflictForm item={item} from={sel} onCancel={() => setMarking(false)} onSave={async (other, note) => { await save((it) => markConflict(it, sel.id, other, note).item); setMarking(false) }} />}
                   {card(sel)}
+                  {/* Agent .0's suggestions last, under the intent they change (user, 2026-12-07). */}
+                  <IntentFixPanel fix={fix} />
                 </div>
               )}
               {selHyp && (
@@ -227,12 +203,6 @@ export default function UsersPhase({ s }) {
                 </div>
               )}
             </Dialog>
-            {marked.length > 0 && (
-              <section aria-labelledby="conf-h" className="flex flex-col gap-2">
-                <h3 id="conf-h" className="text-h3 text-heading">Conflicts you marked ({marked.length})</h3>
-                <div className="grid gap-4 sm:grid-cols-2">{marked.map((e) => card(e))}</div>
-              </section>
-            )}
           </>
         ) : !adding && !drafts.length && (
           <EmptyState icon={Network} title="No intents yet">Draft them from Frame, or add one: start with what the business wants to achieve, then what its users want to do.</EmptyState>

@@ -13,6 +13,7 @@
 import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { retrieveAttachments } from '../../core/api.js'
+import { fileKnowledgeFacts } from '../../core/fileKnowledge.js'
 import { INTAKE_FIELDS, clientFacts, maskClient } from '../../core/clientDiscovery.js'
 import { addSectionDrafts, draftContext, existingText, parseSection, sectionMessages } from '../../core/discovery.js'
 
@@ -37,7 +38,8 @@ export async function draftSection(s, section, { signal, personaId = null, image
   } catch { /* no files, or the server could not read them: draft from the intake alone */ }
   const existing = existingText(base, section, { personaId })
   const { context, refs } = draftContext(base, section, { personaId, withDrafts })
-  const messages = sectionMessages(section, { facts: clientFacts(base), files, existing, context })
+  const notes = maskClient(fileKnowledgeFacts(base.id), base)
+  const messages = sectionMessages(section, { facts: [clientFacts(base), notes].filter(Boolean).join('\n'), files, existing, context })
   const vision = section === 'heuristics' && images.length && OLLAMA_CONFIG.visionModel ? OLLAMA_CONFIG.visionModel : null
   if (vision) messages[1] = { ...messages[1], images: images.slice(0, 3) }
 

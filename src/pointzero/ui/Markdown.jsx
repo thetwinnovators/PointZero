@@ -70,6 +70,14 @@ function parseBlocks(content) {
         if (lineOrdered !== ordered) break
         items.push(lines[i].replace(/^\s*([-*+]|\d+\.)\s+/, ''))
         i++
+        // A loose list (blank lines between items) is still one list, so it
+        // numbers 1, 2, 3 rather than 1, 1, 1 (user, 2026-12-07). Not across a
+        // numbered bold-only line, which is a heading (above).
+        let j = i
+        while (j < lines.length && !lines[j].trim()) j++
+        if (j > i && j < lines.length && /^\s*([-*+]|\d+\.)\s+/.test(lines[j])
+          && /^\s*\d+\./.test(lines[j]) === ordered
+          && !(ordered && /^\*\*[^*]+\*\*:?\s*$/.test(lines[j].replace(/^\s*\d+\.\s+/, '')))) i = j
       }
       blocks.push({ type: 'list', ordered, items })
       continue

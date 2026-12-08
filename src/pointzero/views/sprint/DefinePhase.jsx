@@ -4,7 +4,8 @@
 
 import { PointIcon } from '../../design/components/Logo.jsx'
 import { OriginChip, AIContent } from '../../design/components/Origin.jsx'
-import { originOf } from '../../core/provenance.js'
+import { originOf, isAI } from '../../core/provenance.js'
+import { needsRewrite } from '../../core/questionRewrite.js'
 import { markEdited } from '../../core/provenance.js'
 import ReviewBadge from '../review/ReviewBadge.jsx'
 import AttachmentsPanel from './AttachmentsPanel.jsx'
@@ -13,7 +14,7 @@ import SprintPersonas from './SprintPersonas.jsx'
 import ProblemFraming from './ProblemFraming.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus } from 'lucide-react'
+import { FileText, HelpCircle, MessageSquare, Compass, Pencil, Download, Archive, Mic, Bot, Target, Users, Crosshair, Cog, Flag, Info, ShieldCheck, Check, Trash2, Plus, AlertTriangle } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
 import { TextArea, TextField } from '../../design/components/Field.jsx'
@@ -27,12 +28,43 @@ import { DiscoveryExercise, DiscoveryFraming } from '../IntentDiscoveryView.jsx'
 import { DISCOVERY_STAGES, parseIntentDiscovery, hasResearchContext, discoverySections, discoveryPreamble, parseIntents, formatIntents, withIntents } from '../../core/intentDiscovery.js'
 import { downloadDiscoveryHtml } from '../../core/intentDiscoveryExport.js'
 import { downloadDiscoverySvg } from '../../core/intentDiscoverySvg.js'
-import { buildProblemDiscoveryPayload, mdText } from '../../core/sprintDocs.js'
-import { validateNewSprint } from '../../core/newSprint.js'
+import { buildProblemDiscoveryBatches, mdText } from '../../core/sprintDocs.js'
+import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
+import { validateNewSprint, problemLength } from '../../core/newSprint.js'
 import { hasOutput } from '../../core/sprintFlow.js'
 import { isClientProject } from '../../core/clientDiscovery.js'
 import { curatedTabs } from '../../core/outputState.js'
 import { askCopilot } from '../../core/copilot/host.js'
+
+/** The word count under the statement box, with the model's comfortable limit. */
+function lengthHint(text) {
+  const { words, limit, tooLong } = problemLength(text)
+  return tooLong ? `${words.toLocaleString()} words. Aim for under ${limit}: the local model reads a short statement well.` : `${words.toLocaleString()} of about ${limit} words.`
+}
+
+/**
+ * A pasted document is not a problem statement (UX review F2, 2026-12-07):
+ * past the limit the analysis crowds out its own answer and stages fail.
+ */
+function ProblemTooLong({ text, onEdit }) {
+  const { words, limit, tooLong } = problemLength(text)
+  if (!tooLong) return null
+  return (
+    <div role="status" data-pz-id="define.problem.too-long" className="mb-3 flex flex-col gap-3 rounded-md border border-park-accent bg-park-tint p-4">
+      <p className="flex items-start gap-2 text-body font-semibold text-heading">
+        <AlertTriangle size={18} strokeWidth={1.5} className="mt-0.5 flex-shrink-0 text-park-accent" aria-hidden="true" />
+        This problem statement is {words.toLocaleString()} words, more than the model reads well (about {limit}).
+      </p>
+      <p className="text-body text-ink">
+        A long statement leaves the analysis little room, and stages stop part-way. Keep the full document as an uploaded file, where Agent .0 still reads it, and write three to five sentences here.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button pzId="define.problem.too-long.edit" variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Shorten the statement</Button>
+        <Button pzId="define.problem.too-long.improve" variant="agent" size="sm" icon={PointIcon} onClick={() => askCopilot('/improve')}>Ask Agent .0 to shorten it</Button>
+      </div>
+    </div>
+  )
+}
 
 function ProblemCard({ s }) {
   const { item } = s
@@ -71,6 +103,7 @@ function ProblemCard({ s }) {
     )
     return (
       <Section id="define-problem" title="Problem discovery" actions={actions} cards>
+        <ProblemTooLong text={item.problemStatement} onEdit={() => { setTitle(item.title ?? ''); setStatement(item.problemStatement ?? ''); setEditing(true) }} />
         {/* Two columns on wide screens (user, 2026-12-06); a lone card spans both. */}
         <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2" data-pz-review-target="problemStatement">
           {(blocks.length ? blocks : ['No problem statement yet. Select Edit to add one.']).map((b, i, all) => {
@@ -97,7 +130,8 @@ function ProblemCard({ s }) {
       {editing ? (
         <div className="flex flex-col gap-3">
           <TextField pzId="define.problem.title" label="Title" required value={title} onChange={(e) => setTitle(e.target.value)} error={check.errors.title} />
-          <TextArea pzId="define.problem.statement" label="Problem statement" required rows={6} value={statement} onChange={(e) => setStatement(e.target.value)} error={check.errors.statement} />
+          <TextArea pzId="define.problem.statement" label="Problem statement" required rows={6} value={statement} onChange={(e) => setStatement(e.target.value)} error={check.errors.statement}
+            hint={lengthHint(statement)} />
           <div className="flex flex-wrap items-center gap-2">
             <Button pzId="define.problem.save" variant="secondary" size="sm" disabled={!check.ok} onClick={() => saveEdit(false)}>Save</Button>
             {hasOutput(item) && <Button pzId="define.problem.save-run" variant="tertiary" size="sm" disabled={!check.ok || s.running} onClick={() => saveEdit(true)}>Save and re-run the analysis</Button>}
@@ -469,7 +503,20 @@ function QuestionsAndAnswers({ s }) {
   const questions = item.followUpQuestions ?? ''
   const live = interviewView(item)
   const [mode, setMode] = useState(() => (live.answered > 0 || !String(item.problemDiscovery ?? '').trim() ? 'live' : 'simulated'))
-  const simulate = () => s.generate('problemDiscovery', buildProblemDiscoveryPayload({ ...item, followUpQuestions: questions }))
+  // Every item a question first, then every question answered, 20 per call (user, 2026-12-07).
+  const simulate = async () => {
+    await s.rewriteQuestions()
+    const now = s.latest.current
+    return s.generate('problemDiscovery', buildProblemDiscoveryBatches(now, { numCtx: OLLAMA_CONFIG.numCtx }))
+  }
+  // AI-written questions with labels or statements among them are rewritten
+  // as questions once, when the interview is open (user, 2026-12-07).
+  const tried = useRef('')
+  useEffect(() => {
+    if (s.generating || s.running || !isAI(originOf(item, 'followUpQuestions')) || tried.current === questions || !needsRewrite(questions)) return
+    tried.current = questions
+    s.rewriteQuestions()
+  }, [questions, s.generating, s.running]) // eslint-disable-line react-hooks/exhaustive-deps
   const [editingQuestions, setEditingQuestions] = useState(false)
   // The framing first when there is none yet (user, 2026-12-04).
   const generateQuestions = () => s.generateQuestions()
@@ -568,6 +615,7 @@ function QuestionsAndAnswers({ s }) {
             disabled={!questions.trim() || (!!s.generating && s.generating !== 'problemDiscovery')}
             rows={10}
             readFirst            // two columns, Edit opens the text box (user, 2026-12-03)
+            questions={live.rows}  // each card opens with its question (user, 2026-12-07)
             reviewTarget="problemDiscovery"
             badge={<ReviewBadge item={item} target="problemDiscovery" />}
           />
@@ -594,16 +642,32 @@ const DEFINE_PARTS = [
  * its own that ends in a colon is a subheader; "Label: text" lines put the
  * label in bold; the rest is body text, 16 px at 80%.
  */
+// A long statement (a pasted document, say) flows into two columns on wide
+// screens and shows its first paragraphs, with the rest one click away
+// (user, 2026-12-08: "perhaps 2 column to reduce the scroll").
+const FIRST_PARAS = 12
 function Formatted({ text }) {
+  const [all, setAll] = useState(false)
   const paras = String(text).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  const long = paras.length > FIRST_PARAS + 3
+  const shown = long && !all ? paras.slice(0, FIRST_PARAS) : paras
+  const columns = paras.length > 4
   return (
-    <div className="flex max-w-[110ch] flex-col gap-3">
-      {paras.map((p, i) => {
-        if (!p.includes('\n') && /:\s*$/.test(p)) return <h4 key={i} className="mt-2 text-lead text-heading">{p.replace(/:\s*$/, '')}</h4>
-        const m = !p.includes('\n') && p.match(/^([^:]{2,40}):\s+(.+)$/)
-        if (m) return <p key={i} className="text-body text-ink/80"><span className="font-semibold text-heading">{m[1]}:</span> {m[2]}</p>
-        return <p key={i} className="whitespace-pre-wrap text-body text-ink/80">{p}</p>
-      })}
+    <div className="flex flex-col gap-3">
+      <div className={columns ? 'gap-x-12 xl:columns-2 [&>*]:mb-3 [&>h4]:break-after-avoid' : 'flex max-w-[110ch] flex-col gap-3'}>
+        {shown.map((p, i) => {
+          if (!p.includes('\n') && /:\s*$/.test(p)) return <h4 key={i} className="mt-2 text-lead text-heading">{p.replace(/:\s*$/, '')}</h4>
+          const m = !p.includes('\n') && p.match(/^([^:]{2,40}):\s+(.+)$/)
+          if (m) return <p key={i} className="text-body text-ink/80"><span className="font-semibold text-heading">{m[1]}:</span> {m[2]}</p>
+          return <p key={i} className="whitespace-pre-wrap text-body text-ink/80">{p}</p>
+        })}
+      </div>
+      {long && (
+        <button type="button" data-pz-id="define.problem.more" aria-expanded={all} onClick={() => setAll((v) => !v)}
+          className="self-start text-body font-semibold text-primary hover:underline">
+          {all ? 'Show less' : `Show the rest (${paras.length - FIRST_PARAS} more paragraphs)`}
+        </button>
+      )}
     </div>
   )
 }

@@ -7,7 +7,7 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Building2, Check, ChevronDown, Globe, KeyRound, Loader2, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, Building2, Check, ChevronDown, Globe, KeyRound, Lightbulb, Loader2, ShieldCheck, X } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { TextField } from '../../design/components/Field.jsx'
 import { LogoLockup, LogoMark } from '../../design/components/Logo.jsx'
@@ -20,9 +20,9 @@ const LandingWaves = lazy(() => import('../../design/components/LandingWaves.jsx
 const ICON = { okta: KeyRound, entra: Building2, google: Globe, saml: ShieldCheck }
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** The hand-off: the .0 mark, a line with a travelling pulse, the provider's shield. */
-function Handshake({ provider, active, done }) {
-  const Icon = ICON[provider?.id] ?? ShieldCheck
+/** The hand-off: the .0 mark, a line with a travelling pulse, a light bulb. */
+// The right end is a light bulb that glows teal once connected (user, 2026-12-07).
+function Handshake({ active, done }) {
   return (
     <div className="flex items-center gap-3" aria-hidden="true">
       <span className="inline-flex h-14 w-14 items-center justify-center rounded-md border border-page/30 bg-page/10">
@@ -30,10 +30,10 @@ function Handshake({ provider, active, done }) {
       </span>
       <span className="relative h-0.5 flex-1 overflow-hidden bg-page/25">
         {active && <span className="pz-sso-pulse absolute inset-y-0 left-0 w-1/3 bg-action" />}
-        {done && <span className="absolute inset-0 bg-build-accent" />}
+        {done && <span className="absolute inset-0 bg-focus" />}
       </span>
-      <span className={`inline-flex h-14 w-14 items-center justify-center rounded-md border transition-colors duration-300 ${done ? 'border-build-accent bg-build-accent text-page' : 'border-page/30 bg-page/10 text-page'}`}>
-        {done ? <Check size={26} strokeWidth={2.25} /> : <Icon size={26} strokeWidth={1.75} />}
+      <span className={`inline-flex h-14 w-14 items-center justify-center rounded-md border transition-colors duration-300 ${done ? 'border-focus bg-focus' : 'border-page/30 bg-page/10'}`}>
+        <Lightbulb size={26} strokeWidth={1.75} className={`pz-bulb ${done ? 'pz-bulb-on' : ''}`} />
       </span>
     </div>
   )
@@ -71,7 +71,7 @@ export default function SignInView() {
             <div className="flex flex-col gap-4">
               <p className="text-h2 font-semibold text-page">Start from zero.<br />Leave with a plan.</p>
             </div>
-            <Handshake provider={provider ?? found} active={!!provider && !welcome} done={welcome} />
+            <Handshake active={!!provider && !welcome} done={welcome} />
             <p className="text-caption font-normal text-page/70">Demo single sign-on. No password and no real provider: nothing leaves this computer.</p>
           </section>
 

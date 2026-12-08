@@ -133,10 +133,10 @@ describe('making a hypothesis from an entry shows where it went', () => {
         <Routes><Route path="/sprints/:id" element={<><SprintWorkspace /><Where /><ToastContainer /></>} /></Routes>
       </MemoryRouter>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Make a hypothesis' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to the register' }))
     const statement = screen.getByLabelText(/^Statement/)
     expect(statement.value).toBe("We believe that this is true of the client's revenue streams: Mostly NHS prescription fees.")
-    const add = screen.getByRole('button', { name: 'Add to the register' })
+    const add = within(screen.getByRole('dialog')).getByRole('button', { name: 'Add to the register' })
     fireEvent.click(add)
     fireEvent.click(add)                                                     // a double press adds it once
     const toast = await screen.findByText('Hypothesis added to the register')
@@ -189,11 +189,13 @@ describe('Users & intents (phase 3, test 14)', () => {
     expect(within(lone).getByText('Gap')).toBeTruthy()
     const user = nodes.find((n) => n.dataset.pzEntityId === 'in_u')
     expect(user.getAttribute('aria-label')).toMatch(/Serves Fewer refill calls/)
-    // The aside lists the gap; choosing it selects that intent on the map.
+    // The panel lists the gap; Show on map locks that intent's links on the map
+    // and moves focus to it, without covering the map with its dialog (user, 2026-12-08).
     const aside = document.querySelector('[data-pz-id="users.gaps"]')
     fireEvent.click(within(aside).getByRole('button', { name: /No user intent serves this business intent/ }))
-    expect(lone.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('dialog', { name: 'Business intent' })).toBeTruthy()
+    expect(document.querySelector('[data-pz-id="users.map.locked"]').textContent).toMatch(/Locked on:/)
+    expect(document.activeElement).toBe(lone)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('you mark a conflict with a note; it shows on both intents', async () => {

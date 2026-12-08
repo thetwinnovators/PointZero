@@ -8,8 +8,32 @@
       "appearsOn": [
         "page.sprint.define"
       ],
-      "help": "PDF, DOCX, TXT, Markdown and CSV are readable, up to 20 MB each.",
+      "help": "PDF, DOCX, PPTX, TXT, Markdown and CSV are readable, up to 20 MB each.",
       "explain": "For every file you choose whether Agent .0 may read it."
+    },
+    {
+      "id": "define.files.uploader",
+      "label": "Add files",
+      "description": "The first container in Upload documents: what to upload and the drop area.",
+      "does": "Takes files you drag in or browse to, then asks what Agent .0 may do with each.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.client.frame"
+      ],
+      "help": "Drag files onto the area, or select Browse files.",
+      "explain": "Files stay on this computer. You choose for each one whether Agent .0 may read it."
+    },
+    {
+      "id": "define.files.list",
+      "label": "Uploaded files",
+      "description": "The second container in Upload documents: one card per file.",
+      "does": "Lists each file with its type, size, when Agent .0 last read it, who may read it, and its actions.",
+      "appearsOn": [
+        "page.sprint.define",
+        "page.client.frame"
+      ],
+      "help": "Switch a file between Readable by Agent .0 and Stored only, or open, read again, download or delete it.",
+      "explain": "Agent .0's notes on a file open from the line under its details."
     },
     {
       "id": "define.files.guide",
@@ -131,6 +155,17 @@
       ],
       "help": "Agent .0's citations open the file at the passage they used.",
       "explain": "This is your view of the file; it does not let Agent .0 read it."
+    },
+    {
+      "id": "define.files.reread",
+      "label": "Read again",
+      "description": "Have Agent .0 read the whole file again and rewrite its notes.",
+      "does": "Agent .0 reads the file part by part and replaces its notes on it. The notes go with every answer and draft about this project.",
+      "appearsOn": [
+        "page.sprint.define"
+      ],
+      "help": "Use it after replacing a file, or when the notes miss something. Only for files Agent .0 may read.",
+      "explain": "Agent .0 reads each readable file once when it is added. Its notes, not the whole file, travel with every prompt; a question also brings in the best-matching passages."
     },
     {
       "id": "define.files.viewer-close",

@@ -17,7 +17,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { X, ChevronLeft, ChevronRight, Keyboard } from 'lucide-react'
 import Button from '../../design/components/Button.jsx'
 import { subscribeGuide, getGuide, showMe, startTour, tourStep, endGuide, openMenu, closeMenu, openSheet, closeSheet, setNotice, locate, locateNear, waitFor, reducedMotion } from './guideStore.js'
-import { getCopilotHost, askCopilot, postToCopilot, togglePanel } from '../../core/copilot/host.js'
+import { getCopilotHost, askCopilot, askCopilotAfter, postToCopilot, togglePanel } from '../../core/copilot/host.js'
 import { whereIs, unavailableReason, explainElement, menuGroups, PAGE_TARGETS, demoFor } from '../../core/copilot/guide.js'
 import { matchShortcut, keyLabel, isMac } from '../../core/copilot/shortcuts.js'
 import { Segmented } from '../../design/components/Misc.jsx'
@@ -74,6 +74,27 @@ function wayTo(target) {
 const pointOf = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(28, r.width / 2)), y: Math.round(r.top + Math.min(18, r.height / 2)) } }
 
 const typing = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+/**
+ * What a control says and where it sits, read from the page, for Explain this
+ * (user, 2026-12-07): its accessible name when it has a fuller one than its
+ * text, and the headings of the sections around it, nearest first.
+ */
+function contextOf(el) {
+  if (!el) return { content: '', where: '' }
+  const text = ((typeof el.value === 'string' && el.value) || el.innerText || '').trim()
+  const named = (el.getAttribute?.('aria-label') ?? '').trim()
+  const content = named.length > text.length ? named : text
+  const heads = []
+  for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+    if (!/^(SECTION|FIGURE|ASIDE|ARTICLE)$/.test(n.tagName)) continue
+    const by = n.getAttribute('aria-labelledby')
+    const h = (by && document.getElementById(by)?.textContent) || n.querySelector(':scope > h1, :scope > h2, :scope > h3, :scope > header h2, :scope > div > h2, :scope > div > h3')?.textContent || n.getAttribute('aria-label') || ''
+    const t = h.replace(/\s*\(\d+\)\s*$/, '').replace(/\s+/g, ' ').trim()
+    if (t && !heads.includes(t)) heads.push(t)
+  }
+  return { content, where: heads.slice(0, 3).join(', in ') }
+}
+
 const pageTitle = (id) => manifest.pages.find((p) => p.id === id)?.title ?? id
 
 function Spotlight({ rect, label, target, children }) {
@@ -317,9 +338,16 @@ export default function GuideLayer() {
     const item = getCopilotHost()?.latest?.() ?? null
     const toursFor = manifest.tours.filter((t) => t.steps.some((s) => s.anchor === m.anchor))
     if (id === 'explain') {
-      const r = explainElement(manifest, m.anchor, { entityId: m.entity, item, lookup })
+      const r = explainElement(manifest, m.anchor, { entityId: m.entity, item, lookup, content: m.context?.content, where: m.context?.where })
       if (r.gap) auditCopilot({ action: 'help.gap', outcome: 'failed', args: { anchor: m.anchor } })
-      postToCopilot({ role: 'copilot', text: r.text, source: r.source, refs: r.refs, showme: m.anchor && !r.gap ? [{ anchor: m.anchor, entity: m.entity }] : [] })
+      const lead = { role: 'copilot', text: r.text, source: r.source, refs: r.refs, showme: m.anchor && !r.gap ? [{ anchor: m.anchor, entity: m.entity }] : [] }
+      // The guide says what it is; Agent .0 then explains the context behind
+      // this one from the project (user, 2026-12-07). Only for an item with
+      // content of its own, inside a project; computed answers stand alone.
+      const said = String(m.context?.content ?? '').replace(/s+/g, ' ').trim()
+      const own = said && said.toLowerCase() !== String(c?.label ?? '').toLowerCase()
+      if (own && item && r.source !== 'code') askCopilotAfter(lead, `/about ${c?.label ?? 'Item'}: ${said.slice(0, 1200)}${m.context?.where ? ` (in ${m.context.where})` : ''}`)
+      else postToCopilot(lead)
     } else if (id === 'show-how') {
       if (toursFor.length) startTour(toursFor[0].id, toursFor[0].steps.findIndex((s) => s.anchor === m.anchor))
       else showMe(m.anchor, { entity: m.entity })
@@ -349,7 +377,7 @@ export default function GuideLayer() {
       const anchor = el?.dataset.pzId ?? null
       const entity = el?.dataset.pzEntityId ?? null
       const groups = menuGroups({ manifest, anchorId: anchor, entityId: entity, selection, item, inSprint: getCopilotHost()?.kind === 'sprint', toursFor: manifest.tours.filter((t) => t.steps.some((s) => s.anchor === anchor)), flagTarget, copy: copy && { text: !!copy.text, card: !!copy.card } })
-      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', copy, returnFocus: document.activeElement })
+      openMenu({ x, y, anchor, entity, selection, flagTarget, groups, text: el?.value ?? el?.innerText ?? '', context: contextOf(el), copy, returnFocus: document.activeElement })
     }
     const onContext = (e) => {
       if (e.shiftKey) return                                  // Shift+right-click: the browser's own menu
@@ -387,7 +415,7 @@ export default function GuideLayer() {
       else if (id === 'shortcut.explain') {
         const selection = window.getSelection?.()?.toString() ?? ''
         if (selection.trim()) askCopilot(`/passage ${selection}`)
-        else if (el) runMenu('explain', { anchor: el.dataset.pzId, entity: el.dataset.pzEntityId ?? null })
+        else if (el) runMenu('explain', { anchor: el.dataset.pzId, entity: el.dataset.pzEntityId ?? null, context: contextOf(el) })
         else showToast({ severity: 'info', title: 'Point at something first', body: 'Hover over or focus a control, then press the shortcut again.' })
       } else if (id === 'shortcut.show-me') { if (el) showMe(el.dataset.pzId, { entity: el.dataset.pzEntityId ?? null }) }
       else if (id === 'shortcut.menu') {

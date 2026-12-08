@@ -139,8 +139,10 @@ describe('Frame (CD tests 2 and 3)', () => {
     store.items = [client()]
     at('/sprints/c1?phase=frame')
     await screen.findByRole('heading', { level: 1 })
-    const group = screen.getByRole('radiogroup', { name: 'Where "Industry" came from' })
-    fireEvent.click(within(group).getByRole('radio', { name: 'Public source' }))
+    // One chip beside the label opens the choices (UX review X1, user 2026-12-08).
+    fireEvent.click(screen.getByRole('button', { name: /^Where "Industry" came from/ }))
+    const menu = screen.getByRole('menu', { name: 'Where "Industry" came from' })
+    fireEvent.click(within(menu).getByRole('menuitemradio', { name: /^Public source/ }))
     await waitFor(() => expect(store.items[0].knownUnknown.industry).toEqual({ state: 'known-public' }))
     expect(await screen.findByLabelText('Source')).toBeTruthy()
     const tracker = document.querySelector('[data-pz-id="frame.tracker"]')

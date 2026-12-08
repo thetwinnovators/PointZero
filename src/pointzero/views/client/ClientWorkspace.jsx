@@ -154,7 +154,7 @@ export default function ClientWorkspace({ s, headRef }) {
 
   return (
     <div ref={pageRef} className="flex flex-col">
-      <div ref={headRef} className="sticky top-16 z-20 bg-page shadow-raised">
+      <div ref={headRef} className="sticky top-4 z-20 bg-page shadow-raised">
         <div className="flex w-full flex-col gap-2 px-10 pt-4">
           <div className="flex flex-wrap items-center gap-3">
             <nav aria-label="Breadcrumb" className="flex">
@@ -170,7 +170,7 @@ export default function ClientWorkspace({ s, headRef }) {
             {pending > 0 && !reviewing && (
               <Button pzId="sprint.review" variant="secondary" size="sm" icon={ClipboardList} onClick={openReview}>Review ({pending})</Button>
             )}
-            <OpenAssumptions item={item} goTo={goTo} />
+            <OpenAssumptions item={item} goTo={goTo} save={(fn) => s.save(fn(s.latest.current))} />
             <OutputsPanel s={s} onShow={goTo} onStart={(row) => { if (START_DRAFT[row.key]) requestDraft(START_DRAFT[row.key]); goTo(row.home) }} onRegenerate={phases.some((p) => p.key === 'analyse') ? (ref) => { goTo('analyse'); s.run({ only: [ref] }) } : null} />
             <ReportButton item={item} latest={s.latest} />
             <TeamBar projectId={item.id} members={team} onSave={saveTeamList} myPhase={reviewing ? null : phase} />

@@ -8,6 +8,7 @@ import { streamChat } from '../../lib/llm/ollama.js'
 import { OLLAMA_CONFIG } from '../../lib/llm/ollamaConfig.js'
 import { contextPressure } from '../../lib/llm/context.js'
 import { retrieveAttachments } from '../../core/api.js'
+import { fileKnowledgeFacts } from '../../core/fileKnowledge.js'
 import { clientFacts, maskClient } from '../../core/clientDiscovery.js'
 import { addDrafts, draftMessages, parseDrafts, register } from '../../core/hypotheses.js'
 
@@ -23,7 +24,8 @@ export async function draftFromFrame(s, { signal } = {}) {
     files = (r?.passages ?? []).map((p) => ({ ...p, name: maskClient(p.name, base), text: maskClient(p.text, base) }))
   } catch { /* no files, or the server could not read them: draft from the intake alone */ }
   const existing = register(base).map((h) => maskClient(h.statement, base))
-  const messages = draftMessages({ facts: clientFacts(base), files, existing })
+  const notes = maskClient(fileKnowledgeFacts(base.id), base)
+  const messages = draftMessages({ facts: [clientFacts(base), notes].filter(Boolean).join('\n'), files, existing })
   const pressure = contextPressure(messages, OLLAMA_CONFIG.numCtx)
 
   let raw = ''

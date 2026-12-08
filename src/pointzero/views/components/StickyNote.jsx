@@ -103,14 +103,16 @@ export default function StickyNote({ painPoint, isHighlighted = false, isDimmed 
         </span>
 
         <span className="flex min-h-0 flex-1 flex-col gap-1 rounded-xs px-2.5 pb-2.5 pt-1.5 transition-[background-color,box-shadow,transform,translate] duration-300 ease-out-soft group-hover/note:-translate-y-1 group-hover/note:bg-page/45 group-hover/note:shadow-lift group-focus-visible/note:bg-page/45 group-focus-visible/note:shadow-lift motion-reduce:transform-none">
-          <span className="line-clamp-3 block text-body font-semibold text-ink">{title}</span>
+          {/* The title never shrinks (user, 2026-12-07: "the title is cropped"); the description gives way instead. */}
+          {/* No `block` here: it would undo line-clamp's own display and the clamp with it. */}
+          <span className="line-clamp-3 shrink-0 text-body font-semibold text-ink">{title}</span>
 
           {description && (
-            <span className="line-clamp-3 block text-caption font-normal text-ink/80">{description}</span>
+            <span className="line-clamp-2 min-h-0 text-caption font-normal text-ink/80">{description}</span>
           )}
 
           {affectedPersona && (
-            <span className="mt-auto block truncate text-caption font-normal text-ink">{affectedPersona}</span>
+            <span className="mt-auto block shrink-0 truncate text-caption font-normal text-ink">{affectedPersona}</span>
           )}
         </span>
       </button>

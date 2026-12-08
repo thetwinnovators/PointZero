@@ -81,7 +81,8 @@ describe('the register (CD-4)', () => {
     expect(document.querySelector('[data-pz-id="client.next-step"]')).toBeNull()
     const draft = document.querySelector('[data-pz-id="validate.draft"]')
     expect(draft.className).toMatch(/\bpz-agent-button\b/)
-    expect([...document.querySelectorAll('button')].filter((b) => /\bpz-agent-button\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
+    // Questions to ask, further down, keeps its own Draft button (every Draft button is the gradient, 2026-12-07).
+    expect([...document.querySelectorAll('button')].filter((b) => !b.closest('[data-pz-id="validate.questions"]') && /\bpz-agent-button\b/.test(b.className) && /\btext-page\b/.test(b.className))).toHaveLength(1)
     // Readiness is a small button with the headline numbers; the details open in a dialog.
     const readyBtn = document.querySelector('[data-pz-id="validate.readiness.open"]')
     expect(readyBtn.textContent).toMatch(/Readiness: 0 hypotheses, 0 high priority/)
@@ -100,7 +101,7 @@ describe('the register (CD-4)', () => {
     store.items = [client()]
     open('/sprints/c1?phase=validate')
     fireEvent.click(await screen.findByRole('button', { name: 'Add hypothesis' }))
-    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add hypothesis', 'Add to the register'])
+    expect(screen.getAllByRole('button', { name: /^Add/ }).map((b) => b.textContent)).toEqual(['Add hypothesis', 'Add to the register', 'Add my own question'])
     fireEvent.change(screen.getByLabelText(/Statement/), { target: { value: 'short' } })
     fireEvent.click(document.querySelector('[data-pz-id="validate.form.save"]'))
     expect(screen.getByText(/at least 20 characters/)).toBeTruthy()

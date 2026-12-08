@@ -18,6 +18,7 @@ import EmpathyMap from './EmpathyMap.jsx'
 import HypothesisForm from './HypothesisForm.jsx'
 import EntryForm from './EntryForm.jsx'
 import CopyButton from '../../ui/CopyButton.jsx'
+import { Dialog } from '../../design/components/Dialog.jsx'
 
 /**
  * Handlers: onStatus(status) (the badge becomes a picker), onSave(fields), onAccept(), onReject(), onDelete(), onToRegister(fields)
@@ -80,7 +81,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
       aria-label={`${pending ? 'Draft' : 'Entry'}: ${entryTitle(item, e)}`}
       className={note
         // Square paper (user, 2026-12-06); it widens while you edit it, and grows taller rather than cut text.
-        ? `flex flex-col gap-3 rounded-xs p-4 ${mode === 'edit' || mode === 'register' ? 'w-full' : 'aspect-square w-[240px] max-w-full'} text-ink shadow-card outline outline-1 outline-transparent transition-[box-shadow,translate,outline-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift hover:outline-ink-muted motion-reduce:transform-none ${laneNote(e.lane)}`
+        ? `flex flex-col gap-3 rounded-xs p-4 aspect-square w-[240px] max-w-full text-ink shadow-card outline outline-1 outline-transparent transition-[box-shadow,translate,outline-color] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift hover:outline-ink-muted motion-reduce:transform-none ${laneNote(e.lane)}`
         : `flex flex-col gap-3 rounded-card border p-4 shadow-card ${pending ? 'border-copilot-line bg-copilot-tint' : 'border-line bg-page'}`}
     >
       <div className="flex flex-wrap items-center gap-1.5">
@@ -92,6 +93,9 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
           </span>
         ) : (
           <>
+            {/* A visible "Status" label, so the chip reads as the card's state and
+                not as a second action beside Add to the register (user, 2026-12-08). */}
+            <span className="text-caption font-normal text-ink-soft" aria-hidden="true">Status</span>
             {onStatus && label.via !== 'register' ? (
               // The badge is the status picker (user, 2026-12-04): Hypothesis → Validated and back.
               <span className="relative inline-flex rounded-pill focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary" title="Change its status.">
@@ -111,17 +115,45 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
         {kindLabel && !compact && <Chip>{kindLabel}</Chip>}
       </div>
 
-      {mode === 'edit' ? (
+      {/* Edit and Add to the register open in a dialog (user, 2026-12-08), so the
+          card keeps its size and the form has room. */}
+      <Dialog open={mode === 'edit'} pzId="discovery.entry.edit-dialog" onClose={close} width="max-w-[720px]"
+        title={pending ? 'Edit, then accept' : 'Edit this entry'}
+        description={kindLabel ? `${kindLabel}: ${entryTitle(item, e)}` : entryTitle(item, e)}
+        close={<Button pzId="discovery.entry.edit-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}>
         <EntryForm item={item} section={section} initial={e} editing saveLabel={pending ? 'Accept with changes' : 'Save changes'}
           onCancel={close} onSave={async (fields) => { await onSave(fields); close() }} />
-      ) : (
+      </Dialog>
+      <Dialog open={mode === 'register'} pzId="discovery.entry.register-dialog" onClose={close} width="max-w-[720px]"
+        title="Add to the register"
+        description="Write it as a hypothesis to check with the client. It stays linked to this entry."
+        close={<Button pzId="discovery.entry.register-dialog.close" variant="tertiary" size="icon" icon={X} aria-label="Close" onClick={close} />}>
+        <blockquote className="rounded-sm bg-tray px-4 py-3 text-body text-ink">{entryTitle(item, e)}</blockquote>
+        <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
+          saveLabel="Add to the register" onCancel={close} onSave={toRegister} />
+      </Dialog>
+
+      {(
         <>
           {title && <p className="text-caption text-ink-soft">{title}</p>}
           <p className={`text-body text-ink ${compact ? '' : 'font-medium'}`}>{conflict ? e.note : e.kind === 'user' && !/^i want/i.test(e.text) ? `I want to ${e.text}` : e.text}</p>
           {compact && e.figure && <p className="font-data text-body text-ink">{e.figure}</p>}
-          {facts.length > 0 && (
-            <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-              {facts.map((x) => (
+          {/* Short picks (group, influence, heard from) side by side in one row;
+              sentences below, each the card's full width. A two-column grid of
+              both left holes beside the short ones (user, 2026-12-08). */}
+          {facts.some((x) => x.short) && (
+            <dl className="flex flex-wrap gap-x-6 gap-y-2">
+              {facts.filter((x) => x.short).map((x) => (
+                <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
+                  <dt className="text-caption font-normal text-ink-soft">{x.label}</dt>
+                  <dd className="text-body text-ink">{x.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {facts.some((x) => !x.short) && (
+            <dl className="flex flex-col gap-3">
+              {facts.filter((x) => !x.short).map((x) => (
                 <div key={x.label} className="flex min-w-0 flex-col gap-0.5">
                   <dt className="text-caption font-normal text-ink-soft">{x.label}</dt>
                   <dd className="text-body text-ink">{x.value}</dd>
@@ -144,14 +176,7 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
         </>
       )}
 
-      {mode === 'register' && (
-        <div className="rounded-md border border-line bg-page p-3">
-          <HypothesisForm initial={{ statement: hypothesisWording(section, e), type: hypothesisTypeOf(section, e), basis: { kind: ['client', 'public'].includes(e.basis?.kind) ? e.basis.kind : 'you', source: e.basis?.source ?? null, note: e.basis?.note ?? '' } }}
-            saveLabel="Add to the register" onCancel={close} onSave={toRegister} />
-        </div>
-      )}
-
-      {mode !== 'edit' && mode !== 'register' && (pending ? (
+      {(pending ? (
         <div className="flex flex-wrap items-center gap-1 border-t border-line pt-3">
           <Button pzId="discovery.entry.accept" data-pz-entity-id={e.id} variant="secondary" size="sm" icon={Check} onClick={onAccept}>Accept</Button>
           {!conflict && <Button pzId="discovery.entry.edit" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={Pencil} onClick={() => setMode('edit')}>Edit, then accept</Button>}
@@ -170,7 +195,8 @@ export default function EntryCard({ item, section, e, compact = false, onStatus,
             <Button pzId="discovery.entry.to-register" data-pz-entity-id={e.id} variant="tertiary" size="sm" icon={added ? Check : ListPlus}
               aria-disabled={added || undefined} onClick={() => { if (!added) setMode('register') }}
               title={added ? 'Added to the register.' : 'Write it as a hypothesis to check with the client; it stays linked.'}>
-              {added ? 'Added' : linked.length > 0 ? 'Make another hypothesis' : 'Make a hypothesis'}
+              {/* Was "Make a hypothesis", which read like the "Hypothesis" status beside it (user, 2026-12-08). */}
+              {added ? 'Added' : linked.length > 0 ? 'Add another to the register' : 'Add to the register'}
             </Button>
           )}
           {!conflict && (compact

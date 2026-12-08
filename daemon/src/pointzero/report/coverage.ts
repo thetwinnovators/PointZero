@@ -99,17 +99,20 @@ export const COVERAGE: Record<string, Coverage> = {
   uxSource: client('CX & UX research'),
   researchPlan: client('Research plan'),
   hypotheses: client('Hypothesis register and readiness'),
+  questionsToAsk: client('Open questions (open and asked questions to ask)'),
   // Left out on purpose
   markdownOutput: out('A Markdown copy of the stage output, which the report already prints section by section.'),
   stageRaw: out("The model's raw replies, kept for debugging; the parsed stage output is printed instead."),
   researchRaw: out('Raw search-engine responses, kept for debugging; the evidence they produced is printed.'),
   hypothesisRuns: out("The model's raw drafts of hypotheses; the register prints what came of them."),
+  questionRuns: out("Agent .0's raw question drafts and what PointZero's checks refused; the questions print what came of them."),
   discoveryRuns: out("The model's raw drafts of discovery entries; the sections print what came of them."),
   copilotHistory: out('The Copilot conversation: private working notes, off by default (review §6.2).'),
   copilotSessions: out('Do it for me session logs: what Copilot did is in the ledger and the review queue.'),
   schemaVersion: out('A storage version number with no meaning for the reader.'),
   outputStatus: out('Fingerprints of what each output was made from, used to mark outputs stale; the outputs themselves are printed.'),
   clientResearch: out('Search results and suggested facts about the client; the facts you used are printed in the intake with their sources.'),
+  proposal: out('The client proposal is its own deck with its own approved PDF; the report does not repeat it.'),
 }
 
 /** Stored fields the matrix does not account for (should be none). */

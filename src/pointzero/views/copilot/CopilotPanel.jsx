@@ -133,12 +133,14 @@ export default function CopilotPanel() {
   // to read …?"); { allowOnce: [fileId] } or { noFiles } answer that question.
   const send = useCallback(async (text, opts = {}) => {
     const t = String(text ?? '').trim()
-    if (!t || busy) return
-    if (!opts.quiet) setInput('')
     const live = getCopilotHost()
     const ad = live ?? adapter
     const liveId = live?.kind === 'sprint' ? live.latest()?.id ?? null : null
-    const base = live?.kind === 'sprint' ? (live.latest()?.copilotHistory ?? []) : messages
+    // `opts.lead`: a ready answer shown first, while the model writes (Explain this).
+    const lead = opts.lead ? [{ id: newId(), at: new Date().toISOString(), ...opts.lead }] : []
+    const base = [...(live?.kind === 'sprint' ? (live.latest()?.copilotHistory ?? []) : messages), ...lead]
+    if (!t || busy) { if (lead.length) await store(base); return }
+    if (!opts.quiet) setInput('')
     const log = (action, outcome, args, detail) => auditCopilot({ sprintId: liveId, action, outcome, args, detail })
     let list = opts.quiet ? [...base] : [...base, { id: newId(), role: 'user', text: t, at: new Date().toISOString() }]
     await store(list)
@@ -163,6 +165,7 @@ export default function CopilotPanel() {
         ...(out.citations?.length ? { citations: out.citations } : {}),
         ...(out.showme?.length ? { showme: out.showme } : {}),
         ...(out.links?.length ? { links: out.links } : {}),
+        ...(out.choices?.length ? { choices: out.choices } : {}),
       }
       if (out.doit?.continue) startContinue({ request: out.doit.request })
       else if (out.doit) startDoIt({ request: out.doit.request, research: live?.kind === 'composer' ? live.composer().research : undefined })
@@ -198,7 +201,7 @@ export default function CopilotPanel() {
     if (p.message) {
       const current = host?.kind === 'sprint' ? (host.latest()?.copilotHistory ?? []) : localMessages
       store([...current, { id: newId(), at: new Date().toISOString(), ...p.message }])
-    } else send(p.text)
+    } else send(p.text, p.opts ?? {})
   }), [send, store, host, localMessages])
 
   useEffect(() => { listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight }) }, [messages.length, streaming])

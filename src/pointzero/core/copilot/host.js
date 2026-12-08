@@ -34,6 +34,8 @@ export function togglePanel() { setPanelOpen(!(panel.open && panel.tab === 'copi
 export function toggleHelp() { setPanelOpen(!(panel.open && panel.tab === 'help'), 'help') }
 /** Open the panel and send it a message (used by inline assist buttons). */
 export function askCopilot(text) { panel = { open: true, tab: 'copilot', pending: { text, at: Date.now() } }; emit() }
+/** Open the panel, show a ready answer, then have the model add to it without a question bubble (Explain this). */
+export function askCopilotAfter(lead, text) { panel = { open: true, tab: 'copilot', pending: { text, opts: { lead, quiet: true }, at: Date.now() } }; emit() }
 /** Open the panel and add a ready answer to it (Explain this answers without the model). */
 export function postToCopilot(message) { panel = { open: true, tab: 'copilot', pending: { message, at: Date.now() } }; emit() }
 export function takePending() { const p = panel.pending; panel = { ...panel, pending: null }; return p }

@@ -68,9 +68,13 @@ const navClass = ({ isActive }) =>
   `inline-flex h-16 items-center border-b-4 px-4 text-body text-page transition-[border-color,color] duration-200 ease-out-soft ${isActive ? 'border-focus font-semibold' : 'border-transparent hover:border-ink-muted'}`
 
 function Header() {
+  // On a project page the bar folds to a 16 px strip and opens over the page
+  // on hover or keyboard focus (user, 2026-12-07): base.css .pz-bar-peek.
+  const { pathname } = useLocation()
+  const peek = /^\/sprints\/[^/]+\/?$/.test(pathname)
   return (
-    <header className="sticky top-0 z-30 bg-bar">
-      <div className="flex h-16 w-full items-center gap-4 px-4 md:gap-8 md:px-10">
+    <header className={`sticky top-0 z-30 ${peek ? 'pz-bar-peek h-4' : 'bg-bar'}`}>
+      <div className={`flex h-16 w-full items-center gap-4 px-4 md:gap-8 md:px-10 ${peek ? 'pz-bar-peek-inner bg-bar' : ''}`}>
         <Link to="/" data-pz-id="shell.home" className="flex flex-shrink-0 items-center" aria-label="PointZero home">
           <LogoLockup height={32} tone="light" className="hidden sm:block" />
           <LogoMark size={28} tone="light" className="sm:hidden" />

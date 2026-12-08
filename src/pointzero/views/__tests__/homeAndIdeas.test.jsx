@@ -188,7 +188,7 @@ describe('IdeasView', () => {
   it('lists every project in one list, narrowed by what each is for (user, 2026-12-06)', async () => {
     store.items.push({ id: 'c', title: 'Clinic intake', status: 'draft', projectMode: 'client_discovery', updatedAt: '2026-12-01T00:00:00Z' })
     at('/ideas', <IdeasView />)
-    const list = (await screen.findByRole('heading', { name: /All projects/ })).closest('section')
+    const list = (await screen.findByRole('heading', { name: /Your projects/ })).closest('section')
     expect(within(list).getByRole('link', { name: 'Alpha' })).toBeTruthy()
     expect(within(list).getByRole('link', { name: 'Clinic intake' })).toBeTruthy()
     const pills = screen.getByRole('radiogroup', { name: 'Show projects for' })

@@ -25,9 +25,10 @@ const map = (item) => (item?.provenance && typeof item.provenance === 'object' ?
 const has = (v) => (typeof v === 'string' ? v.trim().length > 0 : v != null && !(Array.isArray(v) && !v.length))
 
 /** The AI wrote these fields. */
-export function markAI(item, keys, { model = null, via = null, at = iso() } = {}) {
+export function markAI(item, keys, { model = null, via = null, at = iso(), prompt = null } = {}) {
   const p = { ...map(item) }
-  for (const k of [].concat(keys)) p[k] = { by: 'ai', model, via, at }
+  // `prompt`: the version of the prompt that wrote it, where one is kept (agent-quality).
+  for (const k of [].concat(keys)) p[k] = { by: 'ai', model, via, at, ...(prompt ? { prompt } : {}) }
   return { ...item, provenance: p }
 }
 

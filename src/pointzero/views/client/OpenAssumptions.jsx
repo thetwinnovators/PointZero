@@ -13,15 +13,34 @@ import Button from '../../design/components/Button.jsx'
 import { Dialog } from '../../design/components/Dialog.jsx'
 import { Chip } from '../../design/components/Badge.jsx'
 import HypothesisBadge from './HypothesisBadge.jsx'
-import { priorityOf, typeLabel } from '../../core/hypotheses.js'
-import { labelOf, entryTitle } from '../../core/discovery.js'
+import { priorityOf, typeLabel, setStatus, STATUS, STATUS_ORDER } from '../../core/hypotheses.js'
+import { labelOf, entryTitle, updateEntry } from '../../core/discovery.js'
 import { openAssumptions } from '../../core/openAssumptions.js'
 import GroupResearch from './GroupResearch.jsx'
 
-function Row({ status, children, meta, onGo, id }) {
+/**
+ * The badge is the status picker, as on the cards (user, 2026-12-08: "allow
+ * users to change the status here"). A row set to Validated or Invalidated
+ * leaves the list, since it is no longer open.
+ */
+function StatusPicker({ status, id, onStatus }) {
+  if (!onStatus) return <HypothesisBadge status={status} />
+  return (
+    <span className="relative inline-flex rounded-pill focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary" title="Change its status. Validated and Invalidated take it off this list.">
+      <HypothesisBadge status={status} chevron />
+      <select data-pz-id="client.assumptions.status" data-pz-entity-id={id} aria-label={`Status: ${STATUS[status]?.label ?? 'Hypothesis'}`}
+        value={status} onChange={(ev) => onStatus(ev.target.value)}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
+        {STATUS_ORDER.map((k) => <option key={k} value={k}>{STATUS[k].label}</option>)}
+      </select>
+    </span>
+  )
+}
+
+function Row({ status, children, meta, onGo, onStatus, id }) {
   return (
     <li className="flex items-start gap-3 rounded-xs bg-page p-3 shadow-card">
-      <span className="shrink-0 pt-0.5"><HypothesisBadge status={status} /></span>
+      <span className="shrink-0 pt-0.5"><StatusPicker status={status} id={id} onStatus={onStatus} /></span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="text-body text-ink">{children}</p>
         {meta && <div className="flex flex-wrap items-center gap-1.5">{meta}</div>}
@@ -31,7 +50,8 @@ function Row({ status, children, meta, onGo, id }) {
   )
 }
 
-export default function OpenAssumptions({ item, goTo }) {
+/** `save(fn)` applies fn to the latest project and saves it; without it the badges only show. */
+export default function OpenAssumptions({ item, goTo, save = null }) {
   const [shown, setShown] = useState(false)
   const { hypotheses, groups, total } = openAssumptions(item)
   const close = () => setShown(false)
@@ -59,6 +79,7 @@ export default function OpenAssumptions({ item, goTo }) {
                 <ul className="flex flex-col gap-2">
                   {hypotheses.map((h) => (
                     <Row key={h.id} id={h.id} status={h.status} onGo={() => go('validate')}
+                      onStatus={save ? (status) => save((it) => setStatus(it, h.id, status, { by: 'you' })) : null}
                       meta={<><Chip>{typeLabel(h.type)}</Chip><span className="text-caption font-normal text-ink-soft">Priority {priorityOf(h).level}</span></>}>
                       {h.statement}
                     </Row>
@@ -75,7 +96,8 @@ export default function OpenAssumptions({ item, goTo }) {
                     <h4 className="text-body font-semibold text-heading">{sec.title} ({list.length})</h4>
                     <ul className="flex flex-col gap-2">
                       {list.map((e) => (
-                        <Row key={e.id} id={e.id} status={labelOf(item, e).status} onGo={() => go(g.phase.key)}>{entryTitle(item, e)}</Row>
+                        <Row key={e.id} id={e.id} status={labelOf(item, e).status} onGo={() => go(g.phase.key)}
+                          onStatus={save ? (status) => save((it) => updateEntry(it, sec.key, e.id, { status })) : null}>{entryTitle(item, e)}</Row>
                       ))}
                     </ul>
                   </div>

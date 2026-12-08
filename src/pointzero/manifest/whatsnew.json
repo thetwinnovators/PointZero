@@ -214,7 +214,7 @@
     {
       "id": "discovery.entry.to-register",
       "kind": "components",
-      "label": "Make a hypothesis",
+      "label": "Add to the register",
       "text": "Edit the wording so the client can say yes or no, set the risk, and add it.",
       "page": "page.client.business",
       "route": null

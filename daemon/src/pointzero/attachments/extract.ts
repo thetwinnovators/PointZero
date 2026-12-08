@@ -2,7 +2,8 @@
 // (unattended update §3, AT-9, AT-10). Local only: nothing here talks to the
 // network.
 //
-// Supported: PDF (pdfjs-dist), DOCX (mammoth), TXT, Markdown, CSV, up to
+// Supported: PDF (pdfjs-dist), DOCX (mammoth), PPTX (slide and note text,
+// user 2026-12-07), TXT, Markdown, CSV, up to
 // 20 MB. Anything else, an encrypted PDF, or a file whose text cannot be
 // read is kept as "stored only" with a message saying why.
 
@@ -11,6 +12,7 @@ export const MAX_TEXT = 2_000_000
 export const TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   txt: 'text/plain',
   md: 'text/markdown',
   csv: 'text/csv',
@@ -28,10 +30,11 @@ export const extOf = (name: string): string => (String(name).toLowerCase().match
 /** The text of a file, or why there is none. Never throws. */
 export async function extractText(name: string, buf: Buffer): Promise<Extracted> {
   const ext = extOf(name)
-  if (!TYPES[ext]) return { status: 'unsupported', text: '', pages: null, message: `PointZero cannot read .${ext || '?'} files; it is kept as stored only. Readable types: PDF, DOCX, TXT, Markdown, CSV.` }
+  if (!TYPES[ext]) return { status: 'unsupported', text: '', pages: null, message: `PointZero cannot read .${ext || '?'} files; it is kept as stored only. Readable types: PDF, DOCX, PPTX, TXT, Markdown, CSV.` }
   try {
     if (ext === 'pdf') return await pdfText(buf)
     if (ext === 'docx') return await docxText(buf)
+    if (ext === 'pptx') return await pptxText(buf)
     const text = buf.toString('utf8').replace(/^﻿/, '')
     if (text.includes('\u0000')) return { status: 'unreadable', text: '', pages: null, message: 'This file is not plain text, so it cannot be read. It is kept as stored only.' }
     return done(text, null)
@@ -76,6 +79,39 @@ async function docxText(buf: Buffer): Promise<Extracted> {
   const mammoth: any = (await import('mammoth')).default ?? (await import('mammoth'))
   const r = await mammoth.extractRawText({ buffer: buf })
   return done(String(r?.value ?? ''), null)
+}
+
+const XML_ENTITY: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const unxml = (s: string): string => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (m, e: string) =>
+  e[0] === '#' ? String.fromCodePoint(e[1]?.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : XML_ENTITY[e.toLowerCase()] ?? m)
+
+/** The words on a DrawingML part (a slide, its notes): one line per paragraph. */
+export function drawingText(xml: string): string {
+  return xml.split(/<\/a:p>/)
+    .map((p) => [...p.matchAll(/<a:t(?:\s[^>]*)?>([^<]*)<\/a:t>/g)].map((m) => unxml(m[1] ?? '')).join('').trim())
+    .filter(Boolean).join('\n')
+}
+
+async function pptxText(buf: Buffer): Promise<Extracted> {
+  if (buf.subarray(0, 4).toString('latin1') !== 'PK\u0003\u0004') return { status: 'unreadable', text: '', pages: null, message: 'The file is named .pptx but is not a PowerPoint file. It is kept as stored only.' }
+  const mod: any = await import('jszip')
+  const zip = await (mod.default ?? mod).loadAsync(buf)
+  const num = (name: string): number => Number(name.match(/(\d+)\.xml$/)?.[1] ?? 0)
+  const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b))
+  const parts: string[] = []
+  let size = 0
+  for (const name of slides) {
+    if (size > MAX_TEXT) break
+    const n = num(name)
+    const body = drawingText(await zip.file(name).async('string'))
+    const notesFile = zip.file(`ppt/notesSlides/notesSlide${n}.xml`)
+    // A notes page repeats the slide number as text; keep the real notes only.
+    const notes = notesFile ? drawingText(await notesFile.async('string')).split('\n').filter((l: string) => !/^\d+$/.test(l)).join('\n') : ''
+    const text = [`Slide ${n}`, body, notes ? `Notes: ${notes}` : ''].filter(Boolean).join('\n')
+    parts.push(text)
+    size += text.length
+  }
+  return done(parts.join('\n\n'), slides.length || null)
 }
 
 /** Split text into passages of about `size` characters on paragraph breaks (AT-9). */

@@ -24,6 +24,7 @@ import DownloadArtifact from '../path/DownloadArtifact.jsx'
 import BusinessSummary from './BusinessSummary.jsx'
 import EntryForm from './EntryForm.jsx'
 import { useSectionDraft } from './useSectionDraft.js'
+import PhaseHeader from '../sprint/PhaseHeader.jsx'
 
 /** The output each section downloads as (user, 2026-12-04). */
 const OUTPUT_OF = { canvas: 'businessModel', operations: 'operations', stakeholders: 'stakeholders' }
@@ -93,29 +94,27 @@ export default function BusinessPhase({ s }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
-        <div className="flex flex-col gap-2">
-          <h2 className="text-h2 text-heading">Business Understanding</h2>
-          <p className="max-w-[130ch] text-body text-ink">How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check.</p>
-        </div>
+        <PhaseHeader title="Business Understanding"
+          description="How the client most likely works: how they make money, how work gets done and who has a say. Everything here is a hypothesis until the client confirms it; turn the ones that matter into hypotheses to check."
+          note={hasProblem ? null : 'Describe the problem in Frame to draft from it.'}
+          download={<DownloadArtifact item={item} outputKey={OUTPUT_OF[section]} name={OUTPUT_NAME[section]} />}
+          actions={<>
+            {section !== 'canvas' && (
+              <Button pzId="business.add" variant="secondary" icon={Plus} disabled={adding === section} onClick={() => setAdding(section)}>{ADD_LABEL[section]}</Button>
+            )}
+            {!draft.drafting && (
+              <Button pzId="business.draft" variant="agent" icon={PointIcon}
+                disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
+                Draft from Frame
+              </Button>
+            )}
+          </>} />
 
         {/* The section tabs stay at the top as you scroll (user, 2026-12-06), under the project header. */}
-      <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
+        <div className="pointer-events-none sticky top-[calc(var(--pz-sprint-top,8rem)-0.5rem)] z-[15] flex justify-center">
           <Segmented pzId="business.section" label="Show" size="bar" value={section} onChange={(v) => { setSection(v); setAdding(null) }}
             options={tabs.map((t) => ({ ...t, label: counts[t.value] ? `${t.label} (${counts[t.value]})` : t.label }))} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="flex-1" />
-          {!draft.drafting && (
-            <Button pzId="business.draft" variant="agent" icon={PointIcon}
-              disabled={!hasProblem} title={hasProblem ? undefined : 'Describe the problem in Frame first.'} onClick={() => draft.start(section)}>
-              Draft from Frame
-            </Button>
-          )}
-          {section !== 'canvas' && (
-            <Button pzId="business.add" variant="secondary" icon={Plus} disabled={adding === section} onClick={() => setAdding(section)}>{ADD_LABEL[section]}</Button>
-          )}
-        </div>
-        {!hasProblem && <p className="text-caption font-normal text-ink-soft">Describe the problem in Frame to draft from it.</p>}
 
         <BusinessSummary sum={sum} />
 
@@ -133,14 +132,11 @@ export default function BusinessPhase({ s }) {
               </div>
               <Button pzId="business.accept-all" variant="primary" icon={CheckCheck} onClick={() => save((it) => drafts.reduce((acc, e) => acceptEntry(acc, section, e.id), it))}>Accept all ({drafts.length})</Button>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
+            <div className="grid items-start gap-4 sm:grid-cols-2">{drafts.map((e) => card(e))}</div>
           </section>
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{READ[section]}</p>
-          <DownloadArtifact item={item} outputKey={OUTPUT_OF[section]} name={OUTPUT_NAME[section]} />
-        </div>
+        <p className="max-w-[80ch] text-caption font-normal text-ink-soft">{READ[section]}</p>
 
         {section === 'canvas' && (
           <div className="pz-bleed grid gap-4 md:grid-cols-2 xl:grid-cols-10" role="list" aria-label="Business Model Canvas">
@@ -206,7 +202,7 @@ export default function BusinessPhase({ s }) {
               return (
                 <section key={lvl.value} aria-labelledby={`inf-${lvl.value}`} className="flex flex-col gap-2">
                   <h3 id={`inf-${lvl.value}`} className="text-body font-semibold text-ink">{lvl.label} influence <span className="font-data font-normal">({row.length})</span></h3>
-                  {row.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink-soft">None.</p>}
+                  {row.length ? <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">{row.map((e) => card(e))}</div> : <p className="text-caption font-normal text-ink-soft">None.</p>}
                 </section>
               )
             }) : adding !== 'stakeholders' && (

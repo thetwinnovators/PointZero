@@ -138,6 +138,9 @@ export const researchSearch = (query, { timeRange = 'any', categories } = {}) =>
 // ── Web research for one sprint (daemon/src/pointzero/research/routes.ts) ──
 /** Web research settings: { searxngUrl, freshMonths, agingMonths, engines }. */
 // The person's preferences, kept by the server so they follow them to every browser (user, 2026-12-07).
+// Who a client proposal is from, and its rates (user, 2026-12-07); kept by this server.
+export const getProposalSettings  = ()      => call('/proposal/settings')
+export const saveProposalSettings = (patch) => call('/proposal/settings', { method: 'PUT', body: patch })
 export const getPreferences  = ()      => call('/preferences')
 export const savePreferences = (patch) => call('/preferences', { method: 'PUT', body: patch })
 export const getResearchSettings  = ()      => call('/research/settings')
@@ -197,11 +200,13 @@ export async function exportSprintPdf(id, { skip = [], format = 'pdf' } = {}) {
  * One output's HTML as a PDF, printed by the server (user, 2026-12-04). Throws
  * with `status` set, so a server without the route (404) can be told apart.
  */
-export async function exportHtmlPdf(html, title) {
-  const send = async (token) => fetch(`${BASE}/export/html-pdf`, {
+export async function exportHtmlPdf(html, title, { slides = false, author = '', outline = null } = {}) {
+  // `slides`: a 16:9 deck, one slide per page, with its own footers and bookmarks (the client proposal).
+  const send = async (token) => fetch(`${BASE}/export/${slides ? 'slides-pdf' : 'html-pdf'}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ html, title }),
+    // `author` and `outline` (bookmark titles, one per page) only for a slide deck.
+    body: JSON.stringify(slides ? { html, title, author, outline } : { html, title }),
   })
   let res = await send(await getToken())
   if (res.status === 401) { _tokenCache = null; res = await send(await getToken()) }
@@ -223,7 +228,9 @@ export const uploadAttachment = (id, { name, data, permission }) => call(`/sprin
 export const setAttachmentPermission = (id, aid, permission) => call(`/sprints/${id}/attachments/${aid}`, { method: 'PATCH', body: { permission } })
 export const deleteAttachment = (id, aid) => call(`/sprints/${id}/attachments/${aid}`, { method: 'DELETE' })
 export const attachmentText = (id, aid) => call(`/sprints/${id}/attachments/${aid}/text`)
-export const retrieveAttachments = (id, query, { k, allowOnce, only } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only } })
+export const retrieveAttachments = (id, query, { k, allowOnce, only, start } = {}) => call(`/sprints/${id}/attachments/retrieve`, { method: 'POST', body: { query, k, allowOnce, only, start } })
+// Agent .0's notes on a file it may read (fileKnowledge.js); the server refuses them for a stored-only file.
+export const saveAttachmentNotes = (id, aid, notes) => call(`/sprints/${id}/attachments/${aid}/notes`, { method: 'PUT', body: { notes } })
 
 /** The attached file itself, as a Blob (for Download). */
 export async function attachmentFile(id, aid) {

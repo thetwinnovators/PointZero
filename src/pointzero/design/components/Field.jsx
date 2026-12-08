@@ -38,7 +38,9 @@ function tone({ error, value }) {
 // bottom right, so it is noticed (user, 2026-12-02). Labels are body size,
 // semibold (user, 2026-12-02); `lead` makes the label 18 px, for the one
 // prompt that leads a page (user, 2026-12-03).
-function Frame({ id, label, hint, error, counter, required, action, lead = false, children }) {
+// `aside` sits at the end of the label row, before any `action` (for example
+// Frame's source chip, user 2026-12-08).
+function Frame({ id, label, hint, error, counter, required, action, aside, lead = false, children }) {
   const labelEl = label && (
     <label htmlFor={id} className={`${lead ? 'text-lead' : 'text-body'} font-semibold text-ink`}>
       {label}{required && <span aria-hidden="true"> *</span>}
@@ -46,7 +48,9 @@ function Frame({ id, label, hint, error, counter, required, action, lead = false
   )
   return (
     <div className="flex flex-col gap-1.5">
-      {action ? <div className="flex items-end justify-between gap-3">{labelEl ?? <span />}{action}</div> : labelEl}
+      {action || aside
+        ? <div className="flex items-end justify-between gap-3">{labelEl ?? <span />}<div className="flex items-center gap-2">{aside}{action}</div></div>
+        : labelEl}
       {children}
       {(error || hint || counter) && (
         <div className="flex items-start justify-between gap-3">
@@ -67,10 +71,10 @@ function Frame({ id, label, hint, error, counter, required, action, lead = false
 
 // `icon` (optional) sits inside the box at the left, e.g. a search glass; with
 // no visible `label`, pass `aria-label` (user, 2026-12-03).
-export function TextField({ pzId, label, hint, error, counter, required, lead = false, aiFilled = false, icon: Icon = null, className = '', ...rest }) {
+export function TextField({ pzId, label, hint, error, counter, required, aside, lead = false, aiFilled = false, icon: Icon = null, className = '', ...rest }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} lead={lead}>
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} aside={aside} lead={lead}>
       <div className="relative">
         {Icon && <Icon size={16} strokeWidth={1.5} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink" />}
         <input
@@ -100,7 +104,7 @@ function appendDictated(rest, text) {
  * more, or one with `dictate`, gets the Dictate button inside the box,
  * unless it brings its own `action` or `dictate={false}`.
  */
-export function TextArea({ pzId, label, hint, error, counter, required, action, dictate, lead = false, aiFilled = false, className = '', ...rest }) {
+export function TextArea({ pzId, label, hint, error, counter, required, action, aside, dictate, lead = false, aiFilled = false, className = '', ...rest }) {
   const id = useId()
   const wantsDictate = !action && dictate !== false && (dictate || Number(rest.rows ?? 0) >= 3) && typeof rest.onChange === 'function' && !rest.readOnly
   if (wantsDictate) {
@@ -108,7 +112,7 @@ export function TextArea({ pzId, label, hint, error, counter, required, action, 
     action = <DictateButton pzId="field.dictate" entityId={pzId} disabled={rest.disabled} onText={(t) => appendDictated(rest, t)} />
   }
   return (
-    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} lead={lead}>
+    <Frame id={id} label={label} hint={hint} error={error} counter={counter} required={required} aside={aside} lead={lead}>
       <div className="relative">
         <textarea
           id={id}
